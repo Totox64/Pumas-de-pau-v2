@@ -1,0 +1,101 @@
+# Processus d'équipe — Pumas-de-pau-v2
+
+Approche agile légère portée par une **équipe d'agents Claude**. Modèle
+d'orchestration : **orchestrateur central + gates qualité**.
+
+## Les rôles
+
+| # | Agent (`.claude/agents/`)      | Rôle                                   | Modèle       |
+|---|--------------------------------|----------------------------------------|--------------|
+| 1 | `product-owner`                | Le « pourquoi » et le « quoi »         | opus         |
+| 2 | `scrum-master`                 | Coordination du sprint (sous-agent)    | opus         |
+| 3 | `tech-lead`                    | Le « comment » + plan d'exécution      | opus         |
+| 4 | `developer`                    | Construction (TDD, parallélisable)     | ≥ sonnet     |
+| 5 | `doc-writer`                   | Doc de feature persistante (systématique) | sonnet    |
+| 6 | `reviewer-code-quality`        | Gate qualité de code                   | opus         |
+| 7 | `reviewer-architecture`        | Gate architecture                      | opus         |
+| 8 | `reviewer-documentation`       | Gate documentation                     | sonnet       |
+
+Le **stakeholder** (utilisateur humain) porte la vision et tranche les
+escalades. La **session principale Claude** est le **chef d'orchestre** : elle
+seule dispatche vers les sous-agents (un sous-agent ne peut pas en dispatcher un
+autre en cascade).
+
+## Le flux
+
+```
+Stakeholder (humain)
+   │  vision, besoins
+   ▼
+Product Owner ──► backlog + critères d'acceptation      → docs/sprint/backlog.md
+   ▼
+Scrum Master (sous-agent) ──► plan de sprint            → docs/sprint/sprint-plan.md
+   ▼
+TechLead ──► plan d'exécution :                         → docs/sprint/exec-plan.md
+              • approche technique + tâches
+              • quels reviewers sont requis (au cas par cas)
+              • N developers en parallèle + modèle imposé (≥ sonnet)
+   ▼
+Session principale exécute le dispatch ↓
+   ├──► Developer #1 (sonnet)  ┐
+   ├──► Developer #2 (opus)    ├─ en parallèle sur tâches indépendantes
+   └──► Developer #N …         ┘
+   ▼
+Rédacteur de doc (SYSTÉMATIQUE si feature) ──►          → docs/features/<feature>.md
+   ▼
+Reviewers SÉLECTIONNÉS par le TechLead (gates)          → docs/sprint/review-*.md
+   ├──► reviewer-code-quality       (si requis)
+   ├──► reviewer-architecture       (si requis) ──► escalade éventuelle → humain
+   └──► reviewer-documentation      (si requis)
+   ▼
+Tous les gates verts ? ──► merge ──► PO accepte vs critères d'acceptation
+```
+
+## Fichiers de sortie
+
+Tout artefact de coordination vit dans `docs/sprint/` :
+
+| Fichier                     | Produit par            | Contenu                                   |
+|-----------------------------|------------------------|-------------------------------------------|
+| `backlog.md`                | product-owner          | user stories priorisées + critères        |
+| `sprint-plan.md`            | scrum-master           | périmètre du sprint, avancement, blocages |
+| `exec-plan.md`              | tech-lead              | approche, tâches, devs, modèles, reviewers|
+| `review-code-quality.md`    | reviewer-code-quality  | findings + verdict                        |
+| `review-architecture.md`    | reviewer-architecture  | findings + verdict + escalades            |
+| `review-documentation.md`   | reviewer-documentation | findings + verdict                        |
+| `progress/<story>-<task>.md`| developer              | avancement **jetable**, reprise sur coupure |
+
+Les fichiers de `docs/sprint/progress/` sont **jetables** : un par tâche (pas de
+conflit entre developers parallèles), mis à jour en continu pour permettre une
+reprise à froid, et **supprimés à la clôture de la story** par le chef
+d'orchestre. Ils sont ignorés par git (voir `.gitignore`) mais persistent en
+local pour survivre à une interruption.
+
+## Documentation persistante des features
+
+À l'opposé des artefacts de sprint, `docs/features/` est **versionné** et
+**durable** : une page par feature, produite **systématiquement** par le
+`doc-writer` pour toute nouvelle feature, et validée par le gate
+`reviewer-documentation`. L'index vit dans `docs/features/README.md`.
+
+## Definition of Ready (avant de démarrer une story)
+
+- User story avec critères d'acceptation clairs (PO)
+- Approche technique et tâches définies (TechLead)
+- Reviewers requis identifiés (TechLead)
+
+## Definition of Done (avant merge)
+
+- Code implémenté en TDD, tests au vert
+- Tous les gates sélectionnés par le TechLead sont **verts**
+- **Doc de feature** écrite/mise à jour dans `docs/features/` (toute nouvelle feature)
+- Documentation à jour (si gate doc requis)
+- Critères d'acceptation validés par le PO
+- Fichiers d'avancement jetables (`docs/sprint/progress/`) de la story **supprimés**
+
+## Règles
+
+- **Haiku interdit** pour les developers : Sonnet minimum, Opus pour le complexe.
+- Les reviewers **ne modifient pas** le code : ils produisent des findings.
+- Un gate **bloquant** non résolu interdit le merge.
+- Les décisions architecturales structurantes sont **escaladées à l'humain**.
