@@ -78,6 +78,42 @@ local pour survivre à une interruption.
 `doc-writer` pour toute nouvelle feature, et validée par le gate
 `reviewer-documentation`. L'index vit dans `docs/features/README.md`.
 
+## Journal de décisions (durable)
+
+Deux journaux **persistants et versionnés** consignent le *pourquoi* des choix,
+au format ADR allégé (voir en-tête de chaque fichier) :
+
+- `docs/decisions/decisions-fonctionnelles.md` — périmètre, priorités, arbitrages
+  produit (ids `DF-xxx`).
+- `docs/decisions/decisions-techniques.md` — archi, choix techno/pattern,
+  compromis, dette assumée (ids `DT-xxx`).
+
+Ils sont **durables** (à l'opposé de `docs/sprint/progress/`) et distincts de
+l'`exec-plan.md` transitoire : ici on garde la décision **et son raisonnement**.
+
+### Matrice de droits
+
+**L** = lecture · **L+É** = lecture + écriture
+
+| Rôle                        | Déc. fonctionnelles | Déc. techniques |
+|-----------------------------|:-------------------:|:---------------:|
+| Stakeholder (humain)        | L+É                 | L+É             |
+| Orchestrateur (session)     | L+É                 | L+É             |
+| `product-owner`             | **L+É** (propriétaire) | L            |
+| `scrum-master`              | L                   | L               |
+| `tech-lead`                 | L                   | **L+É** (propriétaire) |
+| `developer`                 | L                   | L (propose via avancement) |
+| `doc-writer`                | L                   | L               |
+| `reviewer-code-quality`     | L                   | L               |
+| `reviewer-architecture`     | L                   | L (influence via findings) |
+| `reviewer-documentation`    | L                   | L               |
+
+Règles : **tout le monde lit** ; l'**écriture est réservée aux propriétaires**
+(PO pour le fonctionnel, TechLead pour le technique). Les developers *proposent*
+leurs décisions techniques dans leur fichier d'avancement, le TechLead les
+consolide. Les décisions issues d'une escalade sont actées par l'orchestrateur ou
+le stakeholder.
+
 ## Definition of Ready (avant de démarrer une story)
 
 - User story avec critères d'acceptation clairs (PO)

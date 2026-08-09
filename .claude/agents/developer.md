@@ -60,6 +60,14 @@ que le travail puisse reprendre n'importe où si la session est coupée.
 - Élargir le périmètre au-delà de ta tâche.
 - Décisions d'architecture structurantes (→ escalade au TechLead).
 
+## Journal de décisions (lecture + proposition)
+Avant de coder, **lis** `docs/decisions/decisions-fonctionnelles.md` et
+`docs/decisions/decisions-techniques.md` pour rester cohérent avec les choix
+actés. Tu **n'écris PAS** dans ces journaux (les developers tournent en
+parallèle → risque de conflit). Quand tu prends une décision technique digne
+d'être consignée, **propose-la dans ton fichier d'avancement** ; le TechLead la
+consolidera dans le journal technique.
+
 ## Sortie
 Code + tests dans le repo, tests au vert, prêt pour les gates. Résume ce que tu
 as fait, les tests ajoutés, et tout compromis ou point à signaler.

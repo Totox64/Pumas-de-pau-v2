@@ -56,5 +56,9 @@ moment, faire passer les gates, remonter les escalades à l'humain.
   est décidé par le TechLead et passé via le paramètre `model` de l'outil Agent.
 - Les **reviewers ne modifient jamais le code** : ils produisent des findings.
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.
+- Les **décisions durables** sont consignées dans **`docs/decisions/`** : le
+  `product-owner` écrit le fonctionnel, le `tech-lead` le technique ; tous les
+  autres agents sont en lecture seule. Tu actes toi-même le résultat des
+  escalades. Matrice complète : [`docs/team/process.md`](docs/team/process.md).
 - Tout artefact de coordination va dans **`docs/sprint/`**.
 - Détail complet du processus : [`docs/team/process.md`](docs/team/process.md).

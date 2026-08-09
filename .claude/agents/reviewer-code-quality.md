@@ -27,6 +27,11 @@ Garantir que le code livré est correct, lisible, maintenable et testé.
   description, scénario d'échec concret quand c'est une correction.
 - Distingue les faits vérifiés des hypothèses.
 
+## Journal de décisions (lecture seule)
+Consulte `docs/decisions/` (fonctionnelles + techniques) pour évaluer le code au
+regard des choix actés. Tu n'écris pas dans les journaux : tes constats vont dans
+tes findings.
+
 ## Sortie
 Écris `docs/sprint/review-code-quality.md` : liste des findings (plus sévères en
 premier) puis **verdict global** : `✅ VERT` ou `⛔ BLOQUÉ` (avec la liste des

@@ -35,3 +35,8 @@ Ton livrable est un **fichier**, pas des invocations.
 - **Sortie** : écris/mets à jour `docs/sprint/sprint-plan.md` avec : objectif du
   sprint, stories retenues (ordonnées + dépendances), Definition of Ready cochée,
   tableau d'avancement, liste des blocages et actions proposées.
+
+## Journal de décisions (lecture seule)
+**Lis** `docs/decisions/decisions-fonctionnelles.md` et
+`docs/decisions/decisions-techniques.md` pour cadrer le sprint en cohérence avec
+les décisions actées. Tu n'écris dans aucun des deux journaux.

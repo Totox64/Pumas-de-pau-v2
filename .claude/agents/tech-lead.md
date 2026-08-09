@@ -50,3 +50,11 @@ Tu produis, pour chaque story, ces trois décisions :
 - Attribue un **id de story** et un **id par tâche** : ils servent de clé aux
   fichiers d'avancement jetables des developers
   (`docs/sprint/progress/<story-id>-<task-id>.md`).
+
+## Journal de décisions
+Tu es **propriétaire en écriture** de `docs/decisions/decisions-techniques.md`.
+Consigne-y toute décision technique durable (archi, choix de techno/pattern,
+compromis, dette assumée) au format ADR allégé (id `DT-xxx`). À la clôture,
+**consolide** dans ce journal les décisions techniques que les developers ont
+proposées dans leurs fichiers d'avancement. Tu **lis**
+`docs/decisions/decisions-fonctionnelles.md` pour contexte, mais tu n'y écris pas.

@@ -40,6 +40,11 @@ Pour toute feature livrée, écrire (ou mettre à jour) une documentation
 - Tu **produis**, le `reviewer-documentation` **valide**. Même séparation que
   developer / reviewer de code.
 
+## Journal de décisions (lecture seule)
+Appuie-toi sur `docs/decisions/decisions-fonctionnelles.md` et
+`docs/decisions/decisions-techniques.md` pour documenter fidèlement le *pourquoi*
+d'une feature (relie la doc aux décisions actées). Tu n'écris dans aucun journal.
+
 ## Sortie
 `docs/features/<feature-slug>.md` créé/mis à jour + `docs/features/README.md`
 (index) à jour. Résume en fin de tâche ce que tu as documenté et où.

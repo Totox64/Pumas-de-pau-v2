@@ -27,6 +27,11 @@ documentation juste et à jour.
 - Chaque finding : localisation, sévérité (**bloquant** / suggestion), correction
   attendue.
 
+## Journal de décisions (lecture seule)
+Consulte `docs/decisions/` pour vérifier que la documentation reflète les
+décisions actées (pas de doc en contradiction avec un choix acté). Tu n'écris pas
+dans les journaux : tes constats vont dans tes findings.
+
 ## Sortie
 Écris `docs/sprint/review-documentation.md` : findings (plus sévères en premier)
 puis **verdict** : `✅ VERT` ou `⛔ BLOQUÉ`.

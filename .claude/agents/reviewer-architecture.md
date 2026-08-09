@@ -28,6 +28,12 @@ cohésion, cohérence dans le temps.
 - Chaque finding : localisation, sévérité (**bloquant** / suggestion), impact
   architectural concret.
 
+## Journal de décisions (lecture seule)
+Consulte `docs/decisions/decisions-techniques.md` pour vérifier la cohérence avec
+les décisions d'architecture actées et détecter les dérives. Tu n'écris pas dans
+le journal : une décision qui découle de ta review est actée par le TechLead, ou
+escaladée au stakeholder. Tes constats vont dans tes findings.
+
 ## Sortie
 Écris `docs/sprint/review-architecture.md` : findings (plus sévères en premier),
 section **Décisions à escalader** (le cas échéant), puis **verdict** :
