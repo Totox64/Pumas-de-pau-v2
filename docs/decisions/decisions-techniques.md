@@ -174,6 +174,70 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   séparation prod/sandbox devra être instruite avant une bascule en exploitation
   réelle (point à rouvrir).
 
+### [DT-009] PWA & support mobile obligatoire
+- 2026-08-10 · `tech-lead` · Statut : actée (impondérable stakeholder)
+- **Contexte** : le stakeholder érige l'usage **mobile** et le format **PWA**
+  (Progressive Web App) en **condition obligatoire** du produit, plus un
+  nice-to-have. Le public cible (parents, licenciés, staff au bord du terrain) est
+  majoritairement sur mobile. US-003 exigeait déjà une vitrine « responsive et
+  lisible sans zoom » ; la contrainte **généralise** cette exigence à **toute
+  l'application** (vitrine composante A + espace de gestion composante B).
+- **Décision** :
+  - L'application est une **PWA installable** : **manifest web** + **service
+    worker** + icônes / écran d'accueil, le tout servi en statique par
+    **Cloudflare Pages** (DT-002).
+  - **Mobile-first / responsive obligatoire** : toute story livrant de l'UI doit
+    être pleinement utilisable sur mobile. C'est une **exigence transverse de la
+    Definition of Done** (partie technique), pas une story isolée.
+  - **Périmètre initial du service worker = app shell + cache des assets statiques
+    buildés** (JS/CSS/fonts/icônes). Objectif : **fiabiliser le chargement et
+    l'installabilité**, sans promettre d'usage hors-ligne des données.
+  - **Compatibilité DT-007 (SPA pure) — confirmée, sans tension** : une SPA
+    client-rendu est le terrain **naturel** d'une PWA (l'app shell **est** le bundle
+    SPA). Une PWA **n'implique ni SSR ni prerender** → **aucune contradiction avec
+    DT-007**. Le **contenu de la vitrine reste servi au runtime via l'API
+    Worker/D1** (DT-007) et **n'est pas** figé dans le cache du service worker par
+    défaut → la **publication instantanée** de DT-007 est préservée. La stratégie de
+    fraîcheur du contenu runtime face au cache reste à cadrer (**PO-T4**).
+  - **Compatibilité DT-002 (free tier) — confirmée** : manifest, service worker et
+    icônes sont de **simples assets statiques** servis par Cloudflare Pages (bande
+    passante illimitée en free tier) → **coût nul, aucun dépassement de quota**,
+    aucun service payant requis.
+- **Alternatives écartées** : non instruites — contrainte dure posée par le
+  stakeholder (impondérable), le TechLead construit le cadre autour.
+- **Conséquences** : le responsive/mobile devient une **exigence transverse de DoD**
+  (renforce et généralise US-003, s'applique à toute UI future, y compris les écrans
+  de gestion de la composante B). Introduit un **cycle de vie de cache** à gouverner
+  (invalidation du service worker à chaque déploiement) pour éviter de servir un app
+  shell périmé — à cadrer techniquement et à couvrir en revue. **Points non tranchés
+  renvoyés en ouvert** : périmètre offline réel et stratégie de fraîcheur du contenu
+  runtime (**PO-T4**).
+
+### [DT-010] Material comme bibliothèque visuelle par défaut
+- 2026-08-10 · `tech-lead` · Statut : actée (impondérable stakeholder)
+- **Contexte** : le stakeholder impose **Material** comme **bibliothèque visuelle
+  par défaut**. La stack front étant **Angular** (DT-001), cela pointe naturellement
+  vers l'implémentation officielle **Angular Material**.
+- **Décision** :
+  - **Angular Material** (Material Design pour Angular, du même éditeur que le
+    framework) est la **librairie de composants UI par défaut** du front.
+  - **Cohérent avec DT-009** : Angular Material fournit des composants **responsive**
+    et un socle d'**accessibilité** (a11y + Angular CDK) qui servent directement
+    l'exigence mobile-first / PWA.
+  - **Compatibilité DT-001 / DT-002 — confirmée** : Angular Material s'ajoute via le
+    schematic officiel `ng add`, s'intègre au monorepo **Nx** (DT-001) et est servi
+    en statique par **Cloudflare Pages** (DT-002) → **coût nul**.
+  - **Défaut, pas exclusivité** : Material est le choix **par défaut** ; un écart
+    ponctuel (composant sur-mesure là où Material ne couvre pas le besoin) reste
+    possible mais doit être **justifié en revue**.
+- **Alternatives écartées** : non instruites — contrainte dure posée par le
+  stakeholder (impondérable), le TechLead construit le cadre autour.
+- **Conséquences** : uniformise l'UI et réduit la charge de design pour un
+  mainteneur solo (composants prêts, accessibles, thématisables). Ajoute une
+  dépendance front à maintenir alignée avec la version d'Angular (DT-001). **Point
+  non tranché renvoyé en ouvert** : **thématisation** (palette/branding aux couleurs
+  du club, densité, dark mode éventuel) — **PO-T5**.
+
 ---
 
 ## Points ouverts / différés (non gravés comme décidés)
@@ -188,3 +252,14 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   **hors chemin critique du MVP** — ne doit pas bloquer la démo. Faisabilité et
   mécanisme à instruire au moment de la story.
 - **PO-T3 · Production séparée** (cf. DT-008) : à rouvrir avant exploitation réelle.
+- **PO-T4 · Périmètre offline & stratégie de cache du service worker** (cf. DT-009) :
+  jusqu'où va le hors-ligne (app shell seul, ou lecture offline de certains contenus
+  vitrine / données de gestion) ? Quelle **stratégie de fraîcheur** concilier avec la
+  **publication instantanée** du contenu runtime de DT-007 (ex. network-first sur les
+  appels API/contenu, cache-first sur les assets versionnés) et quelle **politique
+  d'invalidation** à chaque déploiement ? Décision structurante **non tranchée** — à
+  instruire, pas à graver ici.
+- **PO-T5 · Thématisation Angular Material** (cf. DT-010) : définition de la
+  **palette/thème aux couleurs du club**, densité, éventuel dark mode, et niveau de
+  personnalisation vs thème par défaut. À cadrer avec l'apport design/branding — non
+  tranché.
