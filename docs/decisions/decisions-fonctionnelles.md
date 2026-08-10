@@ -26,7 +26,8 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
 ---
 
 ### [DF-001] But profond du produit et cadre du MVP
-- 2026-08-09 · `product-owner` · Statut : actée
+- 2026-08-09 · `product-owner` · Statut : actée · _Périmètre MVP élargi par
+  [DF-003] (voir ci-dessous)_
 - **Contexte** : le club de baseball/softball Pumas de Pau dispose d'un site
   vitrine (v1) qui n'est **pas mis à jour** car le process est lourd pour des
   bénévoles non techniques, et qui ne sert **que** de vitrine externe. Les
@@ -49,6 +50,7 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
     réécriture du fond ; canal d'acquisition de nouveaux licenciés) ; (b)
     **gestion d'équipe côté coach** (convocation entraînements, inscription
     joueurs, sélection match) — brique à usage quotidien, preuve d'adoption.
+    _(Élargi à une 3e composante « gestion sportive » par DF-003.)_
   - **Cap d'adoption** : viser à terme le **remplacement de SportEasy** ; pas de
     coexistence durable. Corollaire d'acceptation : sur le quotidien du coach, le
     produit doit faire **au moins aussi bien** que SportEasy, sinon l'adoption
@@ -80,9 +82,63 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
     partie de la valeur du MVP, pas d'un incrément différé.
   - *Traiter les licences tôt* : écartée — trop en amont de l'adoption, valeur
     conditionnée à un socle déjà utilisé.
-- **Conséquences** : le premier backlog cible ces deux composantes. La contrainte
+- **Conséquences** : le premier backlog cible ces composantes. La contrainte
   budget « free tier » contraint fortement les choix d'hébergement/persistance
   (TechLead). Le remplacement de SportEasy devient un critère de qualité
   implicite des futures stories de gestion d'équipe. Le référentiel commun
   (membres / joueurs / catégories / équipes) est une fondation transverse à ne
   pas siloter.
+
+### [DF-002] Périmètre de la gestion des officiels (arbitres & scoreurs)
+- 2026-08-10 · `product-owner` · Statut : **remplacée par DF-003**
+- **Contexte** : le stakeholder demande une feature « clé » de **gestion des
+  officiels** : liste des arbitres/scoreurs, diplômes/qualifications, dates
+  d'expiration (suivi de validité), et **affectation des officiels sur les
+  matchs** (« etc. », périmètre laissé ouvert). Il la qualifie de « clé » mais
+  ne l'a pas désignée comme faisant partie du MVP.
+- **Décision (initiale, révisée depuis)** :
+  - Feature **scindée en deux stories** : **US-014** (liste + diplômes +
+    expiration/validité) et **US-015** (affectation sur les matchs).
+  - **Hors MVP, incrément suivant.** Priorité recommandée **Should** pour les
+    deux. Motifs : cible le bureau, pas la boucle d'adoption quotidienne du coach
+    ; YAGNI (« clé » ≠ « maintenant »).
+  - Dépendance : US-014 autonome ; US-015 dépend d'une entité match relevant de
+    US-011 (hors MVP).
+- **Raison du remplacement** : le stakeholder a **tranché « tout en MVP »**, en
+  acceptant consciemment l'élargissement de périmètre. Voir DF-003.
+
+### [DF-003] Élargissement du MVP à la gestion sportive (officiels + entité matchs)
+- 2026-08-10 · `product-owner` · Statut : actée · _Remplace DF-002 ; élargit le
+  périmètre MVP de DF-001._
+- **Contexte** : après la reco DF-002 (officiels hors MVP), le stakeholder a
+  choisi de faire entrer **toute la gestion des officiels dans le MVP**, en
+  assumant explicitement que cela élargit le MVP et y tire l'entité matchs.
+- **Décision** :
+  - **US-014** (officiels : liste + diplômes + validité) → **MVP**, priorité
+    **Should** (autonome, cible bureau ; pas Must car hors boucle d'adoption
+    quotidienne — passe Must si le stakeholder la juge bloquante).
+  - **US-015** (officiels : affectation sur les matchs) → **MVP**, priorité
+    **Should** ; dépend d'US-016 et d'US-014.
+  - **Traitement de la dépendance à l'entité match — option (b) retenue** :
+    l'ancienne US-011 est **scindée**. On crée **US-016 « Entité Matchs »**
+    (référentiel des rencontres) qui **entre dans le MVP** (Should) comme
+    prérequis d'US-015 et support de la sélection US-009. La partie **visibilité
+    inter-catégories & export public** reste dans **US-011** et **hors MVP**
+    (incrément suivant).
+  - **Nouvelle structure MVP** : le MVP passe de 2 à **3 composantes** — (A)
+    vitrine, (B) gestion d'équipe coach, (C) **gestion sportive : officiels +
+    entité matchs**.
+- **Alternatives écartées** :
+  - *Option (a) : faire entrer US-011 entière dans le MVP* — écartée. Elle
+    amènerait la visibilité transversale et l'export public, **non strictement
+    requis** par la demande officiels, et gonflerait le MVP sans nécessité (YAGNI).
+    Seule l'entité match est requise → extraite en US-016.
+  - *Laisser les officiels hors MVP (DF-002)* — écartée par décision explicite du
+    stakeholder.
+- **Conséquences** : périmètre MVP élargi ⇒ effort accru (arbitrage assumé par le
+  stakeholder). La **boucle d'adoption cœur (vitrine + coach)** reste la priorité
+  (stories Must) ; la composante C est en **Should** — livrée dans l'incrément
+  mais non bloquante pour démontrer la valeur centrale si le temps manque. US-009
+  s'appuie désormais sur l'entité match US-016. Le Scrum Master / TechLead
+  cadreront la faisabilité de ce périmètre élargi en un seul incrément (candidat
+  possible à un découpage en 2 sprints).
