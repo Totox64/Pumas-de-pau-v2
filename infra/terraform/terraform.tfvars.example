@@ -20,7 +20,9 @@ environment = "sandbox"
 data_location = "weur"
 
 # --- Pages ------------------------------------------------------------------
-pages_production_branch = "main"
+# Alignée sur la branche par défaut du dépôt (DT-020) et le `--branch` utilisé
+# par `wrangler pages deploy` en CD (.github/workflows/cd.yml) : "master".
+pages_production_branch = "master"
 
 # --- Domaine custom (escalade E4) -------------------------------------------
 # Laisser à false tant que le domaine/zone ne sont pas confirmés.

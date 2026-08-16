@@ -14,6 +14,15 @@ name: CD
 # les jobs de déploiement se dégradent proprement en `skipped` (pas d'échec, pas
 # de déploiement). Le job `verify` (lint/test/build complet), lui, tourne
 # toujours et ne nécessite aucun secret.
+#
+# NOTE (SOCLE-FIX / M1) : le contexte `secrets` n'est PAS accessible dans un
+# `if:` de JOB (ni de step) sur GitHub Actions — seuls `github`, `needs`,
+# `vars`, `inputs` le sont. Un `if: secrets.X != ''` au niveau job échouerait
+# donc à l'évaluation ("Unrecognized named-value: 'secrets'") au lieu de
+# "skipper" proprement. Pattern canonique appliqué ici : un job `guard` lit les
+# secrets dans une ÉTAPE (`env:` d'un `step`, où `secrets` EST accessible) et
+# expose un `output` booléen `has_secrets`, consommé par les jobs de
+# déploiement via `needs: guard` + `if: needs.guard.outputs.has_secrets == 'true'`.
 
 on:
   push:
@@ -53,13 +62,36 @@ jobs:
       - name: Lint · Test · Build (nx run-many, tous les projets)
         run: pnpm exec nx run-many -t lint test build
 
+  # Job de garde (SOCLE-FIX / M1) : lit les secrets Cloudflare dans une ÉTAPE
+  # (le contexte `secrets` y est accessible, contrairement à un `if:` de job)
+  # et expose un `output` booléen consommé par les jobs de déploiement. Sans
+  # secrets (E4 non fourni), `has_secrets` vaut `false` et les jobs avals sont
+  # `skipped` proprement — jamais en erreur (DT-020 : "CD skipped, jamais rouge").
+  guard:
+    name: Guard (secrets Cloudflare présents ?)
+    runs-on: ubuntu-latest
+    outputs:
+      has_secrets: ${{ steps.check.outputs.has_secrets }}
+    steps:
+      - name: Vérifier la présence des secrets Cloudflare
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Migrations de schéma D1 sur la base réelle (pumas-db-sandbox --remote).
   # Jouées AVANT le déploiement du Worker pour que le nouveau code trouve un
   # schéma à jour (DT-003 : les migrations sont hors du périmètre Terraform).
   d1-migrate:
     name: D1 migrations (--remote)
-    needs: verify
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    needs: [verify, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -87,8 +119,8 @@ jobs:
   # gate typecheck du job `verify` — cf. progress/SOCLE-T03.md).
   deploy-worker:
     name: Deploy Worker (wrangler deploy)
-    needs: d1-migrate
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    needs: [d1-migrate, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -117,8 +149,8 @@ jobs:
   # du Worker : front et back sont deux artefacts découplés.
   deploy-pages:
     name: Deploy Pages (wrangler pages deploy)
-    needs: verify
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    needs: [verify, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -39,9 +39,9 @@ variable "data_location" {
 }
 
 variable "pages_production_branch" {
-  description = "Branche de production du projet Pages (le CODE est déployé par wrangler/CI, pas par Terraform — DT-003)."
+  description = "Branche de production du projet Pages (le CODE est déployé par wrangler/CI, pas par Terraform — DT-003). Doit rester alignée sur la branche par défaut du dépôt et sur le `--branch` utilisé par `wrangler pages deploy` en CD (DT-020 : `master`)."
   type        = string
-  default     = "main"
+  default     = "master"
 }
 
 # --- Domaine custom (escalade E4 : domaine fourni par le bureau) ------------

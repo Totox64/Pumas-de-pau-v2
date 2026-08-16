@@ -1,6 +1,6 @@
 {
-  "name": "web",
-  "short_name": "web",
+  "name": "Pumas de Pau",
+  "short_name": "Pumas de Pau",
   "description": "App shell Pumas de Pau",
   "display": "standalone",
   "scope": "./",

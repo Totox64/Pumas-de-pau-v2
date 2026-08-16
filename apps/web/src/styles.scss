@@ -5,6 +5,19 @@
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
 
+// Pile de polices système (SOCLE-FIX/M3) : aucune webfont tierce chargée au
+// runtime (Roboto via fonts.googleapis.com/fonts.gstatic.com violait DT-006 —
+// résidence UE/RGPD, l'IP du visiteur étant transmise à Google, hors UE).
+// Zéro dépendance réseau, rendu instantané, conforme dès le socle.
+$system-font-stack:
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  Roboto,
+  Helvetica,
+  Arial,
+  sans-serif;
+
 html {
   height: 100%;
   @include mat.theme(
@@ -13,7 +26,7 @@ html {
         primary: mat.$azure-palette,
         tertiary: mat.$blue-palette,
       ),
-      typography: Roboto,
+      typography: $system-font-stack,
       density: 0,
     )
   );

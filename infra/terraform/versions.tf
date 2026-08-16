@@ -1,6 +1,9 @@
 terraform {
-  # Terraform CLI compatible. Testé en dry-run avec 1.10.x.
-  required_version = ">= 1.9.0"
+  # Terraform CLI compatible. Testé en dry-run avec 1.10.x. Borne alignée sur
+  # DT-019 (verrouillage d'état natif backend S3/R2 via `use_lockfile`, requiert
+  # Terraform >= 1.10) pour éviter une CLI incompatible au moment de la bascule
+  # backend distant.
+  required_version = ">= 1.10.0"
 
   required_providers {
     cloudflare = {
