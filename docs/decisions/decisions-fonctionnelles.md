@@ -142,3 +142,48 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
   s'appuie désormais sur l'entité match US-016. Le Scrum Master / TechLead
   cadreront la faisabilité de ce périmètre élargi en un seul incrément (candidat
   possible à un découpage en 2 sprints).
+
+### [DF-004] Portée des droits RGPD au MVP : exercice des droits par process manuel
+- 2026-08-16 · `product-owner` · Statut : actée · _Précise le périmètre
+  d'acceptation d'[US-010](../sprint/backlog.md#us-010-confidentialité-des-données-de-mineurs-rgpd) ;
+  s'inscrit dans la contrainte RGPD de [DF-001]._
+- **Contexte** : US-010 (Confidentialité des données de mineurs, Must) porte deux
+  natures d'exigence distinctes : (1) le **cloisonnement d'accès** aux données
+  personnelles de mineurs, et (2) l'**exercice des droits RGPD** (accès /
+  suppression) par un **représentant légal**. La contrainte DF-001 impose un
+  produit RGPD-compatible dès le MVP, mais le Sprint 1 est déjà dominé par le
+  montage du socle technique et la contrainte budget/effort est dure. Il faut
+  arbitrer le niveau d'outillage applicatif requis pour chacune de ces natures
+  au MVP.
+- **Décision** :
+  - Le **cloisonnement d'accès** aux données personnelles de mineurs reste
+    **codé / technique** (rôles, données jamais exposées en `public`) —
+    **inchangé et conforme à DF-001**. Cette partie d'US-010 demeure une
+    exigence applicative pleine.
+  - L'**exercice des droits RGPD (accès / suppression) par un représentant
+    légal** est, **pour le MVP**, couvert par un **process manuel du bureau,
+    documenté** — et **non** par un outillage applicatif dédié. Le
+    développement d'**écrans self-service** d'exercice des droits est **repoussé
+    à un incrément ultérieur**.
+  - En conséquence, le critère d'acceptation d'US-010 « _étant donné une demande
+    d'un représentant légal, quand il exerce un droit RGPD (accès/suppression),
+    alors le club peut y répondre_ » est **satisfait par une procédure
+    documentée** (à rédiger côté bureau), **pas par une fonctionnalité**.
+- **Alternatives écartées** :
+  - *Livrer des écrans self-service d'exercice des droits au MVP* — écartée :
+    alourdit un Sprint 1 déjà saturé par le socle technique, pour un besoin à
+    **faible volume** ; non justifié par le rapport valeur/effort (YAGNI,
+    cohérent avec la contrainte budget/effort DF-001).
+  - *Repousser toute la conformité RGPD hors MVP* — écartée : le cloisonnement
+    d'accès est non négociable dès le MVP (DF-001) ; seule la modalité
+    d'**exercice** des droits est allégée.
+- **Conséquences** :
+  - **US-010 reste Must et livrable** au MVP ; son périmètre applicatif se limite
+    au **cloisonnement d'accès** codé.
+  - La conformité « exercice des droits » repose sur un **livrable
+    organisationnel** (procédure bureau documentée) et non logiciel — **dette
+    fonctionnelle assumée**, à résorber par des écrans self-service dans un
+    incrément ultérieur.
+  - Point de vigilance : la procédure manuelle doit être **effectivement
+    rédigée** côté bureau pour que le critère soit tenu à la livraison ; à
+    vérifier au verdict d'acceptation d'US-010.
