@@ -238,14 +238,72 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   non tranché renvoyé en ouvert** : **thématisation** (palette/branding aux couleurs
   du club, densité, dark mode éventuel) — **PO-T5**.
 
+### [DT-011] Worker Hono unique (résout PO-T1)
+- 2026-08-16 · `tech-lead` · Statut : actée · _Tranche PO-T1 au découpage du Sprint 1
+  ([`exec-plan.md`](../sprint/exec-plan.md))._
+- **Contexte** : au découpage de l'`exec-plan.md`, il faut fixer la structuration du
+  back : un Worker unique ou plusieurs Workers séparés (ex. auth vs métier).
+- **Décision** : **un seul Worker Hono** (`apps/api`) porte auth, référentiel et
+  contenu vitrine. Organisation interne en `routes/` + `middleware/`.
+- **Alternatives écartées** : Workers séparés (auth / métier) — écartés : surcoût de
+  déploiement et de coordination injustifié pour un mainteneur solo à volumétrie
+  faible (~10 conn./jour, DT-005). Réversible si un besoin précis apparaît.
+- **Conséquences** : un seul artefact déployé et une seule frontière de sécurité à
+  gouverner. Le middleware d'autorisation (DT-006) y est appliqué de façon centrale.
+
+### [DT-012] Hachage des mots de passe — PBKDF2 via WebCrypto
+- 2026-08-16 · `tech-lead` · Statut : actée
+- **Contexte** : l'auth maison (DT-005) s'exécute dans un **Cloudflare Worker** (edge).
+  Les libs Node natives de hachage (bcrypt natif) n'y sont pas disponibles ; il faut
+  un mécanisme compatible runtime edge.
+- **Décision** : **PBKDF2 via l'API WebCrypto** (native aux Workers, zéro dépendance),
+  avec sel par utilisateur et nombre d'itérations élevé. Les paramètres précis
+  (itérations, longueur de sel/dérivée) sont fixés par la tâche `US001-BACK` et
+  **validés en gate** (code-quality + architecture, R3).
+- **Alternatives écartées** : bcrypt natif (indisponible en edge) ; bcrypt/argon2 en
+  WASM (dépendance et poids de bundle non justifiés vu la volumétrie et la robustesse
+  suffisante de PBKDF2 correctement paramétré).
+- **Conséquences** : hachage sans dépendance externe, aligné sur le runtime.
+  **Dette assumée** : PBKDF2 est moins résistant que argon2 au matériel dédié — jugé
+  acceptable au vu du volume et du modèle de menace ; réévaluable (migration de
+  schéma de hachage possible ultérieurement).
+
+### [DT-013] Structure du monorepo Nx & frontières de modules
+- 2026-08-16 · `tech-lead` · Statut : actée
+- **Contexte** : le socle greenfield doit poser des frontières claires entre front,
+  back, contrats partagés et IaC pour éviter les couplages et les silos (DF-001).
+- **Décision** : arborescence `apps/web` (SPA Angular+Material+PWA), `apps/api`
+  (Worker Hono unique), `libs/shared-contracts` (types/DTO, énum des 4 cercles, codes
+  d'erreur), `infra/terraform` (IaC Cloudflare), `migrations/` (schéma D1),
+  `.github/workflows/` (CI/CD). **Règle** : `web` et `api` ne partagent **que** via
+  `shared-contracts` ; aucun import croisé app↔app.
+- **Alternatives écartées** : dépôts séparés (perte du partage de types, DT-001) ;
+  contrats dupliqués de part et d'autre (dérive front/back).
+- **Conséquences** : contrat d'API typé et partagé, frontières nettes, une
+  responsabilité par unité. À respecter dès la tâche de bootstrap `SOCLE-T01`.
+
+### [DT-014] Stratégie de cache du service worker (proposée, conditionnée à US-003)
+- 2026-08-16 · `tech-lead` · Statut : **proposée** (conditionnée au tirage d'US-003 ;
+  à confirmer/escalader avant démarrage — cf. A5/R6 du sprint-plan) · _Instruit PO-T4._
+- **Contexte** : si la vitrine US-003 est tirée, il faut concilier la **publication
+  instantanée** du contenu runtime (DT-007) avec le cache du service worker (DT-009).
+- **Décision proposée** : **network-first** sur les appels API de contenu (fraîcheur
+  garantie, publication instantanée préservée) ; **cache-first sur les assets
+  versionnés** (JS/CSS/fonts/icônes) ; **invalidation du service worker à chaque
+  déploiement**. Pas d'usage hors-ligne des données au-delà de l'app shell.
+- **Alternatives écartées** : cache-first sur le contenu (casserait la publication
+  instantanée DT-007) ; offline complet des données (hors périmètre DT-009).
+- **Conséquences** : app shell fiable et installable sans figer le contenu éditable.
+  **Statut non définitif** : décision potentiellement structurante — à **acter ou
+  escalader à l'humain** (E1 de l'`exec-plan.md`) uniquement si US-003 entre
+  effectivement en dev.
+
 ---
 
 ## Points ouverts / différés (non gravés comme décidés)
 
-- **PO-T1 · Structuration du Worker (unique vs séparés)** : à trancher au découpage.
-  **Préférence TechLead : Worker Hono unique** (simplicité de déploiement/maintenance
-  pour un mainteneur solo, volumétrie faible) ; des Workers séparés (ex. auth vs
-  métier) ne seront envisagés que si un besoin précis le justifie. Non figé.
+- **PO-T1 · Structuration du Worker (unique vs séparés)** : **RÉSOLU → DT-011**
+  (Worker Hono unique, acté au découpage du Sprint 1).
 - **PO-T2 · US-013 relais réseaux sociaux (Facebook/Instagram)** : **Should à risque
   externe** (API Meta — auth, app review, permissions ; stories éphémères
   incertaines). Approche pressentie : **module côté Worker (fetch + cache KV)**,
@@ -253,13 +311,11 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   mécanisme à instruire au moment de la story.
 - **PO-T3 · Production séparée** (cf. DT-008) : à rouvrir avant exploitation réelle.
 - **PO-T4 · Périmètre offline & stratégie de cache du service worker** (cf. DT-009) :
-  jusqu'où va le hors-ligne (app shell seul, ou lecture offline de certains contenus
-  vitrine / données de gestion) ? Quelle **stratégie de fraîcheur** concilier avec la
-  **publication instantanée** du contenu runtime de DT-007 (ex. network-first sur les
-  appels API/contenu, cache-first sur les assets versionnés) et quelle **politique
-  d'invalidation** à chaque déploiement ? Décision structurante **non tranchée** — à
-  instruire, pas à graver ici.
+  **instruit par DT-014** (proposée, network-first sur le contenu / cache-first sur
+  les assets versionnés / invalidation au déploiement). **Reste à acter ou escalader
+  avant démarrage d'US-003** (E1) — non gravé tant que la story n'est pas tirée. Le
+  périmètre offline au-delà de l'app shell demeure ouvert.
 - **PO-T5 · Thématisation Angular Material** (cf. DT-010) : définition de la
   **palette/thème aux couleurs du club**, densité, éventuel dark mode, et niveau de
   personnalisation vs thème par défaut. À cadrer avec l'apport design/branding — non
-  tranché.
+  tranché. **Sprint 1 : thème Material par défaut** (décision A4 du sprint-plan).
