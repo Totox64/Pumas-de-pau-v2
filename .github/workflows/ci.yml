@@ -1,0 +1,56 @@
+name: CI
+
+# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected.
+# Doit rester exécutable SANS AUCUN secret (aucune étape de déploiement ici,
+# voir cd.yml). Frontière DT-003 : ce workflow ne touche ni à l'infra
+# (Terraform) ni au déploiement (wrangler) — uniquement build/lint/test.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  affected:
+    name: Lint · Test · Build (nx affected)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Historique complet requis par `nx affected` / nx-set-shas pour
+          # comparer contre la base (branche par défaut du repo = master).
+          fetch-depth: 0
+
+      - name: Derive Nx base/head SHAs for affected commands
+        uses: nrwl/nx-set-shas@v4
+        with:
+          main-branch-name: master
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack (pins pnpm via package.json "packageManager")
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (nx affected)
+        run: pnpm exec nx affected -t lint --parallel=3
+
+      - name: Test (nx affected)
+        run: pnpm exec nx affected -t test --parallel=3
+
+      - name: Build (nx affected)
+        run: pnpm exec nx affected -t build --parallel=3
