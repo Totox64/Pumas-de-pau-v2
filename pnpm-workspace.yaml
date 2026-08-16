@@ -1,0 +1,13 @@
+# Monorepo Nx en layout "integrated" (un package.json racine, projets via
+# project.json + chemins tsconfig). Ce fichier ne sert ici qu'a approuver les
+# scripts de build des dependances (pnpm v11 les bloque par defaut).
+# Complete par les taches suivantes (T03 ajoutera p.ex. workerd/wrangler).
+allowBuilds:
+  '@parcel/watcher': true
+  '@swc/core': true
+  esbuild: true
+  less: true
+  lmdb: true
+  msgpackr-extract: true
+  nx: true
+  unrs-resolver: true

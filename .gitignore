@@ -1,3 +1,38 @@
 # Fichiers d'avancement jetables des developers (reprise sur interruption).
 # Persistants en local pour survivre à une coupure, mais hors du versionnement.
 docs/sprint/progress/
+
+# --- Monorepo Nx + pnpm (SOCLE-T01) ---
+# Sorties de compilation
+dist
+tmp
+out-tsc
+
+# Dependances
+node_modules
+
+# Cache Nx & donnees de graphe
+.nx/cache
+.nx/workspace-data
+.nx/polygraph
+.nx/self-healing
+.nx/migrate-runs
+
+# Angular
+.angular
+
+# Couverture de tests & timestamps Vite
+/coverage
+vite.config.*.timestamp*
+vitest.config.*.timestamp*
+
+# VSCode : versionne uniquement les fichiers d'equipe utiles
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# Fichiers systeme
+.DS_Store
+Thumbs.db
