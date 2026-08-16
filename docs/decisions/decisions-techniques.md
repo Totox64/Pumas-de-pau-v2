@@ -82,7 +82,8 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   code et migrations) — écarté : Terraform gère mal le cycle de vie applicatif et
   les migrations de schéma.
 - **Conséquences** : responsabilités claires (infra vs applicatif). À respecter dès
-  la mise en place du dépôt et des workflows.
+  la mise en place du dépôt et des workflows. **Précisé par DT-017** (double chaîne
+  de build) et **DT-018** (empreinte Terraform du Worker limitée à son domaine).
 
 ### [DT-004] Persistance des données — tout Cloudflare
 - 2026-08-09 · `tech-lead` · Statut : actée
@@ -281,6 +282,8 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   contrats dupliqués de part et d'autre (dérive front/back).
 - **Conséquences** : contrat d'API typé et partagé, frontières nettes, une
   responsabilité par unité. À respecter dès la tâche de bootstrap `SOCLE-T01`.
+  **Précisé par DT-015** : les frontières sont **techniquement** portées par les
+  tags Nx (`enforce-module-boundaries`), le layout étant « integrated classique ».
 
 ### [DT-014] Stratégie de cache du service worker (proposée, conditionnée à US-003)
 - 2026-08-16 · `tech-lead` · Statut : **proposée** (conditionnée au tirage d'US-003 ;
@@ -296,7 +299,139 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **Conséquences** : app shell fiable et installable sans figer le contenu éditable.
   **Statut non définitif** : décision potentiellement structurante — à **acter ou
   escalader à l'humain** (E1 de l'`exec-plan.md`) uniquement si US-003 entre
-  effectivement en dev.
+  effectivement en dev. **Précision T02** : l'invalidation à chaque déploiement est
+  assurée par le **mécanisme standard `@angular/service-worker`** (regénération de
+  `ngsw.json` avec hashes de contenu à chaque build de prod), sans dispositif ad hoc
+  — sous réserve que Cloudflare Pages ne cache pas agressivement `index.html`/
+  `ngsw.json` (à vérifier en config réelle, cf. DT-020 / T05).
+
+### [DT-015] Layout Nx « integrated classique » & approbation des build scripts pnpm
+- 2026-08-16 · `tech-lead` · Statut : actée (consolidation SOCLE-T01)
+- **Contexte** : Nx 23 propose par défaut le setup « TS solution » (project
+  references), mais **@nx/angular ne le supporte pas** (« The Angular framework
+  doesn't support a TypeScript setup with project references »). Par ailleurs, pnpm
+  v11 **bloque par défaut** l'exécution des build scripts des dépendances.
+- **Décision** :
+  - Monorepo en **layout Nx « integrated classique »** : un `package.json` racine,
+    projets décrits par `project.json`, partage via chemins `tsconfig.base.json`
+    + **tags Nx** (les projets ne sont **pas** des packages pnpm indépendants).
+  - **Approbation explicite** des build scripts via `pnpm-workspace.yaml →
+    allowBuilds: { <pkg>: true }`. Le champ `onlyBuiltDependencies` **n'est pas
+    honoré** dans ce contexte. Toute nouvelle dépendance à build script (ex.
+    `esbuild`, `@swc/core`, `unrs-resolver`, `workerd`, …) **doit** y être ajoutée.
+- **Alternatives écartées** : layout « TS solution » (incompatible @nx/angular) ;
+  dépôts/packages pnpm séparés (perte du partage de types, contraire à DT-001/DT-013).
+- **Conséquences** : les frontières de modules sont portées par les **tags Nx +
+  `enforce-module-boundaries`** (DT-013), pas par des packages pnpm. Vigilance
+  transverse : toute tâche ajoutant une dépendance à post-install doit penser à
+  `allowBuilds`, sinon l'install passe en silence mais casse à l'exécution.
+
+### [DT-016] Stratégie de test du monorepo — Vitest partout, Worker via `app.request()`
+- 2026-08-16 · `tech-lead` · Statut : actée (consolidation SOCLE-T01/T03)
+- **Contexte** : besoin d'une histoire de test **cohérente** sur front (Angular),
+  back (Worker Hono) et libs. `@nx/node` ne câble pas Vitest nativement.
+- **Décision** :
+  - **Vitest** = unique runner de test du monorepo. Front via
+    `@analogjs/vitest-angular` ; `apps/api` en `@nx/node` avec **Vitest câblé
+    manuellement** (`vitest.config.mts` + `tsconfig.spec.json`).
+  - Tests du Worker via **`app.request()` de Hono** en environnement Vitest
+    **`node`** (Hono est runtime-agnostique ; les bindings sont **mockés** et passés
+    en 3ᵉ argument `app.request(path, init, env)`).
+- **Alternatives écartées** : **`@cloudflare/vitest-pool-workers`** (workerd réel +
+  vrais bindings D1/KV) — plus fidèle mais lourd, **écarté au socle** ; **à
+  réévaluer par US001-BACK** si l'auth exige des tests d'intégration D1/KV réels.
+  Jest (hétérogénéité inutile avec le front Vitest).
+- **Conséquences** : une seule chaîne de test, feedback rapide, zéro infra de test
+  spécifique. **Dette assumée** : les tests unitaires n'exercent pas le runtime
+  workerd réel ; la fidélité d'intégration D1/KV est déléguée aux tests locaux
+  `wrangler` et, si besoin, à un pool-workers ciblé introduit ultérieurement.
+
+### [DT-017] Double chaîne de build du Worker — précision de DT-003
+- 2026-08-16 · `tech-lead` · Statut : actée (précise DT-003)
+- **Contexte** : `nx build api` (esbuild) et le bundling `wrangler` produisent deux
+  artefacts distincts ; sans règle claire, risque de confondre « lequel est déployé ».
+- **Décision** : `nx build api` (esbuild) ne sert qu'au **typecheck / gate CI** ;
+  l'artefact Worker **réellement déployé est bundlé par `wrangler`** (`dev`/`deploy`).
+  `main.ts` exporte `default` (format module Worker) consommé par wrangler. Conforme
+  à la frontière **DT-003** (wrangler = cycle de vie applicatif).
+- **Alternatives écartées** : n'avoir que le build wrangler (perte du gate typecheck
+  rapide en CI) ; déployer l'artefact esbuild Nx (non conçu pour le runtime Worker).
+- **Conséquences** : gate CI de typecheck découplé du bundling de prod. Vigilance :
+  la sortie `dist` Nx de `api` **n'est pas** l'artefact déployable.
+
+### [DT-018] Empreinte Terraform du Worker limitée à son domaine custom — précision de DT-003
+- 2026-08-16 · `tech-lead` · Statut : actée (précise DT-003)
+- **Contexte** : le provider `cloudflare` v5 **exige le code du script** pour
+  déclarer un `cloudflare_workers_script` — ce qui ferait piloter le déploiement de
+  code par Terraform, **contraire à DT-003**.
+- **Décision** : Terraform ne déclare du Worker **que son domaine custom**
+  (`cloudflare_workers_custom_domain`, référençant le service `pumas-api-sandbox` via
+  l'attribut `service`), **pas** le `workers_script`. La création du service et le
+  code restent gérés par **wrangler/CI** (le premier `wrangler deploy` crée le service).
+- **Alternatives écartées** : `cloudflare_workers_script` en Terraform (violerait
+  DT-003 en couplant IaC et cycle de vie du code applicatif).
+- **Conséquences** : séquence d'`apply` : socle (domaines off) → **premier `wrangler
+  deploy`** (crée le service) → activation du domaine custom (`apply` avec
+  `enable_custom_domains`). Pages de même en **direct-upload** (pas de `source`
+  Terraform). Documenté dans `infra/terraform/README.md`.
+
+### [DT-019] Backend d'état Terraform — R2 distant verrouillé (recommandé, à confirmer avant apply partagé)
+- 2026-08-16 · `tech-lead` · Statut : **proposée** — **décision structurante escaladée
+  à l'humain** (go + bootstrap) · _Instruit le point ouvert PO-T6._
+- **Contexte** : le socle T04 tourne en backend d'état **local** (dry-run). Un état
+  local ne permet ni collaboration ni `apply` en CI sans risque de corruption /
+  divergence. Il faut un **backend distant verrouillé** avant tout `apply` partagé.
+- **Décision (recommandation du TechLead)** : backend **R2** (S3-compatible) —
+  cohérent **tout-Cloudflare** (DT-002/DT-004), zéro service tiers, résidence **UE**
+  (DT-006). Verrouillage d'état via le **lockfile natif du backend S3** (`use_lockfile`,
+  Terraform ≥ 1.10 — la version outillée T04 est **1.10.5**), **sans DynamoDB**.
+- **Alternatives écartées** : rester en état local (pas de collaboration/CI sûre) ;
+  Terraform Cloud / backend hors-UE (contraire au tout-Cloudflare et à DT-006) ;
+  backend S3 AWS (introduit un fournisseur hors périmètre).
+- **Conséquences / escalade** : **bootstrap chicken-and-egg** — le bucket d'état R2
+  doit **préexister** (créé hors du state qu'il héberge) et requiert des credentials
+  Cloudflare (E4). En tant que décision **structurante**, elle est **remontée à
+  l'humain** : à confirmer, et à **acter (bascule local → R2) AVANT le premier `apply`
+  partagé/CI**. Tant que non tranché : `apply` **uniquement en local par l'humain**,
+  **jamais en CI**. La compatibilité exacte R2 ↔ verrouillage natif S3 est à valider
+  au moment de la bascule.
+
+### [DT-020] Conventions CI/CD GitHub Actions
+- 2026-08-16 · `tech-lead` · Statut : actée (consolidation SOCLE-T05)
+- **Contexte** : convergence du socle en **CI** (`nx affected`) + **CD** (Pages,
+  `wrangler deploy`, migrations D1) alors que les secrets Cloudflare ne sont pas
+  encore fournis (E4) et que la branche par défaut du repo est **`master`** (pas `main`).
+- **Décision** :
+  - **SHAs `affected`** dérivés par `nrwl/nx-set-shas@v4` avec
+    **`main-branch-name: master`** (évite de modifier `nx.json`, fichier partagé).
+  - **Dégradation propre du CD sans secrets** : jobs de déploiement gardés par
+    `if: secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != ''`
+    → **`skipped`** (jamais rouge) tant que E4 non fourni.
+  - **Ordre de déploiement** : migrations D1 (`--remote`) **avant** `wrangler deploy`
+    du Worker (schéma à jour avant le nouveau code) ; front (`pages deploy`)
+    **indépendant/parallèle**. Réutilise les targets Nx `api:deploy` /
+    `api:d1-migrate-remote` de T03 (pas de duplication). Conforme **DT-003**.
+  - **Pas de GitHub Environments** : un seul env `sandbox` (DT-008) → secrets de repo
+    simples. Secrets attendus (noms standard wrangler) : `CLOUDFLARE_API_TOKEN`,
+    `CLOUDFLARE_ACCOUNT_ID`. **Node 24** en CI (engines `@angular/cli`).
+- **Alternatives écartées** : modifier `nx.json` `defaultBase` (fichier partagé, hors
+  périmètre) ; GitHub Environments (sur-ingénierie pour un env unique) ; confier
+  migrations/déploiement à Terraform (violerait DT-003).
+- **Conséquences** : CI **100 % fonctionnelle sans secret** ; CD prêt, activé par la
+  seule création des 2 secrets (après `apply` Terraform + report des ids réels D1/KV
+  dans `wrangler.toml`). Réévaluable si `prod` est instruit (DT-008 différé).
+
+> **Décisions T02/T04 examinées et NON gravées** (mineures, réversibles ou déjà
+> couvertes — regroupées ici pour ne pas polluer le journal) :
+> - **Thème Material `azure-blue`** (T02) : thème par défaut **réversible** (un
+>   `mat.theme()`), aucune charte club → relève du point ouvert **PO-T5**
+>   (thématisation), pas d'une DT dédiée.
+> - **Câblage manuel `provideAnimationsAsync()` / `@angular/animations`** et
+>   **manifest `name`/`short_name`/`<title>` en placeholder « web »** (T02) : détails
+>   d'implémentation **cosmétiques**, non structurants — à harmoniser au fil des US.
+> - **Provider Cloudflare épinglé `~> 5.0` + lock committé**, **nommage dérivé de
+>   `var.environment`**, **domaines custom gated** (T04) : bonnes pratiques
+>   d'implémentation déjà cadrées par **DT-006/DT-008** et `infra/naming.md`.
 
 ---
 
@@ -318,4 +453,16 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **PO-T5 · Thématisation Angular Material** (cf. DT-010) : définition de la
   **palette/thème aux couleurs du club**, densité, éventuel dark mode, et niveau de
   personnalisation vs thème par défaut. À cadrer avec l'apport design/branding — non
-  tranché. **Sprint 1 : thème Material par défaut** (décision A4 du sprint-plan).
+  tranché. **Sprint 1 : thème Material par défaut `azure-blue`** (décision A4 du
+  sprint-plan, posé par SOCLE-T02, réversible).
+- **PO-T6 · Backend d'état Terraform distant** (cf. DT-019) : **recommandation R2
+  verrouillé** posée, mais **décision structurante escaladée à l'humain**. À
+  **confirmer et acter (bascule local → R2) AVANT tout `apply` partagé/CI**. Bootstrap
+  (bucket d'état préexistant + credentials Cloudflare, E4) à prévoir. Tant que non
+  tranché : `apply` en **local uniquement**, par l'humain.
+- **PO-T7 · Report des ids réels D1/KV dans `apps/api/wrangler.toml`** (opérationnel,
+  pas une décision d'archi) : `wrangler.toml` porte des **ids placeholder** (posés par
+  T03) ; les valeurs réelles proviennent de l'`apply` Terraform (outputs T04) et
+  doivent être reportées **avant le premier déploiement CD réel**. **Aucune tâche du
+  plan ne porte explicitement cette étape** — à confier à l'humain ou à une micro-tâche
+  (arbitrage orchestrateur/humain).
