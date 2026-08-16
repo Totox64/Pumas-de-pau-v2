@@ -1,0 +1,15 @@
+-- Migration 0001 — baseline du schéma D1 (`pumas-db-sandbox`).
+--
+-- SOCLE-T03 : migration **initiale volontairement vide** (aucun DDL). Elle sert
+-- de socle applicable proprement et valide l'outillage `wrangler d1 migrations`
+-- (table de suivi `d1_migrations` créée/renseignée à l'application).
+--
+-- Les tables métier arrivent dans les migrations suivantes :
+--   * US001-BACK : users, rôles (4 cercles), sessions.
+--   * US002-BACK : catégories, équipes, joueurs, rattachements (marquage mineur).
+--   * US003-BACK : contenu de la vitrine.
+--
+-- Frontière DT-003 : ces migrations sont jouées par wrangler/CI, jamais par
+-- Terraform. Données en UE (DT-006) — la localisation weur est fixée à la
+-- création de la base (Terraform T04), pas ici.
+SELECT 1;

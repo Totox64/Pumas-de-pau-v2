@@ -79,6 +79,42 @@
           "buildTarget": "api:build:production"
         }
       }
+    },
+    "dev": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wrangler dev",
+        "cwd": "apps/api"
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wrangler deploy",
+        "cwd": "apps/api"
+      }
+    },
+    "d1-migrate-create": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wrangler d1 migrations create pumas-db-sandbox {args.name}",
+        "cwd": "apps/api"
+      }
+    },
+    "d1-migrate-local": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wrangler d1 migrations apply pumas-db-sandbox --local",
+        "cwd": "apps/api"
+      }
+    },
+    "d1-migrate-remote": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "wrangler d1 migrations apply pumas-db-sandbox --remote",
+        "cwd": "apps/api"
+      }
     }
   }
 }

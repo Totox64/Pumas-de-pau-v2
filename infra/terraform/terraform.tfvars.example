@@ -1,0 +1,30 @@
+# Exemple de variables Terraform — À COPIER en `terraform.tfvars` (non versionné)
+# ou à exporter en variables d'environnement TF_VAR_*.
+#
+#   cp terraform.tfvars.example terraform.tfvars   puis renseigner les valeurs.
+#
+# ⚠️ NE JAMAIS committer terraform.tfvars ni de secret en clair.
+#    Le .gitignore racine exclut *.tfvars (sauf ce *.example).
+
+# --- Compte & authentification (escalade E4 — fournis par le bureau) --------
+cloudflare_account_id = "REMPLACER_PAR_ACCOUNT_ID"
+# Préférer l'export en variable d'environnement pour le token :
+#   export TF_VAR_cloudflare_api_token="..."   (bash)
+#   $env:TF_VAR_cloudflare_api_token="..."      (PowerShell)
+# cloudflare_api_token = "REMPLACER_PAR_TOKEN"   # secret — éviter en clair
+
+# --- Environnement (DT-008 : sandbox unique) --------------------------------
+environment = "sandbox"
+
+# --- Localisation des données (UE — DT-006) ---------------------------------
+data_location = "weur"
+
+# --- Pages ------------------------------------------------------------------
+pages_production_branch = "main"
+
+# --- Domaine custom (escalade E4) -------------------------------------------
+# Laisser à false tant que le domaine/zone ne sont pas confirmés.
+enable_custom_domains = false
+# zone_id      = "REMPLACER_PAR_ZONE_ID"
+# web_hostname = "www.exemple.fr"
+# api_hostname = "api.exemple.fr"

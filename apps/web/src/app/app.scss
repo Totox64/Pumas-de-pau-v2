@@ -1,0 +1,32 @@
+// App shell mobile-first (SOCLE-T02, DT-009). Le sidenav est superposé
+// ("over") sur mobile et fixe ("side") au-dessus du seuil handset (voir
+// app.ts / BreakpointObserver) : ces règles ne fixent qu'une largeur, la
+// bascule de mode est gérée par Angular Material.
+.app-shell {
+  height: 100dvh;
+
+  &__sidenav {
+    width: 240px;
+  }
+
+  &__toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  &__title {
+    margin-left: 0.5rem;
+  }
+
+  &__content {
+    padding: 1rem;
+    // Confort de lecture mobile : pas de zoom nécessaire (DT-009 DoD).
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  &__nav-link--active {
+    font-weight: 600;
+  }
+}

@@ -1,4 +1,38 @@
-<!-- Placeholder de socle (SOCLE-T01). Le shell reel (Material + PWA,
-     mobile-first) est pose par SOCLE-T02. -->
-<h1>{{ title }}</h1>
-<router-outlet></router-outlet>
+<!-- App shell mobile-first (SOCLE-T02, DT-009/010) : toolbar + sidenav Material. -->
+<mat-sidenav-container class="app-shell">
+  <mat-sidenav
+    class="app-shell__sidenav"
+    [mode]="sidenavMode()"
+    [opened]="sidenavOpened()"
+  >
+    <mat-nav-list>
+      <a
+        mat-list-item
+        routerLink="/"
+        routerLinkActive="app-shell__nav-link--active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeSidenavOnHandset()"
+      >
+        Accueil
+      </a>
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar color="primary" class="app-shell__toolbar">
+      <button
+        mat-icon-button
+        type="button"
+        (click)="toggleSidenav()"
+        aria-label="Afficher ou masquer le menu de navigation"
+      >
+        <mat-icon>menu</mat-icon>
+      </button>
+      <span class="app-shell__title">{{ title }}</span>
+    </mat-toolbar>
+
+    <main class="app-shell__content">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

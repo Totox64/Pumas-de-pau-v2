@@ -6,6 +6,7 @@
       "vitest/globals",
       "vitest/importMeta",
       "vite/client",
+      "@cloudflare/workers-types",
       "node",
       "vitest"
     ]

@@ -33,6 +33,32 @@ vitest.config.*.timestamp*
 !.vscode/settings.json
 !.vscode/tasks.json
 
+# --- Cloudflare Worker / Wrangler (SOCLE-T03) ---
+# Etat local wrangler/miniflare, DB D1 locale, secrets de dev
+.wrangler/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# --- Terraform / IaC Cloudflare (SOCLE-T04) ---
+# Repertoire de travail provider + etat + secrets. On VERSIONNE .terraform.lock.hcl
+# (verrouillage des versions de providers) mais JAMAIS l'etat ni les variables.
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.tfplan
+.terraformrc
+terraform.rc
+
 # Fichiers systeme
 .DS_Store
 Thumbs.db

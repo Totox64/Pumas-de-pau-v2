@@ -1,0 +1,40 @@
+# Configuration du Worker `api` (Hono unique — DT-011).
+#
+# Frontiere DT-003 : ce fichier pilote **wrangler** (dev local, `deploy`, et
+# **migrations D1**). Il NE provisionne PAS l'infra — la creation des ressources
+# (D1/KV/R2, location UE, domaine) reste declaree par Terraform (SOCLE-T04).
+# Les noms de ressources et de bindings suivent le contrat `infra/naming.md`
+# (SOCLE-T01). Un seul environnement a ce stade : `sandbox` (DT-008).
+#
+# Les identifiants (`database_id`, KV `id`) sont des PLACEHOLDERS : ils sont
+# produits a la creation des ressources (Terraform T04 / wrangler) et injectes
+# via les secrets/vars de la CI (escalade E4). Ils permettent le dev LOCAL
+# (`--local`, workerd/miniflare) sans compte Cloudflare.
+
+name = "pumas-api-sandbox"
+main = "src/main.ts"
+compatibility_date = "2026-08-16"
+
+# ── D1 (relationnel) : comptes/roles, referentiel, contenu vitrine (DT-004).
+#    location = weur (UE, DT-006) est fixee A LA CREATION (Terraform T04), pas ici.
+#    Les migrations de schema vivent dans /migrations (DT-003), jouees par wrangler.
+[[d1_databases]]
+binding = "DB"
+database_name = "pumas-db-sandbox"
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder — E4
+migrations_dir = "../../migrations"
+
+# ── KV sessions : cookie signe + KV (DT-005).
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "0000000000000000000000000000sess" # placeholder — E4
+
+# ── KV cache / configuration (DT-004).
+[[kv_namespaces]]
+binding = "CACHE"
+id = "00000000000000000000000000cache0" # placeholder — E4
+
+# ── R2 medias & assets lourds : images vitrine, etc. (DT-004).
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pumas-media-sandbox"

@@ -1,11 +1,14 @@
 /**
- * Point d'entrée du Worker `api` (placeholder de socle — SOCLE-T01).
+ * Point d'entrée du Worker `api` (Hono unique — DT-011, SOCLE-T03).
  *
- * NB périmètre : ce fichier n'est qu'un point d'entrée minimal permettant au
- * projet de builder / lint / tester. Le vrai socle Hono (Worker unique, DT-011),
- * les bindings D1/KV/R2 et la route `GET /health` sont posés par SOCLE-T03.
+ * Cloudflare charge l'export `default` (format module Worker) : une instance
+ * Hono expose un `fetch` compatible et sert donc directement de handler. Le
+ * Worker réel est bundlé/déployé par **wrangler** (`wrangler dev` / `deploy`),
+ * jamais par Terraform (frontière DT-003). La cible `nx build api` ne sert, elle,
+ * qu'à valider la compilation TypeScript en CI.
  */
-import { health } from './app/health';
+import { createApp } from './app';
 
-// Placeholder : simple trace de démarrage, remplacée par le bootstrap Hono (T03).
-console.log(`api worker placeholder — health: ${health().status}`);
+const app = createApp();
+
+export default app;
