@@ -187,3 +187,44 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
   - Point de vigilance : la procédure manuelle doit être **effectivement
     rédigée** côté bureau pour que le critère soit tenu à la livraison ; à
     vérifier au verdict d'acceptation d'US-010.
+
+### [DF-005] Acceptation d'un socle de droits sans son écran d'administration
+- 2026-08-17 · `product-owner` · Statut : actée · _Fait jurisprudence sur
+  l'acceptation d'[US-001](../sprint/backlog.md#us-001-socle-didentité-et-de-droits-4-cercles)._
+- **Contexte** : à la livraison d'US-001 (socle d'identité & droits, 4 cercles),
+  la capacité back d'attribution/retrait de rôle (`PUT /users/:id/role`, réservée
+  `bureau-admin`) est présente, correctement autorisée et prouvée, et le 3e
+  critère d'acceptation (« les accès reflètent ce changement à sa prochaine
+  session ») est satisfait. Mais **aucun écran front** d'administration des rôles
+  n'a été livré ce sprint : l'action ne s'exécute aujourd'hui que par appel API
+  direct, donc **non pilotable par un `bureau-admin` non technique** — en tension
+  avec le fil rouge d'autonomie de DF-001.
+- **Décision** :
+  - **US-001 est ACCEPTÉE** : le cœur de valeur de la story est le **socle de
+    cloisonnement des 4 cercles** (mécanisme d'authentification + autorisation
+    serveur faisant autorité), et non l'UX d'administration des rôles. Les trois
+    critères d'acceptation sont tenus ; l'absence d'écran d'admin **n'est pas** un
+    critère d'US-001.
+  - L'**écran d'administration des comptes & rôles** est extrait en **story
+    dédiée US-017** (priorité **Should**), portant la mise en conformité au fil
+    rouge d'autonomie pour ce geste bureau.
+  - **Règle de jurisprudence** : une story qui livre un **mécanisme de droits /
+    socle transverse** peut être acceptée **sans son écran d'administration**, dès
+    lors que (1) ses propres critères d'acceptation sont tenus et (2) l'absence
+    d'UX de pilotage est **tracée comme réserve** et **reportée en story
+    explicite**. Le fil rouge « pilotable par un non-technique » (DF-001) reste
+    **exigible au niveau du MVP**, pas nécessairement au niveau de chaque story de
+    socle prise isolément.
+- **Alternatives écartées** :
+  - *Rejeter US-001 faute d'écran d'admin* — écartée : le socle est fonctionnel,
+    prouvé et débloque les stories suivantes ; le rejeter figerait l'incrément
+    pour une exigence relevant d'une autre unité de valeur (YAGNI, incrément
+    indépendant démontrable).
+  - *Considérer l'écran d'admin implicitement inclus dans US-001* — écartée : il
+    ne figure pas dans ses critères et constitue un incrément de valeur distinct.
+- **Conséquences** :
+  - US-001 close et acceptée ; **US-017 ajoutée au backlog** (Should) et à
+    planifier avant que le MVP soit déclaré adoptable par le bureau.
+  - Point de vigilance MVP : tant qu'US-017 n'est pas livrée, toute attribution de
+    rôle requiert une intervention technique — acceptable en phase de montage, à
+    résorber avant bascule en usage réel par le bureau.

@@ -50,6 +50,39 @@ acté hors périmètre de ce premier incrément.
 - **Priorité** : Must
 - **Valeur métier** : Élevée — prérequis à toute fonction interne et à la
   conformité RGPD (cloisonnement des données).
+- **Verdict (2026-08-17, livraison back + front `e0f3d33`, 3 gates verts)** :
+  **ACCEPTÉ.**
+  - _Critère 1 — visiteur non connecté refusé & invité à se connecter_ :
+    **satisfait.** Côté serveur `requireCircle` renvoie `401 UNAUTHENTICATED`
+    avant tout handler ; côté front `circleGuard` redirige le `public` vers
+    `/login` (test d'intégration `app.routes.spec.ts` (a), assertion stricte
+    `router.url === '/login'`).
+  - _Critère 2 — `coach-staff` accède à la gestion d'équipe mais pas aux écrans
+    `bureau-admin`_ : **satisfait.** Hiérarchie `hasCircle` partagée back/front
+    (source unique `shared-contracts`) ; API `PUT /users/:id/role` sous
+    `requireCircle('bureau-admin')` → `403 FORBIDDEN` pour un coach ; front prouvé
+    par les tests (b) coach bloqué sur `/bureau-admin` → `/access-denied`, (d)
+    coach OK sur `/espace-coach`, et (c) bureau-admin OK sur `/bureau-admin`.
+  - _Critère 3 — attribution/retrait de rôle par le `bureau-admin`, effectif à la
+    prochaine session_ : **satisfait avec réserve.** La capacité existe et est
+    correctement autorisée (`PUT /users/:id/role` réservé `bureau-admin` ; rôle
+    figé dans la session KV au login puis reflété à la reconnexion — conforme au
+    libellé « à sa prochaine session »). **Réserve fonctionnelle** : pas d'écran
+    d'administration des rôles ce sprint — l'action ne passe aujourd'hui que par
+    appel API direct, donc **non pilotable par un `bureau-admin` non technique**
+    (tension avec le fil rouge d'autonomie DF-001). Réserve **acceptable dans le
+    périmètre d'US-001** (dont le cœur de valeur est le socle de cloisonnement,
+    non l'UX d'admin) : elle **ne bloque pas l'acceptation** mais **doit devenir
+    une story dédiée** (→ US-017 ci-dessous) avant que le MVP soit considéré
+    adoptable par le bureau. Jurisprudence actée : [DF-005](../decisions/decisions-fonctionnelles.md#df-005-acceptation-dun-socle-de-droits-sans-son-écran-dadministration).
+  - _Notes de périmètre (sans impact sur le verdict)_ : l'exercice des droits RGPD
+    (accès/suppression) reste un **process manuel** relevant d'US-010 (DF-004),
+    pas d'US-001 ; les pages `espace-coach` / `bureau-admin-space` sont des écrans
+    de **démonstration** des critères, à remplacer par les écrans métier des
+    stories suivantes ; les dettes techniques signalées par la doc
+    (`SESSION_SECRET` à provisionner, itérations PBKDF2, `SameSite` selon
+    topologie de déploiement) relèvent du TechLead au déploiement et n'affectent
+    pas la valeur métier livrée.
 
 ### [US-002] Référentiel commun : catégories, équipes, joueurs
 - **User story** : En tant que bureau-admin, je veux gérer les catégories
@@ -65,6 +98,24 @@ acté hors périmètre de ce premier incrément.
 - **Priorité** : Must
 - **Valeur métier** : Élevée — évite de recréer les silos que le projet veut
   supprimer ; socle de la gestion d'équipe et des futurs calendriers/licences.
+
+### [US-017] Écran d'administration des comptes & rôles (bureau-admin)
+- **User story** : En tant que `bureau-admin`, je veux attribuer/retirer les rôles
+  des comptes depuis une interface dédiée afin de gérer les droits sans passer par
+  un appel API technique.
+- **Critères d'acceptation** :
+  - Étant donné le `bureau-admin`, quand il ouvre l'écran d'administration, alors
+    il voit la liste des comptes et leur rôle courant.
+  - Étant donné un compte, quand le `bureau-admin` change son rôle via l'écran,
+    alors le changement est enregistré (API `PUT /users/:id/role`) et effectif à
+    la prochaine session du compte cible — sans intervention technique.
+  - Étant donné un utilisateur non `bureau-admin`, quand il tente d'accéder à
+    l'écran, alors l'accès est refusé (`/access-denied`).
+- **Priorité** : Should
+- **Valeur métier** : Moyenne-élevée — matérialise le fil rouge d'autonomie
+  (DF-001) pour la gestion des droits ; complète la capacité back livrée en
+  US-001 (dont le back `PUT /users/:id/role` est déjà en place). Issue de la
+  réserve d'acceptation d'US-001 (DF-005).
 
 ---
 
@@ -324,6 +375,7 @@ acté hors périmètre de ce premier incrément.
 |--------|-----------------------------------------|------------|-------------|
 | US-001 | Socle identité & droits (4 cercles)     | Fondation  | Must        |
 | US-002 | Référentiel catégories/équipes/joueurs  | Fondation  | Must        |
+| US-017 | Écran admin comptes & rôles (bureau)    | Fondation  | Should      |
 | US-003 | Vitrine modernisée                      | A          | Must        |
 | US-004 | Édition vitrine par un non-technique    | A          | Must        |
 | US-005 | Appel à rejoindre le club               | A          | Should      |
@@ -340,3 +392,8 @@ acté hors périmètre de ce premier incrément.
 | US-012 | Gestion des licences                    | (aval)     | Won't (now) |
 
 _Verdicts d'acceptation (ACCEPTÉ / REJETÉ) ajoutés par le PO à la livraison._
+
+### Journal des verdicts d'acceptation
+| Story  | Date       | Verdict  | Note |
+|--------|------------|----------|------|
+| US-001 | 2026-08-17 | ACCEPTÉ  | 3 critères satisfaits ; réserve sur l'écran d'admin des rôles → US-017 (DF-005). |
