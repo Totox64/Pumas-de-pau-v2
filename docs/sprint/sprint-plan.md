@@ -171,11 +171,11 @@ Mis à jour par le chef d'orchestre au fil du sprint.
 
 | Story | Statut | Enabling requis | Doc feature | Gates (TechLead) | Accept. PO |
 |-------|--------|-----------------|-------------|------------------|:----------:|
-| _Socle habilitant_ | À faire | — | n/a (infra) | à définir | n/a |
-| US-001 | À faire | oui | à écrire | à définir | ⏳ |
-| US-002 | À faire | oui | à écrire | à définir | ⏳ |
-| US-010 | À faire | oui (transverse) | à écrire | à définir | ⏳ |
-| US-003 *(stretch)* | À faire | oui | à écrire | à définir | ⏳ |
+| _Socle habilitant (LOT 0)_ | **Terminé** | — | n/a (infra) | code-quality + architecture ✅ | n/a |
+| US-001 | **Terminé** | oui | ✅ `identite-et-droits.md` | code-quality + architecture + documentation ✅ | ✅ ACCEPTÉE |
+| US-002 | **Reporté → Sprint 2** | oui | — | — | — |
+| US-010 | **Partiel** (roule au S2) | oui (transverse) | intégrée à US-001 | via gate architecture US-001 ✅ | volet mineurs avec US-002 |
+| US-003 *(stretch)* | **Non tirée → Sprint 2** | oui | — | — | — |
 
 ---
 
@@ -244,3 +244,44 @@ _Prochaine étape du flux : le **TechLead** produit `exec-plan.md` (approche,
 tâches, dimensionnement du socle habilitant, reviewers requis, nombre de
 developers et modèles) pour les stories engagées — et pour US-003 en tant que
 stretch, avec la levée de PO-T4 (A5) si elle est effectivement tirée._
+
+---
+
+## 9. Clôture du sprint (2026-08-17)
+
+Sprint clôturé par décision du stakeholder (arrêt anticipé, périmètre restant
+reporté au Sprint 2).
+
+### Livré et accepté
+- **Socle habilitant (LOT 0)** — monorepo Nx+pnpm, app shell Angular+Material+PWA,
+  Worker Hono + bindings D1/KV/R2, Terraform Cloudflare (sandbox), CI/CD GitHub
+  Actions. Gates code-quality + architecture verts (commits `76c6880`→`aba801a`).
+- **US-001 « Socle identité & droits » (4 cercles)** — back (auth PBKDF2, sessions
+  cookie+KV, middleware d'autorisation) + front (écrans connexion/inscription,
+  gardes par cercle, intégration shell). Doc de feature `identite-et-droits.md`.
+  **3 gates verts**, **PO ACCEPTÉE** (commits `ec75710`→`8906f1c`).
+
+### Sprint Goal — atteint partiellement
+Le « squelette vivant » est traversé de bout en bout sur sa **moitié identité**
+(inscription → connexion → cloisonnement par rôle appliqué côté API). La **moitié
+référentiel + vitrine** du goal n'est pas livrée. **Déploiement sandbox réel non
+effectué** : le code IaC/CI est prêt mais l'exécution dépend des credentials
+Cloudflare + secrets GitHub (escalade **E4**, à la charge de l'humain).
+
+### Reporté au Sprint 2
+- **US-002** (référentiel catégories/équipes/joueurs) — Must, chemin critique,
+  **décalée par décision stakeholder**. Porte le volet **mineurs** d'US-010.
+- **US-003** (vitrine publique) — stretch **non tirée**.
+- **US-010** — cloisonnement 4 cercles **côté API livré** via US-001 ; volet
+  « zéro donnée mineur en public » reste à livrer **avec US-002**.
+- **US-017** (écran d'admin des rôles, Should) — nouvelle story issue de la
+  réserve d'acceptation d'US-001 (DF-005).
+
+### Points de suivi ouverts (dette / à instruire au S2)
+- **DT-018 à réaligner** sur la topologie same-origin actée en **DT-021** avant la
+  première CD réelle (E4).
+- **DT-023** — centraliser `MIN_PASSWORD_LENGTH` dans `shared-contracts`.
+- Suggestions non bloquantes des gates US-001 (commentaire `logout`, message login
+  sur 5xx, route 404) — à traiter au fil de l'eau.
+- **Rétrospective** : non couverte par l'outillage d'agents (pas d'agent dédié) —
+  à mener hors-bande si souhaité.
