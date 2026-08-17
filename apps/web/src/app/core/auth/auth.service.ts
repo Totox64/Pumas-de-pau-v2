@@ -1,0 +1,113 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { catchError, map, of, shareReplay, tap } from 'rxjs';
+import type {
+  AuthResponse,
+  Circle,
+  LoginRequest,
+  RegisterRequest,
+  UserDto,
+} from '@pumas/shared-contracts';
+import { API_BASE_URL } from './api-base-url';
+
+/**
+ * État de session + consommation de l'API d'auth (US001-BACK) : inscription,
+ * connexion, déconnexion, hydratation du profil courant (`GET /auth/me`).
+ *
+ * L'**autorisation réelle reste côté serveur** (DT-006) : cet état n'est
+ * qu'un **reflet** utilisé pour l'UX (affichage conditionnel, garde de
+ * navigation côté `circleGuard`) — jamais la source de vérité.
+ *
+ * N'hydrate PAS automatiquement au chargement (pas de logique dans le
+ * constructeur ni d'`APP_INITIALIZER`, pour ne pas polluer les `TestBed` qui
+ * réutilisent `appConfig.providers`). L'hydratation est déclenchée
+ * explicitement, une fois au vrai bootstrap (`main.ts`) et paresseusement par
+ * les gardes de route via {@link ensureHydrated} (couvre un deep-link direct
+ * vers une route protégée avant que `main.ts` n'ait fini).
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
+
+  private readonly userSignal = signal<UserDto | null>(null);
+
+  /** Utilisateur courant, ou `null` si non connecté. */
+  readonly currentUser = this.userSignal.asReadonly();
+
+  /** Cercle courant (DF-001) : `'public'` tant qu'aucune session n'est active. */
+  readonly circle = computed<Circle>(() => this.userSignal()?.role ?? 'public');
+
+  /** Vrai si une session est active (raccourci de `circle() !== 'public'`). */
+  readonly isAuthenticated = computed(() => this.userSignal() !== null);
+
+  /** Cache l'observable d'hydratation en cours/résolu (idempotence). */
+  private hydration$: Observable<UserDto | null> | null = null;
+
+  /**
+   * Inscription (auto-inscription, DT-005). Ne connecte **pas**
+   * automatiquement : le serveur ne pose pas de cookie de session sur cet
+   * endpoint (contrat US001-BACK), l'utilisateur doit se connecter ensuite.
+   */
+  register(request: RegisterRequest): Observable<UserDto> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/auth/register`, request, {
+        withCredentials: true,
+      })
+      .pipe(map((response) => response.user));
+  }
+
+  /** Connexion : met à jour l'état de session en cas de succès. */
+  login(request: LoginRequest): Observable<UserDto> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/auth/login`, request, {
+        withCredentials: true,
+      })
+      .pipe(
+        map((response) => response.user),
+        tap((user) => this.userSignal.set(user)),
+      );
+  }
+
+  /** Déconnexion : efface l'état de session local, que l'appel réussisse ou non. */
+  logout(): Observable<void> {
+    return this.http
+      .post<void>(`${this.baseUrl}/auth/logout`, null, {
+        withCredentials: true,
+      })
+      .pipe(
+        tap(() => {
+          this.userSignal.set(null);
+          // Session connue comme fermée : inutile de la re-vérifier au
+          // serveur, on court-circuite une future hydratation.
+          this.hydration$ = of(null);
+        }),
+      );
+  }
+
+  /**
+   * Hydrate l'état de session depuis le serveur (`GET /auth/me`), **au plus
+   * une fois** : idempotent, ne relance pas de requête HTTP si déjà
+   * résolue (ou en cours) — les appels suivants rejouent le dernier résultat.
+   * Ne lève jamais : résout à `null` si le serveur répond 401 (non connecté).
+   */
+  ensureHydrated(): Observable<UserDto | null> {
+    if (!this.hydration$) {
+      this.hydration$ = this.http
+        .get<AuthResponse>(`${this.baseUrl}/auth/me`, {
+          withCredentials: true,
+        })
+        .pipe(
+          map((response) => response.user),
+          tap((user) => this.userSignal.set(user)),
+          catchError(() => {
+            this.userSignal.set(null);
+            return of(null);
+          }),
+          shareReplay(1),
+        );
+    }
+    return this.hydration$;
+  }
+}

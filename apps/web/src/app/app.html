@@ -5,7 +5,7 @@
     [mode]="sidenavMode()"
     [opened]="sidenavOpened()"
   >
-    <mat-nav-list>
+    <mat-nav-list data-testid="session-nav">
       <a
         mat-list-item
         routerLink="/"
@@ -15,6 +15,48 @@
       >
         Accueil
       </a>
+
+      @if (isCoachOrAbove()) {
+        <a
+          mat-list-item
+          routerLink="/espace-coach"
+          routerLinkActive="app-shell__nav-link--active"
+          (click)="closeSidenavOnHandset()"
+        >
+          Espace coach
+        </a>
+      }
+
+      @if (isBureauAdmin()) {
+        <a
+          mat-list-item
+          routerLink="/bureau-admin"
+          routerLinkActive="app-shell__nav-link--active"
+          (click)="closeSidenavOnHandset()"
+        >
+          Bureau admin
+        </a>
+      }
+
+      @if (auth.isAuthenticated()) {
+        <button
+          mat-list-item
+          type="button"
+          data-testid="logout"
+          (click)="logout()"
+        >
+          Déconnexion
+        </button>
+      } @else {
+        <a
+          mat-list-item
+          routerLink="/login"
+          routerLinkActive="app-shell__nav-link--active"
+          (click)="closeSidenavOnHandset()"
+        >
+          Connexion
+        </a>
+      }
     </mat-nav-list>
   </mat-sidenav>
 

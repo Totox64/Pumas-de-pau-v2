@@ -11,4 +11,4 @@ gate [`reviewer-documentation`](../../.claude/agents/reviewer-documentation.md).
 
 | Feature | Résumé | Story | Dernière maj |
 |---------|--------|-------|--------------|
-| _(aucune feature documentée pour l'instant)_ | | | |
+| [Identité & droits (4 cercles)](identite-et-droits.md) | Comptes + rôle parmi 4 cercles (`public` / `membre-joueur` / `coach-staff` / `bureau-admin`), autorisation vérifiée côté serveur, guards de route côté front | US-001 | 2026-08-17 |

@@ -1,0 +1,126 @@
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import type { UserDto } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
+import { Login } from './login';
+
+const COACH: UserDto = {
+  id: 'u1',
+  email: 'coach@pumas.fr',
+  role: 'coach-staff',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+function setup(authOverrides: Partial<AuthService> = {}) {
+  const fakeAuth = {
+    login: vi.fn().mockReturnValue(of(COACH)),
+    ...authOverrides,
+  } as unknown as AuthService;
+
+  TestBed.configureTestingModule({
+    imports: [Login],
+    providers: [
+      provideRouter([]),
+      provideNoopAnimations(),
+      { provide: AuthService, useValue: fakeAuth },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(Login);
+  const router = TestBed.inject(Router);
+  fixture.detectChanges();
+  return { fixture, fakeAuth, router };
+}
+
+describe('Login (écran connexion — US-001)', () => {
+  it('affiche un formulaire avec les champs email et mot de passe', () => {
+    const { fixture } = setup();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('input[type="email"]')).toBeTruthy();
+    expect(compiled.querySelector('input[type="password"]')).toBeTruthy();
+    expect(compiled.querySelector('button[type="submit"]')).toBeTruthy();
+  });
+
+  it('ne soumet pas et affiche les erreurs de validation si le formulaire est vide', () => {
+    const { fixture, fakeAuth } = setup();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    (compiled.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+
+    expect(fakeAuth.login).not.toHaveBeenCalled();
+    expect(compiled.textContent).toContain('requis');
+  });
+
+  it('appelle AuthService.login avec les identifiants saisis et navigue vers "/" en cas de succès', () => {
+    const { fixture, fakeAuth, router } = setup();
+    const navigateSpy = vi
+      .spyOn(router, 'navigateByUrl')
+      .mockResolvedValue(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    const emailInput = compiled.querySelector(
+      'input[type="email"]',
+    ) as HTMLInputElement;
+    const passwordInput = compiled.querySelector(
+      'input[type="password"]',
+    ) as HTMLInputElement;
+    emailInput.value = 'coach@pumas.fr';
+    emailInput.dispatchEvent(new Event('input'));
+    passwordInput.value = 'motdepasse123';
+    passwordInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (compiled.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+
+    expect(fakeAuth.login).toHaveBeenCalledWith({
+      email: 'coach@pumas.fr',
+      password: 'motdepasse123',
+    });
+    expect(navigateSpy).toHaveBeenCalledWith('/');
+  });
+
+  it('affiche un message d’erreur générique quand la connexion échoue (401)', () => {
+    const { fixture } = setup({
+      login: vi.fn().mockReturnValue(throwError(() => new Error('401'))),
+    });
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    const emailInput = compiled.querySelector(
+      'input[type="email"]',
+    ) as HTMLInputElement;
+    const passwordInput = compiled.querySelector(
+      'input[type="password"]',
+    ) as HTMLInputElement;
+    emailInput.value = 'coach@pumas.fr';
+    emailInput.dispatchEvent(new Event('input'));
+    passwordInput.value = 'mauvais-mot-de-passe';
+    passwordInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (compiled.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+
+    expect(compiled.textContent).toContain('Identifiants invalides');
+  });
+
+  it('propose un lien vers la page d’inscription', () => {
+    const { fixture } = setup();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(
+      compiled.querySelector('a[routerLink="/register"]'),
+    ).toBeTruthy();
+  });
+});

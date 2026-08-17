@@ -1,0 +1,35 @@
+// Écran d'inscription (US-001) : mobile-first, une seule colonne, carte
+// centrée qui prend toute la largeur disponible sur mobile.
+.register {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.register__card {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.register__field {
+  display: block;
+  width: 100%;
+}
+
+.register__submit {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.register__error {
+  color: var(--mat-sys-error, #b3261e);
+  margin: 0 0 0.5rem;
+}
+
+.register__success {
+  margin: 0;
+}
+
+.register__footer {
+  padding: 0 1rem 1rem;
+}
