@@ -15,6 +15,15 @@ name = "pumas-api-sandbox"
 main = "src/main.ts"
 compatibility_date = "2026-08-16"
 
+# ── Secret de signature des cookies de session (US001-BACK, DT-005).
+#    [vars] fournit une valeur de DEV LOCAL uniquement. En sandbox/prod, la
+#    valeur reelle DOIT etre posee comme SECRET Worker :
+#      wrangler secret put SESSION_SECRET
+#    (ou secret CI) — un secret prime sur la var homonyme. NE JAMAIS committer
+#    de secret reel ici. Escalade E4 (credentials/secrets fournis par l'humain).
+[vars]
+SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
+
 # ── D1 (relationnel) : comptes/roles, referentiel, contenu vitrine (DT-004).
 #    location = weur (UE, DT-006) est fixee A LA CREATION (Terraform T04), pas ici.
 #    Les migrations de schema vivent dans /migrations (DT-003), jouees par wrangler.

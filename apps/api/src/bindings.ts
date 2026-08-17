@@ -1,3 +1,5 @@
+import type { SessionData } from './auth/session';
+
 /**
  * Bindings du Worker `api` (Hono unique — DT-011).
  *
@@ -10,19 +12,32 @@
  * - `SESSIONS` → KV sessions cookie signé (DT-005)
  * - `CACHE`    → KV cache / configuration (DT-004)
  * - `MEDIA`    → R2 médias & assets lourds (DT-004)
+ * - `SESSION_SECRET` → secret HMAC de **signature des cookies** de session
+ *   (US001-BACK). **À provisionner** comme secret Worker (`wrangler secret put`
+ *   / secret CI) ; une valeur de dev est fournie en local (`wrangler.toml`).
  */
 export interface Bindings {
   readonly DB: D1Database;
   readonly SESSIONS: KVNamespace;
   readonly CACHE: KVNamespace;
   readonly MEDIA: R2Bucket;
+  readonly SESSION_SECRET: string;
+}
+
+/**
+ * Variables de contexte Hono (`c.get` / `c.set`). Peuplées par les middlewares :
+ * `session` est posée par le middleware d'authentification une fois la session
+ * KV validée (cf. `middleware/auth.ts`).
+ */
+export interface Variables {
+  session: SessionData;
 }
 
 /**
  * Environnement Hono du Worker : type générique partagé par l'app, les routes et
- * les middlewares pour typer `c.env`. Les variables de contexte (`Variables`,
- * ex. l'utilisateur authentifié) seront ajoutées ici par US001-BACK.
+ * les middlewares pour typer `c.env` et `c.get`/`c.set`.
  */
 export interface AppEnv {
   readonly Bindings: Bindings;
+  readonly Variables: Variables;
 }

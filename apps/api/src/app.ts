@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import type { AppEnv } from './bindings';
 import { healthRoute } from './routes/health';
+import { authRoute } from './routes/auth';
+import { usersRoute } from './routes/users';
 
 /**
  * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
@@ -14,6 +16,8 @@ export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.route('/', healthRoute);
+  app.route('/', authRoute);
+  app.route('/', usersRoute);
 
   return app;
 }
