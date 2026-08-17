@@ -433,12 +433,13 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 >   `var.environment`**, **domaines custom gated** (T04) : bonnes pratiques
 >   d'implémentation déjà cadrées par **DT-006/DT-008** et `infra/naming.md`.
 
-### [DT-021] Topologie de déploiement front↔back — same-origin par défaut (proposée, à confirmer/escalader avant déploiement réel)
-- 2026-08-17 · `tech-lead` · Statut : **proposée** — **décision structurante escaladée à l'humain** (topologie d'URL publique) · _Consolide F1 du gate architecture US-001 ; reliée à E4 et à DT-018._
+### [DT-021] Topologie de déploiement front↔back — same-origin (actée)
+- 2026-08-17 · `tech-lead` (proposée) → **arbitrée par l'humain** (chef d'orchestre actant l'escalade) · Statut : **actée — cible same-origin confirmée** · _Consolide F1 du gate architecture US-001 ; reliée à E4 et à DT-018._
+- **Arbitrage humain (2026-08-17)** : le stakeholder a tranché **same-origin** (recommandation du TechLead retenue). Cible confirmée : **une seule origine publique** — `example.com/*` → Pages (front), `example.com/api/*` → Worker (back) via route Cloudflare. `API_BASE_URL` reste **relatif** (`''`) et le cookie reste **`SameSite=Lax`** ; **pas de CORS**. **DT-018 est à réaligner** sur cette cible avant la première CD réelle (le domaine custom du Worker doit être monté en route sous l'origine du front, pas en sous-domaine séparé). PO-T8 clos ; aucune bascule cross-domaine ne sera instruite.
 - **Contexte** : deux hypothèses **same-origin** ont été posées, cohérentes mais implicites, par US-001. Côté front, `apps/web/src/app/core/auth/api-base-url.ts` fixe `API_BASE_URL` par défaut à `''` → requêtes **relatives same-origin**. Côté back, le cookie de session est `SameSite=Lax`. Les deux tiennent tant que le front (Pages) et l'API (Worker) sont servis sur la **même origine**, et **basculent ensemble** si les domaines sont séparés (ex. Pages `example.com` vs Worker `api.example.com`) : il faudrait alors surcharger `API_BASE_URL`, activer **CORS `credentials`** et passer le cookie en **`SameSite=None; Secure`**. **Tension latente** : DT-018 provisionne déjà un **domaine custom** pour le Worker, ce qui pointerait vers une topologie cross-origin — en contradiction avec l'hypothèse same-origin du front.
 - **Décision (recommandation, non tranchée seule)** : **cible recommandée = same-origin** — servir l'API et le front sous la **même origine publique** (ex. `example.com/*` → Pages, `example.com/api/*` → Worker via une route Cloudflare), ce qui conserve `API_BASE_URL` relatif et `SameSite=Lax` et **évite CORS**. Le choix effectif de la topologie d'URL publique **engage le stakeholder** (structure d'adressage du produit) et interagit avec DT-018 → **à confirmer / escalader à l'humain AVANT le premier déploiement réel** (E4). Tant que non tranché : hypothèses same-origin conservées par défaut ; **toute bascule cross-domaine doit être instruite d'un bloc** (`API_BASE_URL` + CORS `credentials` + `SameSite=None; Secure`), jamais à moitié.
 - **Alternatives écartées / à instruire** : **cross-origin** (Pages + Worker sur sous-domaines distincts) — plus proche de DT-018 en l'état, mais impose CORS `credentials` + `SameSite=None; Secure` + surcharge d'`API_BASE_URL` ; à ne retenir que si le stakeholder privilégie des domaines séparés. **Mélange des deux hypothèses** (domaine séparé en gardant `SameSite=Lax` + requêtes relatives) — écarté : cookies non émis et requêtes mal routées.
-- **Conséquences** : aucune action code aujourd'hui (défaut same-origin cohérent et réversible via un provider d'environnement surchargeant `API_BASE_URL`). **À trancher avec DT-018 et E4** dans la même passe que PO-T7 (report des ids réels / première CD réelle). Décision **remontée à l'humain** (voir PO-T8).
+- **Conséquences** : aucune action code aujourd'hui (le défaut same-origin est déjà la cible actée). **Action de suivi** : réaligner **DT-018** (Worker monté en route sous l'origine du front) et l'IaC Terraform/CI en conséquence, dans la même passe que PO-T7 et E4 (première CD réelle). PO-T8 clos.
 
 ### [DT-022] Budget de bundle front — `maximumWarning` porté à 510 kB + règle anti-dérive
 - 2026-08-17 · `tech-lead` · Statut : **actée** (note de gouvernance) · _Consolide F2 du gate US-001 (décision 6 de US001-FRONT)._
@@ -488,12 +489,11 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   doivent être reportées **avant le premier déploiement CD réel**. **Aucune tâche du
   plan ne porte explicitement cette étape** — à confier à l'humain ou à une micro-tâche
   (arbitrage orchestrateur/humain).
-- **PO-T8 · Topologie de déploiement front↔back** (cf. DT-021) : hypothèses **same-origin**
-  posées par US-001 (`API_BASE_URL=''` relatif + cookie `SameSite=Lax`). **Recommandation
-  same-origin** (API et front sous la même origine publique), mais le **choix d'URL publique
-  est structurant et escaladé à l'humain** : à **confirmer avec DT-018 et E4 AVANT le premier
-  déploiement réel**. Toute bascule cross-domaine se fait **d'un bloc** (`API_BASE_URL` + CORS
-  `credentials` + `SameSite=None; Secure`).
+- **PO-T8 · Topologie de déploiement front↔back** (cf. DT-021) : **RÉSOLU (2026-08-17)** —
+  l'humain a tranché **same-origin**. API et front sous la même origine publique
+  (`example.com/*` → Pages, `example.com/api/*` → Worker) ; `API_BASE_URL` relatif et cookie
+  `SameSite=Lax` conservés, pas de CORS. **Reste à faire** : réaligner **DT-018** (monter le
+  Worker en route sous l'origine du front, pas en sous-domaine séparé) avant la première CD (E4).
 - **PO-T9 · Centralisation de `MIN_PASSWORD_LENGTH`** (cf. DT-023) : dette tracée — exporter
   la constante depuis `libs/shared-contracts` (consommée front UX + back faisant foi) lors
   d'une story auth ultérieure. **Non traité** à la clôture d'US-001.
