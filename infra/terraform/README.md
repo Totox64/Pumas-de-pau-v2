@@ -14,8 +14,8 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 | **KV** cache/config              | `kv.tf`      | `pumas-kv-cache-sandbox`                |
 | Bucket **R2** (`weur`, UE)       | `r2.tf`      | `pumas-media-sandbox`                   |
 | Projet **Pages** (front)         | `pages.tf`   | `pumas-web-sandbox`                     |
-| Domaine custom **front** (E4)    | `pages.tf`   | `cloudflare_pages_domain` (gated)       |
-| Domaine custom **API/Worker** (E4)| `worker.tf` | `cloudflare_workers_custom_domain` (gated) |
+| Custom domain **front** same-origin (E-C/E-D) | `pages.tf`   | `cloudflare_pages_domain` sur `app_hostname` (gated) |
+| Route **API/Worker** `${app_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route` → `pumas-api-sandbox` (gated) |
 
 Noms conformes au contrat [`../naming.md`](../naming.md). **Environnement
 `sandbox` unique** (DT-008) — les noms sont construits depuis `var.environment`
@@ -27,14 +27,26 @@ pour qu'un futur `prod` réutilise le même schéma.
 - Les **migrations de schéma D1** (dossier `migrations/`) → **wrangler/CI**.
 - L'**upload des artefacts** Pages buildés → **wrangler/CI**.
 
-### Note sur la ressource « Worker »
+### Note sur la ressource « Worker » — same-origin (DT-021/DT-024)
 
 Le provider Cloudflare **ne permet pas** de déclarer un Worker sans son code
 (`cloudflare_workers_script` exige le contenu). Déployer le code via Terraform
 violerait DT-003. Donc : le **script/service** du Worker appartient à
-**wrangler** ; l'empreinte Terraform du Worker se limite à son **domaine custom**
-(`cloudflare_workers_custom_domain`, dans `worker.tf`), qui référence le service
-`pumas-api-sandbox` par son nom. **Décision à faire consolider par le TechLead.**
+**wrangler** ; l'empreinte Terraform du Worker se limite à son **routage**.
+
+Depuis **DT-024**, ce routage est une **route de chemin same-origin** et **non
+plus** un domaine custom séparé (`cloudflare_workers_custom_domain`, modèle
+cross-origin abandonné). Le front (Pages) porte le **sous-domaine dédié**
+`app_hostname` via `cloudflare_pages_domain` ; l'API est montée sous la **même
+origine** par `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
+(`worker.tf`), qui référence le service `pumas-api-sandbox` par son nom. Ainsi
+`API_BASE_URL='/api'` reste relatif, le cookie de session reste `SameSite=Lax`
+et il n'y a **aucun CORS** (DT-021).
+
+**Aucun `cloudflare_record` autonome n'est déclaré** : le custom domain Pages
+crée l'enregistrement DNS du sous-domaine dédié, et la route se greffe dessus.
+Un record explicite serait inutile et augmenterait la surface de collision DNS
+avec le tunnel/site existants (DT-024).
 
 ## Terraform crée → wrangler référence
 
@@ -56,9 +68,19 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    ```
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
-4. **(Optionnel, quand le domaine est confirmé)** `enable_custom_domains=true`
-   + `zone_id`, `web_hostname`, `api_hostname` (le DNS du domaine est déjà géré
-   chez Cloudflare — DT-002, pas de migration DNS).
+4. **(Optionnel, quand le sous-domaine dédié est confirmé)**
+   `enable_custom_domains=true` + `zone_id` + `app_hostname` (le DNS de la zone
+   est déjà géré chez Cloudflare — DT-002, pas de migration DNS). **Same-origin
+   (DT-021/DT-024)** : un seul `app_hostname` porte le front (`/*`) ET l'API
+   (`/api/*`) — plus de `web_hostname`/`api_hostname` séparés.
+   **⚠️ Contrainte dure (DT-024)** : `app_hostname` **DOIT être distinct** du FQDN
+   servi par le Cloudflare Tunnel existant et du site existant (voir l'avertissement
+   collision ci-dessous).
+
+5. **Secret applicatif du Worker `SESSION_SECRET`** (hors Terraform, DT-003) : à
+   poser via `wrangler secret put SESSION_SECRET` au moment du premier déploiement
+   du Worker (cf. §Ordre d'apply, étape 2). Rappelé ici car c'est un prérequis de
+   fait au bon fonctionnement du login en ligne, même s'il ne relève pas de l'`apply`.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -72,11 +94,35 @@ terraform plan          # revue du plan
 terraform apply         # crée les ressources (après revue)
 ```
 
-**Ordre pour les domaines custom** : le service Worker `pumas-api-sandbox` doit
-exister (déployé une première fois par wrangler) **avant** d'appliquer
-`cloudflare_workers_custom_domain`. Séquence recommandée : apply socle
-(domaines off) → premier `wrangler deploy` (Worker) → `enable_custom_domains=true`
-puis apply.
+**Ordre d'apply same-origin (DT-024)** : le service Worker `pumas-api-sandbox`
+doit exister (déployé une première fois par wrangler) **avant** d'appliquer la
+route `cloudflare_workers_route`. Séquence recommandée :
+
+1. `apply` **socle** (domaines off) — D1/KV/R2 + projet Pages.
+2. report des outputs D1/KV dans `apps/api/wrangler.toml` + `wrangler secret put SESSION_SECRET`.
+3. **premier `wrangler deploy`** → crée le service `pumas-api-sandbox`.
+4. `nx build web` + `wrangler pages deploy` → front sur Pages.
+5. `apply` avec **`enable_custom_domains=true`** + `zone_id` + `app_hostname`
+   → crée le custom domain Pages (`app_hostname`, `/*`) **et** la route Worker
+   (`${app_hostname}/api/*`).
+
+**Réversibilité** : `enable_custom_domains=false` puis `apply` retire route +
+custom domain sans effet de bord DNS sur l'existant.
+
+### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
+
+Ce Terraform **ne déclare aucune ressource tunnel** (`cloudflare_tunnel` /
+`cloudflare_zero_trust_tunnel_cloudflared`) **ni aucun `cloudflare_record`
+autonome**. Le state R2 démarre **vide** (DT-019) → **création pure, aucun import
+de l'existant** : le tunnel et le site existants ne sont **jamais** dans ce state,
+donc **jamais écrasés ni supprimés** par l'`apply`.
+
+Le **seul** risque résiduel est une **collision de nom DNS**. **Contrainte
+dure** : `app_hostname` **DOIT être distinct** du FQDN servi par le tunnel
+existant et du site existant. Le custom domain Pages crée l'enregistrement DNS
+du sous-domaine dédié ; s'il réutilisait un FQDN déjà servi par le tunnel/site,
+la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E-D)
+**avant** d'activer les domaines.
 
 ## Backend d'état
 

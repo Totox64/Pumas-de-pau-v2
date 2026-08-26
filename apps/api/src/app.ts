@@ -11,9 +11,15 @@ import { usersRoute } from './routes/users';
  * appliquera les middlewares transverses de `middleware/` (l'autorisation des
  * 4 cercles y sera branchée par US001-BACK, DT-006 — le front ne fait jamais
  * foi). Exposée comme fabrique pour être instanciée proprement dans les tests.
+ *
+ * `basePath('/api')` (DT-024, US018-T02) : toutes les routes sont servies
+ * sous `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`) — topologie
+ * **same-origin**, le Worker répondant à `${app_hostname}/api/*` derrière la
+ * même origine publique que le front (Cloudflare Pages). Aucun CORS, cookie
+ * de session `SameSite=Lax` conservé (DT-021).
  */
 export function createApp(): Hono<AppEnv> {
-  const app = new Hono<AppEnv>();
+  const app = new Hono<AppEnv>().basePath('/api');
 
   app.route('/', healthRoute);
   app.route('/', authRoute);

@@ -21,12 +21,19 @@ data_location = "weur"
 
 # --- Pages ------------------------------------------------------------------
 # Alignée sur la branche par défaut du dépôt (DT-020) et le `--branch` utilisé
-# par `wrangler pages deploy` en CD (.github/workflows/cd.yml) : "master".
-pages_production_branch = "master"
+# par `wrangler pages deploy` en CD (.github/workflows/cd.yml) : "main".
+pages_production_branch = "main"
 
-# --- Domaine custom (escalade E4) -------------------------------------------
-# Laisser à false tant que le domaine/zone ne sont pas confirmés.
+# --- Domaine custom same-origin (DT-021/DT-024 ; escalade E-C/E-D) ----------
+# Topologie same-origin : UN SEUL sous-domaine dédié (app_hostname) porte le
+# front (Pages, `/*`) ET l'API (route Worker, `/api/*`). Pas de web_hostname /
+# api_hostname séparés (modèle cross-origin abandonné).
+#
+# ⚠️ CONTRAINTE DURE (DT-024) : app_hostname DOIT être DISTINCT du FQDN servi par
+#    le Cloudflare Tunnel existant et du site existant (sinon collision DNS).
+#
+# Laisser enable_custom_domains à false tant que le service Worker n'a pas été
+# créé par un premier `wrangler deploy` (voir README §Ordre d'apply).
 enable_custom_domains = false
-# zone_id      = "REMPLACER_PAR_ZONE_ID"
-# web_hostname = "www.exemple.fr"
-# api_hostname = "api.exemple.fr"
+# zone_id      = "REMPLACER_PAR_ZONE_ID"   # zone hébergeant app_hostname
+app_hostname = "pumasdepau.totoshomelab.com"

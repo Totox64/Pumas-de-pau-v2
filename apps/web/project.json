@@ -45,7 +45,13 @@
             }
           ],
           "outputHashing": "all",
-          "serviceWorker": "apps/web/ngsw-config.json"
+          "serviceWorker": "apps/web/ngsw-config.json",
+          "fileReplacements": [
+            {
+              "replace": "apps/web/src/environments/environment.ts",
+              "with": "apps/web/src/environments/environment.prod.ts"
+            }
+          ]
         },
         "development": {
           "optimization": false,

@@ -36,3 +36,17 @@ output "worker_service_name" {
   description = "Nom du service Worker attendu par wrangler (déploiement du code — DT-003)."
   value       = local.resource_names.worker_api
 }
+
+# --- Topologie same-origin (DT-021/DT-024) ----------------------------------
+# Sorties utiles à la vérification (T03) et au report opérationnel. Nulles tant
+# que enable_custom_domains = false (aucun domaine/route provisionné).
+
+output "app_url" {
+  description = "URL publique same-origin du socle (front + API sous /api/*), une fois les domaines activés."
+  value       = var.enable_custom_domains ? "https://${var.app_hostname}" : null
+}
+
+output "api_route_pattern" {
+  description = "Pattern de la route Worker interceptant l'API sous le sous-domaine dédié (`$${app_hostname}/api/*`)."
+  value       = var.enable_custom_domains ? cloudflare_workers_route.api[0].pattern : null
+}

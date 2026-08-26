@@ -47,7 +47,7 @@ async function register(
   email: string,
   password = 'password123'
 ) {
-  return h.request('/auth/register', json({ email, password }));
+  return h.request('/api/auth/register', json({ email, password }));
 }
 
 async function login(
@@ -55,7 +55,7 @@ async function login(
   email: string,
   password = 'password123'
 ) {
-  return h.request('/auth/login', json({ email, password }));
+  return h.request('/api/auth/login', json({ email, password }));
 }
 
 describe('POST /auth/register (auto-inscription — DT-005)', () => {
@@ -86,7 +86,7 @@ describe('POST /auth/register (auto-inscription — DT-005)', () => {
   it('rejette un corps invalide (400 VALIDATION_ERROR)', async () => {
     const h = harness();
 
-    const res = await h.request('/auth/register', json({ email: 'x' }));
+    const res = await h.request('/api/auth/register', json({ email: 'x' }));
 
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toEqual({
@@ -156,7 +156,7 @@ describe('GET /auth/me (protégé)', () => {
   it('refuse un visiteur non connecté (401) — invité à se connecter', async () => {
     const h = harness();
 
-    const res = await h.request('/auth/me');
+    const res = await h.request('/api/auth/me');
 
     expect(res.status).toBe(401);
     await expect(res.json()).resolves.toEqual({
@@ -169,7 +169,7 @@ describe('GET /auth/me (protégé)', () => {
     await register(h, 'me@example.com');
     await login(h, 'me@example.com');
 
-    const res = await h.request('/auth/me');
+    const res = await h.request('/api/auth/me');
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { user: { email: string; role: string } };
@@ -184,10 +184,10 @@ describe('POST /auth/logout', () => {
     await register(h, 'bye@example.com');
     await login(h, 'bye@example.com');
 
-    const logout = await h.request('/auth/logout', { method: 'POST' });
+    const logout = await h.request('/api/auth/logout', { method: 'POST' });
     expect(logout.status).toBe(204);
 
-    const res = await h.request('/auth/me');
+    const res = await h.request('/api/auth/me');
     expect(res.status).toBe(401);
   });
 });

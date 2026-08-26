@@ -64,7 +64,7 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
     const h = harness();
     const anon = h.client();
 
-    const res = await anon(`/users/whoever/role`, json('PUT', { role: 'coach-staff' }));
+    const res = await anon(`/api/users/whoever/role`, json('PUT', { role: 'coach-staff' }));
 
     expect(res.status).toBe(401);
   });
@@ -75,9 +75,9 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
     const target = await seed(h.repo, 'target@example.com', 'password123', 'membre-joueur');
 
     const coach = h.client();
-    await coach('/auth/login', json('POST', { email: 'coach@example.com', password: 'password123' }));
+    await coach('/api/auth/login', json('POST', { email: 'coach@example.com', password: 'password123' }));
 
-    const res = await coach(`/users/${target}/role`, json('PUT', { role: 'bureau-admin' }));
+    const res = await coach(`/api/users/${target}/role`, json('PUT', { role: 'bureau-admin' }));
 
     expect(res.status).toBe(403);
     await expect(res.json()).resolves.toEqual({
@@ -91,9 +91,9 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
     const target = await seed(h.repo, 'target@example.com', 'password123', 'membre-joueur');
 
     const admin = h.client();
-    await admin('/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
+    await admin('/api/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
 
-    const res = await admin(`/users/${target}/role`, json('PUT', { role: 'coach-staff' }));
+    const res = await admin(`/api/users/${target}/role`, json('PUT', { role: 'coach-staff' }));
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as { user: { role: string } };
@@ -107,9 +107,9 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
     const target = await seed(h.repo, 'target@example.com', 'password123', 'membre-joueur');
 
     const admin = h.client();
-    await admin('/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
+    await admin('/api/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
 
-    const res = await admin(`/users/${target}/role`, json('PUT', { role: 'public' }));
+    const res = await admin(`/api/users/${target}/role`, json('PUT', { role: 'public' }));
 
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toEqual({
@@ -122,9 +122,9 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
     await seed(h.repo, 'admin@example.com', 'password123', 'bureau-admin');
 
     const admin = h.client();
-    await admin('/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
+    await admin('/api/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
 
-    const res = await admin(`/users/missing-id/role`, json('PUT', { role: 'coach-staff' }));
+    const res = await admin(`/api/users/missing-id/role`, json('PUT', { role: 'coach-staff' }));
 
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({
@@ -139,27 +139,27 @@ describe('PUT /users/:id/role (réservé bureau-admin)', () => {
 
     // Le compte cible ouvre une session (rôle figé = membre-joueur).
     const targetClient = h.client();
-    await targetClient('/auth/login', json('POST', { email: 'joueur@example.com', password: 'password123' }));
-    const before = (await (await targetClient('/auth/me')).json()) as {
+    await targetClient('/api/auth/login', json('POST', { email: 'joueur@example.com', password: 'password123' }));
+    const before = (await (await targetClient('/api/auth/me')).json()) as {
       user: { role: string };
     };
     expect(before.user.role).toBe('membre-joueur');
 
     // Le bureau-admin le promeut coach-staff.
     const admin = h.client();
-    await admin('/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
-    await admin(`/users/${target}/role`, json('PUT', { role: 'coach-staff' }));
+    await admin('/api/auth/login', json('POST', { email: 'admin@example.com', password: 'password123' }));
+    await admin(`/api/users/${target}/role`, json('PUT', { role: 'coach-staff' }));
 
     // Session ACTIVE de la cible : toujours membre-joueur (rôle figé au login).
-    const during = (await (await targetClient('/auth/me')).json()) as {
+    const during = (await (await targetClient('/api/auth/me')).json()) as {
       user: { role: string };
     };
     expect(during.user.role).toBe('membre-joueur');
 
     // Nouvelle session (re-login) : le nouveau rôle s'applique.
     const targetAgain = h.client();
-    await targetAgain('/auth/login', json('POST', { email: 'joueur@example.com', password: 'password123' }));
-    const after = (await (await targetAgain('/auth/me')).json()) as {
+    await targetAgain('/api/auth/login', json('POST', { email: 'joueur@example.com', password: 'password123' }));
+    const after = (await (await targetAgain('/api/auth/me')).json()) as {
       user: { role: string };
     };
     expect(after.user.role).toBe('coach-staff');

@@ -71,3 +71,74 @@ Le code applicatif livré (web / api / libs / migrations) est **correct, lisible
 - **M2** (branche Pages `main` vs `master`).
 
 M3 (polices hors-UE) à traiter avant mise en public ; m4→m7 au fil des US.
+
+---
+---
+
+# Revue qualité de code — US-018 « Mise en ligne du socle sur sous-domaine dédié » · Sprint 2
+
+- **Gate** : code-quality (**bloquant**, désigné par l'exec-plan US18.4).
+- **Périmètre** : US-018 (T01 IaC same-origin, T02 surface d'auth `/api`, T03 harnais smoke, dépendance `hono`). Changements non commités sur `sprint-2-mise-en-ligne` (cf. `git status`/`git diff`).
+- **Reviewer** : `reviewer-code-quality`.
+- **Date** : 2026-08-26.
+- **Réf. décisions** : DT-021, **DT-024** (same-origin, route `${app_hostname}/api/*`, `basePath('/api')`, `API_BASE_URL='/api'`).
+
+## Preuve d'exécution (faits vérifiés / limites)
+
+- **Runtime absent dans l'environnement de review** : ni `node`/`pnpm`/`npx`, ni `terraform`/`tofu`, ni `shellcheck`, ni réseau. Les suites Vitest (api 42/42, web 47/47 annoncées) et `terraform validate`/`plan` **n'ont pas pu être exécutés** → validés **par lecture** (specs, HCL). `bash -n scripts/smoke-us018.sh` = **SYNTAX OK** (vérifié).
+- **Cohérence de version `hono`** vérifiée par les artefacts présents : `package.json` `^4.13.2` = `pnpm-lock.yaml` `4.13.2` = `node_modules/.pnpm/hono@4.13.2` (installé, `basePath` présent dans `dist/hono-base.js`).
+- **Contrat register** consommé par le smoke + les specs vérifié dans le code : `apps/api/src/routes/auth.ts:91` renvoie `201` ; rôle par défaut `membre-joueur` (auth.spec).
+- **Aucune référence résiduelle** aux variables supprimées (`web_hostname`/`api_hostname`/`cloudflare_workers_custom_domain`/`cloudflare_record`) dans du **code** HCL — uniquement dans des commentaires/README (grep vérifié).
+
+## Findings (par sévérité)
+
+### BLOQUANT
+
+Aucun.
+
+### SUGGESTION
+
+**s1 — T01 : attribut `script` de `cloudflare_workers_route` non validable hors-ligne (risque résiduel)**
+`infra/terraform/worker.tf:29-35`. La ressource passe `zone_id` + `pattern = "${var.app_hostname}/api/*"` + `script = local.resource_names.worker_api`.
+- *Analyse* : sur le provider **`cloudflare/cloudflare 5.23.0`** (lock vérifié), `cloudflare_workers_route` attend bien `zone_id`, `pattern` et **`script`** (l'attribut a été renommé depuis `script_name` du provider v4). Le code est donc **cohérent avec le schéma v5 à ma connaissance**. Je ne peux pas le **prouver** ici : pas de binaire Terraform, pas de schéma provider en cache (`.terraform/` absent), pas de réseau — et il ne faut PAS monter de mirror de provider coûteux.
+- *Risque résiduel* : **faible**. À lever au **`terraform plan`** de l'étape ops humaine (E-A/E-C), qui est de toute façon un préalable à l'`apply` (gate naturel avant tout effet DNS live). Si `plan` renvoyait « Unsupported argument: script », substituer par l'attribut attendu par le schéma exact.
+- *Confiance* : hypothèse étayée (connaissance du provider v5), **non vérifiée par exécution**.
+
+**s2 — T03 : les comptes de smoke s'accumulent dans la D1 réelle (pas de teardown)**
+`scripts/smoke-us018.sh:105-116` crée à chaque exécution un compte `smoke-us018+<epoch>@example.invalid` via `POST /api/auth/register` contre le **back + D1 réels**. Aucune suppression n'est prévue (et l'API n'expose pas d'endpoint de purge).
+- *Conséquence* : pollution progressive de la base de production sandbox à chaque passage du harnais. Non bloquant (emails `@example.invalid` non routables, rôle `membre-joueur` sans privilège), mais à **assumer explicitement** ou documenter dans le runbook (nettoyage manuel D1). Le TLD `.invalid` rend ces comptes identifiables pour un `DELETE` ciblé.
+- *Piste* : consigner la convention de préfixe `smoke-us018+` dans le runbook, avec la requête SQL de purge.
+
+**s3 — T03 : `json_field` suppose un JSON compact `"clé":"valeur"`**
+`scripts/smoke-us018.sh:63-67`. Le `sed` tolère les espaces autour du `:` mais échoue si l'API émet le champ sur un JSON indenté/multiligne ou si la valeur contient un `"` échappé.
+- *Analyse* : suffisant pour les réponses **plates et compactes** actuelles (`/api/auth/me`, erreurs `{code,message}`) — Hono `c.json` sérialise en compact par défaut. Robustesse « best effort » assumée par le commentaire du script. Non bloquant ; à garder à l'esprit si le format de réponse évolue.
+
+**s4 — Cohérence de branche : `main` généralisé, mais M1 (Sprint 1) reste non traité dans `cd.yml`**
+Le passage `master → main` (`ci.yml`, `cd.yml`, `variables.tf`, `terraform.tfvars.example`, `pages.tf` prod branch) **résout M2 du rapport Sprint 1** de façon **cohérente** (source de vérité unique `main` : variable Terraform = `--branch` wrangler = branche par défaut). Bien.
+- En revanche, `cd.yml` a été édité (branche) **sans corriger M1** (`if: ${{ secrets.* }}` au niveau job — cf. rapport Sprint 1). C'est **hors périmètre US-018** et non bloquant ici, mais l'occasion aurait pu être saisie. À garder ouvert pour E-A avant le premier run CD réel.
+
+**s5 — `terraform.tfvars.example` : `app_hostname` décommenté avec une valeur réelle, `zone_id` commenté**
+`infra/terraform/terraform.tfvars.example:31-39`. `app_hostname = "pumasdepau.totoshomelab.com"` est posé **actif** dans le fichier d'exemple, alors que `zone_id` reste en commentaire et `enable_custom_domains = false`. Sans effet de plan (variables non consommées tant que le flag est `false`), mais un fichier `.example` gagnerait à rester **entièrement en placeholders commentés** pour éviter qu'un `cp .example .tfvars` hérite d'un hostname en dur incohérent avec la zone. Cosmétique / non bloquant.
+
+## Points vérifiés conformes (faits)
+
+- **T02 back** — `apps/api/src/app.ts` : `new Hono<AppEnv>().basePath('/api')` **avant** le montage des routes (ordre correct pour Hono ; `basePath` doit précéder `route`). Routes servies sous `/api/health|/api/auth/*|/api/users/*`. Conforme DT-024.
+- **T02 tests** — specs mécaniquement réalignées sur `/api` et **couvrant réellement le comportement**, pas décoratives : `health.spec` (200 + content-type) ; `auth.spec` (register 201 + rôle `membre-joueur`, email dup 409, corps invalide 400, `/api/auth/me` 401 anonyme / 200 connecté, logout 204 puis 401) ; `users.spec` (401 anonyme, **cercle refusé** : coach 403, admin 200, rôle `public` interdit 400, cible absente 404, **rôle figé au login** re-vérifié). Le **refus public** et l'**application des cercles** exigés par les critères d'acceptation sont couverts.
+- **T02 front** — `api-base-url.ts` lit `environment.apiBaseUrl` (plus de valeur en dur) ; `environment.ts` = `''` (dev/tests, `ng serve` = `defaultConfiguration: development`, inchangé) ; `environment.prod.ts` = `/api` ; `project.json` pose le `fileReplacements` sous la config **`production`** (= `defaultConfiguration` du target `build`, et la CD appelle `nx build web --configuration=production`) → le build déployé bascule bien sur `/api`. `api-base-url.spec.ts` isole via `vi.mock` + import dynamique et **prouve** la lecture du token (pas de valeur figée) ; `environment.prod.spec.ts` verrouille `/api`. Cookie `SameSite=Lax` inchangé (pas touché), pas de CORS — conforme DT-021.
+- **Dépendance `hono`** — diff **minimal** (une ligne `package.json` + entrée `pnpm-lock`), version **cohérente** (`^4.13.2` ↔ lock/installé `4.13.2`). Ajout en `dependencies` (dép **runtime** du Worker) justifié : `hono` n'était pas déclaré dans `HEAD` (résolu jusqu'ici en dépendance fantôme/transitive) — l'expliciter est une **amélioration** de correction.
+- **T03 smoke** — `set -uo pipefail` **sans** `-e` : choix **correct et volontaire** (comptage manuel `FAILURES` + `return` par check, pour dérouler tous les critères et sortir `0/1`). `mktemp` + `trap cleanup EXIT`. Capture du cookie `pumas_session` (HttpOnly/Secure) via jar Netscape `-c`/`-b` : valide (le jar n'est pas soumis aux restrictions navigateur). Toutes les hypothèses (201, `membre-joueur`, `pumas_session`, `UNAUTHENTICATED`) **vérifiées contre le code**. Codes de sortie et parsing sans `jq` corrects pour le périmètre.
+- **T01 same-origin** — `cloudflare_workers_custom_domain` (cross-origin) remplacé par `cloudflare_workers_route` `${app_hostname}/api/*` ; Pages domain porté par `app_hostname` ; `account_id` retiré au profit de `zone_id` (route zone-scoped) ; sorties `app_url`/`api_route_pattern` **gardées** par `enable_custom_domains ? … : null` (idiome sûr pour l'indexation `[0]` d'une ressource `count`) ; **échappement `$${…}`** correct dans les `description`/exemples (aucun `${` non échappé dans un texte HCL — grep vérifié). Frontière DT-003 préservée (aucun `cloudflare_workers_script`, aucune migration). Aucun `cloudflare_record`/tunnel déclaré.
+
+---
+
+## Verdict global US-018
+
+## ✅ VERT — aucun bloquant
+
+T01/T02/T03 sont **corrects, lisibles, cohérents avec DT-021/DT-024** et — pour la surface d'auth — **réellement testés** (couverture login / cercles / refus public vérifiée par lecture). La dépendance `hono` est minimale et cohérente. Le harnais smoke est robuste et fidèle au contrat de l'API.
+
+**Limites de ce gate** (à couvrir hors merge, côté ops E-A..E-D) :
+- **Exécution non faite** : suites Vitest et `terraform validate/plan` non lançables ici (runtime absent) → totaux 42/42 & 47/47 **validés par lecture, pas par run**. À reconfirmer par la CI sur la PR.
+- **s1** (attribut `script` du provider v5) : risque résiduel **faible**, à lever au `terraform plan` — préalable naturel avant l'`apply` (aucun effet DNS live tant que non planifié/appliqué).
+
+**Suggestions à traiter au fil de l'eau** : s2 (purge des comptes smoke en D1), s3 (parsing JSON best-effort), s4 (M1 Sprint 1 toujours ouvert dans `cd.yml`), s5 (hostname en dur dans le `.example`). Aucune n'interdit le merge.

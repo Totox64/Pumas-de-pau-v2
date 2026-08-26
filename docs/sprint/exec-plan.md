@@ -259,3 +259,137 @@ tranché unilatéralement.
   `progress/<story-id>-*` correspondants par le chef d'orchestre ; le TechLead
   **consolide** dans le journal DT les décisions techniques proposées par les
   developers dans leurs avancements.
+
+---
+
+# Plan d'exécution — US-018 « Mise en ligne du socle US-001 sur un sous-domaine dédié »
+
+> Ajout post-Sprint 1 (2026-08-24). Story **technique d'enabler** (mise en ligne),
+> **pas** une feature nouvelle : on déploie le socle US-001 **tel quel** pour
+> **dérisquer le pipeline Cloudflare de bout en bout**. Cohérence stricte avec
+> [DT-002/003/008/018/019/020/021](../decisions/decisions-techniques.md) et la
+> décision tranchée à ce découpage : **[DT-024](../decisions/decisions-techniques.md#dt-024)**
+> (réalignement same-origin de l'empreinte Terraform du Worker).
+
+## US18.1 — Approche technique
+
+**Objectif** : rendre le socle US-001 réellement joignable en HTTPS sur un
+**sous-domaine dédié**, **same-origin** (DT-021/DT-024), **sans toucher au site
+existant ni au Cloudflare Tunnel existant**, sur le **free tier** (DT-002).
+
+**Topologie cible (same-origin, DT-021/DT-024)** — une seule origine publique, le
+**sous-domaine dédié** `app_hostname` (nom **tranché par l'humain**, cf. E-C) :
+
+```
+https://<app_hostname>/            → Cloudflare Pages  (front Angular, pumas-web-sandbox)
+https://<app_hostname>/api/*       → Worker Hono        (pumas-api-sandbox) via cloudflare_workers_route
+        cookie de session SameSite=Lax · API_BASE_URL='/api' · PAS de CORS
+```
+
+**Trois natures de travail** distinctes :
+1. **Code dispatchable** (developers) : réalignement IaC same-origin (T01) +
+   alignement du code applicatif sur le préfixe `/api` (T02) + harnais de
+   vérification déployée (T03).
+2. **Opérations à credentials** (humain, escalades E-A..E-F) : bootstrap backend
+   d'état R2, `terraform apply`, report des ids réels, secrets Worker, premier
+   `wrangler deploy`, activation du domaine/route.
+3. **Vérification** en conditions déployées (T03, exécutée **après** les ops).
+
+**Séquence de bout en bout** (le « comment » de la story) :
+
+```
+[E-A creds] [E-B bootstrap R2 state] [E-C nom du sous-domaine] [E-D check tunnel]
+      │
+      ▼
+T01 (IaC same-origin, domaines OFF) ──┐
+T02 (code /api, front+back)          ─┤  (T01 ‖ T02 : infra vs app, indépendants)
+T03 (harnais de vérif)               ─┘  (constructible en parallèle)
+      │
+      ▼  (OPS HUMAIN, à credentials)
+1. terraform apply  (socle D1/KV/R2/Pages project, domaines OFF)      [E-A/E-B]
+2. report des outputs D1/KV → apps/api/wrangler.toml                  [E-E / PO-T7]
+3. wrangler secret put SESSION_SECRET (Worker sandbox)               [E-E / PO-T7]
+4. premier wrangler deploy (crée le service pumas-api-sandbox)        [DT-018]
+5. nx build web + wrangler pages deploy (front sur Pages)
+6. terraform apply enable_custom_domains=true + app_hostname          [E-C/E-D]
+   (cloudflare_pages_domain + cloudflare_workers_route /api/*)
+      │
+      ▼
+T03 exécuté contre l'URL déployée → mappe les 5 critères d'acceptation
+```
+
+> **Note isolation & réversibilité (critère « site existant inchangé »)** :
+> l'`apply` **ne crée aucun `cloudflare_record` autonome** et **aucune ressource
+> tunnel** ; le state R2 démarre **vide** (DT-019) → **création pure, aucun import
+> de l'existant**. Le tunnel et le site existants ne sont **jamais** dans le state
+> de ce dépôt → **non écrasés, non supprimés**. Réversibilité : `enable_custom_domains=false`
+> + `terraform destroy` ciblé retirent la route/domaine sans effet de bord DNS sur
+> l'existant, à condition que `app_hostname` soit **distinct** du FQDN du tunnel/site
+> (contrainte dure E-C/E-D).
+
+## US18.2 — Découpage en tâches
+
+Convention : fichier d'avancement jetable = `docs/sprint/progress/US018-<task-id>.md`.
+
+| Task-id | Description | Fichiers cibles | Dépend de | Critère de fin |
+|---------|-------------|-----------------|-----------|----------------|
+| **US018-T01** | **Réalignement IaC same-origin (DT-024)**. Remplacer `cloudflare_workers_custom_domain` par **`cloudflare_workers_route`** (pattern `${var.app_hostname}/api/*`, service `pumas-api-sandbox`, `zone_id`). Faire porter le **sous-domaine dédié** par `cloudflare_pages_domain` (introduire `var.app_hostname`, remplaçant l'usage cross-origin de `web_hostname`/`api_hostname`). Mettre à jour `outputs`, `variables`, `terraform.tfvars.example` et le **README** (ordre d'`apply` same-origin + **avertissement collision tunnel/site** : `app_hostname` distinct du FQDN du tunnel ; aucun `cloudflare_record` autonome déclaré). **Ne PAS toucher** aux ressources data (D1/KV/R2, Pages *project*). Frontière DT-003 intacte. | `infra/terraform/worker.tf`, `pages.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`, `README.md` (`locals.tf` si besoin) | E-C (nom) pour valeur réelle ; code livrable en amont avec variable | `terraform fmt -check` + `validate` + `plan` (dry-run) OK ; route `/api/*` + Pages domain déclarés sur `app_hostname` ; **aucun** `cloudflare_workers_custom_domain`/`cloudflare_record` résiduel ; free tier préservé. |
+| **US018-T02** | **Alignement same-origin du code applicatif (préfixe `/api`)**. Back : Hono **`basePath('/api')`** dans `app.ts` (routes servies sous `/api/health`, `/api/auth/*`, `/api/users/*`) ; ajuster les tests Worker (`app.request('/api/...')`). Front : poser **`API_BASE_URL='/api'`** pour le build déployé (provider d'environnement/prod, sans casser le dev local) ; ajuster les tests d'intégration de routes/auth. Cookie **`SameSite=Lax` conservé, aucun CORS** (DT-021). | `apps/api/src/app.ts` (+ specs), `apps/web/src/app/core/auth/api-base-url.ts` (+ provider prod), `apps/web` env de build, specs front impactés | US018-T01 (contrat de chemin `/api` figé par DT-024) — mais **parallélisable** (contrat déjà tranché en DT-024) | Suites Vitest/front **au vert** avec les chemins `/api` ; login/logout OK en local sous `/api` (wrangler dev) ; aucune régression d'auth. |
+| **US018-T03** | **Harnais de vérification en conditions déployées** mappant les **5 critères d'acceptation**. Script reproductible (curl pour l'API : `GET /api/health` 200 ; parcours inscription→login→cookie de session posé→cercle appliqué→`public` refusé sur route interne) + **procédure navigateur** documentée (front HTTPS chargé, page login accessible, cloisonnement en ligne) + **contrôle non-régression du site existant** (DNS/contenu inchangés). Résultats consignés dans le `progress`. | `scripts/smoke-us018.sh` (ou `tools/`), `docs/sprint/` (procédure), `progress/US018-T03.md` | Harnais constructible en parallèle ; **exécution après** les ops humaines (deploy) | Harnais exécutable ; une fois l'URL déployée fournie, les **5 critères** sont vérifiés verts et tracés. |
+
+> **PO-T7 (report des ids réels D1/KV + `SESSION_SECRET`)** : **opérationnel, à
+> l'humain** (E-E). Non porté par une tâche developer (ids réels = sortie d'`apply`
+> + secrets). T02 garantit seulement que le **code** consomme correctement bindings
+> et chemins.
+
+## US18.3 — Plan des developers (modèles & parallélisation)
+
+**Règle** : Haiku interdit. **Sonnet** = standard bien cadré ; **Opus** = complexe /
+transverse / à fort risque.
+
+| Tâche | Modèle imposé | Parallèle ? | Justification du modèle |
+|-------|:-------------:|:-----------:|-------------------------|
+| **US018-T01** | **Opus** | Oui (‖ T02, T03) | IaC Cloudflare **à fort risque et production-adjacent** : route/domaine sur DNS **live**, **voisinage d'un tunnel existant** et du site existant, réalignement structurant DT-018→DT-024, frontière DT-003 à préserver. Peu tolérant à l'erreur. |
+| **US018-T02** | **Sonnet** | Oui (‖ T01, T03) | Changement **borné et mécanique** (préfixe `/api` + `API_BASE_URL`), contrat déjà **tranché en DT-024**. Touche la surface d'auth → **TDD/tests obligatoires**, mais reste standard et bien cadré. |
+| **US018-T03** | **Sonnet** | Oui (construction) ; **exécution après ops** | Harnais de smoke-tests curl + procédure documentée : standard. Aucune logique sensible ; valeur = reproductibilité de la vérification. |
+
+**Parallélisme** : **3 developers** peuvent être lancés simultanément (T01 IaC, T02
+code, T03 harnais — aucun état partagé : trois zones disjointes du dépôt). La
+**convergence** se fait au moment des **ops humaines** (deploy), puis exécution de T03.
+
+## US18.4 — Reviewers requis (gates)
+
+Sélection **délibérée**. **B** = bloquant (interdit le merge). **doc-writer NON
+requis** : la story **ne livre pas de feature** (déploiement du socle existant),
+donc pas de doc de feature — la documentation produite est **opérationnelle**
+(README infra + runbook de déploiement + procédure de vérif), validée par le gate
+documentation ci-dessous.
+
+| Gate | Requis | Justification |
+|------|:------:|---------------|
+| **reviewer-architecture** | **B** | Cœur de la story : réalignement **same-origin** (DT-021/**DT-024**, route vs custom domain), **frontière DT-003** (Terraform ↔ wrangler), **isolation/réversibilité** vis-à-vis du **site + tunnel existants**, backend d'état R2 (DT-019). Décisions à conséquence sur du **DNS/routing live**. |
+| **reviewer-code-quality** | **B** | US018-T01 (HCL de provisioning, peu tolérant à l'erreur) **et** US018-T02 (touche la **surface d'auth** : préfixe `/api`, `API_BASE_URL`, cookie — une erreur casse le login en ligne). Qualité + tests à conséquence. |
+| **reviewer-documentation** | **B** | La **valeur de la story EST la reproductibilité/réversibilité** : le **runbook de déploiement** (ordre d'`apply`, avertissement **collision tunnel**, report des ids/secrets, procédure de vérif) est **safety-critical** — une doc fausse peut impacter le site existant. Gate justifié bien qu'il ne s'agisse pas d'une doc de feature. |
+
+## US18.5 — Points d'escalade à l'humain (US-018)
+
+| # | Escalade | Nature | Moment |
+|---|----------|--------|--------|
+| **E-A** | **Credentials Cloudflare** : `account_id` + **token API** (permissions Pages, Workers, D1, KV, R2 **et** DNS/Zone pour domaine+route) + secrets GitHub Actions (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). | Prérequis opérationnel (E4). Sans eux : code IaC/CI livré et validé en dry-run, **apply/deploy réels non exécutables**. | Avant tout `apply`/deploy. |
+| **E-B** | **Backend d'état Terraform R2** (DT-019/PO-T6) : **bootstrap** du bucket d'état (préexistant, hors du state qu'il héberge) + **bascule backend `local`→`r2`** avant tout `apply` partagé/CI. Décision **structurante à confirmer**. | Chicken-and-egg + décision structurante. Tant que non tranché : `apply` **local par l'humain** uniquement, **jamais en CI**. | Avant le premier `apply` partagé. |
+| **E-C** | **Choix du nom du sous-domaine dédié** `app_hostname`. Engage la **structure d'adressage** du produit (stakeholder). **Contrainte dure** : distinct du FQDN du **site existant** et du **tunnel existant**. | Décision produit/adressage + garde-fou technique. | Avant l'`apply` avec `enable_custom_domains=true`. |
+| **E-D** | **Interaction avec le Cloudflare Tunnel existant** : confirmer que `app_hostname` **ne réutilise pas** le hostname du tunnel ; confirmer qu'aucun `cloudflare_record` autonome n'entre en conflit. **Réponse technique : aucun risque tant que le sous-domaine est distinct** (cf. Mission 1 / DT-024). | Garde-fou de non-régression sur l'existant. | Avant l'`apply` domaine/route. |
+| **E-E** | **Report des ids réels D1/KV** (outputs `apply`) dans `apps/api/wrangler.toml` **+ `wrangler secret put SESSION_SECRET`** sur le Worker sandbox (PO-T7/E4). | Opérationnel (secrets/ids réels). | Après `apply`, avant `wrangler deploy`. |
+| **E-F** | **Free tier (DT-002)** : confirmer qu'aucun quota payant n'est engagé (D1/KV/R2/Pages/Workers/route/domaine). **Attendu : aucun dépassement** au volume cible. Tout dépassement **escaladé avant engagement** (règle dure DT-002). | Contrôle budget. | Au `plan`/`apply`. |
+
+## US18.6 — DoR technique & suivi
+
+- **DoR TechLead remplie** pour US018-T01/T02/T03 (approche + tâches + reviewers +
+  DT-024). T01/T02 dispatchables **immédiatement** ; l'exécution de T03 attend le
+  déploiement réel (ops humaines E-A..E-F).
+- **Fichiers d'avancement** : `US018-T01`, `US018-T02`, `US018-T03` (jetables,
+  `docs/sprint/progress/`). Reprise sur coupure obligatoire.
+- **Clôture** : gates verts + **5 critères d'acceptation vérifiés en conditions
+  déployées** (T03) + PO accepte → suppression des `progress/US018-*` ; le TechLead
+  **consolide** dans le journal DT les décisions techniques éventuellement proposées
+  par les developers.

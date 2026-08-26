@@ -77,7 +77,7 @@ acté hors périmètre de ce premier incrément.
     adoptable par le bureau. Jurisprudence actée : [DF-005](../decisions/decisions-fonctionnelles.md#df-005-acceptation-dun-socle-de-droits-sans-son-écran-dadministration).
   - _Notes de périmètre (sans impact sur le verdict)_ : l'exercice des droits RGPD
     (accès/suppression) reste un **process manuel** relevant d'US-010 (DF-004),
-    pas d'US-001 ; les pages `espace-coach` / `bureau-admin-space` sont des écrans
+    pas d'US-001 ; les pages `espace-coach` / `bureau-admin` sont des écrans
     de **démonstration** des critères, à remplacer par les écrans métier des
     stories suivantes ; les dettes techniques signalées par la doc
     (`SESSION_SECRET` à provisionner, itérations PBKDF2, `SameSite` selon
@@ -116,6 +116,145 @@ acté hors périmètre de ce premier incrément.
   (DF-001) pour la gestion des droits ; complète la capacité back livrée en
   US-001 (dont le back `PUT /users/:id/role` est déjà en place). Issue de la
   réserve d'acceptation d'US-001 (DF-005).
+
+---
+
+## Mise en ligne / déploiement
+
+### [US-018] Mise en ligne du socle US-001 sur un sous-domaine dédié
+- **Nature** : story technique d'_enabler_ (mise en ligne), **pas** une décision
+  fonctionnelle — le déploiement de la stack relève du choix technique/opérationnel
+  du mainteneur. But de la story = **dérisquer le pipeline de déploiement Cloudflare
+  de bout en bout** + réassurance du stakeholder de voir la stack tourner en
+  conditions réelles. Ce **n'est pas** de l'usage réel, ni une démo bureau, ni une
+  vitrine. _(Si une décision durable doit être consignée, ce sera une décision
+  **technique** — ressort du TechLead.)_
+- **User story** : En tant que stakeholder (mainteneur technique du projet), je
+  veux que le socle US-001 (API + login/inscription + écrans de démonstration)
+  soit **réellement accessible et fonctionnel à une URL Cloudflare sur un
+  sous-domaine dédié**, afin de valider de bout en bout le pipeline de déploiement
+  (Terraform → wrangler/CI → Pages + Worker + D1/KV) et de m'assurer que la stack
+  tourne en conditions réelles — **sans toucher au site existant**.
+- **Critères d'acceptation** (vérifiables en conditions déployées) :
+  - Étant donné le socle déployé, quand on ouvre l'URL du **sous-domaine dédié**
+    (ex. `app.` / `sandbox.`) dans un navigateur, alors le **front Angular se
+    charge** (page de connexion accessible) sur une origine **HTTPS** valide.
+  - Étant donné l'API déployée, quand on interroge son **endpoint de santé**
+    (ou un endpoint public équivalent) sous la même origine, alors elle **répond**
+    avec un code de succès (l'API Worker est bien en ligne et joignable).
+  - Étant donné un compte créé **via l'inscription en ligne**, quand cet
+    utilisateur **se connecte depuis l'URL déployée**, alors l'aller-retour login
+    **réussit en ligne** : la **session est posée** (cookie de session émis et
+    accepté) et le **cercle du compte est appliqué** (accès conforme à son rôle,
+    refus/redirection pour ce qui est hors de son cercle) — le tout **contre le
+    back + D1/KV réels**, pas un mock.
+  - Étant donné un visiteur `public` non connecté sur l'URL déployée, quand il
+    tente d'accéder à une page interne, alors l'accès est **refusé et il est
+    invité à se connecter** (le cloisonnement d'US-001 fonctionne **en ligne**,
+    autorisation faisant foi côté serveur).
+  - Étant donné le **site existant** (domaine racine / contenu actuel), quand le
+    socle est mis en ligne sur son sous-domaine dédié, alors l'existant **reste
+    inchangé et accessible** (DNS, contenu et routage non impactés) — la mise en
+    ligne est **isolée** et **réversible**.
+  - Étant donné la contrainte budget DF-001 / DT-002, quand le socle est déployé,
+    alors il tient sur le **free tier Cloudflare**, **sans coût récurrent** hors
+    domaine (tout dépassement éventuel est escaladé avant engagement, cf. DT-002).
+- **Priorité** : **Must** (pour cet objectif de déploiement) — c'est l'unique
+  incrément de valeur visé maintenant ; sans lui, le pipeline reste non dérisqué.
+- **Périmètre — exclusions explicites (YAGNI)** :
+  - **Pas de fonctionnalité nouvelle** : on déploie le socle US-001 **tel quel**
+    (écrans de démonstration inclus) ; aucun écran métier ni écran d'admin des
+    rôles (US-017 **hors périmètre**).
+  - **Pas de production séparée** : on reste en **sandbox unique** (DT-008) ; ce
+    déploiement **est** la sandbox rendue publique. La séparation prod/sandbox
+    (PO-T3) reste différée.
+  - **Pas de vitrine ni d'usage réel garanti** : l'objectif est le dérisquage, pas
+    l'adoption. Aucun SLA, aucune donnée réelle requise.
+- **Dépendances opérationnelles** (à instruire par le TechLead / l'humain, pas
+  par le PO) : provisionnement des **secrets Cloudflare** (E4 / PO-T7 : ids réels
+  D1/KV, `SESSION_SECRET`), **backend d'état Terraform R2** (PO-T6/DT-019),
+  **réalignement DT-018** sur la cible **same-origin** (DT-021) au sein du
+  sous-domaine dédié. Le PO porte la **valeur** (être en ligne) ; le **comment**
+  reste au TechLead.
+- **Valeur métier** : Élevée pour ce moment du projet — **dérisque** la chaîne de
+  déploiement la plus incertaine (jamais exécutée en réel) alors que la surface
+  applicative est minimale, et **réassure** le stakeholder/mainteneur solo. Débloque
+  toutes les stories suivantes en garantissant qu'un incrément livré peut
+  **réellement** atteindre les utilisateurs à faible risque.
+
+### [US-019] Workflow manuel de déploiement de l'infrastructure (`terraform apply` via GitHub Action `workflow_dispatch`)
+- **Nature** : story technique d'_enabler_ (outillage de déploiement infra), **pas**
+  une décision fonctionnelle — le _comment_ (structure du workflow, gestion du
+  backend d'état, des credentials, séquencement de l'`apply`) relève du TechLead.
+  _(Si une décision durable doit être consignée, ce sera une décision **technique** —
+  ressort du TechLead, notamment l'amendement de DT-003/DT-019.)_
+- **User story** : En tant que stakeholder (mainteneur technique du projet), je veux
+  pouvoir **déclencher manuellement**, depuis GitHub Actions, un workflow qui applique
+  l'infrastructure Terraform (`terraform apply` : D1, KV, R2, projet Pages, domaines,
+  etc.) afin de **provisionner/mettre à jour l'infra de façon reproductible et tracée**
+  sans dépendre d'un `apply` joué à la main sur mon poste — **tout en gardant le
+  déclenchement sous contrôle humain explicite**.
+- **Critères d'acceptation** (vérifiables) :
+  - Étant donné le workflow d'infra, quand on consulte ses déclencheurs, alors il
+    n'est déclenchable **que manuellement** (`workflow_dispatch`) — **aucun**
+    déclenchement automatique sur `push`/`pull_request`/merge n'existe.
+  - Étant donné un lancement du workflow, quand il s'exécute, alors le **`terraform
+    plan` est produit et consultable** (visible dans les logs/summary du run)
+    **avant** toute application, afin que l'opérateur voie ce qui va changer.
+  - Étant donné un `plan` présenté, quand vient l'étape d'application, alors l'`apply`
+    **n'a lieu qu'après une confirmation manuelle explicite** (aucun `apply`
+    automatique/silencieux enchaîné au `plan` sans intervention humaine).
+  - Étant donné l'existant en production (site actuel et **tunnel** — non géré par le
+    Terraform de ce dépôt), quand le workflow applique l'infra, alors cet existant
+    **n'est ni détruit ni écrasé** (aucune ressource hors périmètre du state n'est
+    supprimée par l'`apply`).
+  - Étant donné un run du workflow (plan comme apply), quand on consulte son
+    historique, alors on peut **retracer qui l'a déclenché, quand, et ce qui a été
+    appliqué** (auteur du dispatch + sortie du plan/apply archivés).
+  - Étant donné le prérequis d'un **backend d'état Terraform partagé/distant** (R2,
+    cf. DT-019), quand le workflow s'exécute en CI, alors il **opère sur cet état
+    partagé** et **ne repart pas d'un state vide** (garde-fou explicite : sans état
+    distant confirmé, le workflow ne doit pas appliquer — condition tranchée par le
+    TechLead/l'humain).
+  - Étant donné les credentials Cloudflare requis (droits suffisants, dont **R2 pour
+    l'état** et éventuellement **Zone**), quand le workflow s'exécute, alors ils sont
+    fournis via les **secrets du dépôt** et **jamais exposés** dans les logs.
+- **Priorité** : **Should** — outillage de confort/robustesse, **pas** le cœur de
+  valeur d'US-018. **Justification** : US-018 (être en ligne) reste livrable avec
+  l'`apply` local actuel ; ce workflow **industrialise et trace** l'`apply` sans être
+  un préalable à la mise en ligne. Sa valeur est réelle (reproductibilité,
+  traçabilité, moindre dépendance au poste du mainteneur) mais différable — donc
+  au-dessus de Could (le stakeholder le demande explicitement) sans atteindre Must
+  (aucune story métier n'est bloquée par son absence). **Prérequis dur** : le backend
+  d'état R2 (DT-019) doit être acté avant tout `apply` en CI ; tant qu'il ne l'est
+  pas, la story peut être livrée en se limitant au `plan`, l'`apply` restant
+  verrouillé.
+- **Périmètre — exclusions explicites (YAGNI)** :
+  - **Pas d'automatisation sur push** : `workflow_dispatch` uniquement. L'`apply`
+    automatique en continu est **hors périmètre** (garde-fou voulu).
+  - **Pas de gestion multi-environnements** : on reste en **sandbox unique** (DT-008) ;
+    un workflow prod séparé est différé.
+  - **Pas de `terraform destroy`** exposé dans ce workflow (non demandé, risque élevé).
+- **Dépendances / tension architecturale** (à instruire par le TechLead / l'humain,
+  pas par le PO) :
+  - **Tension avec DT-003** : la frontière actuelle **interdit à la CI de toucher à
+    l'infra** (`terraform apply` = humain, en local uniquement ; la CD wrangler ne
+    déploie que du code). Cette story **assouplit délibérément** cette frontière —
+    c'est un **arbitrage explicite du stakeholder**. Elle **nécessitera un amendement
+    de DT-003** (et la levée/précision de **DT-019**) par le TechLead ; le PO ne
+    tranche pas le _comment_.
+  - **DT-019 (backend d'état R2)** : prérequis dur. Sans état partagé/distant
+    confirmé, un `apply` en CI repartirait d'un **state vide** et **recréerait tout**
+    → risque majeur. À acter (bascule local → R2 + bootstrap) avant tout `apply`
+    partagé.
+  - **Credentials Cloudflare** : token(s) avec droits suffisants (dont **R2** pour
+    l'état, éventuellement **Zone** pour le DNS/domaines) à provisionner en secrets de
+    dépôt (E4 / PO-T7).
+- **Valeur métier** : Moyenne-élevée — **reproductibilité** et **traçabilité** de
+  l'`apply` infra, **réduction de la dépendance au poste du mainteneur solo**, et base
+  d'un déploiement infra sous contrôle humain. Ne crée pas de valeur utilisateur
+  directe, mais **fiabilise** et **documente** la mise à disposition de l'infra qui
+  supporte toutes les stories.
 
 ---
 
@@ -376,6 +515,8 @@ acté hors périmètre de ce premier incrément.
 | US-001 | Socle identité & droits (4 cercles)     | Fondation  | Must        |
 | US-002 | Référentiel catégories/équipes/joueurs  | Fondation  | Must        |
 | US-017 | Écran admin comptes & rôles (bureau)    | Fondation  | Should      |
+| US-018 | Mise en ligne du socle (sous-domaine)   | Déploiement| Must        |
+| US-019 | Workflow manuel d'apply infra (CI)      | Déploiement| Should      |
 | US-003 | Vitrine modernisée                      | A          | Must        |
 | US-004 | Édition vitrine par un non-technique    | A          | Must        |
 | US-005 | Appel à rejoindre le club               | A          | Should      |

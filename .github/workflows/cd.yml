@@ -27,7 +27,7 @@ name: CD
 on:
   push:
     branches:
-      - master
+      - main
   workflow_dispatch: {}
 
 concurrency:
@@ -174,4 +174,4 @@ jobs:
         run: pnpm exec nx build web --configuration=production
 
       - name: wrangler pages deploy (pumas-web-sandbox)
-        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-sandbox --branch=master
+        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-sandbox --branch=main

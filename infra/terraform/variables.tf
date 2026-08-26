@@ -39,9 +39,9 @@ variable "data_location" {
 }
 
 variable "pages_production_branch" {
-  description = "Branche de production du projet Pages (le CODE est déployé par wrangler/CI, pas par Terraform — DT-003). Doit rester alignée sur la branche par défaut du dépôt et sur le `--branch` utilisé par `wrangler pages deploy` en CD (DT-020 : `master`)."
+  description = "Branche de production du projet Pages (le CODE est déployé par wrangler/CI, pas par Terraform — DT-003). Doit rester alignée sur la branche par défaut du dépôt et sur le `--branch` utilisé par `wrangler pages deploy` en CD (DT-020 : `main`)."
   type        = string
-  default     = "master"
+  default     = "main"
 }
 
 # --- Domaine custom (escalade E4 : domaine fourni par le bureau) ------------
@@ -49,25 +49,24 @@ variable "pages_production_branch" {
 # sans domaine confirmé. Activer une fois le domaine et la zone Cloudflare connus.
 
 variable "enable_custom_domains" {
-  description = "Active le rattachement des domaines custom (front Pages + API Worker). Requiert zone_id, web_hostname, api_hostname."
+  description = "Active le rattachement same-origin : custom domain Pages sur app_hostname + route Worker `$${app_hostname}/api/*`. Requiert zone_id et app_hostname."
   type        = bool
   default     = false
 }
 
 variable "zone_id" {
-  description = "Zone_id Cloudflare du domaine du club (DNS déjà géré chez Cloudflare — DT-002). Requis si enable_custom_domains = true."
+  description = "Zone_id Cloudflare de la zone hébergeant app_hostname (DNS déjà géré chez Cloudflare — DT-002). Requis si enable_custom_domains = true."
   type        = string
   default     = ""
 }
 
-variable "web_hostname" {
-  description = "Hostname public de la vitrine (front Pages), ex. www.exemple.fr. Requis si enable_custom_domains = true."
-  type        = string
-  default     = ""
-}
-
-variable "api_hostname" {
-  description = "Hostname public de l'API (Worker Hono), ex. api.exemple.fr. Requis si enable_custom_domains = true."
+# Sous-domaine dédié SAME-ORIGIN (DT-021/DT-024). Une SEULE origine publique
+# porte à la fois le front (Pages, `/*`) et l'API (route Worker, `/api/*`).
+# Remplace l'ancien couple cross-origin web_hostname/api_hostname.
+# CONTRAINTE DURE (DT-024) : app_hostname DOIT être distinct du FQDN servi par le
+# Cloudflare Tunnel existant et du site existant, sous peine de collision DNS.
+variable "app_hostname" {
+  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*), ex. pumasdepau.totoshomelab.com. DOIT être distinct du FQDN du tunnel/site existant (DT-024). Requis si enable_custom_domains = true."
   type        = string
   default     = ""
 }

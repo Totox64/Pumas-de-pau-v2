@@ -400,10 +400,14 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - 2026-08-16 · `tech-lead` · Statut : actée (consolidation SOCLE-T05)
 - **Contexte** : convergence du socle en **CI** (`nx affected`) + **CD** (Pages,
   `wrangler deploy`, migrations D1) alors que les secrets Cloudflare ne sont pas
-  encore fournis (E4) et que la branche par défaut du repo est **`master`** (pas `main`).
+  encore fournis (E4). _(MàJ factuelle US-018/US018-T01, 2026-08-24 : la branche
+  par défaut du repo a été **renommée `master` → `main`** par l'humain ; les
+  workflows et l'IaC ont été alignés en conséquence — voir Décision ci-dessous.)_
 - **Décision** :
   - **SHAs `affected`** dérivés par `nrwl/nx-set-shas@v4` avec
-    **`main-branch-name: master`** (évite de modifier `nx.json`, fichier partagé).
+    **`main-branch-name: main`** (évite de modifier `nx.json`, fichier partagé).
+    _(Initialement `master` ; ajusté à `main` après le renommage humain de la
+    branche par défaut, cf. MàJ factuelle US-018.)_
   - **Dégradation propre du CD sans secrets** : jobs de déploiement gardés par
     `if: secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != ''`
     → **`skipped`** (jamais rouge) tant que E4 non fourni.
@@ -456,6 +460,20 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **Conséquences** : duplication tolérée à court terme (risque faible, valeur stable), **dette explicitée** et rattachable à une story (voir PO-T9). À lever en centralisant la constante dans le contrat lors du prochain passage sur l'auth.
 
 
+### [DT-024] Réalignement de l'empreinte Terraform du Worker sur la topologie same-origin — route sous le sous-domaine dédié (réaligne DT-018 sous DT-021)
+- 2026-08-24 · `tech-lead` · Statut : **actée** (réaligne DT-018 ; met en œuvre l'action de suivi de DT-021) · _Instruit US-018 ; clôt le « reste à faire » de PO-T8._
+- **Contexte** : DT-021 a acté la cible **same-origin** (une seule origine publique : `<origine>/*` → Pages, `<origine>/api/*` → Worker via route Cloudflare) et a explicitement laissé en **action de suivi** le réalignement de DT-018. Or DT-018 provisionne le Worker via `cloudflare_workers_custom_domain` sur un **hostname séparé** (`api_hostname`, ex. `api.example.fr`) — c'est le modèle **cross-origin**, en contradiction avec DT-021. US-018 (mise en ligne sur un **sous-domaine dédié**) force à trancher maintenant. Constat de code confirmant la tension : le front fixe `API_BASE_URL=''` (requêtes relatives à la racine, ex. `/auth/login`) et le Worker Hono monte ses routes à la racine (`app.route('/', …)`, `/health`) — aucun préfixe `/api` n'existe encore.
+- **Décision** :
+  - **IaC** : sur le sous-domaine dédié `app_hostname`, le Worker est monté en **route Cloudflare** — `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`** (attribut `script`/`service` = `pumas-api-sandbox`, `zone_id`) — et **non plus** via `cloudflare_workers_custom_domain`. Le front (Pages) porte le sous-domaine dédié via `cloudflare_pages_domain` (hostname = `app_hostname`) et sert `${app_hostname}/*` sauf `/api/*` (interception par la route Worker).
+  - **Code applicatif — préfixe de chemin `/api`** : Worker Hono passe en **`basePath('/api')`** (les routes `/api/health`, `/api/auth/*`, `/api/users/*` sont alors servies) ; front pose **`API_BASE_URL='/api'`** (le token d'injection prévu à cet effet), gardant des requêtes relatives same-origin. **Cookie `SameSite=Lax` conservé, aucun CORS** (conforme DT-021).
+  - **Non-empiètement sur un Cloudflare Tunnel existant** : ce Terraform **ne déclare aucune ressource `cloudflare_tunnel` / `cloudflare_zero_trust_tunnel_cloudflared`, ni aucun `cloudflare_record` autonome** → il n'a **aucune emprise** sur un tunnel provisionné hors dépôt. **Contrainte dure** : `app_hostname` (sous-domaine dédié) **DOIT être distinct** du FQDN servi par le tunnel existant et du site existant — seule situation où une collision DNS serait possible (voir Conséquences).
+- **Alternatives écartées** : conserver `cloudflare_workers_custom_domain` sur un sous-domaine séparé (`api.<...>`) — modèle **cross-origin**, contraire à DT-021 ; imposerait de surcharger `API_BASE_URL`, d'activer **CORS `credentials`** et de passer le cookie en **`SameSite=None; Secure`**. Déclarer un `cloudflare_record` explicite pour le Worker — inutile (la route + le custom domain Pages suffisent) et **augmenterait** la surface de collision DNS avec l'existant/tunnel.
+- **Conséquences** :
+  - **DT-018 réaligné** : l'empreinte Terraform du Worker devient une **route de chemin** sous l'origine du front, plus un domaine custom dédié. Frontière **DT-003 intacte** (Terraform = routage/infra ; wrangler/CI = code + migrations ; le premier `wrangler deploy` crée toujours le service avant l'`apply` de la route).
+  - **Ordre d'`apply`** inchangé dans l'esprit : socle (domaines off) → **premier `wrangler deploy`** (crée `pumas-api-sandbox`) → `apply` avec `enable_custom_domains=true` + `app_hostname` (Pages domain + Worker route).
+  - **Interaction tunnel = nulle** tant que `app_hostname ≠ hostname du tunnel`. Le tunnel (objet Zero-Trust) n'est jamais dans le state de ce dépôt (backend R2 démarrant vide, DT-019) → **jamais importé, jamais écrasé, jamais supprimé** par l'`apply`. Le seul risque résiduel est une **collision de nom DNS** si `app_hostname`/`web_hostname` réutilisait le FQDN du tunnel — écarté par la contrainte de sous-domaine dédié distinct.
+  - **Dette / suivi** : les tests front (chemins) et back (`basePath`) sont à mettre à jour dans la même passe. La séparation prod/sandbox (DT-008/PO-T3) reste différée. **PO-T8 clos** (le « reste à faire » — réaligner DT-018 — est traité ici).
+
 ---
 
 ## Points ouverts / différés (non gravés comme décidés)
@@ -493,7 +511,7 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   l'humain a tranché **same-origin**. API et front sous la même origine publique
   (`example.com/*` → Pages, `example.com/api/*` → Worker) ; `API_BASE_URL` relatif et cookie
   `SameSite=Lax` conservés, pas de CORS. **Reste à faire** : réaligner **DT-018** (monter le
-  Worker en route sous l'origine du front, pas en sous-domaine séparé) avant la première CD (E4).
+  Worker en route sous l'origine du front, pas en sous-domaine séparé) avant la première CD (E4). **RÉSOLU (2026-08-24) → DT-024** : réalignement acté (route `${app_hostname}/api/*`, basePath `/api`, `API_BASE_URL='/api'`), mis en œuvre par US-018.
 - **PO-T9 · Centralisation de `MIN_PASSWORD_LENGTH`** (cf. DT-023) : dette tracée — exporter
   la constante depuis `libs/shared-contracts` (consommée front UX + back faisant foi) lors
   d'une story auth ultérieure. **Non traité** à la clôture d'US-001.

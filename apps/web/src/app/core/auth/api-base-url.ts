@@ -1,20 +1,18 @@
 import { InjectionToken } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 /**
  * URL de base de l'API consommée par `AuthService` (US001-FRONT).
  *
- * Par défaut `''` (chaîne vide) : les requêtes HTTP sont **relatives** à
- * l'origine du front (`fetch('/auth/login')` par ex.), ce qui fonctionne tant
- * que front et back sont servis sous le même domaine.
- *
- * **Décision à consolider par le TechLead** : la topologie réelle (front sur
- * Cloudflare Pages, back sur un Worker à domaine séparé — cf. notes
- * US001-BACK sur `SameSite=Lax` cross-domain) n'est pas encore tranchée à ce
- * stade du socle. Ce token permet de surcharger l'URL via un provider dédié
- * (ex. à la tâche d'environnement/déploiement T05) sans toucher au code
- * appelant, une fois la topologie actée.
+ * **Topologie same-origin actée (DT-021/DT-024, US018-T02)** : le Worker API
+ * est servi sous `/api/*` de la même origine que le front (Cloudflare
+ * Workers route), aucun CORS. La valeur vient de `environment.apiBaseUrl` :
+ * - `environment.ts` (dev local / tests) → `''` (requêtes relatives à
+ *   l'origine du front, comportement historique inchangé) ;
+ * - `environment.prod.ts` (build **déployé**, swap par `fileReplacements`
+ *   sur la configuration `production` de `apps/web/project.json`) → `/api`.
  */
 export const API_BASE_URL = new InjectionToken<string>('API_BASE_URL', {
   providedIn: 'root',
-  factory: () => '',
+  factory: () => environment.apiBaseUrl,
 });
