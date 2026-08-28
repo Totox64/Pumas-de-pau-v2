@@ -1,3 +1,196 @@
+# Review Architecture — US-020 « Durcissement du gate d'approbation du workflow infra (Environment protégé → checkpoint deux-runs au niveau du workflow) »
+
+- **Reviewer** : gate architecture (bloquant).
+- **Date** : 2026-08-28.
+- **Périmètre** : changements **non commités** de la branche `sprint-2-mise-en-ligne`
+  (T01 `.github/workflows/deploy-infra.yml` — refonte du gate en **deux runs** ; T02
+  `docs/sprint/runbook-workflow-infra-us019.md` — runbook aligné). Aucun `*.tf` modifié
+  par US-020 (grep : le lot ne touche **aucune** ressource Terraform).
+- **Base de conformité** : **amendement DT-025 du 2026-08-28** (gate quitte l'Environment
+  protégé pour un checkpoint au niveau du workflow) + DT-003 amendée, DT-019, DT-020
+  (pattern `guard`/`skipped`), DT-002/006/008/024, backlog US-019 (7 critères, hérités).
+
+---
+
+## Synthèse
+
+US-020 remplace le **matériel** du gate d'approbation — indisponible sur **dépôt privé plan
+Free** (les *required reviewers* d'un GitHub Environment y sont hors d'atteinte) — par un
+**checkpoint à coût nul au niveau du workflow** : **deux runs séparés** (`plan-only` relu
+→ `apply` qui **rejoue** le plan d'un run antérieur désigné par son `run_id`, plus
+`confirm=APPLY`). La mise en œuvre est **fidèle à l'amendement DT-025** et **préserve
+l'esprit du gate** : plan produit/**archivé**/lisible avant tout apply ; apply qui
+**rejoue exactement** le plan relu (`terraform apply tfplan`, aucun re-plan) ; **no-destroy**
+; garde-fou **anti state-vide** (échec si backend résolu = `local`) ; `workflow_dispatch`
+**strict** ; `concurrency` = **un seul run infra** ; secrets lus en `env:` de step, jamais
+échoés. La **frontière DT-003** reste **intacte** (US-020 ne modifie aucune ressource IaC,
+n'ajoute aucun trigger automatique, ne touche ni `ci.yml` ni `cd.yml`). Le **durcissement
+anti-injection** est **architecturalement sain** : les inputs libres (`confirm`,
+`plan_run_id`) transitent par `env:` et ne sont **jamais** interpolés dans un `run:` ; seul
+le `choice` contraint `mode` et les contextes GitHub managés le sont.
+
+**Aucun finding bloquant.** Trois observations non bloquantes (une nuance de robustesse sur
+le modèle mental « même ref », une cohérence de journal sur le nom de `mode`, une note de
+pureté anti-injection sur `github.actor`). **Aucune décision structurante nouvelle prise en
+douce** : le changement de gate est **arbitré par l'humain** (amendement DT-025, contrainte
+plan privé Free) ; ce lot n'en est que la mise en œuvre.
+
+---
+
+## Points d'attention (réponse directe au mandat)
+
+1. **Le mécanisme deux-runs préserve-t-il l'esprit du gate DT-025 ?** — **OUI.** La
+   séparation en deux `workflow_dispatch` distincts matérialise réellement « relire le plan
+   (run 1, **terminé**) PUIS appliquer le plan relu (run 2) » : le run `apply`
+   (`needs:[guard]` **seul**, pas `needs:[plan]`) télécharge **cross-run** l'artefact
+   `tfplan` du run désigné (`run-id: ${{ inputs.plan_run_id }}` + `github-token`,
+   `permissions: actions: read`) et exécute `terraform apply tfplan` — **aucun re-plan**,
+   aucun `-auto-approve` d'un plan neuf. Tous les garde-fous durs sont présents et bien
+   placés : no-destroy (aucun `terraform destroy` exposé), anti-state-vide (garde-fou
+   backend≠`local` **dans les deux jobs**, défense en profondeur), `workflow_dispatch` seul
+   (aucun `push`/`pull_request`/`schedule`), `concurrency` `cancel-in-progress:false`
+   (jamais couper un apply en cours), plan archivé+lisible (`$GITHUB_STEP_SUMMARY` +
+   artefact `tfplan`). Les deux modes sont **mutuellement exclusifs** (`if` sur
+   `inputs.mode`) → jamais plan et apply dans le même run. Le **1er step** du job `apply`
+   est le gate de confirmation qui **échoue en rouge** (pas de skip silencieux) si
+   `confirm≠APPLY` **ou** `plan_run_id` vide, **avant tout terraform** — anti-apply
+   accidentel correctement positionné.
+
+2. **Cohérence avec l'amendement DT-025** — **OK.** `environment: infra-apply` est
+   **conservé** et **explicitement requalifié** en traçabilité/compat-ascendante, **pas
+   gate** (workflow L237-242 : « traçabilité/scope UNIQUEMENT … — PAS le gate
+   d'approbation ») — ce qui satisfait l'exigence de l'amendement (« le commentaire du
+   workflow doit dire explicitement que ce n'est PAS le point de confirmation »). Le
+   runbook (§0, §2.2, E-D, tableau critère 3) est aligné : l'Environment devient
+   **optionnel**, sa non-création est **sans conséquence**. Voir **F-US020-2** pour la
+   seule scorie de cohérence (nom de `mode`).
+
+3. **Robustesse du rejeu d'un plan périmé + bornage de la dette « discipline opérateur »**
+   — **OK, avec nuance (F-US020-1).** `terraform apply tfplan` **refuse** un plan dont le
+   lineage/serial d'état a divergé → un état ayant bougé entre les deux runs fait **échouer
+   proprement** l'apply plutôt qu'appliquer autre chose que le plan relu : c'est le bon
+   comportement sûr. La **rétention 5 jours** de l'artefact `tfplan` (workflow L224) borne
+   en outre la fenêtre plan→apply (au-delà, `download-artifact` échoue → apply échoue
+   proprement) — un anti-stale sain. La **dette « discipline opérateur (même ref) »** est
+   **correctement bornée et documentée** : DT-025 amendée (Dette/limite assumée) l'acte
+   explicitement comme reposant sur la discipline de l'opérateur, **proportionnée en
+   contexte solo/sandbox** (le vrai contrôle d'accès restant que **seul le mainteneur peut
+   `workflow_dispatch`**), **réévaluable** si le dépôt passe public/payant ; le runbook la
+   matérialise en note safety « MÊME ref » (§2.2) + procédure de reprise si plan périmé.
+
+4. **Frontière DT-003 (exception cadrée à un seul workflow)** — **INTACTE.** US-020 ne
+   modifie **aucun** `*.tf` (aucune ressource ajoutée/retirée), n'introduit **aucun**
+   trigger automatique, et ne touche **ni `ci.yml` ni `cd.yml`** (check-list runbook §4).
+   `deploy-infra.yml` reste le **seul** workflow autorisé à `apply` l'infra, en
+   `workflow_dispatch` strict ; l'exception unique et délimitée de l'amendement DT-003 est
+   **inchangée**. Le durcissement porte **exclusivement** sur le *matériel du gate*, pas sur
+   la frontière infra↔applicatif.
+
+5. **Durcissement anti-injection (inputs libres par `env:`, non interpolés dans `run:`)** —
+   **ARCHITECTURALEMENT SAIN.** La discipline est **exactement** la bonne : les inputs
+   **libres** `confirm` / `plan_run_id` sont exposés via `env:` (`INPUT_CONFIRM`,
+   `INPUT_PLAN_RUN_ID`) et consommés en `$INPUT_*` dans le `run:` (gate L262-278, traçabilité
+   L330-337) → **aucune** valeur arbitraire d'opérateur n'atteint l'évaluation shell. Le
+   `mode` interpolé en clair (résumé plan L201) est un **`choice` contraint**
+   (`plan-only`/`apply`) — non arbitraire, donc **non exploitable**. `plan_run_id` passé en
+   `with: run-id:` (download-artifact, L314) est une **entrée d'action**, pas du shell → pas
+   d'injection. La distinction *free-form → env* vs *choice/contexte managé → interpolable*
+   est **maîtrisée**. Réserve mineure de pureté : **F-US020-3**.
+
+---
+
+## Findings (plus sévères d'abord)
+
+### F-US020-1 — OBSERVATION (robustesse / modèle mental) · Le cadrage « même ref → apply échoue si périmé » confond *ref* et *serial d'état* ; ne pas sur-reposer sur la ref
+- **Localisation** : `.github/workflows/deploy-infra.yml` L23-25 (bannière), L209
+  (résumé plan), L317-325 (commentaire du step apply) ; runbook §2.2 (note safety « MÊME
+  ref ») et §0.
+- **Constat** : la garantie de fidélité du rejeu vient du fait que **l'artefact `tfplan`
+  appliqué est celui du run 1** (téléchargé cross-run par `run-id`) **et** du **contrôle de
+  lineage/serial d'état** opéré par `terraform apply tfplan`. Elle **ne vient pas** de la
+  ref checkout du run `apply` : ce que Terraform applique est **toujours** le binaire du
+  plan relu, indépendamment de la ref sur laquelle le run `apply` est dispatché (le checkout
+  n'y sert qu'à `init`/providers/modules). Le refus « plan périmé » se déclenche sur une
+  **divergence d'état** (serial), pas sur une divergence de *ref/code*. Le cadrage actuel
+  laisse penser qu'un apply dispatché sur une **autre** ref échouerait *de ce fait* — ce
+  n'est vrai **que si l'état a aussi bougé**.
+- **Impact archi** : **nul sur la sûreté** (ce qui est appliqué reste le plan relu ; un drift
+  d'état est bien capté). Le risque est **pédagogique** : sur-reposer sur « même ref » comme
+  *garde* pourrait masquer qu'un apply sur ref différente **avec état inchangé** appliquerait
+  quand même — sans dommage (c'est le plan relu) — mais avec un `init`/providers issus d'une
+  autre ref, source de confusion possible.
+- **Recommandation** : **non bloquant.** Reformuler (bannière + runbook) : la sûreté tient
+  au **rejeu de l'artefact du run 1** + **contrôle serial/lineage** ; « même ref » reste une
+  **bonne pratique de cohérence** (init/providers identiques), non le mécanisme de refus.
+  Simple clarification de doc, pas de changement de code.
+
+### F-US020-2 — OBSERVATION (cohérence de journal) · DT-025 (texte de base gravé) nomme encore `mode = plan-and-apply` ; l'amendement + le workflow utilisent `apply`
+- **Localisation** : `docs/decisions/decisions-techniques.md` DT-025 §Décision L590
+  (`mode` (`plan-only` | `plan-and-apply`)) vs amendement L647-661 (`mode == 'apply'`) et
+  `.github/workflows/deploy-infra.yml` L63-69 (`options: plan-only | apply`).
+- **Constat** : le **texte de base** de DT-025 (modèle mono-run pré-amendement) grave
+  `plan-and-apply` ; l'**amendement** (deux runs) parle de `mode == 'apply'` sans acter
+  explicitement le **renommage** de la valeur. Le workflow implémente `apply`. Par la
+  convention ADR du dépôt (« une entrée n'est jamais réécrite ; l'amendement gouverne »),
+  c'est **cohérent** — l'amendement l'emporte. Reste une **scorie** : un lecteur du seul
+  texte de base pourrait chercher `plan-and-apply` dans le workflow et ne pas le trouver.
+- **Impact archi** : **nul** (pas de dérive de conception ; simple friction de lecture du
+  journal).
+- **Recommandation** : **non bloquant.** Le **TechLead** peut ajouter une ligne dans
+  l'amendement DT-025 actant que la valeur `plan-and-apply` du modèle mono-run devient
+  **`apply`** dans le modèle deux-runs. Entrée de journal (droit TechLead), **pas** une
+  escalade.
+
+### F-US020-3 — OBSERVATION (anti-injection / pureté) · `${{ github.actor }}` interpolé en clair dans deux `run:`, alors que les inputs libres sont correctement passés par `env:`
+- **Localisation** : `.github/workflows/deploy-infra.yml` L202 & L278 & L336
+  (`${{ github.actor }}`), L207/L336 (`${{ github.run_id }}`).
+- **Constat** : la discipline anti-injection est **bien appliquée** là où elle compte (les
+  inputs **libres** `confirm`/`plan_run_id` passent par `env:`). Restent interpolés en clair
+  `github.actor` (nom d'utilisateur GitHub — charset **contraint** alphanumérique+tiret) et
+  `github.run_id` (numérique) — contextes **managés par GitHub**, **non arbitraires**, à
+  **risque résiduel très faible**.
+- **Impact archi** : **négligeable** ; ces valeurs ne sont pas librement contrôlables par un
+  tiers dans ce modèle (dispatch réservé au mainteneur).
+- **Recommandation** : **non bloquant**, relève surtout du gate **code-quality** : par pure
+  cohérence de style (« aucune valeur de contexte dans un `run:` »), `github.actor` pourrait
+  aussi transiter par `env:`. Facultatif.
+
+---
+
+## Décisions à escalader
+
+**Aucune escalade humaine nouvelle.** Le changement de *matériel* du gate (Environment
+protégé → checkpoint deux-runs) est **déjà arbitré par l'humain** (amendement DT-025 du
+2026-08-28, motivé par la contrainte **dépôt privé plan Free**) ; US-020 n'en est que la
+**mise en œuvre fidèle**. Aucune frontière ni couplage structurant n'est modifié (DT-003
+inchangée, aucune ressource IaC touchée).
+
+**À consigner par le TechLead (journal DT, pas une escalade)** : acter dans l'amendement
+DT-025 le **renommage `plan-and-apply` → `apply`** de l'input `mode` (**F-US020-2**), pour
+lever la scorie de cohérence entre le texte de base et l'implémentation.
+
+**Rappel (déjà tracé, hors périmètre code)** : la **dette « discipline opérateur »** du
+checkpoint (dispatch délibéré + `confirm=APPLY` + désignation du `plan_run_id` relu, non un
+contrôle d'accès infalsifiable) est **assumée et réévaluable** — retour au gate natif
+*required reviewers* (déjà câblé via `environment:`) si le dépôt devient public/payant.
+
+---
+
+## Verdict
+
+**✅ VERT** — merge d'US-020 autorisé du point de vue architecture. **Aucun finding
+bloquant.** Le durcissement **préserve l'esprit du gate DT-025** (plan archivé/relu avant
+apply, apply qui **rejoue** le plan, no-destroy, anti-state-vide, `workflow_dispatch`
+strict, `concurrency=1`), est **fidèle à l'amendement DT-025** (Environment requalifié en
+traçabilité et **explicitement** annoté « pas le gate »), **n'entame pas la frontière
+DT-003** (aucune ressource IaC touchée, exception toujours cadrée à ce seul workflow), borne
+et documente correctement la **dette de discipline opérateur**, et applique une **discipline
+anti-injection saine** (inputs libres par `env:`, jamais interpolés dans `run:`). Les trois
+observations (modèle mental « même ref », renommage `mode` au journal, pureté `github.actor`)
+sont **non bloquantes** — clarifications de doc/journal ou hygiène code-quality.
+
+---
+
 # Review Architecture — US-019 « Workflow manuel de déploiement de l'infrastructure (`terraform apply` via `workflow_dispatch`) »
 
 - **Reviewer** : gate architecture (bloquant), désigné exec-plan §US19.4.

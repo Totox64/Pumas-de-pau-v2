@@ -215,3 +215,135 @@ Périmètre **strict** (pas un re-gate complet) : ajout dans l'`env:` des jobs `
 - **Pas d'effet de bord (fait / limite)** — indentation à 6 espaces alignée sur les clés `env:` sœurs (`TF_VAR_*`, `AWS_ACCESS_KEY_ID`, …) ; la valeur est un scalaire YAML *plain* valide (aucune séquence `: ` — deux-points+espace — dans l'URL, donc pas de collision de mapping). Aucune autre clé ni job impacté ; cohérent avec le `guard` qui garde déjà `CLOUDFLARE_ACCOUNT_ID`. **Réserve inchangée** : parseur YAML / `actionlint` absents de cet environnement → la validation syntaxique automatique reste à confirmer côté CI/poste.
 
 **Verdict du delta : ✅ VERT maintenu.** Le correctif est correct (init vise bien R2), sans fuite de secret ni effet de bord. Aucun nouveau finding, aucun bloquant. Le verdict global US-019 reste **✅ VERT**.
+
+---
+
+## US-020 — Durcissement du gate d'approbation `deploy-infra.yml` (2026-08-28)
+
+Gate QUALITÉ DE CODE sur le durcissement du gate d'approbation (DT-025 amendée le
+2026-08-28) : passage du GitHub Environment protégé (required reviewers indispo sur
+dépôt privé Free) à un **checkpoint au niveau du workflow** = deux runs séparés
+(plan-only relu → apply qui rejoue ce plan par `plan_run_id` + `confirm=APPLY`).
+Périmètre revu : `.github/workflows/deploy-infra.yml` (T01, safety-critical, exécute
+`terraform apply`) + `docs/sprint/runbook-workflow-infra-us019.md` (T02).
+
+**Outillage** : `actionlint`, `yamllint`, `python-yaml`, `node`/`js-yaml`, `pip`
+**tous absents** de l'environnement → **aucune validation syntaxique automatique
+possible**. Revue **manuelle** ligne à ligne effectuée ; la conformité syntaxique
+YAML/actionlint **reste à reconfirmer par la CI/poste** avant le premier run réel
+(limite identique au gate US-019).
+
+### Findings
+
+Aucun **bloquant**. Suggestions (non-bloquantes) :
+
+- **s20-1 (suggestion) — `github.actor` interpolé en clair dans un `run:`** —
+  `deploy-infra.yml:202`, `:278`, `:336`. Reprend le finding archi **F-US020-3**.
+  *Fait vérifié* : `github.actor` est une valeur **managée par GitHub** (login du
+  déclencheur), contrainte au charset des logins GitHub (alphanumérique + tirets
+  simples, ≤ 39 car.) — **non porteuse de métacaractères shell** et **non
+  contrôlable** par un input utilisateur arbitraire. *Évaluation du risque* :
+  **très faible / théorique** (pas un vecteur d'injection réaliste, à la différence
+  d'un input libre). *Piste* : par cohérence avec le durcissement anti-injection
+  déjà appliqué aux inputs libres (`INPUT_CONFIRM`/`INPUT_PLAN_RUN_ID` via `env:`),
+  passer `github.actor` par une variable `env:` (ex. `GITHUB_ACTOR` déjà exposée
+  nativement par le runner) plutôt qu'en interpolation `${{ }}`. **Sévérité :
+  suggestion — ne bloque pas le merge.**
+
+- **s20-2 (suggestion) — nuance de commentaire sur l'échec « si le code a bougé »** —
+  `deploy-infra.yml:319-324`. Le commentaire indique que `terraform apply tfplan`
+  échoue « si l'état **ou le code** a bougé depuis le plan-only ». *Fait vérifié* :
+  l'apply d'un **plan sauvegardé** est **auto-contenu** — il rejoue exactement les
+  actions enregistrées et **ne relit pas la configuration** ; le refus « plan
+  périmé » repose sur le **lineage/serial de l'état**, pas sur une divergence de
+  code. Une dérive de **code seule** (état inchangé) n'échouera donc pas
+  nécessairement : elle appliquera fidèlement ce qui a été relu — ce qui est le
+  comportement **voulu et sûr** (rejeu fidèle), mais la formulation du commentaire
+  est **légèrement inexacte**. *Piste* : reformuler « si l'**état** a bougé » ou
+  « rejeu fidèle du plan relu, indépendant du code courant ». **Sévérité :
+  suggestion (précision de doc) — ne bloque pas.**
+
+- **s20-3 (suggestion) — fenêtre de rétention 5 jours vs run apply** —
+  `deploy-infra.yml:224` (`retention-days: 5`). *Fait vérifié* : l'apply
+  télécharge le `tfplan` du run plan-only via `run-id` ; si l'apply est dispatché
+  **> 5 jours** après le plan-only, le `download-artifact` **échouera** (artefact
+  expiré). Échec propre (pas de risque de sécurité), mais expérience opérateur
+  dégradée. *Piste* : mentionner cette fenêtre dans le runbook, ou aligner
+  `retention-days` sur le délai d'approbation attendu. **Sévérité : suggestion —
+  ne bloque pas.**
+
+- **s20-4 (observation, non-bloquant) — actions épinglées par tag majeur, pas par
+  SHA** — `actions/checkout@v4`, `hashicorp/setup-terraform@v3`,
+  `actions/upload-artifact@v4`, `actions/download-artifact@v4`. *Fait vérifié* :
+  toutes épinglées à un **tag de version majeure** (convention du dépôt, cf. gate
+  US-019), pas à un **commit SHA** immuable. Acceptable au regard du standard
+  interne ; l'épinglage SHA reste une **défense en profondeur** possible. **Non
+  bloquant.**
+
+- **s20-5 (observation, dette assumée DT-025) — `plan_run_id` non vérifié comme
+  appartenant à un run `plan-only` de CE workflow** — `deploy-infra.yml:314`. Un
+  run-id arbitraire portant un artefact `tfplan` serait téléchargé ; la protection
+  réelle est le refus Terraform d'un plan au **lineage/serial** incohérent + la
+  discipline opérateur. *Fait vérifié* : c'est la **dette explicitement assumée**
+  par DT-025 amendée (« le checkpoint repose sur la discipline de l'opérateur »),
+  **proportionnée** en contexte solo/sandbox. **Non bloquant.**
+
+### Points durs vérifiés (faits)
+
+1. **Conditions `if` — mutuellement exclusives, sans chevauchement** *(fait)* :
+   `plan` = `needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'plan-only'`
+   (`:136`) ; `apply` = `needs.guard.outputs.has_secrets == 'true' && inputs.mode ==
+   'apply'` (`:235`). `mode` est un `choice` restreint à `{plan-only, apply}`
+   (`:65-70`) → **aucun chevauchement possible**, jamais les deux dans un même run.
+2. **Gate = 1er step de `apply`, ROUGE explicite AVANT tout terraform** *(fait)* :
+   step « Gate de confirmation » (`:259-278`) **sans `if:`** (donc toujours joué dès
+   que le job `apply` s'exécute), placé **avant** `Checkout`/`Setup`/`init`
+   (`:280+`). Échoue `exit 1` avec `::error::` si `INPUT_CONFIRM != APPLY`
+   **ou** `INPUT_PLAN_RUN_ID` vide (`:267-277`) — **pas de skip silencieux**.
+3. **Anti-injection des inputs libres** *(fait)* : `confirm` et `plan_run_id` passés
+   **exclusivement** par `env:` (`INPUT_CONFIRM`/`INPUT_PLAN_RUN_ID`, `:262-264`,
+   `:330-331`) et référencés `"$INPUT_*"` dans les `run:`. **Aucune** valeur d'input
+   arbitraire n'atteint un shell par `${{ inputs.* }}` : `run-id: ${{ inputs.plan_run_id
+   }}` (`:314`) est dans un `with:` d'action (pas un shell) ; `${{ inputs.mode }}`
+   (`:201`) est un `choice` contraint. Seules interpolations `${{ }}` restantes dans
+   des `run:` = `github.actor` (managé, cf. s20-1), `github.run_id` (managé, numérique).
+4. **Download cross-run complet** *(fait)* : `actions/download-artifact@v4` (`:306`)
+   avec `run-id: ${{ inputs.plan_run_id }}` (`:314`) + `github-token: ${{ github.token
+   }}` (`:315`) ; permission `actions: read` **présente** (`:93`). Cohérent.
+5. **Secrets jamais loggés** *(fait)* : `guard` teste la seule **non-vacuité**
+   (`:122-124`), jamais la valeur ; aucun `echo` de secret ; l'account-id dans
+   `AWS_ENDPOINT_URL_S3` est masqué par GitHub (`***`). **Permissions minimales** :
+   `contents: read` + `actions: read` uniquement (`:88-93`), aucun `write`, pas
+   d'`id-token`.
+6. **Garde-fous conservés** *(fait)* : **anti-backend-local** présent dans `apply`
+   (`:292-303`, fichier absent géré + `jq` avec défaut `local` sûr) **et** `plan`
+   (`:171-186`) ; **aucun `terraform destroy`** exposé ; `apply tfplan` = rejeu du
+   binaire archivé (`:325`), pas de re-plan ; `workflow_dispatch` **strict** ;
+   `concurrency` `cancel-in-progress: false` (`:84-86`). Actions **épinglées** (tags,
+   cf. s20-4).
+7. **Cohérence runbook ↔ workflow** *(fait)* : noms d'inputs `mode` /
+   `plan_run_id` / `confirm` **identiques** ; valeur de confirmation `APPLY`
+   **identique** ; noms de jobs `guard`/`plan`/`apply` **alignés** ; options de mode
+   `plan-only`/`apply` **cohérentes** ; `environment: infra-apply` décrit des deux
+   côtés comme **traçabilité seule, PAS le gate**. Aucun écart dur détecté.
+
+### Verdict US-020
+
+## ✅ VERT — aucun bloquant
+
+Le durcissement est **correct et sûr** : le gate de confirmation est le **premier
+step** du job `apply`, **inconditionnel**, et échoue en **rouge explicite** avant
+tout `terraform` si `confirm != APPLY` ou `plan_run_id` vide. Les conditions `if`
+sont **mutuellement exclusives** (mode `choice` contraint). L'**anti-injection** est
+proprement appliquée : aucun input libre n'atteint un shell par interpolation. Le
+**download cross-run** est complet (`run-id` + `github-token` + `actions: read`).
+Secrets jamais loggés, permissions minimales, no-destroy, garde-fou anti-backend-local
+et rejeu fidèle du `tfplan` **conservés**. Runbook et workflow **cohérents**. Le
+finding archi **F-US020-3** (`github.actor` en clair) est un risque **très faible**
+(valeur managée, charset contraint) → **suggestion s20-1**, non bloquant.
+
+**Réserve de gate** (non-bloquante) : `actionlint`/`yamllint` **indisponibles** dans
+cet environnement → conformité **syntaxique** à reconfirmer par la CI/poste avant le
+premier run réel.
+
+**Bloquants à lever : aucun.**

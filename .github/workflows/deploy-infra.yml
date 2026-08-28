@@ -1,27 +1,44 @@
 name: Deploy Infra (Terraform)
 
-# Workflow d'INFRA (US-019 / DT-025) : `terraform plan` puis, après confirmation
-# humaine, `terraform apply` de l'infrastructure Cloudflare (Pages project,
-# Worker route, D1, KV, R2, domaines). MANUEL STRICT.
+# Workflow d'INFRA (US-019 / DT-025 amendée le 2026-08-28) : `terraform plan`
+# puis, après confirmation humaine, `terraform apply` de l'infrastructure
+# Cloudflare (Pages project, Worker route, D1, KV, R2, domaines). MANUEL STRICT.
 #
 # Distinct de cd.yml (applicatif : wrangler deploy + migrations D1). Ici on ne
 # touche QUE l'infra Terraform. Frontière DT-003 (amendée le 2026-08-26) :
 # UNE exception unique et cadrée autorise ce SEUL workflow à `apply` l'infra —
 # toute la CI/CD applicative reste, elle, interdite d'infra.
 #
-# GARDE-FOUS DURS (DT-025 / amendement DT-003 / DT-019) :
+# GATE D'APPROBATION = DEUX RUNS SÉPARÉS (DT-025 amendée le 2026-08-28) :
+# Le dépôt est PRIVÉ sur plan Free → les protection rules d'Environment
+# (required reviewers) sont INDISPONIBLES. Le gate d'approbation passe donc au
+# niveau du workflow, à coût nul, en préservant l'esprit « relire le plan AVANT
+# d'appliquer » :
+#   1. RUN plan-only (mode=plan-only) : produit + ARCHIVE le plan (artefact
+#      `tfplan`), l'affiche (résumé $GITHUB_STEP_SUMMARY) et EXPOSE de façon
+#      copiable son `github.run_id`. L'humain relit ce plan sur un run TERMINÉ.
+#   2. RUN apply (mode=apply) : second dispatch DÉLIBÉRÉ qui désigne
+#      explicitement le plan à rejouer via `plan_run_id` (le run-id du run 1) +
+#      confirme en tapant `confirm=APPLY`. Il télécharge l'artefact `tfplan` de
+#      CE run précis (download cross-run) et exécute `terraform apply tfplan`
+#      (rejeu fidèle, AUCUN re-plan). Dispatcher l'apply sur la MÊME ref que le
+#      plan-only (sinon `apply tfplan` refuse un plan périmé et échoue proprement).
+#
+# GARDE-FOUS DURS (DT-025 amendée / amendement DT-003 / DT-019) :
 #   - `workflow_dispatch` UNIQUEMENT : aucun `push`/`pull_request`/`schedule`/
-#     merge ne déclenche ce workflow (garde-fou anti-apply automatique).
-#   - `inputs.mode` : `plan-only` (défaut) n'exécute que le plan ; seul
-#     `plan-and-apply` enchaîne vers l'apply (via le gate d'approbation).
+#     merge ne déclenche ce workflow (garde-fou anti-apply automatique). Le vrai
+#     contrôle d'accès = seul le mainteneur peut dispatcher.
+#   - `inputs.mode` : `plan-only` (défaut) n'exécute QUE le plan ; `apply`
+#     n'exécute QUE l'apply (par rejeu d'un tfplan antérieur) — jamais les deux
+#     dans le même run.
+#   - Confirmation HUMAINE explicite entre plan et apply (matériel du gate,
+#     DT-025 amendée) : le run `apply` exige `plan_run_id` non vide ET
+#     `confirm == APPLY` ; à défaut le job ÉCHOUE en rouge explicite (pas de
+#     skip silencieux) → anti-apply accidentel.
 #   - `concurrency` (cancel-in-progress: false) : UN SEUL run infra à la fois —
 #     renforce la réserve de verrouillage d'état R2 (DT-019).
-#   - `plan` AVANT `apply` : le plan est produit, ARCHIVÉ (artefact `tfplan`) et
-#     LISIBLE (résumé dans $GITHUB_STEP_SUMMARY) ; l'apply REJOUE le plan archivé
-#     (`terraform apply tfplan`) — pas de re-plan implicite non revu.
-#   - Confirmation HUMAINE explicite entre plan et apply : le job `apply` est
-#     rattaché au GitHub Environment protégé `infra-apply` (required reviewers) →
-#     GitHub suspend le run et exige une approbation avant l'apply.
+#   - L'apply REJOUE un plan ARCHIVÉ et LISIBLE (`terraform apply tfplan`) — pas
+#     de re-plan implicite non revu ; un plan périmé est refusé par Terraform.
 #   - Garde-fou anti state-vide : après `init`, on ÉCHOUE si le backend résolu est
 #     `local` (un apply sur state local vide recréerait toute l'infra — DT-019).
 #   - PAS de `terraform destroy` exposé (US-019 l'exclut).
@@ -36,20 +53,31 @@ name: Deploy Infra (Terraform)
 #   (les R2 Access Keys sont DISTINCTES du token provider — DT-019.)
 #
 # PRÉREQUIS OPÉRATIONNELS (humain, cf. exec-plan US19.5) : bucket d'état R2
-# bootstrappé + backend basculé local->R2 (E-B) ; GitHub Environment `infra-apply`
-# créé avec required reviewers (E-D).
+# bootstrappé + backend basculé local->R2 (E-B). L'Environment `infra-apply`
+# (E-D) devient OPTIONNEL (traçabilité seule, sans required reviewers indispo sur
+# privé Free) : ce n'est plus un prérequis dur du premier apply.
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Mode d'exécution : plan-only (diff seul) ou plan-and-apply (plan puis apply après approbation)."
+        description: "Mode : plan-only (produit/archive le plan, à relire) ou apply (rejoue un tfplan antérieur — voir plan_run_id/confirm)."
         type: choice
         required: true
         default: plan-only
         options:
           - plan-only
-          - plan-and-apply
+          - apply
+      plan_run_id:
+        description: "run-id d'un run plan-only antérieur dont le tfplan sera rejoué. Requis si mode=apply."
+        type: string
+        required: false
+        default: ""
+      confirm:
+        description: "taper exactement APPLY pour confirmer. Requis si mode=apply."
+        type: string
+        required: false
+        default: ""
 
 # Un seul run infra à la fois (DT-025). cancel-in-progress:false : on ne coupe
 # JAMAIS un run infra en cours (un apply interrompu laisserait un état partiel).
@@ -59,6 +87,10 @@ concurrency:
 
 permissions:
   contents: read
+  # `actions: read` : requis par le download cross-run de l'artefact `tfplan`
+  # (le run `apply` télécharge le plan d'un run plan-only ANTÉRIEUR via
+  # `run-id`, DT-025 amendée).
+  actions: read
 
 env:
   # Terraform CLI épinglée (>= 1.10 requis par le verrouillage d'état R2 natif
@@ -101,7 +133,7 @@ jobs:
   plan:
     name: Terraform plan
     needs: [guard]
-    if: needs.guard.outputs.has_secrets == 'true'
+    if: needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'plan-only'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -169,6 +201,13 @@ jobs:
             echo "## Terraform plan (mode: ${{ inputs.mode }})"
             echo "Auteur du dispatch : \`${{ github.actor }}\` — run \`${{ github.run_id }}\`"
             echo ""
+            echo "### Pour APPLIQUER ce plan (DT-025 amendée : gate = 2 runs)"
+            echo "Relire le plan ci-dessous, puis dispatcher un NOUVEAU run avec :"
+            echo "- \`mode\` = **apply**"
+            echo "- \`plan_run_id\` = **\`${{ github.run_id }}\`**  ← le run-id de CE run plan-only"
+            echo "- \`confirm\` = **APPLY**"
+            echo "Dispatcher l'apply sur la MÊME ref que ce run (sinon le plan est périmé et l'apply échoue)."
+            echo ""
             echo '```'
             terraform show -no-color tfplan
             echo '```'
@@ -185,17 +224,22 @@ jobs:
           retention-days: 5
           if-no-files-found: error
 
-  # Job APPLY : ne s'exécute QUE si mode == plan-and-apply, après le plan, et si
-  # les secrets sont présents. Rattaché à l'Environment protégé `infra-apply`
-  # (required reviewers) -> GitHub SUSPEND le run et exige une approbation
-  # humaine explicite AVANT l'apply. Rejoue EXACTEMENT le plan archivé.
+  # Job APPLY : ne s'exécute QUE si mode == apply et si les secrets sont présents.
+  # PAS de `needs: plan` (le plan a été produit par un run plan-only ANTÉRIEUR) :
+  # ce run REJOUE le tfplan archivé du run désigné par `plan_run_id`. Le gate
+  # d'approbation est le dispatch délibéré de CE run (mode=apply + plan_run_id +
+  # confirm=APPLY), pas l'Environment (indispo en protection sur privé Free).
   apply:
-    name: Terraform apply (plan archivé, gated)
-    needs: [guard, plan]
-    if: ${{ needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'plan-and-apply' }}
+    name: Terraform apply (rejeu d'un tfplan antérieur)
+    needs: [guard]
+    if: ${{ needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'apply' }}
     runs-on: ubuntu-latest
-    # Point de confirmation humaine (DT-025) : l'Environment `infra-apply` doit
-    # être configuré côté GitHub avec required reviewers (escalade E-D).
+    # `environment: infra-apply` : traçabilité/scope UNIQUEMENT (Deployment
+    # history — critère US-019 #5) — PAS le gate d'approbation. Les protection
+    # rules (required reviewers) sont indisponibles sur dépôt privé Free ; le
+    # gate réel = plan-only séparé + rejeu par run-id + confirm=APPLY (DT-025
+    # amendée le 2026-08-28). Conservé pour compat ascendante : si le dépôt passe
+    # public/payant, réactiver required reviewers redevient un simple réglage.
     environment: infra-apply
     defaults:
       run:
@@ -208,6 +252,31 @@ jobs:
       # Endpoint R2 du backend d'état (cf. job `plan`) — indispensable à `init`.
       AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
     steps:
+      # PREMIER step, AVANT tout terraform : gate de confirmation au niveau du
+      # workflow (DT-025 amendée). Échoue en ROUGE explicite (pas de skip
+      # silencieux) si la confirmation tapée ou le run-id du plan manquent.
+      # N'affiche AUCUN secret ; ne loggue que des drapeaux de contrôle.
+      - name: Gate de confirmation (confirm=APPLY + plan_run_id requis)
+        # Inputs libres passés par `env:` (jamais interpolés en clair dans le
+        # `run:`) -> pas d'injection de script via une valeur d'input arbitraire.
+        env:
+          INPUT_CONFIRM: ${{ inputs.confirm }}
+          INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+        run: |
+          fail=0
+          if [ "$INPUT_CONFIRM" != "APPLY" ]; then
+            echo "::error::Confirmation invalide : taper exactement 'APPLY' dans l'input 'confirm' pour lancer un apply (DT-025 amendée)."
+            fail=1
+          fi
+          if [ -z "$INPUT_PLAN_RUN_ID" ]; then
+            echo "::error::'plan_run_id' est vide : renseigner le run-id d'un run plan-only antérieur dont le tfplan sera rejoué (DT-025 amendée)."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Gate OK : rejeu du tfplan du run plan-only #${INPUT_PLAN_RUN_ID}, confirmé par ${{ github.actor }}."
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -233,25 +302,36 @@ jobs:
             exit 1
           fi
 
-      - name: Télécharger le plan archivé (`tfplan`)
+      - name: Télécharger le plan archivé du run plan-only désigné (`tfplan`)
         uses: actions/download-artifact@v4
         with:
           name: tfplan
           # Restauré dans le workdir Terraform (relatif à la racine du dépôt).
           path: infra/terraform
+          # Download CROSS-RUN : récupère l'artefact `tfplan` du run plan-only
+          # ANTÉRIEUR désigné par l'opérateur (DT-025 amendée). Requiert
+          # `permissions: actions: read` + le `github-token` pour l'API artefacts.
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
 
-      - name: Terraform apply (rejoue le plan archivé)
+      - name: Terraform apply (rejoue le plan archivé du run désigné)
         run: |
-          # REJOUE exactement le plan approuvé : aucun re-plan, aucun -auto-approve
-          # implicite d'un plan neuf. `apply tfplan` applique le binaire archivé.
-          # AUCUN `terraform destroy` n'est exposé par ce workflow (US-019).
+          # REJOUE exactement le plan relu dans le run plan-only #plan_run_id :
+          # aucun re-plan, aucun -auto-approve implicite d'un plan neuf.
+          # `apply tfplan` applique le binaire archivé et REFUSE un plan périmé
+          # (lineage/serial d'état divergents) -> si l'état/le code a bougé
+          # depuis le plan-only, l'apply échoue proprement (dispatcher l'apply
+          # sur la MÊME ref que le plan-only). AUCUN `terraform destroy` exposé.
           terraform apply -input=false -no-color tfplan
 
       - name: Traçabilité de l'apply ($GITHUB_STEP_SUMMARY)
         if: always()
+        # Input libre `plan_run_id` passé par `env:` (anti-injection, cf. gate).
+        env:
+          INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
         run: |
           {
             echo "## Terraform apply"
-            echo "Approuvé & appliqué via l'Environment \`infra-apply\`."
-            echo "Auteur du dispatch : \`${{ github.actor }}\` — run \`${{ github.run_id }}\` — statut : \`${{ job.status }}\`."
+            echo "Rejeu du plan archivé par le run plan-only \`${INPUT_PLAN_RUN_ID}\`."
+            echo "Auteur du dispatch : \`${{ github.actor }}\` — run apply \`${{ github.run_id }}\` — statut : \`${{ job.status }}\`."
           } >> "$GITHUB_STEP_SUMMARY"

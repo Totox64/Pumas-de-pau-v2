@@ -232,6 +232,13 @@ bloquantes.
 - **Correction attendue (inchangée)** : remplacer par « conservé 5 jours
   (`retention-days: 5`, configuré explicitement dans `deploy-infra.yml`) ».
   Non bloquante — n'invalide pas le mapping du critère 5 lui-même.
+  **Mise à jour US-020 (2026-08-28)** : au passage US-020 (voir section
+  dédiée ci-dessous), le §2.3 du runbook affiche désormais correctement
+  « rétention **5 jours** » (finding en apparence corrigé) — mais **sans**
+  reprendre le second volet (non traité par le correctif) : le risque
+  opérationnel qu'un `apply` dispatché **plus de 5 jours** après le
+  `plan-only` correspondant échoue au téléchargement de l'artefact. Voir
+  nouveau finding dans la section US-020.
 
 ### [Suggestion — toujours ouverte, hors périmètre d'écriture] DT-019 (journal de décisions) présente un exemple de bloc `backend "s3"` avec `endpoints` inline (placeholder `<ACCOUNT_ID>`), alors que le HCL réellement livré omet ce bloc
 - **Localisation** : `docs/decisions/decisions-techniques.md`, entrée
@@ -359,3 +366,176 @@ Il subsiste deux suggestions non bloquantes (rétention d'artefact affichée à
 90 jours au lieu de 5 ; exemple de code `endpoints` inline dans DT-019
 divergent du HCL livré) — cosmétiques, à la discrétion du TechLead, ne
 remettant pas en cause le verdict.
+
+---
+
+# Gate documentation — US-020 (durcissement du gate d'approbation `deploy-infra.yml`, amendement DT-025 du 2026-08-28)
+
+> Revue **safety-critical** : le runbook guide un `terraform apply` en CI via
+> le nouveau mécanisme de gate (deux runs séparés, `plan_run_id` + `confirm`,
+> l'Environment `infra-apply` n'étant plus qu'une traçabilité). Périmètre
+> revu — changements non commités sur `sprint-2-mise-en-ligne` (`git diff`) :
+> `.github/workflows/deploy-infra.yml` (T01) et
+> `docs/sprint/runbook-workflow-infra-us019.md` (T02, réécrit pour refléter
+> le nouveau mécanisme, sans renommage de fichier malgré le nom historique
+> « us019 »).
+
+## Périmètre inspecté
+
+- `.github/workflows/deploy-infra.yml` (intégral)
+- `docs/sprint/runbook-workflow-infra-us019.md` (intégral)
+- `docs/decisions/decisions-techniques.md` — DT-025 (décision d'origine +
+  amendement 2026-08-28), DT-003 (amendement 2026-08-26)
+- `docs/sprint/review-code-quality.md` — section US-020 (2026-08-28), pour la
+  suggestion s20-3 (fenêtre de rétention) à recouper avec le runbook
+
+## Findings
+
+### [Suggestion, non bloquant] Le runbook ne signale pas le risque d'échec de l'`apply` si dispatché plus de 5 jours après le `plan-only` correspondant (fenêtre de rétention de l'artefact `tfplan`)
+- **Localisation** : `docs/sprint/runbook-workflow-infra-us019.md` — §2.2
+  (« Déclencher le run `apply` »), note safety « MÊME ref » (lignes ~256-262),
+  §2.3 (« Retrouver la traçabilité d'un run », lignes ~302-306) et §5
+  (« Rollback / réversibilité »).
+- **Constat** : le §2.3 affiche correctement la rétention réelle de
+  l'artefact `tfplan` — « rétention **5 jours**, fixée par `retention-days: 5`
+  dans `deploy-infra.yml` » — cohérent avec le YAML (`deploy-infra.yml:224`).
+  Mais nulle part le runbook ne relie ce chiffre à une **conséquence
+  opérationnelle sur le run `apply`** : si l'opérateur dispatche le run
+  `apply` (§2.2) **plus de 5 jours** après le `plan-only` désigné par
+  `plan_run_id`, le step « Télécharger le plan archivé du run plan-only
+  désigné (`tfplan`) » (`deploy-infra.yml:305-315`, `download-artifact@v4`)
+  **échouera** (artefact expiré, HTTP 404) — un mode d'échec **distinct** du
+  « plan périmé » (lineage/serial divergent) déjà bien documenté par le
+  runbook en §2.2 et §5. C'est exactement la suggestion **s20-3** du gate
+  qualité de code (`docs/sprint/review-code-quality.md`, section US-020),
+  restée non traitée côté doc : « mentionner cette fenêtre dans le runbook,
+  ou aligner `retention-days` sur le délai d'approbation attendu ». Le
+  runbook cite le chiffre « 5 jours » comme un fait de traçabilité (§2.3),
+  mais pas comme une **contrainte de délai** à respecter entre le `plan-only`
+  relu et le run `apply` — un opérateur qui relit un plan un vendredi et
+  dispatche l'`apply` la semaine suivante (week-end + quelques jours) peut se
+  heurter à un échec de téléchargement d'artefact sans que le runbook l'ait
+  anticipé, et pourrait le confondre avec le cas « plan périmé » déjà traité
+  (qui, lui, a une remédiation documentée : rejouer un `plan-only`).
+- **Sévérité** : **non bloquant** — l'échec, s'il survient, est un échec
+  **propre et rouge** (pas de risque de sécurité ni d'`apply` erroné/silencieux
+  ; `download-artifact` échoue avant tout `terraform apply`), et la
+  remédiation est triviale et déjà documentée pour un cas voisin (rejouer un
+  `plan-only`, §2.1/§2.2). C'est une lacune d'anticipation opérationnelle, pas
+  une divergence doc↔code sur le comportement de sécurité du gate.
+- **Correction attendue** : ajouter, au §2.2 (note safety) et/ou en §2.3, une
+  phrase du type : « Dispatcher le run `apply` **dans les 5 jours** suivant le
+  `plan-only` relu (`retention-days: 5`) : au-delà, l'artefact `tfplan` a
+  expiré et le téléchargement cross-run échoue (`download-artifact`,
+  erreur 404) — remédiation identique au cas « plan périmé » : rejouer un
+  nouveau `plan-only`, le relire, noter le nouveau run-id, puis dispatcher
+  l'`apply`. » Peut aussi être ajouté à la check-list §4 ou au tableau des
+  critères §3 (critère 5, traçabilité) en note de bas de tableau.
+
+## Points vérifiés — conformes, aucun écart relevé
+
+Vérification au mot près entre le runbook, le workflow et l'amendement DT-025
+(2026-08-28) :
+
+- **Procédure d'approbation (§2.1/§2.2 du runbook)** : décrite exactement
+  comme implémentée — un run `mode=plan-only` produit et archive le plan,
+  affiche un résumé lisible avec une ligne copiable indiquant le `run_id`
+  (`deploy-infra.yml:204-209`, reflété au runbook §2.1 point 9) ; l'opérateur
+  **note ce run-id** ; un second run `mode=apply` désigne ce run-id via
+  `plan_run_id` et confirme via `confirm=APPLY`, dispatché sur **la même
+  ref**. Le runbook (§2.2) affirme explicitement qu'il n'y a **plus** d'étape
+  « Review deployments / Approve » et que l'`environment: infra-apply` ne
+  suspend plus le job — cohérent avec le YAML (`environment: infra-apply` au
+  job `apply`, sans protection rule active, `deploy-infra.yml:237-243`) et
+  avec le comportement réel du 1er step de `apply`
+  (`deploy-infra.yml:259-278`, gate en `env:`/`run:`, aucune référence à un
+  mécanisme de suspension GitHub). La note « échec propre si plan périmé »
+  (lineage/serial divergent, `terraform apply tfplan` refuse un plan périmé)
+  est présente et correcte au §2.2 et au §5.
+- **Aucune mention active de « Approve deployment / Review deployments /
+  required reviewers »** comme gate opérant : toutes les occurrences
+  relevées (`runbook` lignes 9, 24, 28, 170, 178, 185, 252, 277, 408) sont soit
+  **contrastives** (« ce n'est plus… », « indisponibles sur privé Free »),
+  soit des affirmations explicites d'absence (« il n'y a aucune étape… ») —
+  aucune ne présente ce mécanisme comme actif. Le workflow lui-même
+  (`deploy-infra.yml:12-16, 233-243`) porte le même message dans ses
+  commentaires. Cohérent avec l'amendement DT-025.
+- **Environment `infra-apply` (§1 E-D, §6 du runbook)** : requalifié
+  **optionnel / traçabilité seule / sans required reviewers**, retiré des
+  prérequis durs (« Non requis » au tableau §6). La raison — dépôt **privé
+  plan Free**, required reviewers indisponibles — est explicitée à chaque
+  occurrence pertinente (§0, §1 E-D, §2.2, §6), cohérente avec le workflow
+  (commentaire `deploy-infra.yml:237-242`) et avec l'amendement DT-025
+  (« gate qui quitte l'Environment protégé »).
+- **Noms d'inputs exacts** : `mode` (`plan-only`/`apply`, `choice`, défaut
+  `plan-only`), `plan_run_id` (`string`, requis si `mode=apply`), `confirm`
+  (`string`, valeur attendue `APPLY`) — identiques entre
+  `deploy-infra.yml:62-80` et le runbook (§0, §2.1, §2.2, §5). La valeur de
+  confirmation `APPLY` (majuscules, exactes) est cohérente entre le gate
+  (`INPUT_CONFIRM != "APPLY"`, `deploy-infra.yml:267`) et le runbook
+  (« exactement, en majuscules », §2.2 point 2). La permission
+  `actions: read` (`deploy-infra.yml:93`, requise pour le
+  `download-artifact` cross-run) est documentée dans le commentaire du
+  workflow et cohérente avec le mécanisme décrit au runbook (§0, §2.2 point
+  4). La rétention `tfplan` (`retention-days: 5`, `deploy-infra.yml:224`) est
+  reprise au chiffre exact au §2.3 du runbook — **seul le corollaire
+  opérationnel (échec si apply dispatché >5 j après le plan) manque**, cf.
+  finding ci-dessus.
+- **Mapping des critères US-019 #2/#3/#5 (§3 du runbook)** : mis à jour avec
+  le nouveau mécanisme — #2 (« terraform plan produit et consultable avant
+  toute application ») décrit le plan comme n'existant que via un run
+  `plan-only` **distinct et antérieur** à tout `apply` ; #3 (« confirmation
+  manuelle explicite ») décrit le mécanisme **deux runs + `plan_run_id` +
+  `confirm=APPLY`**, avec le 1er step de `apply` qui échoue en rouge si l'un
+  des deux manque ; #5 (« traçabilité ») mentionne `github.actor`, les
+  horodatages, et surtout le fait que le résumé de l'`apply` référence
+  explicitement le `plan_run_id` rejoué. Les trois lignes du tableau
+  correspondent au code réel (`deploy-infra.yml`), pas à l'ancien mécanisme à
+  un seul run avec Environment protégé.
+- **Aucune référence résiduelle à `plan-and-apply`** dans le runbook ni dans
+  le workflow (recherche ciblée effectuée) : la seule occurrence de
+  `plan-and-apply` dans tout le dépôt reste dans `decisions-techniques.md`
+  (DT-025, §Décision d'origine, avant l'amendement du 2026-08-28) — attendu et
+  correct, une entrée du journal de décisions n'étant **jamais réécrite**
+  (seule une nouvelle entrée/amendement s'ajoute) ; ce n'est pas un artefact
+  opérationnel et n'entre pas dans le périmètre de ce gate (journal en lecture
+  seule). **Aucune trace** de ce terme dans les deux fichiers réellement
+  revus.
+- **Aucune référence résiduelle à un run « suspendu / en attente
+  d'approbation »** comme mécanisme actif dans le runbook ou le workflow —
+  toutes les mentions relevées sont contrastives (cf. point ci-dessus).
+- **Cohérence avec l'amendement DT-025 (2026-08-28)** : le mécanisme décrit
+  par le runbook et implémenté par le workflow correspond point par point à
+  l'amendement du journal (deux runs distincts, rejeu par `run_id`,
+  confirmation tapée en défense en profondeur, `environment:` conservé pour
+  traçabilité/compat ascendante seulement, dette assumée sur la discipline de
+  l'opérateur explicitement reprise en note du runbook — cf. réserve de
+  rollback §5 et rappel §6). Aucune divergence.
+- **Cohérence interne workflow ↔ runbook** sur les points déjà vérifiés par
+  le gate qualité de code (US-020, point 7 « Cohérence runbook ↔ workflow ») —
+  recoupée indépendamment ici et confirmée : noms de jobs `guard`/`plan`/
+  `apply`, options de `mode`, gate au 1er step de `apply` avant tout
+  `terraform`, download cross-run complet (`run-id` + `github-token` +
+  `actions: read`).
+
+## Verdict US-020
+
+**✅ VERT — non bloquant**
+
+Le runbook (`docs/sprint/runbook-workflow-infra-us019.md`) reflète **au mot
+près** le workflow réellement livré (`deploy-infra.yml`) pour le nouveau
+mécanisme de gate acté par l'amendement DT-025 (2026-08-28) : procédure
+d'approbation en deux runs (§2.1/§2.2), Environment `infra-apply`
+requalifié optionnel/traçabilité seule (§1 E-D, §6), noms d'inputs et valeur
+de confirmation exacts, mapping des critères US-019 #2/#3/#5 mis à jour, et
+aucune référence résiduelle active à `plan-and-apply` ou à un run « suspendu
+/ en attente d'approbation » en dehors du journal de décisions (lecture
+seule, historique légitime). Un seul écart relevé, **non bloquant** : le
+runbook ne mentionne pas le corollaire opérationnel de la rétention
+`tfplan` à 5 jours (échec de `download-artifact` si l'`apply` est dispatché
+plus de 5 jours après le `plan-only` relu) — lacune d'anticipation
+opérationnelle sans impact sur la sécurité du gate (l'échec resterait propre
+et rouge, avec une remédiation déjà documentée pour un cas voisin). Cette
+suggestion recoupe et complète s20-3 du gate qualité de code.
+
+**Bloquants à lever : aucun.**

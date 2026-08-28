@@ -100,6 +100,10 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
     archivé** (pas de re-plan implicite non revu).
   - **Confirmation humaine explicite** entre plan et apply — matérialisée par un
     **GitHub Environment protégé** (required reviewers), pas d'enchaînement silencieux.
+    _(Matériel du gate amendé le 2026-08-28 — cf. DT-025 Amendement : sur dépôt privé
+    Free, la confirmation passe d'un Environment protégé à un checkpoint au niveau du
+    workflow ; l'exigence « confirmation humaine explicite entre plan et apply »
+    demeure.)_
   - **Traçabilité** — auteur du dispatch + sorties plan/apply archivées (critère US-019).
   - **Pas de `terraform destroy`** exposé (hors périmètre, risque élevé).
   - **Prérequis dur** — **backend d'état distant R2 acté (DT-019)** ; sans lui, un
@@ -556,7 +560,7 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   - **Dette / suivi** : les tests front (chemins) et back (`basePath`) sont à mettre à jour dans la même passe. La séparation prod/sandbox (DT-008/PO-T3) reste différée. **PO-T8 clos** (le « reste à faire » — réaligner DT-018 — est traité ici).
 
 ### [DT-025] Workflow d'`apply` infra sous contrôle humain — `deploy-infra.yml` (`workflow_dispatch` + Environment protégé)
-- 2026-08-26 · `tech-lead` · Statut : **actée** (arbitrage humain US-019 ; met en œuvre l'amendement DT-003 sur le backend acté DT-019) · _Instruit US-019._
+- 2026-08-26 · `tech-lead` · Statut : **actée** (arbitrage humain US-019 ; met en œuvre l'amendement DT-003 sur le backend acté DT-019) · _Instruit US-019._ · _**Gate d'approbation amendé le 2026-08-28** (contrainte dépôt privé Free) — voir Amendement en fin d'entrée._
 - **Contexte** : US-019 demande d'**industrialiser et tracer** l'`apply` Terraform via
   un workflow GitHub Actions **manuel**, plutôt qu'un `apply` joué à la main sur le
   poste du mainteneur. Cela nécessite (a) l'**assouplissement délimité de DT-003**
@@ -579,7 +583,10 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
        re-plan). Ce job est **rattaché à un GitHub Environment protégé**
        (`infra-apply`) configuré avec **required reviewers** → GitHub **suspend** le
        run et exige une **approbation humaine explicite** avant de lancer l'`apply`.
-       C'est le **point de confirmation** exigé par US-019.
+       C'est le **point de confirmation** exigé par US-019. _(Matériel du gate
+       amendé le 2026-08-28 — voir Amendement : sur dépôt privé Free les protection
+       rules d'Environment sont indisponibles ; l'`environment:` est conservé pour la
+       seule traçabilité, le gate réel passe au niveau du workflow.)_
   - **Entrée de dispatch** `mode` (`plan-only` | `plan-and-apply`) : `plan-only`
     n'exécute que le job `plan` (utile tant que le stakeholder veut seulement voir le
     diff) ; `plan-and-apply` enchaîne vers le gate d'approbation puis l'`apply`.
@@ -622,6 +629,73 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   - **Réversibilité / sécurité** : `plan-only` par défaut recommandé au premier run ;
     l'approbation d'Environment laisse une **trace d'audit** GitHub. La séparation
     prod/sandbox (DT-008/PO-T3) reste différée (workflow mono-env `sandbox`).
+
+- **Amendement 2026-08-28 (`tech-lead` — arbitrage humain, contrainte plan privé Free) — le gate d'approbation quitte le GitHub Environment protégé pour un checkpoint au niveau du workflow** :
+  - **Cause** : le dépôt est **privé sur plan Free**. Les **protection rules
+    d'Environment** (notamment *required reviewers*) n'y sont **pas disponibles**
+    (réservées aux dépôts publics ou aux plans payants Pro/Team/Enterprise). Le
+    mécanisme d'approbation natif gravé initialement (§Décision : job `apply`
+    rattaché à `infra-apply` avec required reviewers → GitHub suspend le run) **ne
+    peut donc pas s'appliquer**. L'humain a arbitré : **remplacer ce gate par un
+    checkpoint à coût nul, au niveau du code**, préservant autant que possible
+    l'esprit « relire le plan AVANT d'appliquer ».
+  - **L'intention reste inchangée** : plan produit, **archivé** et **lisible** AVANT
+    tout apply ; apply qui **rejoue** le plan revu (pas de re-plan implicite) ;
+    **confirmation humaine explicite** entre les deux ; **no-destroy** ; **backend R2
+    obligatoire** (anti state-vide) ; **`workflow_dispatch` strict** ; **`concurrency`
+    = un seul run infra**. **Seul le _matériel_ du gate d'approbation change.**
+  - **Mécanisme retenu (tranché par le TechLead) — séparation plan/apply en deux runs
+    + rejeu par run-id, doublée d'une confirmation tapée** :
+    1. **Deux runs distincts** (au lieu de deux jobs d'un même run) : un run
+       **`plan-only`** produit l'artefact `tfplan` et **affiche de façon copiable
+       l'identifiant du run** (`github.run_id`) ; un run **`apply`** prend en
+       **entrée ce run-id** (`plan_run_id`), **télécharge l'artefact `tfplan` de CE
+       run précis** (download cross-run via `github.token`, `permissions: actions:
+       read`) et l'applique **sans re-plan**. C'est un vrai « relire le plan (run 1)
+       PUIS appliquer le plan relu (run 2) » : l'humain inspecte le plan d'un run
+       terminé, puis, dans un second dispatch délibéré, désigne explicitement ce plan
+       à rejouer.
+    2. **Confirmation tapée en défense en profondeur** : le run `apply` exige un input
+       **`confirm` == `APPLY`** (en plus de `mode == 'apply'` et d'un `plan_run_id`
+       non vide). Une valeur absente/incorrecte fait **échouer explicitement** le job
+       (rouge lisible), pas un skip silencieux → anti-apply accidentel.
+    - **Garantie de rejeu fidèle renforcée** : `terraform apply tfplan` **refuse un
+      plan périmé** (lineage/serial d'état divergents) → si l'état ou le code a bougé
+      entre les deux runs, l'apply **échoue proprement** au lieu d'appliquer autre
+      chose que ce qui a été relu. Le run `apply` doit être dispatché sur **la même
+      ref** que le run `plan-only`.
+  - **`environment: infra-apply` — CONSERVÉ** (décision TechLead), mais
+    **recontextualisé** : il **n'est plus le gate** (il ne peut pas l'être sur privé
+    Free) ; il est gardé pour (a) la **traçabilité** (Deployment history : qui/quand
+    par apply — critère US-019 #5) et (b) la **compat ascendante** — si le dépôt passe
+    public ou en plan payant, réactiver *required reviewers* redevient un simple
+    réglage, le workflow le référence déjà. Sans protection rule, la présence de
+    `environment:` est **inoffensive** (le job démarre sans suspension). Le
+    **commentaire du workflow doit dire explicitement que ce n'est PAS** le point de
+    confirmation.
+  - **Dette / limite assumée** : le checkpoint repose sur la **discipline de
+    l'opérateur** (dispatch délibéré du run apply + saisie `APPLY` + désignation du
+    run-id relu), non sur un contrôle d'accès natif infalsifiable. En contexte **solo
+    sur sandbox**, c'est **proportionné** : le vrai contrôle d'accès reste que **seul
+    le mainteneur peut `workflow_dispatch`**. **Réévaluable** si le dépôt devient
+    public/payant → retour au gate natif *required reviewers*, déjà câblé via
+    `environment:`.
+  - **Renommage de la valeur d'input `mode` (réconciliation journal, F-US020-2)** : le
+    corps d'origine de cette entrée décrit un mode **`plan-and-apply`** ; l'implémentation
+    US-020 le **renomme en `apply`**. Raison : avec la séparation en deux runs, le run
+    `apply` **ne planifie plus** — il ne fait que **rejouer le `tfplan`** d'un run
+    `plan-only` antérieur, **désigné par `plan_run_id`**. Le libellé `plan-and-apply`
+    (qui sous-entendait un plan+apply enchaînés dans le même run) devenait trompeur ;
+    la valeur retenue est donc **`mode: plan-only | apply`**. Le texte d'origine
+    ci-dessus (mention `plan-and-apply`) est **conservé pour l'historique** et se lit
+    à la lumière de cette note.
+  - **Impact escalade E-D** : la création de l'Environment `infra-apply` **avec**
+    required reviewers devient **sans objet en tant que gate**. L'Environment peut
+    rester créé (traçabilité), **sans** required reviewers ; sa présence n'est plus un
+    **prérequis** au premier `apply`.
+  - **Mise en œuvre** : `.github/workflows/deploy-infra.yml` +
+    `docs/sprint/runbook-workflow-infra-us019.md` (spec détaillée hors journal, portée
+    par la story de durcissement **US-020**).
 
 ---
 
