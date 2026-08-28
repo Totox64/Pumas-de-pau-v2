@@ -17,6 +17,10 @@ concurrency:
 
 permissions:
   contents: read
+  # `nrwl/nx-set-shas` interroge l'API GitHub (workflow runs) pour trouver le
+  # dernier run reussi servant de base au `nx affected`. Sans ce droit, l'appel
+  # renvoie 403 « Resource not accessible by integration » et la CI echoue.
+  actions: read
 
 jobs:
   affected:
