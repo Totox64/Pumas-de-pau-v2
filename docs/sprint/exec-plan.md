@@ -393,3 +393,155 @@ documentation ci-dessous.
   déployées** (T03) + PO accepte → suppression des `progress/US018-*` ; le TechLead
   **consolide** dans le journal DT les décisions techniques éventuellement proposées
   par les developers.
+
+---
+
+# Plan d'exécution — US-019 « Workflow manuel de déploiement de l'infrastructure (`terraform apply` via GitHub Action `workflow_dispatch`) »
+
+> Ajout 2026-08-26. Story **technique d'enabler** (outillage de déploiement infra).
+> **Arbitrage humain déjà tranché** : le stakeholder veut la **version complète avec
+> `apply`** ce sprint → **acte le backend d'état R2** (DT-019 ACTÉE) et **assouplit
+> la frontière DT-003** (amendement 2026-08-26). Conception du workflow gravée en
+> **[DT-025](../decisions/decisions-techniques.md#dt-025)**. Cohérence stricte avec
+> [DT-002/003/008/018/019/020/024/025](../decisions/decisions-techniques.md).
+>
+> **Point de départ** : US-018 (mergée dans `main`, `baa1228`) a livré le socle IaC
+> **same-origin** (`cloudflare_workers_route ${app_hostname}/api/*` + `cloudflare_pages_domain`),
+> le code applicatif `/api` (`basePath('/api')`, `API_BASE_URL='/api'`) et la CD
+> applicative (`cd.yml`, pattern `guard`/`skipped`). L'`apply` **local** reste possible.
+> US-019 **n'ajoute aucune ressource Cloudflare** : elle **bascule le backend d'état
+> `local`→R2** et **industrialise l'`apply`** dans un workflow manuel tracé.
+
+## US19.1 — Approche technique
+
+**Objectif** : pouvoir déclencher **manuellement** depuis GitHub Actions un
+`terraform plan` **puis** (après confirmation humaine) un `terraform apply` de
+l'infra Cloudflare, opérant sur un **état partagé R2**, **sans jamais** détruire
+l'existant (site + tunnel hors state) ni exposer de secret dans les logs.
+
+**Trois natures de travail** (comme US-018) :
+1. **Code dispatchable** (developers) : bascule backend R2 dans `versions.tf` + doc
+   de migration (T01) ; workflow `deploy-infra.yml` `workflow_dispatch` plan→apply
+   gated (T02) ; runbook opérationnel du workflow (T03).
+2. **Opérations à credentials** (humain, escalades E-A..E-F) : bootstrap du bucket
+   d'état R2, génération des **R2 Access Keys**, token Cloudflare à droit **R2 + Zone**,
+   création du **GitHub Environment `infra-apply`** (required reviewers), première
+   **migration du state `local`→R2** (`terraform init -migrate-state`).
+3. **Exécution/validation** en conditions réelles : premier run `plan-only`, puis run
+   `plan-and-apply` approuvé.
+
+**Garde-fous durs (DT-003 amendée / DT-025)** — repris comme contraintes de conception :
+`workflow_dispatch` **strict** ; **plan archivé avant apply** ; **apply rejoue le plan**
+(pas de re-plan) ; **confirmation via GitHub Environment protégé** ; **pas de
+`destroy`** ; **backend R2 obligatoire** (garde-fou anti state-vide) ; secrets **jamais
+loggés** ; **`concurrency`** = un seul run infra à la fois.
+
+**Topologie du workflow** :
+
+```
+workflow_dispatch(inputs.mode = plan-only | plan-and-apply)
+   │
+   ├─ job guard   : secrets présents ? (CLOUDFLARE_* + AWS_* R2)  → has_secrets (step, pas if-de-job)
+   │
+   ├─ job plan    : needs guard · if has_secrets == 'true'
+   │      init(backend R2) → validate → fmt -check → plan -out=tfplan
+   │      → upload artefact tfplan + résumé dans $GITHUB_STEP_SUMMARY
+   │      (garde-fou : échoue si backend encore `local`)
+   │
+   └─ job apply   : needs plan · if mode == 'plan-and-apply' && has_secrets
+          environment: infra-apply   ← GitHub SUSPEND le run, exige approbation humaine
+          download artefact tfplan → terraform apply tfplan   (rejoue le plan approuvé)
+```
+
+**Non-destruction de l'existant (critère US-019)** : le state R2 démarre **vide**
+(DT-019) → **création pure, aucun import** du site/tunnel existants ; aucun
+`cloudflare_record` autonome ni ressource tunnel n'est déclaré (DT-024). L'`apply`
+ne peut donc ni écraser ni supprimer ce qui n'est pas dans son state. Réversibilité
+inchangée (`enable_custom_domains=false`).
+
+## US19.2 — Découpage en tâches
+
+Convention : fichier d'avancement jetable = `docs/sprint/progress/US019-<task-id>.md`.
+
+| Task-id | Description | Fichiers cibles | Dépend de | Critère de fin |
+|---------|-------------|-----------------|-----------|----------------|
+| **US019-T01** | **Bascule backend d'état `local` → R2 (DT-019)**. Remplacer `backend "local" {}` par le bloc **`backend "s3"`** compatible R2 (bucket dédié `pumas-tfstate-sandbox`, `key`, `region="auto"`, `endpoints.s3`, `use_lockfile=true`, tous les `skip_*` R2 — cf. DT-019). Documenter dans le **README §Backend d'état** : (a) **bootstrap** du bucket d'état préexistant (E-B), (b) **R2 Access Keys** via `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (≠ token provider), (c) **procédure de migration** `terraform init -migrate-state` (`local`→R2) **avec** avertissement « ne migrer qu'un state sain ; si un `apply` local a déjà eu lieu, migrer CE state pour ne pas recréer ». **Ne PAS toucher** aux ressources (d1/kv/r2/pages/worker). | `infra/terraform/versions.tf`, `infra/terraform/README.md`, `terraform.tfvars.example` (rappel R2 keys) | E-B (valeurs réelles) ; **code livrable en amont** (endpoint/bucket paramétrables, valeurs via secret) | `terraform init`/`validate`/`fmt -check` OK avec backend R2 (dry-run avec endpoint factice ou `-backend=false`) ; doc de migration `local`→R2 complète et **explicite sur le state existant** ; aucun secret committé. |
+| **US019-T02** | **Workflow `deploy-infra.yml` (`workflow_dispatch`, plan→apply gated)** selon **DT-025**. Trigger `workflow_dispatch` **seul** + `inputs.mode` (`plan-only`/`plan-and-apply`) ; `concurrency` (un run à la fois, `cancel-in-progress:false`) ; job **`guard`** (secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` + `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` lus **dans une step**, output booléen — reprise du pattern `cd.yml`) ; job **`plan`** (`init`+`validate`+`fmt`+`plan -out=tfplan`, **upload artefact** + résumé `$GITHUB_STEP_SUMMARY`, **garde-fou backend≠local**) ; job **`apply`** (`needs: plan`, `if mode==plan-and-apply`, **`environment: infra-apply`**, download artefact, **`apply tfplan`**). **Pas de `destroy`**. Secrets en `env:` de step, **jamais échoés**. `permissions: contents:read`. | `.github/workflows/deploy-infra.yml` (nouveau) | US019-T01 (backend R2 = prérequis dur du `apply`) — **code parallélisable** (contrat DT-025 figé), mais l'`apply` réel attend E-B | `deploy-infra.yml` valide (lint actions) ; `plan-only` s'exécute et **skip proprement sans secrets** (jamais rouge) ; `apply` **gated par `infra-apply`** ; `terraform` fixé à une version ≥ 1.10 (`hashicorp/setup-terraform` épinglé) ; aucun secret dans les logs. |
+| **US019-T03** | **Runbook opérationnel du workflow infra** : comment lancer un `plan-only`, lire le plan (summary/artefact), déclencher `plan-and-apply`, **approuver** via l'Environment `infra-apply`, retrouver la **traçabilité** (actor/horodatage/artefacts) ; **check-list de non-régression** (site + tunnel intacts, `app_hostname` distinct) ; procédure de **bootstrap R2 + migration `local`→R2** (renvoi vers README T01) ; **rappel des escalades** E-A..E-F. Consigner un exemple de run. | `docs/sprint/runbook-workflow-infra-us019.md` (nouveau), `progress/US019-T03.md` | Constructible en parallèle ; **exécution/illustration après** ops humaines | Runbook exécutable de bout en bout ; les **7 critères d'acceptation US-019** sont mappés à une vérification ; cohérent avec DT-025/DT-003/DT-019. |
+
+> **Note** : US-019 **ne modifie pas** `ci.yml`/`cd.yml` (frontière préservée) ni le
+> code applicatif (déjà `/api` depuis US-018). Elle **n'ajoute pas de ressource
+> Terraform**. Le report des ids D1/KV et `SESSION_SECRET` (PO-T7) reste opérationnel
+> (humain), inchangé par cette story.
+
+## US19.3 — Plan des developers (modèles & parallélisation)
+
+**Règle** : Haiku interdit. **Sonnet** = standard bien cadré ; **Opus** = complexe /
+transverse / à fort risque.
+
+| Tâche | Modèle imposé | Parallèle ? | Justification du modèle |
+|-------|:-------------:|:-----------:|-------------------------|
+| **US019-T01** | **Opus** | Oui (‖ T02, T03) | **Sensible et peu tolérant à l'erreur** : bascule du **backend d'état** (une migration ratée `local`→R2 peut faire **recréer/détruire** toute l'infra), config R2 non triviale (`skip_*`, `use_lockfile`, réserve lock S3↔R2), doc de migration **safety-critical**. Cœur du risque de la story. |
+| **US019-T02** | **Opus** | Oui (‖ T01, T03) | **Workflow qui exécute `apply` en CI** — surface à fort risque (secrets, gate d'approbation, garde-fou anti state-vide, no-destroy). Une erreur (secret loggé, apply non gardé, re-plan implicite) a des conséquences directes sur l'infra live. Transverse (Actions + Terraform + Environment GitHub). |
+| **US019-T03** | **Sonnet** | Oui (construction) ; illustration après ops | Runbook opérationnel : rédaction standard, à fort enjeu de clarté mais **sans logique exécutable sensible**. Cadré par DT-025/README T01. |
+
+**Parallélisme** : **3 developers** simultanés possibles (T01 backend/doc, T02
+workflow, T03 runbook — trois zones disjointes : `infra/terraform/`,
+`.github/workflows/`, `docs/`). **Dépendance logique** : l'`apply` réel du workflow
+(T02) exige que le backend R2 (T01) soit **effectivement basculé** — mais le **code**
+des deux est indépendant (contrat DT-019/DT-025 figé). La **convergence** est
+opérationnelle (ops humaines E-A..E-F), pas au niveau du code.
+
+## US19.4 — Reviewers requis (gates)
+
+Sélection **délibérée**. **B** = bloquant (interdit le merge). **doc-writer NON
+requis** : la story **ne livre pas de feature** utilisateur → pas de doc de feature ;
+la doc produite est **opérationnelle** (README backend + runbook workflow), validée
+par le gate documentation ci-dessous.
+
+| Gate | Requis | Justification |
+|------|:------:|---------------|
+| **reviewer-architecture** | **B** | Cœur de la story : **assouplissement de DT-003** (CI autorisée à `apply`), **backend d'état R2 acté** (DT-019), **conception du gate plan→apply** (DT-025), **non-destruction de l'existant** (state vide, no-import, no-destroy). Décisions structurantes à conséquence sur l'infra live — l'architecture **doit** valider la conformité aux DT amendées. |
+| **reviewer-code-quality** | **B** | US019-T02 = **workflow qui exécute `apply`** : correction du pattern `guard`/`skipped`, **gate d'Environment** effectif, **aucun secret loggé**, `apply` qui **rejoue le plan** (pas de re-plan), garde-fou backend≠local. US019-T01 = **HCL de backend** peu tolérant à l'erreur. Qualité + sûreté à conséquence directe. |
+| **reviewer-documentation** | **B** | La **valeur de la story EST la reproductibilité/traçabilité** : le **runbook** et la **procédure de migration `local`→R2** sont **safety-critical** (une doc fausse peut faire recréer l'infra ou impacter l'existant). Gate justifié bien qu'il ne s'agisse pas d'une doc de feature. |
+
+## US19.5 — Points d'escalade à l'humain (US-019)
+
+| # | Escalade | Nature | Moment |
+|---|----------|--------|--------|
+| **E-A** | **Token API Cloudflare** avec droits suffisants **dont R2** (état) **et Zone/DNS** (domaines/route), + `account_id`. Secrets de dépôt `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`. | Prérequis opérationnel (E4). Sans lui : code livré/validé en dry-run, `plan`/`apply` réels non exécutables. | Avant tout run réel du workflow. |
+| **E-B** | **Bootstrap du backend d'état R2** (DT-019/PO-T6) : (1) **créer le bucket d'état dédié** `pumas-tfstate-sandbox` **hors** du state (dashboard / `wrangler r2 bucket create`) ; (2) générer des **R2 Access Keys** ; (3) **migrer** le state `local`→R2 (`terraform init -migrate-state`) — **en migrant un state sain** si un `apply` local a déjà eu lieu (sinon recréation). | Chicken-and-egg + opération **safety-critical** sur l'état. | **Avant le premier `apply` partagé/CI**. |
+| **E-C** | **R2 Access Keys** en secrets de dépôt : `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (credentials du **backend S3/R2**, distincts du token Cloudflare). | Secrets opérationnels (jamais loggés). | Avant que le workflow n'`init` le backend R2. |
+| **E-D** | **Création du GitHub Environment `infra-apply`** avec **required reviewers** (approbateur humain) — c'est le **point de confirmation** plan→apply (DT-025). Éventuels **wait timer**/branch policies. | Configuration GitHub (gouvernance de l'approbation). | Avant le premier run `plan-and-apply`. |
+| **E-E** | **Vérification `app_hostname` distinct** du FQDN tunnel/site existant (rappel DT-024) **avant** un `apply` avec `enable_custom_domains=true`. | Garde-fou de non-régression sur l'existant. | Avant l'`apply` domaine/route. |
+| **E-F** | **Free tier (DT-002)** : le bucket d'état R2 + les ressources restent sur le free tier ; confirmer qu'aucun quota payant n'est engagé. **Attendu : aucun dépassement** au volume cible. | Contrôle budget (règle dure DT-002). | Au `plan`/`apply`. |
+
+> **Rappel réserve lock (DT-019)** : au premier `apply` via R2, **valider le
+> verrouillage `use_lockfile`** (test d'un second run concurrent bloqué). En solo,
+> `concurrency` du workflow + `workflow_dispatch` strict couvrent le risque résiduel
+> si le lock natif S3↔R2 s'avérait imparfait (dette assumée, réévaluable).
+
+## US19.6 — DoR technique & suivi
+
+- **DoR TechLead remplie** pour US019-T01/T02/T03 (approche + tâches + reviewers +
+  DT-003 amendée / DT-019 actée / DT-025). T01/T02/T03 dispatchables **immédiatement**
+  (code) ; l'**exécution réelle** (`apply` via workflow) attend les ops humaines E-A..E-F.
+- **Fichiers d'avancement** : `US019-T01`, `US019-T02`, `US019-T03` (jetables,
+  `docs/sprint/progress/`). Reprise sur coupure obligatoire.
+- **Clôture** : gates verts + **7 critères d'acceptation US-019 vérifiés** (workflow
+  manuel-only, plan avant apply, confirmation avant apply, existant non détruit,
+  traçabilité, opère sur l'état R2 partagé, secrets non exposés) + PO accepte →
+  suppression des `progress/US019-*` ; le TechLead **consolide** dans le journal DT
+  les décisions techniques éventuellement proposées par les developers.
+
+## US19.7 — Ordre de dispatch recommandé
+
+1. **Vague unique — 3 developers en parallèle** (zones disjointes, aucun état partagé) :
+   **US019-T01 (Opus)** ‖ **US019-T02 (Opus)** ‖ **US019-T03 (Sonnet)**.
+2. **Gates** (tous bloquants) : `reviewer-architecture` + `reviewer-code-quality` +
+   `reviewer-documentation` sur le lot livré.
+3. **Merge** une fois les gates verts.
+4. **Ops humaines** (E-A..E-F) : token Cloudflare (droit R2+Zone) → bootstrap bucket
+   R2 + R2 Access Keys → **migration state `local`→R2** → Environment `infra-apply` →
+   premier run **`plan-only`** (revue du diff) → run **`plan-and-apply`** approuvé.
+5. **PO** valide contre les 7 critères (workflow exécuté en conditions réelles).

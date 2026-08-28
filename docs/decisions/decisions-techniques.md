@@ -68,7 +68,8 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   toutes les stories.
 
 ### [DT-003] Frontière Terraform ↔ wrangler / CI
-- 2026-08-09 · `tech-lead` · Statut : actée
+- 2026-08-09 · `tech-lead` · Statut : actée · _**Assouplie de façon délimitée le
+  2026-08-26** (arbitrage humain US-019) — voir Amendement en fin d'entrée & DT-025._
 - **Contexte** : Terraform et l'outillage Cloudflare (wrangler) peuvent se
   chevaucher (déploiement, migrations). Sans ligne de partage explicite, l'IaC
   et la CI risquent de se marcher dessus.
@@ -84,6 +85,28 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **Conséquences** : responsabilités claires (infra vs applicatif). À respecter dès
   la mise en place du dépôt et des workflows. **Précisé par DT-017** (double chaîne
   de build) et **DT-018** (empreinte Terraform du Worker limitée à son domaine).
+- **Amendement 2026-08-26 (`tech-lead` — arbitrage humain US-019, assouplissement délimité)** :
+  l'intention initiale reste la **règle par défaut** (la CI/CD applicative ne touche
+  jamais à l'infra ; `ci.yml`/`cd.yml` restent cantonnés à build/test et au code +
+  migrations wrangler). Le stakeholder a **explicitement tranché** (backlog US-019)
+  d'ouvrir une **exception unique et cadrée** : un **seul** workflow GitHub Actions,
+  à **déclenchement manuel strict (`workflow_dispatch` uniquement)**, est désormais
+  **autorisé à exécuter `terraform plan` ET `terraform apply`**. La conception du
+  workflow est gravée en **DT-025** ; les **garde-fous durs** sont :
+  - **Aucun trigger automatique** — pas de `push`/`pull_request`/`schedule`/merge ;
+    `workflow_dispatch` seul (garde-fou voulu).
+  - **`plan` avant `apply`** — le plan est produit, **archivé** et **lisible**
+    (logs/summary + artefact) avant toute application ; l'`apply` **rejoue le plan
+    archivé** (pas de re-plan implicite non revu).
+  - **Confirmation humaine explicite** entre plan et apply — matérialisée par un
+    **GitHub Environment protégé** (required reviewers), pas d'enchaînement silencieux.
+  - **Traçabilité** — auteur du dispatch + sorties plan/apply archivées (critère US-019).
+  - **Pas de `terraform destroy`** exposé (hors périmètre, risque élevé).
+  - **Prérequis dur** — **backend d'état distant R2 acté (DT-019)** ; sans lui, un
+    `apply` en CI repartirait d'un **state vide** et recréerait tout → **interdit**.
+  Frontière **inchangée pour tout le reste** : ce workflow gère **l'infra Terraform**,
+  **distinct** de la CD applicative wrangler (`cd.yml`) ; DT-017/DT-018/DT-024 restent
+  intactes.
 
 ### [DT-004] Persistance des données — tout Cloudflare
 - 2026-08-09 · `tech-lead` · Statut : actée
@@ -373,11 +396,13 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **Conséquences** : séquence d'`apply` : socle (domaines off) → **premier `wrangler
   deploy`** (crée le service) → activation du domaine custom (`apply` avec
   `enable_custom_domains`). Pages de même en **direct-upload** (pas de `source`
-  Terraform). Documenté dans `infra/terraform/README.md`.
+  Terraform). Documenté dans `infra/terraform/README.md`. **Réaligné par DT-024**
+  (route de chemin same-origin au lieu d'un domaine custom séparé).
 
-### [DT-019] Backend d'état Terraform — R2 distant verrouillé (recommandé, à confirmer avant apply partagé)
-- 2026-08-16 · `tech-lead` · Statut : **proposée** — **décision structurante escaladée
-  à l'humain** (go + bootstrap) · _Instruit le point ouvert PO-T6._
+### [DT-019] Backend d'état Terraform — R2 distant verrouillé
+- 2026-08-16 · `tech-lead` · Statut : **proposée** — décision structurante escaladée à
+  l'humain (go + bootstrap) · **ACTÉE le 2026-08-26** (arbitrage humain US-019 — voir
+  Amendement en fin d'entrée) · _Instruit le point ouvert PO-T6._
 - **Contexte** : le socle T04 tourne en backend d'état **local** (dry-run). Un état
   local ne permet ni collaboration ni `apply` en CI sans risque de corruption /
   divergence. Il faut un **backend distant verrouillé** avant tout `apply` partagé.
@@ -395,6 +420,69 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   partagé/CI**. Tant que non tranché : `apply` **uniquement en local par l'humain**,
   **jamais en CI**. La compatibilité exacte R2 ↔ verrouillage natif S3 est à valider
   au moment de la bascule.
+- **Amendement 2026-08-26 (`tech-lead` — arbitrage humain US-019) — Statut : ACTÉE** :
+  le stakeholder tranche la **version complète avec `apply` en CI** (US-019), ce qui
+  **acte le backend d'état R2 distant**. La recommandation ci-dessus passe de
+  « proposée / à confirmer » à **actée**. **Backend concret** — `backend "s3"`
+  compatible R2 (le bloc est **statique**, valeurs sensibles fournies hors dépôt) :
+  ```hcl
+  # infra/terraform/versions.tf  (remplace backend "local" {})
+  # Bloc STATIQUE : Terraform n'interpole PAS de variable dans un `backend`.
+  # Les valeurs ci-dessous sont non sensibles et committées ; l'ENDPOINT (qui
+  # contient l'ACCOUNT_ID) est fourni HORS BLOC — voir la rectification ci-dessous.
+  backend "s3" {
+    bucket = "pumas-tfstate-sandbox"          # bucket R2 DÉDIÉ à l'état (≠ pumas-media-sandbox)
+    key    = "sandbox/terraform.tfstate"      # clé/chemin de l'objet d'état
+    region = "auto"                            # R2 n'a pas de région AWS → "auto"
+    # endpoints.s3 : VOLONTAIREMENT ABSENT du bloc — fourni hors dépôt via
+    #   AWS_ENDPOINT_URL_S3 (contient l'ACCOUNT_ID, jamais committé). Cf. infra.
+    use_lockfile                = true         # verrouillage d'état NATIF S3 (Terraform >= 1.10), SANS DynamoDB
+    skip_credentials_validation = true         # R2 ≠ AWS STS
+    skip_metadata_api_check     = true         # pas d'IMDS EC2
+    skip_region_validation      = true         # "auto" n'est pas une région AWS connue
+    skip_requesting_account_id  = true         # pas d'appel STS GetCallerIdentity
+    skip_s3_checksum            = true         # R2 rejette les checksums AWS additionnels
+    # use_path_style = true                    # à activer si l'endpoint R2 l'exige (à valider à la bascule)
+  }
+  ```
+  - **Rectification 2026-08-26 (réconcilie F-US019-1 / gate architecture & documentation
+    avec le HCL livré US019-T01)** : l'exemple initial ci-dessus plaçait `endpoints`
+    **dans** le bloc `backend "s3"`. Le HCL **réellement livré** l'en **omet
+    volontairement** — un bloc `backend` est **statique/non interpolable** et
+    l'`endpoints.s3` contient l'**ACCOUNT_ID**, qui **ne doit pas être committé**.
+    L'endpoint est donc fourni **hors bloc**, via la variable d'environnement standard
+    du SDK AWS **`AWS_ENDPOINT_URL_S3`** :
+    - **En local** : `export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"`
+      avant `terraform init` (documenté au README §Backend d'état). Alternative
+      équivalente : `terraform init -backend-config=backend.hcl` (fichier **git-ignoré**
+      portant `endpoints = { s3 = "https://<ACCOUNT_ID>...." }`).
+    - **En CI** (`deploy-infra.yml`, DT-025) : l'endpoint est **dérivé du secret
+      `CLOUDFLARE_ACCOUNT_ID`** (`AWS_ENDPOINT_URL_S3=https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com`),
+      jamais loggé. Le gate architecture a jugé cette approche **plus saine** que le
+      texte gravé initialement — l'intention (backend R2 acté) est inchangée, seule la
+      **matérialisation de l'endpoint** est rectifiée (hors bloc, jamais committée).
+  - **Credentials du backend ≠ token provider** : le backend S3 s'authentifie avec
+    des **R2 Access Keys** (Access Key ID + Secret Access Key R2), passées par les
+    variables d'environnement **`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`**
+    (secrets de dépôt, **jamais loggés**). Le provider Cloudflare, lui, garde son
+    `cloudflare_api_token`. Deux jeux de secrets distincts.
+  - **Bucket d'état dédié** `pumas-tfstate-sandbox`, **séparé** du bucket média
+    `pumas-media-sandbox` (DT-004), et **hors du state qu'il héberge** (bootstrap E-B).
+    Résidence **UE** (`weur`/`eeur`, DT-006).
+  - **Réserve sur le verrouillage (lock natif S3 ↔ R2)** : `use_lockfile` repose sur
+    les **écritures conditionnelles S3** (If-None-Match) pour poser un objet
+    `<key>.tflock`. R2 supporte les écritures conditionnelles, **mais** son API S3
+    n'est pas 100 % identique à AWS (d'où les `skip_*`). **Gestion du risque** :
+    (a) on **active `use_lockfile`** et on **valide le lock réel** au moment de la
+    bascule (test d'un second `apply` concurrent) ; (b) **contexte solo** — un seul
+    opérateur, `workflow_dispatch` strict + **`concurrency` GitHub** (un seul run
+    infra à la fois, cf. DT-025) rendent le risque d'`apply` concurrent **résiduel** ;
+    si `use_lockfile` s'avérait non fiable sur R2, on **accepte temporairement le
+    risque** en s'appuyant sur ces garde-fous (dette assumée, réévaluable).
+  - **Bootstrap (E-B, chicken-and-egg)** : le bucket d'état **préexiste** — créé à la
+    main (dashboard/`wrangler r2 bucket create`) **hors** de ce state — **avant** la
+    bascule `backend "local"` → `backend "s3"` via `terraform init -migrate-state`.
+  - **PO-T6 clos** ; prérequis dur de **DT-003 (amendé)** et **DT-025** satisfait.
 
 ### [DT-020] Conventions CI/CD GitHub Actions
 - 2026-08-16 · `tech-lead` · Statut : actée (consolidation SOCLE-T05)
@@ -424,18 +512,11 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 - **Conséquences** : CI **100 % fonctionnelle sans secret** ; CD prêt, activé par la
   seule création des 2 secrets (après `apply` Terraform + report des ids réels D1/KV
   dans `wrangler.toml`). Réévaluable si `prod` est instruit (DT-008 différé).
-
-> **Décisions T02/T04 examinées et NON gravées** (mineures, réversibles ou déjà
-> couvertes — regroupées ici pour ne pas polluer le journal) :
-> - **Thème Material `azure-blue`** (T02) : thème par défaut **réversible** (un
->   `mat.theme()`), aucune charte club → relève du point ouvert **PO-T5**
->   (thématisation), pas d'une DT dédiée.
-> - **Câblage manuel `provideAnimationsAsync()` / `@angular/animations`** et
->   **manifest `name`/`short_name`/`<title>` en placeholder « web »** (T02) : détails
->   d'implémentation **cosmétiques**, non structurants — à harmoniser au fil des US.
-> - **Provider Cloudflare épinglé `~> 5.0` + lock committé**, **nommage dérivé de
->   `var.environment`**, **domaines custom gated** (T04) : bonnes pratiques
->   d'implémentation déjà cadrées par **DT-006/DT-008** et `infra/naming.md`.
+  _**Nuance introduite par DT-025 (2026-08-26)** : le « Pas de GitHub Environments »
+  ci-dessus concerne la **CD applicative** (`cd.yml`) ; le **workflow d'infra**
+  `deploy-infra.yml` (US-019), lui, **utilise un GitHub Environment protégé** comme
+  point de confirmation humaine du `plan`→`apply` — ce n'est pas de la
+  multi-environnement mais un **gate d'approbation**._
 
 ### [DT-021] Topologie de déploiement front↔back — same-origin (actée)
 - 2026-08-17 · `tech-lead` (proposée) → **arbitrée par l'humain** (chef d'orchestre actant l'escalade) · Statut : **actée — cible same-origin confirmée** · _Consolide F1 du gate architecture US-001 ; reliée à E4 et à DT-018._
@@ -474,6 +555,74 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   - **Interaction tunnel = nulle** tant que `app_hostname ≠ hostname du tunnel`. Le tunnel (objet Zero-Trust) n'est jamais dans le state de ce dépôt (backend R2 démarrant vide, DT-019) → **jamais importé, jamais écrasé, jamais supprimé** par l'`apply`. Le seul risque résiduel est une **collision de nom DNS** si `app_hostname`/`web_hostname` réutilisait le FQDN du tunnel — écarté par la contrainte de sous-domaine dédié distinct.
   - **Dette / suivi** : les tests front (chemins) et back (`basePath`) sont à mettre à jour dans la même passe. La séparation prod/sandbox (DT-008/PO-T3) reste différée. **PO-T8 clos** (le « reste à faire » — réaligner DT-018 — est traité ici).
 
+### [DT-025] Workflow d'`apply` infra sous contrôle humain — `deploy-infra.yml` (`workflow_dispatch` + Environment protégé)
+- 2026-08-26 · `tech-lead` · Statut : **actée** (arbitrage humain US-019 ; met en œuvre l'amendement DT-003 sur le backend acté DT-019) · _Instruit US-019._
+- **Contexte** : US-019 demande d'**industrialiser et tracer** l'`apply` Terraform via
+  un workflow GitHub Actions **manuel**, plutôt qu'un `apply` joué à la main sur le
+  poste du mainteneur. Cela nécessite (a) l'**assouplissement délimité de DT-003**
+  (fait — voir Amendement DT-003) et (b) un **backend d'état distant** partagé
+  (fait — DT-019 actée, R2). Le socle existant fournit déjà le pattern **job `guard`
+  lisant les secrets dans une step** et la **dégradation propre en `skipped`**
+  (`cd.yml`, DT-020) : `deploy-infra.yml` s'en inspire.
+- **Décision** — **un workflow dédié `deploy-infra.yml`, distinct de `cd.yml`** :
+  - **Déclenchement** : **`workflow_dispatch` uniquement** (aucun `push`/`pull_request`/
+    `schedule`). **`concurrency`** avec `cancel-in-progress: false` → **un seul run
+    infra à la fois** (renforce la réserve de lock DT-019).
+  - **Deux jobs séquentiels sur un même run** :
+    1. **`plan`** — `terraform init` (backend R2), `validate`, `fmt -check`, puis
+       **`terraform plan -out=tfplan`** ; **publie le plan** (résumé dans le
+       `$GITHUB_STEP_SUMMARY` + **upload du fichier `tfplan` en artefact**).
+       **Ne s'exécute que si le job `guard` confirme la présence des secrets**
+       (sinon `skipped` propre, jamais rouge — reprise du pattern DT-020).
+    2. **`apply`** — `needs: [plan]`, télécharge l'artefact `tfplan` et exécute
+       **`terraform apply tfplan`** (rejoue **exactement** le plan revu, pas de
+       re-plan). Ce job est **rattaché à un GitHub Environment protégé**
+       (`infra-apply`) configuré avec **required reviewers** → GitHub **suspend** le
+       run et exige une **approbation humaine explicite** avant de lancer l'`apply`.
+       C'est le **point de confirmation** exigé par US-019.
+  - **Entrée de dispatch** `mode` (`plan-only` | `plan-and-apply`) : `plan-only`
+    n'exécute que le job `plan` (utile tant que le stakeholder veut seulement voir le
+    diff) ; `plan-and-apply` enchaîne vers le gate d'approbation puis l'`apply`.
+  - **Secrets** (secrets de dépôt, **jamais loggés**) : `CLOUDFLARE_API_TOKEN` +
+    `CLOUDFLARE_ACCOUNT_ID` (provider) **et** `AWS_ACCESS_KEY_ID` /
+    `AWS_SECRET_ACCESS_KEY` (**R2 Access Keys** du backend d'état, DT-019). Le token
+    Cloudflare doit porter les droits **Pages, Workers, D1, KV, R2 et DNS/Zone**. Le
+    `terraform.tfvars` n'est pas committé : les valeurs passent par `TF_VAR_*`
+    (secrets) ou un `tfvars` matérialisé à la volée depuis un secret.
+  - **Traçabilité** : `github.actor` (auteur du dispatch), horodatage du run, et
+    artefacts `plan`/sortie `apply` archivés → **qui / quand / quoi** retraçables
+    (critère US-019).
+  - **Périmètre** : **pas de `terraform destroy`** exposé (US-019 l'exclut). Le
+    workflow gère **l'infra** (Terraform) et reste **distinct de `cd.yml`** (code +
+    migrations wrangler) — frontière DT-003 (amendée) respectée.
+- **Alternatives écartées** :
+  - **Un seul job plan→apply enchaîné sans gate** — écarté : violerait le garde-fou
+    « confirmation humaine explicite entre plan et apply » (US-019).
+  - **Confirmation par une saisie tapée (`inputs.confirm == "APPLY"`)** au lieu d'un
+    Environment protégé — écarté comme **gate principal** (contournable, non traçable
+    en approbation) ; le **GitHub Environment à required reviewers** est le mécanisme
+    natif d'approbation, auditable. (Un input de confirmation peut rester en défense
+    en profondeur, non suffisant seul.)
+  - **Re-`plan` implicite dans le job apply** — écarté : l'`apply` doit **rejouer le
+    plan archivé** pour garantir que l'humain a approuvé **exactement** ce qui sera
+    appliqué.
+  - **Étendre `cd.yml`** — écarté : mélangerait cycle de vie **infra** et **code**,
+    brouillant la frontière DT-003 et les déclencheurs (cd.yml tourne sur `push main`).
+- **Conséquences** :
+  - **DT-003 opérationnalisée** : l'exception « `workflow_dispatch` peut `apply` »
+    existe désormais concrètement, **bornée** par plan-avant-apply + Environment
+    protégé + no-destroy + backend R2 obligatoire.
+  - **Dépendance dure** : le workflow **ne doit pas `apply`** tant que le backend R2
+    (DT-019) n'est pas **effectivement basculé** (sinon state vide → recréation). Un
+    **garde-fou** vérifie que le backend est bien `s3`/R2 (pas `local`) — sinon échec
+    explicite avant `apply`.
+  - **Escalades humaines** (bootstrap R2, R2 Access Keys, token Cloudflare à droit R2,
+    création du **GitHub Environment `infra-apply`** avec required reviewers, première
+    migration `local`→R2) listées dans l'`exec-plan.md` US-019 (§US19.5).
+  - **Réversibilité / sécurité** : `plan-only` par défaut recommandé au premier run ;
+    l'approbation d'Environment laisse une **trace d'audit** GitHub. La séparation
+    prod/sandbox (DT-008/PO-T3) reste différée (workflow mono-env `sandbox`).
+
 ---
 
 ## Points ouverts / différés (non gravés comme décidés)
@@ -496,11 +645,11 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   personnalisation vs thème par défaut. À cadrer avec l'apport design/branding — non
   tranché. **Sprint 1 : thème Material par défaut `azure-blue`** (décision A4 du
   sprint-plan, posé par SOCLE-T02, réversible).
-- **PO-T6 · Backend d'état Terraform distant** (cf. DT-019) : **recommandation R2
-  verrouillé** posée, mais **décision structurante escaladée à l'humain**. À
-  **confirmer et acter (bascule local → R2) AVANT tout `apply` partagé/CI**. Bootstrap
-  (bucket d'état préexistant + credentials Cloudflare, E4) à prévoir. Tant que non
-  tranché : `apply` en **local uniquement**, par l'humain.
+- **PO-T6 · Backend d'état Terraform distant** (cf. DT-019) : **RÉSOLU (2026-08-26)** —
+  l'humain a tranché la version US-019 complète, **actant le backend R2 distant
+  verrouillé** (`backend "s3"` compatible R2, `use_lockfile`, R2 Access Keys). Voir
+  l'**Amendement de DT-019**. Bootstrap (bucket d'état préexistant + R2 Access Keys,
+  E-B) et bascule `local`→R2 à réaliser avant le premier `apply` partagé/CI.
 - **PO-T7 · Report des ids réels D1/KV dans `apps/api/wrangler.toml`** (opérationnel,
   pas une décision d'archi) : `wrangler.toml` porte des **ids placeholder** (posés par
   T03) ; les valeurs réelles proviennent de l'`apply` Terraform (outputs T04) et

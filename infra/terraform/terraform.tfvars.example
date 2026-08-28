@@ -13,6 +13,14 @@ cloudflare_account_id = "REMPLACER_PAR_ACCOUNT_ID"
 #   $env:TF_VAR_cloudflare_api_token="..."      (PowerShell)
 # cloudflare_api_token = "REMPLACER_PAR_TOKEN"   # secret — éviter en clair
 
+# --- Backend d'état R2 (DT-019) — secrets DISTINCTS du token provider --------
+# Le backend "s3"/R2 (versions.tf) ne se configure PAS via *.tfvars mais via des
+# variables d'environnement (aucun secret ici ni dans un .tfvars). Rappel :
+#   export AWS_ACCESS_KEY_ID="<R2_ACCESS_KEY_ID>"          # R2 Access Keys
+#   export AWS_SECRET_ACCESS_KEY="<R2_SECRET_ACCESS_KEY>"  # (≠ token Cloudflare)
+#   export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+# Voir README §Backend d'état (bootstrap bucket pumas-tfstate-sandbox + migration).
+
 # --- Environnement (DT-008 : sandbox unique) --------------------------------
 environment = "sandbox"
 

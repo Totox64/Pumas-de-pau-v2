@@ -142,3 +142,76 @@ T01/T02/T03 sont **corrects, lisibles, cohérents avec DT-021/DT-024** et — po
 - **s1** (attribut `script` du provider v5) : risque résiduel **faible**, à lever au `terraform plan` — préalable naturel avant l'`apply` (aucun effet DNS live tant que non planifié/appliqué).
 
 **Suggestions à traiter au fil de l'eau** : s2 (purge des comptes smoke en D1), s3 (parsing JSON best-effort), s4 (M1 Sprint 1 toujours ouvert dans `cd.yml`), s5 (hostname en dur dans le `.example`). Aucune n'interdit le merge.
+
+---
+---
+
+# Revue qualité de code — US-019 « Workflow manuel de déploiement de l'infrastructure » · Sprint 2
+
+- **Gate** : code-quality (**bloquant**, désigné par l'exec-plan US19.4).
+- **Périmètre** : US-019 — `.github/workflows/deploy-infra.yml` (T02), `infra/terraform/versions.tf` (T01), `README.md` + `terraform.tfvars.example` (doc T01). Changements non commités sur `sprint-2-mise-en-ligne`.
+- **Reviewer** : `reviewer-code-quality`.
+- **Date** : 2026-08-26.
+- **Réf. décisions** : **DT-019** (backend d'état R2 verrouillé), **DT-025** (workflow infra plan→apply gated), DT-003 amendée (exception unique CI→apply infra).
+
+## Preuve d'exécution (faits vérifiés / limites)
+
+- **Outils de lint indisponibles dans cet environnement** : `actionlint`, `yamllint`, `terraform` (donc `fmt -check`/`validate`), `pip`/`go`/`npx` **absents du PATH** — vérifié. **Revue manuelle** faite ; la conformité syntaxique YAML/Actions et le `terraform fmt/validate` restent **à confirmer par la CI/poste**. Signalé comme demandé.
+- **Grep de sûreté** : aucun `terraform destroy` (les 2 occurrences sont des commentaires d'exclusion) ; aucun `echo`/`set -x` divulguant une valeur de secret (les seuls `echo` écrivent des booléens/messages).
+- **Convention d'épinglage d'actions** : le dépôt épingle par **tag majeur** (`checkout@v4`, `setup-node@v4`, `nx-set-shas@v4`) dans `ci.yml`/`cd.yml` ; `setup-terraform@v3` (+ `checkout@v4`, `upload/download-artifact@v4`) est **cohérent** avec ce standard.
+
+## Findings (par sévérité)
+
+### BLOQUANT
+
+Aucun.
+
+### SUGGESTION
+
+**s19-1 — Artefact `tfplan` en clair, téléchargeable par tout compte read (correction/sécurité)**
+`deploy-infra.yml:171-180`. Un plan Terraform binaire **n'est pas chiffré** et contient en clair les valeurs planifiées, y compris les attributs marqués `sensitive`. Il est publié en artefact (`retention-days: 5`), donc téléchargeable par tout utilisateur ayant accès **read** au dépôt/aux runs — alors même que `terraform show` masque ces valeurs à l'écran.
+- *Scénario d'échec concret* : si une future ressource Terraform reçoit un input sensible (ex. un secret posé comme attribut de ressource), ce secret **fuiterait via l'artefact** téléchargeable, sans jamais apparaître dans les logs.
+- *Fait vérifié ici* : le périmètre actuel (D1/KV/R2/Pages/route) **n'alimente aucun attribut sensible** et les credentials provider ne sont **pas** persistés dans un plan → exposition réelle **négligeable aujourd'hui**.
+- *Piste* : documenter la contrainte « ne jamais faire transiter un secret en attribut de ressource » ; à défaut, réduire la rétention et/ou restreindre l'accès aux artefacts si le périmètre évolue.
+
+**s19-2 — Duplication `setup`/`env secrets`/garde-fou entre `plan` et `apply` (maintenabilité)**
+`deploy-infra.yml:118-148` ↔ `197-226`. Checkout + Setup Terraform + `init` + garde-fou backend≠local, ainsi que le bloc `env:` des 4 secrets, sont copiés à l'identique dans les deux jobs.
+- *Risque* : dérive silencieuse — un garde-fou corrigé d'un côté et oublié de l'autre. Duplication **acceptable** vu l'absence d'`include` natif dans Actions, mais une **composite action** locale (`.github/actions/tf-setup`) la supprimerait. Non bloquant.
+
+**s19-3 — Vigilance `region = "auto"` + `skip_region_validation` (lisibilité)**
+`versions.tf:36,44`. HCL propre et bien commenté ; simple point de vigilance déjà couvert par la réserve lock S3↔R2 documentée au README. Aucune action requise.
+
+## Points vérifiés conformes (faits)
+
+- **Secrets jamais loggés** — `guard` (`:82-97`) lit les 4 secrets en `env:` de step et ne teste que la **non-vacuité** (`[ -n … ]`), n'émettant que `has_secrets=true|false`. Les jobs `plan`/`apply` passent les secrets par `TF_VAR_*` / `AWS_*` en `env:` de job, jamais échoés. Le résumé s'appuie sur `terraform show` (masque les `sensitive`).
+- **`apply` rejoue l'artefact, pas de re-plan** (`:228-240`) — `download-artifact` du `tfplan` puis `terraform apply … tfplan` (binaire archivé) : aucun `-auto-approve` d'un plan neuf, aucun re-plan implicite.
+- **`apply` atteignable UNIQUEMENT via `plan-and-apply` + Environment** — `if: needs.guard.outputs.has_secrets=='true' && inputs.mode=='plan-and-apply'` (`:189`) **et** `environment: infra-apply` (`:193`) → suspension GitHub + required reviewers (E-D). `needs: [guard, plan]` garantit l'ordre plan→apply.
+- **Garde-fou anti-backend-local robuste** (`:133-148`, `:215-226`) — teste le backend **résolu** via `.terraform/terraform.tfstate` : fichier absent ⇒ `local` ⇒ `exit 1` ; sinon `jq -r '.backend.type // "local"'` avec défaut sûr. Présent dans **les deux** jobs (défense en profondeur). `jq` présent par défaut sur `ubuntu-latest`.
+- **`workflow_dispatch` strict** (`:42-52`) — aucun `push`/`pull_request`/`schedule` ; `inputs.mode` en `choice`, défaut sûr `plan-only`.
+- **`concurrency` sans cancel** (`:56-58`) — `cancel-in-progress: false`, groupe constant ⇒ sérialisation d'un seul run infra à la fois (DT-025).
+- **`permissions` minimales** — `contents: read` au niveau workflow (`:60-61`), hérité par tous les jobs.
+- **Aucun `destroy`** exposé — confirmé (grep).
+- **versions.tf** — `backend "s3"` R2 propre : `bucket`/`key`/`region="auto"`, `use_lockfile=true`, `skip_*` complets et **chacun justifié** en commentaire ; `required_version >= 1.10.0` **cohérent** avec `use_lockfile` et avec `TF_VERSION 1.10.5` du workflow. Bloc statique correctement documenté (endpoint fourni hors dépôt via `AWS_ENDPOINT_URL_S3`/`-backend-config`).
+- **README / tfvars** — procédure `terraform init -migrate-state` **complète et safety-critical** (avertissement « ne migrer qu'un state sain », ATTENDU « No changes » vs recréation massive) ; **séparation nette des 2 jeux de credentials** (R2 Access Keys `AWS_*` pour le backend ↔ token `TF_VAR_cloudflare_api_token` pour le provider) via tableau dédié ; `tfvars.example` rappelle que le backend se configure **par variables d'env** (aucun secret committé). Bootstrap E-B (bucket d'état hors state, anti-cycle) correctement expliqué.
+
+## Verdict global US-019
+
+## ✅ VERT — aucun bloquant
+
+Le workflow `deploy-infra.yml` respecte l'ensemble des garde-fous durs exigés : secrets jamais loggés, `apply` **gated** par Environment `infra-apply` **et** limité à `plan-and-apply`, rejeu de l'artefact `tfplan` **sans re-plan**, garde-fou anti-backend-local robuste (fichier absent géré, `jq` avec défaut sûr), `workflow_dispatch` strict, `concurrency` sans cancel, `permissions` minimales, **aucun `destroy`**, action `setup-terraform` épinglée selon la convention du dépôt. Le HCL du backend R2 (`versions.tf`) et la doc de migration (README/tfvars) sont **propres, cohérents (DT-019) et explicites sur le risque state**. Les 3 suggestions (s19-1 exposition potentielle d'artefact plan, s19-2 duplication inter-jobs, s19-3 vigilance region) sont **non-bloquantes**.
+
+**Limite de ce gate** : `actionlint`/`yamllint`/`terraform fmt -check`/`validate` **non exécutables ici** (outils absents) → conformité **syntaxique** à reconfirmer par la CI/poste avant le premier run réel.
+
+---
+
+### Re-check ciblé — delta `AWS_ENDPOINT_URL_S3` (2026-08-28)
+
+Périmètre **strict** (pas un re-gate complet) : ajout dans l'`env:` des jobs `plan` (`deploy-infra.yml:118-123`) **et** `apply` (`:208-209`) de
+`AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com`.
+
+- **Correction (fait)** — `AWS_ENDPOINT_URL_S3` est la variable d'environnement standard (AWS SDK Go v2) lue **nativement** par le backend `s3` de Terraform (≥ 1.6 ; ici CLI épinglée 1.10.5) pour surcharger l'endpoint S3. Elle correspond **exactement** au contrat déjà documenté dans `versions.tf:38` (« endpoints.s3 fourni hors dépôt via `AWS_ENDPOINT_URL_S3`/`-backend-config` »), le bloc `backend "s3"` **omettant** volontairement `endpoints`. Sans elle, `terraform init` viserait AWS S3 et non R2 → le correctif lève ce risque. **Présente dans les deux jobs qui exécutent `init`** (plan + apply) → cohérence plan↔apply.
+- **URL bien formée (fait)** — `https://<account_id>.r2.cloudflarestorage.com` est le format d'endpoint S3-compatible R2 attendu.
+- **Pas de fuite de secret (fait)** — l'`ACCOUNT_ID` est injecté via `${{ secrets.CLOUDFLARE_ACCOUNT_ID }}`, secret **déjà gardé** par le job `guard` (`:86`, `:91`) → aucun secret supplémentaire introduit. GitHub masque la valeur d'un secret **partout** où elle apparaît dans les logs, y compris interpolée dans une chaîne plus large : le fragment account-id ressortirait `https://***.r2.cloudflarestorage.com`. La valeur n'est de plus jamais `echo`ée explicitement. **Aucune régression** sur le finding « secrets jamais loggés ».
+- **Pas d'effet de bord (fait / limite)** — indentation à 6 espaces alignée sur les clés `env:` sœurs (`TF_VAR_*`, `AWS_ACCESS_KEY_ID`, …) ; la valeur est un scalaire YAML *plain* valide (aucune séquence `: ` — deux-points+espace — dans l'URL, donc pas de collision de mapping). Aucune autre clé ni job impacté ; cohérent avec le `guard` qui garde déjà `CLOUDFLARE_ACCOUNT_ID`. **Réserve inchangée** : parseur YAML / `actionlint` absents de cet environnement → la validation syntaxique automatique reste à confirmer côté CI/poste.
+
+**Verdict du delta : ✅ VERT maintenu.** Le correctif est correct (init vise bien R2), sans fuite de secret ni effet de bord. Aucun nouveau finding, aucun bloquant. Le verdict global US-019 reste **✅ VERT**.

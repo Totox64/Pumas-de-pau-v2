@@ -14,13 +14,36 @@ terraform {
     }
   }
 
-  # Backend d'état : LOCAL pour ce stade (dry-run, sandbox unique — DT-008).
-  # Le fichier terraform.tfstate reste sur le poste et n'est PAS versionné
-  # (voir .gitignore racine : *.tfstate*).
+  # Backend d'état : R2 distant verrouillé (DT-019 ACTÉE le 2026-08-26).
+  # Bascule `local` → R2 pour l'`apply` partagé/CI (US-019). Le backend `s3` est
+  # compatible R2 (S3-compatible), tout-Cloudflare (DT-002/004), résidence UE
+  # (DT-006), verrouillage NATIF via `use_lockfile` (Terraform >= 1.10, SANS
+  # DynamoDB). Voir README §Backend d'état pour bootstrap + migration.
   #
-  # DÉCISION STRUCTURANTE DIFFÉRÉE (escalade — cf. README §Backend) : avant le
-  # premier `apply` réel partagé (ou multi-poste / CI), choisir un backend
-  # DISTANT avec verrouillage d'état. Candidat cohérent tout-Cloudflare : backend
-  # "r2" (S3-compatible). À trancher avec l'humain — NON gravé ici.
-  backend "local" {}
+  # IMPORTANT — bloc STATIQUE : Terraform n'interpole PAS de variable dans un
+  # bloc backend. Les valeurs ci-dessous sont non sensibles et committées ; les
+  # deux éléments dépendant du compte sont fournis HORS DÉPÔT :
+  #   1. L'ENDPOINT R2 (contient l'ACCOUNT_ID) — NON committé. Fourni via la
+  #      variable d'env standard du SDK AWS `AWS_ENDPOINT_URL_S3` :
+  #        export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+  #      Alternative : `terraform init -backend-config=backend.hcl` (fichier
+  #      git-ignoré) contenant `endpoints = { s3 = "https://<ACCOUNT_ID>...." }`.
+  #   2. Les CREDENTIALS du backend = R2 Access Keys (≠ token provider), via
+  #      `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (jamais loggés).
+  backend "s3" {
+    bucket = "pumas-tfstate-sandbox"     # bucket R2 DÉDIÉ à l'état (≠ pumas-media-sandbox)
+    key    = "sandbox/terraform.tfstate" # clé/chemin de l'objet d'état
+    region = "auto"                      # R2 n'a pas de région AWS → "auto"
+
+    # endpoints.s3 fourni hors dépôt (AWS_ENDPOINT_URL_S3 ou -backend-config),
+    # car il contient l'ACCOUNT_ID (voir commentaire ci-dessus).
+
+    use_lockfile                = true # verrouillage d'état NATIF S3 (Terraform >= 1.10), SANS DynamoDB
+    skip_credentials_validation = true # R2 ≠ AWS STS
+    skip_metadata_api_check     = true # pas d'IMDS EC2
+    skip_region_validation      = true # "auto" n'est pas une région AWS connue
+    skip_requesting_account_id  = true # pas d'appel STS GetCallerIdentity
+    skip_s3_checksum            = true # R2 rejette les checksums AWS additionnels
+    # use_path_style = true            # à activer si l'endpoint R2 l'exige (à valider à la bascule)
+  }
 }

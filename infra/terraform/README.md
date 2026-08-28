@@ -88,7 +88,9 @@ renseigner (le `.tfvars` est git-ignoré).
 ## Lancer l'`apply` (par l'humain, avec credentials)
 
 ```bash
-terraform init          # télécharge le provider, initialise le backend local
+# Prérequis backend R2 (voir §Backend d'état) : bucket bootstrapé + exports
+#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINT_URL_S3
+terraform init          # télécharge le provider, initialise le backend R2 distant
 terraform validate      # config valide
 terraform plan          # revue du plan
 terraform apply         # crée les ressources (après revue)
@@ -126,12 +128,100 @@ la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E
 
 ## Backend d'état
 
-Backend **local** à ce stade (`versions.tf`) : `terraform.tfstate` reste sur le
-poste, **non versionné** (`.gitignore` racine : `*.tfstate*`).
+Backend **R2 distant verrouillé** (`versions.tf`, `backend "s3"` compatible R2 —
+**DT-019 ACTÉE**). L'état est stocké dans un **bucket R2 dédié**
+`pumas-tfstate-sandbox` (≠ `pumas-media-sandbox`), clé
+`sandbox/terraform.tfstate`, verrouillé nativement par `use_lockfile` (Terraform
+≥ 1.10, **sans DynamoDB**). Tout-Cloudflare (DT-002/004), résidence UE (DT-006).
 
-> **Décision structurante différée (à trancher avec l'humain avant apply
-> partagé / CI)** : adopter un **backend distant avec verrouillage** (candidat
-> tout-Cloudflare : backend `r2`). Non gravé ici — laissé au TechLead/humain.
+### Deux jeux de secrets DISTINCTS
+
+| Usage | Variables | Nature |
+| --- | --- | --- |
+| **Backend d'état** (R2 S3) | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | **R2 Access Keys** (Access Key ID + Secret) générées côté R2 |
+| **Provider Cloudflare** (ressources) | `TF_VAR_cloudflare_api_token` (+ `cloudflare_account_id`) | Token API Cloudflare |
+
+Ne **jamais** confondre les deux, ni les committer. Les R2 Access Keys
+authentifient **uniquement** l'accès au bucket d'état ; le token Cloudflare
+crée/modifie les ressources.
+
+### Endpoint R2 fourni HORS dépôt
+
+Le bloc `backend "s3"` est **statique** (aucune interpolation de variable). Le
+bucket, la clé, `region="auto"`, `use_lockfile` et les `skip_*` sont committés
+(non sensibles). L'**endpoint** contient l'`ACCOUNT_ID` et n'est **pas**
+committé — fourni au moment de l'`init` par (au choix) :
+
+```bash
+# Recommandé — variable d'env standard du SDK AWS :
+export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+
+# Alternative — fichier de backend-config git-ignoré :
+#   backend.hcl  ->  endpoints = { s3 = "https://<ACCOUNT_ID>.r2.cloudflarestorage.com" }
+#   terraform init -backend-config=backend.hcl
+```
+
+### Bootstrap du bucket d'état (E-B — chicken-and-egg)
+
+Le bucket d'état **doit préexister** avant le premier `init` R2, et il est créé
+**HORS de ce state**. **Choix délibéré** : on **ne déclare aucune ressource
+`cloudflare_r2_bucket` pour `pumas-tfstate-sandbox`** dans ce Terraform. Un
+bucket d'état qui se gérerait lui-même serait un cycle (le state contiendrait la
+ressource qui l'héberge) et un `destroy`/drift pourrait **supprimer le bucket
+qui porte l'état** — inacceptable. Il est donc bootstrapé à la main :
+
+```bash
+# Dashboard Cloudflare > R2 > Create bucket, OU :
+wrangler r2 bucket create pumas-tfstate-sandbox    # résidence UE (weur/eeur — DT-006)
+```
+
+Puis générer des **R2 Access Keys** (R2 > Manage R2 API Tokens) et les exporter
+comme secrets du backend :
+
+```bash
+export AWS_ACCESS_KEY_ID="<R2_ACCESS_KEY_ID>"
+export AWS_SECRET_ACCESS_KEY="<R2_SECRET_ACCESS_KEY>"
+```
+
+### Migration `local` → R2 (`terraform init -migrate-state`)
+
+> **⚠️ SAFETY-CRITICAL** : ne migrer **qu'un state SAIN**. Si un `apply` local a
+> déjà créé des ressources, l'état local **décrit l'infra existante** — migrer
+> **CE** state vers R2 pour que Terraform **continue de gérer** ces ressources.
+> Migrer un state **vide/absent** alors que l'infra existe ferait **recréer**
+> (ou entrer en conflit avec) l'existant au prochain `apply`. À l'inverse, si
+> aucun `apply` local n'a eu lieu, le state R2 démarre **vide** (création pure,
+> aucun import — cohérent avec DT-024 : le tunnel/site existants ne sont jamais
+> dans ce state).
+
+Procédure, une fois le bucket bootstrapé et les 3 exports en place :
+
+```bash
+export AWS_ACCESS_KEY_ID="..." AWS_SECRET_ACCESS_KEY="..."   # R2 Access Keys
+export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+
+terraform init -migrate-state    # détecte local -> s3, propose de copier le state
+# Terraform demande confirmation ("yes") avant de copier terraform.tfstate vers R2.
+terraform validate
+terraform plan -var 'cloudflare_account_id=...' -var 'cloudflare_api_token=...'
+# ATTENDU sur un state sain : "No changes" (ou seulement le diff voulu),
+# JAMAIS une recréation massive de l'existant. Sinon : STOP, on a migré le
+# mauvais state — ne pas apply.
+```
+
+Après migration réussie, le `terraform.tfstate` local devient obsolète (ne plus
+l'utiliser ; il reste git-ignoré). Les runs suivants (poste ou CI) opèrent sur
+l'état R2 partagé.
+
+### Réserve sur le verrouillage (lock natif S3 ↔ R2 — DT-019)
+
+`use_lockfile` pose un objet `<key>.tflock` via les **écritures conditionnelles
+S3** (`If-None-Match`). R2 supporte les écritures conditionnelles mais son API
+S3 n'est **pas 100 % identique** à AWS (d'où les `skip_*`). **À valider par
+l'humain à la bascule** : tester qu'un **second run concurrent est bien bloqué**
+(pose du lock effective). En contexte solo, `workflow_dispatch` strict +
+`concurrency` GitHub (un seul run infra à la fois — DT-025) couvrent le risque
+résiduel si le lock natif s'avérait imparfait (dette assumée, réévaluable).
 
 ## Free tier (DT-002)
 
@@ -143,18 +233,24 @@ plafonne stockage/opérations — sans risque au volume du club.
 
 ## Dry-run local — reproduire `validate`/`plan` sans credentials
 
-`init` + `validate` + `fmt` + `plan` (variables factices) passent **sans** compte
+`validate` + `fmt` + `plan` (variables factices) passent **sans** compte
 Cloudflare (le provider v5 ne contacte pas l'API au `plan` pour des créations
-pures) :
+pures). Depuis la bascule R2, le backend requiert des credentials au `init` :
+pour une revue de config **sans** accès R2, utiliser **`-backend=false`** (le
+backend n'est alors pas initialisé, mais `validate`/`fmt`/`plan` restent
+possibles) :
 
 ```bash
-terraform init
+terraform init -backend=false     # config sans initialiser le backend R2
 terraform validate
 terraform fmt -check
 terraform plan \
   -var 'cloudflare_account_id=0123456789abcdef0123456789abcdef' \
   -var 'cloudflare_api_token=abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 ```
+
+> Pour un dry-run **avec** backend R2 réel, exporter les 3 variables du
+> §Backend d'état (R2 Access Keys + `AWS_ENDPOINT_URL_S3`) avant `terraform init`.
 
 > **Note poste local** : si un outil d'inspection TLS local casse le mTLS
 > boucle-locale entre Terraform et le plugin (erreur `GetProviderSchema … tls:
