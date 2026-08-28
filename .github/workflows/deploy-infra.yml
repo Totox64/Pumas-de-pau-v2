@@ -257,6 +257,11 @@ jobs:
       # silencieux) si la confirmation tapée ou le run-id du plan manquent.
       # N'affiche AUCUN secret ; ne loggue que des drapeaux de contrôle.
       - name: Gate de confirmation (confirm=APPLY + plan_run_id requis)
+        # Ce step tourne AVANT le checkout : il ne doit PAS hériter du
+        # `working-directory: infra/terraform` du job (dossier inexistant tant que
+        # le checkout n'a pas eu lieu -> le shell échouerait à démarrer). On force
+        # la racine du workspace, qui existe toujours.
+        working-directory: ${{ github.workspace }}
         # Inputs libres passés par `env:` (jamais interpolés en clair dans le
         # `run:`) -> pas d'injection de script via une valeur d'input arbitraire.
         env:
@@ -326,6 +331,10 @@ jobs:
 
       - name: Traçabilité de l'apply ($GITHUB_STEP_SUMMARY)
         if: always()
+        # `if: always()` -> ce step tourne même si le job a échoué AVANT le
+        # checkout (ex. gate rouge). Il ne doit donc pas dépendre de
+        # `infra/terraform` : racine du workspace (toujours présente).
+        working-directory: ${{ github.workspace }}
         # Input libre `plan_run_id` passé par `env:` (anti-injection, cf. gate).
         env:
           INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
