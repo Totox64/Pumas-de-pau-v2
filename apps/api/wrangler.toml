@@ -30,18 +30,18 @@ SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 [[d1_databases]]
 binding = "DB"
 database_name = "pumas-db-sandbox"
-database_id = "00000000-0000-0000-0000-000000000000" # placeholder — E4
+database_id = "f4fa7c85-9e0b-490b-9483-8860929e5105" # cree par Terraform (US-019)
 migrations_dir = "../../migrations"
 
 # ── KV sessions : cookie signe + KV (DT-005).
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "0000000000000000000000000000sess" # placeholder — E4
+id = "c75695420c4c49d39c250f8c9f191530" # cree par Terraform (US-019)
 
 # ── KV cache / configuration (DT-004).
 [[kv_namespaces]]
 binding = "CACHE"
-id = "00000000000000000000000000cache0" # placeholder — E4
+id = "85bac3df9e47468f958abf99a76d0e81" # cree par Terraform (US-019)
 
 # ── R2 medias & assets lourds : images vitrine, etc. (DT-004).
 [[r2_buckets]]
