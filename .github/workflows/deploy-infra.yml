@@ -143,6 +143,13 @@ jobs:
       # alimentées par les secrets via le mécanisme TF_VAR_*.
       TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Same-origin (US-018 / DT-024) : active la route Worker /api/* + le domaine
+      # Pages sur app_hostname. Fournis via des VARIABLES de dépôt (Settings →
+      # Secrets and variables → Actions → Variables) — ce ne sont PAS des secrets.
+      # Absents -> 'false'/'' : socle sans domaine custom (la precondition
+      # Terraform garde-fou si enable=true sans zone_id/app_hostname).
+      TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
+      TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
       # Backend d'état S3/R2 : R2 Access Keys (DT-019), lues nativement par le
       # backend S3 depuis l'environnement. Distinctes du token provider.
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -247,6 +254,9 @@ jobs:
     env:
       TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Same-origin (cf. job `plan`) : mêmes Variables de dépôt.
+      TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
+      TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       # Endpoint R2 du backend d'état (cf. job `plan`) — indispensable à `init`.

@@ -66,7 +66,10 @@ variable "zone_id" {
 # CONTRAINTE DURE (DT-024) : app_hostname DOIT être distinct du FQDN servi par le
 # Cloudflare Tunnel existant et du site existant, sous peine de collision DNS.
 variable "app_hostname" {
-  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*), ex. pumasdepau.totoshomelab.com. DOIT être distinct du FQDN du tunnel/site existant (DT-024). Requis si enable_custom_domains = true."
+  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*). DOIT être distinct du FQDN du tunnel/site existant (DT-024). Requis si enable_custom_domains = true."
   type        = string
-  default     = ""
+  # Valeur du sous-domaine dédié de la sandbox (arbitrée avec l'humain). Sert
+  # de défaut au workflow CI (pas de tfvars en CI) ; sans effet tant que
+  # enable_custom_domains = false (ressources gated off).
+  default = "pumasdepau.totoshomelab.com"
 }
