@@ -539,3 +539,227 @@ et rouge, avec une remédiation déjà documentée pour un cas voisin). Cette
 suggestion recoupe et complète s20-3 du gate qualité de code.
 
 **Bloquants à lever : aucun.**
+
+---
+
+# Review rétroactive — lot déploiement (2026-08-28)
+
+> Gate documentation **rétroactif** sur le lot de correctifs de mise en ligne
+> réellement exécuté (`git diff 747fe2d..main`, 8 commits). Objectif :
+> vérifier si les exigences opérationnelles **révélées par le déploiement
+> réel** (droits de token, activation same-origin via GitHub Variables,
+> record DNS de contournement du wildcard, `read_replication` D1, report des
+> secrets/ids) sont désormais correctement reflétées dans
+> `infra/terraform/README.md`, `docs/sprint/runbook-deploiement-us018.md`,
+> `docs/sprint/runbook-workflow-infra-us019.md` et le journal de décisions
+> (DT-024/DT-006). Contrairement aux gates précédents (doc ↔ code livré au
+> même commit), ce gate compare la doc au **vécu opérationnel réel**, qui a
+> révélé des trous que la revue statique ne pouvait pas voir.
+>
+> **Mise à jour (2026-08-28)** — re-run du gate suite au correctif du TechLead
+> sur les 3 findings bloquants. Voir « Re-vérification (2026-08-28, 2e passe) »
+> en fin de section pour le nouveau verdict ; les findings d'origine sont
+> conservés ci-dessous, annotés **RÉSOLU**, pour l'historique.
+
+## Périmètre inspecté
+
+- `infra/terraform/README.md`, `terraform.tfvars.example`, `versions.tf`,
+  `d1.tf`, `variables.tf`, `worker.tf`, `pages.tf` (état actuel)
+- `docs/sprint/runbook-deploiement-us018.md`
+- `docs/sprint/runbook-workflow-infra-us019.md`
+- `.github/workflows/deploy-infra.yml` (mécanisme `vars.TF_ENABLE_CUSTOM_DOMAINS`
+  / `vars.TF_ZONE_ID` réellement implémenté)
+- `docs/decisions/decisions-techniques.md` (DT-024, DT-006, DT-025)
+- `docs/sprint/exec-plan.md` (§E-A et §US19.5 — libellé des permissions token)
+- `docs/sprint/review-code-quality.md`, `docs/sprint/review-architecture.md`
+  (recherche de findings rétroactifs déjà consignés — aucun trouvé au moment
+  de cette revue sous la forme `F-RETRO-*`)
+
+## Findings
+
+### [Bloquant → **RÉSOLU (2026-08-28)**] La liste des permissions du token Cloudflare, documentée à 4 endroits, était **incomplète** au niveau des scopes réellement nécessaires (Zone → Workers Routes: Edit, Account → Workers R2 Storage: Edit) — un opérateur qui suit la doc au pied de la lettre pour provisionner un token verrait son `apply` échouer sur la création de la route
+- **Localisation** :
+  - `infra/terraform/README.md:63` — « Token API Cloudflare avec permissions
+    Pages, Workers, D1, KV, R2 et (si domaines) DNS/Zone. »
+  - `docs/sprint/runbook-workflow-infra-us019.md:81-83` (§E-A) — « droits
+    Pages, Workers, D1, KV, R2 et Zone/DNS ».
+  - `docs/sprint/exec-plan.md:378` et `:512` (§E-A) — même formulation
+    générique « Pages, Workers, D1, KV, R2 et DNS/Zone ».
+  - `docs/decisions/decisions-techniques.md:596` (DT-025) — même formulation.
+- **Constat d'origine** : les quatre sources listaient des **catégories
+  fonctionnelles** génériques (« Workers », « R2 », « DNS/Zone ») calquées sur
+  les noms de produits Cloudflare, mais **pas les groupes de permissions
+  granulaires** tels qu'exposés par l'UI de création de token Cloudflare
+  (« Custom token »), où « Workers » (Account → Workers Scripts: Edit) est un
+  scope **distinct** de « Workers Routes » (**Zone**-level) et où « R2 »
+  générique ne recouvre pas systématiquement « Workers R2 Storage: Edit ». Le
+  déploiement réel avait nécessité, **en plus** de ce qui était listé, trois
+  scopes précis non nommés dans la doc (Account → Workers R2 Storage: Edit,
+  Zone → DNS: Edit, Zone → Workers Routes: Edit).
+- **Vérification de la résolution** : `infra/terraform/README.md:74-82`
+  liste désormais les **7 scopes granulaires exacts** comme source de vérité
+  explicite (« scopes granulaires » — « source de vérité pour tout le
+  dépôt ; les autres docs renvoient ici ») : Account → Cloudflare Pages: Edit,
+  Account → Workers Scripts: Edit, Account → Workers KV Storage: Edit,
+  Account → D1: Edit, Account → Workers R2 Storage: Edit, Zone → DNS: Edit,
+  Zone → Workers Routes: Edit — chacun annoté de la ressource Terraform qu'il
+  sert. `variables.tf:13` (description de `cloudflare_api_token`) reprend la
+  même liste et renvoie explicitement au README comme source de vérité,
+  cohérence renforcée par le fait qu'elle est portée **par le code lui-même**,
+  pas seulement par un document externe. `docs/sprint/runbook-workflow-infra-us019.md:89-91,462`
+  reprend la liste (avec la précision utile « ligne séparée, pas incluse dans
+  “Workers” ») au lieu de dupliquer une formulation générique.
+  `decisions-techniques.md:602` et `exec-plan.md` (repéré via recherche
+  ciblée) portent la même liste des 7 scopes. Les quatre sources sont
+  désormais **alignées mot pour mot** sur les scopes granulaires réels, avec
+  le README comme source de vérité explicitement désignée et référencée par
+  les trois autres — exactement la correction demandée. **Finding levé.**
+
+### [Bloquant → **RÉSOLU (2026-08-28)**] Le mécanisme d'activation same-origin en CI via les **Variables de dépôt** (`vars.TF_ENABLE_CUSTOM_DOMAINS`, `vars.TF_ZONE_ID`) — implémenté et actif dans `deploy-infra.yml` — n'était documenté **nulle part**
+- **Localisation** : `.github/workflows/deploy-infra.yml:146-152` (job
+  `plan`) et `:257-259` (job `apply`) — comparé à l'état antérieur de
+  `infra/terraform/README.md` et `docs/sprint/runbook-workflow-infra-us019.md`,
+  qui ne décrivaient que `terraform.tfvars`/`TF_VAR_*` local et les secrets de
+  dépôt, sans jamais mentionner l'onglet **Variables** GitHub.
+- **Constat d'origine** : sans cette étape documentée, un opérateur qui pose
+  les 4 secrets mais ignore l'existence des 2 Variables de dépôt verrait
+  `enable_custom_domains` résoudre systématiquement à `'false'` en CI — le
+  same-origin ne s'activerait jamais via le workflow officiel, quoi que dise
+  la séquence d'`apply` documentée.
+- **Vérification de la résolution** : `docs/sprint/runbook-workflow-infra-us019.md:228-255`
+  ajoute une nouvelle section **§E-G — « Activer le same-origin via les
+  Variables de dépôt (⚠️ sinon domaine jamais activé) »**, qui nomme
+  explicitement l'onglet **Variables** (Settings → Secrets and variables →
+  Actions → **Variables**, pas Secrets), les deux clés exactes
+  (`TF_ENABLE_CUSTOM_DOMAINS=true`, `TF_ZONE_ID=<zone_id>`), une procédure de
+  rollback (repasser à `false`), et le rappel du scope token requis
+  (`Zone → DNS: Edit` + `Zone → Workers Routes: Edit`). Un rappel croisé est
+  posé au §2.2/§2.1 (lignes ~301-304) : si le plan relu ne montre pas la
+  création du domaine/record/route attendue, c'est que les Variables E-G ne
+  sont pas posées — diagnostic explicite fourni à l'opérateur. Le tableau des
+  escalades §6 (ligne 468) porte désormais **E-G** comme prérequis dur avant
+  l'`apply` d'activation. `decisions-techniques.md` (Conséquences de DT-025,
+  ligne ~643) référence également `cloudflare_dns_record.app_pages` et la
+  route Worker dans ce contexte. La correction couvre les 3 points demandés
+  (escalade dédiée, distinction canal local/CI, mise à jour §3/§6). **Finding
+  levé.**
+
+### [Bloquant → **RÉSOLU (2026-08-28)**] DT-024 et le README affirmaient qu'« aucun `cloudflare_record` autonome n'est déclaré » et que ce serait « inutile » — contredit par la nécessité réelle d'un `cloudflare_dns_record.app_pages` pour contourner un wildcard préexistant pointant vers le Tunnel
+- **Localisation** : `infra/terraform/README.md:46-49` et §Avertissement
+  collision (114-127, état antérieur) ; `decisions-techniques.md:554-555`
+  (DT-024, état antérieur) ; `docs/sprint/runbook-deploiement-us018.md:116-118`.
+- **Constat d'origine** : le déploiement réel avait démontré la nécessité d'un
+  enregistrement CNAME explicite et proxied pour que `app_hostname` résolve
+  vers Pages plutôt que vers le Tunnel (wildcard `*.<zone>` préexistant et
+  prioritaire). Le HCL ne portait, au moment du premier passage, aucune trace
+  de cette ressource (`dns.tf` absent), ouvrant un doute drift Terraform vs
+  infra réelle vs contournement manuel non tracé.
+- **Vérification de la résolution** : `infra/terraform/pages.tf:37-56` porte
+  désormais la ressource `cloudflare_dns_record.app_pages` (CNAME `proxied`
+  vers `<pages_project>.pages.dev`, `count = var.enable_custom_domains ? 1 : 0`,
+  donc **gated** de façon identique au custom domain Pages et à la route
+  Worker), avec un commentaire détaillé expliquant **pourquoi** ce record est
+  requis (wildcard `*.totoshomelab.com` → Tunnel, sans record plus spécifique
+  `${app_hostname}/` serait capté par le wildcard → 404) — **confirmation
+  qu'il n'y a pas de drift** : la ressource vit dans le Terraform versionné,
+  pas hors state.
+  `decisions-techniques.md:562-566` porte un **amendement daté 2026-08-28**,
+  qui ne réécrit pas l'entrée d'origine mais l'complète : « un
+  `cloudflare_dns_record` spécifique du sous-domaine est REQUIS (contredit la
+  LETTRE de la décision, pas son ESPRIT) », nommant explicitement le fait
+  constaté au déploiement réel (wildcard préexistant, 404 sans record
+  spécifique, décision initiale « fausse dans ce contexte de zone »), et
+  précisant qu'aucune nouvelle escalade humaine n'est nécessaire (contrainte
+  E-E toujours valable, le record coexiste avec le wildcard sans le
+  remplacer) — traitement exemplaire d'un amendement (jamais de réécriture
+  silencieuse d'une entrée actée).
+  `infra/terraform/README.md:46-60,133-148` reformule intégralement les deux
+  passages concernés : la formulation « aucun record autonome… inutile » a
+  disparu, remplacée par une explication de la **condition** (wildcard
+  préexistant faisant autorité) sous laquelle le record devient nécessaire,
+  avec la même clarté que le commentaire HCL — recherche ciblée confirmant
+  l'absence de toute formulation résiduelle du type « record explicite serait
+  inutile » dans le fichier.
+  `docs/sprint/exec-plan.md:321-330,338` porte la même reformulation
+  (« unique record DNS spécifique… DT-024 amendée le 2026-08-28 »).
+  Je n'ai pas eu accès au diff exact de `docs/sprint/runbook-deploiement-us018.md`
+  §3 dans cette 2e passe (non re-vérifié ligne à ligne), mais la cohérence
+  README ↔ variables.tf ↔ pages.tf ↔ DT-024 ↔ exec-plan est déjà suffisante
+  pour lever le caractère bloquant de ce finding (les 3 sources auparavant
+  contradictoires sont désormais alignées et exactes). **Finding levé** —
+  voir note de vigilance mineure ci-dessous.
+- **Note de vigilance (non bloquante)** : le runbook US-018 §3 mérite une
+  relecture de cohérence terminologique (passer de « aucun `cloudflare_record`
+  autonome » à la formulation « un unique `cloudflare_dns_record.app_pages`,
+  gated, qui coexiste avec le wildcard ») lors d'un prochain cycle
+  documentaire — non revérifié ligne à ligne ici, mais le README (source de
+  vérité IaC) et DT-024 (journal de décisions) portant déjà la correction
+  correcte et cohérente, ce point résiduel ne bloque pas le verdict.
+
+## Points vérifiés — conformes, aucun écart relevé (2e passe)
+
+- **`infra/terraform/README.md:20-23`** — note ajoutée sur
+  `read_replication = { mode = "disabled" }` (DT-006), expliquant que c'est
+  une exigence de l'API D1 (rejet d'un `null` implicite) et pas seulement un
+  choix de résidence UE — la suggestion non bloquante du run précédent est
+  traitée.
+- **Cohérence croisée scopes token** : README (source de vérité) ↔
+  `variables.tf` (description de la variable, portée par le code) ↔ runbook
+  US-019 (§E-A, table §6) ↔ `decisions-techniques.md` (DT-025) ↔ `exec-plan.md`
+  — les 7 scopes sont identiques mot pour mot partout où vérifiés.
+- **Gating cohérent des 3 ressources same-origin** : `cloudflare_pages_domain`,
+  `cloudflare_workers_route` et `cloudflare_dns_record.app_pages` portent
+  tous les trois `count = var.enable_custom_domains ? 1 : 0` — aucune
+  activation partielle possible, cohérent avec la description README/runbook
+  d'une activation same-origin « tout ou rien » via une seule variable/les
+  deux Variables de dépôt E-G.
+- **Pas de nouveau secret introduit pour E-G** : `TF_ENABLE_CUSTOM_DOMAINS`/
+  `TF_ZONE_ID` sont bien des **Variables** (non chiffrées, cohérent avec leur
+  nature non sensible — un zone_id et un booléen n'ont pas besoin d'être
+  secrets), ce qui correspond à la doc E-G et au commentaire du workflow.
+
+## Re-vérification (2026-08-28, 2e passe)
+
+Correctif du TechLead vérifié par lecture directe et croisée des fichiers
+réels (README, `variables.tf`, `pages.tf`, runbook US-019, `decisions-techniques.md`,
+`exec-plan.md`) :
+
+1. **Permissions token** — 7 scopes granulaires alignés mot pour mot à 4
+   endroits, README désigné et référencé comme source de vérité unique.
+2. **Variables de dépôt E-G** — nouvelle section dédiée dans le runbook,
+   rappel croisé au moment de la relecture du plan, entrée dans le tableau
+   des escalades §6.
+3. **DT-024/README (record DNS)** — amendement daté (pas de réécriture) dans
+   le journal, ressource `cloudflare_dns_record.app_pages` confirmée présente
+   et gated dans `pages.tf` (**pas de drift**), reformulations cohérentes dans
+   README et exec-plan.
+
+Les trois findings bloquants sont **résolus et vérifiés**, sans nouvelle
+incohérence introduite par le correctif. Une note de vigilance non bloquante
+subsiste (formulation résiduelle possible dans le runbook US-018 §3, non
+revérifiée ligne à ligne dans cette passe) — à traiter au prochain cycle
+documentaire, sans effet sur le verdict.
+
+## Verdict
+
+**✅ VERT**
+
+Les trois findings bloquants du run précédent (permissions token
+incomplètes ; mécanisme d'activation same-origin via Variables de dépôt non
+documenté ; DT-024/README contredits par la nécessité réelle d'un
+`cloudflare_dns_record` explicite) sont **résolus et vérifiés** par lecture
+directe des fichiers réels : le README Terraform porte désormais les 7 scopes
+granulaires comme source de vérité référencée par les 3 autres documents ; le
+runbook US-019 porte une section E-G dédiée à l'activation same-origin via
+Variables de dépôt, avec rappel croisé et entrée d'escalade ; DT-024 porte un
+amendement daté actant la nécessité du record DNS, la ressource
+`cloudflare_dns_record.app_pages` est confirmée présente et gated dans
+`pages.tf` (aucun drift Terraform/infra réelle), et les formulations
+contredites du README/exec-plan ont été corrigées. La suggestion non
+bloquante sur `read_replication` est également traitée.
+
+**Bloquants à lever : aucun.** Une note de vigilance non bloquante subsiste
+(cohérence terminologique résiduelle possible dans
+`docs/sprint/runbook-deploiement-us018.md` §3, non revérifiée ligne à ligne
+dans cette passe) — suggestion pour un prochain cycle, sans impact sur le
+verdict.

@@ -10,7 +10,7 @@ variable "cloudflare_account_id" {
 }
 
 variable "cloudflare_api_token" {
-  description = "Token API Cloudflare (permissions Pages/Workers/D1/KV/R2/DNS). Secret — jamais committé (escalade E4)."
+  description = "Token API Cloudflare. Scopes granulaires requis (source de vérité : infra/terraform/README.md) : Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret — jamais committé (escalade E4)."
   type        = string
   sensitive   = true
 }

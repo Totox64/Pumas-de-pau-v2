@@ -347,3 +347,117 @@ cet environnement → conformité **syntaxique** à reconfirmer par la CI/poste 
 premier run réel.
 
 **Bloquants à lever : aucun.**
+
+---
+
+## Review rétroactive — lot déploiement (2026-08-28)
+
+Gate qualité de code **rétroactif** sur le lot de correctifs poussés « en direct »
+sur `main` pendant la mise en ligne, sans repasser le cycle de gates.
+Périmètre exact : `git diff 747fe2d..main` — 8 commits, 7 fichiers.
+Contexte : lot déjà validé « sur le terrain » (CI/CD/infra vertes + smoke-test
+complet vert). Cette review est une **régularisation qualité a posteriori**.
+
+Fichiers : `.github/workflows/ci.yml`, `.github/workflows/deploy-infra.yml`,
+`apps/api/wrangler.toml`, `apps/web/.../api-base-url.spec.ts`,
+`infra/terraform/d1.tf`, `infra/terraform/pages.tf`, `infra/terraform/variables.tf`.
+
+### Réserve d'outillage (non-bloquante)
+- **Runtime `node`/`vitest`/`nx` indisponible** dans cet environnement de review :
+  impossible de **relancer** `api-base-url.spec.ts` localement. Fait vérifié : la
+  passe verte est **attestée par la CI** (contexte du lot). Analyse ci-dessous
+  purement **statique**. À reconfirmer par la CI avant tout doute.
+- `actionlint`/`yamllint` également indisponibles → conformité **syntaxique** YAML
+  des workflows reposant sur la CI.
+
+### Findings
+
+#### F-DEP-1 — `api-base-url.spec.ts` : test affaibli, ne prouve plus la lecture depuis `environment` — suggestion
+`apps/web/src/app/core/auth/api-base-url.spec.ts:20`
+- **Fait.** L'ancien test injectait un **sentinelle** (`vi.mock` →
+  `apiBaseUrl: '/sentinel-from-environment'`) et asseyait `toBe('/sentinel-...')` :
+  il **prouvait** que la factory `() => environment.apiBaseUrl` **lit** la source
+  et n'a pas de valeur en dur. Le nouveau test asserte
+  `TestBed.inject(API_BASE_URL)).toBe(environment.apiBaseUrl)`, or en env de test
+  `environment.apiBaseUrl === ''`.
+- **Scénario d'échec non couvert** : si un développeur remplaçait la factory par
+  `factory: () => ''` (valeur figée), `environment.apiBaseUrl` valant aussi `''`,
+  **le test passerait toujours** — la régression (retour à une valeur en dur) ne
+  serait pas détectée par cette spec. La couverture « lit la source, pas de dur »
+  visée par le commentaire de tête n'est donc **plus assurée** par aucun test :
+  `environment.prod.spec.ts` ne teste que la **valeur de l'objet** `environment.prod`,
+  pas le **branchement** du token dessus.
+- **Nuance (atténuant, vérifié)** : le retrait de `vi.mock`/`vi.resetModules` est
+  **justifié** — le projet `web` partage un registre de modules inter-fichiers,
+  et ces primitives soit ne s'appliquaient pas de façon déterministe, soit
+  polluaient les autres specs (reset global). La dette d'isolation est **signalée
+  correctement** dans le commentaire de tête. La factory reste **triviale et
+  visible** (une ligne), risque de régression réel mais faible.
+- **Piste** : rétablir la garantie « pas de valeur en dur » sans `vi.mock` global —
+  p.ex. un test qui override le provider du token via `TestBed.configureTestingModule({ providers: [{ provide: API_BASE_URL, useValue: ... }] })` n'aide pas (ne teste pas la factory) ; préférer un test dédié qui **importe la factory** et l'invoque avec un `environment` stubé **localement** (injection de dépendance de la valeur plutôt que mock de module), ou documenter explicitement que la garantie anti-dur est portée par la **revue** et non par un test. À défaut, acter cette réduction de couverture comme **dette de test** assumée.
+
+#### F-DEP-2 — `cloudflare_dns_record.app_pages` : pas de precondition `zone_id != ""` locale — suggestion
+`infra/terraform/pages.tf:46`
+- **Fait.** La ressource est **gated** par `count = var.enable_custom_domains ? 1 : 0`
+  et utilise `zone_id = var.zone_id`, mais ne porte **pas** de `precondition` sur
+  `zone_id != ""` (contrairement à `worker.tf` et `cloudflare_pages_domain.web`).
+- **Analyse.** Si `enable_custom_domains = true` **et** `zone_id = ""`, le garde-fou
+  de `worker.tf` (`condition = var.zone_id != "" && var.app_hostname != ""`)
+  **échoue le plan** avant création → le cas dégénéré est **couvert transitivement**.
+  Impact réel : nul tant que `worker.tf` coexiste. Couplage implicite fragile si
+  `worker.tf` évoluait indépendamment.
+- **Piste** : par cohérence/robustesse locale, dupliquer la `precondition`
+  `zone_id != ""` (et `app_hostname != ""`) dans un `lifecycle` de `app_pages`,
+  ou documenter le fait que le garde-fou est centralisé dans `worker.tf`.
+
+### Points d'attention validés (conformes)
+
+- **`deploy-infra.yml` — `vars.TF_ENABLE_CUSTOM_DOMAINS || 'false'`** : correct.
+  Fallback string `'false'` couvre l'absence **et** la chaîne vide (falsy en
+  `||` GitHub) ; `TF_VAR_*` bool accepte `"true"/"false"`. **Cohérence plan/apply**
+  vérifiée : env **identique** sur les deux jobs. `TF_VAR_zone_id` sans fallback →
+  `""` si non défini = défaut Terraform. Aucun **secret** exposé : `zone_id` et
+  `enable_custom_domains` ne sont **pas** des secrets (identifiants/flags de conf,
+  fournis via *Variables* de dépôt, pas *Secrets*) ; aucune valeur loggée.
+- **`deploy-infra.yml` — `working-directory: ${{ github.workspace }}`** sur gate +
+  traçabilité : **fix correct et sans effet de bord**. Le gate est le **1er step**
+  (avant checkout) → `infra/terraform` n'existe pas encore, le shell échouait à
+  démarrer ; la racine du workspace existe **toujours**. La traçabilité en
+  `if: always()` peut tourner après un échec pré-checkout → même raison. Aucun de
+  ces steps n'exécute de commande `terraform` dépendante du dossier → pas de
+  régression fonctionnelle.
+- **`ci.yml` — `actions: read`** : ajout **minimal, least-privilege**, justifié
+  (`nrwl/nx-set-shas` interroge l'API runs → 403 sans ce droit). Conforme.
+- **`d1.tf` — `read_replication = { mode = "disabled" }`** : **bien formé** (objet,
+  provider Cloudflare v5) ; règle le rejet API `read_replication => Expected object,
+  received null` (7400). **Aligné DT-006** : aucun réplica de lecture hors région
+  primaire UE. Conforme.
+- **`pages.tf` — `cloudflare_dns_record` v5** : champs corrects pour le provider v5
+  (`content` — et non `value` v4 —, `type = "CNAME"`, `proxied = true`, `ttl = 1`
+  obligatoire quand `proxied`). Le CNAME plus **spécifique** l'emporte sur le
+  wildcard `*.totoshomelab.com` → Tunnel : logique et **cohérente** avec le reste
+  (même gating, même `zone_id`/`app_hostname`). Commentaire de justification clair.
+- **`variables.tf` — défaut `app_hostname`** : sans effet tant que
+  `enable_custom_domains = false` (ressources gated off) ; sert de défaut CI
+  (pas de tfvars en CI). Contrainte DT-024 (distinct du FQDN tunnel) préservée dans
+  la description. Conforme.
+- **`wrangler.toml` — IDs réels D1/KV** : ce sont des **identifiants de ressources**,
+  **pas des secrets** (les credentials sont les tokens/account_id, absents d'ici).
+  Cohérents avec le commentaire « créé par Terraform (US-019) ». Aucun secret
+  introduit. Conforme.
+
+### Verdict — Review rétroactive lot déploiement
+
+## ✅ VERT — aucun bloquant
+
+Le lot est **correct, ciblé et sûr**. Les deux findings sont des **suggestions**
+non bloquantes : **F-DEP-1** (réduction de couverture de la spec `api-base-url`,
+atténuée par la trivialité de la factory et justifiée par la dette d'isolation
+`vi.mock`) et **F-DEP-2** (precondition `zone_id` locale absente mais couverte
+transitivement par `worker.tf`). Points safety-critical (`deploy-infra.yml`
+fallback/working-directory, HCL v5, absence de secrets) **tous validés**.
+
+**Réserve de gate** (non-bloquante) : `node`/`vitest`/`actionlint` indisponibles en
+review → passes tests/lint **attestées par la CI verte** du lot, non rejouées ici.
+
+**Bloquants à lever : aucun.**

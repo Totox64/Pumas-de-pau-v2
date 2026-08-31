@@ -78,9 +78,19 @@ prématuré, mais ne remplace pas la vigilance opérationnelle décrite ici).
 
 ### E-A — Token Cloudflare + secrets provider
 
-- Générer/vérifier un **token API Cloudflare** avec les droits **Pages,
-  Workers, D1, KV, R2 et Zone/DNS** (nécessaire pour la route `/api/*` et le
-  domaine custom Pages, cf. DT-024) + noter l'**account id**.
+- Générer/vérifier un **token API Cloudflare** avec les **scopes granulaires**
+  (source de vérité : `infra/terraform/README.md` §« Ce que l'humain doit
+  fournir ») — un token à catégories floues fait **échouer l'`apply`** sur la
+  route ou le bucket média :
+  - Account → **Cloudflare Pages**: Edit
+  - Account → **Workers Scripts**: Edit
+  - Account → **Workers KV Storage**: Edit
+  - Account → **D1**: Edit
+  - Account → **Workers R2 Storage**: Edit  ← bucket média (ligne séparée, pas incluse dans « Workers »)
+  - Zone → **DNS**: Edit  ← record `cloudflare_dns_record` du sous-domaine (DT-024)
+  - Zone → **Workers Routes**: Edit  ← route `${app_hostname}/api/*` (ligne séparée, pas incluse dans « Workers »)
+
+  puis noter l'**account id**.
 - Poser en **secrets du dépôt** GitHub (Settings → Secrets and variables →
   Actions → Repository secrets) :
   - `CLOUDFLARE_API_TOKEN`
@@ -199,8 +209,11 @@ ou tout run qui touche le domaine/route) : confirmer que `app_hostname` (et
 `web_hostname` s'il existe encore comme variable) est **strictement distinct**
 du FQDN servi par le **Cloudflare Tunnel existant** et du **site existant**
 (rappel DT-021/DT-024). C'est la **seule** situation où une collision DNS
-serait possible — le Terraform de ce dépôt ne déclare **aucun**
-`cloudflare_record` autonome ni ressource tunnel.
+serait possible. Le Terraform de ce dépôt ne déclare **aucune ressource
+tunnel** ; il déclare **un seul** record DNS — `cloudflare_dns_record.app_pages`
+(sous-domaine dédié → Pages, gated, DT-024 amendée 2026-08-28) — qui **coexiste**
+avec le wildcard `*.totoshomelab.com` → Tunnel **sans le remplacer** (record plus
+spécifique).
 
 ### E-F — Free tier (DT-002)
 
@@ -211,6 +224,37 @@ tier (volumétrie triviale d'un fichier state). **Tout dépassement détecté
 doit être escaladé et validé AVANT engagement** (règle dure DT-002) — ne
 jamais approuver un `apply` qui franchirait un seuil payant sans validation
 préalable du stakeholder.
+
+### E-G — Activer le same-origin via les **Variables de dépôt** (⚠️ sinon domaine jamais activé)
+
+Le workflow `deploy-infra.yml` pilote l'activation du rattachement same-origin
+(custom domain Pages + `cloudflare_dns_record.app_pages` + route Worker
+`${app_hostname}/api/*`) par **deux Variables de dépôt** (onglet **Variables**,
+**PAS Secrets**) lues ainsi :
+
+```yaml
+TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
+TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
+```
+
+Par défaut (`|| 'false'`), **ces ressources restent gated OFF** : un `apply` ne
+crée **ni** le domaine custom, **ni** le record DNS, **ni** la route — le
+sous-domaine ne s'active **jamais**. Pour l'activer :
+
+1. Repo → **Settings → Secrets and variables → Actions → onglet _Variables_**
+   (bien **Variables**, jamais _Secrets_ : ce ne sont pas des données sensibles ;
+   `zone_id` n'est pas un secret).
+2. Ajouter **`TF_ENABLE_CUSTOM_DOMAINS` = `true`** et **`TF_ZONE_ID` = `<zone_id>`**.
+3. Rejouer `plan-only` (§2.1) : le plan doit alors **montrer la création** de
+   `cloudflare_pages_domain`, `cloudflare_dns_record.app_pages` et
+   `cloudflare_workers_route` — relire, puis `apply` (§2.2).
+4. **Rollback** : repasser `TF_ENABLE_CUSTOM_DOMAINS` à `false` (ou la retirer)
+   puis `plan-only`/`apply` → le plan retire ces trois ressources (§5).
+
+> Prérequis à cette activation : **E-E** (`app_hostname` distinct du tunnel/site)
+> et un **token à scope `Zone → DNS: Edit` + `Zone → Workers Routes: Edit`**
+> (E-A). Sans les Variables, le workflow tourne en socle (data-only) sans jamais
+> toucher au DNS.
 
 ---
 
@@ -239,8 +283,9 @@ préalable du stakeholder.
      destroy` attendu en usage normal, ou une destruction **volontaire et
      comprise**, ex. rollback §4) ;
    - que les seules ressources touchées sont bien celles du périmètre attendu
-     (D1/KV/R2/Pages/Worker/route/domaine de **ce** dépôt) — jamais de
-     ressource `cloudflare_record`/tunnel qui n'existerait pas dans le code.
+     (D1/KV/R2/Pages/Worker/route/**record `app_pages`**/domaine de **ce** dépôt)
+     — jamais de ressource **tunnel**, ni d'autre `cloudflare_dns_record` que le
+     seul `app_pages` déclaré dans le code (DT-024 amendée).
 9. **Noter le `run-id` de CE run plan-only** : il est affiché dans le résumé du
    run (`$GITHUB_STEP_SUMMARY`, ligne copiable « Pour APPLIQUER ce plan… ») et
    dans l'URL du run. C'est **cet identifiant** qui sera passé en `plan_run_id`
@@ -252,6 +297,12 @@ préalable du stakeholder.
 > deployments / Approve » (les required reviewers sont indisponibles sur privé
 > Free). L'approbation, c'est **votre dispatch délibéré** d'un **second run**
 > qui désigne le plan à rejouer (`plan_run_id`) et le confirme (`confirm=APPLY`).
+
+> **Activer le same-origin (rappel E-G)** : si le plan relu **ne montre pas** la
+> création du domaine/record/route attendue, c'est que les **Variables de dépôt**
+> `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID` ne sont pas posées (onglet _Variables_,
+> pas Secrets) → le workflow reste en socle data-only. Poser les Variables (E-G)
+> puis rejouer un `plan-only`.
 
 > ⚠️ **Note safety — MÊME ref.** Dispatcher le run `apply` sur **exactement la
 > même ref** (branche/commit) que le run `plan-only` relu. `terraform apply
@@ -320,7 +371,7 @@ Sur la page d'un run terminé (Actions → deploy-infra → sélectionner le run
 | 1 | **Déclenchement manuel uniquement** — aucun trigger automatique sur `push`/`pull_request`/merge. | `on: workflow_dispatch` **seul** dans `deploy-infra.yml` (aucun `push:`/`pull_request:`/`schedule:`). | Ouvrir `.github/workflows/deploy-infra.yml` → section `on:` → confirmer qu'elle ne contient que `workflow_dispatch`. Constat empirique : un `push`/une PR sur le repo ne déclenche **jamais** ce workflow (vérifiable dans l'onglet Actions après un push quelconque). |
 | 2 | **`terraform plan` produit et consultable avant** toute application. | Job `plan` (run `mode=plan-only`) exécute `terraform plan -out=tfplan`, publie un résumé dans `$GITHUB_STEP_SUMMARY` et **upload l'artefact `tfplan`**. Le run `apply` est un **run distinct, postérieur**, qui **rejoue** ce `tfplan` (désigné par `plan_run_id`) — il ne peut donc exister qu'après un `plan-only` relu. | Faire un run `plan-only`, ouvrir son onglet : le résumé du plan est visible et l'artefact `tfplan` téléchargeable **avant** tout apply. L'apply n'existe que comme **second run** explicite référençant ce run-id. |
 | 3 | **Confirmation manuelle explicite** entre plan et apply. | **DT-025 amendée (privé Free)** : gate au niveau du workflow = **deux runs séparés** (un run `plan-only` relu, puis un run `apply` **délibérément dispatché**) + **`plan_run_id`** (désigne le plan à rejouer) + **`confirm=APPLY`**. Le **1er step** du job `apply` **échoue en rouge** si `confirm≠APPLY` ou `plan_run_id` vide (anti-apply accidentel). L'`environment: infra-apply` ne sert plus qu'à la traçabilité. | Lancer un run `mode=apply` **sans** `confirm=APPLY` (ou sans `plan_run_id`) : le job **échoue immédiatement** (message `::error::`) **avant** tout terraform. Un `apply` n'a lieu **que** via un second dispatch explicite désignant un plan relu + `confirm=APPLY`. |
-| 4 | **Existant (site + tunnel) non détruit/écrasé**. | State R2 démarre **vide** (DT-019) → création pure, **aucun import** du site/tunnel existants. Aucune ressource `cloudflare_record`/`cloudflare_tunnel`/`cloudflare_zero_trust_tunnel_cloudflared` déclarée dans le Terraform de ce dépôt (DT-024). `app_hostname` contraint distinct (E-E). Pas de `terraform destroy` exposé. | Sur chaque plan, vérifier l'absence de toute ligne concernant une ressource hors périmètre (`d1`/`kv`/`r2`/`pages`/`worker`/`route`/`domain` de ce dépôt uniquement). Après un `apply`, contrôler manuellement (navigateur/`curl`) que le site existant et le tunnel répondent toujours normalement (cf. check-list §4). |
+| 4 | **Existant (site + tunnel) non détruit/écrasé**. | State R2 démarre **vide** (DT-019) → création pure, **aucun import** du site/tunnel existants. **Aucune** ressource `cloudflare_tunnel`/`cloudflare_zero_trust_tunnel_cloudflared` déclarée ; le **seul** `cloudflare_dns_record` déclaré est `app_pages` (sous-domaine dédié → Pages, gated, DT-024 amendée) qui **coexiste** avec le wildcard sans l'écraser. `app_hostname` contraint distinct (E-E). Pas de `terraform destroy` exposé. | Sur chaque plan, vérifier l'absence de toute ligne concernant une ressource hors périmètre (`d1`/`kv`/`r2`/`pages`/`worker`/`route`/`domain` de ce dépôt uniquement). Après un `apply`, contrôler manuellement (navigateur/`curl`) que le site existant et le tunnel répondent toujours normalement (cf. check-list §4). |
 | 5 | **Traçabilité** : qui a déclenché, quand, ce qui a été appliqué. | `github.actor` du dispatch, horodatages du run, artefacts `plan`/sortie `apply` archivés. Le résumé du run `apply` mentionne le **`plan_run_id` rejoué** → lien explicite vers le run `plan-only` relu. Si l'Environment `infra-apply` existe (optionnel), son Deployment history complète la trace. | Voir procédure §2.3 : ouvrir un run terminé et retrouver acteur/horodatage/artefacts + le `plan_run_id` rejoué dans le résumé de l'apply. |
 | 6 | **Opère sur l'état R2 partagé**, ne repart pas d'un state vide non confirmé. | Backend `s3`/R2 configuré dans `versions.tf` (DT-019) ; garde-fou explicite dans le job `plan` qui **échoue** si le backend n'est pas R2 (encore `local`). | Vérifier dans les logs du job `plan` la ligne d'`init` référençant le backend R2 (`Initializing the backend...` avec l'endpoint R2) et non un backend local. Test de non-régression : si `versions.tf` régresse vers `backend "local"`, le job `plan` doit échouer explicitement (pas un `plan` silencieux sur state vide). |
 | 7 | **Secrets fournis via secrets de dépôt, jamais exposés dans les logs**. | `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` (provider) + `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` (R2 Access Keys, backend) posés en secrets de repo (E-A/E-C), lus dans une **step** en `env:` (jamais interpolés en clair dans un `run:`/`if:`). GitHub masque automatiquement les valeurs de secrets dans les logs. | Inspecter les logs d'un run terminé : les valeurs de secrets apparaissent masquées (`***`) partout où elles seraient sorties par erreur. Relire le YAML : aucun secret n'est concaténé dans une commande affichée telle quelle (`echo $SECRET`) ni exposé dans un `outputs` de job. |
@@ -408,12 +459,13 @@ manipulation directe du fichier d'état.
 
 | # | Escalade | Statut attendu avant premier run `apply` |
 |---|----------|-------------------------------------------|
-| E-A | Token Cloudflare (droits Pages/Workers/D1/KV/R2/Zone) + secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`. | Posés en secrets de repo. |
+| E-A | Token Cloudflare — **scopes granulaires** (Account: Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit ; Zone: DNS: Edit + Workers Routes: Edit — cf. README) + secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`. | Posés en secrets de repo. |
 | E-B | Bootstrap du bucket d'état R2 `pumas-tfstate-sandbox` (hors state, résidence UE). | Bucket créé, distinct du bucket média. |
 | E-C | R2 Access Keys → secrets `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`. | Posés en secrets de repo. |
 | E-D | GitHub Environment `infra-apply` — **optionnel, traçabilité seule** (required reviewers indispo sur privé Free ; gate assuré au niveau du workflow — DT-025 amendée). | **Non requis** ; si créé, **sans** required reviewers. |
 | E-E | `app_hostname` distinct du FQDN tunnel/site existant. | Vérifié avant tout `apply` domaine/route. |
 | E-F | Free tier (DT-002) : aucun dépassement engagé. | Contrôlé à chaque `plan`/`apply`. |
+| E-G | **Variables de dépôt** `TF_ENABLE_CUSTOM_DOMAINS=true` + `TF_ZONE_ID` (onglet _Variables_, pas Secrets) — sinon domaine/record/route restent gated OFF. | Définies avant l'`apply` d'activation same-origin. |
 
 > Ces escalades sont détaillées dans `exec-plan.md` §US19.5 et actées dans
 > `decisions-techniques.md` (DT-003 amendée, DT-019, DT-025). Ce runbook n'en

@@ -181,6 +181,19 @@ acté hors périmètre de ce premier incrément.
   applicative est minimale, et **réassure** le stakeholder/mainteneur solo. Débloque
   toutes les stories suivantes en garantissant qu'un incrément livré peut
   **réellement** atteindre les utilisateurs à faible risque.
+- **✅ ACCEPTÉE par le PO (2026-08-31)** — socle réellement déployé et vérifié en
+  ligne sur `pumasdepau.totoshomelab.com` (`scripts/smoke-us018.sh` tout vert :
+  `GET /` → 200, `GET /api/health` → 200, parcours `register → login → cookie
+  pumas_session → session membre-joueur → cercle`, protégé sans session → 401 ;
+  same-origin sans CORS confirmé). Coût maîtrisé (free tier only). Les 3 gates de
+  la review rétroactive du lot de correctifs sont verts. **Réserve unique — CA5
+  (non-régression du site/tunnel existant) : À CONFIRMER par le stakeholder**
+  (vérification humaine hors périmètre PO) : (a) domaine racine + site v1 inchangés,
+  (b) DNS existants dont le wildcard→tunnel et le routage tunnel intacts (seul le
+  record spécifique `app_hostname → Pages` a été ajouté, cf. `2f06bbb`),
+  (c) aucune interruption, (d) réversibilité. **CA5 CONFIRMÉ par le stakeholder
+  (2026-08-31)** : site v1 + DNS/tunnel intacts, aucune interruption. **Story close
+  sans réserve.**
 
 ### [US-019] Workflow manuel de déploiement de l'infrastructure (`terraform apply` via GitHub Action `workflow_dispatch`)
 - **Nature** : story technique d'_enabler_ (outillage de déploiement infra), **pas**
@@ -255,6 +268,17 @@ acté hors périmètre de ce premier incrément.
   d'un déploiement infra sous contrôle humain. Ne crée pas de valeur utilisateur
   directe, mais **fiabilise** et **documente** la mise à disposition de l'infra qui
   supporte toutes les stories.
+- **✅ ACCEPTÉE par le PO (2026-08-31)** — workflow `deploy-infra.yml` exécuté avec
+  succès pour poser l'infra same-origin. Critères vérifiés : `workflow_dispatch`
+  seul (aucun trigger auto), `plan` consultable avant `apply`, gate deux-runs
+  (`confirm=APPLY` + `plan_run_id`) avant tout `apply`, traçabilité (auteur +
+  sorties archivés dans l'historique du run), backend d'état R2 partagé opérationnel
+  (pas de state vide — garde-fou DT-019), credentials via secrets de dépôt + config
+  non-sensible via Variables de dépôt (`2bda0d0`), aucune fuite (gate code-quality
+  vert). **Réserve unique — CA4 (non-régression du tunnel/existant hors state) :
+  À CONFIRMER par le stakeholder**, en même temps que US-018/CA5 (même vérification
+  humaine). **CA4 CONFIRMÉ par le stakeholder (2026-08-31)** (même vérification que
+  US-018/CA5 : tunnel/existant intacts). **Story close sans réserve.**
 
 ---
 

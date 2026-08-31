@@ -17,6 +17,12 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 | Custom domain **front** same-origin (E-C/E-D) | `pages.tf`   | `cloudflare_pages_domain` sur `app_hostname` (gated) |
 | Route **API/Worker** `${app_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route` → `pumas-api-sandbox` (gated) |
 
+> **Note D1 — `read_replication` (DT-006)** : `d1.tf` fixe **explicitement**
+> `read_replication = { mode = "disabled" }` (pas de réplica de lecture hors UE,
+> DT-006). Ce n'est pas cosmétique : le provider Cloudflare v5 enverrait
+> `read_replication = null` à l'UPDATE si on l'omettait, et **l'API D1 rejette**
+> ce `null` (code 7400). Ne pas retirer ce bloc en croyant simplifier.
+
 Noms conformes au contrat [`../naming.md`](../naming.md). **Environnement
 `sandbox` unique** (DT-008) — les noms sont construits depuis `var.environment`
 pour qu'un futur `prod` réutilise le même schéma.
@@ -43,10 +49,15 @@ origine** par `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
 `API_BASE_URL='/api'` reste relatif, le cookie de session reste `SameSite=Lax`
 et il n'y a **aucun CORS** (DT-021).
 
-**Aucun `cloudflare_record` autonome n'est déclaré** : le custom domain Pages
-crée l'enregistrement DNS du sous-domaine dédié, et la route se greffe dessus.
-Un record explicite serait inutile et augmenterait la surface de collision DNS
-avec le tunnel/site existants (DT-024).
+**Un `cloudflare_dns_record` spécifique du sous-domaine EST déclaré**
+(`pages.tf:47`, gated par `enable_custom_domains`) — **amendement DT-024 du
+2026-08-28**. Raison : la zone porte un **wildcard préexistant**
+`*.totoshomelab.com` → **Cloudflare Tunnel** ; sans record **plus spécifique**,
+`${app_hostname}/` serait capté par le wildcard (→ 404). Le record (CNAME
+`proxied` → `<pages-project>.pages.dev`) l'emporte sur le wildcard, la route
+Worker `${app_hostname}/api/*` restant prioritaire à l'edge pour l'API. Il
+**n'écrase ni le wildcard ni le Tunnel** (il ajoute un record plus spécifique) —
+same-origin et non-régression préservés (DT-021/DT-024).
 
 ## Terraform crée → wrangler référence
 
@@ -60,8 +71,16 @@ Les `outputs` (`outputs.tf`) exposent les identifiants à reporter dans
 Aucun credential n'est committé. Avant tout `apply` réel :
 
 1. **Account id Cloudflare** → `cloudflare_account_id`.
-2. **Token API Cloudflare** avec permissions Pages, Workers, D1, KV, R2 et
-   (si domaines) DNS/Zone. À exporter, **jamais en clair dans le dépôt** :
+2. **Token API Cloudflare** — **scopes granulaires** (source de vérité pour
+   tout le dépôt ; les autres docs renvoient ici) :
+   1. Account → **Cloudflare Pages**: Edit — projet Pages.
+   2. Account → **Workers Scripts**: Edit — service Worker référencé par la route.
+   3. Account → **Workers KV Storage**: Edit — namespaces KV.
+   4. Account → **D1**: Edit — base D1.
+   5. Account → **Workers R2 Storage**: Edit — bucket média (**et** activation R2).
+   6. Zone → **DNS**: Edit — record `cloudflare_dns_record` du sous-domaine (DT-024).
+   7. Zone → **Workers Routes**: Edit — route `${app_hostname}/api/*` (DT-024).
+   À exporter, **jamais en clair dans le dépôt** :
    ```bash
    export TF_VAR_cloudflare_api_token="..."      # bash
    $env:TF_VAR_cloudflare_api_token="..."         # PowerShell
@@ -114,14 +133,16 @@ custom domain sans effet de bord DNS sur l'existant.
 ### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
 
 Ce Terraform **ne déclare aucune ressource tunnel** (`cloudflare_tunnel` /
-`cloudflare_zero_trust_tunnel_cloudflared`) **ni aucun `cloudflare_record`
-autonome**. Le state R2 démarre **vide** (DT-019) → **création pure, aucun import
+`cloudflare_zero_trust_tunnel_cloudflared`). Il déclare **un seul** record DNS,
+`cloudflare_dns_record.app_pages` (le sous-domaine dédié → Pages, gated —
+DT-024), qui **coexiste** avec le wildcard sans le remplacer. Le state R2 démarre
+**vide** (DT-019) → **création pure, aucun import
 de l'existant** : le tunnel et le site existants ne sont **jamais** dans ce state,
 donc **jamais écrasés ni supprimés** par l'`apply`.
 
 Le **seul** risque résiduel est une **collision de nom DNS**. **Contrainte
 dure** : `app_hostname` **DOIT être distinct** du FQDN servi par le tunnel
-existant et du site existant. Le custom domain Pages crée l'enregistrement DNS
+existant et du site existant. Le record `cloudflare_dns_record.app_pages` crée l'enregistrement DNS
 du sous-domaine dédié ; s'il réutilisait un FQDN déjà servi par le tunnel/site,
 la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E-D)
 **avant** d'activer les domaines.

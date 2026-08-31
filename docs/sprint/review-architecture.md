@@ -705,3 +705,170 @@ correctement tenus en attente :
 bloquant. **F1 (majeur)** et F2/F3 (mineurs) sont des corrections à opérer **avant
 l'activation réelle du CD (E4)**, sans valeur bloquante pour le merge du socle
 (chaîne de déploiement inactive tant que les secrets ne sont pas fournis).
+
+---
+
+# Review Architecture — Review rétroactive · lot déploiement (2026-08-28)
+
+- **Reviewer** : gate architecture (bloquant), rétroactif (correctifs poussés sur `main`
+  « en direct » pendant la mise en ligne, sans repasser les gates).
+- **Date** : 2026-08-28.
+- **Périmètre EXACT** : `git diff 747fe2d..main` (8 commits, 7 fichiers) —
+  `.github/workflows/ci.yml` (+`actions: read`), `.github/workflows/deploy-infra.yml`
+  (TF_VAR `enable_custom_domains`/`zone_id` via **Variables de dépôt**,
+  `working-directory`/traçabilité), `apps/api/wrangler.toml` (IDs réels D1/KV),
+  `apps/web/src/app/core/auth/api-base-url.spec.ts` (test), `infra/terraform/d1.tf`
+  (`read_replication=disabled`), `infra/terraform/pages.tf` (nouveau
+  `cloudflare_dns_record.app_pages`), `infra/terraform/variables.tf` (défaut `app_hostname`).
+- **Base de conformité** : DT-024/021/018 (same-origin), DT-003 (amendée), DT-006 (résidence
+  UE), DT-019/025, DT-002/008/020 — **et l'amendement DT-024 du 2026-08-28** (record DNS
+  spécifique requis à cause du wildcard, cf. F-RETRO-1).
+
+---
+
+## Synthèse
+
+Le lot est **architecturalement sain et cohérent** avec les décisions gravées. Le seul point
+de fond était l'introduction d'un `cloudflare_dns_record.app_pages` que le design DT-024
+avait **explicitement écarté** — il est **désormais réconcilié par l'amendement DT-024 du
+2026-08-28** (record spécifique requis à cause du wildcard `*.totoshomelab.com → Tunnel`).
+L'introduction est **justifiée par une contrainte réelle** découverte au déploiement et
+**correctement bornée** (record spécifique au seul `app_hostname`, gated `enable_custom_domains`,
+ne touche NI le wildcard NI le Tunnel, réversible par `count`). Le reste est conforme :
+frontière **DT-003 intacte** (le workflow infra ne joue que du Terraform ; `wrangler.toml` =
+config de déploiement, pas de provisioning), `read_replication=disabled` **renforce DT-006**,
+le mécanisme **Variables de dépôt** est cohérent same-origin, aucun couplage caché introduit.
+
+**Aucun finding bloquant.**
+
+---
+
+## Findings (plus sévères d'abord)
+
+### F-RETRO-1 — SUGGESTION (cohérence / anti-dérive de journal) · Le `cloudflare_dns_record.app_pages` contredisait la lettre de DT-024 — RÉCONCILIÉ par l'amendement DT-024 du 2026-08-28
+- **Localisation** : `infra/terraform/pages.tf` L37-56 (`resource "cloudflare_dns_record" "app_pages"`)
+  vs `decisions-techniques.md` DT-024 §Alternatives écartées (« Déclarer un `cloudflare_record`
+  explicite… **augmenterait la surface de collision DNS** ») et §Conséquences (« aucun
+  `cloudflare_record` autonome → aucune emprise sur un tunnel »).
+- **Constat** : DT-024 affirmait qu'aucun `cloudflare_record` autonome ne serait déclaré et
+  en faisait un argument d'isolation vis-à-vis du Tunnel. Le lot en introduit un
+  (`cloudflare_dns_record`, nom provider v5) pour **override le wildcard** :
+  `*.totoshomelab.com → Cloudflare Tunnel` capterait sinon `${app_hostname}/` (→ front non
+  servi). Un record **plus spécifique** l'emporte sur le wildcard → la racine est servie par
+  Pages ; la route Worker `${app_hostname}/api/*` reste prioritaire à l'edge pour l'API. Le
+  `cloudflare_pages_domain` seul associe le hostname au projet mais **ne suffit pas** à gagner
+  la résolution DNS face au wildcard préexistant.
+- **Bornage vérifié (sain)** : (a) record **spécifique au seul `app_hostname`**, jamais le
+  wildcard ; (b) `count = enable_custom_domains ? 1 : 0` → **réversible** ; (c) `content =
+  "<projet>.pages.dev"`, `proxied = true` — pointe Pages, **pas** le Tunnel ; (d) **aucune**
+  ressource `cloudflare_tunnel`/`zero_trust_tunnel` ni le wildcard ne sont dans le state → le
+  Tunnel reste **jamais importé/écrasé/supprimé**. L'**emprise sur le Tunnel demeure nulle** ;
+  ce qui change, c'est que le state gère désormais **un** record DNS dans la **zone partagée**
+  avec le Tunnel — l'invariant « aucun record dans cette zone » de DT-024 n'est plus exact,
+  mais l'invariant qui compte (« ne pas toucher le Tunnel ni le wildcard ») **tient**.
+- **Impact archi** : nul sur les frontières/couplage/réversibilité. Le risque était une
+  **dérive de journal** (un futur lecteur de DT-024 rétablirait « pas de record » → front non
+  servi derrière le wildcard).
+- **Statut / recommandation** : **RÉSOLU.** Le **TechLead a amendé DT-024 le 2026-08-28** pour
+  acter que, **en présence d'un wildcard `*.<zone> → Tunnel`**, un **record spécifique
+  `app_hostname` CNAME→`pages.dev` proxied est requis** (alternative jadis « écartée »
+  requalifiée en « requise sous contrainte de wildcard »), sans emprise sur le Tunnel/wildcard.
+  **Pas une escalade humaine** : la topologie same-origin est déjà arbitrée (DT-021) et le
+  wildcard préexistant ne laisse pas d'alternative pour servir un sous-domaine dédié.
+
+### F-RETRO-2 — OBSERVATION (robustesse) · Double gestion `cloudflare_pages_domain` + `cloudflare_dns_record` du même hostname : ordonnancement de validation Pages
+- **Localisation** : `infra/terraform/pages.tf` L20-35 (`cloudflare_pages_domain.web`) et
+  L47-56 (`cloudflare_dns_record.app_pages`), tous deux sur `var.app_hostname`.
+- **Constat** : deux ressources visent le **même** hostname — l'association Pages (custom
+  domain) et l'enregistrement DNS. En provider v5, `cloudflare_pages_domain` **n'embarque pas**
+  la ressource DNS (pas de conflit TF de state), mais la **validation** du custom domain Pages
+  **dépend** de la présence du CNAME. Il n'existe **aucun `depends_on` explicite** garantissant
+  que le record est appliqué avant la validation du domaine Pages — l'ordre repose sur
+  l'inférence de dépendances (les deux référencent `cloudflare_pages_project.web.name`, sans se
+  référencer mutuellement).
+- **Impact archi** : faible. Au pire, la validation du custom domain Pages reste **pending** le
+  temps que le CNAME se propage (Cloudflare **re-tente** la validation) — pas un échec dur, pas
+  de dérive de frontière. `apply` joué à la main/CI tracée (DT-019/025), l'opérateur voit l'état.
+- **Recommandation** : **non bloquant.** Éventuel `depends_on = [cloudflare_dns_record.app_pages]`
+  sur `cloudflare_pages_domain.web` (ou l'inverse selon le sens attendu) pour rendre l'ordre
+  déterministe et lisible. Relève surtout du gate **code-quality** / d'un contrôle empirique au
+  premier `apply` domaines.
+
+### F-RETRO-3 — OBSERVATION (cohésion config) · Trois véhicules pour la même « activation same-origin » (Variable de dépôt + Variable de dépôt + défaut committé)
+- **Localisation** : `deploy-infra.yml` L151-152 & L258-259 (`TF_VAR_enable_custom_domains` ←
+  `vars.TF_ENABLE_CUSTOM_DOMAINS`, `TF_VAR_zone_id` ← `vars.TF_ZONE_ID`) ;
+  `infra/terraform/variables.tf` L68-75 (`app_hostname` **défaut committé**
+  `pumasdepau.totoshomelab.com`, **non** passé par `vars`).
+- **Constat** : l'activation same-origin dépend de **trois** entrées d'origines différentes —
+  `enable_custom_domains` et `zone_id` via **Variables de dépôt** (non-secrets, choix
+  approprié), mais `app_hostname` via **défaut committé** dans `variables.tf`. Le partage est
+  **défendable** (sous-domaine stable/arbitré avec l'humain servant de défaut au CI sans tfvars ;
+  `zone_id` spécifique au compte donc non committé ; flag = toggle opérationnel), mais
+  l'asymétrie mérite d'être **tracée** pour éviter qu'une story future n'ajoute une **quatrième**
+  voie.
+- **Impact archi** : nul aujourd'hui ; simple point d'hygiène/anti-dérive. `app_hostname` reste
+  **inerte** tant que `enable_custom_domains=false` (ressources gated off), et la **precondition**
+  de `pages.tf` (F-US018-2 résolue) échoue au plan si activé sans `app_hostname`.
+- **Recommandation** : **non bloquant.** À rattacher au corpus DT-024/DT-021 (ou à la DT config
+  front F-US018-1) : documenter le **partage des trois entrées** comme convention unique
+  d'activation same-origin. Note : le défaut concret d'`app_hostname` (jadis signalé F-US019-3
+  sur `.tfvars.example`) est ici **assumé/arbitré** — acceptable.
+
+---
+
+## Conformité aux décisions (vérifications clés)
+
+- **DT-003 (frontière infra ↔ applicatif) — INTACTE.** `deploy-infra.yml` ne joue **que** du
+  Terraform (aucun `wrangler deploy`, aucune migration D1) ; `ci.yml` reste build/lint/test sans
+  infra ni déploiement (l'ajout `actions: read` sert `nrwl/nx-set-shas`, **pas** l'infra).
+  `wrangler.toml` = **config de déploiement** (report des IDs réels D1/KV = **PO-T7 résolu**,
+  IDs **non sensibles** — identifiants, pas des credentials) : ne provisionne **rien**. Le
+  workflow infra demeure le **seul** à toucher l'infra (exception cadrée DT-003 amendée).
+- **DT-006 (résidence UE) — RENFORCÉE.** `d1.tf` `read_replication = { mode = "disabled" }`
+  supprime tout réplica de lecture hors région primaire UE ; cohérent avec
+  `primary_location_hint = var.data_location` (validé `weur`/`eeur`). Le commentaire justifie la
+  nécessité d'expliciter (quirk provider v5, code 7400) — pas de dérive.
+- **DT-021/024 (same-origin) — cohérent.** `TF_VAR_*` via Variables de dépôt active route Worker
+  `/api/*` + domaine Pages sur la **même origine** ; cookie `SameSite=Lax`, **aucun CORS**
+  introduit. Le nouveau record DNS **sert** cette topologie (fait gagner Pages face au wildcard),
+  il ne l'altère pas.
+- **DT-019/025 (backend R2, gate plan→apply) — inchangés** par ce lot (déjà revus VERT
+  US-019/US-020). Le lot n'ajoute **aucune ressource** hors le record DNS gated ; surface
+  d'infra maîtrisée.
+- **DT-002 (free tier) — OK.** Record DNS, route, custom domain Pages = gratuits ; aucune
+  ressource hors free tier.
+
+---
+
+## Décisions à escalader
+
+**Aucune escalade humaine nouvelle.** La topologie same-origin (DT-021) et l'ouverture `apply`
+en CI (DT-003 amendée/DT-019/DT-025) sont **déjà arbitrées par l'humain**. Le seul point de fond
+— le **record DNS overridant le wildcard** — découle d'une **contrainte réelle** (wildcard
+`*.totoshomelab.com → Tunnel` préexistant) et a été **acté par le TechLead** (amendement DT-024
+du 2026-08-28), **pas** un nouveau choix structurant.
+
+- **Acté par le TechLead (journal DT)** : amendement DT-024 réconciliant journal et code
+  (record spécifique requis à cause du wildcard, sans emprise Tunnel/wildcard) — **F-RETRO-1
+  RÉSOLU**.
+- **Réserve résiduelle à l'attention de l'humain (non bloquante)** : si l'invariant strict
+  « **aucun** DNS géré par le state dans la zone du Tunnel » devait rester non négociable, ce
+  serait une escalade — mais le wildcard **ne laisse pas d'alternative** pour un sous-domaine
+  dédié same-origin. À confirmer opportunément.
+- **Contrôle empirique (ops, hors code)** : au premier `apply` domaines, vérifier que le record
+  spécifique **l'emporte** bien sur le wildcard et que la validation Pages aboutit (F-RETRO-2) ;
+  confirmer `app_hostname` **distinct** du FQDN servi par le Tunnel (contrainte dure DT-024).
+
+---
+
+## Verdict
+
+**✅ VERT** — du point de vue architecture, le lot de correctifs de mise en ligne est
+**acceptable**. **Aucun finding bloquant.** La frontière **DT-003** est préservée, **DT-006** est
+renforcée (`read_replication=disabled`), le mécanisme **Variables de dépôt** est cohérent
+same-origin, et le nouveau `cloudflare_dns_record.app_pages` — bien qu'il **divergeât de la
+lettre de DT-024** — est **architecturalement justifié** (contrainte wildcard→Tunnel),
+**correctement borné** (spécifique, gated, réversible, sans emprise sur le Tunnel/wildcard) et
+**désormais réconcilié par l'amendement DT-024 du 2026-08-28** (F-RETRO-1 résolu). Les deux
+autres observations (ordonnancement validation Pages via `depends_on` optionnel — F-RETRO-2 ;
+cohésion des trois vecteurs de config same-origin — F-RETRO-3) sont **non bloquantes**.
