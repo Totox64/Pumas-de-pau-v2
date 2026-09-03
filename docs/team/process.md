@@ -129,9 +129,62 @@ le stakeholder.
 - Critères d'acceptation validés par le PO
 - Fichiers d'avancement jetables (`docs/sprint/progress/`) de la story **supprimés**
 
+## Matrice d'écriture / propriété (imposée techniquement)
+
+Au-delà de la matrice des *décisions* ci-dessus, **chaque fichier a UN garant, et
+seul son garant l'écrit** — le `developer` compris, qui n'est PAS un éditeur
+universel : il possède le code, pas les docs des autres.
+
+| Fichier / zone                                   | Garant (seul à écrire)    | Bash de ce garant |
+|--------------------------------------------------|---------------------------|-------------------|
+| **le code** (src, tests, config…) + `docs/sprint/progress/` | `developer`    | plein, sauf mutation d'un chemin protégé |
+| `docs/sprint/backlog.md`, `docs/decisions/decisions-fonctionnelles.md` | `product-owner` | —    |
+| `docs/sprint/sprint-plan.md`                     | `scrum-master`            | —                 |
+| `docs/sprint/exec-plan.md`, `docs/decisions/decisions-techniques.md` | `tech-lead` | lecture seule |
+| `docs/features/`                                 | `doc-writer`              | —                 |
+| `docs/sprint/review-code-quality.md`             | `reviewer-code-quality`   | lecture / tests   |
+| `docs/sprint/review-architecture.md`             | `reviewer-architecture`   | —                 |
+| `docs/sprint/review-documentation.md`            | `reviewer-documentation`  | —                 |
+
+L'**orchestrateur** (session principale) n'est pas un sous-agent : il n'est pas
+soumis à ces hooks et garde le L+É de la matrice des décisions.
+
+Cette frontière n'est pas qu'une convention : elle est **appliquée par un hook**
+`PreToolUse` (`.claude/hooks/guard-writes.sh`) déclaré dans le frontmatter de
+**chaque** agent. Deux modes :
+- **garants de docs** (`--allow`) : n'écrivent QUE leur(s) fichier(s) ; leur
+  `Bash` est **lecture seule** (produire un artefact passe par l'outil `Write`) ;
+- **`developer`** (`--deny docs --except docs/sprint/progress`) : écrit partout
+  SAUF sous `docs/` (hormis son `progress/`) ; son `Bash` peut muter le code mais
+  **pas** un chemin protégé d'un autre garant.
+
+Dans tous les cas le hook **bloque** (`exit 2`) tout `Write`/`Edit` hors
+périmètre **et** toute commande `Bash` mutante visant une cible interdite (`rm`,
+`mv`, `sed -i`, `tee`, redirections `>`/`>>`…) — c.-à-d. le contournement
+« supprimer puis réécrire ».
+
+### Handoff vers le garant
+
+Un agent qui a besoin d'une modification d'un fichier dont il **n'est pas garant**
+ne l'applique **jamais lui-même** :
+
+1. il **décrit** le changement voulu dans un fichier qu'il possède (finding /
+   demande) ;
+2. l'**orchestrateur** dispatche le **garant de la cible** (voir table ci-dessus) ;
+3. ce garant **review** la demande, l'**applique** si elle est saine, ou la
+   **conteste**.
+
+Exemples : `developer` → changement des décisions techniques ⇒ handoff au
+`tech-lead` ; reviewer → correction de code ⇒ handoff au `developer` ; correction
+d'une doc de feature ⇒ handoff au `doc-writer`.
+
 ## Règles
 
 - **Haiku interdit** pour les developers : Sonnet minimum, Opus pour le complexe.
-- Les reviewers **ne modifient pas** le code : ils produisent des findings.
+- **Chaque fichier a un garant unique** ; seul lui l'écrit (frontière imposée par
+  le hook `guard-writes.sh`, cf. *Matrice d'écriture / propriété*). Un agent qui
+  veut modifier un fichier d'un autre garant passe par le **handoff** ci-dessus.
+- Les reviewers **ne modifient pas** le code : ils produisent des findings ;
+  toute correction de code passe par le `developer` (garant du code).
 - Un gate **bloquant** non résolu interdit le merge.
 - Les décisions architecturales structurantes sont **escaladées à l'humain**.

@@ -54,7 +54,25 @@ moment, faire passer les gates, remonter les escalades à l'humain.
 
 - **Developers : Haiku interdit. Sonnet minimum, Opus pour le complexe.** Le modèle
   est décidé par le TechLead et passé via le paramètre `model` de l'outil Agent.
-- Les **reviewers ne modifient jamais le code** : ils produisent des findings.
+- **Chaque fichier a UN garant, et seul son garant l'écrit.** Le `developer`
+  possède le code (+ `docs/sprint/progress/`) ; le `tech-lead` possède
+  `exec-plan.md` et les décisions techniques ; le `product-owner` le backlog et
+  les décisions fonctionnelles ; chaque reviewer son propre `review-*.md` ; etc.
+  Table complète : matrice d'écriture dans [`docs/team/process.md`](docs/team/process.md).
+  Cette frontière est **imposée techniquement** par un hook `PreToolUse`
+  ([`.claude/hooks/guard-writes.sh`](.claude/hooks/guard-writes.sh)) déclaré dans
+  le frontmatter de **chaque** agent (le `developer` compris) : toute écriture
+  hors de son périmètre — y compris le contournement « supprimer puis réécrire »
+  via `Bash` (`rm`, `sed -i`, `>`…) — est **bloquée** (`exit 2`).
+- **Handoff vers le garant.** Un agent qui veut modifier un fichier dont il n'est
+  **pas** garant ne l'applique jamais lui-même : il **décrit** le changement dans
+  un fichier qu'il possède (finding / demande), puis **tu dispatches le GARANT de
+  la cible**, qui review la demande et l'applique si elle est saine — ou la
+  conteste. Exemples : un `developer` qui veut changer les décisions techniques →
+  handoff au `tech-lead` ; un reviewer qui veut une correction de code → handoff
+  au `developer` ; une correction de doc de feature → handoff au `doc-writer`.
+- Les **reviewers ne modifient jamais le code** : ils produisent des findings
+  (le code est corrigé par le `developer` via le handoff ci-dessus).
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.
 - Les **décisions durables** sont consignées dans **`docs/decisions/`** : le
   `product-owner` écrit le fonctionnel, le `tech-lead` le technique ; tous les

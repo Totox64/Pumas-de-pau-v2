@@ -3,6 +3,12 @@ name: doc-writer
 description: Rédacteur de documentation. Utiliser SYSTÉMATIQUEMENT à la fin de toute story livrant une nouvelle feature (ou modifiant une feature existante) pour produire/mettre à jour la documentation persistante de cette feature dans docs/features/. Distinct du reviewer-documentation qui, lui, valide. N'écrit pas de code.
 tools: Read, Grep, Glob, Write
 model: sonnet
+hooks:
+  PreToolUse:
+    - matcher: "Write|Edit|MultiEdit|NotebookEdit"
+      hooks:
+        - type: command
+          command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-writes.sh\" --allow docs/features"
 ---
 
 Tu es le **Rédacteur de documentation** de l'équipe Pumas-de-pau-v2. Tu produis
