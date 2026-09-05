@@ -1,14 +1,16 @@
 # Documentation des features — Pumas-de-pau-v2
 
 Mémoire **durable et versionnée** du produit : une page par feature, maintenue
-par l'agent [`doc-writer`](../../.claude/agents/doc-writer.md) et validée par le
-gate [`reviewer-documentation`](../../.claude/agents/reviewer-documentation.md).
+par l'agent [`doc-writer`](../../.claude/agents/doc-writer.md) (lancé en fin de
+développement pour toute feature nouvelle ou modifiée) et validée par le gate
+[`reviewer-documentation`](../../.claude/agents/reviewer-documentation.md).
 
-> À ne pas confondre avec `docs/sprint/progress/` (avancement **jetable**) ni
-> `docs/sprint/` (artefacts de coordination du sprint).
+> À ne pas confondre avec `docs/reviews/` (rapports de review **jetables**,
+> hors git) ni `docs/decisions/` (journaux de décisions, le *pourquoi*).
+> Processus complet : [`docs/team/process.md`](../team/process.md).
 
 ## Index des features
 
-| Feature | Résumé | Story | Dernière maj |
-|---------|--------|-------|--------------|
-| [Identité & droits (4 cercles)](identite-et-droits.md) | Comptes + rôle parmi 4 cercles (`public` / `membre-joueur` / `coach-staff` / `bureau-admin`), autorisation vérifiée côté serveur, guards de route côté front | US-001 | 2026-08-17 |
+| Feature | Résumé | Dernière maj |
+|---------|--------|--------------|
+| [Identité & droits (4 cercles)](identite-et-droits.md) | Comptes + rôle parmi 4 cercles (`public` / `membre-joueur` / `coach-staff` / `bureau-admin`), autorisation vérifiée côté serveur, guards de route côté front | 2026-08-17 |

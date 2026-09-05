@@ -2,21 +2,21 @@
 #
 # smoke-us018.sh — Harnais de vérification en conditions déployées (US018-T03).
 #
-# Mappe, via curl, les critères d'acceptation d'US-018 (docs/sprint/backlog.md)
+# Mappe, via curl, les critères d'acceptation d'US-018
 # qui sont automatisables en HTTP contre l'URL réellement déployée, topologie
 # same-origin (DT-021/DT-024) : front sur `/`, API sous `/api/*`.
 #
-# Couverture (5 critères d'acceptation US-018, cf. docs/sprint/progress/US018-T03.md) :
-#   1. Front HTTPS chargé (best effort HTTP ; le rendu visuel = procédure
-#      navigateur du runbook, non automatisable par curl).
+# Couverture (5 critères d'acceptation US-018) :
+#   1. Front HTTPS chargé (best effort HTTP ; le rendu visuel = vérification
+#      manuelle au navigateur, non automatisable par curl).
 #   2. GET /api/health → 200 (API en ligne).
 #   3. Inscription → login → cookie de session posé → cercle appliqué, contre
 #      le back + D1/KV réels (pas un mock).
 #   4. Visiteur `public` non connecté refusé sur une route interne (401
 #      UNAUTHENTICATED sur /api/auth/me sans cookie).
 #   5. Non-régression du site existant → NON couvert ici (ce dépôt ne connaît
-#      pas l'URL/le contenu de référence du site existant) : voir la
-#      procédure dédiée dans docs/sprint/runbook-deploiement-us018.md.
+#      pas l'URL/le contenu de référence du site existant) : vérification
+#      manuelle.
 #
 # Usage :
 #   bash scripts/smoke-us018.sh
@@ -186,8 +186,8 @@ echo
 check_public_denied
 echo
 
-echo "Critère 5 (non-régression du site existant) — NON couvert par ce script,"
-echo "voir la procédure dédiée dans docs/sprint/runbook-deploiement-us018.md."
+echo "Critère 5 (non-régression du site existant) — NON couvert par ce script :"
+echo "vérification manuelle."
 echo
 
 if [ "$FAILURES" -eq 0 ]; then

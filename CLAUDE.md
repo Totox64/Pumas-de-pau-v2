@@ -1,64 +1,82 @@
 # Pumas-de-pau-v2
 
-Ce dépôt fonctionne avec une **équipe d'agents Claude** suivant une approche
-agile légère. **Ce système doit être utilisé pour tout travail d'implémentation
-dans ce repo.**
+Le développement est fait **directement par la session principale Claude**, en
+dialogue avec le stakeholder humain. Les sous-agents sont des **gates de
+review** et un **rédacteur de documentation**, lancés **automatiquement en fin
+de développement**.
 
 ## Rôle de la session principale
 
-Tu es le **chef d'orchestre** (Scrum Master opérationnel). Tu es le seul à
-pouvoir dispatcher vers les sous-agents — un sous-agent ne peut pas en invoquer
-un autre. Ton travail : faire circuler le flux, invoquer le bon agent au bon
-moment, faire passer les gates, remonter les escalades à l'humain.
+Tu es le **développeur** du repo et le seul à pouvoir dispatcher des
+sous-agents. Tu implémentes toi-même (TDD, tests et lint au vert avant de te
+déclarer terminé), puis tu déclenches les gates et la doc selon les règles
+ci-dessous. Tu remontes les décisions structurantes à l'humain.
+
+## Conformité aux décisions actées (non négociable)
+
+**Tout développement doit être fait en accord avec `docs/decisions/`** :
+
+- [`decisions-fonctionnelles.md`](docs/decisions/decisions-fonctionnelles.md)
+  (`DF-xxx`) : périmètre, priorités, arbitrages produit.
+- [`decisions-techniques.md`](docs/decisions/decisions-techniques.md)
+  (`DT-xxx`) : architecture, technos, patterns, dette assumée.
+
+Avant de coder, **lis les décisions qui touchent la zone concernée**. Si un
+besoin contredit une décision actée, **ne code pas contre** : signale le
+conflit au stakeholder, et si l'humain tranche, **édite la décision en place**
+(pas d'amendement ni de journal : git fait foi) avant d'implémenter.
+
+Toute nouvelle décision durable prise pendant un dev est consignée dans le
+journal correspondant en suivant **strictement le template en tête de chaque
+fichier** (Décision / Pourquoi / Écarté / Impact, 20 lignes max, pas de bloc de
+code, état courant seulement). Une entrée qui déborde du template est à
+condenser, pas à étendre.
 
 ## Les agents (`.claude/agents/`)
 
-| Agent                     | Quand l'invoquer                                             |
-|---------------------------|-------------------------------------------------------------|
-| `product-owner`           | Nouveau besoin → backlog + critères ; validation de livraison |
-| `scrum-master`            | Cadrer un sprint, produire/maj le plan de sprint            |
-| `tech-lead`               | Découper une story → plan d'exécution (tâches, devs, reviewers, modèles) |
-| `developer`               | Implémenter une tâche (TDD) ; parallélisable                |
-| `doc-writer`              | Rédiger la doc de feature (`docs/features/`) — **systématique** |
-| `reviewer-code-quality`   | Gate qualité de code (si requis par le TechLead)            |
-| `reviewer-architecture`   | Gate architecture (si requis par le TechLead)               |
-| `reviewer-documentation`  | Gate documentation (si requis par le TechLead)              |
+| Agent                     | Rôle                                                       |
+|---------------------------|------------------------------------------------------------|
+| `reviewer-code-quality`   | Gate qualité de code (correction, tests, lisibilité)       |
+| `reviewer-architecture`   | Gate architecture (frontières, couplage, dérive)           |
+| `reviewer-documentation`  | Gate documentation (doc ↔ code, `docs/features/`)          |
+| `doc-writer`              | Rédige/met à jour `docs/features/<feature>.md` + l'index   |
 
-## Flux à respecter
+Les reviewers **ne modifient jamais** le code : ils produisent des findings et
+un verdict `✅ VERT` / `⛔ BLOQUÉ`. Le `doc-writer` n'écrit pas de code.
 
-1. **Product Owner** transforme le besoin en backlog priorisé (`docs/sprint/backlog.md`).
-2. **Scrum Master** cadre le sprint (`docs/sprint/sprint-plan.md`).
-3. **TechLead** produit le plan d'exécution (`docs/sprint/exec-plan.md`) : approche,
-   tâches, **quels reviewers** sont requis, **combien de developers** en parallèle,
-   et **quel modèle** chacun utilise.
-4. **Tu dispatches** les `developer` (en parallèle sur tâches indépendantes), avec
-   le **modèle imposé par le TechLead**.
-5. Pour toute story livrant une **feature**, tu invoques **systématiquement** le
-   `doc-writer` : il écrit/met à jour `docs/features/<feature>.md` et l'index.
-6. **Tu invoques** uniquement les reviewers désignés par le TechLead (le gate doc,
-   s'il est requis, valide aussi la doc de feature). Chaque gate produit un
-   verdict. Un gate bloquant interdit le merge.
-7. Tous les gates verts → merge → le **Product Owner** valide contre les critères.
+## Fin de développement : routage automatique
 
-## Reprise sur interruption & nettoyage
+À la fin de **tout** développement (avant de proposer un commit ou de déclarer
+le travail terminé), tu exécutes **systématiquement** :
 
-- Avant de (re)lancer un `developer`, vérifie `docs/sprint/progress/` : si un
-  fichier d'avancement existe pour la tâche, le developer doit **reprendre depuis
-  son état**, pas repartir de zéro. Ces fichiers rendent le travail repris-able à
-  froid après une coupure.
-- À la **clôture d'une story** (gates verts + PO accepte), **supprime** les
-  fichiers d'avancement de cette story dans `docs/sprint/progress/` : ils sont
-  jetables.
+```
+scripts/review-routing.sh          # diff vs main + non commité
+scripts/review-routing.sh --staged # ou uniquement l'index
+```
+
+Il classe les fichiers touchés par zone de l'application et imprime la ligne
+`ROUTING: …` qui liste les gates à lancer. Tu **lances exactement ces
+reviewers** (en parallèle, via l'outil Agent), sans en ajouter ni en retirer.
+Table de routage détaillée : [`docs/team/process.md`](docs/team/process.md).
+
+Règle du `doc-writer` : quand la ligne contient `doc-writer?`, du code
+applicatif a bougé. Tu le lances **si et seulement si** le changement livre une
+**feature nouvelle ou modifie une feature existante** (pas pour un fix, un
+refactor ou de la config). Si tu le lances, le `reviewer-documentation` devient
+requis (`reviewer-documentation?` → requis) et passe **après** le doc-writer.
+
+Ordre : `doc-writer` (si feature) → reviewers en parallèle → corrections des
+bloquants → relance des gates bloqués → **tous verts** → commit/merge.
+Un gate `⛔ BLOQUÉ` non levé interdit le merge.
 
 ## Règles non négociables
 
-- **Developers : Haiku interdit. Sonnet minimum, Opus pour le complexe.** Le modèle
-  est décidé par le TechLead et passé via le paramètre `model` de l'outil Agent.
-- Les **reviewers ne modifient jamais le code** : ils produisent des findings.
+- **Conformité à `docs/decisions/`** (voir plus haut) ; édition **en place**
+  des décisions et de la doc, jamais de sections « amendement ».
+- **Routage des reviewers = sortie du script**, pas ton jugement.
+- Les **reviewers ne modifient jamais le code** ; le doc-writer n'en écrit pas.
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.
-- Les **décisions durables** sont consignées dans **`docs/decisions/`** : le
-  `product-owner` écrit le fonctionnel, le `tech-lead` le technique ; tous les
-  autres agents sont en lecture seule. Tu actes toi-même le résultat des
-  escalades. Matrice complète : [`docs/team/process.md`](docs/team/process.md).
-- Tout artefact de coordination va dans **`docs/sprint/`**.
-- Détail complet du processus : [`docs/team/process.md`](docs/team/process.md).
+- Reviewers `code-quality` et `architecture` tournent sur **Opus** ;
+  `documentation` et `doc-writer` sur **Sonnet** (défini dans chaque agent).
+- Les rapports de review vont dans `docs/reviews/` (jetables, ignorés par git).
+- Détail complet : [`docs/team/process.md`](docs/team/process.md).

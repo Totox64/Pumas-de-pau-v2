@@ -1,7 +1,5 @@
 # .github/workflows — CI/CD (frontière de module)
 
-> Dossier de **frontière** posé par SOCLE-T01. **Workflows livrés par SOCLE-T05.**
-
 **Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** (via
 `nx affected`) et pilote le **déploiement** :
 
