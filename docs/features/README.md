@@ -15,3 +15,4 @@ développement pour toute feature nouvelle ou modifiée) et validée par le gate
 |---------|--------|--------------|
 | [Identité & droits (4 cercles)](identite-et-droits.md) | Comptes + rôle parmi 4 cercles (`public` / `membre-joueur` / `coach-staff` / `bureau-admin`), autorisation vérifiée côté serveur, guards de route côté front | 2026-08-17 |
 | [Référentiel commun (catégories, équipes, joueurs)](referentiel-commun.md) | CRUD bureau-admin des catégories/équipes/joueurs, rattachement joueur↔équipe, projection RGPD « zéro nominatif en public » (mineur et majeur, DF-006) | 2026-09-04 |
+| [Thème club (identité visuelle)](theme-club.md) | Charte graphique durable (palette, typo Archivo, grille, composants, tokens) et son mapping en thème Angular Material 3 clair ; source de vérité du design (DT-031) | 2026-09-05 |

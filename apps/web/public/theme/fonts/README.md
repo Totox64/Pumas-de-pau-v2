@@ -1,6 +1,6 @@
 # Assets police — Archivo / Archivo Narrow / Material Icons
 
-Fichiers de police **réels** de la charte club (DT-031 §C), sous-set latin,
+Fichiers de police **réels** de la charte club (charte §C), sous-set latin,
 licence **SIL Open Font License** (auto-hébergement autorisé) :
 
 ```

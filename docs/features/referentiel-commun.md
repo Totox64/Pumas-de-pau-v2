@@ -11,12 +11,10 @@ une surface publique.
 Éviter de recréer, story après story, des silos de données pour les
 catégories/équipes/joueurs : le référentiel en est la **source unique**,
 réutilisée par la gestion d'équipe (US-006 à US-009) et par toute vitrine
-publique future. Répond à
-[US-002](../sprint/backlog.md#us-002-référentiel-commun--catégories-équipes-joueurs)
-du backlog, et porte le volet **cloisonnement d'accès** d'
-[US-010](../sprint/backlog.md#us-010-confidentialité-des-données-de-mineurs-rgpd)
-(confidentialité des données de mineurs, RGPD) — durci en cours de sprint par
-la décision [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-nom-de-joueur-en-public--le-nominatif-est-réservé-aux-cercles-connectés-autorisés).
+publique future. Répond à **US-002**, et porte le volet **cloisonnement
+d'accès** d'**US-010** (confidentialité des données de mineurs, RGPD) — durci
+en cours de sprint par la décision
+[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-cercles-connectés-autorisés).
 
 ## Politique RGPD — DF-006 (à retenir en priorité)
 **Aucune donnée nominative/personnelle de joueur n'est exposée sur une surface
@@ -33,7 +31,7 @@ publique de joueurs majeurs (voir DF-006 pour le détail de l'arbitrage et des
 alternatives écartées).
 
 Le cloisonnement est appliqué **côté API uniquement** (cohérent
-[DT-006](../decisions/decisions-techniques.md#dt-006-rgpd--localisation-des-données--tout-en-ue)
+[DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
 — l'autorisation serveur fait seule autorité), via un **point de projection
 unique** dans `libs/shared-contracts/src/lib/referentiel.ts` :
 
@@ -147,7 +145,7 @@ majeur, appliqué et testé côté API (voir la politique RGPD ci-dessus). C'est
 la partie de US-010 traitée ici.
 
 En revanche, conformément à la décision
-[DF-004](../decisions/decisions-fonctionnelles.md#df-004-portée-des-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel),
+[DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel),
 l'**exercice des droits RGPD** (accès / suppression, à la demande d'un
 représentant légal) reste au MVP un **process manuel du bureau, documenté** —
 **aucun écran self-service** n'est livré ni prévu dans le périmètre de cette
@@ -183,13 +181,13 @@ incrément ultérieur si le besoin le justifie.
   du socle (`login`/`register`), pas une régression propre à cette feature.
 
 ## Références
-- Story : [US-002 — Référentiel commun : catégories, équipes, joueurs](../sprint/backlog.md#us-002-référentiel-commun--catégories-équipes-joueurs) ;
-  volet cloisonnement de [US-010 — Confidentialité des données de mineurs (RGPD)](../sprint/backlog.md#us-010-confidentialité-des-données-de-mineurs-rgpd).
-- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-nom-de-joueur-en-public--le-nominatif-est-réservé-aux-cercles-connectés-autorisés)
-  (aucun nominatif en public, mineur comme majeur), [DF-004](../decisions/decisions-fonctionnelles.md#df-004-portée-des-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel)
+- Stories : **US-002** (Référentiel commun : catégories, équipes, joueurs) ;
+  volet cloisonnement de **US-010** (Confidentialité des données de mineurs, RGPD).
+- Décisions fonctionnelles : [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-cercles-connectés-autorisés)
+  (aucun nominatif en public, mineur comme majeur), [DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel)
   (exercice des droits = process manuel bureau), [DF-001](../decisions/decisions-fonctionnelles.md)
   (cadre RGPD/mineurs du MVP).
-- Décisions techniques : [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd--localisation-des-données--tout-en-ue)
+- Décisions techniques : [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur uniquement, données en UE), [DT-031](../decisions/decisions-techniques.md#dt-031-thème-club-identité-visuelle--mapping-angular-material)
   (thème Material / tokens).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`.

@@ -59,7 +59,7 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('affiche le lockup du club dans la toolbar (DT-031 §E)', async () => {
+  it('affiche le lockup du club dans la toolbar (charte §E)', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     fixture.detectChanges();

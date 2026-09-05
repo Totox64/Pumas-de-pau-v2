@@ -1,7 +1,7 @@
 # Couche de thème club — structure (THEME-T01)
 
 Ce dossier porte la **thématisation Angular Material 3** de l'application,
-isolée hors de `styles.scss` (DT-031, `docs/sprint/exec-plan.md` §4).
+isolée hors de `styles.scss` (DT-031 ; charte durable : `docs/features/theme-club.md`).
 
 **THEME-T01 pose la structure. Aucune valeur de charte n'est gravée ici** :
 chaque emplacement charte-dépendant est un placeholder marqué

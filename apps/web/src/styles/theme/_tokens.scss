@@ -9,7 +9,7 @@
 // Densité Material NON chiffrée par la charte (DT-031 : "non spécifiée →
 // défaut socle 0, à valider en gate sans contredire les hauteurs/tactile
 // §E"). `0` conservé : compatible avec les hauteurs de bouton 36/46/56px et
-// le minimum tactile 44px mobile de DT-031 §E (une densité négative les
+// le minimum tactile 44px mobile de charte §E (une densité négative les
 // réduirait). Décision proposée en gate architecture, pas de valeur inventée
 // au-delà de ce que DT-031 autorise explicitement.
 $club-density: 0;

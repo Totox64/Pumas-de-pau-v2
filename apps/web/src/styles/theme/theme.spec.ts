@@ -43,7 +43,7 @@ const HEX_COLOR_PATTERN = /#[0-9a-f]{3,8}\b/i;
 
 // Les 2 seuls fichiers autorisés à porter des valeurs hex : la traduction M3
 // (palettes générées à partir des couleurs source DT-031) et la traduction
-// custom-properties (tokens de marque DT-031 §B/§D/§H). Tout le reste de la
+// custom-properties (tokens de marque charte §B/§D/§H). Tout le reste de la
 // couche de thème (composition, config, typographie) doit rester hex-free.
 const COLOR_SOURCE_FILES = ['_palette.scss', '_brand-tokens.scss'];
 
@@ -83,7 +83,7 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     expect(content).not.toMatch(/mat\.\$blue-palette/);
   });
 
-  it('`_palette.scss` expose des palettes M3 générées depuis les couleurs source DT-031 §I (primary/tertiary)', () => {
+  it('`_palette.scss` expose des palettes M3 générées depuis les couleurs source charte §I (primary/tertiary)', () => {
     const content = readTheme('_palette.scss');
     expect(content).toMatch(/\$club-primary-palette\s*:/);
     expect(content).toMatch(/\$club-tertiary-palette\s*:/);
@@ -93,7 +93,7 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     expect(content).toMatch(/\b100:\s*#ffffff/);
   });
 
-  it('`_brand-tokens.scss` émet les tokens de marque DT-031 §B/§H (valeurs exactes)', () => {
+  it('`_brand-tokens.scss` émet les tokens de marque charte §B/§H (valeurs exactes)', () => {
     const content = readTheme('_brand-tokens.scss');
     const expectedTokens: Record<string, string> = {
       '--pumas-gold': '#c5b358',
@@ -118,7 +118,7 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     }
   });
 
-  it('`_brand-tokens.scss` émet les tokens transverses DT-031 §D (espacements/rayons/ombres/focus)', () => {
+  it('`_brand-tokens.scss` émet les tokens transverses charte §D (espacements/rayons/ombres/focus)', () => {
     const content = readTheme('_brand-tokens.scss');
     for (const token of [
       '--radius-input',
@@ -155,7 +155,7 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
   });
 });
 
-describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, DT-031 §C)', () => {
+describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, charte §C)', () => {
   const fontsDir = join(publicThemeDir, 'fonts');
 
   it('`_typography.scss` documente le branchement PARTIE B (mention historique conservée)', () => {
@@ -170,7 +170,7 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
     expect(content).not.toMatch(/\$club-font-faces:\s*\(\s*\)\s*;/);
   });
 
-  it('une entrée `$club-font-faces` par graisse livrée : Archivo 400/500/600/700, Archivo Narrow 400/700 (DT-031 §C)', () => {
+  it('une entrée `$club-font-faces` par graisse livrée : Archivo 400/500/600/700, Archivo Narrow 400/700 (charte §C)', () => {
     const content = readTheme('_typography.scss');
     for (const weight of [400, 500, 600, 700]) {
       expect(content).toMatch(new RegExp(`archivo-latin-${weight}-normal\\.woff2`));
@@ -243,11 +243,10 @@ describe('Assets police/logo — documentés (README) et présents sur disque', 
     }
   });
 
-  it('cette couche de style ne câble PAS les assets logo dans manifest/index.html/composants (hors périmètre — voir handoff progress THEME-T02)', () => {
-    // Garde-fou anti-scope-creep : le développeur qui a produit les assets
-    // logo (THEME-T02 PARTIE B) ne touche ni au manifest, ni à index.html,
-    // ni aux composants d'écran — seul le garant du shell applicatif le fait
-    // (handoff documenté dans docs/sprint/progress/THEME-T02.md).
+  it('cette couche de style ne câble PAS les assets logo dans manifest/index.html/composants (hors périmètre — câblage côté shell applicatif)', () => {
+    // Garde-fou anti-scope-creep : la couche de style qui produit les assets
+    // logo ne touche ni au manifest, ni à index.html, ni aux composants
+    // d'écran — ce câblage se fait côté shell applicatif, hors de cette couche.
     for (const file of allThemeScssFiles()) {
       expect(readTheme(file)).not.toMatch(/theme\/logo\//);
     }

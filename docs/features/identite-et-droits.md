@@ -197,11 +197,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 ## Références
 
 - Décisions techniques : [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1)
-  (auth maison, parcours en deux temps), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd--localisation-des-données--tout-en-ue)
-  (autorisation côté serveur uniquement), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa--support-mobile-obligatoire)
-  (mobile-first), [DT-010](../decisions/decisions-techniques.md#dt-010-material-comme-bibliothèque-visuelle-par-défaut)
+  (auth maison, parcours en deux temps), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
+  (autorisation côté serveur uniquement), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
+  (mobile-first), [DT-010](../decisions/decisions-techniques.md#dt-010-angular-material-par-défaut)
   (Angular Material), [DT-012](../decisions/decisions-techniques.md#dt-012-hachage-des-mots-de-passe--pbkdf2-via-webcrypto)
-  (PBKDF2), [DT-013](../decisions/decisions-techniques.md#dt-013-structure-du-monorepo-nx--frontières-de-modules)
+  (PBKDF2), [DT-013](../decisions/decisions-techniques.md#dt-013-structure-du-monorepo-et-frontières-de-modules)
   (frontière `shared-contracts`).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,

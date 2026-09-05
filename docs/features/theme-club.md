@@ -12,13 +12,13 @@ d'écrans suivante. Décision technique associée :
 [`DT-031`](../decisions/decisions-techniques.md) (mapping Material) ; contrainte
 RGPD d'auto-hébergement des polices : `DT-006`.
 
-## Principe directeur
+## A. Principe directeur
 - **Base claire, ton institutionnel.** Répartition cible par écran ≈ **70 % blanc
   / gris clairs · 20 % noir · 10 % or**.
 - **L'or est un accent, JAMAIS un fond de page / grande surface.** Un seul niveau
   d'accent par écran.
 
-## Couleurs
+## B. Couleurs
 
 **Marque**
 
@@ -44,7 +44,7 @@ neutre).
 **Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 ·
 `--pumas-gold-text`/blanc 4,6:1 · encre/or 8,5:1.
 
-## Typographie
+## C. Typographie
 Deux familles, **auto-hébergées en woff2** avec `font-display: swap`. **Aucun
 appel à un CDN tiers** (RGPD, DT-006 — pas de `<link>` vers Google Fonts) :
 - `--font-sans: "Archivo", system-ui, sans-serif` — titres, texte courant,
@@ -68,7 +68,7 @@ appel à un CDN tiers** (RGPD, DT-006 — pas de `<link>` vers Google Fonts) :
 **Règles** : maximum deux graisses dans un même titre ; `text-wrap: pretty` sur
 les blocs de texte.
 
-## Grille et espacements
+## D. Grille et espacements
 - Grille **12 colonnes**, gouttière 24 px, largeur de contenu max 1180 px.
   Mobile : 4 colonnes, gouttière 16 px.
 - **Échelle d'espacement 4 px** : `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96`.
@@ -90,7 +90,7 @@ les blocs de texte.
 **Focus** : `--focus-ring: 2px solid var(--pumas-gold)` avec `outline-offset: 2px`.
 Jamais `outline: none` sans remplacement visible.
 
-## Composants
+## E. Composants
 **Boutons** — hauteurs 36 / 46 / 56 px, rayon 3 px, graisse 600. Minimum tactile
 44 px sur mobile (cohérent DT-009).
 
@@ -136,7 +136,7 @@ Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
 en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
 `2px --pumas-gold`. Bouton « Espace membre » en contour clair à droite.
 
-## Données sportives
+## F. Données sportives
 - **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
   lignes 15 px séparées par `1px solid #F0EFE9` ; date en `--grey-700`, rencontre
   en graisse 500, score aligné à droite en graisse 700 coloré `--win` / `--loss` ;
@@ -146,7 +146,7 @@ en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
   libellé en Narrow 11 px capitales `--grey-700`.
 - **Bloc prochain match** : carte noire, compte à rebours en 44 px or.
 
-## À faire / à éviter
+## G. À faire / à éviter
 **À faire** : or sur noir ou sur blanc, en petites surfaces ; texte courant en
 `--ink` sur blanc ; un seul niveau d'accent par écran ; photos réelles du club,
 cadrage serré, 16:9 ou 4:3 ; espace blanc généreux entre les blocs.
@@ -158,7 +158,7 @@ compris les couleurs par défaut d'Angular Material** ; emojis dans l'interface 
 le logo clair sur fond clair (le placer sur une plaque `--black` ou utiliser une
 version foncée du mark).
 
-## Tokens — source unique de vérité
+## H. Tokens — source unique de vérité
 Aucune valeur hexadécimale, taille de police ou espacement en dur dans un
 composant : tout passe par ces variables.
 
@@ -200,7 +200,7 @@ composant : tout passe par ces variables.
 }
 ```
 
-## Mapping Angular Material
+## I. Mapping Angular Material
 **Thème clair, Material 3.** Palette **primary = noir `#0E0E0E`** (`--black`) ·
 **accent = or `#C5B358`** (`--pumas-gold`) · **warn = `--loss` `#B23B3B`**.
 Surcharger les tokens Material (variables système M3 `--mat-sys-*` + tokens de

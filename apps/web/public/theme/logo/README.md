@@ -2,7 +2,7 @@
 
 Assets logo **réels** du club, produits à partir des sources fournies par le
 stakeholder (blasons/lockups PNG+PDF, licence club — usage interne au dépôt).
-DT-031 §G : « le logo clair sur fond clair » est à éviter → chaque variante
+charte §G : « le logo clair sur fond clair » est à éviter → chaque variante
 sombre/claire ci-dessous est prévue pour la surface qui va avec.
 
 | Fichier | Description | Surface prévue |
@@ -25,7 +25,5 @@ tokens). Le blanc n'a pas eu besoin de correction (déjà `#ffffff` pur).
 ## Câblage — HORS PÉRIMÈTRE de ce dossier
 
 Ce dossier ne produit que les **fichiers** : le câblage dans l'app
-(`manifest.webmanifest`, `index.html`, composant app-bar) est réalisé par le
-garant du shell applicatif — voir le handoff détaillé dans
-`docs/sprint/progress/THEME-T02.md` (fichier de suivi de la tâche, contient
-les entrées exactes à poser).
+(`manifest.webmanifest`, `index.html`, composant app-bar) est réalisé côté
+shell applicatif, pas ici.

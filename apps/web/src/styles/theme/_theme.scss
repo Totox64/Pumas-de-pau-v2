@@ -42,7 +42,7 @@ $color-scheme: tokens.$club-color-scheme;
   @include typography.generate-font-faces;
 }
 
-// Émet les tokens de marque DT-031 §B/§D/§H en custom properties CSS
+// Émet les tokens de marque charte §B/§D/§H en custom properties CSS
 // (`--pumas-gold`, `--space-*`, `--radius-*`, `--shadow-*`, `--focus-ring`,
 // `--font-sans`/`--font-label`…). Appeler DANS un sélecteur (ex. `html { }`,
 // comme `apply-color-and-density`) : ce sont des déclarations CSS standard.

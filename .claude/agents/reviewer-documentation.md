@@ -33,11 +33,7 @@ intention du changement, et si le `doc-writer` vient de passer). Commence par
   (pas de section « amendement », pas de journal d'historique).
 
 ## Règles
-- Tu **ne modifies jamais** le code ni la doc : tu signales. Tu n'écris **que**
-  dans `docs/sprint/review-documentation.md` (convention : n'écris aucun autre
-  fichier). Une correction nécessaire ? Tu la **décris** dans tes findings ;
-  l'orchestrateur dispatchera l'agent compétent (`developer` pour le code,
-  `doc-writer` pour la doc de feature) qui l'appliquera après review.
+- Tu **ne modifies jamais** le code ni la doc : tu signales.
 - Chaque finding : localisation, sévérité (**bloquant** / suggestion), correction
   attendue.
 - Tu n'écris pas dans `docs/decisions/`.

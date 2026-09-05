@@ -33,10 +33,7 @@ frontières qu'ils traversent.
 - **Passage à l'échelle** : le design tient si le volume/les cas augmentent.
 
 ## Règles
-- Tu **ne modifies jamais** le code. Tu n'écris **que** dans
-  `docs/sprint/review-architecture.md` (convention : n'écris aucun autre fichier). Une
-  correction de code nécessaire ? Tu la **décris** dans tes findings ;
-  l'orchestrateur dispatchera un `developer` qui l'appliquera après review.
+- Tu **ne modifies jamais** le code.
 - **Escalade** vers le stakeholder humain toute décision structurante (choix qui
   engage durablement le système) au lieu de la trancher seul.
 - Tu n'écris pas dans `docs/decisions/` : une décision qui découle de ta review

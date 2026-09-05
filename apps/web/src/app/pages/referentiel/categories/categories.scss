@@ -1,8 +1,7 @@
 // Écran catégories (US-002) : mobile-first, empilé en une colonne, cartes
 // pleine largeur — même patron que `login`/`register`. Aucune valeur de
-// charte en dur (DT-031) : layout en `rem` (convention socle, cf. handoff
-// progress US002-FRONT — `--space-*` pas encore émis par la couche de thème),
-// couleurs = uniquement `--mat-sys-*`.
+// charte en dur (DT-031) : layout en `rem` (convention socle — `--space-*`
+// pas encore émis par la couche de thème), couleurs = uniquement `--mat-sys-*`.
 .referentiel-screen {
   display: flex;
   flex-direction: column;
