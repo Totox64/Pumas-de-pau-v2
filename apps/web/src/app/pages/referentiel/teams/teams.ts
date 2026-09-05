@@ -13,6 +13,7 @@ import {
   type CategoryDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
+import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 
 /**
@@ -131,8 +132,7 @@ export class Teams implements OnInit {
   }
 
   private messageFor(err: unknown): string {
-    const code = (err as { error?: { error?: { code?: string } } } | undefined)?.error
-      ?.error?.code;
+    const code = apiErrorCode(err);
     if (code === REFERENTIEL_ERROR_CODES.CONFLICT) {
       return 'Équipe encore référencée par des joueurs : suppression impossible.';
     }

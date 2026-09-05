@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { RouterLink } from '@angular/router';
 import { REFERENTIEL_ERROR_CODES, type CategoryDto } from '@pumas/shared-contracts';
+import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 
 /**
@@ -111,8 +112,7 @@ export class Categories implements OnInit {
 
   /** Message d'erreur affiché, dérivé du code d'erreur serveur quand connu. */
   private messageFor(err: unknown): string {
-    const code = (err as { error?: { error?: { code?: string } } } | undefined)?.error
-      ?.error?.code;
+    const code = apiErrorCode(err);
     if (code === REFERENTIEL_ERROR_CODES.CONFLICT) {
       return 'Catégorie encore référencée par des équipes : suppression impossible.';
     }

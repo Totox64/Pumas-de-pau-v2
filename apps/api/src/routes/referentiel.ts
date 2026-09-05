@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import type { Context } from 'hono';
 import {
   REFERENTIEL_ERROR_CODES,
   ageAt,
@@ -10,6 +9,7 @@ import {
 import type { AppEnv } from '../bindings';
 import { requireCircle } from '../middleware/auth';
 import { error } from '../http/responses';
+import { readJson } from '../http/request';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 import { PlayerRepository } from '../referentiel/players';
@@ -27,14 +27,6 @@ import { PlayerRepository } from '../referentiel/players';
  */
 
 /** Lit le corps JSON, ou `null` si absent/malformé. */
-async function readJson(c: Context<AppEnv>): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    return null;
-  }
-}
-
 /** Renvoie une chaîne non vide (trim) ou `null`. */
 function nonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;

@@ -54,7 +54,7 @@ fichiers réels fournis.
 | 5 | **Typographie** — famille(s) en fichiers auto-hébergeables (`.woff2` de préférence), licence vérifiée pour auto-hébergement | fichiers → `apps/web/public/theme/fonts/<famille>/` ; déclaration → `_typography.scss` (`$club-font-faces`, `$club-font-family-name`) |
 | 6 | **Logo** + déclinaisons (app-bar, favicon, icônes PWA, écran d'accueil) + règles d'usage | fichiers → `apps/web/public/theme/logo/` ; câblage manifest/composants hors périmètre THEME-T01 |
 | 7 | **Schéma clair/sombre** : clair seul (défaut socle) ou clair + sombre ? | `_tokens.scss` → `$club-color-scheme` |
-| 8 | **M3 vs M2**, **densité**, **nom du thème** — trancher seulement si la charte l'impose ; sinon défauts socle conservés | `_tokens.scss` → `$club-density`, `$club-theme-name` |
+| 8 | **M3 vs M2**, **densité** — trancher seulement si la charte l'impose ; sinon défauts socle conservés | `_tokens.scss` → `$club-density` |
 
 Ce tableau ne fige aucune valeur : c'est une checklist de ce que THEME-T02
 doit obtenir du stakeholder avant de brancher la charte.

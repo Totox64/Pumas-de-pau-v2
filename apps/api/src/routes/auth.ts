@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
+import { readJson } from '../http/request';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
 import {
@@ -50,16 +51,6 @@ function parseCredentials(body: unknown): Credentials | null {
   const trimmed = email.trim();
   if (trimmed.length === 0 || !trimmed.includes('@')) return null;
   return { email: trimmed, password };
-}
-
-async function readJson(c: {
-  req: { json: () => Promise<unknown> };
-}): Promise<unknown> {
-  try {
-    return await c.req.json();
-  } catch {
-    return null;
-  }
 }
 
 export const authRoute = new Hono<AppEnv>()

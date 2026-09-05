@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { apiErrorCode } from '../../core/http/api-error';
 
 /**
  * Longueur minimale du mot de passe — validation **UX uniquement**. L'autorité
@@ -77,9 +78,7 @@ export class Register {
 
   /** Message d'erreur affiché, dérivé du code d'erreur serveur quand connu. */
   private messageFor(err: unknown): string {
-    const code = (
-      err as { error?: { error?: { code?: string } } } | undefined
-    )?.error?.error?.code;
+    const code = apiErrorCode(err);
     if (code === AUTH_ERROR_CODES.EMAIL_ALREADY_USED) {
       return 'Cet email est déjà utilisé.';
     }
