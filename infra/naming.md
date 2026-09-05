@@ -1,8 +1,8 @@
 # Contrat de nommage des ressources Cloudflare
 
-> Produit par **SOCLE-T01**. **Consommé par SOCLE-T03** (`apps/api/wrangler.toml`,
-> bindings du Worker) et **SOCLE-T04** (`infra/terraform`, déclaration des
-> ressources). Toute ressource Cloudflare du projet **doit** suivre ce contrat
+> Consommé par `apps/api/wrangler.toml` (bindings du Worker) et
+> `infra/terraform` (déclaration des ressources). Toute ressource Cloudflare du
+> projet **doit** suivre ce contrat
 > pour que le Worker, l'IaC et la CI restent cohérents (frontière DT-003).
 
 ## Références de décision
@@ -64,4 +64,4 @@ la ressource pointée qui change selon l'env, pas le nom du binding.
 4. **Free tier only** : tout besoin dépassant le free tier est **escaladé
    (E2) avant provisioning** — DT-002.
 5. Un futur environnement `prod` **réutilise ce schéma** en substituant le
-   suffixe `-sandbox` par `-prod` (à instruire hors sprint — DT-008).
+   suffixe `-sandbox` par `-prod` (à instruire — DT-008).

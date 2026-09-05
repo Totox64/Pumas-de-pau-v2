@@ -1,95 +1,124 @@
-# Processus d'équipe — Pumas-de-pau-v2
+# Processus de développement — Pumas-de-pau-v2
 
-Approche agile légère portée par une **équipe d'agents Claude**. Modèle
-d'orchestration : **orchestrateur central + gates qualité**.
+Le développement est fait **directement par la session principale Claude**, en
+dialogue avec le stakeholder humain. Les sous-agents ne servent qu'à deux
+choses : **valider** (gates de review) et **documenter** (doc de feature). Ils
+sont lancés **automatiquement en fin de développement**, selon les zones de
+l'application touchées.
 
 ## Les rôles
 
-| # | Agent (`.claude/agents/`)      | Rôle                                   | Modèle       |
-|---|--------------------------------|----------------------------------------|--------------|
-| 1 | `product-owner`                | Le « pourquoi » et le « quoi »         | opus         |
-| 2 | `scrum-master`                 | Coordination du sprint (sous-agent)    | opus         |
-| 3 | `tech-lead`                    | Le « comment » + plan d'exécution      | opus         |
-| 4 | `developer`                    | Construction (TDD, parallélisable)     | ≥ sonnet     |
-| 5 | `doc-writer`                   | Doc de feature persistante (systématique) | sonnet    |
-| 6 | `reviewer-code-quality`        | Gate qualité de code                   | opus         |
-| 7 | `reviewer-architecture`        | Gate architecture                      | opus         |
-| 8 | `reviewer-documentation`       | Gate documentation                     | sonnet       |
+| Acteur                         | Rôle                                                    | Modèle |
+|--------------------------------|---------------------------------------------------------|--------|
+| Stakeholder (humain)           | Vision, besoins, arbitrages, décisions structurantes    | —      |
+| Session principale Claude      | **Développeur** + orchestrateur des gates et de la doc  | —      |
+| `reviewer-code-quality`        | Gate qualité de code                                    | opus   |
+| `reviewer-architecture`        | Gate architecture (escalade les choix structurants)     | opus   |
+| `reviewer-documentation`       | Gate documentation                                      | sonnet |
+| `doc-writer`                   | Doc de feature persistante (`docs/features/`)           | sonnet |
 
-Le **stakeholder** (utilisateur humain) porte la vision et tranche les
-escalades. La **session principale Claude** est le **chef d'orchestre** : elle
-seule dispatche vers les sous-agents (un sous-agent ne peut pas en dispatcher un
-autre en cascade).
+Un sous-agent ne peut pas en dispatcher un autre : seule la session principale
+lance les agents. Les reviewers **ne modifient jamais** le code ; le
+`doc-writer` n'en écrit pas.
 
 ## Le flux
 
 ```
-Stakeholder (humain)
-   │  vision, besoins
+Stakeholder (humain) ──► besoin, contexte, arbitrages
    ▼
-Product Owner ──► backlog + critères d'acceptation      → docs/sprint/backlog.md
+Session principale
+   1. lit docs/decisions/ (DF-xxx, DT-xxx) pour la zone concernée
+   2. implémente en TDD, tests + lint au vert
+   3. exécute scripts/review-routing.sh  ──►  « ROUTING: … »
    ▼
-Scrum Master (sous-agent) ──► plan de sprint            → docs/sprint/sprint-plan.md
+doc-writer  (si feature nouvelle/modifiée)          → docs/features/<feature>.md
    ▼
-TechLead ──► plan d'exécution :                         → docs/sprint/exec-plan.md
-              • approche technique + tâches
-              • quels reviewers sont requis (au cas par cas)
-              • N developers en parallèle + modèle imposé (≥ sonnet)
+Reviewers désignés par le routage, en parallèle     → docs/reviews/review-*.md (jetables)
+   ├──► reviewer-code-quality
+   ├──► reviewer-architecture ──► escalade éventuelle → humain
+   └──► reviewer-documentation
    ▼
-Session principale exécute le dispatch ↓
-   ├──► Developer #1 (sonnet)  ┐
-   ├──► Developer #2 (opus)    ├─ en parallèle sur tâches indépendantes
-   └──► Developer #N …         ┘
-   ▼
-Rédacteur de doc (SYSTÉMATIQUE si feature) ──►          → docs/features/<feature>.md
-   ▼
-Reviewers SÉLECTIONNÉS par le TechLead (gates)          → docs/sprint/review-*.md
-   ├──► reviewer-code-quality       (si requis)
-   ├──► reviewer-architecture       (si requis) ──► escalade éventuelle → humain
-   └──► reviewer-documentation      (si requis)
-   ▼
-Tous les gates verts ? ──► merge ──► PO accepte vs critères d'acceptation
+Bloquants corrigés → gates bloqués relancés → tous verts → commit / merge
 ```
 
-## Fichiers de sortie
+## Conformité aux décisions actées
 
-Tout artefact de coordination vit dans `docs/sprint/` :
+**Tout développement se fait en accord avec `docs/decisions/`.** Avant de
+coder, la session principale lit les décisions qui touchent la zone concernée.
+Un besoin qui contredit une décision actée n'est pas implémenté « en douce » :
+le conflit est remonté au stakeholder, la décision est **éditée en place** si
+l'humain tranche, puis on implémente. Les reviewers traitent une contradiction
+avec une décision actée comme un finding **bloquant**.
 
-| Fichier                     | Produit par            | Contenu                                   |
-|-----------------------------|------------------------|-------------------------------------------|
-| `backlog.md`                | product-owner          | user stories priorisées + critères        |
-| `sprint-plan.md`            | scrum-master           | périmètre du sprint, avancement, blocages |
-| `exec-plan.md`              | tech-lead              | approche, tâches, devs, modèles, reviewers|
-| `review-code-quality.md`    | reviewer-code-quality  | findings + verdict                        |
-| `review-architecture.md`    | reviewer-architecture  | findings + verdict + escalades            |
-| `review-documentation.md`   | reviewer-documentation | findings + verdict                        |
-| `progress/<story>-<task>.md`| developer              | avancement **jetable**, reprise sur coupure |
+## Table de routage des reviewers
 
-Les fichiers de `docs/sprint/progress/` sont **jetables** : un par tâche (pas de
-conflit entre developers parallèles), mis à jour en continu pour permettre une
-reprise à froid, et **supprimés à la clôture de la story** par le chef
-d'orchestre. Ils sont ignorés par git (voir `.gitignore`) mais persistent en
-local pour survivre à une interruption.
+Le script [`scripts/review-routing.sh`](../../scripts/review-routing.sh) fait
+foi. Il classe chaque fichier touché dans une zone et en déduit les gates. Le
+`case` s'arrête au **premier motif** : les zones sont donc évaluées **dans
+l'ordre du tableau, du haut vers le bas**, et la première qui matche gagne. Les
+zones dont l'appartenance prime sur l'extension (`contracts`, `process`, `docs`,
+`tests`) passent **avant** les zones de localisation code (`wiring`, `api`,
+`web`, `libs`, `migrations`, `infra`, `build`). Conséquence : **tout `**/*.md`
+est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`) quel que
+soit son emplacement — un `.md` sous `infra/**` ou `.github/**` ne déclenche donc
+**pas** `architecture`, seulement `documentation` (voir la note sous le tableau).
 
-## Documentation persistante des features
+| Zone                | Chemins                                                                                       | code-quality | architecture | documentation |
+|---------------------|-----------------------------------------------------------------------------------------------|:------------:|:------------:|:-------------:|
+| `contracts`         | `libs/shared-contracts/**` (API publique front ↔ back ; specs et `.md` inclus)               | ✔            | ✔            | ✔             |
+| `process`           | `.claude/**`, `CLAUDE.md` (`.md` inclus)                                                      |              |              | ✔             |
+| `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |
+| `tests`             | `*.spec.ts`, `*/testing/*`, `test-setup.ts` (hors `libs/shared-contracts/**`)                | ✔            |              |               |
+| `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               |
+| `api` / `web` / `libs` | `apps/api/src/**`, `apps/web/src/**`, `libs/*/src/**`                                      | ✔            |              | (si doc-writer) |
+| `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               |
+| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**` (hors `.md`, captés par `docs`)       |              | ✔            | ✔             |
+| `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `package.json`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔ |               |
+| `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |
 
-À l'opposé des artefacts de sprint, `docs/features/` est **versionné** et
-**durable** : une page par feature, produite **systématiquement** par le
-`doc-writer` pour toute nouvelle feature, et validée par le gate
-`reviewer-documentation`. L'index vit dans `docs/features/README.md`.
+> **Markdown sous une arborescence de code/infra.** Comme `docs`/`process`
+> priment, un `.md` sous `wiring`, `api`/`web`/`libs`, `migrations`, `infra` ou
+> `.github` est traité comme de la **documentation seule**. Un runbook ou un
+> README d'infra édité isolément déclenche `documentation` **sans**
+> `architecture` : c'est assumé (un markdown est de la doc). Le code infra réel
+> (`.tf`, `.yml`, `.sh`, `wrangler.toml`) reste routé vers `infra`
+> (architecture + documentation).
+
+Règles complémentaires :
+
+- **`doc-writer?`** : signalé dès que du code applicatif (`api`, `web`, `libs`,
+  `wiring`, `contracts`) a bougé. La session principale le lance **si et
+  seulement si** le changement livre une feature nouvelle ou modifie une
+  feature existante (pas pour un fix, un refactor, de la config).
+- **`reviewer-documentation?`** : requis **uniquement** si le `doc-writer` a été
+  lancé ; il passe après lui et valide la page de feature.
+- Le routage est **exhaustif et exclusif** : on lance exactement les reviewers
+  listés, pas plus, pas moins. Pour changer la politique, on modifie le script
+  et cette table ensemble.
+
+## Fichiers produits
+
+| Fichier                              | Produit par              | Statut                         |
+|--------------------------------------|--------------------------|--------------------------------|
+| `docs/features/<feature>.md` + index | `doc-writer`             | **versionné, durable**         |
+| `docs/decisions/*.md`                | session principale / humain | **versionné, durable**      |
+| `docs/reviews/review-*.md`           | reviewers                | **jetable**, ignoré par git    |
+
+Les rapports de `docs/reviews/` sont écrasés à chaque passage ; leur contenu
+utile est repris intégralement dans la réponse du reviewer à la session
+principale. Ils survivent à une compaction de contexte mais pas au repo : git
+ne les versionne pas.
 
 ## Journal de décisions (durable)
 
 Deux journaux **persistants et versionnés** consignent le *pourquoi* des choix,
-au format ADR allégé (voir en-tête de chaque fichier) :
+en suivant le **template concis en tête de chaque fichier** (Décision / Pourquoi /
+Écarté / Impact, 20 lignes max par entrée) :
 
 - `docs/decisions/decisions-fonctionnelles.md` — périmètre, priorités, arbitrages
   produit (ids `DF-xxx`).
 - `docs/decisions/decisions-techniques.md` — archi, choix techno/pattern,
   compromis, dette assumée (ids `DT-xxx`).
-
-Ils sont **durables** (à l'opposé de `docs/sprint/progress/`) et distincts de
-l'`exec-plan.md` transitoire : ici on garde la décision **et son raisonnement**.
 
 ### Matrice de droits
 
@@ -98,40 +127,22 @@ l'`exec-plan.md` transitoire : ici on garde la décision **et son raisonnement**
 | Rôle                        | Déc. fonctionnelles | Déc. techniques |
 |-----------------------------|:-------------------:|:---------------:|
 | Stakeholder (humain)        | L+É                 | L+É             |
-| Orchestrateur (session)     | L+É                 | L+É             |
-| `product-owner`             | **L+É** (propriétaire) | L            |
-| `scrum-master`              | L                   | L               |
-| `tech-lead`                 | L                   | **L+É** (propriétaire) |
-| `developer`                 | L                   | L (propose via avancement) |
+| Session principale Claude   | L+É                 | L+É             |
 | `doc-writer`                | L                   | L               |
 | `reviewer-code-quality`     | L                   | L               |
-| `reviewer-architecture`     | L                   | L (influence via findings) |
+| `reviewer-architecture`     | L                   | L (influence via findings / escalade) |
 | `reviewer-documentation`    | L                   | L               |
 
-Règles : **tout le monde lit** ; l'**écriture est réservée aux propriétaires**
-(PO pour le fonctionnel, TechLead pour le technique). Les developers *proposent*
-leurs décisions techniques dans leur fichier d'avancement, le TechLead les
-consolide. Les décisions issues d'une escalade sont actées par l'orchestrateur ou
-le stakeholder.
+Règles d'édition : on **modifie une décision en place** ; jamais de section
+« amendement », d'avenant ni d'entrée horodatée d'historique. Git fait foi.
+Une décision structurante est escaladée à l'humain avant d'être actée.
 
-## Definition of Ready (avant de démarrer une story)
+## Definition of Done (avant commit / merge)
 
-- User story avec critères d'acceptation clairs (PO)
-- Approche technique et tâches définies (TechLead)
-- Reviewers requis identifiés (TechLead)
-
-## Definition of Done (avant merge)
-
-- Code implémenté en TDD, tests au vert
-- Tous les gates sélectionnés par le TechLead sont **verts**
-- **Doc de feature** écrite/mise à jour dans `docs/features/` (toute nouvelle feature)
-- Documentation à jour (si gate doc requis)
-- Critères d'acceptation validés par le PO
-- Fichiers d'avancement jetables (`docs/sprint/progress/`) de la story **supprimés**
-
-## Règles
-
-- **Haiku interdit** pour les developers : Sonnet minimum, Opus pour le complexe.
-- Les reviewers **ne modifient pas** le code : ils produisent des findings.
-- Un gate **bloquant** non résolu interdit le merge.
-- Les décisions architecturales structurantes sont **escaladées à l'humain**.
+- Développement conforme aux décisions actées (`docs/decisions/`), décisions
+  nouvelles consignées.
+- Tests écrits (TDD), tests et lint au vert.
+- `scripts/review-routing.sh` exécuté ; **tous les gates désignés sont verts**.
+- Doc de feature écrite/mise à jour dans `docs/features/` si feature nouvelle
+  ou modifiée, et validée par le gate documentation.
+- Escalades éventuelles tranchées par l'humain.

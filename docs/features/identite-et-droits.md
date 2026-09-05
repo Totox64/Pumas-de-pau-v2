@@ -10,9 +10,8 @@ habilités, la décision d'accès étant **toujours vérifiée par le serveur**.
 Prérequis à toute fonction interne du site et à la conformité RGPD : sans
 cloisonnement fiable, aucune donnée de mineur ou d'équipe ne peut être
 protégée, et rien d'autre (référentiel, gestion d'équipe, officiels) ne peut
-être bâti dessus. Répond à [US-001](../sprint/backlog.md#us-001-socle-didentité-et-de-droits-4-cercles)
-du backlog, rattachée à la contrainte transverse DF-001 (RGPD, 4 cercles) du
-journal de décisions fonctionnelles.
+être bâti dessus. Rattaché à la contrainte transverse DF-001 (RGPD, 4 cercles)
+du journal de décisions fonctionnelles.
 
 ## Les 4 cercles
 Ordonnés par privilège croissant (source de vérité :
@@ -60,8 +59,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   requête. Une session est un enregistrement KV créé à la connexion. Si le
   `bureau-admin` change le rôle d'un compte pendant qu'une session est
   active, le changement **ne s'applique qu'à la prochaine connexion** de
-  l'utilisateur concerné (comportement voulu, cf. critère d'acceptation
-  US-001 « les accès reflètent ce changement à sa prochaine session »).
+  l'utilisateur concerné (comportement voulu : les accès reflètent ce
+  changement à sa prochaine session).
 - **L'autorisation côté serveur fait seule autorité** (DT-006) : chaque route
   interne de l'API passe par un middleware d'autorisation (`requireCircle`)
   **avant** son handler ; le front ne fait strictement que refléter cet état
@@ -100,8 +99,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   cookie signé, résout la session KV (source de vérité du rôle en vigueur),
   vérifie le rang via `hasCircle`. `requireAuth = requireCircle('membre-joueur')`
   (n'importe quel cercle connecté). Réponses `401` (non authentifié) vs `403`
-  (authentifié, cercle insuffisant) — deux cas distincts, alignés sur les deux
-  volets du critère d'acceptation US-001.
+  (authentifié, cercle insuffisant) — deux cas distincts.
 - `apps/api/src/routes/auth.ts` et `routes/users.ts` : les 5 endpoints
   ci-dessus.
 
@@ -141,9 +139,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
     cercle requis.
   - `coach-space/` et `bureau-admin-space/` : pages de **démonstration**
     protégées (respectivement `circleGuard('coach-staff')` et
-    `circleGuard('bureau-admin')`), destinées à prouver les critères
-    d'acceptation US-001 ; elles seront remplacées par les écrans métier réels
-    au fil des stories suivantes (référentiel US-002, gestion d'équipe, etc.).
+    `circleGuard('bureau-admin')`), destinées à prouver le cloisonnement ;
+    elles seront remplacées par les écrans métier réels (référentiel, gestion
+    d'équipe, etc.).
 - **Intégration au shell** (`app.ts` / `app.html`) : entrée
   connexion/déconnexion et liens de navigation conditionnels par cercle
   (« Espace coach », « Bureau admin »), pilotés par `AuthService`/`hasCircle`.
@@ -168,13 +166,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   protéger l'API correspondante côté serveur.
 - **Changer le rôle d'un compte** : `PUT /users/:id/role` (réservé
   `bureau-admin`) ; effectif à la prochaine connexion du compte cible. Pas
-  d'écran d'administration des rôles dans ce sprint (hors périmètre
-  US001-FRONT) — passage par l'API directement pour l'instant.
+  d'écran d'administration des rôles pour l'instant (DF-005) : passage par
+  l'API directement.
 
 ## Périmètre & limites connues
 
-- Pas d'écran front pour l'attribution de rôle (`PUT /users/:id/role`) : à
-  faire dans une story ultérieure si un écran bureau-admin dédié est requis.
+- Pas d'écran front pour l'attribution de rôle (`PUT /users/:id/role`) :
+  chantier dédié à livrer avant l'usage réel par le bureau (DF-005).
 - `SESSION_SECRET` est actuellement une variable d'environnement de
   développement dans `apps/api/wrangler.toml` ; **doit être provisionné comme
   secret Worker réel** (`wrangler secret put`) avant tout déploiement hors
@@ -193,12 +191,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   déploiement multi-domaine.
 - Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre.
 - Les pages `espace-coach` et `bureau-admin-space` sont des **pages de
-  démonstration** (preuve des critères d'acceptation), pas des écrans
-  métier définitifs.
+  démonstration** (preuve du cloisonnement), pas des écrans métier
+  définitifs.
 
 ## Références
 
-- Story : [US-001 — Socle d'identité et de droits (4 cercles)](../sprint/backlog.md#us-001-socle-didentité-et-de-droits-4-cercles)
 - Décisions techniques : [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1)
   (auth maison, parcours en deux temps), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd--localisation-des-données--tout-en-ue)
   (autorisation côté serveur uniquement), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa--support-mobile-obligatoire)
