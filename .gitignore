@@ -1,8 +1,8 @@
-# Fichiers d'avancement jetables des developers (reprise sur interruption).
-# Persistants en local pour survivre à une coupure, mais hors du versionnement.
-docs/sprint/progress/
+# Rapports de review jetables produits par les agents reviewer-* en fin de dev.
+# Persistants en local (survivent a une compaction de contexte), hors versionnement.
+docs/reviews/
 
-# --- Monorepo Nx + pnpm (SOCLE-T01) ---
+# --- Monorepo Nx + pnpm ---
 # Sorties de compilation
 dist
 tmp
@@ -33,14 +33,14 @@ vitest.config.*.timestamp*
 !.vscode/settings.json
 !.vscode/tasks.json
 
-# --- Cloudflare Worker / Wrangler (SOCLE-T03) ---
+# --- Cloudflare Worker / Wrangler ---
 # Etat local wrangler/miniflare, DB D1 locale, secrets de dev
 .wrangler/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
 
-# --- Terraform / IaC Cloudflare (SOCLE-T04) ---
+# --- Terraform / IaC Cloudflare ---
 # Repertoire de travail provider + etat + secrets. On VERSIONNE .terraform.lock.hcl
 # (verrouillage des versions de providers) mais JAMAIS l'etat ni les variables.
 **/.terraform/*

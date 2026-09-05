@@ -1,7 +1,7 @@
 // ============================================================================
-// PALETTE — thème club Angular Material 3 (THEME-T02 PARTIE A — DT-026 §I)
+// PALETTE — thème club Angular Material 3 (THEME-T02 PARTIE A — DT-031 §I)
 // ============================================================================
-// Contexte : DT-026 (`docs/decisions/decisions-techniques.md`) est la source
+// Contexte : DT-031 (`docs/decisions/decisions-techniques.md`) est la source
 // de vérité DURABLE de la charte graphique (autonome, aucun fichier externe).
 // §I y fixe le mapping Material : thème CLAIR, **primary = noir `#0E0E0E`**
 // (`--black`), **accent = or `#C5B358`** (`--pumas-gold`), **warn = `--loss`
@@ -26,7 +26,7 @@
 //
 // Arguments (primary, secondary, tertiary, neutral, neutral-variant, error) :
 // seuls **primary** (`--black`), **tertiary** (`--pumas-gold`) et **error**
-// (`--loss`) sont fournis par la charte (DT-026 §B/§I) — secondary/neutral/
+// (`--loss`) sont fournis par la charte (DT-031 §B/§I) — secondary/neutral/
 // neutral-variant ne sont **pas spécifiés** par la charte, ils restent donc
 // **dérivés automatiquement** par l'algorithme Material à partir de la
 // teinte primaire (comportement standard, pas une invention du developer).
@@ -36,7 +36,7 @@
 // `tertiary` (`secondary` est TOUJOURS dérivé de `primary`, jamais
 // paramétrable séparément dans cette API). `tertiary` est donc la SEULE
 // option technique pour porter l'accent or, pas un choix arbitraire —
-// **proposé pour confirmation en gate architecture** (DT-026 §I renvoie
+// **proposé pour confirmation en gate architecture** (DT-031 §I renvoie
 // explicitement ce point à THEME-T02 + gate, "hex inchangés").
 @use 'sass:map';
 
@@ -175,9 +175,9 @@ $_rest: (
 );
 
 // Palette PRIMAIRE effective, injectée dans `mat.theme()` (`_theme.scss`) —
-// dérivée de `--black` (`#0E0E0E`, DT-026 §B/§I).
+// dérivée de `--black` (`#0E0E0E`, DT-031 §B/§I).
 $club-primary-palette: map.merge(map.get($_palettes, primary), $_rest);
 
 // Palette TERTIAIRE (accent) effective — dérivée de `--pumas-gold`
-// (`#C5B358`, DT-026 §B/§I).
+// (`#C5B358`, DT-031 §B/§I).
 $club-tertiary-palette: map.merge(map.get($_palettes, tertiary), $_rest);

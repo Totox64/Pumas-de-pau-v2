@@ -1,8 +1,5 @@
 # migrations — schéma D1 (frontière de module)
 
-> Dossier de **frontière** posé par SOCLE-T01. **Outillage & premières
-> migrations livrés par SOCLE-T03** ; les schémas métier suivent (US-001/002).
-
 **Rôle (DT-003/004)** : migrations de schéma de la base **D1** (comptes, rôles,
 référentiel, contenu vitrine). Elles sont **jouées par wrangler + CI**, **jamais
 par Terraform**.

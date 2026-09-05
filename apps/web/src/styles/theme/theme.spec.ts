@@ -4,16 +4,16 @@ import { join } from 'node:path';
 /**
  * Garde-fous structurels du thème club (THEME-T01 structure + THEME-T02
  * PARTIE A branchement couleurs/tokens/mapping Material + PARTIE B polices
- * Archivo auto-hébergées, DT-026, DT-006).
+ * Archivo auto-hébergées, DT-031, DT-006).
  *
- * DT-026 (`docs/decisions/decisions-techniques.md`) est la source de vérité
+ * DT-031 (`docs/decisions/decisions-techniques.md`) est la source de vérité
  * DURABLE et AUTONOME de la charte graphique (palette, tokens, mapping
  * Material, typographie §C). THEME-T02 PARTIE A y puise les couleurs/tokens ;
  * PARTIE B active les binaires réels (police Archivo `.woff2`, logo) fournis
  * par le stakeholder — ces tests vérifient donc :
  *   - que la couche de thème dédiée existe, une responsabilité par fichier
  *     (y compris `_brand-tokens.scss`, ajouté en T02) ;
- *   - que les couleurs DT-026 sont bien branchées dans `_palette.scss`
+ *   - que les couleurs DT-031 sont bien branchées dans `_palette.scss`
  *     (palettes M3 générées, plus de palettes nommées `azure`/`blue` du
  *     défaut socle) et dans `_brand-tokens.scss` (custom properties CSS) ;
  *   - que les couleurs/tokens sont CONFINÉS à ces deux fichiers "source de
@@ -42,8 +42,8 @@ const FORBIDDEN_CDN_PATTERN = /:\/\/[^\s'")]*\.(?:googleapis|gstatic)\.com/i;
 const HEX_COLOR_PATTERN = /#[0-9a-f]{3,8}\b/i;
 
 // Les 2 seuls fichiers autorisés à porter des valeurs hex : la traduction M3
-// (palettes générées à partir des couleurs source DT-026) et la traduction
-// custom-properties (tokens de marque DT-026 §B/§D/§H). Tout le reste de la
+// (palettes générées à partir des couleurs source DT-031) et la traduction
+// custom-properties (tokens de marque DT-031 §B/§D/§H). Tout le reste de la
 // couche de thème (composition, config, typographie) doit rester hex-free.
 const COLOR_SOURCE_FILES = ['_palette.scss', '_brand-tokens.scss'];
 
@@ -76,14 +76,14 @@ describe('Couche de thème club — structure (fichiers)', () => {
   });
 });
 
-describe('Mapping Material — couleurs DT-026 branchées (THEME-T02 PARTIE A)', () => {
+describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)', () => {
   it('`_palette.scss` ne référence plus les palettes nommées du défaut socle (`azure-blue`)', () => {
     const content = readTheme('_palette.scss');
     expect(content).not.toMatch(/mat\.\$azure-palette/);
     expect(content).not.toMatch(/mat\.\$blue-palette/);
   });
 
-  it('`_palette.scss` expose des palettes M3 générées depuis les couleurs source DT-026 §I (primary/tertiary)', () => {
+  it('`_palette.scss` expose des palettes M3 générées depuis les couleurs source DT-031 §I (primary/tertiary)', () => {
     const content = readTheme('_palette.scss');
     expect(content).toMatch(/\$club-primary-palette\s*:/);
     expect(content).toMatch(/\$club-tertiary-palette\s*:/);
@@ -93,7 +93,7 @@ describe('Mapping Material — couleurs DT-026 branchées (THEME-T02 PARTIE A)',
     expect(content).toMatch(/\b100:\s*#ffffff/);
   });
 
-  it('`_brand-tokens.scss` émet les tokens de marque DT-026 §B/§H (valeurs exactes)', () => {
+  it('`_brand-tokens.scss` émet les tokens de marque DT-031 §B/§H (valeurs exactes)', () => {
     const content = readTheme('_brand-tokens.scss');
     const expectedTokens: Record<string, string> = {
       '--pumas-gold': '#c5b358',
@@ -118,7 +118,7 @@ describe('Mapping Material — couleurs DT-026 branchées (THEME-T02 PARTIE A)',
     }
   });
 
-  it('`_brand-tokens.scss` émet les tokens transverses DT-026 §D (espacements/rayons/ombres/focus)', () => {
+  it('`_brand-tokens.scss` émet les tokens transverses DT-031 §D (espacements/rayons/ombres/focus)', () => {
     const content = readTheme('_brand-tokens.scss');
     for (const token of [
       '--radius-input',
@@ -147,7 +147,7 @@ describe('Mapping Material — couleurs DT-026 branchées (THEME-T02 PARTIE A)',
     const content = readTheme('_theme.scss');
     expect(content).toContain('mat.theme(');
     // Les 3 axes de tokens Material (couleur/typo/densité) doivent transiter
-    // par ce fichier — c'est le contrat "point d'injection" de DT-026.
+    // par ce fichier — c'est le contrat "point d'injection" de DT-031.
     expect(content).toMatch(/color\s*:/);
     expect(content).toMatch(/typography\s*:/);
     expect(content).toMatch(/density\s*:/);
@@ -155,7 +155,7 @@ describe('Mapping Material — couleurs DT-026 branchées (THEME-T02 PARTIE A)',
   });
 });
 
-describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, DT-026 §C)', () => {
+describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, DT-031 §C)', () => {
   const fontsDir = join(publicThemeDir, 'fonts');
 
   it('`_typography.scss` documente le branchement PARTIE B (mention historique conservée)', () => {
@@ -170,7 +170,7 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
     expect(content).not.toMatch(/\$club-font-faces:\s*\(\s*\)\s*;/);
   });
 
-  it('une entrée `$club-font-faces` par graisse livrée : Archivo 400/500/600/700, Archivo Narrow 400/700 (DT-026 §C)', () => {
+  it('une entrée `$club-font-faces` par graisse livrée : Archivo 400/500/600/700, Archivo Narrow 400/700 (DT-031 §C)', () => {
     const content = readTheme('_typography.scss');
     for (const weight of [400, 500, 600, 700]) {
       expect(content).toMatch(new RegExp(`archivo-latin-${weight}-normal\\.woff2`));

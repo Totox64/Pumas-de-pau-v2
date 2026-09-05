@@ -2,7 +2,7 @@
 
 Assets logo **réels** du club, produits à partir des sources fournies par le
 stakeholder (blasons/lockups PNG+PDF, licence club — usage interne au dépôt).
-DT-026 §G : « le logo clair sur fond clair » est à éviter → chaque variante
+DT-031 §G : « le logo clair sur fond clair » est à éviter → chaque variante
 sombre/claire ci-dessous est prévue pour la surface qui va avec.
 
 | Fichier | Description | Surface prévue |
@@ -16,7 +16,7 @@ sombre/claire ci-dessous est prévue pour la surface qui va avec.
 | `favicon-32.png`, `favicon-16.png` | PNG unitaires (alternative moderne à `.ico`) | `<link rel="icon" sizes="...">` |
 
 Couleurs : les fichiers vectoriels ont été recolorés aux valeurs **exactes**
-DT-026 (`--black #0E0E0E`, `--pumas-gold #C5B358`) — le PDF source, converti
+DT-031 (`--black #0E0E0E`, `--pumas-gold #C5B358`) — le PDF source, converti
 en SVG via `pdftocairo`, introduisait une légère dérive colorimétrique
 (noir/or légèrement ternis) non voulue par la charte ; vérifié contre les
 PNG sources du stakeholder (pixels `#000000`/`#C5B458`, quasi identiques aux

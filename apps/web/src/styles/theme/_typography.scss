@@ -1,5 +1,5 @@
 // ============================================================================
-// TYPOGRAPHIE — pipeline de police auto-hébergée (RGPD DT-006 / DT-026 §C)
+// TYPOGRAPHIE — pipeline de police auto-hébergée (RGPD DT-006 / DT-031 §C)
 // ============================================================================
 @use 'sass:list';
 @use 'sass:map';
@@ -8,14 +8,14 @@
 // (`fonts.googleapis.com` / `fonts.gstatic.com` interdits — le socle a
 // retiré Google Fonts car l'IP du visiteur partait hors UE).
 //
-// PARTIE B (THEME-T02) : DT-026 §C fixe la famille de police du club
+// PARTIE B (THEME-T02) : DT-031 §C fixe la famille de police du club
 // (`Archivo` / `Archivo Narrow`, woff2 auto-hébergées). Les binaires réels
 // (sous-set latin, licence SIL OFL) sont désormais déposés dans
 // `apps/web/public/theme/fonts/<famille>/` (voir le README de ce dossier) et
 // déclarés ci-dessous dans `$club-font-faces` : le pipeline est ACTIF.
-// Graisses livrées : Archivo 400/500/600/700 (texte courant/titres, DT-026
+// Graisses livrées : Archivo 400/500/600/700 (texte courant/titres, DT-031
 // §C) ; Archivo Narrow 400/700 (le 700 est la graisse essentielle —
-// capitales, sur-titres, étiquettes, DT-026 §C/§F ; le 400 est fourni en
+// capitales, sur-titres, étiquettes, DT-031 §C/§F ; le 400 est fourni en
 // complément pour les usages Narrow non gras s'ils apparaissent). Servis en
 // statique par Cloudflare Pages (résidence UE, DT-006) — zéro CDN tiers.
 //
@@ -38,12 +38,12 @@ $system-font-stack:
   Arial,
   sans-serif;
 
-// Nom de la famille de police du club (DT-026 §C, `--font-sans`). Posé dès
+// Nom de la famille de police du club (DT-031 §C, `--font-sans`). Posé dès
 // PARTIE A ; le fichier `.woff2` réel (PARTIE B) est désormais fourni et
 // chargé via `$club-font-faces` ci-dessous.
 $club-font-family-name: 'Archivo';
 
-// Nom de la famille "étiquette" (DT-026 §C, `--font-label`). Distincte de
+// Nom de la famille "étiquette" (DT-031 §C, `--font-label`). Distincte de
 // `$club-font-family-name` : nécessaire pour émettre ses propres
 // `@font-face` (Archivo Narrow n'est pas la même famille CSS qu'Archivo).
 $club-label-font-family-name: 'Archivo Narrow';
@@ -63,7 +63,7 @@ $icon-font-family-name: 'Material Icons';
 //    src: url('/theme/fonts/<famille>/<famille>-regular.woff2') format('woff2'))
 // Fichiers déposés dans `apps/web/public/theme/fonts/<famille>/` (voir le
 // README de ce dossier), servis en statique par Cloudflare Pages (UE, DT-006).
-// Archivo : 400/500/600/700 (texte courant/titres, DT-026 §C). Archivo
+// Archivo : 400/500/600/700 (texte courant/titres, DT-031 §C). Archivo
 // Narrow : 400/700 (700 = graisse essentielle capitales/étiquettes §C/§F).
 $club-font-faces: (
   (
@@ -145,10 +145,10 @@ $typography-font-family: $system-font-stack;
   $typography-font-family: list.join($club-font-family-name, $system-font-stack, $separator: comma);
 }
 
-// Pile de la police d'étiquette (DT-026 §C, `--font-label`) — Archivo
+// Pile de la police d'étiquette (DT-031 §C, `--font-label`) — Archivo
 // Narrow, capitales uniquement, JAMAIS en texte courant (voir
 // `_brand-tokens.scss` où ce token est exposé en variable CSS). Non
 // consommée par `mat.theme()` (Material reste sur `$typography-font-family`
-// / `--font-sans` uniquement — DT-026 : « typo Material sur --font-sans »).
+// / `--font-sans` uniquement — DT-031 : « typo Material sur --font-sans »).
 // Chargée via les `@font-face` Narrow de `$club-font-faces` (PARTIE B active).
 $club-label-font-family: list.join(($club-label-font-family-name, $club-font-family-name), $system-font-stack, $separator: comma);

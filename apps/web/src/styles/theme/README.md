@@ -1,7 +1,7 @@
 # Couche de thème club — structure (THEME-T01)
 
 Ce dossier porte la **thématisation Angular Material 3** de l'application,
-isolée hors de `styles.scss` (DT-026, `docs/sprint/exec-plan.md` §4).
+isolée hors de `styles.scss` (DT-031, `docs/sprint/exec-plan.md` §4).
 
 **THEME-T01 pose la structure. Aucune valeur de charte n'est gravée ici** :
 chaque emplacement charte-dépendant est un placeholder marqué
@@ -18,7 +18,7 @@ par **THEME-T02**, sans changer cette architecture.
 | `_theme.scss` | **Point d'injection unique** dans `mat.theme()` (Angular Material). Compose les 3 fichiers ci-dessus. `styles.scss` n'`@use` que ce module. |
 | `theme.spec.ts` | Garde-fous structurels (TDD) : placeholders présents, aucune couleur hex en dur, aucun CDN de police tiers, refactor de `styles.scss` effectif. |
 
-## Règle dure (anti-rework, DT-026)
+## Règle dure (anti-rework, DT-031)
 
 Les écrans (composants) consomment **exclusivement** les variables système
 `--mat-sys-*` émises par `mat.theme()` (ou des tokens explicitement exposés

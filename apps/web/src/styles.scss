@@ -1,5 +1,5 @@
 // Theming Angular Material 3 (M3) est délégué à la couche de thème club
-// dédiée (`apps/web/src/styles/theme/`, DT-026) — voir le README de ce
+// dédiée (`apps/web/src/styles/theme/`, DT-031) — voir le README de ce
 // dossier pour l'architecture (palette/typo/densité/point d'injection) et
 // la liste des valeurs charte encore en attente (THEME-T02 PARTIE B).
 // `styles.scss` ne fait plus qu'`@use` cette couche : aucune valeur de
@@ -22,7 +22,7 @@
 html {
   height: 100%;
   @include club-theme.apply-color-and-density;
-  // Tokens de marque DT-026 (`--pumas-*`, `--space-*`, `--radius-*`,
+  // Tokens de marque DT-031 (`--pumas-*`, `--space-*`, `--radius-*`,
   // `--shadow-*`, `--focus-ring`, `--font-sans`/`--font-label`…) — voir
   // `styles/theme/_brand-tokens.scss`.
   @include club-theme.apply-brand-tokens;

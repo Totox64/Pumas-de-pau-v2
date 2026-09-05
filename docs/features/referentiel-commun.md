@@ -122,7 +122,7 @@ Les 5 routes sont protégées par `canActivate: [circleGuard('bureau-admin')]`
 (même garde que le socle US-001) — y compris la vue effectif, dont
 l'endpoint back exige seulement `coach-staff` : `bureau-admin` satisfait ce
 rang par hiérarchie (`CIRCLE_RANK`). Écrans **mobile-first**, Angular
-Material, thème/tokens système (habillage final via THEME-T02, DT-026) — pas
+Material, thème/tokens système (habillage final via THEME-T02, DT-031) — pas
 de valeur de charte en dur.
 
 ## Comment l'utiliser
@@ -177,7 +177,7 @@ incrément ultérieur si le besoin le justifie.
   d'une future story touchant `testing/`.
 - Exercice des droits RGPD (accès/suppression) = process manuel bureau
   (DF-004), pas d'outillage applicatif — voir « Volet US-010 » ci-dessus.
-- Tokens de thème (`--space-*`/`--pumas-*`, DT-026) pas encore émis en CSS au
+- Tokens de thème (`--space-*`/`--pumas-*`, DT-031) pas encore émis en CSS au
   moment de la livraison des écrans (THEME-T02 pas encore passé) : les
   écrans du référentiel suivent la même convention provisoire que les écrans
   du socle (`login`/`register`), pas une régression propre à cette feature.
@@ -190,7 +190,7 @@ incrément ultérieur si le besoin le justifie.
   (exercice des droits = process manuel bureau), [DF-001](../decisions/decisions-fonctionnelles.md)
   (cadre RGPD/mineurs du MVP).
 - Décisions techniques : [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd--localisation-des-données--tout-en-ue)
-  (autorisation côté serveur uniquement, données en UE), [DT-026](../decisions/decisions-techniques.md#dt-026-thème-club-identité-visuelle--charte-graphique-inlinée--traduction-en-thème-angular-material)
+  (autorisation côté serveur uniquement, données en UE), [DT-031](../decisions/decisions-techniques.md#dt-031-thème-club-identité-visuelle--mapping-angular-material)
   (thème Material / tokens).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`.
 - Back : `apps/api/src/routes/referentiel.ts`, `apps/api/src/referentiel/`

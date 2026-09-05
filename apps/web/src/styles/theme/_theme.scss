@@ -1,5 +1,5 @@
 // ============================================================================
-// POINT D'INJECTION — couche de thème club → Angular Material 3 (DT-026)
+// POINT D'INJECTION — couche de thème club → Angular Material 3 (DT-031)
 // ============================================================================
 // Fichier unique où les tokens (`_palette.scss`, `_typography.scss`,
 // `_tokens.scss`, `_brand-tokens.scss`) sont injectés dans `mat.theme()` et
@@ -42,7 +42,7 @@ $color-scheme: tokens.$club-color-scheme;
   @include typography.generate-font-faces;
 }
 
-// Émet les tokens de marque DT-026 §B/§D/§H en custom properties CSS
+// Émet les tokens de marque DT-031 §B/§D/§H en custom properties CSS
 // (`--pumas-gold`, `--space-*`, `--radius-*`, `--shadow-*`, `--focus-ring`,
 // `--font-sans`/`--font-label`…). Appeler DANS un sélecteur (ex. `html { }`,
 // comme `apply-color-and-density`) : ce sont des déclarations CSS standard.

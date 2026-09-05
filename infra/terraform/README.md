@@ -1,6 +1,6 @@
 # infra/terraform — IaC Cloudflare
 
-> Contenu livré par **SOCLE-T04**. Déclare les **ressources d'infra Cloudflare**
+> Déclare les **ressources d'infra Cloudflare**
 > du projet en Terraform (provider `cloudflare/cloudflare` ~> 5.0).
 
 ## Rôle & frontière (DT-003)

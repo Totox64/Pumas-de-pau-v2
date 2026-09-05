@@ -1,26 +1,26 @@
 // ============================================================================
 // TOKENS TRANSVERSES — densité / nom du thème / schéma clair-sombre
 // ============================================================================
-// Résolus par DT-026 (charte durable) : voir §I (mapping Material) et le
-// reliquat "Points restant à confirmer" de DT-026 (densité/nom du thème
+// Résolus par DT-031 (charte durable) : voir §I (mapping Material) et le
+// reliquat "Points restant à confirmer" de DT-031 (densité/nom du thème
 // non structurants, tranchés ici en THEME-T02 ; câblage M3 de l'accent
 // traité dans `_palette.scss`).
 
-// Densité Material NON chiffrée par la charte (DT-026 : "non spécifiée →
+// Densité Material NON chiffrée par la charte (DT-031 : "non spécifiée →
 // défaut socle 0, à valider en gate sans contredire les hauteurs/tactile
 // §E"). `0` conservé : compatible avec les hauteurs de bouton 36/46/56px et
-// le minimum tactile 44px mobile de DT-026 §E (une densité négative les
+// le minimum tactile 44px mobile de DT-031 §E (une densité négative les
 // réduirait). Décision proposée en gate architecture, pas de valeur inventée
-// au-delà de ce que DT-026 autorise explicitement.
+// au-delà de ce que DT-031 autorise explicitement.
 $club-density: 0;
 
 // Nom du thème (interne, documentaire — aucune incidence sur `mat.theme()`,
-// pas de paramètre "nom" côté Material). Non imposé par la charte (DT-026 :
+// pas de paramètre "nom" côté Material). Non imposé par la charte (DT-031 :
 // "nom du thème SCSS ... non imposé → choix THEME-T01/T02, à confirmer en
 // revue"). Proposé : identifiant technique du club, pas une valeur de
 // charte — à confirmer en gate architecture.
 $club-theme-name: 'pumas-de-pau';
 
-// Schéma clair/sombre — DT-026 : "dark mode ce sprint — écarté (thème clair
+// Schéma clair/sombre — DT-031 : "dark mode ce sprint — écarté (thème clair
 // uniquement)". Décision actée, pas un placeholder restant.
 $club-color-scheme: light;
