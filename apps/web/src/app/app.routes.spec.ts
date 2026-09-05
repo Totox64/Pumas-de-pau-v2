@@ -54,7 +54,7 @@ async function navigateWithSession(
   sessionUser: UserDto | null,
 ): Promise<void> {
   const hydration = firstValueFrom(authService.ensureHydrated());
-  const req = httpMock.expectOne('/auth/me');
+  const req = httpMock.expectOne('/api/auth/me');
   if (sessionUser) {
     req.flush({ user: sessionUser });
   } else {
@@ -145,5 +145,76 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     );
 
     expect(router.url).toBe('/espace-coach');
+  });
+
+  describe('routes /referentiel/* (US002-FRONT — garde bureau-admin)', () => {
+    it('(e) un coach-staff est bloqué sur le hub /referentiel', async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(harness, httpMock, authService, '/referentiel', COACH);
+
+      expect(router.url).toBe('/access-denied');
+    });
+
+    it('(f) un bureau-admin accède au hub /referentiel', async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(harness, httpMock, authService, '/referentiel', ADMIN);
+
+      expect(router.url).toBe('/referentiel');
+    });
+
+    it('(g) un bureau-admin accède à /referentiel/categories', async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel/categories',
+        ADMIN,
+      );
+
+      expect(router.url).toBe('/referentiel/categories');
+      httpMock.expectOne('/api/categories').flush({ categories: [] });
+    });
+
+    it('(h) un bureau-admin accède à /referentiel/equipes/:id/effectif (rang suffisant malgré une exigence back coach-staff)', async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel/equipes/team-1/effectif',
+        ADMIN,
+      );
+
+      expect(router.url).toBe('/referentiel/equipes/team-1/effectif');
+      httpMock.expectOne('/api/teams/team-1/effectif').flush({
+        team: {
+          id: 'team-1',
+          categoryId: 'cat-1',
+          name: 'Équipe 1',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        players: [],
+      });
+    });
+
+    it("(i) un visiteur non connecté est redirigé vers /login sur l'écran joueurs", async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel/joueurs',
+        null,
+      );
+
+      expect(router.url).toBe('/login');
+    });
   });
 });

@@ -3,6 +3,7 @@ import type { AppEnv } from './bindings';
 import { healthRoute } from './routes/health';
 import { authRoute } from './routes/auth';
 import { usersRoute } from './routes/users';
+import { referentielRoute } from './routes/referentiel';
 
 /**
  * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
@@ -24,6 +25,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', healthRoute);
   app.route('/', authRoute);
   app.route('/', usersRoute);
+  app.route('/', referentielRoute);
 
   return app;
 }
