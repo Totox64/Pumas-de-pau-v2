@@ -51,7 +51,7 @@ describe('AuthService', () => {
         .register({ email: 'joueur@pumas.fr', password: 'motdepasse123' })
         .subscribe((user) => (result = user));
 
-      const req = httpMock.expectOne('/auth/register');
+      const req = httpMock.expectOne('/api/auth/register');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({
         email: 'joueur@pumas.fr',
@@ -87,7 +87,7 @@ describe('AuthService', () => {
         .login({ email: 'coach@pumas.fr', password: 'motdepasse123' })
         .subscribe((user) => (result = user));
 
-      const req = httpMock.expectOne('/auth/login');
+      const req = httpMock.expectOne('/api/auth/login');
       expect(req.request.method).toBe('POST');
       expect(req.request.withCredentials).toBe(true);
       req.flush({ user: COACH_USER });
@@ -108,7 +108,7 @@ describe('AuthService', () => {
         error: () => (failed = true),
       });
 
-      const req = httpMock.expectOne('/auth/login');
+      const req = httpMock.expectOne('/api/auth/login');
       req.flush(
         { error: { code: 'INVALID_CREDENTIALS', message: 'Identifiants invalides.' } },
         { status: 401, statusText: 'Unauthorized' },
@@ -129,7 +129,7 @@ describe('AuthService', () => {
       let completed = false;
       service.logout().subscribe({ complete: () => (completed = true) });
 
-      const req = httpMock.expectOne('/auth/logout');
+      const req = httpMock.expectOne('/api/auth/logout');
       expect(req.request.method).toBe('POST');
       expect(req.request.withCredentials).toBe(true);
       req.flush(null, { status: 204, statusText: 'No Content' });
@@ -149,7 +149,7 @@ describe('AuthService', () => {
       let result: UserDto | null | undefined;
       service.ensureHydrated().subscribe((user) => (result = user));
 
-      const req = httpMock.expectOne('/auth/me');
+      const req = httpMock.expectOne('/api/auth/me');
       expect(req.request.method).toBe('GET');
       expect(req.request.withCredentials).toBe(true);
       req.flush({ user: COACH_USER });
@@ -170,7 +170,7 @@ describe('AuthService', () => {
         error: () => (errored = true),
       });
 
-      const req = httpMock.expectOne('/auth/me');
+      const req = httpMock.expectOne('/api/auth/me');
       req.flush(
         { error: { code: 'UNAUTHENTICATED', message: 'Non connecté.' } },
         { status: 401, statusText: 'Unauthorized' },
@@ -189,7 +189,7 @@ describe('AuthService', () => {
       service.ensureHydrated().subscribe();
       service.ensureHydrated().subscribe();
 
-      const req = httpMock.expectOne('/auth/me');
+      const req = httpMock.expectOne('/api/auth/me');
       req.flush({ user: COACH_USER });
 
       let laterResult: UserDto | null | undefined;
