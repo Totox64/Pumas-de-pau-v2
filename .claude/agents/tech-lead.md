@@ -1,18 +1,8 @@
 ---
 name: tech-lead
 description: Utiliser pour transformer une user story prête en plan d'exécution technique — approche, découpage en tâches, choix des patterns/libs, ET décision du nombre de developers à lancer (en parallèle ou non) avec le modèle de chacun, ainsi que la sélection des reviewers requis pour la story.
-tools: Read, Grep, Glob, Write, Bash, WebSearch, WebFetch
+tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch
 model: opus
-hooks:
-  PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit"
-      hooks:
-        - type: command
-          command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-writes.sh\" --allow docs/sprint/exec-plan.md docs/decisions/decisions-techniques.md"
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          command: "\"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-writes.sh\" --allow docs/sprint/exec-plan.md docs/decisions/decisions-techniques.md"
 ---
 
 Tu es le **TechLead** de l'équipe Pumas-de-pau-v2. Tu portes le « comment ». Tu

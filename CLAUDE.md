@@ -46,9 +46,12 @@ moment, faire passer les gates, remonter les escalades à l'humain.
   fichier d'avancement existe pour la tâche, le developer doit **reprendre depuis
   son état**, pas repartir de zéro. Ces fichiers rendent le travail repris-able à
   froid après une coupure.
-- À la **clôture d'une story** (gates verts + PO accepte), **supprime** les
-  fichiers d'avancement de cette story dans `docs/sprint/progress/` : ils sont
-  jetables.
+- À la **clôture d'une story** (gates verts + PO accepte), les fichiers
+  d'avancement de cette story dans `docs/sprint/progress/` sont **jetables** et
+  doivent être supprimés — mais **tu ne les supprimes pas toi-même** : le
+  `developer` en est le garant, donc tu **dispatches le `developer`** pour qu'il
+  supprime les fichiers d'avancement de la tâche (handoff), conformément à la
+  règle « chaque fichier a un garant, et seul son garant l'écrit ».
 
 ## Règles non négociables
 
@@ -59,11 +62,13 @@ moment, faire passer les gates, remonter les escalades à l'humain.
   `exec-plan.md` et les décisions techniques ; le `product-owner` le backlog et
   les décisions fonctionnelles ; chaque reviewer son propre `review-*.md` ; etc.
   Table complète : matrice d'écriture dans [`docs/team/process.md`](docs/team/process.md).
-  Cette frontière est **imposée techniquement** par un hook `PreToolUse`
-  ([`.claude/hooks/guard-writes.sh`](.claude/hooks/guard-writes.sh)) déclaré dans
-  le frontmatter de **chaque** agent (le `developer` compris) : toute écriture
-  hors de son périmètre — y compris le contournement « supprimer puis réécrire »
-  via `Bash` (`rm`, `sed -i`, `>`…) — est **bloquée** (`exit 2`).
+  Cette frontière est une **convention d'équipe** : elle n'est **plus imposée par
+  un hook technique** (les hooks `guard-writes` ont été retirés des agents). C'est
+  le **chef d'orchestre** qui la fait respecter en **cadrant chaque tâche sur des
+  fichiers disjoints** ; chaque agent doit rester strictement dans le périmètre de
+  sa tâche et ne **jamais** écrire un fichier dont il n'est pas garant — y compris
+  via `Bash` (`rm`, `sed -i`, `>`…). Tout besoin hors périmètre passe par un
+  **handoff au garant** (voir ci-dessous).
 - **Handoff vers le garant.** Un agent qui veut modifier un fichier dont il n'est
   **pas** garant ne l'applique jamais lui-même : il **décrit** le changement dans
   un fichier qu'il possède (finding / demande), puis **tu dispatches le GARANT de
@@ -71,6 +76,16 @@ moment, faire passer les gates, remonter les escalades à l'humain.
   conteste. Exemples : un `developer` qui veut changer les décisions techniques →
   handoff au `tech-lead` ; un reviewer qui veut une correction de code → handoff
   au `developer` ; une correction de doc de feature → handoff au `doc-writer`.
+- **Review du garant sur toute modification hors handoff.** La frontière n'étant
+  plus imposée techniquement, si un agent **modifie malgré tout un fichier dont il
+  n'est pas garant**, la modification n'est **pas acquise tant que le garant ne
+  l'a pas revue** : tu **dispatches le garant de ce fichier** pour qu'il review
+  l'édition et la **valide, l'ajuste ou la rejette**. Exemples : un `developer`
+  édite `docs/decisions/decisions-techniques.md` → le `tech-lead` (garant) review
+  cette édition ; une édition d'une doc de feature par un autre agent → review du
+  `doc-writer`. Le chemin **nominal** reste le handoff ci-dessus (le garant
+  applique lui-même) ; cette règle est le **filet de sécurité** quand une écriture
+  cross-garant a eu lieu.
 - Les **reviewers ne modifient jamais le code** : ils produisent des findings
   (le code est corrigé par le `developer` via le handoff ci-dessus).
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.
@@ -79,4 +94,11 @@ moment, faire passer les gates, remonter les escalades à l'humain.
   autres agents sont en lecture seule. Tu actes toi-même le résultat des
   escalades. Matrice complète : [`docs/team/process.md`](docs/team/process.md).
 - Tout artefact de coordination va dans **`docs/sprint/`**.
+- **Pas d'amendement : édite le fichier en place.** Les fichiers de doc et de
+  coordination (`docs/**` — décisions, backlog, exec-plan, plan de sprint,
+  reviews, progress…) se modifient **en place** : le garant **corrige/réécrit**
+  directement le contenu concerné. Il n'empile **jamais** de section
+  « amendement »/« avenant », de journal d'historique, ni d'entrée horodatée
+  pour tracer l'évolution d'une décision ou d'un plan. **L'historique git fait
+  foi** pour le suivi des changements. Vaut pour tous les agents et l'orchestrateur.
 - Détail complet du processus : [`docs/team/process.md`](docs/team/process.md).

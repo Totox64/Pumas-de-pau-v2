@@ -67,9 +67,11 @@ Tout artefact de coordination vit dans `docs/sprint/` :
 
 Les fichiers de `docs/sprint/progress/` sont **jetables** : un par tâche (pas de
 conflit entre developers parallèles), mis à jour en continu pour permettre une
-reprise à froid, et **supprimés à la clôture de la story** par le chef
-d'orchestre. Ils sont ignorés par git (voir `.gitignore`) mais persistent en
-local pour survivre à une interruption.
+reprise à froid, et **supprimés à la clôture de la story**. Le `developer` en
+étant le garant, cette suppression **passe par lui** (le chef d'orchestre
+**dispatche le `developer`** pour supprimer les fichiers de la tâche — handoff),
+et non par une suppression directe de l'orchestrateur. Ils sont ignorés par git
+(voir `.gitignore`) mais persistent en local pour survivre à une interruption.
 
 ## Documentation persistante des features
 
@@ -128,8 +130,9 @@ le stakeholder.
 - Documentation à jour (si gate doc requis)
 - Critères d'acceptation validés par le PO
 - Fichiers d'avancement jetables (`docs/sprint/progress/`) de la story **supprimés**
+  (via **handoff au `developer` garant**, pas par l'orchestrateur)
 
-## Matrice d'écriture / propriété (imposée techniquement)
+## Matrice d'écriture / propriété (convention d'équipe)
 
 Au-delà de la matrice des *décisions* ci-dessus, **chaque fichier a UN garant, et
 seul son garant l'écrit** — le `developer` compris, qui n'est PAS un éditeur
@@ -146,22 +149,18 @@ universel : il possède le code, pas les docs des autres.
 | `docs/sprint/review-architecture.md`             | `reviewer-architecture`   | —                 |
 | `docs/sprint/review-documentation.md`            | `reviewer-documentation`  | —                 |
 
-L'**orchestrateur** (session principale) n'est pas un sous-agent : il n'est pas
-soumis à ces hooks et garde le L+É de la matrice des décisions.
+L'**orchestrateur** (session principale) n'est pas un sous-agent et garde le L+É
+de la matrice des décisions.
 
-Cette frontière n'est pas qu'une convention : elle est **appliquée par un hook**
-`PreToolUse` (`.claude/hooks/guard-writes.sh`) déclaré dans le frontmatter de
-**chaque** agent. Deux modes :
-- **garants de docs** (`--allow`) : n'écrivent QUE leur(s) fichier(s) ; leur
-  `Bash` est **lecture seule** (produire un artefact passe par l'outil `Write`) ;
-- **`developer`** (`--deny docs --except docs/sprint/progress`) : écrit partout
-  SAUF sous `docs/` (hormis son `progress/`) ; son `Bash` peut muter le code mais
-  **pas** un chemin protégé d'un autre garant.
-
-Dans tous les cas le hook **bloque** (`exit 2`) tout `Write`/`Edit` hors
-périmètre **et** toute commande `Bash` mutante visant une cible interdite (`rm`,
-`mv`, `sed -i`, `tee`, redirections `>`/`>>`…) — c.-à-d. le contournement
-« supprimer puis réécrire ».
+Cette frontière est une **convention d'équipe** : elle n'est **plus appliquée par
+un hook** (les hooks `guard-writes` ont été retirés du frontmatter des agents).
+C'est le **chef d'orchestre** qui la fait tenir en **cadrant chaque tâche sur des
+fichiers disjoints** et en dispatchant le bon garant. Chaque agent doit donc :
+- rester **strictement** dans le périmètre de sa tâche, ne **jamais** écrire un
+  fichier dont il n'est pas garant — ni via `Write`/`Edit`, ni via une commande
+  `Bash` mutante (`rm`, `mv`, `sed -i`, `tee`, redirections `>`/`>>`…), y compris
+  le contournement « supprimer puis réécrire » ;
+- faire passer tout besoin hors périmètre par un **handoff au garant** (ci-dessous).
 
 ### Handoff vers le garant
 
@@ -178,12 +177,23 @@ Exemples : `developer` → changement des décisions techniques ⇒ handoff au
 `tech-lead` ; reviewer → correction de code ⇒ handoff au `developer` ; correction
 d'une doc de feature ⇒ handoff au `doc-writer`.
 
+**Review du garant sur toute modification hors handoff (filet de sécurité).** La
+frontière n'étant plus imposée par un hook, une écriture **cross-garant** est
+techniquement possible. Si elle a lieu — un agent modifie un fichier dont il
+n'est pas garant — la modification **n'est pas acquise tant que le garant de ce
+fichier ne l'a pas revue** : l'orchestrateur **dispatche ce garant** pour qu'il
+review l'édition et la **valide, l'ajuste ou la rejette**. Exemple : un
+`developer` édite `docs/decisions/decisions-techniques.md` ⇒ le `tech-lead`
+(garant) review l'édition. Le chemin nominal reste le handoff (le garant applique
+lui-même) ; cette règle couvre le cas où ça n'a pas été respecté.
+
 ## Règles
 
 - **Haiku interdit** pour les developers : Sonnet minimum, Opus pour le complexe.
-- **Chaque fichier a un garant unique** ; seul lui l'écrit (frontière imposée par
-  le hook `guard-writes.sh`, cf. *Matrice d'écriture / propriété*). Un agent qui
-  veut modifier un fichier d'un autre garant passe par le **handoff** ci-dessus.
+- **Chaque fichier a un garant unique** ; seul lui l'écrit (frontière de
+  **convention**, tenue par le cadrage de l'orchestrateur, cf. *Matrice d'écriture
+  / propriété*). Un agent qui veut modifier un fichier d'un autre garant passe par
+  le **handoff** ci-dessus.
 - Les reviewers **ne modifient pas** le code : ils produisent des findings ;
   toute correction de code passe par le `developer` (garant du code).
 - Un gate **bloquant** non résolu interdit le merge.
