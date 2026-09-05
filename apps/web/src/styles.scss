@@ -1,42 +1,38 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
-@use '@angular/material' as mat;
+// Theming Angular Material 3 (M3) est délégué à la couche de thème club
+// dédiée (`apps/web/src/styles/theme/`, DT-026) — voir le README de ce
+// dossier pour l'architecture (palette/typo/densité/point d'injection) et
+// la liste des valeurs charte encore en attente (THEME-T02 PARTIE B).
+// `styles.scss` ne fait plus qu'`@use` cette couche : aucune valeur de
+// thème (couleur, police, densité) n'est déclarée ici en dur, et l'appel au
+// mixin de theming Material vit désormais dans `styles/theme/_theme.scss`.
+@use './styles/theme/theme' as club-theme;
+// Règle CSS `.material-icons` attendue par `<mat-icon>` (BUG001-T01,
+// DT-030). Fichier dédié hors du point d'injection `theme.scss` (pas de
+// valeur de charte/token à injecter, juste la règle CSS standard Material
+// Icons) : `@use` suffit à l'émettre — Sass inclut les règles CSS top-level
+// d'un module `@use` dans la sortie compilée.
+@use './styles/theme/icons';
 
-// Pile de polices système (SOCLE-FIX/M3) : aucune webfont tierce chargée au
-// runtime (Roboto via fonts.googleapis.com/fonts.gstatic.com violait DT-006 —
-// résidence UE/RGPD, l'IP du visiteur étant transmise à Google, hors UE).
-// Zéro dépendance réseau, rendu instantané, conforme dès le socle.
-$system-font-stack:
-  system-ui,
-  -apple-system,
-  'Segoe UI',
-  Roboto,
-  Helvetica,
-  Arial,
-  sans-serif;
+// Pipeline de police auto-hébergée (RGPD DT-006) : émet les `@font-face`
+// déclarés dans la couche de thème (Archivo/Archivo Narrow — PARTIE B —
+// ainsi que Material Icons, BUG001-T01/DT-030). Appelé HORS sélecteur :
+// `@font-face` n'est pas imbricable.
+@include club-theme.apply-font-faces;
 
 html {
   height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: $system-font-stack,
-      density: 0,
-    )
-  );
+  @include club-theme.apply-color-and-density;
+  // Tokens de marque DT-026 (`--pumas-*`, `--space-*`, `--radius-*`,
+  // `--shadow-*`, `--focus-ring`, `--font-sans`/`--font-label`…) — voir
+  // `styles/theme/_brand-tokens.scss`.
+  @include club-theme.apply-brand-tokens;
 }
 
 body {
   // Default the application to a light color theme. This can be changed to
   // `dark` to enable the dark color theme, or to `light dark` to defer to the
   // user's system settings.
-  color-scheme: light;
+  color-scheme: club-theme.$color-scheme;
 
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these

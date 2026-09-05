@@ -1,0 +1,66 @@
+# Assets police — Archivo / Archivo Narrow / Material Icons
+
+Fichiers de police **réels** de la charte club (DT-026 §C), sous-set latin,
+licence **SIL Open Font License** (auto-hébergement autorisé) :
+
+```
+archivo/archivo-latin-400-normal.woff2
+archivo/archivo-latin-500-normal.woff2
+archivo/archivo-latin-600-normal.woff2
+archivo/archivo-latin-700-normal.woff2
+archivo-narrow/archivo-narrow-latin-400-normal.woff2
+archivo-narrow/archivo-narrow-latin-700-normal.woff2
+```
+
+Déclarés dans `apps/web/src/styles/theme/_typography.scss`
+(`$club-font-faces`) — pipeline `@font-face` ACTIF (voir ce fichier et
+`theme.spec.ts`).
+
+Licence **SIL OFL 1.1** copiée telle quelle dans chaque dossier de famille
+(`archivo/LICENSE.txt`, `archivo-narrow/LICENSE.txt`) — condition de la
+licence pour toute redistribution du binaire de police.
+
+## Material Icons (BUG001-T01, DT-030)
+
+```
+material-icons/material-icons-classic-400-normal.woff2
+```
+
+Police d'icônes **« Material Icons » classique** (pas Material Symbols) :
+c'est le **font-set par défaut** d'Angular Material (`.material-icons` /
+famille CSS `'Material Icons'`), consommé par `<mat-icon>` sans câblage
+TypeScript. Corrige US-BUG-001 (`<mat-icon>` rendait sa ligature en texte
+littéral — « menu » tronqué en « M » — faute de police chargée).
+
+- **Licence** : **Apache-2.0**, texte copié tel quel dans
+  `material-icons/LICENSE.txt`.
+- **Provenance** : binaire extrait du paquet npm officiel `material-icons`
+  (v1.13.14, `registry.npmjs.org`), lui-même Apache-2.0 — **pas** ajouté aux
+  dépendances de `package.json` (utilisé une seule fois pour vendre le
+  binaire, comme le permet DT-030 point 3 : « paquet npm
+  material-icons/@fontsource/dépôt Google Material Icons »).
+- Déclarée dans `$club-font-faces` (`_typography.scss`, même pipeline
+  `@font-face` qu'Archivo). La règle CSS `.material-icons` (taille,
+  ligatures, antialiasing) qu'attend `<mat-icon>` vit dans un fichier dédié
+  `apps/web/src/styles/theme/_icons.scss`, inclus depuis `styles.scss`.
+
+## Pourquoi ici (et pas un CDN)
+
+RGPD (DT-006) : toute police de la charte doit être servie en **asset local**
+(Cloudflare Pages, résidence UE), jamais via un CDN tiers
+(`fonts.googleapis.com` / `fonts.gstatic.com` sont interdits — l'IP du
+visiteur ne doit pas transiter hors UE pour charger une police).
+`apps/web/public/**` est servi tel quel en statique par Cloudflare Pages
+(voir `apps/web/project.json`, `assets.input: apps/web/public`).
+
+## Convention (appliquée ci-dessus)
+
+```
+apps/web/public/theme/fonts/<famille>/<famille>-<poids>-<style>.woff2
+```
+
+- Format **`.woff2`** (compression, support navigateurs large).
+- Toute graisse supplémentaire suit la même convention et s'ajoute à
+  `$club-font-faces` dans `_typography.scss` — le pipeline
+  (`generate-font-faces`, `_theme.scss`) génère alors les `@font-face`
+  automatiquement, aucun autre fichier à toucher.
