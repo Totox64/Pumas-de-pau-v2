@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,11 +14,13 @@ import { AuthService } from './core/auth/auth.service';
 /**
  * Composant racine : app shell mobile-first (SOCLE-T02, DT-009/010).
  *
- * Toolbar + sidenav Angular Material. Le sidenav bascule automatiquement en
- * mode `over` (superposé, fermé par défaut) sous le seuil "handset" et en
- * mode `side` (fixe, toujours ouvert) au-dessus, via `BreakpointObserver`
- * (Angular CDK). Aucune page métier ici : le `router-outlet` accueille les
- * écrans posés par les stories suivantes (US-001/US-002/US-003).
+ * Toolbar + sidenav Angular Material. Le sidenav bascule automatiquement de
+ * mode entre `over` (superposé) sous le seuil "handset" et `side` (fixe)
+ * au-dessus, via `BreakpointObserver` (Angular CDK) ; son ouverture, elle,
+ * est par défaut ouverte sur desktop et fermée sur mobile, mais reste
+ * **toujours pilotable** par le bouton menu sur tous les formats
+ * (`toggleSidenav`, BUG003-T01). Aucune page métier ici : le `router-outlet`
+ * accueille les écrans posés par les stories suivantes (US-001/US-002/US-003).
  */
 @Component({
   imports: [
@@ -49,11 +51,6 @@ export class App {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
 
-  /** Ouverture manuelle du sidenav en mode "over" (mobile), pilotée par le bouton menu. */
-  private readonly manualOpened = signal(false);
-
-  protected readonly title = 'Pumas de Pau';
-
   /** Cercle courant (US-001) — pilote l'affichage conditionnel de la nav. */
   protected readonly isCoachOrAbove = computed(() =>
     hasCircle(this.auth.circle(), 'coach-staff'),
@@ -71,14 +68,23 @@ export class App {
     { initialValue: false },
   );
 
+  /**
+   * Ouverture manuelle du sidenav, pilotée par le bouton menu
+   * (`toggleSidenav()`/`closeSidenavOnHandset()`). `linkedSignal` (et non un
+   * `signal` figé) : sa valeur **par défaut** dépend du breakpoint — ouvert
+   * sur desktop (`!isHandset() = true`), fermé sur mobile (`!isHandset() =
+   * false`) — et se **réconcilie automatiquement** vers ce défaut quand le
+   * breakpoint change, sans effet de bord manuel (BUG003-T01 : corrige le
+   * bouton hamburger inerte hors mobile).
+   */
+  private readonly manualOpened = linkedSignal(() => !this.isHandset());
+
   protected readonly sidenavMode = computed<'over' | 'side'>(() =>
     this.isHandset() ? 'over' : 'side',
   );
 
-  /** Sur mobile : piloté par le bouton menu. Sur desktop : toujours ouvert. */
-  protected readonly sidenavOpened = computed(() =>
-    this.isHandset() ? this.manualOpened() : true,
-  );
+  /** Piloté par le bouton menu sur TOUS les formats (desktop inclus). */
+  protected readonly sidenavOpened = computed(() => this.manualOpened());
 
   protected toggleSidenav(): void {
     this.manualOpened.update((opened) => !opened);
