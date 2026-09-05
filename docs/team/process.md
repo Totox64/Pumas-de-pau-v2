@@ -53,20 +53,36 @@ avec une décision actée comme un finding **bloquant**.
 ## Table de routage des reviewers
 
 Le script [`scripts/review-routing.sh`](../../scripts/review-routing.sh) fait
-foi. Il classe chaque fichier touché dans une zone et en déduit les gates :
+foi. Il classe chaque fichier touché dans une zone et en déduit les gates. Le
+`case` s'arrête au **premier motif** : les zones sont donc évaluées **dans
+l'ordre du tableau, du haut vers le bas**, et la première qui matche gagne. Les
+zones dont l'appartenance prime sur l'extension (`contracts`, `process`, `docs`,
+`tests`) passent **avant** les zones de localisation code (`wiring`, `api`,
+`web`, `libs`, `migrations`, `infra`, `build`). Conséquence : **tout `**/*.md`
+est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`) quel que
+soit son emplacement — un `.md` sous `infra/**` ou `.github/**` ne déclenche donc
+**pas** `architecture`, seulement `documentation` (voir la note sous le tableau).
 
 | Zone                | Chemins                                                                                       | code-quality | architecture | documentation |
 |---------------------|-----------------------------------------------------------------------------------------------|:------------:|:------------:|:-------------:|
-| `tests`             | `*.spec.ts`, `*/testing/*`, `test-setup.ts`                                                   | ✔            |              |               |
-| `contracts`         | `libs/shared-contracts/**` (API publique front ↔ back)                                        | ✔            | ✔            | ✔             |
+| `contracts`         | `libs/shared-contracts/**` (API publique front ↔ back ; specs et `.md` inclus)               | ✔            | ✔            | ✔             |
+| `process`           | `.claude/**`, `CLAUDE.md` (`.md` inclus)                                                      |              |              | ✔             |
+| `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |
+| `tests`             | `*.spec.ts`, `*/testing/*`, `test-setup.ts` (hors `libs/shared-contracts/**`)                | ✔            |              |               |
 | `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               |
 | `api` / `web` / `libs` | `apps/api/src/**`, `apps/web/src/**`, `libs/*/src/**`                                      | ✔            |              | (si doc-writer) |
 | `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               |
-| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**`                                       |              | ✔            | ✔             |
+| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**` (hors `.md`, captés par `docs`)       |              | ✔            | ✔             |
 | `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `package.json`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔ |               |
-| `docs`              | `docs/**`, `**/*.md`                                                                          |              |              | ✔             |
-| `process`           | `.claude/**`, `CLAUDE.md`                                                                     |              |              | ✔             |
 | `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |
+
+> **Markdown sous une arborescence de code/infra.** Comme `docs`/`process`
+> priment, un `.md` sous `wiring`, `api`/`web`/`libs`, `migrations`, `infra` ou
+> `.github` est traité comme de la **documentation seule**. Un runbook ou un
+> README d'infra édité isolément déclenche `documentation` **sans**
+> `architecture` : c'est assumé (un markdown est de la doc). Le code infra réel
+> (`.tf`, `.yml`, `.sh`, `wrangler.toml`) reste routé vers `infra`
+> (architecture + documentation).
 
 Règles complémentaires :
 

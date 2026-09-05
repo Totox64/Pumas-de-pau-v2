@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do
     --base)   base="$2"; shift 2 ;;
     --staged) mode="staged"; shift ;;
     --files)  mode="files"; shift; files=("$@"); break ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
 done
@@ -61,14 +61,25 @@ need_cq=0; need_arch=0; need_doc=0; feature_code=0
 tag() { zones["$1"]=1; zone_files["$1"]+="    - $2"$'\n'; }
 
 for f in "${changed[@]}"; do
+  # Le case s'arrête au premier motif : les zones dont l'appartenance prime sur
+  # l'extension (contrats, process, docs, tests) viennent AVANT les arms de
+  # localisation code, sinon un README.md ou un *.spec.ts serait capté par un
+  # arm de code plus haut (ex. middleware/*, migrations/*, libs/*/src/*).
   case "$f" in
+    # Contrats partagés = API publique front/back : tout fichier ici (specs et
+    # doc inclus) engage le contrat → les trois gates.
+    libs/shared-contracts/*)
+      tag contracts "$f"; need_cq=1; need_arch=1; need_doc=1; feature_code=1 ;;
+
+    # Agents / instructions Claude (y compris .md) : documentation (cohérence du process).
+    .claude/*|CLAUDE.md) tag process "$f"; need_doc=1 ;;
+
+    # Documentation : tout .md restant, où qu'il soit.
+    docs/*|*.md)      tag docs "$f"; need_doc=1 ;;
+
     # Tests et outillage de test : qualité de code seulement.
     *.spec.ts|*/testing/*|*/test-setup.ts)
       tag tests "$f"; need_cq=1 ;;
-
-    # Contrats partagés = API publique front/back : les trois gates.
-    libs/shared-contracts/*)
-      tag contracts "$f"; need_cq=1; need_arch=1; need_doc=1; feature_code=1 ;;
 
     # Fichiers de câblage / frontières : architecture en plus de la qualité.
     apps/api/src/app.ts|apps/api/src/main.ts|apps/api/src/bindings.ts|apps/api/src/middleware/*|\
@@ -91,12 +102,6 @@ for f in "${changed[@]}"; do
     nx.json|tsconfig.base.json|pnpm-workspace.yaml|package.json|pnpm-lock.yaml|\
     */project.json|*/tsconfig*.json|*eslint.config.*|*vitest.config.*|*vite.config.*|*/ngsw-config.json|commitlint.config.*)
       tag build "$f"; need_arch=1 ;;
-
-    # Documentation.
-    docs/*|*.md)      tag docs "$f"; need_doc=1 ;;
-
-    # Agents / instructions Claude : documentation (cohérence du process).
-    .claude/*|CLAUDE.md) tag process "$f"; need_doc=1 ;;
 
     *)                tag autre "$f" ;;
   esac
