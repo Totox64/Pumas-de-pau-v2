@@ -1,145 +1,200 @@
-# Plan de sprint — Sprint 1 « Socle vivant »
+# Plan de sprint — Pumas-de-pau-v2
 
-Plan de sprint, propriété du `scrum-master`. Cadre le **premier incrément** de
-Pumas-de-pau-v2 à partir de [`backlog.md`](backlog.md), en cohérence avec les
-décisions durables ([`DF-001/003`](../decisions/decisions-fonctionnelles.md),
-[`DT-001..010`](../decisions/decisions-techniques.md)) et le processus d'équipe
+Plan de sprint, propriété du `scrum-master`. Document **multi-sprints** : le
+cadrage **actif** (Sprint courant) est en tête ; la **clôture du Sprint 1** est
+archivée en fin de fichier (§ Archive). Cadré à partir de
+[`backlog.md`](backlog.md), en cohérence avec les décisions durables
+([`DF-001..005`](../decisions/decisions-fonctionnelles.md),
+[`DT-001..025`](../decisions/decisions-techniques.md)) et le processus d'équipe
 ([`process.md`](../team/process.md)).
 
-> **Statut du cadrage** : niveau *sprint* (périmètre, séquencement, dépendances,
-> risques). Le **découpage technique en tâches, le choix des reviewers, le nombre
-> de developers et les modèles** relèvent du **TechLead** (`exec-plan.md`, étape
-> suivante). Ce plan **ne fait pas** ce découpage. **Arbitrages A1..A5 tranchés
-> par l'humain** — aucune question ouverte (voir §8).
+> **Statut du cadrage (Sprint 2)** : niveau *sprint* (objectif, périmètre,
+> séquencement, dépendances, DoR, risques, arbitrages). Le **découpage technique
+> en tâches, le choix des reviewers, le nombre de developers et les modèles**
+> relèvent du **TechLead** (`exec-plan.md`, étape suivante). Ce plan **ne fait
+> pas** ce découpage — en particulier il **ne dimensionne pas** techniquement
+> l'habilitant « thème club » (il l'identifie seulement, cf. §2.1).
 
-> **État du dépôt au cadrage** : **greenfield**. Aucun code, aucun `package.json`,
-> aucun scaffolding (ni monorepo Nx, ni Angular/Material/PWA, ni Worker Hono, ni
-> Terraform, ni CI/CD), aucune feature documentée. Ce fait est **structurant**
-> pour ce premier sprint (voir R1).
+> **État du dépôt au cadrage** : **socle vivant en place** (fin S1). Monorepo
+> Nx+pnpm, app shell Angular+Material+PWA, Worker Hono + D1/KV/R2, Terraform
+> Cloudflare (sandbox), CI/CD GitHub Actions, US-001 (identité & droits 4 cercles)
+> livrée et **déployée en ligne** (US-018/019). Le socle habilitant technique du
+> S1 n'est **plus** un coût de ce sprint. Reste toutefois **greenfield côté
+> métier** : ce sprint livre la **première feature CRUD** — pas d'historique de
+> vélocité applicative (voir R6).
 
 ---
 
+# SPRINT 2 « Référentiel & identité visuelle » — cadrage actif
+
 ## 1. Objectif de sprint (Sprint Goal)
 
-**Établir un « squelette vivant » de bout en bout, déployé sur la sandbox
-Cloudflare en PWA installable : un membre s'inscrit et se connecte, le
-bureau-admin lui attribue un rôle parmi les 4 cercles, gère le référentiel
-(catégories / équipes / joueurs), et la vitrine publique modernisée est en ligne
-— le tout avec cloisonnement RGPD appliqué côté API.**
+**Livrer le référentiel commun (catégories / équipes / joueurs) piloté par le
+`bureau-admin` — source de données unique du MVP — avec une projection publique
+RGPD garantissant qu'aucune donnée personnelle de mineur n'est exposée, le tout
+habillé par le « thème club » dérivé de la charte graphique produite en amont.**
+
+Ce sprint transforme le socle d'identité (S1) en **première brique métier
+réellement utilisable** et pose l'**identité visuelle** du club sur les écrans,
+avant que ne s'accumulent les UI (US-002-FRONT, US-017, US-003) — pour éviter le
+rework « habiller après coup ».
 
 **Démonstration attendue en fin de sprint** :
-1. Ouvrir l'URL sandbox sur mobile → vitrine v2 responsive, installable (PWA).
-2. S'auto-inscrire, se connecter → accès conforme au rôle (un `public` non
-   connecté est refusé sur les écrans internes).
-3. En `bureau-admin` : attribuer un rôle, créer une catégorie / équipe,
-   rattacher un joueur → l'effectif se met à jour sans re-saisie.
-4. Vérifier qu'aucune donnée personnelle de mineur n'est visible en `public`.
+1. En `bureau-admin` : créer une catégorie et une équipe, rattacher un joueur
+   (mineur **et** majeur) → l'effectif de l'équipe se met à jour **sans
+   re-saisie ailleurs**.
+2. Contrôle RGPD : depuis un accès `public`, vérifier qu'**aucune donnée
+   personnelle de mineur** n'est visible (projection appliquée **côté API**,
+   DT-006).
+3. Les écrans du référentiel s'affichent avec le **thème club** (palette / typo /
+   usage logo issus de la charte), **et non** le thème Material par défaut
+   `azure-blue` du S1.
+4. *(Stretch, si tiré)* la **vitrine v2** sert de vitrine-showcase de la charte ;
+   *(stretch, si tiré)* l'**écran d'admin comptes & rôles** (US-017) rend
+   l'attribution de rôle pilotable par un non-technique.
 
-**Pourquoi ce goal** : il matérialise le **chemin critique** de tout le MVP (le
-socle US-001 + US-002 est un prérequis dur de presque toutes les autres stories)
-**et** de-risque la stack complète (Angular/Material/PWA ↔ Hono/D1/KV ↔ Terraform
-↔ CI/CD) en la traversant une première fois de bout en bout. Il livre en plus une
-valeur publique immédiate (la vitrine, canal d'acquisition, DF-001).
+**Pourquoi ce goal** : US-002 est **Must et sur le chemin critique** (source de
+données unique, prérequis de toute la composante B et de la gestion sportive). Le
+volet mineurs d'US-010 y est **indissociable** (première persistance de données
+personnelles de joueurs). L'habilitant « thème club » est séquencé **maintenant**
+parce que trois stories UI (US-002-FRONT, US-017, US-003) vont consommer le thème :
+le poser tôt évite un rework sur chaque écran.
 
 ---
 
 ## 2. Périmètre retenu
 
-### 2.1 Travail habilitant (enabling) — préalable dur, non porté par une US
+### 2.1 Dépendance entrante — la charte graphique (input design **externe**)
 
-Aucune US du backlog ne porte le **socle technique** ; il est décrit par les
-décisions DT-001..010 mais reste **implicite**. Il conditionne toutes les stories
-et **domine la capacité du Sprint 1**. À **dimensionner explicitement par le
-TechLead** dans l'`exec-plan.md` (candidat à un lot « Sprint 0 » interne).
+**La charte graphique du club** (palette, typographie, usage du logo, tonalité des
+composants) est produite **hors-bande par le stakeholder via Claude Design, en
+parallèle de ce sprint**. Ce **n'est pas** une tâche des agents dev : c'est un
+**input de design externe** avec une **dépendance entrante** sur l'habilitant
+« thème club » (2.2) et, par transitivité, sur tous les **fronts** du sprint.
 
-Contenu attendu (cadrage, non exhaustif — le TechLead tranche) :
-- Monorepo **Nx** + **pnpm**, dépôt GitHub, **CI/CD GitHub Actions** (DT-001).
-- **Terraform** (provider Cloudflare) : Pages, Worker, **D1**, **KV**, R2,
-  domaine custom, environnement **sandbox unique** (DT-002, DT-003, DT-008).
-- **App shell Angular + Angular Material** (DT-010) + **PWA** installable
-  (manifest, service worker app-shell/assets) — **mobile-first** (DT-009).
-- **Worker Hono** + socle **auth maison** (sessions cookie signé + KV) sur lequel
-  s'appuie US-001 (DT-005).
+- **Ne bloque pas tout le sprint** : seuls les **fronts** en dépendent. Le **back
+  d'US-002** (2.3) n'a **aucune** dépendance à la charte et **doit démarrer en
+  parallèle** de sa production.
+- **Risque de glissement** géré en R1 (délestage des fronts stretch si la charte
+  arrive tard).
 
-### 2.2 Stories engagées (committed)
+### 2.2 Travail habilitant (enabling) — « thème club »
+
+Traduire la charte (2.1) en **thème Angular Material** (tokens : palette, typo,
+densité) puis **l'appliquer aux écrans**. Il **remplace** l'usage du thème Material
+par défaut `azure-blue` posé au S1 (révision d'A4, cf. §8/A6).
+
+- **Dépendance entrante** : la charte (2.1). L'habilitant ne peut **appliquer**
+  le thème qu'une fois la charte disponible ; une partie de la **mise en place
+  technique** (structure des tokens, points d'injection du thème) peut toutefois
+  être préparée en amont — **le TechLead tranche ce qui est faisable sans la
+  charte**.
+- **Dimensionnement technique = TechLead** (exec-plan). Ici on **identifie**
+  seulement l'habilitant, sa dépendance à la charte, et son **impact sur le
+  séquencement** (il conditionne les fronts — §3).
+- **Conséquence de décision** : la consignation durable de ce choix (thème club
+  au lieu du thème par défaut) relève du **TechLead** au journal **technique**
+  (DT-010 / PO-T5) ; une éventuelle consignation **fonctionnelle** relève du
+  **PO**. Le `scrum-master` est **lecture seule** sur les deux journaux (§8).
+
+### 2.3 Stories engagées (committed)
 
 | ID | Titre | MoSCoW | Justification d'entrée |
 |----|-------|--------|------------------------|
-| US-001 | Socle identité & droits (4 cercles) | Must | Prérequis dur de toute fonction interne et du RGPD ; ouvre le chemin critique. |
-| US-002 | Référentiel catégories/équipes/joueurs | Must | Source de données unique ; socle de la composante B et de la gestion sportive. Dépend d'US-001. |
-| US-010 | Confidentialité mineurs (RGPD) | Must | **Transverse** : cloisonnement appliqué côté API dès US-001/002 (DT-006). Contrainte non négociable DF-001. |
+| **US-002** | Référentiel catégories / équipes / joueurs | Must | **Chemin critique** : source de données unique, prérequis de la composante B et de la gestion sportive. Reportée du S1 par décision stakeholder. Le **back (CRUD + projection RGPD)** n'a **aucune** dépendance à la charte → démarre en parallèle (§3) ; le **front** dépend du thème club (2.2). |
+| **US-010** *(volet mineurs)* | Confidentialité mineurs — « zéro donnée mineur en public » | Must | **Transverse**, **indissociable d'US-002** : première persistance de données personnelles de joueurs → la **projection publique** (aucune donnée mineur servie au `public`, côté API, DT-006) est livrée **avec** US-002 et vérifiée au DoD. Le cloisonnement des 4 cercles est déjà livré (S1/US-001). |
 
-### 2.3 Story « stretch » (candidate, conditionnée à la capacité)
+> **Note US-010** : le **cloisonnement d'accès** (4 cercles) a été livré au S1 via
+> US-001. Ce sprint livre le **volet données mineurs** : projection/filtrage
+> serveur garantissant qu'aucune donnée personnelle de mineur n'atteint le
+> `public`. L'**exercice des droits RGPD** (accès/suppression) reste un **process
+> manuel bureau documenté** (DF-004 / décision A3 du S1) — pas d'outillage
+> applicatif ce sprint.
+
+### 2.4 Stories « stretch » (candidates, conditionnées à la capacité)
 
 | ID | Titre | MoSCoW | Condition |
 |----|-------|--------|-----------|
-| US-003 | Vitrine publique modernisée | Must | **Parallélisable** (publique, sans dépendance à l'auth) une fois l'app shell prêt. Reste **stretch délestable** (décision A1) : si le socle habilitant déborde, elle **glisse au Sprint 2 sans mettre en péril le Sprint Goal**. Exerce le chemin « contenu servi au runtime » (DT-007) + PWA. |
+| **US-003** | Vitrine publique modernisée | Must (backlog) | **Vitrine-showcase naturel de la charte**. **Parallélisable** (publique, sans dépendance à l'auth), mais **dépend du thème club** (2.2) et de PO-T4 (stratégie de cache SW, DT-014) à trancher par le TechLead **si tirée** (A5, reconduit). **Stretch délestable** : glisse au S3 si le thème club + US-002 dominent la capacité. |
+| **US-017** | Écran admin comptes & rôles (bureau) | Should | Rend l'attribution de rôle **pilotable par un non-technique** (fil rouge DF-001 ; issue de la réserve d'US-001, DF-005). Le **back existe déjà** (`PUT /users/:id/role`, S1) → coût = front only, **dépend du thème club** (2.2). À planifier **après** US-002. **Stretch délestable**. |
 
-> **Pourquoi US-003 en stretch et non engagée** (décision A1) : le socle habilitant
-> (2.1) est lourd et sans historique de vélocité (greenfield). Engager en plus une
-> story UI publique complète ferait courir un risque de sur-engagement. On la garde
-> comme gain public à forte valeur, **parallélisable**, mais **délestable**.
+> **Pourquoi US-002+US-010 engagées, US-003/US-017 en stretch** : la capacité
+> applicative est **sans historique** (première feature CRUD — R6), et l'habilitant
+> « thème club » porte un **aléa externe** (glissement de charte — R1). On engage
+> le **cœur critique** (référentiel + RGPD mineurs, dont le **back démarre sans la
+> charte**) et on garde les deux stories UI supplémentaires comme **gains
+> délestables** — arbitrage à **confirmer par l'orchestrateur** au vu du
+> dimensionnement TechLead (§8, point ouvert O1).
 
-### 2.4 Stories repoussées (et pourquoi)
+### 2.5 Stories repoussées (et pourquoi)
 
 | ID | Titre | MoSCoW | Report → | Motif |
 |----|-------|--------|----------|-------|
-| US-004 | Édition vitrine par un non-technique | Must | Sprint 2 | Dépend d'US-003 (vitrine existante) **et** d'US-001 (rôle habilité). Suite naturelle de la vitrine. |
-| US-005 | Appel à rejoindre le club | Should | Sprint 2 | Se greffe sur la vitrine (US-003) ; valeur d'acquisition mais non bloquante. |
-| US-008 | Gérer l'effectif (roster) | Must | Sprint 2 | Première brique **coach** ; dépend d'US-002 (référentiel) + US-001. Ouvre la boucle d'adoption. |
-| US-006 | Convoquer à un entraînement | Must | Sprint 2 | Dépend d'US-008/002/001. Cœur de la preuve d'adoption — à traiter en lot cohérent. |
-| US-007 | Répondre à une convocation | Must | Sprint 2 | Dépend d'US-006. Complète la boucle convocation/présence. |
-| US-009 | Sélectionner pour un match | Must | Sprint 2/3 | Dépend d'US-016 (entité match) + effectif US-008. |
-| US-016 | Entité Matchs | Should | Sprint 2/3 | Composante C ; prérequis d'US-015 et support d'US-009. |
-| US-014 | Officiels : liste + diplômes + validité | Should | Sprint 2/3 | Composante C ; autonome mais cible bureau, hors boucle d'adoption quotidienne. |
-| US-015 | Officiels : affectation sur matchs | Should | Sprint 3 | Dépend d'US-016 **et** US-014 ; dernière de la chaîne officiels. |
-| US-013 | Relais réseaux sociaux (FB/Insta) | Should | Sprint 3+ | Risque externe fort (API Meta, PO-T2) ; doit **rester hors chemin critique**. |
+| US-004 | Édition vitrine par un non-technique | Must | S3 | Dépend d'US-003 (vitrine existante) + rôle habilité. Suite naturelle de la vitrine. |
+| US-005 | Appel à rejoindre le club | Should | S3 | Se greffe sur la vitrine (US-003) ; non bloquante. |
+| US-008 | Gérer l'effectif (roster) | Must | S3 | Première brique **coach** ; dépend d'US-002 (référentiel). Ouvre la boucle d'adoption — à traiter en lot cohérent coach. |
+| US-006 | Convoquer à un entraînement | Must | S3 | Dépend d'US-008/002. Cœur de la preuve d'adoption. |
+| US-007 | Répondre à une convocation | Must | S3 | Dépend d'US-006. Complète la boucle convocation/présence. |
+| US-016 | Entité Matchs | Should | S3 | Composante C ; prérequis d'US-015, support d'US-009. |
+| US-009 | Sélectionner pour un match | Must | S3 | Dépend d'US-016 + effectif US-008. |
+| US-014 | Officiels : liste + diplômes + validité | Should | S3 | Composante C ; autonome mais cible bureau, hors boucle d'adoption quotidienne. |
+| US-015 | Officiels : affectation sur matchs | Should | S3 | Dépend d'US-016 **et** US-014 ; dernière de la chaîne officiels. |
+| US-013 | Relais réseaux sociaux (FB/Insta) | Should | S3+ | Risque externe fort (API Meta, PO-T2) ; **hors chemin critique**. |
 | US-011 | Calendriers inter-cat. visibilité/export | Won't (now) | Incrément suivant | Hors MVP (DF-003). |
 | US-012 | Gestion des licences | Won't (now) | Long terme | Hors MVP (DF-001). |
 
-> **Découpage MVP multi-sprints — confirmé (décision A2)** : le MVP élargi à 3
-> composantes (DF-003, « candidat à un découpage en 2 sprints ») est **acté en
-> plusieurs sprints**. Sprint 1 = socle + vitrine ; la **boucle coach**
-> (US-006/007/008/009) et la **composante sportive** (US-016/014/015) forment les
-> lots des sprints suivants.
+> **US-020** (durcissement du workflow infra, cf. DT-025) : story technique
+> mentionnée dans les décisions ; **non tirée ce sprint** (le workflow est
+> opérationnel, S1). À planifier au fil de l'eau si le stakeholder la priorise.
 
 ---
 
 ## 3. Séquencement & dépendances
 
 ```
-[ENABLING socle technique]  ── bloque tout ──┐
-   (Nx, Terraform, Pages/Worker/D1/KV,        │
-    app shell Angular+Material+PWA, auth base) │
-                                               ▼
-   ┌─────────────────────────────┐   ┌──────────────────────────┐
-   │ US-001 identité & droits    │   │ US-003 vitrine (stretch) │  ‖ parallèle
-   │ (bloque US-002)             │   │ (publique, sans auth)    │
-   └──────────────┬──────────────┘   └──────────────────────────┘
-                  ▼
-   ┌─────────────────────────────┐
-   │ US-002 référentiel          │
-   └─────────────────────────────┘
-
-   US-010 (RGPD) ── TRANSVERSE : appliqué dans US-001/002 (et US-003),
-                    vérifié en Definition of Done.
+[CHARTE GRAPHIQUE] ── input design EXTERNE (hors-bande, Claude Design)
+   produite EN PARALLÈLE par le stakeholder
+        │ dépendance entrante
+        ▼
+[ENABLING « thème club »]  tokens Material (palette/typo) + application aux écrans
+   (dimensionné par le TechLead)                     │ conditionne les FRONTS
+        │                                            ▼
+        │                          ┌──────────────────────────────────────┐
+        │                          │ US-002-FRONT (écrans référentiel)      │
+        │                          │ US-017 écran admin        [stretch]    │
+        │                          │ US-003 vitrine v2         [stretch]    │
+        │                          └──────────────────────────────────────┘
+        │
+   ══ EN PARALLÈLE, sans dépendance à la charte ══════════════════════════
+        ▼
+[US-002-BACK]  CRUD référentiel (catégories/équipes/joueurs)
+   + projection RGPD mineurs (US-010 volet mineurs, côté API)
+        │  bloque US-002-FRONT (contrat d'API)
+        ▼
+   US-010 (volet mineurs) ── TRANSVERSE : projection publique « zéro donnée
+                             mineur », implémentée dans US-002-BACK, vérifiée au DoD.
 ```
 
 **Ordre recommandé** :
-1. **Socle habilitant** (bloquant absolu — rien ne démarre sans lui).
-2. **US-001** (après le socle ; **bloque** US-002 car le rôle `bureau-admin` est
-   requis pour gérer le référentiel).
-3. **US-002** (après US-001).
-4. **US-003** *(stretch)* — **parallélisable** avec US-001/002 dès que l'app shell
-   existe (aucune dépendance à l'auth ; contenu public servi au runtime, DT-007).
-5. **US-010** — **transverse**, pas une brique séquentielle : le cloisonnement des
-   4 cercles est implémenté **côté API** (DT-006) au fil d'US-001/002/003 et
-   **validé au DoD**.
+1. **US-002-BACK** (CRUD + projection RGPD mineurs) — **démarre immédiatement, en
+   parallèle de la production de la charte** (aucune dépendance au design). Établit
+   le contrat d'API que consomme le front.
+2. **Enabling « thème club »** — la **mise en place technique** (structure tokens,
+   points d'injection) peut être préparée dès que le TechLead l'a dimensionnée ;
+   l'**application effective** attend la **charte** (2.1).
+3. **US-002-FRONT** — après le contrat d'API (1) **et** le thème club (2).
+4. **US-017** *(stretch)* — après US-002 (partage les patterns d'écran bureau) et
+   le thème club. Back déjà en place (S1).
+5. **US-003** *(stretch)* — **parallélisable** (publique, sans auth) une fois le
+   thème club prêt ; **conditionnée à PO-T4** (cache SW) tranché par le TechLead.
 
-**Parallélisation** : une fois le socle posé, deux pistes indépendantes —
-*identité+référentiel* (US-001 → US-002) et *vitrine publique* (US-003) — peuvent
-être menées en parallèle par des developers distincts (à confirmer/dimensionner
-par le TechLead). **Bloquant intra-sprint** : US-001 → US-002.
+**Parallélisation** : deux pistes indépendantes tant que la charte n'est pas là —
+*(a)* **US-002-BACK** (chemin critique métier) et *(b)* **préparation technique du
+thème club** — puis convergence sur les fronts. À **confirmer/dimensionner par le
+TechLead** (nombre de developers, modèles).
+
+**Bloquants intra-sprint** : charte → thème club → fronts ; US-002-BACK →
+US-002-FRONT.
 
 ---
 
@@ -148,34 +203,37 @@ par le TechLead). **Bloquant intra-sprint** : US-001 → US-002.
 Rappel DoR (process.md) : (a) US + critères d'acceptation clairs (PO) ·
 (b) approche technique + tâches (TechLead) · (c) reviewers requis (TechLead).
 
-| Story | (a) US + critères PO | (b) Approche/tâches TechLead | (c) Reviewers désignés | Verdict DoR |
-|-------|:--------------------:|:----------------------------:|:----------------------:|-------------|
-| US-001 | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; en attente `exec-plan.md` |
-| US-002 | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; en attente `exec-plan.md` |
-| US-010 | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — transverse ; périmètre RGPD **tranché** (A3 : cloisonnement codé, droits accès/suppression en process manuel) |
-| US-003 *(stretch)* | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; PO-T5 **tranché** (A4 : thème Material par défaut) ; PO-T4 à trancher par le TechLead **uniquement si la story est tirée** (A5) |
+| Story / lot | (a) US + critères PO | (b) Approche/tâches TechLead | (c) Reviewers désignés | Verdict DoR |
+|-------------|:--------------------:|:----------------------------:|:----------------------:|-------------|
+| **Enabling « thème club »** | n/a (habilitant) | ⏳ à produire | ⏳ à produire | **Bloqué (partiel)** — dépend de l'**input charte externe** (2.1) pour l'application ; **prépa technique** cadrable par le TechLead sans la charte. |
+| **US-002** | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; **BACK ready-à-démarrer** (aucune dépendance charte) ; en attente `exec-plan.md`. |
+| **US-010** *(volet mineurs)* | ✅ (backlog + DF-004) | ⏳ à produire | ⏳ à produire | **Partiel** — transverse à US-002 ; périmètre RGPD **tranché** (A3/DF-004 : projection codée, droits accès/suppression en process manuel). |
+| **US-017** *(stretch)* | ✅ (backlog + DF-005) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; back déjà livré (S1) ; **dépend du thème club** ; en attente `exec-plan.md`. |
+| **US-003** *(stretch)* | ✅ (backlog) | ⏳ à produire | ⏳ à produire | **Partiel** — PO-ready ; **dépend du thème club** ; **PO-T4** (cache SW, DT-014) à trancher par le TechLead **si tirée** (A5). |
 
 > **Gate de démarrage** : aucune story ne passe en développement avant que le
-> TechLead ait rempli (b) et (c) dans `exec-plan.md`. À ce stade du cadrage, la
-> partie **PO** de la DoR est acquise pour les 4 stories ; la partie **TechLead**
-> est l'étape suivante du flux. Les points ouverts PO-T4/PO-T5 côté US-003 sont
-> soit tranchés (PO-T5 → A4), soit conditionnés au tirage effectif de la story
-> (PO-T4 → A5) : ils ne bloquent pas le Sprint Goal.
+> TechLead ait rempli (b) et (c) dans `exec-plan.md`. La partie **PO** de la DoR
+> est acquise pour les stories sélectionnées. **Point d'attention DoR spécifique** :
+> l'habilitant « thème club » n'est **pleinement Ready** (application aux écrans)
+> qu'une fois la **charte livrée** — le TechLead doit expliciter ce qui est
+> faisable **avant** la charte pour ne pas bloquer la préparation.
 
 ---
 
-## 5. Tableau d'avancement
+## 5. Tableau d'avancement (initialisé)
 
-Statuts : `À faire` · `En cours` · `Doc` · `Review` · `PO` · `Terminé`.
-Mis à jour par le chef d'orchestre au fil du sprint.
+Statuts : `À faire` · `En cours` · `Doc` · `Review` · `PO` · `Terminé` ·
+`Bloqué`. Mis à jour par le chef d'orchestre au fil du sprint.
 
-| Story | Statut | Enabling requis | Doc feature | Gates (TechLead) | Accept. PO |
-|-------|--------|-----------------|-------------|------------------|:----------:|
-| _Socle habilitant (LOT 0)_ | **Terminé** | — | n/a (infra) | code-quality + architecture ✅ | n/a |
-| US-001 | **Terminé** | oui | ✅ `identite-et-droits.md` | code-quality + architecture + documentation ✅ | ✅ ACCEPTÉE |
-| US-002 | **Reporté → Sprint 2** | oui | — | — | — |
-| US-010 | **Partiel** (roule au S2) | oui (transverse) | intégrée à US-001 | via gate architecture US-001 ✅ | volet mineurs avec US-002 |
-| US-003 *(stretch)* | **Non tirée → Sprint 2** | oui | — | — | — |
+| Story / lot | Statut | Dépendance clé | Doc feature | Gates (TechLead) | Accept. PO |
+|-------------|--------|----------------|-------------|------------------|:----------:|
+| Charte graphique *(externe)* | **En cours (hors-bande)** | — | n/a | n/a | n/a |
+| Enabling « thème club » | **À faire** *(bloqué appli. sur charte)* | charte externe | via doc thème/feature | ⏳ à désigner | n/a |
+| US-002-BACK | **À faire** *(démarrable de suite)* | — | — | ⏳ à désigner | — |
+| US-002-FRONT | **À faire** | thème club + US-002-BACK | ✅ attendue | ⏳ à désigner | — |
+| US-010 *(volet mineurs)* | **À faire** | intégré US-002-BACK | intégrée à US-002 | ⏳ à désigner | — |
+| US-017 *(stretch)* | **À faire** | thème club + US-002 | ✅ attendue si tirée | ⏳ à désigner | — |
+| US-003 *(stretch)* | **À faire** | thème club + PO-T4 | ✅ attendue si tirée | ⏳ à désigner | — |
 
 ---
 
@@ -183,14 +241,13 @@ Mis à jour par le chef d'orchestre au fil du sprint.
 
 | # | Risque / blocage | Impact | Action proposée (levée) |
 |---|------------------|--------|-------------------------|
-| **R1** | **Socle habilitant implicite** (scaffolding + infra + PWA + Material + auth + CI/CD) non porté par une US ; domine la capacité Sprint 1. Risque de **sur-engagement**. | Élevé | TechLead **chiffre explicitement** ce lot dans l'`exec-plan.md` (lot « Sprint 0 » interne). US-003 maintenue en **stretch délestable** (décision A1 actée). |
-| **R2** | **Faisabilité free tier Cloudflare** de la stack complète (D1 relationnel, KV sessions, Pages, Worker). | Moyen | DT-002/004/005 anticipent une **volumétrie faible** (~10 conn./jour) → aucun quota attendu. **Règle dure DT-002** : tout dépassement free tier **escaladé au stakeholder AVANT** engagement. Gate architecture. |
-| **R3** | **Sécurité de l'auth maison** (DT-005) : repose entièrement sur l'implémentation (hachage MDP, sessions, protection des routes). | Élevé | **TDD obligatoire** sur US-001 ; gates **code-quality + architecture** à requérir par le TechLead sur US-001. |
-| **R4** | **RGPD mineurs** (US-010 / DT-006) : cloisonnement doit être **côté API**, jamais front-only ; données en **UE**. | Élevé | Critère transverse de DoD ; gate **architecture** sur le cloisonnement des 4 cercles ; validation PO explicite « aucune donnée mineur en `public` ». **Décision A3** : le cloisonnement est **codé** ce sprint, mais l'**exercice des droits accès/suppression** relève d'un **process manuel bureau documenté** (pas d'outillage applicatif au MVP). |
-| **R5** | **US-013 (API Meta)** : dépendance externe forte (auth, app review, stories éphémères incertaines). | Moyen | **Hors Sprint 1** ; **jamais sur le chemin critique** (PO-T2). Instruire la faisabilité au moment de la story. |
-| **R6** | **PO-T4** : stratégie de fraîcheur/cache du service worker vs **contenu runtime** (DT-007). | Moyen (uniquement **si US-003 est tirée**) | **Décision A5** : sans objet en engagement (US-003 = stretch). **Si** la vitrine est effectivement tirée, le **TechLead tranche** la stratégie de cache (ex. network-first sur contenu API, cache-first sur assets versionnés + invalidation au déploiement) **avant de démarrer** la story ; **escalade humain** si structurant. |
-| **R7** | **PO-T5** : thématisation Angular Material aux couleurs du club. | Faible | **Tranché (décision A4)** : **thème Material par défaut** ce sprint (DT-010) ; charte/palette du club appliquée **plus tard** (raffinable sans re-archi). Risque clos pour Sprint 1. |
-| **R8** | **Greenfield sans historique de vélocité** : capacité réelle inconnue. | Moyen | Engagement **conservateur** (socle + US-001/002/010) ; US-003 en stretch ; réévaluation à mi-sprint. |
+| **R1** | **Glissement de la charte externe** (produite hors-bande via Claude Design) : si elle arrive tard, l'habilitant « thème club » ne peut pas **appliquer** le thème → les **fronts** décalent. | Élevé | **Découpler** : lancer **US-002-BACK en parallèle** (aucune dépendance charte) ; faire préparer par le TechLead la **structure technique** du thème sans attendre la charte ; **délester** US-003/US-017 (stretch) si la charte tarde. **Escalade orchestrateur** si la charte n'est pas disponible à mi-sprint. |
+| **R2** | **Rework si le thème est appliqué trop tard** : habiller les écrans après coup = retouche de chaque écran (US-002-FRONT, US-017, US-003). | Moyen-élevé | **Poser le thème club AVANT** les écrans (séquencement §3) ; construire les fronts **directement sur les tokens** du thème club, jamais sur des couleurs en dur ; point de vigilance en gate. |
+| **R3** | **RGPD mineurs** (US-002 / US-010, DT-006) : la projection « zéro donnée mineur en public » doit être **côté API**, jamais front-only ; données en **UE**. Première persistance de données personnelles de joueurs. | Élevé | Critère **transverse de DoD** ; gate **architecture** à requérir sur la projection ; **validation PO explicite** « aucune donnée mineur servie au `public` » ; test serveur dédié. Exercice des droits = process manuel documenté (DF-004). |
+| **R4** | **PO-T4 — stratégie de cache du service worker** vs contenu runtime (DT-007/DT-009/DT-014), **si US-003 tirée**. | Moyen (si US-003 tirée) | **A5 reconduit** : le TechLead **tranche/acte DT-014** (network-first contenu, cache-first assets versionnés, invalidation au déploiement) **avant de démarrer** US-003 ; **escalade humain** si structurant. |
+| **R5** | **Contrat d'API US-002** entre back et front : si le front démarre sans contrat stable, risque de reprise. | Moyen | Séquencer **US-002-BACK avant US-002-FRONT** (§3) ; publier le contrat via `libs/shared-contracts` (DT-013) ; le TechLead fixe le contrat en tête de story. |
+| **R6** | **Première feature CRUD sans historique de vélocité applicative** : capacité réelle inconnue (le socle S1 était de l'infra, pas du métier). | Moyen | Engagement **conservateur** (US-002 + volet mineurs) ; US-003/US-017 en **stretch délestable** ; **réévaluation à mi-sprint**. |
+| **R7** | **Free tier Cloudflare** (D1 relationnel pour le référentiel). | Faible | Volumétrie très faible (DT-005) → aucun quota attendu. **Règle dure DT-002** : escalade avant tout dépassement. Gate architecture. |
 
 ---
 
@@ -207,47 +264,63 @@ Une story n'est **Terminée** que si (process.md §DoD) :
   clôture.
 
 Exigences **transverses** à appliquer à toute story livrant de l'UI/API ce sprint :
-- **Mobile-first / PWA installable** (DT-009) — condition de DoD, pas une story.
-- **UI sur thème Angular Material par défaut** (DT-010 / décision A4) — la charte
-  club n'est **pas** attendue ce sprint.
-- **Cloisonnement des 4 cercles côté API** + **données en UE** (DT-006) ; aucune
-  donnée personnelle de mineur servie au `public` (US-010).
-- **RGPD — droits des personnes (décision A3)** : le **cloisonnement d'accès est
-  codé** ; l'**exercice des droits accès/suppression** est couvert par un
-  **process manuel bureau documenté** au MVP (pas d'outillage applicatif ce
-  sprint). La doc de feature US-010 doit **mentionner** ce process manuel.
+- **Mobile-first / PWA installable** (DT-009).
+- **UI habillée au « thème club »** (dérivé de la charte, §2.2) — **révise A4** :
+  le thème Material par défaut `azure-blue` du S1 n'est **plus** la cible pour les
+  écrans livrés ce sprint. Construire sur les **tokens** du thème (R2).
+- **Cloisonnement des 4 cercles côté API** + **données en UE** (DT-006) ; **aucune
+  donnée personnelle de mineur servie au `public`** (US-010, projection serveur).
+- **RGPD — droits des personnes (A3/DF-004)** : cloisonnement/projection **codés** ;
+  exercice des droits accès/suppression = **process manuel bureau documenté**
+  (pas d'outillage applicatif). La doc de feature doit le **mentionner**.
 - **Zéro coût récurrent** hors domaine ; escalade avant tout dépassement free tier
   (DT-002).
 
 ---
 
-## 8. Arbitrages — tranchés (décisions actées)
+## 8. Arbitrages
 
-Les points remontés au cadrage ont été **tranchés par l'humain**. Aucun arbitrage
-n'est laissé en suspens.
+### 8.1 Tranchés (décisions actées)
 
 | # | Décision actée | Reflet dans ce plan |
 |---|----------------|---------------------|
-| **A1** | **Forme du Sprint 1 = socle-centré.** US-001/002/010 **engagées** ; US-003 (vitrine) reste **stretch délestable** (glisse au Sprint 2 si le socle habilitant déborde). | §2.2, §2.3, R1/R8. |
-| **A2** | **Découpage MVP multi-sprints confirmé.** Boucle coach (US-006/007/008/009) et composante sportive (US-016/014/015) = lots des sprints suivants (cohérent DF-003). | §2.4. |
-| **A3** | **RGPD (US-010) :** le **cloisonnement d'accès est codé** (côté API, 4 cercles, DT-006) ; l'**exercice des droits accès/suppression** passe par un **process manuel bureau documenté** au MVP — **pas d'outillage applicatif** ce sprint. | DoR US-010 (§4), R4, DoD transverse (§7). |
-| **A4** | **Charte : thème Angular Material par défaut** ce sprint (DT-010) ; charte/palette du club appliquée **plus tard**. | R7, DoD (§7). |
-| **A5** | **Sans objet en engagement** (US-003 = stretch). **Si US-003 est effectivement tirée**, la **stratégie de cache du service worker** (PO-T4 vs contenu runtime DT-007) doit être **tranchée par le TechLead avant de démarrer** la vitrine. | R6, DoR US-003 (§4). |
+| **A6** | **Révision d'A4 — charte graphique produite EN AMONT.** Le stakeholder décide de produire la **charte du club** (palette, typo, logo, tonalité) **avant** les écrans, car US-002/017/003 livrent toutes de l'UI et habiller après coup = rework. La charte est un **input design externe** (hors-bande, Claude Design, en parallèle) ; l'équipe la consomme via l'**habilitant « thème club »**. **Remplace** « thème Material par défaut ce sprint, charte plus tard » (A4). | §2.1, §2.2, DoD §7, R1/R2. |
+| **A3 / DF-004** *(reconduit)* | **RGPD** : projection/cloisonnement **codés** (côté API) ; **exercice des droits** = process manuel bureau documenté. | §2.3, R3, DoD §7. |
+| **A5** *(reconduit, conditionnel)* | **Cache du service worker** (PO-T4/DT-014) : **si US-003 tirée**, le TechLead tranche/acte **avant démarrage**. | §2.4, R4, DoR §4. |
 
-> **Note journal de décisions** : la décision durable A3 (arbitrage RGPD au MVP)
-> sera consignée par le **PO** au journal fonctionnel. Le `scrum-master` est en
-> **lecture seule** sur les deux journaux et n'y écrit pas.
+> **Consignation durable (non faite par le `scrum-master`)** : la révision A6 a un
+> versant **technique** — remplacer le thème par défaut par le thème club — dont la
+> consignation durable revient au **TechLead** (journal technique : DT-010 /
+> PO-T5). Un éventuel versant **fonctionnel** (identité de marque comme exigence
+> produit) revient au **PO** (journal fonctionnel). Le `scrum-master` est en
+> **lecture seule** sur les deux journaux et **n'y écrit pas**.
+
+### 8.2 Points ouverts — à porter à l'orchestrateur (non tranchés ici)
+
+| # | Point ouvert | Pourquoi je ne tranche pas | Renvoi |
+|---|--------------|----------------------------|--------|
+| **O1** | **Ligne d'engagement stretch/engagé** : US-017 et/ou US-003 doivent-elles rester en stretch ou monter en engagé ? | Dépend du **dimensionnement TechLead** de l'habilitant « thème club » + US-002 (capacité réelle inconnue, R6). | Orchestrateur, **après** `exec-plan.md`. |
+| **O2** | **Disponibilité de la charte** : calendrier de livraison de l'input externe (2.1) vs mi-sprint. | Hors de mon contrôle (production hors-bande stakeholder). | Orchestrateur / stakeholder ; **escalade si absente à mi-sprint** (R1). |
+| **O3** | **Prépa « thème club » sans charte** : quelle part de l'habilitant est faisable avant la charte ? | Relève du **découpage technique** (TechLead), pas du cadrage sprint. | TechLead (`exec-plan.md`). |
 
 ---
 
-_Prochaine étape du flux : le **TechLead** produit `exec-plan.md` (approche,
-tâches, dimensionnement du socle habilitant, reviewers requis, nombre de
-developers et modèles) pour les stories engagées — et pour US-003 en tant que
-stretch, avec la levée de PO-T4 (A5) si elle est effectivement tirée._
+_Prochaine étape du flux : le **TechLead** produit/complète `exec-plan.md`
+(approche, tâches, **dimensionnement de l'habilitant « thème club »** et de sa
+part faisable sans la charte, contrat d'API US-002, reviewers requis, nombre de
+developers et modèles) pour les stories engagées — et pour US-003/US-017 en tant
+que stretch, avec la levée de PO-T4 (A5) si US-003 est effectivement tirée. Les
+points ouverts O1..O3 remontent à l'orchestrateur._
 
 ---
+---
 
-## 9. Clôture du sprint (2026-08-17)
+# ARCHIVE — SPRINT 1 « Socle vivant » (clôturé le 2026-08-17)
+
+> Cadrage détaillé du Sprint 1 conservé dans l'historique git. Ci-dessous la
+> **clôture** (état de sortie), qui sert de point de départ au Sprint 2.
+
+## Clôture du Sprint 1
 
 Sprint clôturé par décision du stakeholder (arrêt anticipé, périmètre restant
 reporté au Sprint 2).
@@ -255,33 +328,36 @@ reporté au Sprint 2).
 ### Livré et accepté
 - **Socle habilitant (LOT 0)** — monorepo Nx+pnpm, app shell Angular+Material+PWA,
   Worker Hono + bindings D1/KV/R2, Terraform Cloudflare (sandbox), CI/CD GitHub
-  Actions. Gates code-quality + architecture verts (commits `76c6880`→`aba801a`).
+  Actions. Gates code-quality + architecture verts.
 - **US-001 « Socle identité & droits » (4 cercles)** — back (auth PBKDF2, sessions
   cookie+KV, middleware d'autorisation) + front (écrans connexion/inscription,
-  gardes par cercle, intégration shell). Doc de feature `identite-et-droits.md`.
-  **3 gates verts**, **PO ACCEPTÉE** (commits `ec75710`→`8906f1c`).
+  gardes par cercle). Doc `identite-et-droits.md`. **3 gates verts**, **PO ACCEPTÉE**.
+- **US-018 « Mise en ligne du socle sur sous-domaine dédié »** — socle déployé et
+  vérifié en ligne (same-origin, free tier). 3 gates verts. **PO ACCEPTÉE** ;
+  réserve CA5 (non-régression site/tunnel) **confirmée par le stakeholder**.
+- **US-019 « Workflow manuel de `terraform apply` en CI »** — `deploy-infra.yml`
+  (`workflow_dispatch`, plan avant apply, gate deux-runs, backend R2, traçabilité).
+  3 gates verts. **PO ACCEPTÉE** ; réserve CA4 **confirmée par le stakeholder**.
 
-### Sprint Goal — atteint partiellement
-Le « squelette vivant » est traversé de bout en bout sur sa **moitié identité**
-(inscription → connexion → cloisonnement par rôle appliqué côté API). La **moitié
-référentiel + vitrine** du goal n'est pas livrée. **Déploiement sandbox réel non
-effectué** : le code IaC/CI est prêt mais l'exécution dépend des credentials
-Cloudflare + secrets GitHub (escalade **E4**, à la charge de l'humain).
+### Sprint Goal S1 — atteint partiellement
+« Squelette vivant » traversé de bout en bout sur sa **moitié identité**
+(inscription → connexion → cloisonnement par rôle côté API), **et réellement
+déployé en ligne** (US-018/019). La **moitié référentiel + vitrine** du goal n'a
+pas été livrée → reportée au Sprint 2.
 
-### Reporté au Sprint 2
-- **US-002** (référentiel catégories/équipes/joueurs) — Must, chemin critique,
-  **décalée par décision stakeholder**. Porte le volet **mineurs** d'US-010.
-- **US-003** (vitrine publique) — stretch **non tirée**.
-- **US-010** — cloisonnement 4 cercles **côté API livré** via US-001 ; volet
-  « zéro donnée mineur en public » reste à livrer **avec US-002**.
-- **US-017** (écran d'admin des rôles, Should) — nouvelle story issue de la
-  réserve d'acceptation d'US-001 (DF-005).
+### Reporté au Sprint 2 (repris en §2 ci-dessus)
+- **US-002** (référentiel) — Must, chemin critique ; porte le **volet mineurs**
+  d'US-010.
+- **US-010** — cloisonnement 4 cercles **côté API livré** (US-001) ; volet
+  « zéro donnée mineur en public » à livrer **avec US-002**.
+- **US-017** (écran admin des rôles, Should) — issue de la réserve d'US-001 (DF-005).
+- **US-003** (vitrine publique) — stretch non tirée.
 
-### Points de suivi ouverts (dette / à instruire au S2)
-- **DT-018 à réaligner** sur la topologie same-origin actée en **DT-021** avant la
-  première CD réelle (E4).
-- **DT-023** — centraliser `MIN_PASSWORD_LENGTH` dans `shared-contracts`.
+### Points de suivi ouverts (dette / instruits au fil de l'eau)
+- **DT-023 / PO-T9** — centraliser `MIN_PASSWORD_LENGTH` dans `shared-contracts`
+  (à lever lors d'une story auth ultérieure).
+- **PO-T5** — thématisation Angular Material : **repris ce sprint** via l'habilitant
+  « thème club » (A6).
 - Suggestions non bloquantes des gates US-001 (commentaire `logout`, message login
-  sur 5xx, route 404) — à traiter au fil de l'eau.
-- **Rétrospective** : non couverte par l'outillage d'agents (pas d'agent dédié) —
-  à mener hors-bande si souhaité.
+  sur 5xx, route 404) — au fil de l'eau.
+- **Rétrospective** : hors périmètre de l'outillage d'agents.

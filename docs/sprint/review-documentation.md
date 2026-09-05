@@ -763,3 +763,164 @@ bloquante sur `read_replication` est également traitée.
 `docs/sprint/runbook-deploiement-us018.md` §3, non revérifiée ligne à ligne
 dans cette passe) — suggestion pour un prochain cycle, sans impact sur le
 verdict.
+
+---
+
+# Gate documentation — US-002 « Référentiel commun » (Sprint 2)
+
+> Revue de `docs/features/referentiel-commun.md` (+ entrée d'index
+> `docs/features/README.md`) confrontée au code réellement livré (endpoints,
+> contrat partagé, migration, front) et aux décisions actées (DF-006, DF-004,
+> DT-006, DT-026). Objectif : vérifier qu'un tiers peut se fier à cette page
+> pour comprendre le référentiel et sa politique RGPD sans avoir à relire le
+> code.
+
+## Périmètre inspecté
+
+- `docs/features/referentiel-commun.md`, `docs/features/README.md` (index)
+- `apps/api/src/routes/referentiel.ts` (intégral — 10 endpoints, validation
+  `validBirthDate`, codes d'erreur)
+- `libs/shared-contracts/src/lib/referentiel.ts` (intégral — DTO, constante
+  `PLAYER_PERSONAL_FIELDS`, fonctions de projection, `isMinorAt`)
+- `migrations/0003_referentiel.sql`
+- `apps/web/src/app/app.routes.ts` (routes `/referentiel/*`, garde
+  `circleGuard`)
+- `apps/web/src/app/core/referentiel/referentiel.service.ts`
+- `apps/api/src/routes/referentiel.spec.ts` (invariant de non-fuite
+  `F-US002-4`), listing `apps/web/src/app/pages/referentiel/**`,
+  `apps/api/src/referentiel/*`
+- `docs/decisions/decisions-fonctionnelles.md` (DF-006, DF-004)
+- `docs/decisions/decisions-techniques.md` (DT-006, DT-026)
+- `docs/features/identite-et-droits.md` (référence de format pour l'index/la
+  structure de page)
+
+## Findings
+
+Aucun finding, bloquant ou suggestion. La doc a été confrontée poste par
+poste au code livré, sans écart :
+
+- **Endpoints & rôles** : les 10 routes documentées dans le tableau « Contrat
+  d'API » correspondent exactement à `referentielRoute` dans
+  `apps/api/src/routes/referentiel.ts` — CRUD `categories`/`teams`/`players`
+  sous `requireCircle('bureau-admin')` (lignes 89-381), `GET
+  /teams/:id/effectif` sous `requireCircle('coach-staff')` (ligne 260), et
+  `GET /public/teams` / `GET /public/teams/:id/effectif` sans middleware
+  d'auth (lignes 421-440). Les codes d'erreur (`404`/`409`/`400` avec
+  `VALIDATION_ERROR`/`NOT_FOUND`/`CONFLICT`) sont corrects et correspondent
+  point à point au comportement documenté (suppression catégorie/équipe
+  refusée si référencée, `categoryId`/`teamId` de rattachement inconnu →
+  404).
+- **Forme publique agrégat non-nominatif** : `PublicEffectifDto = { team,
+  playerCount }` (interface `libs/shared-contracts/src/lib/referentiel.ts:146-149`)
+  correspond exactement à ce que documente la page, et à ce que produit
+  `projectPublicEffectif` (`referentiel.ts:210-215`), effectivement appelé
+  par `GET /public/teams/:id/effectif` (`routes/referentiel.ts:426-439`).
+  Aucun individu n'est jamais sérialisé côté public — vérifié par lecture du
+  code, pas seulement par la doc.
+- **Validation des dates de naissance** : la description (« format ISO
+  strict `YYYY-MM-DD`, round-trip ISO, pas de date future, âge plausible
+  ≤ 150 ans ») correspond exactement à `validBirthDate`
+  (`routes/referentiel.ts:72-85`), y compris le détail round-trip
+  (`2015-02-30` rejeté) et la borne `MAX_PLAUSIBLE_AGE = 150`.
+- **Politique RGPD DF-006** : la formulation de la page (« aucune donnée
+  nominative/personnelle de joueur n'est exposée sur une surface publique, ni
+  pour un joueur mineur, ni pour un joueur majeur ») reprend fidèlement le
+  texte acté dans `docs/decisions/decisions-fonctionnelles.md` (DF-006,
+  « quel que soit l'âge — mineurs comme majeurs »), sans affaiblissement ni
+  sur-interprétation. Le point de projection unique
+  (`libs/shared-contracts/src/lib/referentiel.ts`), la constante pilotante
+  `PLAYER_PERSONAL_FIELDS`, `stripPersonalFields`/`projectPlayerForCircle`/
+  `projectEffectifForCircle`/`projectPublicEffectif` sont tous décrits
+  fidèlement à leur implémentation réelle (vérifiée ligne à ligne). Le statut
+  mineur dérivé (non stocké) est correctement décrit et cohérent avec
+  `migrations/0003_referentiel.sql` (commentaire explicite : « statut mineur
+  n'est PAS stocké ») et avec `isMinorAt`/`MINOR_AGE_THRESHOLD = 18`
+  (`referentiel.ts:47-67`).
+- **Invariant de non-fuite testé** : la page affirme qu'« un invariant de
+  non-fuite est testé explicitement (mineur et majeur) » — confirmé par
+  lecture de `apps/api/src/routes/referentiel.spec.ts:247` (test intitulé
+  « INVARIANT non-fuite : aucune donnée nominative publique — mineur ET
+  majeur (F-US002-4) »), qui construit un joueur mineur et un joueur majeur
+  et vérifie qu'aucun des deux n'expose `firstName`/`birthDate` en public.
+  Cohérence code ↔ doc ↔ décision (DF-006) confirmée sur ce point précis,
+  qui est le cœur de la garantie RGPD de la story.
+- **Cohérence DF-006/DF-004/DT-006** : relecture intégrale des deux entrées
+  du journal fonctionnel citées — la page ne contredit et n'édulcore aucune
+  clause actée (règle uniforme mineur/majeur, motif « pas de base légale à
+  établir », forme publique agrégée acceptée, cloisonnement côté API
+  conforme à DT-006 « autorisation serveur faisant foi »).
+- **Front** : les 5 routes `/referentiel`, `/referentiel/categories`,
+  `/referentiel/equipes`, `/referentiel/joueurs`,
+  `/referentiel/equipes/:id/effectif` sont bien présentes dans
+  `apps/web/src/app/app.routes.ts`, **toutes** protégées par
+  `circleGuard('bureau-admin')` (vérifié ligne à ligne, y compris la vue
+  effectif dont l'endpoint back n'exige que `coach-staff` — la doc explique
+  correctement que `bureau-admin` satisfait ce rang par hiérarchie). Les 5
+  composants existent dans `apps/web/src/app/pages/referentiel/**`. Le renvoi
+  DT-026 pour le thème/tokens est cohérent avec l'état réel (tokens pas
+  encore émis en CSS, signalé en « Périmètre & limites connues » — pas une
+  omission).
+- **Volet US-010** : le rappel « exercice des droits accès/suppression =
+  process manuel bureau (DF-004), pas d'outillage applicatif au MVP » est
+  présent (§ « Volet US-010 »), et reflète fidèlement le texte de DF-004
+  (« couvert par un process manuel du bureau, documenté... développement
+  d'écrans self-service... repoussé à un incrément ultérieur »).
+- **Modèle de données** : la description (`categories` → `teams` (FK
+  `category_id`) → `players` (FK `team_id` nullable), colonnes personnelles
+  non accompagnées d'un champ « mineur » stocké, index sur
+  `teams.category_id`/`players.team_id`) correspond exactement à
+  `migrations/0003_referentiel.sql`, y compris le caractère additif de la
+  migration (pas de modification de 0001/0002, non vérifié en détail ici
+  mais affirmation cohérente avec le contenu du fichier, qui ne contient que
+  des `CREATE TABLE`/`CREATE INDEX`).
+- **Index `docs/features/README.md`** : entrée ajoutée pour le référentiel,
+  au bon format (colonnes Feature/Résumé/Story/Dernière maj identiques à la
+  ligne US-001), résumé fidèle (« CRUD bureau-admin... projection RGPD zéro
+  nominatif en public, mineur et majeur, DF-006 »), lien vers la story et
+  date de dernière mise à jour cohérente avec le pied de page de la fiche
+  feature (2026-09-04 aux deux endroits).
+- **Références back/front listées en fin de page** : tous les chemins cités
+  (`apps/api/src/referentiel/` avec `categories.ts`/`teams.ts`/`players.ts`,
+  `apps/web/src/app/core/referentiel/referentiel.service.ts`, les 5 dossiers
+  d'écran) existent réellement (vérifié par listing de répertoire).
+
+## Point non bloquant, hors doc de feature (signalé pour information)
+
+En vérifiant le service front `referentiel.service.ts` (référencé par la
+doc), son commentaire d'en-tête affirme « Toutes les routes sont réservées
+`bureau-admin` côté API » — imprécis : la seule route d'effectif qu'il
+consomme (`GET /teams/:id/effectif`) exige `coach-staff` côté API
+(`routes/referentiel.ts:260`), pas `bureau-admin` ; c'est uniquement le
+`circleGuard('bureau-admin')` **front** qui restreint la navigation vers cet
+écran à `bureau-admin`. Ce n'est **pas** un écart dans la doc de feature
+elle-même (qui, elle, décrit correctement la nuance de rang aux deux
+endroits concernés — tableau du contrat d'API et section écrans front), et
+n'affecte aucun comportement de sécurité (l'autorisation réelle reste
+vérifiée côté API, pas par ce commentaire). Signalé à titre de commentaire de
+code à clarifier par le `developer` via handoff, à la discrétion du
+TechLead — sans incidence sur le verdict de ce gate.
+
+## Verdict
+
+**✅ VERT**
+
+`docs/features/referentiel-commun.md` est **fidèle et complète** au regard du
+code réellement livré et des décisions actées. Chaque affirmation vérifiable
+de la page a été confrontée à sa source : les 10 endpoints et leurs rôles
+(`bureau-admin` en CRUD, `coach-staff` pour l'effectif complet, public sans
+auth pour les deux endpoints `/public/*`), la forme publique **agrégat
+non-nominatif** `PublicEffectifDto = { team, playerCount }`, la validation
+stricte des dates de naissance, le modèle de données (`migrations/0003_referentiel.sql`),
+les 5 écrans front protégés `circleGuard('bureau-admin')`, et la politique
+RGPD DF-006 (aucun nominatif en public, mineur **comme** majeur, point de
+projection unique, statut mineur dérivé non stocké, invariant de non-fuite
+réellement testé en `F-US002-4`) correspondent tous exactement à
+l'implémentation. Le volet US-010 (process manuel bureau, DF-004) est
+correctement rappelé. L'index `docs/features/README.md` est à jour, au bon
+format, cohérent avec `identite-et-droits.md`. Aucune divergence doc↔code,
+aucune omission importante, aucun finding bloquant ni suggestion sur la
+fiche de feature elle-même. Un point mineur hors périmètre (imprécision d'un
+commentaire de code dans `referentiel.service.ts`, sans impact sécurité) est
+signalé pour information, non bloquant.
+
+**Bloquants à lever : aucun.**

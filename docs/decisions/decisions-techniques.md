@@ -713,6 +713,375 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
 
 ---
 
+### [DT-026] Thème club (identité visuelle) — charte graphique inlinée & traduction en thème Angular Material
+- 2026-09-04 · `tech-lead` · Statut : **actée** (découpage Sprint 2 ; met en œuvre le versant **technique** d'A6, révise A4 ; **résout PO-T5**) · _Entrée **AUTONOME** : la charte graphique durable du club est **entièrement consignée ici** — c'est la **source de vérité** du design. Aucun fichier externe._
+- **Contexte** : DT-010 a acté Angular Material comme librairie visuelle par défaut
+  et laissé **PO-T5** ouvert (thématisation aux couleurs du club). Le Sprint 1 a posé
+  un **thème Material par défaut** (`azure-blue`, décision A4) via `mat.theme()`
+  (**Material 3**) dans `apps/web/src/styles.scss`, avec une **police système** —
+  aucune webfont tierce (Roboto via Google Fonts avait été retiré car il transmettait
+  l'IP du visiteur hors UE, en tension avec DT-006). Le stakeholder décide (A6) de
+  produire la **charte graphique du club** et de l'appliquer avant que les écrans du
+  Sprint 2 (US-002-FRONT, US-017, US-003) ne s'accumulent — pour éviter le rework
+  d'habillage a posteriori. La charte a été livrée puis **rapatriée intégralement
+  dans ce DT** (le fichier de travail est jetable) : **DT-026 porte désormais la
+  totalité de la charte durable + sa traduction technique.**
+- **Décision** : le **thème du club remplace le thème par défaut `azure-blue`** comme
+  cible de tous les écrans (révise A4 — versant technique d'A6). **Thème clair**,
+  **Material 3** (on branche la charte dans la structure `mat.theme()` existante, on
+  ne réécrit pas le système de thème). La charte complète et sa traduction suivent.
+
+#### A. Principe directeur
+- **Base claire, ton institutionnel.** Répartition cible **par écran = 70 % blanc /
+  gris clairs · 20 % noir · 10 % or**.
+- **L'or est un accent, JAMAIS un fond de page / grande surface.** **Un seul niveau
+  d'accent par écran.**
+
+#### B. Couleurs
+**Marque**
+
+| Token | Hex | Usage |
+| --- | --- | --- |
+| `--pumas-gold` | `#C5B358` | Accent officiel du club. Filets, états actifs, soulignés, CTA secondaire, chiffres clés. |
+| `--pumas-gold-dark` | `#A5943F` | Survol de l'or, aplats d'or sur fond blanc. |
+| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur blanc (contraste 4,6:1). |
+| `--pumas-gold-light` | `#E6DDBA` | Bordures et séparateurs teintés. |
+| `--pumas-gold-pale` | `#FAF6E8` | Fonds de mise en avant, lignes de tableau surlignées. |
+| `--black` | `#0E0E0E` | Barre de navigation, pied de page, CTA principal, cartes de mise en avant. |
+| `--white` | `#FFFFFF` | Fond des surfaces (cartes, formulaires, tableaux). |
+
+**Neutres** : `--ink #1A1A1A` (texte courant) · `--grey-700 #4A4A4A` (texte
+secondaire) · `--grey-400 #9A9A9A` (texte tertiaire, étiquettes) · `--grey-200
+#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (fond de page, en-têtes de tableau).
+
+**Sémantiques (statut UNIQUEMENT, jamais décoratif)** : `--win #2F7D4F`
+(victoire / présent) · `--loss #B23B3B` (défaite / absent / erreur de saisie) ·
+`--pending #C07A1E` (à confirmer, match à venir) · `--info #2F5F7D` (information
+neutre).
+
+**Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 · `--pumas-gold-text`/blanc
+4,6:1 · encre/or 8,5:1.
+
+#### C. Typographie
+Deux familles, **auto-hébergées en woff2** avec **`font-display: swap`**. **AUCUN
+appel à un CDN tiers** (contrainte RGPD **DT-006** — pas de `<link>` vers Google
+Fonts ; généralise le choix du socle) :
+- `--font-sans: "Archivo", system-ui, sans-serif` — titres, texte courant,
+  interface. Graisses **400 / 500 / 600 / 700**.
+- `--font-label: "Archivo Narrow", "Archivo", sans-serif` — **uniquement en
+  CAPITALES**, pour sur-titres, étiquettes, en-têtes de tableaux, badges, numéros.
+  **Jamais en texte courant.**
+
+**Échelle**
+
+| Rôle | Taille / interligne | Graisse | Détail |
+| --- | --- | --- | --- |
+| Display | 60 / 62 | 700 | `letter-spacing: -0.03em` |
+| H1 | 40 / 44 | 700 | `-0.025em` |
+| H2 | 28 / 34 | 600 | `-0.02em` |
+| H3 | 20 / 28 | 600 | — |
+| Corps | 16 / 26 | 400 | largeur de ligne max 60–65 caractères |
+| Légende | 13 / 20 | 500 | `--grey-700` ou `--grey-400` |
+| Étiquette | 13 | 700 Narrow | capitales, `letter-spacing: 0.16em` |
+
+**Règles** : maximum **deux graisses** dans un même titre ; **`text-wrap: pretty`**
+sur les blocs de texte.
+
+#### D. Grille et espacements
+- Grille **12 colonnes**, gouttière **24 px**, largeur de contenu max **1180 px**.
+  **Mobile : 4 colonnes, gouttière 16 px.**
+- **Échelle d'espacement 4 px** : `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96`.
+  **Aucune valeur hors échelle.**
+- Respiration entre blocs de page : **64 à 96 px**.
+- **Toujours `display: flex` / `grid` + `gap`** pour les groupes d'éléments frères
+  (boutons, cartes, filtres, nav). **Pas de marges individuelles** pour espacer une
+  série.
+
+**Rayons** : `--radius-input 2px` · `--radius-card 4px` · `--radius-modal 8px` ·
+**`999px`** pour les badges et chips.
+
+**Élévation** — par défaut : **bordure `1px solid --grey-200`, pas d'ombre**.
+- `--shadow-hover: 0 1px 3px rgba(14,14,14,.10), 0 6px 16px rgba(14,14,14,.06)` —
+  survol des cartes cliquables.
+- `--shadow-float: 0 8px 32px rgba(14,14,14,.14)` — modales, menus, surfaces
+  flottantes.
+
+**Focus** : `--focus-ring: 2px solid var(--pumas-gold)` avec `outline-offset: 2px`.
+**JAMAIS `outline: none` sans remplacement visible.**
+
+#### E. Composants
+**Boutons** — hauteurs **36 / 46 / 56 px**, rayon 3 px, graisse 600. **Minimum
+tactile 44 px sur mobile** (cohérent DT-009).
+
+| Variante | Style | Emploi |
+| --- | --- | --- |
+| Primaire | fond `--black`, texte blanc ; survol : liseré or 3 px en bas | action principale, **une seule par écran** |
+| Or | fond `--pumas-gold`, texte `--ink` ; survol `--pumas-gold-dark` | action secondaire mise en avant |
+| Contour | bordure 1,5 px `--ink`, fond transparent ; survol : inversion noir/blanc | action tertiaire |
+| Texte | texte `--pumas-gold-text` ; survol fond `--pumas-gold-pale` | liens d'action, « voir tout → » |
+| Désactivé | fond `--grey-200`, texte `--grey-400`, `cursor: not-allowed` | — |
+
+**Formulaires** — champ : rayon 2 px, bordure `1px solid #D4D2CA`, fond blanc, texte
+15 px, padding 12/14 px.
+- Actif : bordure `1.5px solid --pumas-gold`.
+- Erreur : bordure `1.5px solid --loss` + message 12 px en `--loss` sous le champ.
+- Label toujours au-dessus, 13 px, graisse 600, `--grey-700`.
+
+**Badges et rôles** — pilules `border-radius: 999px`, `--font-label` 12 px capitales,
+padding 6/12 px. **Un rôle = un traitement fixe** :
+- **Bureau** : fond noir, texte or.
+- **Coach** : fond or, texte encre.
+- **Joueur** : fond `--pumas-gold-pale`, texte `--pumas-gold-text`, bordure
+  `--pumas-gold-light`.
+- **Visiteur** : fond `--grey-50`, texte `--grey-400`, bordure `--grey-200`.
+- **Présent** / **Absent** : fond `--win` / `--loss`, texte blanc.
+
+_(Correspondance des libellés vers les 4 cercles `shared-contracts` —
+`bureau-admin`/`coach-staff`/`membre-joueur`/`public` — triviale, à acter en revue
+sur les écrans affichant des rôles.)_
+
+**Onglets et filtres** — Onglets : soulignement `3px solid --pumas-gold` sur l'actif,
+texte `--grey-700` sur les inactifs, ligne `--grey-200` sous l'ensemble. Filtres :
+chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
+
+**Cartes** — trois traitements, **à ne pas mélanger dans une même rangée sans raison** :
+1. **Standard** — fond blanc, bordure `--grey-200`, rayon 4 px. Photo 16:9 en tête,
+   sur-titre Narrow or, titre 19 px, texte 14 px.
+2. **Mise en avant** — fond noir, sur-titre or, CTA or. **Une par section maximum.**
+3. **Teintée** — fond `--pumas-gold-pale`, bordure `--pumas-gold-light`. Boutique,
+   encarts pratiques.
+
+**Navigation publique** — barre fond `--black`, hauteur ~62 px. Logotype « PUMAS » en
+Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
+`2px --pumas-gold`. Bouton « Espace membre » en contour clair à droite.
+
+#### F. Données sportives
+- **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
+  lignes 15 px séparées par `1px solid #F0EFE9` ; date en `--grey-700`, rencontre en
+  graisse 500, score aligné à droite en graisse 700 coloré `--win` / `--loss` ; match
+  à venir → heure en Narrow `--pending`. Ligne à souligner : fond `--pumas-gold-pale`.
+- **Chiffres clés** : nombre en 34 px graisse 700 `letter-spacing: -0.03em`, libellé
+  en Narrow 11 px capitales `--grey-700`.
+- **Bloc prochain match** : carte noire, compte à rebours en 44 px or.
+
+#### G. À faire / à éviter
+**À faire** : or sur noir ou sur blanc, en **petites surfaces** ; texte courant en
+`--ink` sur blanc ; **un seul niveau d'accent par écran** ; photos réelles du club,
+cadrage serré, 16:9 ou 4:3 ; espace blanc généreux entre les blocs.
+
+**À éviter** : or en fond de page ou en grande surface ; `#C5B358` en texte sur blanc
+(utiliser `--pumas-gold-text`) ; dégradés, biseaux, ombres portées sur le texte ;
+plus de deux graisses dans un même titre ; **toute couleur hors palette, y compris
+les couleurs par défaut d'Angular Material** ; **emojis dans l'interface** ; le logo
+clair sur fond clair (le placer sur une plaque `--black` ou utiliser une version
+foncée du mark).
+
+#### H. Tokens — SOURCE UNIQUE DE VÉRITÉ
+**Aucune valeur hexadécimale, taille de police ou espacement EN DUR dans un
+composant** : tout passe par ces variables.
+
+```css
+:root {
+  --pumas-gold: #c5b358;
+  --pumas-gold-dark: #a5943f;
+  --pumas-gold-text: #8f7f2f;
+  --pumas-gold-light: #e6ddba;
+  --pumas-gold-pale: #faf6e8;
+
+  --ink: #1a1a1a;
+  --black: #0e0e0e;
+  --grey-700: #4a4a4a;
+  --grey-400: #9a9a9a;
+  --grey-200: #e2e0da;
+  --grey-50: #f2f1ee;
+  --white: #ffffff;
+
+  --win: #2f7d4f;
+  --loss: #b23b3b;
+  --pending: #c07a1e;
+  --info: #2f5f7d;
+
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-label: "Archivo Narrow", "Archivo", sans-serif;
+
+  --radius-input: 2px;
+  --radius-card: 4px;
+  --radius-modal: 8px;
+
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --space-12: 48px; --space-16: 64px; --space-24: 96px;
+
+  --shadow-hover: 0 1px 3px rgba(14,14,14,.10), 0 6px 16px rgba(14,14,14,.06);
+  --shadow-float: 0 8px 32px rgba(14,14,14,.14);
+  --focus-ring: 2px solid var(--pumas-gold);
+}
+```
+
+#### I. Mapping Angular Material
+**Thème clair.** Palette **primary = noir `#0E0E0E`** (`--black`) · **accent = or
+`#C5B358`** (`--pumas-gold`) · **warn = `--loss` `#B23B3B`**. **Surcharger les tokens
+Material** (variables système M3 `--mat-sys-*` + tokens de composant) **plutôt que
+réécrire les styles des composants** ; **typographie Material configurée sur
+`--font-sans`**.
+- **Baseline M3 conservée** : le vocabulaire « primary / accent / warn » est **M2** ;
+  en **M3** (`mat.theme()` déjà en place) il se traduit **primary→primary (noir)**,
+  **accent→rôle secondary/tertiary (or)**, **warn→error (`--loss`)**. Le **câblage M3
+  exact de l'accent** (secondary vs tertiary) est un **détail d'implémentation à
+  confirmer en THEME-T02 + gate architecture** (hex inchangés). **Rester M3** (pas de
+  bascule M2) est la cible.
+- **INTERDICTION des couleurs par défaut d'Angular Material** (cf. §G) : aucune teinte
+  Material par défaut ne doit subsister.
+
+#### J. Séquencement de mise en œuvre (cf. `exec-plan.md` §4, THEME-T01/T02)
+**THEME-T01** pose l'**architecture** (couche de thème `apps/web/src/styles/theme/`,
+tokens ci-dessus, points d'injection, pipeline d'auto-hébergement woff2), **découplée**
+de la livraison des **assets binaires** ; **THEME-T02** branche le mapping Material et
+les **fichiers réels** (police **Archivo / Archivo Narrow** en woff2, **logo**) puis
+applique le thème aux écrans existants + US-002-FRONT.
+
+- **Alternatives écartées** : garder le défaut `azure-blue` sur les écrans du S2 —
+  écartée (A6 : rework d'habillage a posteriori) ; couleurs/typo/espacements en dur
+  dans les composants — écartée (tokens = source unique) ; webfont via CDN tiers
+  (Google Fonts) — écartée (DT-006, résidence UE / IP visiteur) ; bascule M2 —
+  écartée (M3 déjà en place, mapping direct) ; dark mode ce sprint — écarté (thème
+  clair uniquement).
+- **Conséquences** : **PO-T5 résolu** (architecture + valeurs actées, portées par ce
+  DT) ; **plus aucune dépendance à un fichier de charte externe** — DT-026 est la
+  **source de vérité durable** du design. Tout écran du Sprint 2 est bâti **sur les
+  tokens** (anti-rework R2). **Points restant à confirmer (non tranchés par la charte
+  — ne pas inventer)** : (1) **densité Material** chiffrée (`density` de `mat.theme()`)
+  non spécifiée → défaut socle `0`, à valider en gate sans contredire les hauteurs/
+  tactile §E ; (2) **nom du thème SCSS / des fichiers de tokens** non imposé → choix
+  THEME-T01, à confirmer en revue ; (3) **câblage M3 de l'accent or** (`secondary` vs
+  `tertiary`) → THEME-T02 + gate architecture (hex inchangés). Non structurants.
+  **Reliquat de livraison** (binaires, hors de ce DT) : **fichiers police Archivo
+  woff2 + assets logo**. **Rapatriement doc** : les sections **E/F/G** (composants,
+  données sportives, do/don'ts) sont opérationnelles pour l'UI ; à la première story
+  UI livrée, le `doc-writer` **peut** en dériver un guide d'usage dans
+  `docs/features/` (charte d'usage) — mais **DT-026 reste la source durable** tant que
+  ce n'est pas fait (aucune perte). Un éventuel versant **fonctionnel** (identité de
+  marque comme exigence produit) relève du **PO** (journal fonctionnel), pas de ce
+  journal.
+
+### [DT-027] Enveloppe d'erreur d'API unifiée — helper `error()` générique (résout F2 US-002)
+- 2026-09-04 · `tech-lead` · Statut : **actée** (tranche le finding F2 des gates US-002 ;
+  tâche décrite pour dispatch — le TechLead **ne modifie pas le code**)
+- **Contexte** : les routes du référentiel (`apps/api/src/routes/referentiel.ts`) ont
+  **cloné un helper d'erreur local** `fail(c, status, code, message)` au lieu de
+  réutiliser le helper partagé `error()` de `apps/api/src/http/responses.ts`. **Root
+  cause** : `error()` **et** l'enveloppe `ErrorResponse` (dans
+  `libs/shared-contracts/src/lib/auth.ts`) étaient **typés en dur sur `AuthErrorCode`**,
+  donc inutilisables tels quels avec un `ReferentielErrorCode`. Résultat : **deux
+  helpers** produisant la **même enveloppe** `{ error: { code, message } }` — duplication
+  structurelle et **risque de dérive** de l'enveloppe (contraire à DT-013, source de
+  vérité unique du contrat via `shared-contracts`). Les deux unions de codes
+  (`AUTH_ERROR_CODES`, `REFERENTIEL_ERROR_CODES`) ne sont que des littéraux `string`.
+- **Décision** : **unifier maintenant** — l'enveloppe d'erreur est un **contrat
+  transverse** partagé par toutes les routes ; la garder dupliquée laisserait deux
+  définitions diverger. On **généralise par le type de code**, sans agréger les unions
+  (pas de couplage inter-modules, pas d'import circulaire `auth ↔ referentiel`) :
+  - `ErrorResponse` devient **générique et code-agnostique** :
+    `ErrorResponse<Code extends string = string> { error: { code: Code; message: string } }`.
+    Comme elle n'est plus spécifique à l'auth, elle est **relogée dans un module neutre**
+    `libs/shared-contracts/src/lib/errors.ts` (source unique de l'enveloppe d'API),
+    **re-exportée par le barrel `index.ts` sous le même nom** → aucun consommateur
+    existant de `@pumas/shared-contracts` n'est cassé. `auth.ts` la **ré-exporte ou
+    l'importe** (ne la redéfinit plus).
+  - `error()` de `http/responses.ts` devient **générique** :
+    `error<Code extends string>(c, status, code: Code, message): Response`. Le code est
+    **inféré à l'appel** — les appels d'auth continuent d'inférer `AuthErrorCode`, ceux
+    du référentiel `ReferentielErrorCode`. **Signature (c, status, code, message)
+    inchangée** → les appelants d'auth ne bougent pas.
+  - Le clone local **`fail()` est supprimé** de `referentiel.ts` ; ses appels passent à
+    `error()` (remplacement **mécanique**, signature identique).
+- **Alternatives écartées** :
+  - **Statu quo (garder `fail()`)** — écarté : duplication d'un contrat transverse,
+    dérive possible de l'enveloppe, dette qui grossit à chaque nouveau domaine (vitrine,
+    etc.).
+  - **Union agrégée** `ApiErrorCode = AuthErrorCode | ReferentielErrorCode` typant une
+    enveloppe non générique — écarté : force `auth.ts`/`errors.ts` à **connaître tous les
+    domaines** (couplage + risque d'import circulaire, `referentiel.ts` importe déjà
+    `auth.ts`), et chaque nouveau domaine imposerait de rouvrir le type central. La
+    **généricité** est plus découplée (chaque route apporte son propre type de code).
+  - **Laisser `ErrorResponse` dans `auth.ts` en la généralisant** — acceptable mais
+    trompeur (une enveloppe code-agnostique n'a pas sa place dans le module auth) ; le
+    module neutre `errors.ts` est plus honnête et évite le couplage sémantique.
+- **Conséquences** : **une seule** définition de l'enveloppe et **un seul** helper pour
+  toute l'API (auth, référentiel, futurs domaines) ; contrat aligné sur DT-013.
+  Changement **rétro-compatible** (pur élargissement de type + relocalisation
+  ré-exportée). **Tâche dispatchable** : voir `exec-plan.md` §5bis (`US002-TD-T01`,
+  developer **Sonnet**, gates code-quality + architecture). Fichiers touchés — tous de
+  garant **developer** (code) : `libs/shared-contracts/src/lib/errors.ts` (nouveau) +
+  `auth.ts` + barrel `index.ts` ; `apps/api/src/http/responses.ts` ;
+  `apps/api/src/routes/referentiel.ts`. **Tests** : la suite référentiel existante +
+  `responses`/auth doivent rester vertes (aucun changement de comportement runtime,
+  l'enveloppe JSON émise est identique).
+
+### [DT-028] Fake D1 de test dupliqué (référentiel ↔ socle) — dette tracée, consolidation différée (F3 US-002)
+- 2026-09-04 · `tech-lead` · Statut : **actée (dette technique tracée)** — **pas** de
+  consolidation à la clôture d'US-002
+- **Contexte** : `apps/api/src/referentiel/testing/fake-referentiel-d1.ts` (~300 l.)
+  **duplique la logique** du fake D1 en mémoire du socle
+  (`apps/api/src/testing/fake-bindings.ts`, ~150 l.) : tous deux sont des doubles D1
+  **par reconnaissance de motifs** (pas un moteur SQL générique, DT-016), et le fake
+  référentiel ré-embarque en plus la table `users` pour amorcer une session. La
+  duplication a été **assumée pendant US-002** pour **éviter un conflit de garant** :
+  `fake-bindings.ts` est un fichier **socle partagé** que US002-BACK ne pouvait pas
+  s'approprier sans bloquer les developers parallèles (règle « un fichier, un garant »).
+- **Décision** : **tracer comme dette**, **ne pas consolider maintenant**. La
+  résorption est **rattachée à une future story qui touche légitimement `testing/`**
+  (nouveau domaine back nécessitant des doubles D1, ou tâche de refactor dédiée).
+  **Plan de consolidation** : extraire un **noyau commun** de fake D1 en mémoire
+  (moteur de reconnaissance de motifs + registre de tables) dans `apps/api/src/testing/`,
+  puis faire **dériver** les deux fakes (socle + référentiel) de ce noyau — un seul
+  garant sur `testing/` lors de cette passe, plus de conflit parallèle. La dette est
+  **cantonnée aux tests** (aucune dépendance de production à créer).
+- **Alternatives écartées** :
+  - **Consolider à la clôture d'US-002** — écarté : imposerait à ce plan de rouvrir
+    `fake-bindings.ts` (socle) hors périmètre, sans valeur fonctionnelle, en réintroduisant
+    précisément le conflit de garant que la duplication a évité.
+  - **Laisser la duplication non tracée** — écarté : elle dériverait en silence (deux
+    doubles D1 à maintenir en parallèle).
+- **Conséquences** : **double maintenance** temporaire des deux fakes (risque **faible** :
+  périmètre test, motifs stables, fidélité D1 réelle déjà déléguée à `wrangler`, DT-016).
+  Dette **explicitée et rattachable** ; à lever lors de la prochaine story touchant
+  `testing/`. Notée aussi en suivi dans `exec-plan.md` §10 (Dette).
+
+---
+
+### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` partout + proxy dev-server vers `wrangler dev` (fidélité same-origin)
+- 2026-09-04 · `tech-lead` · Statut : **actée** · _Corrige US-BUG-002 ; raffine le volet **dev** de DT-021/DT-024 (same-origin). Ne modifie pas la cible de déploiement, déjà same-origin._
+- **Contexte** : l'API monte tout sous `basePath('/api')` (`apps/api/src/app.ts`, DT-024). En **prod**, `environment.prod.ts` fixe `apiBaseUrl:'/api'` (same-origin, testé) → OK. En **dev**, `environment.ts` fixe `apiBaseUrl:''` → `AuthService` appelle `/auth/login` (nu) et reçoit **404** : la requête part sur l'origine du dev-server Angular (`nx serve web`, `@angular/build:dev-server`, port 4200) qui **répond** (SPA fallback / 404) mais **ne connaît pas** les routes API — d'où un 404 (et non un connection-refused). **Aucun proxy** n'était configuré (`apps/web/project.json` serve sans `proxyConfig`, aucun `proxy.conf.json`), et `wrangler dev` ne sert **que** le Worker (pas d'`[assets]`/`[site]` dans `wrangler.toml`) : le front et l'API sont donc sur **deux origines** en dev. Le simple passage `apiBaseUrl:'/api'` **ne suffit pas** : `/api/auth/login` continuerait de frapper le dev-server (4200) → 404.
+- **Décision** :
+  1. **Aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'`** — la valeur devient identique à la prod ; `/api` est un chemin **absolu same-origin** (relatif à l'origine du front), fidèle à DT-021.
+  2. **Ajouter un proxy dev-server** : `apps/web/proxy.conf.json` mappe `/api` → `http://127.0.0.1:8787` (cible `wrangler dev`, `nx run api:dev`), **sans réécriture de chemin** : `/api/auth/login` est transmis **tel quel** à `http://127.0.0.1:8787/api/auth/login` (le Worker porte déjà `basePath('/api')`). Câblé via `options.proxyConfig` sur le target `serve` de `apps/web/project.json`.
+  3. **Topologie dev retenue (documentée)** : deux process — `nx run api:dev` (Worker `wrangler dev`, :8787) **et** `nx serve web` (front, :4200) ; le dev-server proxifie `/api/*` vers le Worker → **même origine perçue** par le navigateur, reproduisant la topologie same-origin de prod.
+  4. **Mode de lancement dev en une commande — `pnpm dev` orchestre les deux process** : cette topologie à deux process simultanés est démarrée par une **commande unique `pnpm dev`** qui les lance **en parallèle**, **sans nouvelle dépendance** (pas de `concurrently`/`npm-run-all` — absents, et DT-002/DT-022 poussent à ne pas alourdir). Mécanisme = **target nx `nx:run-commands`** `web:serve-stack` (`parallel: true`, `commands: ["nx run api:dev", "nx run web:serve"]`, `continuous: true`), déclarée dans `apps/web/project.json` ; le **script racine `"dev"`** du `package.json` appelle `nx run web:serve-stack`. nx gère les deux process (streaming des logs, propagation du SIGINT à l'arrêt), reste **cross-plateforme** et **zéro dépendance**. Le prérequis « Worker up » (voir Conséquences) devient ainsi **automatique** ; démarrer les process séparément (deux terminaux) reste possible. Portée **dev-only**, aucun impact runtime/prod (n'entre pas dans le build, ne modifie ni `environment*.ts` ni le proxy). Tâche d'implémentation : **BUG002-T03** (exec-plan, LOT Correctifs de socle).
+- **Anti-régression (non négociable)** : **jamais** de double préfixe `/api/api/…`. Le proxy **ne réécrit pas** le chemin et l'`apiBaseUrl` n'ajoute `/api` **qu'une fois** ; le Worker applique `basePath('/api')` **une fois**. La prod est **inchangée** (build via `fileReplacements` → `environment.prod.ts`, déjà `/api` ; le proxy est **dev-only**, ignoré au build).
+- **Alternatives écartées** :
+  - **`apiBaseUrl:'/api'` seul (sans proxy)** — écarté : ne route rien vers le Worker en dev, le 404 persiste.
+  - **Servir le front depuis `wrangler dev` (assets Worker) pour une origine unique réelle** — écarté : sortirait le dev de la chaîne Angular dev-server (HMR, sourcemaps) et alourdirait `wrangler.toml` sans bénéfice pour ce correctif.
+  - **Garder `apiBaseUrl:''` en dev et proxifier `/auth`,`/users`,… séparément** — écarté : divergence dev/prod (préfixe absent en dev) et énumération fragile des racines de routes.
+  - **Orchestrer `pnpm dev` via `nx run-many -t dev,serve`** — écarté : `api` **possède aussi** un target `serve` (`@nx/js:node`), donc `run-many` sur les targets `dev`+`serve` lancerait **`api:serve` en plus** (process parasite). Le composite `run-commands` **énumère explicitement** les deux commandes voulues → pas de parasite. `concurrently`/`npm-run-all` également écartés (dépendances absentes, DT-002/DT-022).
+- **Conséquences** : dev fidèle à la prod (un seul `apiBaseUrl`, une seule règle de proxy). **Prérequis d'usage** : le Worker (`nx run api:dev`) doit tourner pour que l'auth réponde en dev (sinon 502 du proxy, comportement attendu et diagnosticable — plus de 404 muet) ; `pnpm dev` (point 4) rend ce prérequis automatique en démarrant les deux process d'un coup. Les specs front qui asseraient l'URL nue (`/auth/login`, `/auth/register` dans `auth.service.spec.ts`) doivent être **mises à jour** vers `/api/…` (périmètre du developer, TDD). Port `8787` = défaut `wrangler dev` ; à ajuster dans `proxy.conf.json` si le port est surchargé localement.
+
+### [DT-030] Police d'icônes Material auto-hébergée — Material Icons (classique) woff2 locale via le pipeline `@font-face` du thème (RGPD DT-006)
+- 2026-09-04 · `tech-lead` · Statut : **actée** · _Corrige US-BUG-001 ; applique DT-006 (auto-hébergement, zéro CDN) et s'insère dans la couche de thème DT-026._
+- **Contexte** : `<mat-icon>menu</mat-icon>` (`apps/web/src/app/app.html`) — et les autres `<mat-icon>` du référentiel (`edit`, `delete`) — rendent leur **ligature en texte littéral** (« menu » rogné en « M »). Cause : **aucune police d'icône** n'est chargée ; le pipeline `@font-face` (`apps/web/src/styles/theme/_typography.scss`, `$club-font-faces` → mixin `generate-font-faces` / `apply-font-faces`) ne déclare qu'Archivo / Archivo Narrow, et `index.html` ne charge **volontairement aucun CDN** de police (DT-006 : Google Fonts retiré car l'IP du visiteur partait hors UE).
+- **Décision** :
+  1. **Police retenue = Material Icons « classique »** (et non Material Symbols Outlined). Motif décisif : Angular Material utilise **par défaut** le font-set `.material-icons` avec la famille `'Material Icons'` → **aucun câblage TypeScript** (`MatIconRegistry` / `MAT_ICON_DEFAULT_OPTIONS`) requis, changement minimal. Empreinte faible (~128 kB woff2, sous-set) → compatible budget de bundle (DT-022) et free tier. Ligatures `menu`/`edit`/`delete` couvertes. Licence **Apache-2.0** (auto-hébergeable).
+  2. **Auto-hébergement local, zéro CDN (DT-006)** : le binaire `.woff2` est **vendu** sous `apps/web/public/theme/fonts/material-icons/` (servi en statique par Cloudflare Pages, résidence UE), **exactement comme Archivo** (binaires committés, pas de dépendance runtime). **Aucune** requête `fonts.googleapis.com` / `fonts.gstatic.com`, aucun `<link>` tiers dans `index.html`.
+  3. **Démarche d'obtention (offline/reproductible)** : récupérer le woff2 depuis une source **Apache-2.0 hors-ligne au build** (paquet npm `material-icons`/`@fontsource`/dépôt Google Material Icons), **extraire** le `.woff2` + la **LICENSE Apache-2.0** dans le dossier ci-dessus. **Ne pas** introduire de dépendance de production, **ne pas** charger la police au runtime depuis un CDN.
+  4. **Insertion dans le pipeline du thème** : ajouter une entrée `@font-face` (famille `'Material Icons'`) dans `$club-font-faces` (`_typography.scss`) → réutilise `generate-font-faces`. La **règle CSS `.material-icons`** (font-family, ligatures `font-feature-settings:'liga'`, réglages de rendu) qu'attend `<mat-icon>` est posée dans un fichier dédié de la couche de thème (`apps/web/src/styles/theme/_icons.scss`, **une responsabilité par fichier**) et incluse depuis `styles.scss`.
+- **Alternatives écartées** :
+  - **Material Symbols Outlined** — écarté ici : famille/classe `.material-symbols-outlined` **non** défaut de `<mat-icon>` (exigerait un câblage `fontSet` global) et fonte variable plus lourde ; bénéfice nul pour les icônes utilisées.
+  - **SVG icons (`MatIconRegistry.addSvgIcon`)** — écarté : refonte de tous les usages `<mat-icon>ligature</mat-icon>`, surdimensionné pour un correctif de socle.
+  - **Charger la police via un CDN Google** — **interdit** par DT-006 (fuite d'IP hors UE).
+- **Conséquences** : les `<mat-icon>` à ligature rendent leur glyphe, auto-hébergés et RGPD-conformes, via le pipeline existant. Périmètre du developer thème (fichiers `styles/theme/**` + `public/theme/fonts/**`), disjoint du correctif US-BUG-002. Le fichier `apps/web/public/theme/fonts/README.md` doit mentionner le binaire + sa licence (auto-hébergement DT-006). Léger ajout au poids servi (~128 kB, hors bundle JS — asset statique) ; surveiller le budget si Material Symbols est un jour préféré.
+
+---
+
 ## Points ouverts / différés (non gravés comme décidés)
 
 - **PO-T1 · Structuration du Worker (unique vs séparés)** : **RÉSOLU → DT-011**
@@ -728,11 +1097,13 @@ marque `remplacée par DT-0xx` et on en crée une nouvelle.
   les assets versionnés / invalidation au déploiement). **Reste à acter ou escalader
   avant démarrage d'US-003** (E1) — non gravé tant que la story n'est pas tirée. Le
   périmètre offline au-delà de l'app shell demeure ouvert.
-- **PO-T5 · Thématisation Angular Material** (cf. DT-010) : définition de la
-  **palette/thème aux couleurs du club**, densité, éventuel dark mode, et niveau de
-  personnalisation vs thème par défaut. À cadrer avec l'apport design/branding — non
-  tranché. **Sprint 1 : thème Material par défaut `azure-blue`** (décision A4 du
-  sprint-plan, posé par SOCLE-T02, réversible).
+- **PO-T5 · Thématisation Angular Material** (cf. DT-010) : **RÉSOLU (2026-09-04) →
+  DT-026** — la charte graphique durable du club est **inlinée dans DT-026** (palette,
+  typo **Archivo** auto-hébergée woff2, grille, composants, tokens `:root`, mapping
+  Material : thème **clair**, primary=noir/accent=or/warn=`--loss`, tokens = source
+  unique). Remplace le thème par défaut `azure-blue` du Sprint 1 (A4). Reliquats non
+  structurants (densité chiffrée, nom du thème, câblage M3 de l'accent) tranchés en
+  THEME-T02 + gate.
 - **PO-T6 · Backend d'état Terraform distant** (cf. DT-019) : **RÉSOLU (2026-08-26)** —
   l'humain a tranché la version US-019 complète, **actant le backend R2 distant
   verrouillé** (`backend "s3"` compatible R2, `use_lockfile`, R2 Access Keys). Voir

@@ -228,3 +228,56 @@ la marque `remplacée par DF-0xx` et on en crée une nouvelle.
   - Point de vigilance MVP : tant qu'US-017 n'est pas livrée, toute attribution de
     rôle requiert une intervention technique — acceptable en phase de montage, à
     résorber avant bascule en usage réel par le bureau.
+
+### [DF-006] Aucun nom de joueur en public — le nominatif est réservé aux cercles connectés autorisés
+- 2026-09-04 · `product-owner` · Statut : actée · _Durcit et étend la contrainte
+  de confidentialité de [DF-001] (§ RGPD/mineurs) ; précise le périmètre
+  d'acceptation d'[US-002](../sprint/backlog.md#us-002-référentiel-commun--catégories-équipes-joueurs)
+  et d'[US-010](../sprint/backlog.md#us-010-confidentialité-des-données-de-mineurs-rgpd) ;
+  complète [DF-004] (cloisonnement d'accès). S'appuie sur DT-006 (autorisation
+  serveur transverse) pour le point d'application._
+- **Contexte** : au **gate architecture d'US-002** (référentiel), le point **E5**
+  (politique de projection RGPD du référentiel vers les surfaces publiques)
+  restait ouvert : jusqu'où peut-on exposer l'effectif en `public` ? La contrainte
+  DF-001 ne proscrivait explicitement que les données personnelles de **mineurs**
+  en public. Il fallait trancher le sort des joueurs **majeurs** et, plus
+  largement, fixer une règle simple et vérifiable de ce qui transite en public.
+- **Décision** (arbitrage du stakeholder sur E5, option la plus prudente retenue) :
+  - **Aucune donnée nominative/personnelle de joueur n'est exposée sur les
+    surfaces publiques** (pages publiques, endpoints publics), **quel que soit
+    l'âge — mineurs comme majeurs**. L'effectif **nominatif** est strictement
+    réservé aux **cercles connectés autorisés** (`coach-staff` et au-dessus /
+    `bureau-admin`).
+  - Le cloisonnement est appliqué **côté API** (cohérent DT-006 : autorisation
+    serveur faisant foi), via un **point de projection unique** — aucune surface
+    publique ne doit pouvoir contourner cette projection.
+  - Une **forme publique non-nominative** reste acceptable : structure d'équipe +
+    **effectif agrégé/compté** (ex. nombre de joueurs par équipe/catégorie),
+    **sans aucun individu nommé**. C'est le **nominatif** qui est proscrit en
+    public, pas l'existence d'une vue publique de la structure.
+  - **Motif du choix prudent** : en n'exposant **aucun nom** de joueur en public,
+    on **n'a pas de base légale ni de consentement à établir** pour une exposition
+    publique — puisqu'aucune donnée personnelle de joueur ne transite en public.
+- **Alternatives écartées** :
+  - *Exposer en public le nominatif des joueurs majeurs* (mineurs restant
+    masqués) — écartée : imposerait d'établir une **base légale / un recueil de
+    consentement** par joueur, une gestion de retrait, et une frontière
+    mineur/majeur à maintenir dans la couche de projection ; complexité et risque
+    de conformité disproportionnés au regard de la valeur (YAGNI). Le stakeholder
+    tranche pour la règle uniforme la plus sûre.
+  - *Interdire toute vue publique de la structure d'équipe* — écartée : la vue
+    **non-nominative** (structure + comptes agrégés) a une valeur vitrine réelle
+    et ne porte pas de donnée personnelle ; l'interdire serait excessif.
+- **Conséquences** :
+  - **Nouveau critère d'acceptation** rattaché à **US-002** (référentiel) et
+    **US-010** (confidentialité) : _étant donné un utilisateur `public`, quand il
+    consulte une surface publique, alors aucun nom/donnée personnelle de joueur
+    (mineur **ou majeur**) n'y figure ; seules des formes non-nominatives
+    (structure, effectifs comptés) peuvent apparaître._ À **valider à la
+    livraison** de chaque story, **back ET front**.
+  - Le référentiel doit exposer sa projection publique via un **point unique**
+    côté API (le _comment_ relève du TechLead / DT-006) ; toute nouvelle surface
+    publique consommant l'effectif passe par cette projection.
+  - Étend DF-001 : la contrainte « aucune donnée de mineur en public » devient
+    « **aucun joueur nominatif en public** » (mineurs comme majeurs). DF-004
+    (process manuel pour l'exercice des droits) reste inchangé et complémentaire.

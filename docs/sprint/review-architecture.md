@@ -1,3 +1,461 @@
+# Review Architecture — LOT « Correctifs de socle » : US-BUG-002 & US-BUG-001
+
+- **Reviewer** : gate architecture (**bloquant**, désigné exec-plan §L0.4 pour les deux stories du LOT).
+- **Date** : 2026-09-04.
+- **Périmètre EXACT** :
+  - **US-BUG-002** (T01+T02+T03, une passe) — `apps/web/src/environments/environment.ts`,
+    `apps/web/proxy.conf.json`, `apps/web/project.json`, `apps/web/src/app/core/auth/auth.service.spec.ts` ;
+    6 specs référentiel/routes (`app.routes.spec.ts`, `core/referentiel/referentiel.service.spec.ts`,
+    `pages/referentiel/{categories,players,effectif,teams}/*.spec.ts`) ; `package.json` racine.
+  - **US-BUG-001** — `apps/web/src/styles/theme/_typography.scss`, `apps/web/src/styles/theme/_icons.scss`,
+    `apps/web/src/styles.scss`, `apps/web/public/theme/fonts/material-icons/{*.woff2,LICENSE.txt}`,
+    `apps/web/public/theme/fonts/README.md`.
+- **Base de conformité** : **DT-029** (topologie dev + proxy same-origin), **DT-021/DT-024**
+  (same-origin, `/api`), **DT-030** (police d'icônes auto-hébergée), **DT-006** (RGPD, zéro CDN,
+  résidence UE), **DT-026 §C/§G** (pipeline `@font-face`, pas de défaut Material non maîtrisé),
+  DT-011 (Worker unique `basePath('/api')`), DT-013 (frontières).
+
+---
+
+## Verdict par story
+
+- **US-BUG-002 — ✅ VERT (non bloquant).**
+- **US-BUG-001 — ✅ VERT (non bloquant).**
+
+Aucune frontière ni contrainte de compliance violée. Aucun finding bloquant. Deux
+observations non bloquantes (hygiène), aucune décision structurante à escalader (DT-029/DT-030
+déjà actées par le TechLead ; same-origin déjà arbitré humainement par DT-021).
+
+---
+
+## US-BUG-002 — fidélité same-origin & non-régression `/api`
+
+**1. Fidélité topologique / proxy sans rewrite — CONFORME.** La chaîne est cohérente de bout
+en bout et n'ajoute `/api` **qu'une seule fois** :
+- `environment.ts` (dev) = `apiBaseUrl:'/api'`, **identique** à `environment.prod.ts` (`/api`).
+  Le token `API_BASE_URL` (`core/auth/api-base-url.ts`) a pour factory `environment.apiBaseUrl`
+  → **valeur unique** injectée partout.
+- `proxy.conf.json` : `/api` → `http://127.0.0.1:8787`, **sans `pathRewrite`**. `/api/auth/login`
+  est transmis **tel quel** au Worker.
+- Worker Hono = `new Hono().basePath('/api')` (`apps/api/src/app.ts:23`) → applique `/api`
+  **une fois**. `serve-stack` lance `api:dev` = `wrangler dev` (port par défaut **8787**),
+  cible exacte du proxy. **Aucun `/api/api/…` possible**, ni en dev ni en prod.
+
+**2. Non-régression PROD / `apiBaseUrl` unique consommé partout — CONFORME.**
+- `environment.prod.ts` reste `/api` (intact) ; le swap `fileReplacements` (production) est
+  inchangé ; le proxy est **dev-only** (option `serve`), jamais dans le build → prod non touchée.
+- **Aucun appel front n'est resté sans préfixe** : `auth.service.ts` (register/login/logout/me)
+  et `referentiel.service.ts` (categories/teams/players/effectif/rattachement) construisent
+  **tous** leurs URL via `${this.baseUrl}/…` avec `baseUrl = inject(API_BASE_URL)`. Grep de
+  contrôle : aucune URL nue (`expectOne('/auth'|'/categories'|…)`) ne subsiste dans les specs ;
+  toutes les assertions sont passées à `/api/…` (auth.service.spec + les 6 specs de T02 +
+  app.routes.spec). Réalignement **mécanique** conforme, aucune logique de test altérée.
+
+**3. Cohérence T03 (`serve-stack` / `pnpm dev`) — CONFORME.**
+- `apps/web/project.json` → target `serve-stack` : `nx:run-commands`, `parallel:true`,
+  `continuous:true`, `commands:["nx run api:dev","nx run web:serve"]`. `web:serve` porte bien
+  `options.proxyConfig`. `package.json` racine → `"dev": "nx run web:serve-stack"`.
+- **Les deux process du prérequis DT-029 sont lancés** : `api:dev` (wrangler :8787) **et**
+  `web:serve` (:4200 + proxy). **Aucune dépendance ajoutée** (pas de `concurrently`/`npm-run-all`).
+  **Aucun target parasite** : l'énumération explicite des 2 commandes évite le `api:serve`
+  qu'aurait tiré `nx run-many` (cf. alternative écartée DT-029). `package.json` racine devient
+  garant du developer (conforme note exec-plan). Frontière propre.
+
+### Observations non bloquantes (US-BUG-002)
+
+- **F-BUG002-1 — OBSERVATION (hygiène, relève code-quality/hors archi)** :
+  `proxy.conf.json` porte `"logLevel":"debug"`. Sans impact d'architecture (dev-only), mais
+  verbeux en console dev. À l'appréciation du developer — non bloquant.
+- **F-BUG002-2 — OBSERVATION (robustesse opérationnelle, déjà tracée DT-029)** : la cible
+  `127.0.0.1:8787` est en dur ; si le port `wrangler dev` est surchargé localement, le proxy
+  renvoie un 502 diagnosticable (comportement **attendu** et documenté en DT-029, « plus de 404
+  muet »). Rien à corriger.
+
+---
+
+## US-BUG-001 — conformité RGPD (DT-006) & pipeline `@font-face`
+
+**Axe déterminant = zéro CDN (DT-006) — CONFORME, et enforced structurellement.**
+- Le binaire `material-icons-classic-400-normal.woff2` **et** sa `LICENSE.txt` (**Apache-2.0**,
+  texte intégral) sont **vendus** sous `apps/web/public/theme/fonts/material-icons/` (servis en
+  statique par Cloudflare Pages, résidence UE — comme Archivo).
+- **Zéro référence CDN** dans les sources : l'unique `src` du `@font-face` Material Icons est
+  **local** (`url('/theme/fonts/material-icons/…woff2') format('woff2')`). Grep `googleapis|
+  gstatic|//fonts.|cdn.|unpkg|jsdelivr` sur tout `apps/web` : les seules occurrences sont (a) un
+  **commentaire** d'interdiction (`_typography.scss`, `README.md`) et (b) un **test anti-CDN**
+  (`theme.spec.ts` `FORBIDDEN_CDN_PATTERN`) — **aucun** chargement réel. `index.html` ne charge
+  aucun `<link>` tiers. La contrainte DT-006 n'est donc **pas seulement conventionnelle** : elle
+  est **imposée par un test** parcourant tous les `.scss` de la couche de thème (garde-fou
+  anti-dérive permanent, excellente propriété).
+
+**Insertion dans le pipeline `@font-face` (même pattern qu'Archivo) — CONFORME.**
+- Entrée ajoutée à `$club-font-faces` (`_typography.scss`) → réutilise le mixin commun
+  `generate-font-faces` (family `'Material Icons'`, `font-display: swap`). **Aucun pipeline
+  parallèle** créé.
+- La règle CSS `.material-icons` attendue par `<mat-icon>` est isolée dans un fichier dédié
+  `_icons.scss` (**une responsabilité par fichier**, DT-030 §4), inclus via `@use './styles/theme/icons'`
+  dans `styles.scss` (émission des règles top-level correcte).
+
+**DT-026 §G (pas de défaut Material non maîtrisé) — CONFORME.** Le choix « Material Icons
+classique » est **précisément** le font-set par défaut de `<mat-icon>` (`.material-icons` /
+famille `'Material Icons'`) → **zéro câblage TS** (`MatIconRegistry`/`fontSet`), aucune
+divergence introduite. La règle `.material-icons` reprend la spec officielle Google (taille,
+ligatures `font-feature-settings:'liga'`, antialiasing) — pas un comportement Material implicite
+non maîtrisé, mais une déclaration explicite et localisée.
+
+**Note licence/auto-hébergement (README) — CONFORME.** `public/theme/fonts/README.md` documente
+le binaire, la licence Apache-2.0, la provenance (paquet npm `material-icons`, **non** ajouté aux
+dépendances de `package.json` — cohérent DT-030 §3) et la justification RGPD.
+
+Aucun finding. Le correctif suit fidèlement le pattern Archivo et referme le manque sans
+élargir l'empreinte (asset statique ~128 kB hors bundle JS, budget DT-022 préservé).
+
+---
+
+## Décisions à escalader
+
+**Aucune.** Les deux décisions structurantes sous-jacentes sont **déjà actées** : DT-029 (topologie
+dev + proxy) et DT-030 (police auto-hébergée) par le TechLead, la cible **same-origin** ayant été
+arbitrée par l'humain (DT-021). Ce LOT n'en est que la **mise en œuvre fidèle**. Les deux
+observations US-BUG-002 relèvent de l'hygiène (code-quality/dev-only), pas d'un arbitrage.
+
+---
+
+## Verdict
+
+- **US-BUG-002 : ✅ VERT** — same-origin fidèle (`apiBaseUrl:'/api'` unique, proxy sans rewrite,
+  `basePath('/api')` appliqué une seule fois), **aucun double `/api/api`**, prod intacte,
+  `API_BASE_URL` consommé partout (services + 6 specs réalignées), `serve-stack` lance bien les
+  deux process sans dépendance ni target parasite.
+- **US-BUG-001 : ✅ VERT** — police Material Icons **auto-hébergée**, **zéro CDN** (enforced par
+  test), insérée dans le pipeline `@font-face` existant (pattern Archivo), règle `.material-icons`
+  isolée, licence Apache-2.0 vendue et documentée, DT-006/DT-026 §C/§G respectés.
+
+Merge autorisé du point de vue architecture pour les deux stories.
+
+---
+
+# Review Architecture — US002-TD-T01 « Unification de l'enveloppe d'erreur d'API » (dette F2, DT-027)
+
+> Verdict produit par le `reviewer-architecture` (gate archi F2) et **persisté par
+> l'orchestrateur** (le reviewer n'ayant pas l'outil `Edit` pour éditer ce fichier
+> volumineux). Texte du reviewer, verbatim.
+
+- **Reviewer** : gate architecture (exec-plan §5bis : source de vérité unique de l'enveloppe, découplage inter-modules, frontière contrat vs helper HTTP, cohérence DT-013).
+- **Date** : 2026-09-04.
+- **Périmètre EXACT** : `libs/shared-contracts/src/lib/errors.ts` (nouveau), `libs/shared-contracts/src/lib/auth.ts`, `libs/shared-contracts/src/index.ts` (barrel), `apps/api/src/http/responses.ts`, `apps/api/src/routes/referentiel.ts`. Progress : `docs/sprint/progress/US002-TD-T01.md`. Référence : **DT-027**.
+- **Base de conformité** : DT-027 (généralisation par le type de code ; union `ApiErrorCode` écartée), DT-013 (contrat via `shared-contracts`, source de vérité unique), DT-011 (Worker unique).
+
+## Verdict : ✅ VERT (non bloquant)
+
+Les frontières sont **saines**. Le refactor applique fidèlement DT-027 : **une seule** définition de l'enveloppe, **un seul** helper, **zéro** couplage inter-modules ajouté, **aucun** import circulaire réintroduit. Rien ne bloque le merge.
+
+## Ce qui a été vérifié (conforme)
+
+1. **Source de vérité unique — respectée.** Une seule occurrence `interface/type ErrorResponse` sur tout le dépôt : `libs/shared-contracts/src/lib/errors.ts`. `auth.ts` ne redéfinit plus le symbole → pas d'ambiguïté `export *` (TS2308) dans le barrel. Le clone `fail()` de `referentiel.ts` est entièrement supprimé (les seules occurrences `fail(` restantes sont de la doc et un script bash sans rapport). Auth et référentiel passent par l'unique `error()`.
+2. **Pas de couplage inter-modules indésirable, pas de cycle — conforme DT-027.** `errors.ts` neutre (zéro import), générique. Union agrégée `ApiErrorCode` évitée. `auth.ts` n'importe pas `errors.ts` ; la relation `referentiel → auth` redoutée n'existe pas. Découplage meilleur qu'avant.
+3. **Frontière contrat vs helper HTTP — propre.** La forme du contrat (`ErrorResponse`) vit dans `shared-contracts` ; le helper de transport (`error()`, lié au `Context` Hono) reste dans `apps/api/src/http/responses.ts` et consomme le type sans le redéfinir.
+4. **Cohérence DT-013 — tenue.** Enveloppe publiée par `shared-contracts`, consommée via le barrel ; plus de définition concurrente. La dérive F2 est refermée.
+5. **Rétro-compatibilité — vérifiée.** Signature `error(c, status, code, message)` inchangée ; enveloppe JSON inchangée ; `ErrorResponse` ré-exporté sous le même nom ; suites vertes (22 shared-contracts, 81 api).
+
+## Findings
+
+**F-TD-T01-1 — SUGGESTION (dérive de doc, hors périmètre code)** : `docs/features/referentiel-commun.md:171` décrit encore le helper `fail(...)` comme « local », alors qu'il est supprimé (DT-027). Non bloquant. **Handoff au `doc-writer`** pour aligner la doc.
+
+## Décisions à escalader
+
+Aucune. Le choix structurant (généricité vs union agrégée) est déjà arbitré par DT-027.
+
+---
+
+# Review Architecture — US-002 « Référentiel (catégories/équipes/joueurs) + volet RGPD mineurs US-010 » — tâche US002-BACK
+
+- **Reviewer** : gate architecture (**bloquant**, désigné exec-plan §7 : « projection RGPD
+  mineurs (R3), modèle de données personnelles, DT-006, free tier D1 (R7) »).
+- **Date** : 2026-09-04.
+- **Périmètre EXACT** : livrable US002-BACK (vert : 71 tests api, 21 shared-contracts) —
+  `libs/shared-contracts/src/lib/referentiel.ts` (+ `.spec.ts`, + barrel `index.ts`),
+  `apps/api/src/routes/referentiel.ts` (+ `.spec.ts`),
+  `apps/api/src/referentiel/{categories,teams,players}.ts` (repos) +
+  `referentiel/testing/fake-referentiel-d1.ts`, `apps/api/src/app.ts` (montage),
+  `migrations/0003_referentiel.sql`. Progress : `docs/sprint/progress/US002-BACK.md`.
+- **Base de conformité** : **DT-006** (cloisonnement 4 cercles **côté API**, jamais
+  front-only ; données mineurs jamais servies au `public` ; UE), DT-004 (D1),
+  DT-011 (Worker unique), DT-013 (frontière `shared-contracts`), DT-016 (fakes de test),
+  DF-001/DF-004 (RGPD, cloisonnement codé), exec-plan §3 (contrat + règle de projection) &
+  §7 (gate archi bloquant), **E5** (politique de projection à figer par gate archi + PO).
+
+---
+
+## Synthèse
+
+Le cloisonnement RGPD est **réellement côté API, centralisé et testé**. La projection vit en
+**un seul point de vérité** — `projectPlayerForCircle` / `projectEffectifForCircle` dans
+`libs/shared-contracts/src/lib/referentiel.ts` — appliqué sur **l'unique surface publique**
+(`GET /api/public/teams/:id/effectif`, cercle **hardcodé `public`**, sans session) et, en
+**défense en profondeur**, sur l'effectif interne (`GET /api/teams/:id/effectif`, gated
+`coach-staff`, projection sur le rôle réel de session). Les **repos ne projettent rien** : ils
+exposent le `PlayerDto` interne complet, la protection est **entièrement dans la couche
+route/contrat** (bonne cohésion, responsabilité unique). Le **statut mineur est dérivé à la
+lecture** (`isMinorAt` dans `toPlayerDto`), **jamais stocké** (migration `0003` : `birth_date`
+seul, pas de booléen figé) — conforme DT-006 et à l'intention « un booléen dériverait dans le
+temps ». La **hiérarchie des 4 cercles réutilise le socle US-001** (`requireCircle`,
+`hasCircle`, `CIRCLE_RANK`) sans réimplémentation — cohérence temporelle tenue. Le **contrat
+`shared-contracts`** sépare proprement **DTO internes** (`PlayerDto`/`EffectifDto`) et **DTO
+publics projetés** (`PublicPlayerDto`/`PublicTeamDto`/`PublicEffectifDto`, jamais de
+`birthDate`) ; `toPublicPlayer` est un **allowlist** privé (ajout d'un futur champ personnel
+au `PlayerDto` **ne fuit pas** automatiquement). Le **test obligatoire** est présent et
+sérieux : « un mineur ne fuit AUCUNE donnée en public (omission totale) » vérifie l'absence de
+nom, id **et** date de naissance dans la charge utile brute (`JSON.stringify`).
+
+**Aucun finding bloquant.** Le principe non négociable de DT-006/DF-001 (« rien de personnel
+d'un mineur ne franchit l'API vers `public` ») est **tenu, centralisé et prouvé**. Les
+findings sont des **suggestions d'anti-dérive/cohérence** (constante décorative, helper
+d'erreur dupliqué, fake D1 dupliqué, non-enforcement structurel) — toutes **non bloquantes**,
+corrigeables par handoff developer/tech-lead. La **politique E5** (5 hypothèses) est
+**architecturalement solide** : hypothèses 1-3 et 5 sont **à graver telles quelles** ;
+l'hypothèse 4 (exposition publique du **nom des majeurs**) est une **décision de consentement
+RGPD** qui relève du **PO** (voir Décisions à escalader) — pas un défaut d'architecture.
+
+---
+
+## Réponse directe au mandat
+
+**1. Cloisonnement réellement côté API et infranchissable ? Projection centralisée ?** —
+**OUI aux deux.** Aucune route ne laisse fuir une donnée personnelle de mineur :
+- Surfaces retournant des données personnelles complètes (`PlayerDto`) — `GET /players`,
+  `GET /players/:id`, `POST/PUT /players*`, `PUT /players/:id/team` — sont **toutes gated
+  `bureau-admin`** ; `GET /teams/:id/effectif` gated `coach-staff`. Le middleware serveur
+  (`requireCircle`) s'exécute **avant** chaque handler (DT-006, le front ne fait pas foi).
+- La **seule surface publique** de joueurs (`/api/public/teams/:id/effectif`) passe par
+  `projectEffectifForCircle(..., 'public')` → mineurs **omis** (retirés de la liste), majeurs
+  **réduits** (sans `birthDate`). `/api/public/teams` ne sert que `toPublicTeam` (aucune
+  donnée personnelle).
+- **Point de vérité unique confirmé** : la logique de projection n'est **réimplémentée nulle
+  part** (grep : `projectPlayerForCircle`/`projectEffectifForCircle` uniquement en
+  `shared-contracts`, consommés par la route). Les repos font `toXxxDto` (mapping DB→DTO
+  interne) sans aucune décision RGPD.
+
+**2. Cohérence DT-006** — **OK.** Dérivation mineur à la lecture (pas de booléen figé) ;
+données perso jamais exposées au `public` ; alignement 4 cercles **strictement** sur le
+middleware US-001 (`hasCircle`/`CIRCLE_RANK`, hiérarchie `public<membre-joueur<coach-staff<
+bureau-admin`). Résidence UE = infra (D1 `weur`/`eeur`, hors périmètre de cette tâche).
+
+**3. Frontières & couplage (fake D1 + helper d'erreur locaux)** — **création justifiée mais
+à tracer comme dette** (F-US002-2, F-US002-3). Les deux duplications découlent d'un motif
+sain (éviter d'écrire dans le fichier d'un autre garant en parallèle), mais introduisent une
+**seconde façon de faire** qui doit être **réconciliée** pour ne pas se figer en « troisième
+voie ».
+
+**4. Solidité du contrat** — **bonne** séparation interne/public (F-US002-1 et F-US002-2 =
+raffinements). Réserve mineure : le type exporté `ErrorResponse` (auth.ts) est typé sur
+`AuthErrorCode` et **ne couvre pas** les codes du référentiel → contrat d'erreur pas unifié
+(voir F-US002-2).
+
+**5. E5 — avis architectural sur les 5 hypothèses** — voir section dédiée ci-dessous.
+
+---
+
+## Findings (plus sévères d'abord)
+
+### F-US002-1 — SUGGESTION (cohésion / anti-dérive du contrat) · `PLAYER_PERSONAL_FIELDS` est **décoratif** : déclaré et testé pour son contenu, mais **non câblé** à la projection
+- **Localisation** : `libs/shared-contracts/src/lib/referentiel.ts` L63-74
+  (`PLAYER_PERSONAL_FIELDS`) ; consommé **uniquement** par `referentiel.spec.ts` L58-63 (test
+  du contenu de la constante) — **jamais** par `toPublicPlayer`/`projectPlayerForCircle`.
+- **Constat** : la constante se présente (docstring + hypothèse E5 n°1) comme la
+  **classification « donnée personnelle »** source de la politique. Or la protection réelle
+  repose sur (a) l'**omission totale** du mineur et (b) l'**allowlist** codée en dur dans
+  `toPublicPlayer` (`id`, `firstName`, `lastName`, `isMinor` — `birthDate` absent). La
+  constante ne **pilote** rien : si demain un champ personnel est ajouté au `PlayerDto` (ex.
+  `email` du représentant légal), mettre à jour `PLAYER_PERSONAL_FIELDS` **n'aurait aucun
+  effet** sur la projection — c'est la nature **allowlist** de `toPublicPlayer` qui protège
+  (bonne chose), mais la constante crée une **fausse impression** de source de vérité.
+- **Impact archi** : nul sur la sûreté **aujourd'hui** (l'allowlist est le vrai garde-fou).
+  Risque = **dérive de compréhension** : un mainteneur futur pourrait croire que modifier la
+  constante suffit à reclasser un champ.
+- **Recommandation (non bloquant, handoff developer)** : soit **câbler** la constante (ex. un
+  test d'invariant dérivant l'assertion « aucun champ de `PLAYER_PERSONAL_FIELDS` d'un mineur
+  n'apparaît en public » **depuis** la constante, plutôt qu'en dur), soit **requalifier** son
+  rôle en docstring (« classification documentaire ; l'enforcement est l'allowlist de
+  `toPublicPlayer` + l'omission »). Aligne le discours et le mécanisme.
+
+### F-US002-2 — SUGGESTION (cohérence / anti « troisième voie ») · Helper d'erreur `fail()` cloné localement ; le contrat d'erreur `shared-contracts` n'est pas unifié pour le référentiel
+- **Localisation** : `apps/api/src/routes/referentiel.ts` L36-43 (`fail(...)`) — clone de
+  `apps/api/src/http/responses.ts` `error(...)` ; `libs/shared-contracts/src/lib/auth.ts`
+  L97-103 (`ErrorResponse` typé `AuthErrorCode`) vs `referentiel.ts` L207-219
+  (`REFERENTIEL_ERROR_CODES`/`ReferentielErrorCode`, **hors** de `ErrorResponse`).
+- **Constat** : l'enveloppe d'erreur `{ error: { code, message } }` est **identique** de forme
+  à celle du socle, mais `error()` est **typé sur les codes d'auth**, d'où un clone local
+  `fail()` typé sur les codes référentiel. Motif **légitime** documenté au progress : le dev
+  n'est **pas garant** de `http/responses.ts` ni de `auth.ts`, il évite un conflit d'écriture
+  inter-agents en parallèle. **Mais** : (a) c'est un **second helper** de réponse d'erreur ;
+  (b) le type **exporté** `ErrorResponse` du contrat **ne couvre pas** les codes référentiel,
+  donc un front consommant les erreurs du référentiel n'a pas de type partagé exact.
+- **Impact archi** : faible aujourd'hui (forme d'enveloppe **cohérente**, front peut typer
+  ad hoc). Risque = **prolifération** : si chaque futur router clone son propre `fail()`, la
+  « façon de répondre une erreur » diverge en N variantes.
+- **Recommandation (non bloquant, handoff developer + consolidation TechLead)** : **généraliser
+  le helper et le type** — `error()` et `ErrorResponse` rendus **génériques sur le type de
+  code** (`error<TCode>(...)`, `ErrorResponse<TCode>`), consommés par tous les routers, en
+  **un seul point**. À planifier hors parallélisme (touche des fichiers d'autres garants) ; le
+  **TechLead** peut acter une **DT légère** « enveloppe d'erreur unique générique sur le code »
+  pour verrouiller la convention (parent de DT-013 / cohérence avec `auth.ts`).
+
+### F-US002-3 — SUGGESTION (frontières / duplication de double de test) · `FakeReferentielD1` **duplique** la logique `users` du fake du socle — dette de test à réconcilier
+- **Localisation** : `apps/api/src/referentiel/testing/fake-referentiel-d1.ts` L146-179
+  (INSERT/UPDATE/SELECT `users`) vs `apps/api/src/testing/fake-bindings.ts` `FakeD1Database`
+  (mêmes motifs `users`).
+- **Constat** : le nouveau fake ré-implémente le sous-ensemble `users` (pour amorcer une
+  session via le login réel) **en plus** des tables référentiel. Justification progress :
+  éviter tout conflit avec les developers parallèles sur le fake partagé (garant tiers). C'est
+  **défendable et borné au test**, mais crée **deux moteurs de fake D1** avec un
+  **pattern-matching SQL divergent**. Risque : si le SQL réel de `users` évolue, **un** fake
+  est mis à jour, l'autre **pourrit en silence** — un test pourrait passer sur un double
+  périmé.
+- **Impact archi** : nul sur le code de prod ; **portée test**, blast radius faible. Mais
+  c'est une **seconde façon** de mocker D1 (le fake du socle était la façon établie).
+- **Recommandation (non bloquant)** : **tracer explicitement la dette** et **consolider** dans
+  une story ultérieure touchant `testing/` (fake D1 partagé unique, ou fabrique paramétrée par
+  jeu de tables). À rapprocher de DT-016 (stratégie de test). Le **TechLead** peut l'inscrire
+  en point de suivi ; ne pas la laisser devenir permanente.
+
+### F-US002-4 — OBSERVATION (défense structurelle) · La garantie « zéro donnée mineur » est **centralisée** mais **non imposée par le type** — repose sur discipline + test
+- **Localisation** : `apps/api/src/routes/referentiel.ts` L400-421 (routes `/public/*`) ;
+  contrat L170-203 (projection).
+- **Constat** : rien au **niveau du type** n'empêche une **future** route de faire
+  `c.json(playerDto)` (un `PlayerDto` interne complet) sur un endpoint **non authentifié**. La
+  sûreté tient à : (a) un **unique router public** hardcodant `'public'`, (b) l'omission des
+  mineurs, (c) le **test d'invariant** de non-fuite. C'est **suffisant aujourd'hui** et bien
+  fait, mais la protection est **conventionnelle**, pas **structurelle**.
+- **Impact archi** : nul en l'état ; point de **vigilance de passage à l'échelle** (quand
+  d'autres surfaces publiques apparaîtront — vitrine US-003 qui « réutilise la projection »
+  selon l'exec-plan).
+- **Recommandation (non bloquant)** : conserver le **test d'invariant** comme garde-fou
+  permanent ; documenter la règle « **aucune route publique ne sérialise un `PlayerDto`
+  interne** — toujours passer par `projectEffectifForCircle`/DTO public ». Optionnel : un type
+  « branded » `PublicSafe<T>` sur les payloads publics rendrait la garantie structurelle — à
+  peser (YAGNI vs valeur), à trancher si US-003 multiplie les surfaces publiques.
+
+### F-US002-5 — OBSERVATION (passage à l'échelle / YAGNI) · Listes non paginées + FK `team_id` mono-équipe — appropriés au MVP, à tracer pour l'après
+- **Localisation** : repos `list()` (categories/teams/players, scans complets) ;
+  `migrations/0003_referentiel.sql` L34-46 (FK `team_id` sur `players`, index `idx_players_team`).
+- **Constat** : (a) `GET /categories|/teams|/players` listent **sans pagination** ; (b) le
+  rattachement est une **FK simple** (choix YAGNI documenté, roster mono-équipe). Les deux sont
+  **cohérents DT-005** (volumétrie ~dizaines) et l'exec-plan §3.1 autorise explicitement la FK
+  (« ne pas sur-concevoir »). Les index sur `team_id`/`category_id` couvrent l'accès effectif.
+- **Impact archi** : nul au volume cible (R7 free tier D1 **non menacé**). US-008 (roster
+  multi-équipes) exigera une table de liaison — **chemin de migration additif documenté** dans
+  l'en-tête de `0003` (non-cassant). Bon.
+- **Recommandation (non bloquant)** : rien à corriger. Point de suivi pour US-008 (liaison) et
+  pour toute future surface listant de gros volumes (pagination).
+
+---
+
+## E5 — Avis architectural sur les 5 hypothèses de projection
+
+> Rappel du mandat : E5 sera **tranché par le PO** ; mon verdict l'éclaire. Je distingue ce
+> qui est **solide à graver** de ce qui est une **décision de politique/consentement** relevant
+> du PO (voire du stakeholder).
+
+1. **Champs personnels = `firstName`, `lastName`, `birthDate`** — **Classification saine, à
+   graver.** Réserve technique : constante **décorative** (F-US002-1) — le mécanisme réel est
+   l'allowlist `toPublicPlayer` + l'omission. Recommandation : aligner discours/mécanisme, pas
+   d'enjeu de fond.
+
+2. **« Mineur » = âge < 18, dérivé de `birthDate` à la lecture** — **SOLIDE à graver.** Aligné
+   DT-006 + migration (pas de booléen figé). Bornage correct : à 18 ans révolus,
+   `18 < 18 = false` → **majeur** (conforme au droit français). Réserve **négligeable** :
+   `ageAt` calcule en **UTC** (`getUTCFullYear/Month/Date`) → un basculement de statut peut
+   varier de quelques heures autour du 18ᵉ anniversaire selon le fuseau. Sans conséquence
+   pratique (fenêtre de quelques heures, une fois dans la vie) ; un commentaire suffirait.
+
+3. **Omission (et non redaction) du mineur** — **J'endosse architecturalement l'omission comme
+   défaut le plus sûr** : la simple **présence** d'un mineur dans une équipe (+ catégorie U18)
+   est **ré-identifiante** ; le retirer est la garantie la plus forte, cohérente avec le
+   principe non négociable. **Conséquence produit à confirmer par le PO** : un effectif public
+   d'équipe de **jeunes** apparaîtra **vide ou fortement réduit** (0 joueur si 100 % mineurs).
+   C'est **voulu** et sûr, mais le PO doit valider que ce comportement est **acceptable côté
+   vitrine** (pas de « bug perçu » d'effectif vide). Le contrat permet de **basculer en
+   redaction en un seul point** si le PO le préfère — bonne réversibilité.
+
+4. **Majeurs en public : `birthDate` retirée, mais `firstName`/`lastName` exposés** — **Le
+   mécanisme est sain** (minimisation : la date de naissance d'un majeur, non nécessaire, est
+   retirée). **Mais l'exposition publique du NOM d'un joueur majeur est une décision de
+   CONSENTEMENT RGPD**, pas une contrainte technique : DT-006/DF-001 n'imposent de masquer que
+   les **mineurs**. Publier nominativement des adultes suppose une **base légale/consentement**
+   (rosters seniors nominatifs = usage courant, mais à assumer explicitement). → **Décision
+   PO** (voir escalade) : confirmer la base de consentement ; si incertaine, escalade
+   stakeholder. **Ce n'est pas un défaut d'architecture** — le point de vérité unique permet de
+   basculer les majeurs en anonymisé/omis trivialement si le PO le décide.
+
+5. **Seuil d'autorisation = `coach-staff`** — **Solide, aligné US-010** (« seul coach/bureau
+   consultent le roster complet »). **Observation** : `membre-joueur` est traité **comme
+   `public`** (branche protectrice) ; or **aucun endpoint authentifié** ne passe le rôle réel
+   d'un `membre-joueur` à la projection (l'effectif complet est gated `coach-staff` ; les
+   surfaces publiques hardcodent `'public'`). Conséquence : un membre connecté ne voit
+   **rien de plus** que le public (il consulte la projection publique via `/public/*`). La
+   **branche `membre-joueur` de la projection est donc du future-proofing** (non atteignable
+   par HTTP aujourd'hui) — **cohérent et inoffensif**. **À confirmer par le PO/TechLead** :
+   est-ce **intentionnel** qu'il n'existe **aucun palier de visibilité intermédiaire** pour un
+   membre connecté (ex. voir l'effectif projeté sans être coach) ? Si oui, à graver tel quel.
+
+**Synthèse E5** : hypothèses **1, 2, 3, 5 = solides à graver** (avec les réserves mineures
+ci-dessus) ; hypothèse **4 = décision de consentement PO** (mécanisme sain, politique à
+valider). Le **point de vérité unique** rend chaque hypothèse **basculable en un seul endroit**
+— excellente propriété pour une décision « à figer par gate + PO puis consolider en DT ».
+
+---
+
+## Décisions à escalader
+
+**Aucune escalade humaine imposée par l'architecture.** La contrainte **dure** de
+DF-001/DT-006 — « aucune donnée personnelle de mineur exposée publiquement » — est **tenue,
+centralisée côté API et prouvée par test**. Le cloisonnement ne prend aucune décision
+structurante « en douce » : il **réutilise** l'autorisation US-001 et publie le contrat via
+`shared-contracts` (DT-013).
+
+Points relevant d'une **décision de politique**, pas d'un arbitrage d'architecture :
+
+- **E5 — validation PO (obligatoire avant merge selon l'exec-plan §7/E5).** Mon verdict archi :
+  hypothèses **1/2/3/5 endossées** (à consolider en DT par le TechLead) ; **hypothèse 4
+  (exposition nominative des majeurs en public) à valider explicitement par le PO** sur la
+  **base de consentement RGPD** — **escalade stakeholder recommandée si le consentement des
+  joueurs majeurs à figurer publiquement n'est pas établi**. Le mécanisme supporte les deux
+  choix (exposer / anonymiser / omettre) via le point de vérité unique.
+- **E5 (suite) — confirmer les conséquences produit** : effectif public des équipes de jeunes
+  **réduit/vide** (omission, hyp. 3) et **absence de palier intermédiaire** pour un
+  `membre-joueur` (hyp. 5). Deux choix **sains** mais à **assumer côté PO**.
+
+**À consigner par le TechLead (journal DT, pas une escalade)** — après validation PO d'E5 :
+- **Consolider la politique de projection** (les 5 hypothèses retenues) en **DT** — prévu par
+  l'exec-plan §10 (« projection RGPD : politique fine consolidée en DT à la clôture d'US-002 »).
+- **DT légère « enveloppe d'erreur unique générique sur le code »** pour lever la duplication
+  `fail()`/`error()` et unifier `ErrorResponse` (F-US002-2).
+- **Point de suivi / dette** : réconciliation des **deux fakes D1** (F-US002-3) dans une story
+  touchant `testing/` (cohérent DT-016).
+
+---
+
+## Verdict
+
+**✅ VERT** — merge d'US002-BACK autorisé du point de vue architecture. **Aucun finding
+bloquant.** Le cloisonnement RGPD est **réellement côté API** (DT-006), **centralisé en un
+point de vérité unique non réimplémenté**, **infranchissable sur les surfaces exposées**
+(mineurs omis, majeurs réduits, données complètes gated `coach-staff`/`bureau-admin`) et
+**prouvé par un test d'invariant** de non-fuite. Le statut mineur est **dérivé à la lecture**
+(non figé), la **hiérarchie des 4 cercles réutilise le socle US-001** sans divergence, et le
+**contrat `shared-contracts` sépare proprement** DTO internes et publics (allowlist
+protectrice). Les cinq findings sont des **suggestions/observations non bloquantes**
+(constante décorative F-US002-1, helper d'erreur dupliqué F-US002-2, fake D1 dupliqué
+F-US002-3, garantie non structurelle F-US002-4, échelle/YAGNI F-US002-5), corrigeables par
+**handoff developer** et **consolidation TechLead**. La **politique E5** est
+**architecturalement solide** (hyp. 1/2/3/5 à graver ; **hyp. 4 = décision de consentement à
+valider par le PO**, potentiellement escaladée au stakeholder) — **elle ne conditionne pas le
+verdict architecture** puisque le principe non négociable est déjà tenu et que chaque
+hypothèse reste basculable en un seul endroit.
+
+---
+
 # Review Architecture — US-020 « Durcissement du gate d'approbation du workflow infra (Environment protégé → checkpoint deux-runs au niveau du workflow) »
 
 - **Reviewer** : gate architecture (bloquant).

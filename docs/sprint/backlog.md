@@ -20,6 +20,10 @@ acté hors périmètre de ce premier incrément.
 
 **Rappel de cadre (DF-001) — s'applique à toutes les stories** :
 - RGPD : données de mineurs à accès restreint, jamais exposées publiquement.
+  **Durci par [DF-006]** : **aucun joueur nominatif** (mineur **ou majeur**) n'est
+  exposé sur les surfaces publiques ; le nominatif est réservé aux cercles
+  connectés autorisés (`coach-staff`+ / `bureau-admin`). Une forme publique
+  **non-nominative** (structure d'équipe + effectifs comptés) reste acceptable.
 - Budget : compatible « domaine + free tier Cloudflare », zéro coût récurrent.
 - 4 cercles de droits : `public` / `membres-joueurs` / `coachs-staff` /
   `bureau-admin`.
@@ -95,9 +99,93 @@ acté hors périmètre de ce premier incrément.
     dans l'effectif de cette équipe sans re-saisie ailleurs.
   - Étant donné un joueur mineur, quand une donnée personnelle est saisie, alors
     elle n'est visible que par les rôles autorisés (jamais en `public`).
+  - **([DF-006])** Étant donné un utilisateur `public`, quand il consulte une
+    surface publique du référentiel (page ou endpoint public), alors **aucun nom
+    ni donnée personnelle de joueur** — **mineur comme majeur** — n'y figure ;
+    seules des formes **non-nominatives** (structure d'équipe, effectif
+    agrégé/compté) peuvent apparaître. Le cloisonnement est appliqué **côté API**
+    via un **point de projection unique** (cohérent DT-006). À vérifier **back et
+    front** à la livraison.
 - **Priorité** : Must
 - **Valeur métier** : Élevée — évite de recréer les silos que le projet veut
   supprimer ; socle de la gestion d'équipe et des futurs calendriers/licences.
+- **Verdict (2026-09-04, livraison back + front, 3 gates verts — archi ✅,
+  code-quality ✅, documentation ✅)** : **✅ ACCEPTÉE** (avec réserves de suivi
+  non bloquantes, listées en fin). Confrontation critère par critère :
+  - _Critère 1 — le `bureau-admin` crée une catégorie et une équipe → disponibles
+    pour la gestion d'équipe_ : **satisfait.** `POST/GET /categories` et
+    `POST/GET /teams` gated `requireCircle('bureau-admin')` côté API (une équipe
+    exige une `categoryId` existante, sinon `404`) ; 5 écrans bureau-admin
+    (`/referentiel/*`) gardés `circleGuard('bureau-admin')` permettent le CRUD
+    sans intervention technique. Le référentiel devient la **source unique**
+    consommée par la gestion d'équipe (US-006→US-009) et les surfaces futures.
+    Tests verts (api, shared-contracts, web).
+  - _Critère 2 — joueur rattaché à une équipe → apparaît dans l'effectif sans
+    re-saisie ailleurs_ : **satisfait.** Mécanisme dédié `PUT /players/:id/team`
+    (rattache/détache via `teamId`/`null`), FK simple `players.team_id` ; le
+    joueur rattaché ressort dans `GET /teams/:id/effectif` **sans aucune
+    re-saisie**. Couvert par des tests de route (effectif, rattachement,
+    détachement, effectif vide → `[]`, équipe inexistante → `404`).
+  - _Critère 3 — donnée personnelle d'un joueur mineur visible seulement par les
+    rôles autorisés (jamais `public`)_ : **satisfait.** Toutes les surfaces
+    servant un `PlayerDto` nominatif complet sont gated `bureau-admin` ;
+    l'effectif nominatif est gated `coach-staff`+. Le statut « mineur » est
+    **dérivé de `birthDate` à la lecture** (`isMinorAt`, seuil 18), jamais stocké.
+    Aucune donnée personnelle de mineur ne franchit l'API vers `public`.
+  - _Critère 4 (DF-006) — aucun nom ni donnée personnelle en `public`, mineur
+    **comme majeur** ; formes non-nominatives seulement ; cloisonnement côté API
+    via point de projection unique ; vérifié back **et** front_ : **satisfait.**
+    Point de projection unique dans
+    `libs/shared-contracts/src/lib/referentiel.ts`
+    (`PLAYER_PERSONAL_FIELDS`/`stripPersonalFields`/`projectPlayerForCircle`/
+    `projectPublicEffectif`). La **seule surface publique** de joueurs
+    (`GET /public/teams/:id/effectif`) est un **agrégat non-nominatif**
+    `PublicEffectifDto = { team, playerCount }` — **aucun individu n'y est jamais
+    sérialisé**, donc aucune fuite possible, mineur comme majeur.
+    `GET /public/teams` ne sert que des `PublicTeamDto` sans donnée personnelle.
+    Un **invariant de non-fuite** est explicitement testé (mineur **et** majeur,
+    via `JSON.stringify`). _Vérification **back**_ : le gate architecture confirme
+    le cloisonnement réellement côté API, centralisé, non réimplémenté, prouvé par
+    test. _Vérification **front**_ : les 5 écrans nominatifs sont gated
+    `circleGuard('bureau-admin')` et aucun écran public ne consomme les endpoints
+    `/public/*` à ce stade — aucune surface front n'expose de nominatif au
+    `public`. **Levée explicite de la réserve E5/hyp.4 du gate architecture** :
+    la réserve de « consentement RGPD pour exposer nominativement des majeurs en
+    public » **ne s'applique plus** — la décision PO révisée [DF-006] a supprimé
+    toute exposition nominative publique (option la plus prudente), et
+    l'implémentation livrée expose la structure publique en **agrégat compté**,
+    conforme à DF-006 (confirmé par le gate code-quality postérieur à la
+    révision : « surface publique = agrégat non-nominatif, aucun individu
+    sérialisé »).
+  - _Volet US-010 (cloisonnement d'accès applicatif) traité ici_ : le « zéro
+    donnée personnelle de joueur en public, mineur et majeur » exigé par US-010 est
+    livré et testé côté API. L'**exercice** des droits RGPD (accès/suppression)
+    reste un **process manuel bureau documenté** (DF-004), hors périmètre de cette
+    feature — conforme.
+  - **Réserves / suivis (non bloquants pour le fonctionnel accepté)** :
+    1. **Habillage « thème club » (charte, DT-026) non encore appliqué** —
+       livré par la tâche d'habilitation distincte **THEME-T02** (en attente des
+       binaires police/logo du stakeholder). Les écrans consomment déjà les
+       **tokens** (aucune valeur de charte en dur), donc l'habillage s'appliquera
+       **sans reprise** de code référentiel. **Réserve visuelle explicite** : à
+       **confirmer visuellement après passage de THEME-T02** ; sans incidence sur
+       les critères **fonctionnels** d'US-002 + DF-006, tous satisfaits.
+    2. **Micro-imprécision de commentaire de code** — l'en-tête de
+       `apps/web/src/app/core/referentiel/referentiel.service.ts` affirme « toutes
+       les routes réservées `bureau-admin` côté API », or l'effectif qu'il consomme
+       (`GET /teams/:id/effectif`) exige `coach-staff`+ côté API (c'est le
+       `circleGuard('bureau-admin')` **front** qui restreint l'écran). Sans impact
+       sécurité (l'autorisation réelle reste côté API). → handoff `developer`, à la
+       discrétion du TechLead.
+    3. **Dette technique F2/F3** (identifiée par les gates) — helper d'erreur
+       `fail()` local dupliqué (F2) et fake D1 de test dupliqué (F3) : dettes de
+       mutualisation **saines et bornées**, à consolider par le TechLead (journal
+       DT). Sans effet sur la valeur livrée.
+    4. **Pas d'écran public consommant `/public/*`** ni de lien de navigation
+       depuis la page de démo `bureau-admin-space` vers `/referentiel` (accès par
+       URL directe protégée) — cohérent YAGNI ce sprint ; endpoints prêts pour une
+       future vitrine (US-003) et navigation à rebrancher quand la page de démo
+       sera remplacée par un vrai tableau de bord bureau.
 
 ### [US-017] Écran d'administration des comptes & rôles (bureau-admin)
 - **User story** : En tant que `bureau-admin`, je veux attribuer/retirer les rôles
@@ -116,6 +204,228 @@ acté hors périmètre de ce premier incrément.
   (DF-001) pour la gestion des droits ; complète la capacité back livrée en
   US-001 (dont le back `PUT /users/:id/role` est déjà en place). Issue de la
   réserve d'acceptation d'US-001 (DF-005).
+
+---
+
+## Correctifs de socle (bugs détectés en local)
+
+> Lot de correctifs de socle diagnostiqués sur la stack lancée en local. Deux bugs
+> distincts, formalisés séparément pour une acceptation indépendante. Le diagnostic
+> (cause racine) est fourni par l'orchestrateur et retranscrit ici en critères
+> **vérifiables** ; l'implémentation reste au TechLead / developer.
+
+### [US-BUG-001] Icônes Material absentes → bouton menu affiché en texte tronqué « M »
+- **Nature** : bug de socle UI (rendu). Le pipeline de polices n'embarque aucune
+  police d'icône, donc `<mat-icon>` rend son ligature en **texte littéral**.
+- **User story** : En tant qu'utilisateur du site, je veux que les boutons à icône
+  de la barre d'outils (à commencer par le menu hamburger) affichent une **vraie
+  icône** afin de comprendre et d'utiliser la navigation, au lieu de voir un « M »
+  tronqué qui paraît cassé.
+- **Contexte / cause racine (diagnostic établi, à ne pas re-diagnostiquer)** :
+  le bouton incriminé est le menu hamburger
+  (`<button mat-icon-button><mat-icon>menu</mat-icon></button>` dans
+  `apps/web/src/app/app.html`). Aucune police d'icône Material (Material Icons /
+  Material Symbols) n'est chargée : le mixin `apply-font-faces`
+  (`apps/web/src/styles/theme/_typography.scss`) ne déclare qu'Archivo /
+  Archivo-Narrow, et `index.html` ne charge **volontairement** aucune police tierce
+  (contrainte RGPD **DT-006** : pas de CDN Google Fonts). Faute de police d'icône,
+  `<mat-icon>menu</mat-icon>` rend le texte « menu », rogné en « M » dans le bouton
+  rond.
+- **Critères d'acceptation** :
+  - Étant donné la barre d'outils rendue dans un navigateur, quand l'utilisateur
+    regarde le bouton menu, alors une **icône graphique** (glyphe hamburger)
+    s'affiche — **plus aucun texte littéral** « menu » / « M » n'apparaît.
+  - Étant donné n'importe quel `<mat-icon>` utilisant une ligature Material, quand
+    la page est chargée, alors le glyphe correspondant s'affiche correctement (le
+    rendu icône fonctionne de façon générale, pas seulement pour le menu).
+  - **(Contrainte forte DT-006)** Étant donné le chargement de la page, quand on
+    inspecte les requêtes réseau et le code, alors la police d'icône est
+    **auto-hébergée en `.woff2` local** (servie par l'app, comme Archivo) et
+    **aucune** requête vers `fonts.googleapis.com` / `fonts.gstatic.com` (ni aucun
+    autre CDN de police tiers) n'est émise.
+  - Étant donné la police d'icône ajoutée, quand elle est déclarée, alors elle
+    l'est via le **même pipeline `@font-face`** que les polices existantes
+    (cohérence avec `apply-font-faces` / gestion des fonts locales), sans lien CDN
+    dans `index.html`.
+  - Étant donné le bouton menu réparé, quand l'utilisateur l'active, alors il
+    **remplit sa fonction** (ouverture du menu/navigation attendu) — le bouton
+    n'est plus seulement mal rendu mais bien opérant. _(Si aucune action de menu
+    n'est encore câblée par conception, ce point est réputé satisfait par le seul
+    rendu correct + un comportement au clic non cassé ; à confirmer à la
+    livraison.)_
+- **Priorité** : **Should** — bug de rendu visible et donnant une impression de
+  produit cassé, mais **non bloquant** au sens strict : il n'empêche pas les
+  parcours fonctionnels (auth, référentiel) d'aboutir. À corriger vite pour la
+  crédibilité de l'UI, sans primer sur le blocage dur du 404 d'auth (US-BUG-002).
+- **Valeur métier** : Moyenne-élevée — première impression et confiance dans le
+  produit ; un contrôle qui « paraît cassé » sape l'adoption. Respect strict de la
+  contrainte RGPD DT-006 (auto-hébergement) préservé.
+- **Verdict (2026-09-04, gate architecture VERT, vérif orchestrateur ; `nx test web`
+  104/104, `nx build web` prod OK, `nx lint web` OK)** : **✅ ACCEPTÉ avec réserve
+  visuelle/runtime à confirmer par le stakeholder.** Confrontation critère par
+  critère :
+  - _CA3 (contrainte forte DT-006) — police d'icône auto-hébergée `.woff2` locale,
+    zéro requête `fonts.googleapis.com`/`fonts.gstatic.com` ni autre CDN_ :
+    **satisfait, prouvé.** Police Material Icons woff2 auto-hébergée
+    (`public/theme/fonts/material-icons/` + LICENSE Apache-2.0) ; **ZÉRO CDN** dans
+    le build (grep `googleapis|gstatic` vide) ; contrainte DT-006 **verrouillée par
+    un test** (`theme.spec.ts`, `FORBIDDEN_CDN_PATTERN`) — non-régression garantie.
+  - _CA4 — déclaration via le même pipeline `@font-face` que les polices existantes,
+    sans lien CDN dans `index.html`_ : **satisfait.** Insertion via le pipeline
+    `@font-face` existant + règle `.material-icons`, cohérent avec `apply-font-faces`.
+  - _CA1 — glyphe hamburger affiché, plus aucun texte « menu »/« M »_ ,
+    _CA2 — rendu icône générique pour tout `<mat-icon>`_ , _CA5 — bouton opérant_ :
+    **structurellement corrigés** (police d'icône désormais chargée par le même
+    pipeline que le texte, ligatures Material résolues), mais **critères
+    runtime/visuels** : le rendu graphique effectif à l'écran se constate sur la
+    stack lancée. → **Réserve visuelle à confirmer par le stakeholder** (précédent
+    US-018/019 : acceptation avec réserve confirmée). Sans confirmation contraire,
+    la correction structurelle (code + tests + gate archi vert) est acquise.
+
+### [US-BUG-003] Bouton hamburger inerte hors mobile — la navigation ne se replie jamais
+- **Nature** : bug de socle UI (**comportement**, distinct d'US-BUG-001 qui traite
+  le **rendu** du glyphe). Le bouton menu n'a aucun effet sur desktop (et sur toute
+  fenêtre non classée « handset ») : cliquer dessus ne masque ni n'affiche la
+  navigation, qui reste visible en permanence.
+- **User story** : En tant qu'utilisateur du site (sur tout format d'écran), je veux
+  que le bouton menu hamburger replie et réaffiche la navigation à chaque clic afin
+  de contrôler l'affichage de la nav et de gagner de l'espace utile, y compris sur
+  desktop.
+- **Contexte / cause racine (diagnostic établi, à ne pas re-diagnostiquer)** :
+  le sidenav Angular Material (`apps/web/src/app/app.ts` + template
+  `apps/web/src/app/app.html`) est piloté par des signaux responsive :
+  `sidenavMode = isHandset() ? 'over' : 'side'`,
+  `sidenavOpened = isHandset() ? manualOpened() : true` (**forcé à `true` hors
+  handset**), et `toggleSidenav()` bascule le signal `manualOpened`. Conséquence :
+  au-dessus du seuil `Breakpoints.Handset` du CDK (donc sur **desktop**, mais aussi
+  sur toute fenêtre étroite non classée « handset »), `sidenavOpened` vaut
+  **toujours `true`** et le mode est `side` (fixe) ; le clic bascule `manualOpened`,
+  **ignoré** dans ce cas → le bouton est **inerte** et la nav reste affichée. Le
+  seul cas où le bouton agit aujourd'hui est le viewport « handset ». C'est la
+  réserve runtime CA5 d'US-BUG-001 (« bouton opérant »), que le stakeholder confirme
+  aujourd'hui NON opérant hors mobile — traité ici comme un bug à part entière, la
+  correction d'US-BUG-001 (rendu/police) étant orthogonale.
+- **Décision fonctionnelle du stakeholder (tranchée)** : le bouton hamburger doit
+  **TOUJOURS** pouvoir replier/afficher la navigation, **desktop inclus** ; le
+  comportement « side fixe toujours ouvert, bouton inerte » sur desktop n'est plus
+  voulu.
+- **Critères d'acceptation** :
+  - Étant donné un viewport **desktop / large**, quand l'utilisateur clique sur le
+    bouton menu, alors la navigation se **replie** (n'est plus affichée) ; quand il
+    clique de nouveau, alors elle se **réaffiche** — le bouton est **opérant sur
+    tous les formats**, plus jamais inerte.
+  - Étant donné un viewport **mobile / handset**, quand l'utilisateur ouvre la page,
+    alors la nav est **fermée par défaut** ; quand il clique sur le bouton menu,
+    alors elle **s'ouvre** ; quand il clique ensuite sur un lien de navigation,
+    alors elle **se referme** (comportement existant préservé).
+  - **(Non-régression)** Étant donné un utilisateur connecté ou non, quand il
+    consulte la nav, alors les **liens conditionnels par cercle** (Accueil / Espace
+    coach / Bureau admin / Connexion|Déconnexion) restent affichés selon le rôle et
+    la **fermeture après clic sur un lien** reste fonctionnelle sur les formats où
+    elle s'applique.
+- **Priorité** : **Should** — bug d'ergonomie **visible** (le contrôle paraît
+  cassé sur desktop) mais **non bloquant** : la navigation reste accessible en
+  permanence, aucun parcours fonctionnel n'est empêché. À corriger vite pour la
+  crédibilité de l'UI, sans primer sur un blocage dur.
+- **Valeur métier** : Moyenne-élevée — un contrôle inerte sape la confiance dans le
+  produit ; rendre le menu opérant partout aligne le comportement sur l'attente
+  utilisateur standard et libère de l'espace d'écran sur desktop.
+- **Verdict (2026-09-05, gate code-quality VERT — aucun bloquant ; archi/doc/doc-writer
+  non requis, correctif d'UI borné ; tests/lint désormais RÉ-EXÉCUTÉS pour de vrai par
+  l'orchestrateur — Node 24 / pnpm accessibles)** :
+  **✅ ACCEPTÉ, volet tests/lint CONFIRMÉ ; ne subsiste qu'une réserve visuelle à confirmer par le stakeholder.**
+  Confrontation critère par critère :
+  - _CA1 — bouton opérant sur desktop/large : replie puis réaffiche la nav au clic,
+    plus jamais inerte_ : **structurellement satisfait, prouvé côté code.** Le
+    forçage `sidenavOpened = isHandset() ? manualOpened() : true` est **effectivement
+    retiré** ; `sidenavOpened = computed(() => this.manualOpened())` pilote la nav sur
+    **tous** les formats, et `toggleSidenav()` écrit dans `manualOpened`
+    (`app.ts:87-91`). Le test desktop réécrit (`app.spec.ts`) est **discriminant** :
+    ouvert par défaut en mode `side`, `false` après clic, `true` après second clic —
+    il **échouerait** sur l'ancien code (forçage `true`). Le **rendu graphique effectif
+    au clic** (repli/réaffichage à l'écran) reste un **critère runtime/visuel** → à
+    confirmer sur la stack lancée.
+  - _CA2 — mobile/handset : nav fermée par défaut, s'ouvre au clic menu, se referme au
+    clic sur un lien (comportement existant préservé)_ : **satisfait.** Défaut handset
+    fermé (`linkedSignal(() => !this.isHandset())` → `false` en handset) ;
+    `closeSidenavOnHandset()` **inchangé** (`set(false)` gardé par `isHandset()`), câblé
+    au `(click)` de chaque lien. Couvert par les tests (défaut fermé, ouverture au clic,
+    fermeture au clic sur lien). Rendu effectif à confirmer runtime.
+  - _CA3 (non-régression) — liens conditionnels par cercle (Accueil / Espace coach /
+    Bureau admin / Connexion|Déconnexion) selon le rôle + fermeture-au-clic là où elle
+    s'applique_ : **satisfait.** La suite « navigation conditionnelle par cercle
+    (US-001) » est **intégralement préservée** (non touchée par BUG003-T01) ; le
+    mécanisme de fermeture-au-clic (`closeSidenavOnHandset()`) est inchangé.
+  - **Réserve tests/lint : LEVÉE.** L'orchestrateur a **ré-exécuté les tests pour de
+    vrai** dans l'environnement (Node 24 / pnpm désormais accessibles) :
+    `nx test web` → **105/105 vert** (confirmé, plus une simple affirmation du developer)
+    et `nx lint web` → **All files pass linting** (vert). La correction structurelle
+    (code + tests discriminants + gate code-quality vert + suite verte ré-exécutée) est
+    **acquise** ; le comportement « bouton inerte hors mobile » d'origine est **levé**.
+  - **Réserve visuelle (subsiste)** : reste à **constater à l'écran**, sur la stack
+    lancée, que le clic sur le bouton hamburger replie/réaffiche bien la nav sur desktop
+    (rendu graphique effectif au clic) → **à confirmer par le stakeholder**.
+  - _Note de périmètre (sans impact sur le verdict)_ : des changements de thème DT-026
+    (logo dans `app.html`, test associé, retrait du champ `title`) cohabitent dans les
+    fichiers touchés (observation O2 du gate) — **orthogonaux** au fix hamburger, à
+    couvrir par la story/gate thème correspondante, pas par US-BUG-003.
+
+### [US-BUG-002] 404 à l'inscription / connexion en dev — préfixe `/api` manquant côté front
+- **Nature** : bug de socle bloquant (configuration d'environnement). En **dev**,
+  toute l'authentification échoue en 404.
+- **User story** : En tant qu'utilisateur (y compris le compte admin), je veux
+  pouvoir **m'inscrire et me connecter** sur la stack lancée en local afin
+  d'accéder à l'application, au lieu de recevoir une erreur 404.
+- **Contexte / cause racine (diagnostic établi, à ne pas re-diagnostiquer)** :
+  l'API monte toutes ses routes sous `/api`
+  (`apps/api/src/app.ts` : `new Hono().basePath('/api')` → `/api/auth/login`,
+  `/api/auth/register`, …). En **dev**, le front est configuré avec un préfixe vide
+  (`apps/web/src/environments/environment.ts` : `apiBaseUrl: ''`), donc
+  `AuthService` appelle `/auth/login` → **404**. En **prod** cela fonctionne déjà
+  (`environment.prod.ts` → `apiBaseUrl: '/api'`).
+- **Critères d'acceptation** :
+  - Étant donné la stack lancée **en local (dev)**, quand un utilisateur
+    **crée un compte** via l'inscription, alors la requête atteint bien
+    `/api/auth/register`, **réussit** (pas de 404) et le compte est créé.
+  - Étant donné la stack lancée **en local (dev)**, quand un utilisateur
+    (dont le **compte admin**) **se connecte**, alors la requête atteint bien
+    `/api/auth/login`, **réussit** (pas de 404) et la **session est posée**.
+  - Étant donné le correctif appliqué, quand on inspecte les appels émis par le
+    front en dev, alors **toutes** les routes API ciblées sont préfixées de `/api`
+    (l'appel `/auth/login` nu ne se produit plus) — cohérent avec le `basePath('/api')`
+    de l'API.
+  - **(Non-régression prod)** Étant donné l'environnement **prod**, quand l'auth est
+    exercée, alors elle **continue de fonctionner** (pas de double préfixe
+    `/api/api/...` ni de régression du `apiBaseUrl: '/api'` existant).
+- **Priorité** : **Must** — **bloquant** : sans lui, aucune inscription ni
+  connexion n'est possible en local, ce qui empêche toute vérification/démo des
+  fonctions authentifiées (référentiel, gestion). C'est le correctif prioritaire du
+  lot.
+- **Valeur métier** : Élevée — débloque intégralement l'authentification en dev,
+  prérequis de fait à l'exercice de toutes les stories protégées lors du
+  développement et des démos locales.
+- **Verdict (2026-09-04, gate architecture VERT, vérif orchestrateur ; `nx test web`
+  104/104, `nx build web` prod OK, `nx lint web` OK)** : **✅ ACCEPTÉ avec réserve
+  runtime à confirmer par le stakeholder.** Confrontation critère par critère :
+  - _CA3 — toutes les routes API préfixées `/api` en dev, plus d'appel `/auth/login`
+    nu_ : **satisfait, prouvé.** Chaîne `/api` cohérente (`environment.ts` =
+    `environment.prod.ts` = `apiBaseUrl:'/api'`), token `API_BASE_URL` injecté dans
+    `auth.service.ts` **et** `referentiel.service.ts` ; toutes les specs réalignées
+    sur `/api`.
+  - _CA4 (non-régression prod) — pas de double préfixe `/api/api`, `apiBaseUrl:'/api'`
+    prod intact_ : **satisfait.** Proxy dev `/api`→`127.0.0.1:8787` **sans path
+    rewrite** (Worker sous `basePath('/api')`) → **aucun `/api/api` possible**, ni en
+    dev ni en prod ; configuration prod inchangée.
+  - _CA1 — inscription en dev atteint `/api/auth/register` et réussit_ ,
+    _CA2 — connexion (dont **compte admin**) atteint `/api/auth/login`, réussit,
+    session posée_ : **structurellement corrigés** (routage `/api` cohérent de bout
+    en bout, cause racine du 404 supprimée) ; commande `pnpm dev` ajoutée
+    (`web:serve-stack`, Worker :8787 + front :4200) **smoke-testée OK** par
+    l'orchestrateur. Mais le **succès fonctionnel bout-en-bout** (inscription +
+    connexion admin réelles sur la stack en marche) est un **critère runtime** →
+    **Réserve à confirmer par le stakeholder** (précédent US-018/019 : acceptation
+    avec réserve confirmée). La correction structurelle (code + tests + gate archi
+    vert + smoke orchestrateur) est acquise ; le blocage 404 d'origine est levé.
 
 ---
 
@@ -432,13 +742,28 @@ acté hors périmètre de ce premier incrément.
 - **Critères d'acceptation** :
   - Étant donné un joueur mineur, quand un utilisateur `public` accède au site,
     alors aucune de ses données personnelles n'est visible.
+  - **([DF-006])** Étant donné **n'importe quel joueur — mineur ou majeur**, quand
+    un utilisateur `public` accède à une surface publique (page ou endpoint), alors
+    **aucun nom ni donnée personnelle nominative** de ce joueur n'est exposé ;
+    seules des formes **non-nominatives** (structure d'équipe, effectif
+    agrégé/compté) sont admises. Le nominatif est réservé aux cercles connectés
+    autorisés (`coach-staff`+ / `bureau-admin`), cloisonnement appliqué **côté API**
+    via un **point de projection unique** (DT-006). À vérifier **back et front** à
+    la livraison.
   - Étant donné les données personnelles, quand un rôle y accède, alors seul un
     rôle autorisé (coach de l'équipe, bureau-admin) peut les consulter.
   - Étant donné une demande d'un représentant légal, quand il exerce un droit
-    RGPD (accès/suppression), alors le club peut y répondre.
+    RGPD (accès/suppression), alors le club peut y répondre. _(Satisfait au MVP
+    par un process bureau documenté, non par un écran self-service — DF-004.)_
 - **Priorité** : Must
-- **Valeur métier** : Élevée — contrainte non négociable (DF-001) ; un manquement
-  invalide le produit.
+- **Valeur métier** : Élevée — contrainte non négociable (DF-001, durcie par
+  DF-006) ; un manquement invalide le produit.
+- **Note d'avancement (2026-09-04)** : le **volet cloisonnement d'accès
+  applicatif** d'US-010 (« zéro donnée personnelle de joueur en public, mineur et
+  majeur », côté API, point de projection unique, DF-006) est **livré et accepté
+  au titre d'US-002** (voir verdict US-002). Restent attachés à US-010 pour ses
+  propres stories : la confidentialité au fil des écrans coach (US-006→US-009) et
+  l'exercice des droits RGPD par process manuel bureau (DF-004).
 
 ---
 
@@ -539,6 +864,9 @@ acté hors périmètre de ce premier incrément.
 | US-001 | Socle identité & droits (4 cercles)     | Fondation  | Must        |
 | US-002 | Référentiel catégories/équipes/joueurs  | Fondation  | Must        |
 | US-017 | Écran admin comptes & rôles (bureau)    | Fondation  | Should      |
+| US-BUG-002 | Fix 404 auth dev (préfixe `/api`)   | Correctif  | Must        |
+| US-BUG-001 | Fix icônes Material (bouton « M »)  | Correctif  | Should      |
+| US-BUG-003 | Fix hamburger inerte hors mobile (toggle nav) | Correctif | Should |
 | US-018 | Mise en ligne du socle (sous-domaine)   | Déploiement| Must        |
 | US-019 | Workflow manuel d'apply infra (CI)      | Déploiement| Should      |
 | US-003 | Vitrine modernisée                      | A          | Must        |
@@ -562,3 +890,9 @@ _Verdicts d'acceptation (ACCEPTÉ / REJETÉ) ajoutés par le PO à la livraison.
 | Story  | Date       | Verdict  | Note |
 |--------|------------|----------|------|
 | US-001 | 2026-08-17 | ACCEPTÉ  | 3 critères satisfaits ; réserve sur l'écran d'admin des rôles → US-017 (DF-005). |
+| US-018 | 2026-08-31 | ACCEPTÉ  | Socle en ligne vérifié (smoke tout vert) ; CA5 non-régression confirmé par le stakeholder — close sans réserve. |
+| US-019 | 2026-08-31 | ACCEPTÉ  | Workflow `deploy-infra.yml` conforme (dispatch seul, gate deux-runs, R2) ; CA4 confirmé par le stakeholder — close sans réserve. |
+| US-002 | 2026-09-04 | ACCEPTÉ  | 4 critères satisfaits (dont DF-006 : surface publique en agrégat non-nominatif `{team, playerCount}`, invariant de non-fuite testé mineur et majeur, vérifié back et front). Réserve E5/hyp.4 (nominatif majeurs) levée par DF-006. Réserves de suivi non bloquantes : habillage THEME-T02 à confirmer visuellement, micro-imprécision commentaire `referentiel.service.ts`, dette F2/F3. |
+| US-BUG-002 | 2026-09-04 | ACCEPTÉ (réserve runtime à confirmer) | Correctif `/api` structurellement prouvé : CA3 (routage `/api` cohérent, token injecté, specs réalignées) et CA4 (proxy dev sans path rewrite → aucun `/api/api`, prod intacte) satisfaits ; gate archi vert, `nx test web` 104/104. CA1/CA2 runtime (inscription + connexion admin réelles en dev) : `pnpm dev`/`web:serve-stack` smoke-testé OK, succès bout-en-bout à confirmer par le stakeholder (précédent US-018/019). |
+| US-BUG-001 | 2026-09-04 | ACCEPTÉ (réserve visuelle à confirmer) | Material Icons woff2 auto-hébergée via le pipeline `@font-face` existant : CA3 (ZÉRO CDN, grep `googleapis|gstatic` vide, DT-006 verrouillé par `theme.spec.ts`) et CA4 (même pipeline, sans lien CDN) satisfaits ; gate archi vert, `nx test web` 104/104. CA1/CA2/CA5 runtime/visuels (glyphe hamburger affiché, plus de « M »/« menu », bouton opérant) : rendu à confirmer visuellement par le stakeholder (précédent US-018/019). |
+| US-BUG-003 | 2026-09-05 | ACCEPTÉ (tests/lint confirmés ; réserve visuelle à confirmer) | Forçage `true` effectivement retiré ; `sidenavOpened = computed(() => manualOpened())` + `manualOpened` en `linkedSignal(() => !isHandset())` → bouton opérant sur tous formats (desktop inclus), défaut ouvert desktop / fermé mobile, réconciliation auto au breakpoint. CA1 (repli/réaffichage desktop) prouvé par test discriminant (rouge sur l'ancien code) ; CA2 (mobile fermé par défaut + fermeture-au-clic via `closeSidenavOnHandset()` inchangé) et CA3 (non-régression suite cercles US-001 intacte) satisfaits. Gate code-quality vert ; archi/doc non requis. Volet tests/lint LEVÉ : orchestrateur a ré-exécuté pour de vrai `nx test web` → 105/105 vert et `nx lint web` → All files pass linting (Node 24/pnpm accessibles). Subsiste la réserve visuelle : constater à l'écran le repli/réaffichage de la nav au clic sur desktop → à confirmer par le stakeholder. |
