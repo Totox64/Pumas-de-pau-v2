@@ -1,131 +1,116 @@
 /**
  * Contrat d'authentification & d'autorisation partagé front (`apps/web`) ↔
- * back (`apps/api`) — publié dans `libs/shared-contracts` (frontière DT-013 :
- * `web` et `api` ne partagent QUE via cette lib).
+ * back (`apps/api`) — frontière DT-013.
  *
- * Source de vérité unique des **4 cercles de droits** (DF-001), des DTO d'auth
- * et des **codes d'erreur** consommés par US001-FRONT. L'autorisation reste
- * appliquée **côté serveur** (DT-006) : ce contrat ne fait qu'aligner les types.
+ * Source de vérité unique des **rôles cumulables** (DF-001 révisée) : un
+ * compte porte une **liste** de rôles indépendants, **vide autorisée**. Le
+ * visiteur non authentifié (`public`) n'est pas un rôle : c'est l'absence de
+ * session. L'autorisation reste appliquée **côté serveur** (DT-006).
  */
 
-/**
- * Les **4 cercles de droits** (DF-001), ordonnés par privilège **croissant**.
- *
- * - `public` : visiteur **non authentifié** — cercle **implicite** (jamais
- *   stocké en base), c'est l'absence de session.
- * - `membre-joueur` / `coach-staff` / `bureau-admin` : cercles **connectés**,
- *   portés par le compte (cf. {@link ASSIGNABLE_CIRCLES}).
- */
-export const CIRCLES = [
-  'public',
-  'membre-joueur',
-  'coach-staff',
-  'bureau-admin',
-] as const;
+/** Les trois rôles attribuables par le bureau, indépendants, cumulables. */
+export const ROLES = ['joueur', 'coach', 'bureau-admin'] as const;
 
-/** Un des 4 cercles de droits (DF-001). */
-export type Circle = (typeof CIRCLES)[number];
+/** Un des rôles attribuables. */
+export type Role = (typeof ROLES)[number];
 
-/**
- * Cercles **attribuables à un compte** par le `bureau-admin` (DT-005). Exclut
- * `public`, qui est l'état non authentifié et non un rôle stocké.
- */
-export const ASSIGNABLE_CIRCLES = [
-  'membre-joueur',
-  'coach-staff',
-  'bureau-admin',
-] as const;
-
-/** Cercle stockable sur un compte (sous-ensemble connecté des cercles). */
-export type AssignableCircle = (typeof ASSIGNABLE_CIRCLES)[number];
-
-/**
- * Rang de privilège de chaque cercle. Un rang **supérieur ou égal** au minimum
- * requis accorde l'accès (cf. {@link hasCircle}) : un `bureau-admin` accède à ce
- * qu'un `coach-staff` peut voir, mais pas l'inverse.
- */
-export const CIRCLE_RANK: Readonly<Record<Circle, number>> = {
-  'public': 0,
-  'membre-joueur': 1,
-  'coach-staff': 2,
-  'bureau-admin': 3,
-};
-
-/** Garde de type : `value` est-il un des 4 cercles ? */
-export function isCircle(value: unknown): value is Circle {
-  return typeof value === 'string' && (CIRCLES as readonly string[]).includes(value);
-}
-
-/** Garde de type : `value` est-il un cercle **attribuable** à un compte ? */
-export function isAssignableCircle(value: unknown): value is AssignableCircle {
-  return (
-    typeof value === 'string' &&
-    (ASSIGNABLE_CIRCLES as readonly string[]).includes(value)
-  );
+/** Garde de type : `value` est-il un rôle ? */
+export function isRole(value: unknown): value is Role {
+  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
 }
 
 /**
- * Vrai si `userCircle` satisfait l'exigence minimale `required` (rang ≥ requis).
- * C'est la règle d'autorisation hiérarchique appliquée par le middleware serveur.
+ * Vrai si `roles` contient `required`. **Aucune hiérarchie** : un
+ * `bureau-admin` sans `coach` n'a pas les accès coach. Règle unique,
+ * appliquée à l'identique par le middleware API et la garde front.
  */
-export function hasCircle(userCircle: Circle, required: Circle): boolean {
-  return CIRCLE_RANK[userCircle] >= CIRCLE_RANK[required];
+export function hasRole(roles: readonly Role[], required: Role): boolean {
+  return roles.includes(required);
 }
 
-/** Codes d'erreur d'auth stables, consommés par le front pour ses messages. */
+/** Codes d'erreur stables d'auth et de gestion des comptes. */
 export const AUTH_ERROR_CODES = {
   /** Identifiants invalides (email inconnu ou mot de passe erroné). */
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   /** Email déjà utilisé à l'inscription. */
   EMAIL_ALREADY_USED: 'EMAIL_ALREADY_USED',
-  /** Aucune session valide (accès à une ressource protégée). */
+  /** Aucune session valide. */
   UNAUTHENTICATED: 'UNAUTHENTICATED',
-  /** Session valide mais cercle insuffisant pour la ressource. */
+  /** Session valide mais rôle requis absent. */
   FORBIDDEN: 'FORBIDDEN',
   /** Corps de requête invalide (champ manquant / format). */
   VALIDATION_ERROR: 'VALIDATION_ERROR',
-  /** Compte cible introuvable (attribution de rôle). */
+  /** Compte cible introuvable. */
   USER_NOT_FOUND: 'USER_NOT_FOUND',
-  /** Rôle demandé non attribuable. */
-  INVALID_ROLE: 'INVALID_ROLE',
+  /** Catégorie ou équipe référencée introuvable. */
+  NOT_FOUND: 'NOT_FOUND',
+  /** Numéro de licence déjà porté par un autre compte. */
+  LICENCE_ALREADY_USED: 'LICENCE_ALREADY_USED',
+  /** L'appelant tente de se retirer `bureau-admin` ou de se supprimer. */
+  SELF_DEMOTION_FORBIDDEN: 'SELF_DEMOTION_FORBIDDEN',
+  /** L'opération laisserait zéro compte `bureau-admin`. */
+  LAST_ADMIN_FORBIDDEN: 'LAST_ADMIN_FORBIDDEN',
 } as const;
 
-/** Union des codes d'erreur d'auth. */
+/** Union des codes d'erreur d'auth / comptes. */
 export type AuthErrorCode =
   (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
 
-// L'enveloppe d'erreur `ErrorResponse` n'est plus définie ici : elle a été
-// généralisée et relogée dans le module neutre `./errors` (DT-027), et est
-// exposée par le barrel `index.ts` sous le même nom (`export * from
-// './lib/errors'`) — aucune casse pour les consommateurs existants qui
-// l'importaient via `@pumas/shared-contracts`.
-
-/** Représentation publique d'un utilisateur (jamais de hash ni de sel). */
+/** Profil courant (jamais de hash ni de sel). */
 export interface UserDto {
   readonly id: string;
   readonly email: string;
-  readonly role: AssignableCircle;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly birthDate: string;
+  readonly roles: readonly Role[];
   readonly createdAt: string;
 }
 
-/** Corps de la requête d'inscription (auto-inscription — DT-005). */
+/** Corps de l'inscription : identité obligatoire (DT-005 révisée). */
 export interface RegisterRequest {
   readonly email: string;
   readonly password: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly birthDate: string;
 }
 
-/** Corps de la requête de connexion. */
+/** Corps de la connexion. */
 export interface LoginRequest {
   readonly email: string;
   readonly password: string;
 }
 
-/** Corps de la requête d'attribution de rôle (réservée `bureau-admin`). */
-export interface AssignRoleRequest {
-  readonly role: AssignableCircle;
-}
-
 /** Réponse d'authentification (inscription / login / me). */
 export interface AuthResponse {
   readonly user: UserDto;
+}
+
+/** Compte tel que listé dans la page comptes (réservé `bureau-admin`). */
+export interface AccountDto {
+  readonly id: string;
+  readonly email: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly birthDate: string;
+  /** Années révolues, calculé à la lecture, jamais stocké. */
+  readonly age: number;
+  readonly licenceNumber: number | null;
+  readonly categoryId: string | null;
+  readonly teamIds: readonly string[];
+  readonly roles: readonly Role[];
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** `PUT /users/:id` : remplacement complet des champs éditables. */
+export interface UpdateAccountRequest {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly birthDate: string;
+  readonly licenceNumber: number | null;
+  readonly categoryId: string | null;
+  readonly teamIds: readonly string[];
+  readonly roles: readonly Role[];
 }

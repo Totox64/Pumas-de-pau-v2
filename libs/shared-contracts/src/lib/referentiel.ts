@@ -12,7 +12,7 @@
  *
  * ─────────────────────────────────────────────────────────────────────────────
  * POLITIQUE DE PROJECTION RGPD — **ACTÉE par le PO sur E5 (2026-09-04)**. Point
- * de vérité unique : {@link projectPlayerForCircle} / {@link stripPersonalFields}.
+ * de vérité unique : {@link projectPlayerForRoles} / {@link stripPersonalFields}.
  * Principe **non négociable** : **aucune donnée personnelle/nominative d'AUCUN
  * joueur — majeurs INCLUS — ne franchit l'API vers une surface publique**
  * (arbitrage prudent du stakeholder : l'ancienne hypothèse « majeurs exposés
@@ -25,11 +25,12 @@
  *     `isMinor` (booléen dérivé) et les rattachements structurels n'en sont pas.
  *  2. « Mineur » = âge < {@link MINOR_AGE_THRESHOLD} ans, **dérivé de
  *     `birthDate` à la lecture** (pas un booléen figé qui dériverait dans le temps).
- *  3. **Seuil d'autorisation = `coach-staff`** : à partir de ce cercle, roster
- *     **complet** ({@link PlayerDto}, tous champs). **Strictement en-dessous**
- *     (`public` ET `membre-joueur`) → **tous** les {@link PLAYER_PERSONAL_FIELDS}
- *     sont retirés, pour **tout** joueur (majeur comme mineur) : projection
- *     {@link NonPersonalPlayerDto} (aucun nom, aucune date de naissance).
+ *  3. **Seuil d'autorisation = rôle `coach`** : présence de ce rôle → roster
+ *     **complet** ({@link PlayerDto}, tous champs). **En son absence** (un
+ *     `bureau-admin` seul ne suffit pas — pas de hiérarchie) → **tous** les
+ *     {@link PLAYER_PERSONAL_FIELDS} sont retirés, pour **tout** joueur (majeur
+ *     comme mineur) : projection {@link NonPersonalPlayerDto} (aucun nom,
+ *     aucune date de naissance).
  *  4. **Surface publique = agrégat non-nominatif** : l'effectif public expose
  *     l'équipe + un **compte de joueurs** ({@link PublicEffectifDto}), **sans
  *     aucun individu nominatif**. Invariant (finding F-US002-4) : aucune route
@@ -38,8 +39,8 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-import { hasCircle } from './auth';
-import type { Circle } from './auth';
+import { hasRole } from './auth';
+import type { Role } from './auth';
 
 /**
  * Champs considérés comme **données personnelles** d'un joueur (classification
@@ -98,11 +99,11 @@ export interface EffectifDto {
 // ── DTO non-nominatifs / publics ─────────────────────────────────────────────
 
 /**
- * Représentation **non-nominative** d'un joueur pour un cercle non autorisé
- * (`public` / `membre-joueur`) : c'est exactement {@link PlayerDto} **privé de
- * tous** ses {@link PLAYER_PERSONAL_FIELDS} (aucun nom, aucune date de naissance).
- * Type dérivé par `Omit` pour que l'ajout d'un futur champ personnel à la liste
- * le retire **automatiquement** ici (mécanisme piloté par la constante).
+ * Représentation **non-nominative** d'un joueur en l'absence du rôle `coach` :
+ * c'est exactement {@link PlayerDto} **privé de tous** ses
+ * {@link PLAYER_PERSONAL_FIELDS} (aucun nom, aucune date de naissance). Type
+ * dérivé par `Omit` pour que l'ajout d'un futur champ personnel à la liste le
+ * retire **automatiquement** ici (mécanisme piloté par la constante).
  */
 export type NonPersonalPlayerDto = Omit<PlayerDto, PlayerPersonalField>;
 
@@ -145,33 +146,26 @@ export function toPublicTeam(team: TeamDto): PublicTeamDto {
 }
 
 /**
- * Projette **un** joueur selon le cercle du demandeur (point de vérité unique).
- *
- * - Cercle **≥ `coach-staff`** : représentation interne complète (mineurs inclus).
- * - Cercle **< `coach-staff`** (`public` / `membre-joueur`) : projection
- *   **non-nominative** — **tous** les champs personnels sont retirés, pour
- *   **tout** joueur (majeur comme mineur). Aucun nom/date de naissance émis.
+ * Projette **un** joueur selon les rôles du demandeur (point de vérité unique).
+ * Rôle `coach` présent : représentation interne complète ; sinon projection
+ * **non-nominative** (DF-006 : seuil = coach ; `bureau-admin` seul ne suffit pas).
  */
-export function projectPlayerForCircle(
+export function projectPlayerForRoles(
   player: PlayerDto,
-  circle: Circle
+  roles: readonly Role[]
 ): PlayerDto | NonPersonalPlayerDto {
-  if (hasCircle(circle, 'coach-staff')) {
+  if (hasRole(roles, 'coach')) {
     return player;
   }
   return stripPersonalFields(player);
 }
 
-/**
- * Projette un **effectif** (liste de joueurs) selon le cercle, joueur par joueur
- * via {@link projectPlayerForCircle} : roster complet pour `coach-staff` et
- * au-dessus, projection **non-nominative** (sans champs personnels) en-dessous.
- */
-export function projectEffectifForCircle(
+/** Projette un effectif joueur par joueur via {@link projectPlayerForRoles}. */
+export function projectEffectifForRoles(
   players: readonly PlayerDto[],
-  circle: Circle
+  roles: readonly Role[]
 ): PlayerDto[] | NonPersonalPlayerDto[] {
-  if (hasCircle(circle, 'coach-staff')) {
+  if (hasRole(roles, 'coach')) {
     return [...players];
   }
   return players.map(stripPersonalFields);

@@ -1,8 +1,8 @@
 import { MINOR_AGE_THRESHOLD, ageAt, isMinorAt } from './birth-date';
 import {
   PLAYER_PERSONAL_FIELDS,
-  projectPlayerForCircle,
-  projectEffectifForCircle,
+  projectPlayerForRoles,
+  projectEffectifForRoles,
   projectPublicEffectif,
   stripPersonalFields,
   type PlayerDto,
@@ -79,22 +79,24 @@ describe('stripPersonalFields — la constante PILOTE l’omission (F-US002-1)',
   });
 });
 
-describe('projectPlayerForCircle — décision PO E5 (aucun nominatif public)', () => {
+describe('projectPlayerForRoles — décision PO E5 (aucun nominatif public)', () => {
   const minor = player({ id: 'm', firstName: 'Léa', isMinor: true });
   const adult = player({ id: 'a', firstName: 'Sam', isMinor: false });
 
-  it('bureau-admin voit TOUT (mineur inclus, tous les champs)', () => {
-    expect(projectPlayerForCircle(minor, 'bureau-admin')).toEqual(minor);
-    expect(projectPlayerForCircle(adult, 'bureau-admin')).toEqual(adult);
+  it('coach voit TOUT (roster complet, mineurs inclus)', () => {
+    expect(projectPlayerForRoles(minor, ['coach'])).toEqual(minor);
+    expect(projectPlayerForRoles(adult, ['coach'])).toEqual(adult);
   });
 
-  it('coach-staff voit TOUT (roster complet, mineurs inclus)', () => {
-    expect(projectPlayerForCircle(minor, 'coach-staff')).toEqual(minor);
+  it('un bureau-admin sans rôle coach ne voit pas le nominatif (pas de hiérarchie)', () => {
+    const projected = projectPlayerForRoles(minor, ['bureau-admin']);
+    expect(projected).not.toHaveProperty('firstName');
+    expect(projected).not.toHaveProperty('birthDate');
   });
 
-  it('public : AUCUN champ personnel pour un mineur NI un majeur', () => {
+  it('aucun rôle : AUCUN champ personnel pour un mineur NI un majeur', () => {
     for (const p of [minor, adult]) {
-      const projected = projectPlayerForCircle(p, 'public') as Record<
+      const projected = projectPlayerForRoles(p, []) as Record<
         string,
         unknown
       >;
@@ -104,8 +106,8 @@ describe('projectPlayerForCircle — décision PO E5 (aucun nominatif public)', 
     }
   });
 
-  it('membre-joueur (< coach-staff) : même retrait total des champs personnels', () => {
-    const projected = projectPlayerForCircle(adult, 'membre-joueur') as Record<
+  it('joueur (sans coach) : même retrait total des champs personnels', () => {
+    const projected = projectPlayerForRoles(adult, ['joueur']) as Record<
       string,
       unknown
     >;
@@ -115,12 +117,12 @@ describe('projectPlayerForCircle — décision PO E5 (aucun nominatif public)', 
   });
 });
 
-describe('projectEffectifForCircle — effectif d’une équipe', () => {
+describe('projectEffectifForRoles — effectif d’une équipe', () => {
   const minor = player({ id: 'm', firstName: 'Léa', isMinor: true });
   const adult = player({ id: 'a', firstName: 'Sam', isMinor: false });
 
-  it('public : aucune donnée nominative (ni mineur ni majeur) dans la charge utile', () => {
-    const roster = projectEffectifForCircle([minor, adult], 'public');
+  it('aucun rôle : aucune donnée nominative (ni mineur ni majeur) dans la charge utile', () => {
+    const roster = projectEffectifForRoles([minor, adult], []);
     const serialized = JSON.stringify(roster);
     expect(serialized).not.toContain('Léa');
     expect(serialized).not.toContain('Sam');
@@ -128,8 +130,8 @@ describe('projectEffectifForCircle — effectif d’une équipe', () => {
     expect(serialized).not.toContain(minor.birthDate);
   });
 
-  it('coach-staff : l’effectif complet inclut le mineur avec toutes ses données', () => {
-    const roster = projectEffectifForCircle([minor, adult], 'coach-staff');
+  it('coach : l’effectif complet inclut le mineur avec toutes ses données', () => {
+    const roster = projectEffectifForRoles([minor, adult], ['coach']);
     expect(roster).toHaveLength(2);
     expect(roster).toContainEqual(minor);
   });
