@@ -1,9 +1,9 @@
 import { PlayerRepository, toPlayerDto } from './players';
-import { FakeReferentielD1 } from './testing/fake-referentiel-d1';
+import { FakeD1Database } from '../testing/fake-bindings';
 
 /** Tests du repository `players` via le fake D1 dédié (US002-BACK). */
 function repo() {
-  const db = new FakeReferentielD1();
+  const db = new FakeD1Database();
   return { db, players: new PlayerRepository(db as unknown as D1Database) };
 }
 

@@ -1,6 +1,5 @@
 import { createApp } from '../app';
-import { FakeReferentielD1 } from '../referentiel/testing/fake-referentiel-d1';
-import { FakeKVNamespace } from '../testing/fake-bindings';
+import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
@@ -16,7 +15,7 @@ import type { AssignableCircle } from '@pumas/shared-contracts';
  */
 function harness() {
   const app = createApp();
-  const db = new FakeReferentielD1();
+  const db = new FakeD1Database();
   const env = {
     DB: db,
     SESSIONS: new FakeKVNamespace(),
