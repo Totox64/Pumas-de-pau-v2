@@ -41,31 +41,6 @@
 import { hasCircle } from './auth';
 import type { Circle } from './auth';
 
-// ── Statut mineur (US-010) ───────────────────────────────────────────────────
-
-/** Âge (années révolues) à partir duquel un joueur n'est plus mineur. */
-export const MINOR_AGE_THRESHOLD = 18;
-
-/**
- * Âge en **années révolues** à la date `now`, à partir d'une date de naissance
- * ISO (`YYYY-MM-DD`). L'anniversaire non encore atteint dans l'année ne compte pas.
- */
-export function ageAt(birthDate: string, now: Date = new Date()): number {
-  const birth = new Date(birthDate);
-  let age = now.getUTCFullYear() - birth.getUTCFullYear();
-  const monthDelta = now.getUTCMonth() - birth.getUTCMonth();
-  const dayDelta = now.getUTCDate() - birth.getUTCDate();
-  if (monthDelta < 0 || (monthDelta === 0 && dayDelta < 0)) {
-    age -= 1;
-  }
-  return age;
-}
-
-/** Vrai si le joueur est **mineur** (âge < seuil) à la date `now`. */
-export function isMinorAt(birthDate: string, now: Date = new Date()): boolean {
-  return ageAt(birthDate, now) < MINOR_AGE_THRESHOLD;
-}
-
 /**
  * Champs considérés comme **données personnelles** d'un joueur (classification
  * RGPD — hypothèse 1). `id` et `isMinor` en sont volontairement exclus.

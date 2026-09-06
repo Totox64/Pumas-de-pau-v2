@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import {
   REFERENTIEL_ERROR_CODES,
-  ageAt,
   projectEffectifForCircle,
   projectPublicEffectif,
   toPublicTeam,
+  validBirthDate,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { requireCircle } from '../middleware/auth';
@@ -32,32 +32,6 @@ function nonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-/** Âge maximal plausible d'une personne (garde-fou anti-aberration, ex. an 0000). */
-const MAX_PLAUSIBLE_AGE = 150;
-
-/**
- * Valide une date de naissance ISO `YYYY-MM-DD` **plausible** (Q3) :
- * - format strict `YYYY-MM-DD` ;
- * - **round-trip ISO** : la date reparse doit se reformater à l'identique — rejette
- *   les dates calendaires impossibles roulées par `Date` (ex. `2015-02-30`) ;
- * - **pas de date future** (une naissance future donnerait un `isMinor` aberrant) ;
- * - **âge ≤ {@link MAX_PLAUSIBLE_AGE}** — rejette les aberrations (ex. an 0000).
- */
-function validBirthDate(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return null;
-  }
-  const time = Date.parse(value);
-  if (Number.isNaN(time)) return null;
-  // Round-trip : `2015-02-30` reparse en `2015-03-02` → rejet.
-  if (new Date(time).toISOString().slice(0, 10) !== value) return null;
-  const now = new Date();
-  if (time > now.getTime()) return null; // pas de date de naissance dans le futur
-  const age = ageAt(value, now);
-  if (age < 0 || age > MAX_PLAUSIBLE_AGE) return null;
-  return value;
 }
 
 export const referentielRoute = new Hono<AppEnv>()

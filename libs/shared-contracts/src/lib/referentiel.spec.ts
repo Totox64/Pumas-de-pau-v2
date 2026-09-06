@@ -1,8 +1,6 @@
+import { MINOR_AGE_THRESHOLD, ageAt, isMinorAt } from './birth-date';
 import {
-  MINOR_AGE_THRESHOLD,
   PLAYER_PERSONAL_FIELDS,
-  ageAt,
-  isMinorAt,
   projectPlayerForCircle,
   projectEffectifForCircle,
   projectPublicEffectif,
