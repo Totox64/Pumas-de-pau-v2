@@ -81,10 +81,13 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée · liens : DF-001, DT-004, DT-006, DT-012
-- **Décision** : auth implémentée dans le Worker. **Auto-inscription** puis
-  attribution du rôle par le `bureau-admin` parmi les 4 cercles. Sessions =
-  cookie signé + stockage **KV**. Volumétrie cible ~10 connexions/jour.
+- 2026-08-09 · actée · liens : DF-001, DT-004, DT-006, DT-012, DT-032
+- **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
+  identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
+  rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
+  comptes, effectifs à la prochaine connexion. Sessions = cookie signé + KV,
+  avec un index par utilisateur pour révocation. Volumétrie ~10
+  connexions/jour.
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
   gating interne ; un provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -385,20 +388,9 @@ courant**, pas l'historique du raisonnement.
   identique ; contrat aligné DT-013, ouvert aux futurs domaines.
 
 ### [DT-028] Fake D1 de test dupliqué (référentiel ↔ socle) — dette tracée
-- 2026-09-04 · actée · liens : DT-016, US-002
-- **Décision** : la duplication du fake D1 en mémoire entre
-  `apps/api/src/referentiel/testing/fake-referentiel-d1.ts` et le fake du socle
-  `apps/api/src/testing/fake-bindings.ts` est **tracée comme dette**, **non
-  consolidée maintenant**. Résorption rattachée à une future story touchant
-  légitimement `testing/` : extraire un noyau commun (reconnaissance de motifs +
-  registre de tables) dont dérivent les deux fakes.
-- **Pourquoi** : consolider pendant US-002 aurait imposé de rouvrir un fichier
-  socle partagé hors périmètre.
-- **Écarté** : consolider à la clôture d'US-002 (hors périmètre, sans valeur) ;
-  laisser la duplication non tracée (dérive silencieuse).
-- **Impact** : double maintenance temporaire des deux fakes, risque faible
-  (périmètre test, motifs stables, fidélité D1 réelle déléguée à `wrangler`,
-  DT-016) ; à lever à la prochaine story touchant `testing/`.
+- 2026-09-04 · remplacée par DT-032 · liens : DT-016, US-002
+- **Décision** : le fake D1 est **unique** (`apps/api/src/testing/fake-bindings.ts`)
+  et couvre comptes, liaisons et référentiel.
 
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
 - 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
@@ -453,6 +445,24 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : tout écran se bâtit sur les tokens. Non structurants à confirmer en
   revue : densité Material (défaut `0`), noms des fichiers de tokens SCSS, câblage
   M3 exact de l'accent (secondary vs tertiary, hex inchangés).
+
+### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
+- 2026-09-06 · actée · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
+- **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`,
+  `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` = appartenance,
+  sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un compte
+  en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004,
+  valeurs de remplacement sur l'existant). API : `GET/PUT/DELETE /users`, remplacement
+  complet par `PUT`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
+  d'auto-suppression ; jamais zéro `bureau-admin`. Suppression = cascade + révocation
+  des sessions via l'index KV `user-sessions:<id>`.
+- **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique
+  ne le représentait pas et donnait au bureau des accès coach implicites.
+- **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ;
+  colonnes JSON (garde-fous hors SQL) ; un endpoint par champ.
+- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux
+  admins acceptée, volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) et
+  diplômes hors périmètre ; `coach` est le seul seuil du nominatif (DF-006).
 
 ---
 
