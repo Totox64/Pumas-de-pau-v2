@@ -47,9 +47,7 @@ Role[]` plus l'identité (`firstName`, `lastName`, `birthDate`). `AccountDto`
 l'intégralité des champs éditables (remplacement complet, pas de PATCH
 partiel). Les dates de naissance (`ageAt`, `isMinorAt`, `validBirthDate`) sont
 factorisées dans `libs/shared-contracts/src/lib/birth-date.ts`, module neutre
-partagé avec le référentiel ; ce module expose aussi `isMigratedIdentity` (une
-identité migrée porte encore `MIGRATED_LAST_NAME` = `« À compléter »` et/ou
-`MIGRATED_BIRTH_DATE` = `1900-01-01`).
+partagé avec le référentiel.
 
 ### Modèle de données (`migrations/0004_comptes.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
@@ -58,11 +56,7 @@ non-`NULL`), `category_id` (FK optionnelle vers `categories`) et `player_id`
 (FK optionnelle vers `players`, **réservée, jamais renseignée** par cette
 feature). La colonne `role` et son `CHECK` disparaissent au profit de deux
 tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
-team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. Migration des comptes
-existants : `first_name` = partie locale de l'email, `last_name` = `« À
-compléter »`, `birth_date` = `1900-01-01`, et l'ancien `role` devient une
-ligne `user_roles` (`membre-joueur` → `joueur`, `coach-staff` → `coach`,
-`bureau-admin` inchangé) — chaque compte migré porte donc exactement un rôle.
+team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
 
 ### API (`apps/api/src/`)
 - `middleware/auth.ts` : `requireRole(role)` (`401` sans session, `403` si le
@@ -94,26 +88,23 @@ ligne `user_roles` (`membre-joueur` → `joueur`, `coach-staff` → `coach`,
   `update(id, body)`, `remove(id)` sur `GET/PUT/DELETE /users`.
 - `core/comptes/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
-  email), `matchesFilter` (par rôle, `sans-role`, `a-completer` via
-  `isMigratedIdentity`), `sortAccounts` (tri par colonne avec repli sur le nom),
-  `countSansRole`, `countACompleter`.
+  email), `matchesFilter` (par rôle ou `sans-role`), `sortAccounts` (tri par
+  colonne avec repli sur le nom), `countSansRole`.
 - `pages/comptes/` : la page `Comptes` (route `/comptes`,
   `canActivate: [roleGuard('bureau-admin')]`) affiche un **tableau** en
   desktop et des **cartes** en mobile (bascule sur `BreakpointObserver` /
   `Breakpoints.Handset`), avec recherche, chips de filtre par rôle et tri par
   en-tête cliquable (inversion du sens au second clic sur la même colonne).
-  Un bandeau de synthèse affiche le nombre de comptes, de comptes sans rôle et
-  d'identités à compléter. Chaque ligne/carte signale visuellement le compte
-  courant (« Vous ») et une identité migrée (« Identité migrée »).
+  Un bandeau de synthèse affiche le nombre de comptes et de comptes sans rôle.
+  Chaque ligne/carte signale visuellement le compte courant (« Vous »).
   L'édition ouvre `CompteEditDialog` (formulaire réactif : identité, licence,
   catégorie, équipes, cases à cocher par rôle) ; la case `bureau-admin` est
   désactivée sur son propre compte. La suppression ouvre `CompteDeleteDialog`,
   qui exige de **saisir le mot `SUPPRIMER`** pour activer le bouton de
   confirmation ; le bouton supprimer est également désactivé sur son propre
   compte.
-- `pages/bureau-admin-hub/` : hub de l'espace bureau, avec deux liens,
-  Référentiel et Comptes (affiche au passage le nombre d'identités à
-  compléter).
+- `pages/bureau-admin-hub/` : hub de l'espace bureau, simple navigation vers
+  Référentiel et Comptes (pas de fetch).
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
   côté back.
@@ -166,23 +157,12 @@ rôles compris — pas de route dédiée par champ.
   immédiatement toutes les sessions KV actives du compte supprimé, via
   l'index `user-sessions:<userId>` tenu par `createSession`/`destroySession`.
 
-## Identité migrée à corriger
-Les comptes créés avant cette feature n'avaient pas d'identité : la
-migration leur pose des valeurs de remplacement (`lastName = « À compléter
-»`, `birthDate = 1900-01-01`). `isMigratedIdentity` (module `birth-date.ts`)
-détecte ces valeurs ; la page comptes les signale visuellement (étiquette
-« Identité migrée », bouton « Corriger » au lieu de « Modifier », filtre
-dédié « À compléter ») pour inviter le bureau à les compléter via le
-dialogue d'édition.
-
 ## Comment l'utiliser
 - **Consulter/gérer les comptes** : se connecter en `bureau-admin`, ouvrir
   « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
 - **Attribuer ou retirer un rôle** : ouvrir le compte concerné, cocher/
   décocher `joueur` / `coach` / `bureau-admin`, enregistrer — effectif à la
   prochaine connexion du compte visé.
-- **Corriger une identité migrée** : bouton « Corriger » sur les comptes
-  signalés « Identité migrée ».
 - **Supprimer un compte** : dialogue d'édition → « Supprimer » → saisir
   `SUPPRIMER` → confirmer. Indisponible sur son propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)

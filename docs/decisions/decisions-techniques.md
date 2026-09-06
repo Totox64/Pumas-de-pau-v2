@@ -451,8 +451,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`,
   `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` = appartenance,
   sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un compte
-  en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004,
-  valeurs de remplacement sur l'existant). API : `GET/PUT/DELETE /users`, remplacement
+  en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004).
+  API : `GET/PUT/DELETE /users`, remplacement
   complet par `PUT`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
   d'auto-suppression ; jamais zéro `bureau-admin`. Suppression = cascade + révocation
   des sessions via l'index KV `user-sessions:<id>`.

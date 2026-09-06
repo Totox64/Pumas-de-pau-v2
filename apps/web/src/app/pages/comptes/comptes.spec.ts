@@ -18,7 +18,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
 const ACCOUNTS = [
   A({}),
   A({ id: 'me', email: ME.email, firstName: 'Marie', lastName: 'Laborde', roles: ['bureau-admin'], licenceNumber: 71904, categoryId: null, teamIds: [] }),
-  A({ id: 'm', email: 'tguillou@orange.fr', firstName: 'tguillou', lastName: 'À compléter', birthDate: '1900-01-01', age: 126, licenceNumber: null, roles: [] }),
+  A({ id: 'n', email: 'paul.sallaberry@gmail.com', firstName: 'Paul', lastName: 'Sallaberry', licenceNumber: null, categoryId: null, teamIds: [], roles: [] }),
 ];
 
 function setup(dialogOpen = vi.fn()) {
@@ -51,25 +51,22 @@ describe('Comptes (page bureau-admin)', () => {
     const { el } = setup();
     const rows = Array.from(el.querySelectorAll('[data-testid="account-row"]')).map((r) => r.textContent ?? '');
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toContain('À compléter');
-    expect(rows[1]).toContain('Aguirre');
-    expect(rows[1]).toContain('Séniors M');
-    expect(rows[2]).toContain('Laborde');
+    expect(rows[0]).toContain('Aguirre');
+    expect(rows[0]).toContain('Séniors M');
+    expect(rows[1]).toContain('Laborde');
+    expect(rows[2]).toContain('Sallaberry');
   });
 
-  it('résume les comptes sans rôle et identités à compléter', () => {
+  it('résume les comptes sans rôle', () => {
     const { el } = setup();
     const summary = el.querySelector('[data-testid="summary"]')?.textContent ?? '';
     expect(summary).toContain('3 comptes');
     expect(summary).toContain('1 sans rôle');
-    expect(summary).toContain('1 identité à compléter');
   });
 
-  it('signale la ligne de l’utilisateur courant et les identités migrées', () => {
+  it('signale la ligne de l’utilisateur courant', () => {
     const { el } = setup();
     expect(el.querySelector('[data-testid="account-row"][data-self="true"]')?.textContent).toContain('Laborde');
-    const migratedAction = el.querySelector('[data-testid="account-row"][data-migrated="true"] .comptes__actions button');
-    expect(migratedAction?.getAttribute('aria-label')).toContain('Corriger');
   });
 
   it('filtre et recherche', () => {

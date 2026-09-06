@@ -16,7 +16,6 @@
 .comptes__name { font-weight: 600; }
 .comptes__email { font: var(--mat-sys-body-small); color: var(--grey-400); }
 .comptes__tag { display: inline-block; margin-top: var(--space-1); font-family: var(--font-label); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pumas-gold-text); }
-.comptes__row--migrated { background: var(--pumas-gold-pale); box-shadow: inset 3px 0 0 var(--pumas-gold); }
 .comptes__row--self { box-shadow: inset 3px 0 0 var(--black); }
 .comptes__chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .comptes__chip { padding: 3px 9px; border-radius: 999px; background: var(--grey-50); border: 1px solid var(--grey-200); color: var(--grey-700); font-size: 12.5px; }
@@ -30,7 +29,6 @@
 // Mobile (écran 06)
 .comptes__cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .comptes__card { background: var(--white); border: 1px solid var(--grey-200); border-radius: var(--radius-card); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);
-  &--migrated { background: var(--pumas-gold-pale); border-color: var(--pumas-gold-light); box-shadow: inset 3px 0 0 var(--pumas-gold); }
   &--self { box-shadow: inset 3px 0 0 var(--black); } }
 .comptes__card-head { display: flex; justify-content: space-between; gap: var(--space-3); align-items: flex-start; button { min-height: 44px; } }
 .comptes__card-grid { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-4); border-top: 1px solid var(--grey-50); padding-top: var(--space-3);

@@ -11,12 +11,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { isMigratedIdentity, type AccountDto, type CategoryDto, type Role, type TeamDto } from '@pumas/shared-contracts';
+import type { AccountDto, CategoryDto, Role, TeamDto } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
-  countACompleter, countSansRole, matchesFilter, matchesSearch, sortAccounts,
+  countSansRole, matchesFilter, matchesSearch, sortAccounts,
   type AccountFilter, type SortDir, type SortKey,
 } from '../../core/comptes/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
@@ -55,7 +55,7 @@ export class Comptes implements OnInit {
 
   protected readonly filters: readonly { value: AccountFilter; label: string }[] = [
     { value: 'tous', label: 'Tous' }, { value: 'joueur', label: 'Joueur' }, { value: 'coach', label: 'Coach' },
-    { value: 'bureau-admin', label: 'Bureau' }, { value: 'sans-role', label: 'Sans rôle' }, { value: 'a-completer', label: 'À compléter' },
+    { value: 'bureau-admin', label: 'Bureau' }, { value: 'sans-role', label: 'Sans rôle' },
   ];
 
   protected readonly isHandset = toSignal(
@@ -70,7 +70,6 @@ export class Comptes implements OnInit {
     ),
   );
   protected readonly sansRole = computed(() => countSansRole(this.accounts()));
-  protected readonly aCompleter = computed(() => countACompleter(this.accounts()));
   protected readonly categoryName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.categories().map((c) => [c.id, c.name])));
   protected readonly teamName = computed<Record<string, string>>(() =>
@@ -100,10 +99,6 @@ export class Comptes implements OnInit {
 
   protected isSelf(account: AccountDto): boolean {
     return this.auth.currentUser()?.id === account.id;
-  }
-
-  protected isMigrated(account: AccountDto): boolean {
-    return isMigratedIdentity(account);
   }
 
   protected setFilter(filter: AccountFilter): void {

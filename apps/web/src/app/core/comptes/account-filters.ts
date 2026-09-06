@@ -1,6 +1,6 @@
-import { isMigratedIdentity, type AccountDto, type Role } from '@pumas/shared-contracts';
+import type { AccountDto, Role } from '@pumas/shared-contracts';
 
-export type AccountFilter = 'tous' | Role | 'sans-role' | 'a-completer';
+export type AccountFilter = 'tous' | Role | 'sans-role';
 export type SortKey = 'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
 export type SortDir = 'asc' | 'desc';
 
@@ -18,7 +18,6 @@ export function matchesFilter(a: AccountDto, filter: AccountFilter): boolean {
   switch (filter) {
     case 'tous': return true;
     case 'sans-role': return a.roles.length === 0;
-    case 'a-completer': return isMigratedIdentity(a);
     default: return a.roles.includes(filter);
   }
 }
@@ -38,8 +37,4 @@ export function sortAccounts(list: readonly AccountDto[], key: SortKey, dir: Sor
 
 export function countSansRole(list: readonly AccountDto[]): number {
   return list.filter((a) => a.roles.length === 0).length;
-}
-
-export function countACompleter(list: readonly AccountDto[]): number {
-  return list.filter(isMigratedIdentity).length;
 }

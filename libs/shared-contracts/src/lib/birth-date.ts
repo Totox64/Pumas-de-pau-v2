@@ -1,8 +1,7 @@
 /**
  * Règles partagées sur les **dates de naissance** (auth et référentiel) :
  * âge en années révolues, statut mineur dérivé à la lecture (jamais stocké),
- * validation ISO plausible, et repérage des identités **migrées** avec des
- * valeurs de remplacement (migration `0004_comptes.sql`).
+ * et validation ISO plausible.
  */
 
 /** Âge (années révolues) à partir duquel une personne n'est plus mineure. */
@@ -10,12 +9,6 @@ export const MINOR_AGE_THRESHOLD = 18;
 
 /** Âge maximal plausible (garde-fou anti-aberration, ex. an 0001). */
 export const MAX_PLAUSIBLE_AGE = 150;
-
-/** Nom de famille posé par la migration sur les comptes sans identité. */
-export const MIGRATED_LAST_NAME = 'À compléter';
-
-/** Date de naissance posée par la migration sur les comptes sans identité. */
-export const MIGRATED_BIRTH_DATE = '1900-01-01';
 
 /** Âge en années révolues à la date `now` (anniversaire non atteint exclu). */
 export function ageAt(birthDate: string, now: Date = new Date()): number {
@@ -53,15 +46,4 @@ export function validBirthDate(
   const age = ageAt(value, now);
   if (age < 0 || age > MAX_PLAUSIBLE_AGE) return null;
   return value;
-}
-
-/** Vrai si l'identité porte encore une valeur de remplacement de migration. */
-export function isMigratedIdentity(identity: {
-  readonly lastName: string;
-  readonly birthDate: string;
-}): boolean {
-  return (
-    identity.lastName === MIGRATED_LAST_NAME ||
-    identity.birthDate === MIGRATED_BIRTH_DATE
-  );
 }

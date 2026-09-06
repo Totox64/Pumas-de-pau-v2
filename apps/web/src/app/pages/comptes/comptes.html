@@ -5,8 +5,7 @@
       <nav class="comptes__breadcrumb"><a routerLink="/bureau-admin">Bureau admin</a><span>/</span><span>Comptes</span></nav>
       <h1 class="comptes__title">Comptes</h1>
       <p class="comptes__summary" data-testid="summary">
-        {{ accounts().length }} comptes · <strong>{{ sansRole() }}</strong> sans rôle ·
-        <strong>{{ aCompleter() }}</strong> {{ aCompleter() > 1 ? 'identités à compléter' : 'identité à compléter' }}
+        {{ accounts().length }} comptes · <strong>{{ sansRole() }}</strong> sans rôle
       </p>
     </div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="comptes__search">
@@ -30,16 +29,15 @@
   } @else if (isHandset()) {
     <ul class="comptes__cards">
       @for (a of visible(); track a.id) {
-        <li class="comptes__card" data-testid="account-row" [attr.data-self]="isSelf(a)" [attr.data-migrated]="isMigrated(a)"
-            [class.comptes__card--migrated]="isMigrated(a)" [class.comptes__card--self]="isSelf(a)">
+        <li class="comptes__card" data-testid="account-row" [attr.data-self]="isSelf(a)"
+            [class.comptes__card--self]="isSelf(a)">
           <div class="comptes__card-head">
             <div>
               <div class="comptes__name">{{ a.lastName }} {{ a.firstName }}</div>
               <div class="comptes__email">{{ a.email }}</div>
-              @if (isMigrated(a)) { <span class="comptes__tag">Identité migrée</span> }
               @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
             </div>
-            <button mat-flat-button type="button" (click)="openEdit(a)">{{ isMigrated(a) ? 'Corriger' : 'Modifier' }}</button>
+            <button mat-flat-button type="button" (click)="openEdit(a)">Modifier</button>
           </div>
           <ng-container *ngTemplateOutlet="roles; context: { $implicit: a }"></ng-container>
           <dl class="comptes__card-grid">
@@ -69,11 +67,10 @@
         </thead>
         <tbody>
           @for (a of visible(); track a.id) {
-            <tr data-testid="account-row" [attr.data-self]="isSelf(a)" [attr.data-migrated]="isMigrated(a)"
-                [class.comptes__row--migrated]="isMigrated(a)" [class.comptes__row--self]="isSelf(a)">
+            <tr data-testid="account-row" [attr.data-self]="isSelf(a)"
+                [class.comptes__row--self]="isSelf(a)">
               <td>
                 <div class="comptes__name">{{ a.lastName }}</div>
-                @if (isMigrated(a)) { <span class="comptes__tag">Identité migrée</span> }
                 @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
               </td>
               <td><div>{{ a.firstName }}</div><div class="comptes__email">{{ a.email }}</div></td>
@@ -88,8 +85,8 @@
               </td>
               <td><ng-container *ngTemplateOutlet="roles; context: { $implicit: a }"></ng-container></td>
               <td class="comptes__actions">
-                <button mat-icon-button type="button" [color]="isMigrated(a) ? 'accent' : undefined"
-                        [attr.aria-label]="(isMigrated(a) ? 'Corriger' : 'Modifier') + ' le compte de ' + a.firstName + ' ' + a.lastName"
+                <button mat-icon-button type="button"
+                        [attr.aria-label]="'Modifier le compte de ' + a.firstName + ' ' + a.lastName"
                         (click)="openEdit(a)">
                   <mat-icon>edit</mat-icon>
                 </button>
@@ -99,7 +96,7 @@
         </tbody>
       </table>
     </div>
-    <p class="comptes__legend">Tri par en-tête cliquable · pas de pagination · liseré or = identité migrée à corriger · liseré noir = votre compte</p>
+    <p class="comptes__legend">Tri par en-tête cliquable · pas de pagination · liseré noir = votre compte</p>
   }
 </section>
 

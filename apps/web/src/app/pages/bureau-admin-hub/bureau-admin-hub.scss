@@ -1,5 +1,5 @@
 // Hub bureau admin (design écran 01) : deux cartes de navigation
-// (Référentiel, Comptes), la seconde affichant un badge « N à compléter ».
+// (Référentiel, Comptes).
 .hub {
   display: flex;
   flex-direction: column;
@@ -60,14 +60,4 @@
 .hub__card-cta {
   font-weight: 600;
   color: var(--pumas-gold-text);
-}
-
-.hub__badge {
-  display: inline-block;
-  margin-left: var(--space-2);
-  padding: 2px var(--space-2);
-  border-radius: 999px;
-  background: var(--pumas-gold-pale);
-  color: var(--pumas-gold-text);
-  border: 1px solid var(--pumas-gold-light);
 }

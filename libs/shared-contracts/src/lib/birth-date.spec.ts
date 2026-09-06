@@ -1,11 +1,4 @@
-import {
-  MIGRATED_BIRTH_DATE,
-  MIGRATED_LAST_NAME,
-  ageAt,
-  isMigratedIdentity,
-  isMinorAt,
-  validBirthDate,
-} from './birth-date';
+import { ageAt, isMinorAt, validBirthDate } from './birth-date';
 
 const NOW = new Date('2026-09-06T12:00:00Z');
 
@@ -28,11 +21,5 @@ describe('birth-date (module neutre partagé auth ↔ référentiel)', () => {
     expect(validBirthDate('2030-01-01', NOW)).toBeNull();
     expect(validBirthDate('0001-01-01', NOW)).toBeNull();
     expect(validBirthDate(42, NOW)).toBeNull();
-  });
-
-  it('repère une identité migrée par valeur de remplacement', () => {
-    expect(isMigratedIdentity({ lastName: MIGRATED_LAST_NAME, birthDate: '1990-01-01' })).toBe(true);
-    expect(isMigratedIdentity({ lastName: 'Bidegain', birthDate: MIGRATED_BIRTH_DATE })).toBe(true);
-    expect(isMigratedIdentity({ lastName: 'Bidegain', birthDate: '1987-07-02' })).toBe(false);
   });
 });
