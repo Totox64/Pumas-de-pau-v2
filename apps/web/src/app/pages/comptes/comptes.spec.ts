@@ -68,7 +68,8 @@ describe('Comptes (page bureau-admin)', () => {
   it('signale la ligne de l’utilisateur courant et les identités migrées', () => {
     const { el } = setup();
     expect(el.querySelector('[data-testid="account-row"][data-self="true"]')?.textContent).toContain('Laborde');
-    expect(el.querySelector('[data-testid="account-row"][data-migrated="true"]')?.textContent).toContain('Corriger');
+    const migratedAction = el.querySelector('[data-testid="account-row"][data-migrated="true"] .comptes__actions button');
+    expect(migratedAction?.getAttribute('aria-label')).toContain('Corriger');
   });
 
   it('filtre et recherche', () => {

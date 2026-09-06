@@ -88,8 +88,10 @@
               </td>
               <td><ng-container *ngTemplateOutlet="roles; context: { $implicit: a }"></ng-container></td>
               <td class="comptes__actions">
-                <button mat-flat-button type="button" [color]="isMigrated(a) ? 'accent' : undefined" (click)="openEdit(a)">
-                  {{ isMigrated(a) ? 'Corriger' : 'Modifier' }}
+                <button mat-icon-button type="button" [color]="isMigrated(a) ? 'accent' : undefined"
+                        [attr.aria-label]="(isMigrated(a) ? 'Corriger' : 'Modifier') + ' le compte de ' + a.firstName + ' ' + a.lastName"
+                        (click)="openEdit(a)">
+                  <mat-icon>edit</mat-icon>
                 </button>
               </td>
             </tr>
