@@ -1,64 +1,43 @@
 import { createMiddleware } from 'hono/factory';
-import { AUTH_ERROR_CODES, hasCircle } from '@pumas/shared-contracts';
-import type { Circle } from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, hasRole } from '@pumas/shared-contracts';
+import type { Role } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { readSessionCookie } from '../auth/cookies';
 import { getSession } from '../auth/session';
 import { error } from '../http/responses';
 
 /**
- * Middlewares d'**autorisation côté serveur** — cœur du cloisonnement des 4
- * cercles (DT-006 / US-010). Le front ne fait **jamais** foi : toute route
- * interne passe par ces gardes **avant** son handler.
- *
- * Chaîne appliquée :
- * 1. lecture + vérification du **cookie signé** (signature HMAC) ;
- * 2. résolution de la **session KV** (source de vérité du rôle en vigueur) ;
- * 3. contrôle du **cercle minimal** requis (hiérarchie de privilèges).
- *
- * Réponses : `401 UNAUTHENTICATED` si non authentifié (public non connecté —
- * « invité à se connecter »), `403 FORBIDDEN` si authentifié mais cercle
- * insuffisant. En cas de succès, la session est exposée via `c.set('session')`.
+ * Autorisation **côté serveur** (DT-006). Rôles **indépendants** : une route
+ * exige un rôle précis, sans hiérarchie. `requireAuth` n'exige qu'une session
+ * valide (rôles vides inclus).
  */
-export function requireCircle(minimum: Circle) {
+async function resolveSession(c: Parameters<Parameters<typeof createMiddleware<AppEnv>>[0]>[0]) {
+  const sessionId = await readSessionCookie(c);
+  if (!sessionId) return null;
+  return getSession(c.env.SESSIONS, sessionId);
+}
+
+export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
+  const session = await resolveSession(c);
+  if (!session) {
+    return error(c, 401, AUTH_ERROR_CODES.UNAUTHENTICATED, 'Authentification requise.');
+  }
+  c.set('session', session);
+  await next();
+  return;
+});
+
+export function requireRole(role: Role) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    const sessionId = await readSessionCookie(c);
-    if (!sessionId) {
-      return error(
-        c,
-        401,
-        AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Authentification requise.'
-      );
-    }
-
-    const session = await getSession(c.env.SESSIONS, sessionId);
+    const session = await resolveSession(c);
     if (!session) {
-      return error(
-        c,
-        401,
-        AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Authentification requise.'
-      );
+      return error(c, 401, AUTH_ERROR_CODES.UNAUTHENTICATED, 'Authentification requise.');
     }
-
-    if (!hasCircle(session.role, minimum)) {
-      return error(
-        c,
-        403,
-        AUTH_ERROR_CODES.FORBIDDEN,
-        'Accès réservé à un rôle supérieur.'
-      );
+    if (!hasRole(session.roles, role)) {
+      return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle requis absent.');
     }
-
     c.set('session', session);
     await next();
     return;
   });
 }
-
-/**
- * Exige un utilisateur **authentifié** (n'importe quel cercle connecté). Un
- * `public` non connecté est refusé (401).
- */
-export const requireAuth = requireCircle('membre-joueur');

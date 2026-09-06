@@ -53,4 +53,26 @@ describe('CategoryRepository', () => {
     });
     expect(await categories.countTeams(cat.id)).toBe(1);
   });
+
+  it('countUsers reflète le rattachement des comptes', async () => {
+    const { db, categories } = repo();
+    const cat = await categories.create('Séniors');
+    expect(await categories.countUsers(cat.id)).toBe(0);
+    db.users.push({
+      id: 'u1',
+      email: 'a@example.com',
+      password_hash: 'h',
+      password_salt: 's',
+      password_iterations: 100,
+      first_name: 'A',
+      last_name: 'B',
+      birth_date: '1990-01-01',
+      licence_number: null,
+      category_id: cat.id,
+      player_id: null,
+      created_at: 'now',
+      updated_at: 'now',
+    });
+    expect(await categories.countUsers(cat.id)).toBe(1);
+  });
 });

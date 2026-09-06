@@ -8,10 +8,10 @@ import { referentielRoute } from './routes/referentiel';
 /**
  * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
  *
- * Point d'assemblage central du back : monte les routers de `routes/` et
- * appliquera les middlewares transverses de `middleware/` (l'autorisation des
- * 4 cercles y sera branchée par US001-BACK, DT-006 — le front ne fait jamais
- * foi). Exposée comme fabrique pour être instanciée proprement dans les tests.
+ * Point d'assemblage central du back : monte les routers de `routes/` et les
+ * middlewares transverses de `middleware/` (autorisation par rôles
+ * indépendants, US001-BACK, DT-006 — le front ne fait jamais foi). Exposée
+ * comme fabrique pour être instanciée proprement dans les tests.
  *
  * `basePath('/api')` (DT-024, US018-T02) : toutes les routes sont servies
  * sous `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`) — topologie

@@ -3,20 +3,23 @@ import { AUTH_ERROR_CODES, isAssignableCircle } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { UserRepository, toUserDto } from '../auth/users';
-import { requireCircle } from '../middleware/auth';
+import { requireRole } from '../middleware/auth';
 
 /**
  * Endpoints de gestion des comptes réservés au `bureau-admin` (US001-BACK).
  *
- * `PUT /users/:id/role` attribue/retire un rôle (cercle connecté). Le
- * changement n'impacte **pas** les sessions actives : il se reflète à la
- * **prochaine session** de l'utilisateur (la session KV fige le rôle au login —
- * critère US-001). Protégé par `requireCircle('bureau-admin')` (DT-006) : un
- * `coach-staff` est refusé (403).
+ * `PUT /users/:id/role` attribue/retire un rôle. Le changement n'impacte
+ * **pas** les sessions actives : il se reflète à la **prochaine session** de
+ * l'utilisateur (la session KV fige les rôles au login — critère US-001).
+ * Protégé par `requireRole('bureau-admin')` (DT-006).
+ *
+ * NOTE (Task 6) : ce fichier est réécrit intégralement par la Task 7
+ * (routes comptes `GET/PUT/DELETE /users`) — patch minimal ici pour garder
+ * l'application assemblable pendant la transition `requireCircle` → `requireRole`.
  */
 export const usersRoute = new Hono<AppEnv>().put(
   '/users/:id/role',
-  requireCircle('bureau-admin'),
+  requireRole('bureau-admin'),
   async (c) => {
     const id = c.req.param('id');
 

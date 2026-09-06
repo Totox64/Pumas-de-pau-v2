@@ -56,4 +56,12 @@ describe('TeamRepository', () => {
     });
     expect(await teams.countPlayers(team.id)).toBe(1);
   });
+
+  it('countUsers reflète le rattachement des comptes', async () => {
+    const { db, teams } = repo();
+    const team = await teams.create('cat-1', 'Équipe A');
+    expect(await teams.countUsers(team.id)).toBe(0);
+    db.userTeams.push({ user_id: 'u1', team_id: team.id });
+    expect(await teams.countUsers(team.id)).toBe(1);
+  });
 });

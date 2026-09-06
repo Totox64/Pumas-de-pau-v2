@@ -90,4 +90,13 @@ export class TeamRepository {
       .first<{ n: number }>();
     return row?.n ?? 0;
   }
+
+  /** Nombre de comptes rattachés à cette équipe (garde-fou de suppression). */
+  async countUsers(id: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS n FROM user_teams WHERE team_id = ?')
+      .bind(id)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
 }

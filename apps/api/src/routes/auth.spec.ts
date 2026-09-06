@@ -47,7 +47,16 @@ async function register(
   email: string,
   password = 'password123'
 ) {
-  return h.request('/api/auth/register', json({ email, password }));
+  return h.request(
+    '/api/auth/register',
+    json({
+      email,
+      password,
+      firstName: 'Sophie',
+      lastName: 'Bidegain',
+      birthDate: '1987-07-02',
+    })
+  );
 }
 
 async function login(
@@ -58,17 +67,34 @@ async function login(
   return h.request('/api/auth/login', json({ email, password }));
 }
 
-describe('POST /auth/register (auto-inscription — DT-005)', () => {
-  it('crée un compte avec le rôle membre-joueur et renvoie 201', async () => {
+describe('POST /auth/register (auto-inscription — DT-005 révisée)', () => {
+  it('crée un compte sans rôle et renvoie 201', async () => {
     const h = harness();
 
     const res = await register(h, 'newbie@example.com');
 
     expect(res.status).toBe(201);
-    const body = (await res.json()) as { user: { email: string; role: string } };
+    const body = (await res.json()) as {
+      user: { email: string; roles: string[]; firstName: string };
+    };
     expect(body.user.email).toBe('newbie@example.com');
-    expect(body.user.role).toBe('membre-joueur');
+    expect(body.user.roles).toEqual([]);
+    expect(body.user.firstName).toBe('Sophie');
     expect(body).not.toHaveProperty('user.password');
+  });
+
+  it('refuse une inscription sans identité (400 VALIDATION_ERROR)', async () => {
+    const h = harness();
+    const res = await h.request('/api/auth/register', json({ email: 'a@x.fr', password: 'password123' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('refuse une date de naissance impossible (400)', async () => {
+    const h = harness();
+    const res = await h.request('/api/auth/register', json({
+      email: 'a@x.fr', password: 'password123', firstName: 'A', lastName: 'B', birthDate: '2015-02-30',
+    }));
+    expect(res.status).toBe(400);
   });
 
   it('refuse un email déjà utilisé (409 EMAIL_ALREADY_USED)', async () => {
@@ -172,9 +198,9 @@ describe('GET /auth/me (protégé)', () => {
     const res = await h.request('/api/auth/me');
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { user: { email: string; role: string } };
+    const body = (await res.json()) as { user: { email: string; roles: string[] } };
     expect(body.user.email).toBe('me@example.com');
-    expect(body.user.role).toBe('membre-joueur');
+    expect(body.user.roles).toEqual([]);
   });
 });
 
