@@ -45,4 +45,8 @@ body {
   margin: 0;
   height: 100%;
 }
+
+// Dialogue « comptes » (page bureau-admin) : angle de la charte
+// (`--radius-modal`), Material n'exposant pas ce rayon par défaut.
+.compte-dialog .mat-mdc-dialog-surface { border-radius: var(--radius-modal); }
 /* You can add global styles to this file, and also import other style files */

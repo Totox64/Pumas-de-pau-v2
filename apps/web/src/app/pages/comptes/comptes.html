@@ -1,0 +1,114 @@
+<!-- apps/web/src/app/pages/comptes/comptes.html -->
+<section class="comptes">
+  <header class="comptes__header">
+    <div>
+      <nav class="comptes__breadcrumb"><a routerLink="/bureau-admin">Bureau admin</a><span>/</span><span>Comptes</span></nav>
+      <h1 class="comptes__title">Comptes</h1>
+      <p class="comptes__summary" data-testid="summary">
+        {{ accounts().length }} comptes · <strong>{{ sansRole() }}</strong> sans rôle ·
+        <strong>{{ aCompleter() }}</strong> {{ aCompleter() > 1 ? 'identités à compléter' : 'identité à compléter' }}
+      </p>
+    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="comptes__search">
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput type="search" placeholder="Nom, prénom, email…" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Rechercher un compte" />
+    </mat-form-field>
+  </header>
+
+  <mat-chip-listbox class="comptes__filters" aria-label="Filtrer par rôle" [value]="filter()" (change)="setFilter($event.value ?? 'tous')">
+    @for (f of filters; track f.value) {
+      <mat-chip-option [value]="f.value" [selected]="filter() === f.value">{{ f.label }}</mat-chip-option>
+    }
+  </mat-chip-listbox>
+
+  @if (errorMessage()) {
+    <p class="comptes__error" role="alert">{{ errorMessage() }}</p>
+  } @else if (loading()) {
+    <p>Chargement…</p>
+  } @else if (visible().length === 0) {
+    <p class="comptes__empty">Aucun compte ne correspond.</p>
+  } @else if (isHandset()) {
+    <ul class="comptes__cards">
+      @for (a of visible(); track a.id) {
+        <li class="comptes__card" data-testid="account-row" [attr.data-self]="isSelf(a)" [attr.data-migrated]="isMigrated(a)"
+            [class.comptes__card--migrated]="isMigrated(a)" [class.comptes__card--self]="isSelf(a)">
+          <div class="comptes__card-head">
+            <div>
+              <div class="comptes__name">{{ a.lastName }} {{ a.firstName }}</div>
+              <div class="comptes__email">{{ a.email }}</div>
+              @if (isMigrated(a)) { <span class="comptes__tag">Identité migrée</span> }
+              @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
+            </div>
+            <button mat-flat-button type="button" (click)="openEdit(a)">{{ isMigrated(a) ? 'Corriger' : 'Modifier' }}</button>
+          </div>
+          <ng-container *ngTemplateOutlet="roles; context: { $implicit: a }"></ng-container>
+          <dl class="comptes__card-grid">
+            <div><dt>Naissance</dt><dd>{{ a.birthDate | date: 'dd/MM/yyyy' }} · {{ a.age }} ans</dd></div>
+            <div><dt>Licence</dt><dd>{{ a.licenceNumber ?? '—' }}</dd></div>
+            <div><dt>Catégorie</dt><dd>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</dd></div>
+            <div><dt>Équipes</dt><dd>{{ a.teamIds.length ? teamNames(a) : '—' }}</dd></div>
+          </dl>
+        </li>
+      }
+    </ul>
+  } @else {
+    <div class="comptes__table-wrap">
+      <table class="comptes__table">
+        <thead>
+          <tr>
+            <th><button type="button" class="comptes__sort" [attr.aria-sort]="ariaSort('lastName')" (click)="setSort('lastName')">Nom</button></th>
+            <th><button type="button" class="comptes__sort" (click)="setSort('firstName')">Prénom</button></th>
+            <th><button type="button" class="comptes__sort" (click)="setSort('birthDate')">Naissance</button></th>
+            <th class="comptes__num"><button type="button" class="comptes__sort" (click)="setSort('age')">Âge</button></th>
+            <th class="comptes__num"><button type="button" class="comptes__sort" (click)="setSort('licenceNumber')">Licence</button></th>
+            <th>Catégorie</th>
+            <th>Équipes</th>
+            <th>Rôles</th>
+            <th class="comptes__actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of visible(); track a.id) {
+            <tr data-testid="account-row" [attr.data-self]="isSelf(a)" [attr.data-migrated]="isMigrated(a)"
+                [class.comptes__row--migrated]="isMigrated(a)" [class.comptes__row--self]="isSelf(a)">
+              <td>
+                <div class="comptes__name">{{ a.lastName }}</div>
+                @if (isMigrated(a)) { <span class="comptes__tag">Identité migrée</span> }
+                @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
+              </td>
+              <td><div>{{ a.firstName }}</div><div class="comptes__email">{{ a.email }}</div></td>
+              <td>{{ a.birthDate | date: 'dd/MM/yyyy' }}</td>
+              <td class="comptes__num">{{ a.age }}</td>
+              <td class="comptes__num">{{ a.licenceNumber ?? '—' }}</td>
+              <td>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</td>
+              <td>
+                @if (a.teamIds.length === 0) { — } @else {
+                  <span class="comptes__chips">@for (t of a.teamIds; track t) { <span class="comptes__chip">{{ resolveTeamName(t) }}</span> }</span>
+                }
+              </td>
+              <td><ng-container *ngTemplateOutlet="roles; context: { $implicit: a }"></ng-container></td>
+              <td class="comptes__actions">
+                <button mat-flat-button type="button" [color]="isMigrated(a) ? 'accent' : undefined" (click)="openEdit(a)">
+                  {{ isMigrated(a) ? 'Corriger' : 'Modifier' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="comptes__legend">Tri par en-tête cliquable · pas de pagination · liseré or = identité migrée à corriger · liseré noir = votre compte</p>
+  }
+</section>
+
+<ng-template #roles let-a>
+  @if (a.roles.length === 0) {
+    <span class="comptes__no-role">Aucun rôle</span>
+  } @else {
+    <span class="comptes__chips">
+      @for (r of a.roles; track r) {
+        <span class="comptes__role" [class]="'comptes__role comptes__role--' + r">{{ roleLabel(r) }}</span>
+      }
+    </span>
+  }
+</ng-template>
