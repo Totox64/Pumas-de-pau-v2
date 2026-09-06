@@ -94,13 +94,11 @@ export const AUTH_ERROR_CODES = {
 export type AuthErrorCode =
   (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
 
-/** Enveloppe d'erreur standard renvoyée par l'API. */
-export interface ErrorResponse {
-  readonly error: {
-    readonly code: AuthErrorCode;
-    readonly message: string;
-  };
-}
+// L'enveloppe d'erreur `ErrorResponse` n'est plus définie ici : elle a été
+// généralisée et relogée dans le module neutre `./errors` (DT-027), et est
+// exposée par le barrel `index.ts` sous le même nom (`export * from
+// './lib/errors'`) — aucune casse pour les consommateurs existants qui
+// l'importaient via `@pumas/shared-contracts`.
 
 /** Représentation publique d'un utilisateur (jamais de hash ni de sel). */
 export interface UserDto {

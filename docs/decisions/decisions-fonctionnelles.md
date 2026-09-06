@@ -109,3 +109,24 @@ pas l'historique du raisonnement.
   implicitement inclus.
 - **Impact** : tant que l'écran n'est pas livré, toute attribution de rôle
   demande une intervention technique ; à résorber avant usage réel par le bureau.
+
+### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux cercles connectés autorisés
+- 2026-09-04 · actée · liens : DF-001, DF-004, DT-006, US-002, US-010
+- **Décision** : aucune donnée nominative/personnelle de joueur (mineur **ou
+  majeur**) n'est exposée sur les surfaces publiques ; l'effectif nominatif est
+  réservé aux cercles connectés autorisés (`coach-staff` et au-dessus). Le
+  cloisonnement s'applique **côté API** via un **point de projection unique**
+  qu'aucune surface publique ne peut contourner. Une forme publique
+  **non-nominative** reste permise : structure d'équipe + effectifs agrégés
+  (comptes par équipe/catégorie), sans aucun individu nommé.
+- **Pourquoi** : trancher le point E5 du gate archi d'US-002 (projection RGPD du
+  référentiel). N'exposer aucun nom en public évite d'avoir à établir une base
+  légale ou un consentement pour une exposition publique.
+- **Écarté** : exposer le nominatif des majeurs (imposerait base légale /
+  consentement, gestion de retrait et frontière mineur/majeur à maintenir —
+  disproportionné) ; interdire toute vue publique de la structure (la vue
+  non-nominative a une valeur vitrine et ne porte pas de donnée personnelle).
+- **Impact** : critère d'acceptation ajouté à US-002 et US-010 (aucun nom de
+  joueur sur une surface publique, back ET front) ; étend DF-001 (« aucune donnée
+  de mineur en public » → « aucun joueur nominatif en public ») ; DF-004 inchangé
+  et complémentaire.

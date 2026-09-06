@@ -1,0 +1,51 @@
+// ============================================================================
+// POINT D'INJECTION — couche de thème club → Angular Material 3 (DT-031)
+// ============================================================================
+// Fichier unique où les tokens (`_palette.scss`, `_typography.scss`,
+// `_tokens.scss`, `_brand-tokens.scss`) sont injectés dans `mat.theme()` et
+// émis en custom properties CSS. `styles.scss` n'@use QUE ce module : toute
+// évolution de valeurs de charte se fait dans les fichiers de tokens
+// ci-dessus, JAMAIS ici ni dans les écrans (anti-rework — les écrans
+// consomment `--mat-sys-*` / les tokens `--pumas-*`/`--space-*`/etc.,
+// jamais de valeur en dur).
+@use '@angular/material' as mat;
+@use './palette' as palette;
+@use './typography' as typography;
+@use './tokens' as tokens;
+@use './brand-tokens' as brand-tokens;
+
+// Ré-exposé pour `styles.scss` (namespace unique côté consommateur).
+$color-scheme: tokens.$club-color-scheme;
+
+// Injecte couleur/typographie/densité dans le système M3 existant. Appeler
+// DANS un sélecteur (ex. `html { }`) : `mat.theme()` émet des variables CSS
+// scopées au sélecteur englobant.
+@mixin apply-color-and-density {
+  @include mat.theme(
+    (
+      color: (
+        primary: palette.$club-primary-palette,
+        tertiary: palette.$club-tertiary-palette,
+      ),
+      typography: typography.$typography-font-family,
+      density: tokens.$club-density,
+    )
+  );
+}
+
+// Émet le pipeline de police auto-hébergée (`@font-face`, DT-006). Appeler
+// HORS de tout sélecteur, au niveau racine de la feuille de style :
+// `@font-face` n'est pas imbricable dans un sélecteur CSS. Sans effet tant
+// que `typography.$club-font-faces` est vide (PARTIE B — binaires Archivo
+// non fournis).
+@mixin apply-font-faces {
+  @include typography.generate-font-faces;
+}
+
+// Émet les tokens de marque charte §B/§D/§H en custom properties CSS
+// (`--pumas-gold`, `--space-*`, `--radius-*`, `--shadow-*`, `--focus-ring`,
+// `--font-sans`/`--font-label`…). Appeler DANS un sélecteur (ex. `html { }`,
+// comme `apply-color-and-density`) : ce sont des déclarations CSS standard.
+@mixin apply-brand-tokens {
+  @include brand-tokens.apply;
+}

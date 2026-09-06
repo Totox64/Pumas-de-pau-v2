@@ -2,16 +2,20 @@ import { Route } from '@angular/router';
 import { circleGuard } from './core/auth/circle.guard';
 
 /**
- * Routing de l'app shell (SOCLE-T02 + US-001). Routes d'auth (`/login`,
- * `/register`) publiques, plus des routes de démonstration protégées par
- * `circleGuard` qui prouvent les critères d'acceptation US-001 :
- * - `/espace-coach` : accessible à partir du cercle `coach-staff`.
- * - `/bureau-admin` : accessible uniquement au cercle `bureau-admin`.
- * - `/access-denied` : cible de redirection quand un utilisateur connecté n'a
- *   pas le cercle requis.
+ * Routing de l'app shell (SOCLE-T02 + US-001 + US002-FRONT). Routes d'auth
+ * (`/login`, `/register`) publiques, routes de démonstration US-001 protégées
+ * par `circleGuard` (`/espace-coach`, `/bureau-admin`, `/access-denied`), et
+ * routes métier du **référentiel** (US-002, écrans bureau-admin) sous
+ * `/referentiel/*` :
+ * - `/referentiel` : hub de navigation (catégories/équipes/joueurs).
+ * - `/referentiel/categories`, `/referentiel/equipes`, `/referentiel/joueurs` :
+ *   CRUD, protégés `circleGuard('bureau-admin')`.
+ * - `/referentiel/equipes/:id/effectif` : vue effectif d'une équipe (CA2),
+ *   également protégée `bureau-admin` (rang suffisant pour l'endpoint back,
+ *   qui exige `coach-staff`).
  *
- * Les routes métier réelles (référentiel US-002, vitrine US-003) remplaceront
- * les pages de démonstration au fil des stories suivantes.
+ * Les autres routes métier (vitrine US-003) remplaceront le reste des pages
+ * de démonstration au fil des stories suivantes.
  */
 export const appRoutes: Route[] = [
   {
@@ -47,5 +51,42 @@ export const appRoutes: Route[] = [
       import('./pages/bureau-admin-space/bureau-admin-space').then(
         (m) => m.BureauAdminSpace,
       ),
+  },
+  {
+    path: 'referentiel',
+    canActivate: [circleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/referentiel/referentiel-home/referentiel-home').then(
+        (m) => m.ReferentielHome,
+      ),
+  },
+  {
+    path: 'referentiel/categories',
+    canActivate: [circleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/referentiel/categories/categories').then(
+        (m) => m.Categories,
+      ),
+  },
+  {
+    path: 'referentiel/equipes',
+    canActivate: [circleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/referentiel/teams/teams').then((m) => m.Teams),
+  },
+  {
+    // Vue effectif d'une équipe (CA2). Protégée `bureau-admin` (l'endpoint
+    // back exige `coach-staff`, satisfait par le rang supérieur de
+    // `bureau-admin` — seul cercle qui atteint cette route côté front).
+    path: 'referentiel/equipes/:id/effectif',
+    canActivate: [circleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/referentiel/effectif/effectif').then((m) => m.Effectif),
+  },
+  {
+    path: 'referentiel/joueurs',
+    canActivate: [circleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/referentiel/players/players').then((m) => m.Players),
   },
 ];

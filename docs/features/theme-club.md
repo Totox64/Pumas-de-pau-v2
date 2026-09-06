@@ -1,0 +1,237 @@
+# Thème club (identité visuelle)
+
+**Résumé** : charte graphique durable du club (palette, typographie, grille,
+composants, tokens) et sa traduction en thème Angular Material clair (Material 3).
+Source de vérité du design : tout écran s'habille sur ces tokens, aucune couleur
+hors palette.
+
+**Pourquoi** : le Sprint 1 posait un thème Material par défaut (`azure-blue`) et
+une police système. Pour éviter le rework d'habillage à mesure que les écrans
+s'accumulent, le club se dote d'une charte propre appliquée avant la vague
+d'écrans suivante. Décision technique associée :
+[`DT-031`](../decisions/decisions-techniques.md) (mapping Material) ; contrainte
+RGPD d'auto-hébergement des polices : `DT-006`.
+
+## A. Principe directeur
+- **Base claire, ton institutionnel.** Répartition cible par écran ≈ **70 % blanc
+  / gris clairs · 20 % noir · 10 % or**.
+- **L'or est un accent, JAMAIS un fond de page / grande surface.** Un seul niveau
+  d'accent par écran.
+
+## B. Couleurs
+
+**Marque**
+
+| Token | Hex | Usage |
+| --- | --- | --- |
+| `--pumas-gold` | `#C5B358` | Accent officiel. Filets, états actifs, soulignés, CTA secondaire, chiffres clés. |
+| `--pumas-gold-dark` | `#A5943F` | Survol de l'or, aplats d'or sur fond blanc. |
+| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur blanc (contraste 4,6:1). |
+| `--pumas-gold-light` | `#E6DDBA` | Bordures et séparateurs teintés. |
+| `--pumas-gold-pale` | `#FAF6E8` | Fonds de mise en avant, lignes de tableau surlignées. |
+| `--black` | `#0E0E0E` | Barre de navigation, pied de page, CTA principal, cartes de mise en avant. |
+| `--white` | `#FFFFFF` | Fond des surfaces (cartes, formulaires, tableaux). |
+
+**Neutres** : `--ink #1A1A1A` (texte courant) · `--grey-700 #4A4A4A` (texte
+secondaire) · `--grey-400 #9A9A9A` (texte tertiaire, étiquettes) · `--grey-200
+#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (fond de page, en-têtes de tableau).
+
+**Sémantiques (statut UNIQUEMENT, jamais décoratif)** : `--win #2F7D4F`
+(victoire / présent) · `--loss #B23B3B` (défaite / absent / erreur de saisie) ·
+`--pending #C07A1E` (à confirmer, match à venir) · `--info #2F5F7D` (information
+neutre).
+
+**Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 ·
+`--pumas-gold-text`/blanc 4,6:1 · encre/or 8,5:1.
+
+## C. Typographie
+Deux familles, **auto-hébergées en woff2** avec `font-display: swap`. **Aucun
+appel à un CDN tiers** (RGPD, DT-006 — pas de `<link>` vers Google Fonts) :
+- `--font-sans: "Archivo", system-ui, sans-serif` — titres, texte courant,
+  interface. Graisses 400 / 500 / 600 / 700.
+- `--font-label: "Archivo Narrow", "Archivo", sans-serif` — **uniquement en
+  CAPITALES**, pour sur-titres, étiquettes, en-têtes de tableaux, badges, numéros.
+  Jamais en texte courant.
+
+**Échelle**
+
+| Rôle | Taille / interligne | Graisse | Détail |
+| --- | --- | --- | --- |
+| Display | 60 / 62 | 700 | `letter-spacing: -0.03em` |
+| H1 | 40 / 44 | 700 | `-0.025em` |
+| H2 | 28 / 34 | 600 | `-0.02em` |
+| H3 | 20 / 28 | 600 | — |
+| Corps | 16 / 26 | 400 | largeur de ligne max 60–65 caractères |
+| Légende | 13 / 20 | 500 | `--grey-700` ou `--grey-400` |
+| Étiquette | 13 | 700 Narrow | capitales, `letter-spacing: 0.16em` |
+
+**Règles** : maximum deux graisses dans un même titre ; `text-wrap: pretty` sur
+les blocs de texte.
+
+## D. Grille et espacements
+- Grille **12 colonnes**, gouttière 24 px, largeur de contenu max 1180 px.
+  Mobile : 4 colonnes, gouttière 16 px.
+- **Échelle d'espacement 4 px** : `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96`.
+  Aucune valeur hors échelle.
+- Respiration entre blocs de page : 64 à 96 px.
+- **Toujours `display: flex` / `grid` + `gap`** pour les groupes d'éléments frères
+  (boutons, cartes, filtres, nav). Pas de marges individuelles pour espacer une
+  série.
+
+**Rayons** : `--radius-input 2px` · `--radius-card 4px` · `--radius-modal 8px` ·
+`999px` pour les badges et chips.
+
+**Élévation** — par défaut : bordure `1px solid --grey-200`, pas d'ombre.
+- `--shadow-hover: 0 1px 3px rgba(14,14,14,.10), 0 6px 16px rgba(14,14,14,.06)` —
+  survol des cartes cliquables.
+- `--shadow-float: 0 8px 32px rgba(14,14,14,.14)` — modales, menus, surfaces
+  flottantes.
+
+**Focus** : `--focus-ring: 2px solid var(--pumas-gold)` avec `outline-offset: 2px`.
+Jamais `outline: none` sans remplacement visible.
+
+## E. Composants
+**Boutons** — hauteurs 36 / 46 / 56 px, rayon 3 px, graisse 600. Minimum tactile
+44 px sur mobile (cohérent DT-009).
+
+| Variante | Style | Emploi |
+| --- | --- | --- |
+| Primaire | fond `--black`, texte blanc ; survol : liseré or 3 px en bas | action principale, **une seule par écran** |
+| Or | fond `--pumas-gold`, texte `--ink` ; survol `--pumas-gold-dark` | action secondaire mise en avant |
+| Contour | bordure 1,5 px `--ink`, fond transparent ; survol : inversion noir/blanc | action tertiaire |
+| Texte | texte `--pumas-gold-text` ; survol fond `--pumas-gold-pale` | liens d'action, « voir tout → » |
+| Désactivé | fond `--grey-200`, texte `--grey-400`, `cursor: not-allowed` | — |
+
+**Formulaires** — champ : rayon 2 px, bordure `1px solid #D4D2CA`, fond blanc,
+texte 15 px, padding 12/14 px.
+- Actif : bordure `1.5px solid --pumas-gold`.
+- Erreur : bordure `1.5px solid --loss` + message 12 px en `--loss` sous le champ.
+- Label toujours au-dessus, 13 px, graisse 600, `--grey-700`.
+
+**Badges et rôles** — pilules `border-radius: 999px`, `--font-label` 12 px
+capitales, padding 6/12 px. Un rôle = un traitement fixe :
+- **Bureau** : fond noir, texte or.
+- **Coach** : fond or, texte encre.
+- **Joueur** : fond `--pumas-gold-pale`, texte `--pumas-gold-text`, bordure
+  `--pumas-gold-light`.
+- **Visiteur** : fond `--grey-50`, texte `--grey-400`, bordure `--grey-200`.
+- **Présent** / **Absent** : fond `--win` / `--loss`, texte blanc.
+
+Correspondance des libellés vers les 4 cercles `shared-contracts`
+(`bureau-admin` / `coach-staff` / `membre-joueur` / `public`) à acter en revue sur
+les écrans affichant des rôles.
+
+**Onglets et filtres** — Onglets : soulignement `3px solid --pumas-gold` sur
+l'actif, texte `--grey-700` sur les inactifs, ligne `--grey-200` sous l'ensemble.
+Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
+
+**Cartes** — trois traitements, à ne pas mélanger dans une même rangée sans raison :
+1. **Standard** — fond blanc, bordure `--grey-200`, rayon 4 px. Photo 16:9 en
+   tête, sur-titre Narrow or, titre 19 px, texte 14 px.
+2. **Mise en avant** — fond noir, sur-titre or, CTA or. Une par section maximum.
+3. **Teintée** — fond `--pumas-gold-pale`, bordure `--pumas-gold-light`. Boutique,
+   encarts pratiques.
+
+**Navigation publique** — barre fond `--black`, hauteur ~62 px. Logotype « PUMAS »
+en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
+`2px --pumas-gold`. Bouton « Espace membre » en contour clair à droite.
+
+## F. Données sportives
+- **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
+  lignes 15 px séparées par `1px solid #F0EFE9` ; date en `--grey-700`, rencontre
+  en graisse 500, score aligné à droite en graisse 700 coloré `--win` / `--loss` ;
+  match à venir → heure en Narrow `--pending`. Ligne à souligner : fond
+  `--pumas-gold-pale`.
+- **Chiffres clés** : nombre en 34 px graisse 700 `letter-spacing: -0.03em`,
+  libellé en Narrow 11 px capitales `--grey-700`.
+- **Bloc prochain match** : carte noire, compte à rebours en 44 px or.
+
+## G. À faire / à éviter
+**À faire** : or sur noir ou sur blanc, en petites surfaces ; texte courant en
+`--ink` sur blanc ; un seul niveau d'accent par écran ; photos réelles du club,
+cadrage serré, 16:9 ou 4:3 ; espace blanc généreux entre les blocs.
+
+**À éviter** : or en fond de page ou en grande surface ; `#C5B358` en texte sur
+blanc (utiliser `--pumas-gold-text`) ; dégradés, biseaux, ombres portées sur le
+texte ; plus de deux graisses dans un même titre ; **toute couleur hors palette, y
+compris les couleurs par défaut d'Angular Material** ; emojis dans l'interface ;
+le logo clair sur fond clair (le placer sur une plaque `--black` ou utiliser une
+version foncée du mark).
+
+## H. Tokens — source unique de vérité
+Aucune valeur hexadécimale, taille de police ou espacement en dur dans un
+composant : tout passe par ces variables.
+
+```css
+:root {
+  --pumas-gold: #c5b358;
+  --pumas-gold-dark: #a5943f;
+  --pumas-gold-text: #8f7f2f;
+  --pumas-gold-light: #e6ddba;
+  --pumas-gold-pale: #faf6e8;
+
+  --ink: #1a1a1a;
+  --black: #0e0e0e;
+  --grey-700: #4a4a4a;
+  --grey-400: #9a9a9a;
+  --grey-200: #e2e0da;
+  --grey-50: #f2f1ee;
+  --white: #ffffff;
+
+  --win: #2f7d4f;
+  --loss: #b23b3b;
+  --pending: #c07a1e;
+  --info: #2f5f7d;
+
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-label: "Archivo Narrow", "Archivo", sans-serif;
+
+  --radius-input: 2px;
+  --radius-card: 4px;
+  --radius-modal: 8px;
+
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px;
+  --space-4: 16px; --space-6: 24px; --space-8: 32px;
+  --space-12: 48px; --space-16: 64px; --space-24: 96px;
+
+  --shadow-hover: 0 1px 3px rgba(14,14,14,.10), 0 6px 16px rgba(14,14,14,.06);
+  --shadow-float: 0 8px 32px rgba(14,14,14,.14);
+  --focus-ring: 2px solid var(--pumas-gold);
+}
+```
+
+## I. Mapping Angular Material
+**Thème clair, Material 3.** Palette **primary = noir `#0E0E0E`** (`--black`) ·
+**accent = or `#C5B358`** (`--pumas-gold`) · **warn = `--loss` `#B23B3B`**.
+Surcharger les tokens Material (variables système M3 `--mat-sys-*` + tokens de
+composant) **plutôt que réécrire les styles des composants** ; typographie
+Material configurée sur `--font-sans`.
+- Vocabulaire « primary / accent / warn » (M2) traduit en M3 : primary→primary
+  (noir), accent→secondary/tertiary (or), warn→error (`--loss`). Le câblage M3
+  exact de l'accent (secondary vs tertiary) est un détail d'implémentation, hex
+  inchangés. Cible : rester M3 (pas de bascule M2).
+- **Interdiction des couleurs par défaut d'Angular Material** : aucune teinte
+  Material par défaut ne doit subsister.
+
+## Comment l'utiliser
+Couche de thème sous `apps/web/src/styles/theme/` : tokens `:root`, pipeline
+`@font-face` d'auto-hébergement woff2 (`_typography.scss`, familles Archivo /
+Archivo Narrow), règle d'icônes (`_icons.scss`, cf. DT-030), le tout inclus depuis
+`apps/web/src/styles.scss`. Les binaires de police sont vendus sous
+`apps/web/public/theme/fonts/` (servis en statique, résidence UE). Un écran se
+construit exclusivement sur les tokens ci-dessus.
+
+## Périmètre & limites connues
+- **Thème clair uniquement** ce périmètre ; dark mode non traité.
+- Points non structurants restant à confirmer en revue : densité Material chiffrée
+  (défaut `0`), nom des fichiers de tokens SCSS, câblage M3 exact de l'accent or
+  (secondary vs tertiary, hex inchangés).
+
+## Références
+- Décisions : [`DT-031`](../decisions/decisions-techniques.md) (thème / mapping
+  Material), `DT-006` (auto-hébergement des polices), `DT-010` (Angular Material),
+  `DT-030` (police d'icônes), `DT-022` (budget de bundle).
+- Code : `apps/web/src/styles/theme/**`, `apps/web/src/styles.scss`,
+  `apps/web/public/theme/fonts/**`.
+
+**Dernière mise à jour** : 2026-09-05.

@@ -1,0 +1,183 @@
+// ============================================================================
+// PALETTE — thème club Angular Material 3 (THEME-T02 PARTIE A — charte §I)
+// ============================================================================
+// Contexte : DT-031 (`docs/decisions/decisions-techniques.md`) acte le thème ;
+// la charte graphique détaillée vit dans `docs/features/theme-club.md`.
+// §I y fixe le mapping Material : thème CLAIR, **primary = noir `#0E0E0E`**
+// (`--black`), **accent = or `#C5B358`** (`--pumas-gold`), **warn = `--loss`
+// `#B23B3B`**. Ce fichier traduit ces 3 couleurs SOURCE en palettes M3
+// complètes (rampes de 13 tons + neutre/neutre-variant/secondaire dérivés) —
+// c'est le mécanisme NORMAL de `mat.theme()` (identique pour les palettes M3
+// nommées fournies par Angular Material : aucun ton individuel n'égale
+// exactement la couleur source, par construction de l'espace HCT M3). Ces
+// palettes REMPLACENT les palettes nommées du défaut socle (Sprint 1) —
+// l'application n'est plus habillée avec le thème par défaut.
+//
+// Génération : mêmes fonctions que le schematic officiel
+// `ng generate @angular/material:theme-color` (algorithme HCT de Google
+// Material Color Utilities, bundlé avec `@angular/material`), exécutées via
+// un script Node ponctuel (pas de nouvelle dépendance ajoutée au dépôt) :
+//
+//   node -e "
+//     const gen = require('@angular/material/schematics/ng-generate/theme-color/index_bundled.js');
+//     const palettes = gen.getColorPalettes('#0E0E0E', undefined, '#C5B358', undefined, undefined, '#B23B3B');
+//     console.log(gen.generateSCSSTheme(palettes, '...'));
+//   "
+//
+// Arguments (primary, secondary, tertiary, neutral, neutral-variant, error) :
+// seuls **primary** (`--black`), **tertiary** (`--pumas-gold`) et **error**
+// (`--loss`) sont fournis par la charte (charte §B/§I) — secondary/neutral/
+// neutral-variant ne sont **pas spécifiés** par la charte, ils restent donc
+// **dérivés automatiquement** par l'algorithme Material à partir de la
+// teinte primaire (comportement standard, pas une invention du developer).
+//
+// Câblage M3 de l'accent (secondary vs tertiary) : l'API simplifiée
+// `mat.theme()` n'expose que 2 couleurs source indépendantes — `primary` et
+// `tertiary` (`secondary` est TOUJOURS dérivé de `primary`, jamais
+// paramétrable séparément dans cette API). `tertiary` est donc la SEULE
+// option technique pour porter l'accent or, pas un choix arbitraire —
+// **proposé pour confirmation en gate architecture** (charte §I renvoie
+// explicitement ce point à THEME-T02 + gate, "hex inchangés").
+@use 'sass:map';
+
+$_palettes: (
+  primary: (
+    0: #000000,
+    10: #1c1b1b,
+    20: #313030,
+    25: #3c3b3b,
+    30: #474646,
+    35: #535252,
+    40: #5f5e5e,
+    50: #787776,
+    60: #929090,
+    70: #adabaa,
+    80: #c9c6c5,
+    90: #e5e2e1,
+    95: #f3f0ef,
+    98: #fcf9f8,
+    99: #fffbfb,
+    100: #ffffff,
+  ),
+  secondary: (
+    0: #000000,
+    10: #1c1b1b,
+    20: #313030,
+    25: #3c3b3b,
+    30: #484646,
+    35: #535252,
+    40: #5f5e5e,
+    50: #787776,
+    60: #929090,
+    70: #adabaa,
+    80: #c9c6c5,
+    90: #e5e2e1,
+    95: #f4f0ef,
+    98: #fcf8f8,
+    99: #f6feff,
+    100: #ffffff,
+  ),
+  tertiary: (
+    0: #000000,
+    10: #211b00,
+    20: #393000,
+    25: #453b00,
+    30: #524700,
+    35: #5f5200,
+    40: #6c5e06,
+    50: #867722,
+    60: #a1913a,
+    70: #bdab51,
+    80: #dac769,
+    90: #f7e382,
+    95: #fff1b7,
+    98: #fff9ec,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+  neutral: (
+    0: #000000,
+    10: #1c1b1b,
+    20: #313030,
+    25: #3c3b3b,
+    30: #484646,
+    35: #535252,
+    40: #605e5e,
+    50: #797676,
+    60: #939090,
+    70: #adaaaa,
+    80: #c9c6c5,
+    90: #e5e2e1,
+    95: #f4f0ef,
+    98: #fdf8f8,
+    99: #f6feff,
+    100: #ffffff,
+    4: #0e0e0e,
+    6: #141313,
+    12: #201f1f,
+    17: #2b2a2a,
+    22: #353434,
+    24: #3a3939,
+    87: #ddd9d8,
+    92: #ebe7e6,
+    94: #f1edec,
+    96: #f7f3f2,
+  ),
+  neutral-variant: (
+    0: #000000,
+    10: #191c1d,
+    20: #2d3132,
+    25: #383c3d,
+    30: #444748,
+    35: #505354,
+    40: #5c5f60,
+    50: #747878,
+    60: #8e9192,
+    70: #a9acac,
+    80: #c4c7c7,
+    90: #e0e3e3,
+    95: #eff1f1,
+    98: #f7fafa,
+    99: #fafdfd,
+    100: #ffffff,
+  ),
+  error: (
+    0: #000000,
+    10: #410005,
+    20: #68000d,
+    25: #780f17,
+    30: #891c21,
+    35: #99292b,
+    40: #a93535,
+    50: #ca4d4b,
+    60: #ec6663,
+    70: #ff8984,
+    80: #ffb3af,
+    90: #ffdad7,
+    95: #ffedeb,
+    98: #fff8f7,
+    99: #fffbff,
+    100: #ffffff,
+  ),
+);
+
+// Reproduit exactement la logique du fichier généré par le schematic
+// officiel : `primary`/`tertiary` transportent leur propre rampe de 13 tons,
+// et embarquent chacun une COPIE de secondary/neutral/neutral-variant/error
+// (c'est la forme attendue par `mat.theme()` — voir
+// `core/theming/_definition.scss` : `secondary`/`neutral`/`neutral-variant`/
+// `error` sont toujours lus depuis la palette `primary`).
+$_rest: (
+  secondary: map.get($_palettes, secondary),
+  neutral: map.get($_palettes, neutral),
+  neutral-variant: map.get($_palettes, neutral-variant),
+  error: map.get($_palettes, error),
+);
+
+// Palette PRIMAIRE effective, injectée dans `mat.theme()` (`_theme.scss`) —
+// dérivée de `--black` (`#0E0E0E`, charte §B/§I).
+$club-primary-palette: map.merge(map.get($_palettes, primary), $_rest);
+
+// Palette TERTIAIRE (accent) effective — dérivée de `--pumas-gold`
+// (`#C5B358`, charte §B/§I).
+$club-tertiary-palette: map.merge(map.get($_palettes, tertiary), $_rest);

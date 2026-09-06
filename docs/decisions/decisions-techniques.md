@@ -365,6 +365,97 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-027] Enveloppe d'erreur d'API unifiée — helper `error()` générique
+- 2026-09-04 · actée · liens : DT-013, US-002
+- **Décision** : une seule enveloppe d'erreur `{ error: { code, message } }` et un
+  seul helper pour toute l'API. `ErrorResponse<Code extends string = string>`
+  devient générique et code-agnostique, relogée dans un module neutre
+  `libs/shared-contracts/src/lib/errors.ts` et re-exportée par le barrel (aucun
+  consommateur cassé) ; `error()` de `http/responses.ts` devient générique (code
+  inféré à l'appel, signature inchangée) ; le clone local `fail()` de
+  `routes/referentiel.ts` est supprimé au profit de `error()`.
+- **Pourquoi** : les routes du référentiel avaient cloné un helper d'erreur local
+  faute de pouvoir réutiliser `error()`/`ErrorResponse`, typés en dur sur
+  `AuthErrorCode`. Deux helpers pour la même enveloppe = risque de dérive du
+  contrat (contraire à DT-013, source de vérité unique).
+- **Écarté** : statu quo (duplication qui grossit à chaque domaine) ; union agrégée
+  `AuthErrorCode | ReferentielErrorCode` (couplage inter-modules, import circulaire) ;
+  garder `ErrorResponse` dans `auth.ts` (trompeur pour une enveloppe neutre).
+- **Impact** : élargissement de type rétro-compatible, enveloppe JSON émise
+  identique ; contrat aligné DT-013, ouvert aux futurs domaines.
+
+### [DT-028] Fake D1 de test dupliqué (référentiel ↔ socle) — dette tracée
+- 2026-09-04 · actée · liens : DT-016, US-002
+- **Décision** : la duplication du fake D1 en mémoire entre
+  `apps/api/src/referentiel/testing/fake-referentiel-d1.ts` et le fake du socle
+  `apps/api/src/testing/fake-bindings.ts` est **tracée comme dette**, **non
+  consolidée maintenant**. Résorption rattachée à une future story touchant
+  légitimement `testing/` : extraire un noyau commun (reconnaissance de motifs +
+  registre de tables) dont dérivent les deux fakes.
+- **Pourquoi** : consolider pendant US-002 aurait imposé de rouvrir un fichier
+  socle partagé hors périmètre.
+- **Écarté** : consolider à la clôture d'US-002 (hors périmètre, sans valeur) ;
+  laisser la duplication non tracée (dérive silencieuse).
+- **Impact** : double maintenance temporaire des deux fakes, risque faible
+  (périmètre test, motifs stables, fidélité D1 réelle déléguée à `wrangler`,
+  DT-016) ; à lever à la prochaine story touchant `testing/`.
+
+### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
+- 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
+- **Décision** : aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'` (identique
+  à la prod) et ajouter un proxy dev-server `apps/web/proxy.conf.json` mappant
+  `/api` → `http://127.0.0.1:8787` (`wrangler dev`), **sans réécriture de chemin**
+  (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les deux process
+  (front :4200 + Worker :8787) via un target nx `run-commands` (`parallel`,
+  `continuous`), **zéro nouvelle dépendance**.
+- **Pourquoi** : en dev, `apiBaseUrl:''` faisait partir `/auth/login` sur le
+  dev-server Angular (404) ; front et API étaient sur deux origines sans proxy.
+- **Écarté** : `apiBaseUrl:'/api'` seul (ne route rien vers le Worker) ; servir le
+  front depuis `wrangler dev` (perte HMR/sourcemaps) ; proxifier chaque racine de
+  route ; `run-many`/`concurrently` (process parasite `api:serve` / dépendances).
+- **Impact** : dev fidèle à la prod (une origine perçue), prod inchangée (proxy
+  dev-only). Anti-régression : **jamais** de double préfixe `/api/api/…` ; le
+  Worker doit tourner pour l'auth en dev (sinon 502 diagnosticable) ; specs front
+  asserant l'URL nue à passer à `/api`.
+
+### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
+- 2026-09-04 · actée · liens : DT-006, DT-022, DT-031, US-BUG-001
+- **Décision** : charger **Material Icons « classique »** (font-set défaut de
+  `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
+  `apps/web/public/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
+  `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
+  `.material-icons` dans un fichier dédié `styles/theme/_icons.scss`. Binaire
+  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec.
+- **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
+  d'icône chargée, aucun CDN autorisé par DT-006).
+- **Écarté** : Material Symbols Outlined (non défaut de `<mat-icon>`, câblage
+  `fontSet` global, fonte plus lourde) ; SVG icons (refonte de tous les usages) ;
+  CDN Google (interdit DT-006, fuite d'IP hors UE).
+- **Impact** : glyphes rendus, auto-hébergés et RGPD-conformes via le pipeline
+  existant ; ~128 kB woff2 en asset statique (hors bundle JS) ; `fonts/README.md`
+  mentionne binaire + licence.
+
+### [DT-031] Thème club (identité visuelle) — mapping Angular Material
+- 2026-09-04 · actée · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5
+- **Décision** : le thème du club remplace le thème par défaut `azure-blue` comme
+  cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
+  la structure `mat.theme()` existante (pas de réécriture du système de thème).
+  Palette primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss`
+  `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
+  **source unique de vérité**, aucune valeur en dur ni couleur hors palette. La
+  charte détaillée durable (palette, typo, grille, composants, do/don'ts, tokens)
+  vit dans [`docs/features/theme-club.md`](../features/theme-club.md).
+- **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
+  avant la vague d'écrans du Sprint 2 évite le rework a posteriori.
+- **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
+  les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
+  (M3 déjà en place) ; dark mode ce périmètre.
+- **Impact** : tout écran se bâtit sur les tokens. Non structurants à confirmer en
+  revue : densité Material (défaut `0`), noms des fichiers de tokens SCSS, câblage
+  M3 exact de l'accent (secondary vs tertiary, hex inchangés).
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
@@ -373,7 +464,7 @@ courant**, pas l'historique du raisonnement.
 | PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Ouvert. Piste : module Worker (fetch + cache KV), hors chemin critique du MVP |
 | PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle |
 | PO-T4 | Offline et cache du service worker (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader avant le chantier vitrine ; offline au-delà de l'app shell ouvert |
-| PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Ouvert ; thème par défaut `azure-blue`, réversible |
+| PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |

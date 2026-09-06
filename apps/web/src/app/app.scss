@@ -15,7 +15,12 @@
     z-index: 1;
   }
 
-  &__title {
+  // Lockup club (charte §E « Navigation publique ») : hauteur contrainte à
+  // la toolbar Material (64px desktop / 56px mobile), largeur libre. Fond
+  // transparent, posé sur la toolbar `primary` déjà noire (asset THEME-T02).
+  &__logo {
+    height: 40px;
+    width: auto;
     margin-left: 0.5rem;
   }
 

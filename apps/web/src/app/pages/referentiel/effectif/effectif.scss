@@ -1,0 +1,19 @@
+// Vue effectif (US-002 CA2) : même patron que les autres écrans référentiel.
+.referentiel-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.referentiel-screen__error {
+  color: var(--mat-sys-error, #b3261e);
+  margin: 0 0 0.5rem;
+}
+
+.referentiel-screen__minor-chip {
+  margin-inline-start: 0.5rem;
+  font-size: 0.75rem;
+}

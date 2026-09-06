@@ -1,0 +1,81 @@
+<section class="referentiel-screen">
+  <a routerLink="/referentiel">&larr; Référentiel</a>
+
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>{{ editingId() ? "Modifier l'équipe" : 'Nouvelle équipe' }}</mat-card-title>
+    </mat-card-header>
+
+    <mat-card-content>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline" class="referentiel-screen__field">
+          <mat-label>Catégorie</mat-label>
+          <mat-select formControlName="categoryId">
+            @for (category of categories(); track category.id) {
+              <mat-option [value]="category.id">{{ category.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.categoryId.touched && form.controls.categoryId.hasError('required')) {
+            <mat-error>La catégorie est requise.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="referentiel-screen__field">
+          <mat-label>Nom de l'équipe</mat-label>
+          <input matInput formControlName="name" autocomplete="off" />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+            <mat-error>Le nom est requis.</mat-error>
+          }
+        </mat-form-field>
+
+        @if (errorMessage()) {
+          <p class="referentiel-screen__error" role="alert">{{ errorMessage() }}</p>
+        }
+
+        <button mat-flat-button type="submit" color="primary" [disabled]="submitting()">
+          {{ editingId() ? 'Enregistrer' : 'Créer' }}
+        </button>
+        @if (editingId()) {
+          <button mat-button type="button" (click)="cancelEdit()">Annuler</button>
+        }
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Équipes</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (loading()) {
+        <p>Chargement…</p>
+      } @else if (teams().length === 0) {
+        <p>Aucune équipe pour le moment.</p>
+      } @else {
+        <mat-list>
+          @for (team of teams(); track team.id) {
+            <mat-list-item>
+              <span matListItemTitle>{{ team.name }}</span>
+              <span matListItemLine>{{ categoryNameById()[team.categoryId] }}</span>
+              <div matListItemMeta class="referentiel-screen__actions">
+                <a
+                  mat-icon-button
+                  [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
+                  aria-label="Voir l'effectif"
+                >
+                  <mat-icon>groups</mat-icon>
+                </a>
+                <button mat-icon-button type="button" (click)="edit(team)" aria-label="Modifier">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button type="button" (click)="remove(team)" aria-label="Supprimer">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            </mat-list-item>
+          }
+        </mat-list>
+      }
+    </mat-card-content>
+  </mat-card>
+</section>
