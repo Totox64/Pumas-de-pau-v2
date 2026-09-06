@@ -10,7 +10,10 @@ import { Register } from './register';
 const NEW_USER: UserDto = {
   id: 'u2',
   email: 'joueur@pumas.fr',
-  role: 'membre-joueur',
+  firstName: 'Julien',
+  lastName: 'Aguirre',
+  birthDate: '1998-03-14',
+  roles: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -34,17 +37,27 @@ function setup(authOverrides: Partial<AuthService> = {}) {
   return { fixture, fakeAuth };
 }
 
-function fillForm(compiled: HTMLElement, email: string, password: string): void {
-  const emailInput = compiled.querySelector(
-    'input[type="email"]',
-  ) as HTMLInputElement;
-  const passwordInput = compiled.querySelector(
-    'input[type="password"]',
-  ) as HTMLInputElement;
-  emailInput.value = email;
-  emailInput.dispatchEvent(new Event('input'));
-  passwordInput.value = password;
-  passwordInput.dispatchEvent(new Event('input'));
+/** Renseigne les champs du formulaire via le DOM (`input` + événement natif). */
+function fillForm(
+  compiled: HTMLElement,
+  values: {
+    firstName: string;
+    lastName: string;
+    birthDate: string;
+    email: string;
+    password: string;
+  },
+): void {
+  const setValue = (selector: string, value: string): void => {
+    const input = compiled.querySelector(selector) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  };
+  setValue('input[autocomplete="given-name"]', values.firstName);
+  setValue('input[autocomplete="family-name"]', values.lastName);
+  setValue('input[autocomplete="bday"]', values.birthDate);
+  setValue('input[type="email"]', values.email);
+  setValue('input[type="password"]', values.password);
 }
 
 function submit(compiled: HTMLElement): void {
@@ -53,11 +66,14 @@ function submit(compiled: HTMLElement): void {
   );
 }
 
-describe('Register (écran inscription — US-001)', () => {
-  it('affiche un formulaire avec les champs email et mot de passe', () => {
+describe('Register (écran inscription — identité obligatoire, compte sans rôle)', () => {
+  it('affiche un formulaire avec les champs identité et connexion', () => {
     const { fixture } = setup();
     const compiled = fixture.nativeElement as HTMLElement;
 
+    expect(compiled.querySelector('input[autocomplete="given-name"]')).toBeTruthy();
+    expect(compiled.querySelector('input[autocomplete="family-name"]')).toBeTruthy();
+    expect(compiled.querySelector('input[type="date"]')).toBeTruthy();
     expect(compiled.querySelector('input[type="email"]')).toBeTruthy();
     expect(compiled.querySelector('input[type="password"]')).toBeTruthy();
     expect(compiled.querySelector('button[type="submit"]')).toBeTruthy();
@@ -72,13 +88,20 @@ describe('Register (écran inscription — US-001)', () => {
 
     expect(fakeAuth.register).not.toHaveBeenCalled();
     expect(compiled.textContent).toContain('requis');
+    expect(compiled.textContent).toContain('obligatoire');
   });
 
   it('affiche une erreur si le mot de passe fait moins de 8 caractères', () => {
     const { fixture, fakeAuth } = setup();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    fillForm(compiled, 'joueur@pumas.fr', 'court1');
+    fillForm(compiled, {
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
+      email: 'joueur@pumas.fr',
+      password: 'court1',
+    });
     fixture.detectChanges();
     submit(compiled);
     fixture.detectChanges();
@@ -87,21 +110,38 @@ describe('Register (écran inscription — US-001)', () => {
     expect(compiled.textContent).toContain('8 caractères');
   });
 
-  it("appelle AuthService.register puis affiche un message de succès sans redirection automatique", () => {
+  it('envoie identité + identifiants et annonce un compte sans rôle', () => {
     const { fixture, fakeAuth } = setup();
-    const compiled = fixture.nativeElement as HTMLElement;
-
-    fillForm(compiled, 'joueur@pumas.fr', 'motdepasse123');
     fixture.detectChanges();
-    submit(compiled);
+    const c = fixture.componentInstance;
+    c['form'].setValue({
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
+      email: 'j@x.fr',
+      password: 'password123',
+    });
+    c['submit']();
     fixture.detectChanges();
 
     expect(fakeAuth.register).toHaveBeenCalledWith({
-      email: 'joueur@pumas.fr',
-      password: 'motdepasse123',
+      email: 'j@x.fr',
+      password: 'password123',
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
     });
-    expect(compiled.textContent).toContain('Inscription réussie');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('sans rôle');
     expect(compiled.querySelector('a[routerLink="/login"]')).toBeTruthy();
+  });
+
+  it('refuse une date de naissance future (validation UX alignée sur le back)', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c['form'].controls.birthDate.setValue('2999-01-01');
+    expect(c['form'].controls.birthDate.hasError('birthDate')).toBe(true);
   });
 
   it('affiche un message dédié quand l’email est déjà utilisé (409)', () => {
@@ -117,14 +157,47 @@ describe('Register (écran inscription — US-001)', () => {
         ),
       ),
     });
-    const compiled = fixture.nativeElement as HTMLElement;
-
-    fillForm(compiled, 'joueur@pumas.fr', 'motdepasse123');
+    const c = fixture.componentInstance;
+    c['form'].setValue({
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
+      email: 'joueur@pumas.fr',
+      password: 'motdepasse123',
+    });
+    c['submit']();
     fixture.detectChanges();
-    submit(compiled);
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('déjà utilisé');
+  });
+
+  it('affiche un message dédié en cas d’erreur de validation serveur (VALIDATION_ERROR)', () => {
+    const { fixture } = setup({
+      register: vi.fn().mockReturnValue(
+        throwError(
+          () =>
+            new (class extends Error {
+              readonly error = {
+                error: { code: 'VALIDATION_ERROR', message: 'Corps invalide.' },
+              };
+            })(),
+        ),
+      ),
+    });
+    const c = fixture.componentInstance;
+    c['form'].setValue({
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
+      email: 'joueur@pumas.fr',
+      password: 'motdepasse123',
+    });
+    c['submit']();
     fixture.detectChanges();
 
-    expect(compiled.textContent).toContain('déjà utilisé');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'prénom, le nom et la date de naissance',
+    );
   });
 
   it('propose un lien vers la page de connexion', () => {
