@@ -55,7 +55,7 @@ export const PLAYER_PERSONAL_FIELDS = [
 /** Un des champs personnels d'un joueur. */
 export type PlayerPersonalField = (typeof PLAYER_PERSONAL_FIELDS)[number];
 
-// ── DTO internes (cercles autorisés) ────────────────────────────────────────
+// ── DTO internes (rôles autorisés) ──────────────────────────────────────────
 
 /** Catégorie du club (ex. jeunes, séniors, féminines). */
 export interface CategoryDto {

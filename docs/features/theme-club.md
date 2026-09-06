@@ -117,9 +117,9 @@ capitales, padding 6/12 px. Un rôle = un traitement fixe :
 - **Visiteur** : fond `--grey-50`, texte `--grey-400`, bordure `--grey-200`.
 - **Présent** / **Absent** : fond `--win` / `--loss`, texte blanc.
 
-Correspondance des libellés vers les 4 cercles `shared-contracts`
-(`bureau-admin` / `coach-staff` / `membre-joueur` / `public`) à acter en revue sur
-les écrans affichant des rôles.
+Correspondance des libellés vers les rôles `shared-contracts`
+(`bureau-admin` / `coach` / `joueur`, plus le visiteur non authentifié `public`
+qui n'est pas un rôle) à acter en revue sur les écrans affichant des rôles.
 
 **Onglets et filtres** — Onglets : soulignement `3px solid --pumas-gold` sur
 l'actif, texte `--grey-700` sur les inactifs, ligne `--grey-200` sous l'ensemble.

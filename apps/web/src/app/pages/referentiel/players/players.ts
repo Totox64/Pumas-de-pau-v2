@@ -25,7 +25,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
  *
  * Le statut `isMinor` (US-010, dérivé côté serveur) est affiché à titre
  * informatif — la protection RGPD réelle est appliquée par la projection API
- * (DT-006), ce cercle `bureau-admin` voit ici le roster complet.
+ * (DT-006), ce rôle `bureau-admin` voit ici le roster complet.
  */
 @Component({
   selector: 'app-referentiel-players',
