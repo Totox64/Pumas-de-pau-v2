@@ -77,12 +77,25 @@ export class Comptes implements OnInit {
     Object.fromEntries(this.teams().map((t) => [t.id, t.name])));
 
   ngOnInit(): void {
+    this.loadAccounts();
+    this.referentiel.listCategories().subscribe({
+      next: (c) => this.categories.set(c),
+      error: () => this.errorMessage.set('Impossible de charger les catégories du référentiel.'),
+    });
+    this.referentiel.listTeams().subscribe({
+      next: (t) => this.teams.set(t),
+      error: () => this.errorMessage.set('Impossible de charger les équipes du référentiel.'),
+    });
+  }
+
+  /** `GET /users` : chargement initial (`ngOnInit`) et rechargement forcé
+   * quand un dialogue signale que la liste locale est périmée (compte
+   * supprimé entre-temps par un autre membre du bureau — `USER_NOT_FOUND`). */
+  private loadAccounts(): void {
     this.comptes.list().subscribe({
       next: (accounts) => { this.accounts.set(accounts); this.loading.set(false); },
       error: () => { this.loading.set(false); this.errorMessage.set('Impossible de charger les comptes.'); },
     });
-    this.referentiel.listCategories().subscribe({ next: (c) => this.categories.set(c) });
-    this.referentiel.listTeams().subscribe({ next: (t) => this.teams.set(t) });
   }
 
   protected isSelf(account: AccountDto): boolean {
@@ -126,9 +139,14 @@ export class Comptes implements OnInit {
         if (!result) return;
         if (result.kind === 'updated') {
           this.accounts.update((list) => list.map((a) => (a.id === result.account.id ? result.account : a)));
-        } else {
+        } else if (result.kind === 'deleted') {
           this.accounts.update((list) => list.filter((a) => a.id !== account.id));
           this.snackBar.open('Compte supprimé. Ses sessions ont été révoquées.', 'Fermer', { duration: 5000 });
+        } else {
+          // 'stale' : le compte n'existe plus côté serveur (USER_NOT_FOUND).
+          // La liste locale est périmée — on la recharge réellement au lieu
+          // de se contenter de fermer le dialogue.
+          this.loadAccounts();
         }
       });
   }

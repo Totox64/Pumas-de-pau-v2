@@ -100,4 +100,14 @@ describe('Comptes (page bureau-admin)', () => {
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
   });
+
+  it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
+    const open = vi.fn().mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
+    const { fixture, http, el } = setup(open);
+    fixture.componentInstance['openEdit'](ACCOUNTS[0]);
+    // Le compte 'a' n'existe plus côté serveur : une nouvelle liste sans lui.
+    http.expectOne('/api/users').flush({ accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
+  });
 });

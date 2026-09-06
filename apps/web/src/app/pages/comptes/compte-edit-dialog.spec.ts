@@ -83,4 +83,16 @@ describe('CompteEditDialog', () => {
     expect(deleteOpen).toHaveBeenCalled();
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
+
+  it('le bouton du bandeau USER_NOT_FOUND ferme en signalant que la liste est périmée', () => {
+    const { fixture, http, el, close } = setup();
+    const c = fixture.componentInstance;
+    c['save']();
+    http.expectOne('/api/users/a').flush({ error: { code: 'USER_NOT_FOUND', message: 'x' } }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="banner"]');
+    expect(banner?.textContent).toContain('Fermer et recharger la liste');
+    (banner?.querySelector('button') as HTMLButtonElement).click();
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
 });

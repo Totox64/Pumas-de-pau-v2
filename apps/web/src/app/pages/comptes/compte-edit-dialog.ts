@@ -23,7 +23,11 @@ export interface CompteEditDialogData {
 
 export type CompteEditDialogResult =
   | { readonly kind: 'updated'; readonly account: AccountDto }
-  | { readonly kind: 'deleted' };
+  | { readonly kind: 'deleted' }
+  /** Le compte visé n'existe plus côté serveur (`USER_NOT_FOUND`) : la page
+   * doit recharger sa liste, sans quoi la ligne obsolète resterait affichée
+   * jusqu'à un rechargement manuel. */
+  | { readonly kind: 'stale' };
 
 function birthDateValidator(control: AbstractControl<string>): ValidationErrors | null {
   return control.value && validBirthDate(control.value) === null ? { birthDate: true } : null;
@@ -112,6 +116,11 @@ export class CompteEditDialog {
   }
 
   protected cancel(): void { this.ref.close(); }
+
+  /** Bouton du bandeau `USER_NOT_FOUND` : ferme en signalant à la page que
+   * sa liste est périmée, pour qu'elle recharge réellement (le libellé
+   * « Fermer et recharger la liste » ne doit pas être un mensonge). */
+  protected reloadStale(): void { this.ref.close({ kind: 'stale' }); }
 
   private showError(code: string | undefined): void {
     switch (code) {

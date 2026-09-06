@@ -12,7 +12,7 @@
   @if (banner(); as b) {
     <div class="edit__banner" [class.edit__banner--info]="b.tone === 'info'" role="alert" data-testid="banner">
       <strong>{{ b.title }}</strong><span>{{ b.text }}</span>
-      @if (b.reload) { <button mat-button type="button" (click)="cancel()">Fermer et recharger la liste</button> }
+      @if (b.reload) { <button mat-button type="button" (click)="reloadStale()">Fermer et recharger la liste</button> }
     </div>
   }
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="edit__form">
