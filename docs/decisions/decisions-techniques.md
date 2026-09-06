@@ -97,9 +97,9 @@ courant**, pas l'historique du raisonnement.
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée · liens : DF-001, DF-004 · arbitrage humain
 - **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
-  service hors-UE). Le cloisonnement des 4 cercles est appliqué **côté API
-  Worker** ; le front ne fait pas foi. Données personnelles de mineurs **jamais
-  servies au cercle `public`**.
+  service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
+  **côté API Worker** ; le front ne fait pas foi. Données personnelles de
+  mineurs **jamais servies à un visiteur non authentifié (`public`)**.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
@@ -172,7 +172,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-013] Structure du monorepo et frontières de modules
 - 2026-08-16 · actée · liens : DT-001, DT-015, DT-023
 - **Décision** : `apps/web` (SPA Angular + Material + PWA), `apps/api` (Worker
-  Hono), `libs/shared-contracts` (types/DTO, énum des 4 cercles, codes d'erreur),
+  Hono), `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
   `infra/terraform`, `migrations/` (schéma D1), `.github/workflows/`. **Règle** :
   `web` et `api` ne partagent **que** via `shared-contracts` ; aucun import
   croisé app ↔ app. Frontières portées par les tags Nx (`enforce-module-boundaries`).
