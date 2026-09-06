@@ -1,15 +1,23 @@
 import { Component } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
 
 /**
- * Page « accès refusé » (US-001, critère « coach-staff n'atteint pas les
- * écrans bureau-admin ») : cible de redirection de `circleGuard` quand un
- * utilisateur **connecté** n'a pas le cercle requis (à distinguer de la
- * redirection `/login`, réservée aux visiteurs non connectés).
+ * Page « accès refusé » (rôles indépendants) : cible de redirection de
+ * `roleGuard` quand un utilisateur **connecté** n'a pas le rôle requis (à
+ * distinguer de la redirection `/login`, réservée aux visiteurs non
+ * connectés).
  */
 @Component({
   selector: 'app-access-denied',
   template: `
-    <p>Accès refusé : votre rôle ne permet pas de consulter cette page.</p>
+    <section class="access-denied">
+      <p class="access-denied__kicker">Accès refusé</p>
+      <h1>Cette page demande un rôle que vous n'avez pas</h1>
+      <p>Les rôles sont indépendants : être membre du bureau ne donne pas les accès coach. Contactez le bureau si vous pensez qu'il s'agit d'une erreur.</p>
+      <a mat-flat-button routerLink="/">Retour à l'accueil</a>
+    </section>
   `,
+  imports: [RouterLink, MatButton],
 })
 export class AccessDenied {}

@@ -13,24 +13,30 @@ import { appRoutes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
 
 /**
- * Test d'INTÉGRATION navigation (US-001) : vérifie de bout en bout que les
- * routes protégées par `circleGuard` respectent les 4 critères d'acceptation
- * de US-001 (backlog), par opposition aux tests unitaires du guard
- * (`circle.guard.spec.ts`) qui isolent la logique de décision avec un double
- * d'`AuthService`.
+ * Test d'INTÉGRATION navigation (rôles indépendants) : vérifie de bout en
+ * bout que les routes protégées par `roleGuard` respectent les critères
+ * d'acceptation (backlog US-001 révisé), par opposition aux tests unitaires
+ * du guard (`role.guard.spec.ts`) qui isolent la logique de décision avec un
+ * double d'`AuthService`.
  */
 
 const COACH: UserDto = {
   id: 'u1',
   email: 'coach@pumas.fr',
-  role: 'coach-staff',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['coach'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
 const ADMIN: UserDto = {
   id: 'u2',
   email: 'admin@pumas.fr',
-  role: 'bureau-admin',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['bureau-admin'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -40,7 +46,7 @@ const ADMIN: UserDto = {
  *
  * `ensureHydrated()` est idempotent (observable mis en cache) : en la
  * résolvant explicitement ici, en dehors du pipeline de navigation, le
- * `circleGuard` invoqué pendant `harness.navigateByUrl()` récupère l'état
+ * `roleGuard` invoqué pendant `harness.navigateByUrl()` récupère l'état
  * déjà résolu et ne ré-émet **aucune** requête HTTP — ce qui évite toute
  * dépendance à l'ordonnancement interne (micro-tâches) du pipeline de
  * navigation de `RouterTestingHarness` pour satisfaire un `expectOne` au bon
@@ -105,7 +111,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/login');
   });
 
-  it("(b) un coach-staff est bloqué sur l'espace bureau-admin", async () => {
+  it("(b) un coach est bloqué sur l'espace bureau-admin", async () => {
     const harness = await RouterTestingHarness.create();
 
     await navigateWithSession(
@@ -133,7 +139,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/bureau-admin');
   });
 
-  it('(d) un coach-staff accède à l’espace coach', async () => {
+  it('(d) un coach accède à l’espace coach', async () => {
     const harness = await RouterTestingHarness.create();
 
     await navigateWithSession(
@@ -147,8 +153,22 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/espace-coach');
   });
 
+  it('(d2) un bureau-admin sans rôle coach n’atteint pas /espace-coach (rôles indépendants, pas de hiérarchie)', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/espace-coach',
+      ADMIN,
+    );
+
+    expect(router.url).toBe('/access-denied');
+  });
+
   describe('routes /referentiel/* (US002-FRONT — garde bureau-admin)', () => {
-    it('(e) un coach-staff est bloqué sur le hub /referentiel', async () => {
+    it('(e) un coach est bloqué sur le hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();
 
       await navigateWithSession(harness, httpMock, authService, '/referentiel', COACH);
@@ -179,7 +199,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       httpMock.expectOne('/api/categories').flush({ categories: [] });
     });
 
-    it('(h) un bureau-admin accède à /referentiel/equipes/:id/effectif (rang suffisant malgré une exigence back coach-staff)', async () => {
+    it('(h) un coach accède à /referentiel/equipes/:id/effectif (aligné sur l’exigence back)', async () => {
       const harness = await RouterTestingHarness.create();
 
       await navigateWithSession(
@@ -187,7 +207,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         httpMock,
         authService,
         '/referentiel/equipes/team-1/effectif',
-        ADMIN,
+        COACH,
       );
 
       expect(router.url).toBe('/referentiel/equipes/team-1/effectif');
@@ -201,6 +221,20 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         },
         players: [],
       });
+    });
+
+    it('(h2) un bureau-admin sans rôle coach n’atteint pas /referentiel/equipes/:id/effectif (rôles indépendants)', async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel/equipes/team-1/effectif',
+        ADMIN,
+      );
+
+      expect(router.url).toBe('/access-denied');
     });
 
     it("(i) un visiteur non connecté est redirigé vers /login sur l'écran joueurs", async () => {

@@ -7,7 +7,7 @@ import { MatListItem, MatNavList } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterModule } from '@angular/router';
-import { hasCircle } from '@pumas/shared-contracts';
+import { hasRole } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 
@@ -51,13 +51,11 @@ export class App {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
 
-  /** Cercle courant (US-001) — pilote l'affichage conditionnel de la nav. */
-  protected readonly isCoachOrAbove = computed(() =>
-    hasCircle(this.auth.circle(), 'coach-staff'),
-  );
+  /** Rôles courants (indépendants, DF-001 révisée) — pilotent la nav. */
+  protected readonly isCoach = computed(() => hasRole(this.auth.roles(), 'coach'));
 
   protected readonly isBureauAdmin = computed(() =>
-    hasCircle(this.auth.circle(), 'bureau-admin'),
+    hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
   /** `true` sous le seuil "handset" (mobile-first, DT-009). */

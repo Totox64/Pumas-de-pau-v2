@@ -16,7 +16,7 @@
         Accueil
       </a>
 
-      @if (isCoachOrAbove()) {
+      @if (isCoach()) {
         <a
           mat-list-item
           routerLink="/espace-coach"
@@ -35,6 +35,15 @@
           (click)="closeSidenavOnHandset()"
         >
           Bureau admin
+        </a>
+        <a
+          mat-list-item
+          routerLink="/comptes"
+          routerLinkActive="app-shell__nav-link--active"
+          data-testid="nav-comptes"
+          (click)="closeSidenavOnHandset()"
+        >
+          Comptes
         </a>
       }
 

@@ -182,18 +182,24 @@ describe('App — sidenav responsive (mobile-first, DT-009/010)', () => {
 const COACH: UserDto = {
   id: 'u1',
   email: 'coach@pumas.fr',
-  role: 'coach-staff',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['coach'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
 const ADMIN: UserDto = {
   id: 'u2',
   email: 'admin@pumas.fr',
-  role: 'bureau-admin',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['bureau-admin'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-/** Double minimal d'`AuthService`, pilotable par test (shell, US-001). */
+/** Double minimal d'`AuthService`, pilotable par test (shell, rôles indépendants). */
 class FakeAuthService {
   private user: UserDto | null = null;
   readonly logout = vi.fn().mockReturnValue(of(undefined));
@@ -206,8 +212,8 @@ class FakeAuthService {
     return this.user;
   }
 
-  circle(): string {
-    return this.user?.role ?? 'public';
+  roles(): readonly string[] {
+    return this.user?.roles ?? [];
   }
 
   isAuthenticated(): boolean {
@@ -226,7 +232,7 @@ function configureShellAuthTestBed(fakeAuth: FakeAuthService): void {
   });
 }
 
-describe('App — navigation conditionnelle par cercle (US-001)', () => {
+describe('App — navigation conditionnelle par rôles indépendants', () => {
   it('propose un lien de connexion et aucun lien de déconnexion quand personne n’est connecté', async () => {
     const fakeAuth = new FakeAuthService();
     configureShellAuthTestBed(fakeAuth);
@@ -267,7 +273,7 @@ describe('App — navigation conditionnelle par cercle (US-001)', () => {
     expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeFalsy();
   });
 
-  it('affiche « Espace coach » mais pas « Bureau admin » pour un coach-staff', async () => {
+  it('affiche « Espace coach » mais pas « Bureau admin » pour un coach', async () => {
     const fakeAuth = new FakeAuthService();
     fakeAuth.setUser(COACH);
     configureShellAuthTestBed(fakeAuth);
@@ -281,7 +287,7 @@ describe('App — navigation conditionnelle par cercle (US-001)', () => {
     expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeFalsy();
   });
 
-  it('affiche « Espace coach » et « Bureau admin » pour un bureau-admin', async () => {
+  it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach (rôles indépendants)', async () => {
     const fakeAuth = new FakeAuthService();
     fakeAuth.setUser(ADMIN);
     configureShellAuthTestBed(fakeAuth);
@@ -291,8 +297,34 @@ describe('App — navigation conditionnelle par cercle (US-001)', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/espace-coach"]')).toBeTruthy();
+    expect(compiled.querySelector('a[routerLink="/espace-coach"]')).toBeFalsy();
     expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeTruthy();
+  });
+
+  it('n’affiche pas « Comptes » pour un coach', async () => {
+    const fakeAuth = new FakeAuthService();
+    fakeAuth.setUser(COACH);
+    configureShellAuthTestBed(fakeAuth);
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('[data-testid="nav-comptes"]')).toBeFalsy();
+  });
+
+  it('affiche « Comptes » pour un bureau-admin', async () => {
+    const fakeAuth = new FakeAuthService();
+    fakeAuth.setUser(ADMIN);
+    configureShellAuthTestBed(fakeAuth);
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('[data-testid="nav-comptes"]')).toBeTruthy();
   });
 
   it('la déconnexion appelle AuthService.logout() et ramène vers l’accueil', async () => {
