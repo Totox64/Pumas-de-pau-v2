@@ -17,9 +17,11 @@ const CONFIRM_WORD = 'SUPPRIMER';
   selector: 'app-compte-delete-dialog',
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule],
   template: `
-    <div class="delete__bar"></div>
-    <p class="delete__kicker">Suppression définitive</p>
-    <h2 mat-dialog-title>Supprimer le compte de {{ data.account.firstName }} {{ data.account.lastName }} ?</h2>
+    <div class="delete__head">
+      <div class="delete__bar"></div>
+      <p class="delete__kicker">Suppression définitive</p>
+      <h2 mat-dialog-title class="delete__title">Supprimer le compte de {{ data.account.firstName }} {{ data.account.lastName }} ?</h2>
+    </div>
     <mat-dialog-content>
       <ul class="delete__effects">
         <li>Le compte, ses rôles et ses rattachements d’équipes sont supprimés.</li>
@@ -38,8 +40,11 @@ const CONFIRM_WORD = 'SUPPRIMER';
     </mat-dialog-actions>
   `,
   styles: `
-    .delete__bar { height: 4px; background: var(--loss); margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-6)) var(--space-4); }
-    .delete__kicker { margin: 0; font-family: var(--font-label); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--loss); }
+    .delete__head { padding: var(--space-6) var(--space-6) var(--space-4); }
+    .delete__bar { height: 4px; width: 48px; background: var(--loss); border-radius: 999px; margin: 0 0 var(--space-3); }
+    .delete__kicker { margin: 0 0 var(--space-1); padding: 0; font-family: var(--font-label); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--loss); }
+    .delete__title { margin: 0; padding: 0; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; color: var(--mat-sys-on-surface); }
+    .delete__title::before { display: none; }
     .delete__effects { background: var(--grey-50); border: 1px solid var(--grey-200); border-radius: var(--radius-card); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); margin: 0 0 var(--space-4); }
     .delete__kept { color: var(--win); }
     .delete__field { width: 100%; }
