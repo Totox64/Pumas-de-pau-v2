@@ -137,6 +137,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     );
 
     expect(router.url).toBe('/bureau-admin');
+    httpMock.expectOne('/api/users').flush({ accounts: [] });
   });
 
   it('(d) un coach accède à l’espace coach', async () => {

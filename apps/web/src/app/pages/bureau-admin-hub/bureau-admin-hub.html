@@ -1,0 +1,21 @@
+<section class="hub">
+  <p class="hub__kicker">Espace bureau</p>
+  <h1 class="hub__title">Administration du club</h1>
+  <p class="hub__lead">Gestion du référentiel sportif et des comptes de la plateforme.</p>
+  <div class="hub__cards">
+    <a routerLink="/referentiel" class="hub__card">
+      <span class="hub__card-kicker">Référentiel</span>
+      <span class="hub__card-title">Équipes, catégories, joueurs</span>
+      <span class="hub__card-text">Structure sportive du club et fiches des joueurs licenciés.</span>
+      <span class="hub__card-cta">Ouvrir le référentiel →</span>
+    </a>
+    <a routerLink="/comptes" class="hub__card">
+      <span class="hub__card-kicker">Comptes</span>
+      <span class="hub__card-title">Membres et rôles</span>
+      <span class="hub__card-text">Identité, licence, équipes et attribution des rôles.</span>
+      <span class="hub__card-cta">Gérer les comptes →
+        @if (aCompleter() > 0) { <span class="hub__badge">{{ aCompleter() }} à compléter</span> }
+      </span>
+    </a>
+  </div>
+</section>
