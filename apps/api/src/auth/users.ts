@@ -158,7 +158,7 @@ export class UserRepository {
   /** Tous les comptes, triés nom puis prénom, rôles et équipes agrégés (3 requêtes). */
   async list(): Promise<UserRecord[]> {
     const [{ results: rows }, { results: roleRows }, { results: teamRows }] = await Promise.all([
-      this.db.prepare('SELECT * FROM users ORDER BY last_name, first_name').all<UserRow>(),
+      this.db.prepare('SELECT * FROM users ORDER BY last_name, first_name, email').all<UserRow>(),
       this.db.prepare('SELECT user_id, role FROM user_roles ORDER BY role').all<{ user_id: string; role: string }>(),
       this.db.prepare('SELECT user_id, team_id FROM user_teams').all<{ user_id: string; team_id: string }>(),
     ]);

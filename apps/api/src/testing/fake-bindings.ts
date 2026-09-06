@@ -111,7 +111,10 @@ export class FakeStatement {
     const a = this.args;
 
     if (sql.startsWith('SELECT * FROM users ORDER BY last_name, first_name')) {
-      return { results: [...db.users].sort(byLastThenFirst) as T[] };
+      const rows = [...db.users].sort(
+        (x, y) => byLastThenFirst(x, y) || x.email.localeCompare(y.email)
+      );
+      return { results: rows as T[] };
     }
     if (sql.startsWith('SELECT role FROM user_roles WHERE user_id = ? ORDER BY role')) {
       const rows = db.userRoles
