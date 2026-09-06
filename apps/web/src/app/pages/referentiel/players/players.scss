@@ -23,13 +23,31 @@
   gap: 0.25rem;
 }
 
+.referentiel-screen__player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .referentiel-screen__player-item {
-  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
   padding-block: 0.5rem;
 }
 
+.referentiel-screen__player-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .referentiel-screen__team-select {
-  max-width: 12rem;
+  width: 12rem;
+  flex: none;
 }
 
 .referentiel-screen__minor-chip {

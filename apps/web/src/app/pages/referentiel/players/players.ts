@@ -6,7 +6,6 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import {
@@ -39,7 +38,6 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatListModule,
     MatSelectModule,
   ],
   templateUrl: './players.html',

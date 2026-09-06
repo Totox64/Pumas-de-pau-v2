@@ -66,17 +66,21 @@
       } @else if (players().length === 0) {
         <p>Aucun joueur pour le moment.</p>
       } @else {
-        <mat-list>
+        <ul class="referentiel-screen__player-list">
           @for (player of players(); track player.id) {
-            <mat-list-item class="referentiel-screen__player-item">
-              <span matListItemTitle>
-                {{ player.firstName }} {{ player.lastName }}
-                @if (player.isMinor) {
-                  <mat-chip class="referentiel-screen__minor-chip">Mineur</mat-chip>
-                }
-              </span>
-              <div matListItemLine class="referentiel-screen__team-select">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <li class="referentiel-screen__player-item">
+              <div class="referentiel-screen__player-main">
+                <span>
+                  {{ player.firstName }} {{ player.lastName }}
+                  @if (player.isMinor) {
+                    <mat-chip class="referentiel-screen__minor-chip">Mineur</mat-chip>
+                  }
+                </span>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="referentiel-screen__team-select"
+                >
                   <mat-label>Équipe</mat-label>
                   <mat-select
                     [value]="player.teamId ?? ''"
@@ -89,7 +93,7 @@
                   </mat-select>
                 </mat-form-field>
               </div>
-              <div matListItemMeta class="referentiel-screen__actions">
+              <div class="referentiel-screen__actions">
                 <button mat-icon-button type="button" (click)="edit(player)" aria-label="Modifier">
                   <mat-icon>edit</mat-icon>
                 </button>
@@ -97,9 +101,9 @@
                   <mat-icon>delete</mat-icon>
                 </button>
               </div>
-            </mat-list-item>
+            </li>
           }
-        </mat-list>
+        </ul>
       }
     </mat-card-content>
   </mat-card>
