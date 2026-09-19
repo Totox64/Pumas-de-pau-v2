@@ -65,10 +65,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
 - **Les rôles sont figés dans la session au login**, pas relus en base à
   chaque requête. Une session est un enregistrement KV créé à la connexion.
-  Si le `bureau-admin` change les rôles d'un compte pendant qu'une session est
-  active, le changement **ne s'applique qu'à la prochaine connexion** de
-  l'utilisateur concerné (comportement voulu : les accès reflètent ce
-  changement à sa prochaine session).
+  Si le `bureau-admin` change les rôles d'un compte, `PUT /users/:id` révoque
+  aussitôt les sessions actives de ce compte (voir [`comptes.md`](comptes.md)) :
+  l'utilisateur concerné doit se reconnecter, et reçoit alors ses rôles à jour
+  dès cette reconnexion — la (dés)escalade de privilège est donc immédiate.
 - **L'autorisation côté serveur fait seule autorité** (DT-006) : chaque route
   interne de l'API passe par un middleware d'autorisation (`requireRole`)
   **avant** son handler ; le front ne fait strictement que refléter cet état
@@ -91,7 +91,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Worker (à provisionner en secret réel avant tout déploiement, cf.
   « dette » ci-dessous). Un index KV `user-sessions:<userId>` liste les
   sessions actives d'un compte, ce qui permet de toutes les **révoquer** à la
-  suppression du compte (voir [`comptes.md`](comptes.md)).
+  suppression du compte et à tout changement de son set de rôles (voir
+  [`comptes.md`](comptes.md)).
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
 
@@ -220,4 +221,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   comptes et rôles.
 
 ## Dernière mise à jour
-2026-09-06
+2026-09-20

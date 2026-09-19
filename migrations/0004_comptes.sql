@@ -5,6 +5,12 @@
 --
 -- Rôles (DF-001 révisée) : liste de rôles INDÉPENDANTS et cumulables
 -- (`joueur` / `coach` / `bureau-admin`), vide autorisée. Aucune hiérarchie.
+--
+-- DESTRUCTIF & SANS REPRISE : `DROP TABLE users` sans INSERT..SELECT — les
+-- comptes existants sont perdus (les anciennes lignes n'ont ni first_name/
+-- last_name/birth_date, désormais NOT NULL). Acceptable car exécutée en
+-- sandbox avant toute donnée réelle (DT-008, prod différée). À revoir avant
+-- l'ouverture prod si des comptes doivent survivre.
 
 PRAGMA foreign_keys = OFF;
 

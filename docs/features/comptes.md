@@ -64,7 +64,8 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
   vides inclus).
 - `auth/session.ts` : la session KV fige `roles: Role[]` au login. Un index
   `user-sessions:<userId>` (liste d'ids de session en KV) permet
-  `revokeUserSessions(kv, userId)`, appelée à la suppression d'un compte.
+  `revokeUserSessions(kv, userId)`, appelée à la suppression d'un compte et à
+  tout changement du set de rôles d'un compte.
 - `routes/auth.ts` : `POST /auth/register` exige `firstName`,
   `lastName`, `birthDate` en plus de l'email/mot de passe (`400
   VALIDATION_ERROR` sinon) ; le compte créé n'a **aucun** rôle. `GET /auth/me`
@@ -120,7 +121,7 @@ Toutes les routes exigent `requireRole('bureau-admin')`.
 | Endpoint | Effet | Réponses |
 |---|---|---|
 | `GET /users` | Liste tous les comptes en `AccountDto[]`. | `200 { accounts }` |
-| `PUT /users/:id` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. | `200 { account }` |
+| `PUT /users/:id` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
 | `DELETE /users/:id` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
@@ -150,19 +151,24 @@ rôles compris — pas de route dédiée par champ.
   d'une `team` encore rattachée à un compte (`category_id` / `user_teams`)
   est refusée en `409 CONFLICT`, même règle que pour les catégories/équipes
   rattachées à des joueurs.
-- **Prise d'effet à la prochaine connexion** : la session fige les rôles au
-  login ; un changement de rôles par le bureau ne s'applique au compte visé
-  qu'à sa prochaine connexion (comportement hérité, conservé à l'identique).
-- **Révocation des sessions à la suppression** : `DELETE /users/:id` invalide
-  immédiatement toutes les sessions KV actives du compte supprimé, via
+- **Prise d'effet immédiate d'un changement de rôles** : la session fige les
+  rôles au login, mais `PUT /users/:id` révoque immédiatement les sessions
+  actives du compte dès que son set de rôles change (retrait comme ajout) ;
+  le compte visé doit se reconnecter et reçoit alors ses rôles à jour. Si
+  seuls l'identité, la licence, la catégorie ou les équipes changent (rôles
+  inchangés), les sessions sont conservées.
+- **Révocation des sessions à la suppression et au changement de rôles** :
+  `DELETE /users/:id` et `PUT /users/:id` (quand les rôles diffèrent)
+  invalident immédiatement toutes les sessions KV actives du compte visé, via
   l'index `user-sessions:<userId>` tenu par `createSession`/`destroySession`.
 
 ## Comment l'utiliser
 - **Consulter/gérer les comptes** : se connecter en `bureau-admin`, ouvrir
   « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
 - **Attribuer ou retirer un rôle** : ouvrir le compte concerné, cocher/
-  décocher `joueur` / `coach` / `bureau-admin`, enregistrer — effectif à la
-  prochaine connexion du compte visé.
+  décocher `joueur` / `coach` / `bureau-admin`, enregistrer — le compte visé
+  perd immédiatement ses sessions actives si ses rôles changent, et reçoit
+  ses nouveaux rôles à sa prochaine connexion.
 - **Supprimer un compte** : dialogue d'édition → « Supprimer » → saisir
   `SUPPRIMER` → confirmer. Indisponible sur son propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
@@ -181,8 +187,13 @@ rôles compris — pas de route dédiée par champ.
   `players.team_id` du référentiel.
 - Pas de pagination ni d'export (volumétrie club, quelques centaines de
   comptes au maximum).
-- Pas de prise d'effet immédiate des rôles : le compte visé doit se
-  reconnecter pour que le changement s'applique.
+- Un changement de rôles révoque les sessions du compte mais ne le
+  reconnecte pas automatiquement : le compte visé doit se reconnecter pour
+  recevoir ses nouveaux rôles.
+- Migration `0004_comptes.sql` **destructive et sans reprise** (`DROP TABLE
+  users`) : les comptes existants avant son exécution sont perdus. Acceptable
+  car jouée en sandbox avant toute donnée réelle (DT-008) ; à revoir avant
+  l'ouverture prod si des comptes doivent survivre.
 
 ## Références
 - Décisions : [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
@@ -204,4 +215,4 @@ rôles compris — pas de route dédiée par champ.
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 
 ## Dernière mise à jour
-2026-09-06
+2026-09-20

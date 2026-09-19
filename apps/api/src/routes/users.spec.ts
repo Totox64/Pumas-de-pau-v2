@@ -143,10 +143,29 @@ describe('PUT /users/:id', () => {
     const secondId = await seed(h.repo, 'second@x.fr', ['bureau-admin']);
     const second = await loginAs(h, 'second@x.fr');
     await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second n'est plus admin en base mais sa session l'est encore
-    const me = (await h.repo.findByEmail('admin@x.fr'))!.id;
+    const adminRow = await h.repo.findByEmail('admin@x.fr');
+    if (!adminRow) throw new Error('admin@x.fr introuvable après seed');
+    const me = adminRow.id;
     const res = await second(`/api/users/${me}`, json('PUT', { ...BASE, roles: [] }));
     expect(res.status).toBe(409);
     await expect(res.json()).resolves.toEqual({ error: { code: 'LAST_ADMIN_FORBIDDEN', message: expect.any(String) } });
+  });
+
+  it('révoque les sessions du compte quand ses rôles changent, pas sinon', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 't@x.fr', ['coach']);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    // changer autre chose que les rôles ne révoque pas la session
+    const targetKeep = await loginAs(h, 't@x.fr');
+    expect((await admin(`/api/users/${target}`, json('PUT', { ...BASE, roles: ['coach'], firstName: 'Marie' }))).status).toBe(200);
+    expect((await targetKeep('/api/auth/me')).status).toBe(200);
+
+    // retirer/changer un rôle révoque immédiatement les sessions du compte
+    const targetLoseRole = await loginAs(h, 't@x.fr');
+    expect((await admin(`/api/users/${target}`, json('PUT', { ...BASE, roles: ['joueur'] }))).status).toBe(200);
+    expect((await targetLoseRole('/api/auth/me')).status).toBe(401);
   });
 });
 

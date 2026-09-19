@@ -213,8 +213,7 @@ export class FakeStatement {
       }
       return { success: true };
     }
-    // ── categories / teams / players : reprendre à l'identique les blocs
-    //    `run()` de l'ancien fake-referentiel-d1.ts (INSERT/UPDATE/DELETE) ──
+    // ── categories / teams / players : INSERT/UPDATE/DELETE du référentiel ──
     if (sql.startsWith('INSERT INTO categories')) {
       const [id, name] = a as [string, string];
       db.categories.push({ id, name, created_at: ts, updated_at: ts });

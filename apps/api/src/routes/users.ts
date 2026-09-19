@@ -23,6 +23,12 @@ function nonEmpty(value: unknown): string | null {
   return t.length > 0 ? t : null;
 }
 
+function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((r) => set.has(r));
+}
+
 function parseUpdate(body: unknown): UpdateAccountRequest | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -82,6 +88,12 @@ export const usersRoute = new Hono<AppEnv>()
     try {
       const updated = await users.updateAccount(id, input);
       if (!updated) return error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+      // Rôles figés au login (DT-005) : un changement de rôles ne prend effet
+      // qu'à la reconnexion. On révoque les sessions du compte pour rendre la
+      // (dés)escalade immédiate (symétrique de la suppression, DT-032).
+      if (!sameRoles(existing.roles, updated.roles)) {
+        await revokeUserSessions(c.env.SESSIONS, id);
+      }
       return c.json({ account: toAccountDto(updated) }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {

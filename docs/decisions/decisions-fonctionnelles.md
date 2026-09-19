@@ -91,7 +91,7 @@ pas l'historique du raisonnement.
   rédiger côté bureau, à vérifier à la livraison.
 
 ### [DF-005] Un socle de droits peut être accepté sans son écran d'administration
-- 2026-08-17 · remplacée par DT-032 · liens : DF-001, DT-005, DT-006
+- 2026-08-17 · actée (écran livré, cf. DT-032) · liens : DF-001, DT-005, DT-006
 - **Décision** : le socle identité & droits a été accepté avant son écran
   d'administration ; l'écran est livré (page `/comptes`). Jurisprudence
   conservée : un socle transverse est acceptable sans UX de pilotage si ses

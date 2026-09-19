@@ -85,7 +85,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
   identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
   rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
-  comptes, effectifs à la prochaine connexion. Sessions = cookie signé + KV,
+  comptes, effectifs à la prochaine connexion (révocation immédiate des
+  sessions au changement, cf. DT-032). Sessions = cookie signé + KV,
   avec un index par utilisateur pour révocation. Volumétrie ~10
   connexions/jour.
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
@@ -387,10 +388,11 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : élargissement de type rétro-compatible, enveloppe JSON émise
   identique ; contrat aligné DT-013, ouvert aux futurs domaines.
 
-### [DT-028] Fake D1 de test dupliqué (référentiel ↔ socle) — dette tracée
-- 2026-09-04 · remplacée par DT-032 · liens : DT-016, US-002
+### [DT-028] Fake D1 de test unique (référentiel + socle)
+- 2026-09-06 · actée · liens : DT-016, US-002
 - **Décision** : le fake D1 est **unique** (`apps/api/src/testing/fake-bindings.ts`)
-  et couvre comptes, liaisons et référentiel.
+  et couvre comptes, liaisons et référentiel. Dette de duplication (fake
+  référentiel séparé) **résolue** : `fake-referentiel-d1.ts` supprimé.
 
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
 - 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
@@ -454,15 +456,17 @@ courant**, pas l'historique du raisonnement.
   en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004).
   API : `GET/PUT/DELETE /users`, remplacement
   complet par `PUT`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
-  d'auto-suppression ; jamais zéro `bureau-admin`. Suppression = cascade + révocation
-  des sessions via l'index KV `user-sessions:<id>`.
+  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et
+  la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique
   ne le représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ;
   colonnes JSON (garde-fous hors SQL) ; un endpoint par champ.
 - **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux
   admins acceptée, volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) et
-  diplômes hors périmètre ; `coach` est le seul seuil du nominatif (DF-006).
+  diplômes hors périmètre ; `coach` est le seul seuil du nominatif (DF-006). Rôles
+  figés au login (DT-005) : un changement de rôles révoque les sessions du compte
+  pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
 
 ---
 
