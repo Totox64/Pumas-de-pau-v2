@@ -60,12 +60,14 @@ courant**, pas l'historique du raisonnement.
   lecture seule, sans credentials, vit dans `ci.yml`). **Exception cadrée** :
   l'`apply` Terraform est exécuté **automatiquement par environnement** dans les
   pipelines (cd.yml → staging, deploy-pr.yml → dev, via `_terraform.yml`), sous
-  garde-fous : backend R2 obligatoire (DT-019), refus si backend `local`, pas de
-  `terraform destroy`, `concurrency` par env, plan archivé ; un wrapper manuel
-  (`deploy-infra.yml`) couvre le bootstrap (DT-025).
+  garde-fous (DT-025) ; `deploy-infra.yml` couvre le bootstrap. Les ids variables
+  (D1/KV) sont **injectés en CI** dans `wrangler.toml` depuis les outputs
+  Terraform (`apps/api/tools/inject-wrangler-ids.mjs`), jamais commités.
 - **Pourquoi** : sans partage explicite, IaC et CI se marchent dessus ; Terraform
-  gère mal le cycle de vie applicatif et les migrations.
-- **Écarté** : tout piloter par Terraform (code et migrations inclus).
+  gère mal le cycle de vie applicatif. L'injection CI ferme la boucle apply-auto
+  → wrangler sans report manuel d'ids (fragile, oublié).
+- **Écarté** : tout piloter par Terraform (code et migrations inclus) ; report
+  MANUEL des ids dans wrangler.toml (incompatible apply auto).
 - **Impact** : responsabilités claires infra vs applicatif ; DT-017/018/024
   précisent la frontière.
 

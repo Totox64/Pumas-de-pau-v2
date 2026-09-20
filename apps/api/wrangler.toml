@@ -8,12 +8,15 @@
 # le top-level sert uniquement au dev LOCAL (`wrangler dev`, miniflare).
 #
 # Les identifiants (`database_id`, KV `id`) des blocs [env.*] sont des
-# PLACEHOLDERS (`REMPLIR_APRES_APPLY_<ENV>`) : les vrais ids sont produits par
-# l'apply Terraform de l'env (outputs.tf) et reportes MANUELLEMENT ici puis
-# commites (cf. infra/terraform/README.md, "Terraform cree -> wrangler
-# reference"). AUCUNE injection CI ne les substitue aujourd'hui (dette de
-# bootstrap assumee). Les ids du top-level sont ignores en `--local`, ce qui
-# permet le dev LOCAL (workerd/miniflare) sans compte Cloudflare.
+# PLACEHOLDERS a token DISTINCT par binding et par env
+# (`REMPLIR_<BINDING>_<ENV>`, ex. `REMPLIR_D1_DEV`, `REMPLIR_KV_SESSIONS_DEV`) :
+# les vrais ids sont produits par l'apply Terraform de l'env (outputs.tf) et
+# INJECTES EN CI, dans le job, avant `wrangler d1 migrations apply` / `deploy`
+# (cf. apps/api/tools/inject-wrangler-ids.mjs, appele par cd.yml/deploy-pr.yml —
+# DT-003/DT-025). Ils ne sont PAS commites en dur : la substitution vit le temps
+# du run. Tokens distincts (pas une chaine unique) pour qu'un id aille sur SON
+# binding sans collision D1/KV. Les ids du top-level sont ignores en `--local`,
+# ce qui permet le dev LOCAL (workerd/miniflare) sans compte Cloudflare.
 
 name = "pumas-api"
 main = "src/main.ts"
@@ -71,16 +74,16 @@ name = "pumas-api-dev"
 [[env.dev.d1_databases]]
 binding = "DB"
 database_name = "pumas-db-dev"
-database_id = "REMPLIR_APRES_APPLY_DEV"
+database_id = "REMPLIR_D1_DEV"
 migrations_dir = "../../migrations"
 
 [[env.dev.kv_namespaces]]
 binding = "SESSIONS"
-id = "REMPLIR_APRES_APPLY_DEV"
+id = "REMPLIR_KV_SESSIONS_DEV"
 
 [[env.dev.kv_namespaces]]
 binding = "CACHE"
-id = "REMPLIR_APRES_APPLY_DEV"
+id = "REMPLIR_KV_CACHE_DEV"
 
 [[env.dev.r2_buckets]]
 binding = "MEDIA"
@@ -96,16 +99,16 @@ name = "pumas-api-staging"
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "pumas-db-staging"
-database_id = "REMPLIR_APRES_APPLY_STAGING"
+database_id = "REMPLIR_D1_STAGING"
 migrations_dir = "../../migrations"
 
 [[env.staging.kv_namespaces]]
 binding = "SESSIONS"
-id = "REMPLIR_APRES_APPLY_STAGING"
+id = "REMPLIR_KV_SESSIONS_STAGING"
 
 [[env.staging.kv_namespaces]]
 binding = "CACHE"
-id = "REMPLIR_APRES_APPLY_STAGING"
+id = "REMPLIR_KV_CACHE_STAGING"
 
 [[env.staging.r2_buckets]]
 binding = "MEDIA"
