@@ -1,9 +1,9 @@
 name: Deploy PR to dev
 
 # Déploiement MANUEL d'une PR sur l'environnement dev (banc de test, une PR à la
-# fois). Dispatch avec le numéro de PR : plus de trigger pull_request automatique
-# (arbitrage humain 2026-09-20, DT-026 réécrite). Déploie le CODE de la PR + joue
-# les migrations D1 sur dev (dev isolé de staging) + applique l'infra dev.
+# fois), déclenché par workflow_dispatch avec le numéro de PR (DT-026). Déploie
+# le CODE de la PR + joue les migrations D1 sur dev (dev isolé de staging) +
+# applique l'infra dev, puis commente l'URL dev sur la PR.
 # Frontière DT-003 : le code Worker et les migrations passent par wrangler ; seul
 # _terraform.yml applique l'infra.
 
