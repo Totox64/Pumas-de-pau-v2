@@ -1,13 +1,17 @@
 name: CD
 
-# Pipeline CD (SOCLE-T05) : déploiement de la sandbox Cloudflare.
+# Pipeline CD (SOCLE-T05) : déploiement de l'environnement staging (reflet de
+# main) sur Cloudflare.
 #
-# Frontière DT-003 (stricte) : ce workflow ne fait QUE déployer du code déjà
-# existant (wrangler) — il ne crée/modifie JAMAIS d'infra (ça, c'est Terraform,
-# joué par l'humain, cf. infra/terraform/README.md). Ici :
+# Frontière DT-003 (stricte, applicative) : ce workflow déploie du code déjà
+# existant (wrangler) :
 #   - migrations de schéma D1 (`wrangler d1 migrations apply --remote`) ;
 #   - déploiement du Worker (`wrangler deploy`) ;
 #   - déploiement du front buildé sur Cloudflare Pages (`wrangler pages deploy`).
+# L'infra staging (Terraform) est désormais appliquée AUTOMATIQUEMENT dans ce
+# pipeline (DT-025 réécrite), en réutilisant le workflow réutilisable
+# `_terraform.yml` (garde-fous conservés : backend non-local, pas de destroy,
+# plan archivé) — plus de gate 2-runs manuel.
 #
 # Escalade E4 : tant que les secrets `CLOUDFLARE_API_TOKEN` et
 # `CLOUDFLARE_ACCOUNT_ID` ne sont pas créés sur le repo (fournis par l'humain),
@@ -85,12 +89,23 @@ jobs:
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Migrations de schéma D1 sur la base réelle (pumas-db-sandbox --remote).
+  # Infra staging : apply Terraform AUTOMATIQUE (DT-025 réécrite). Réutilise le
+  # workflow _terraform.yml (garde-fous conservés). secrets: inherit requis.
+  infra-staging:
+    name: Terraform apply (staging)
+    needs: [verify]
+    uses: ./.github/workflows/_terraform.yml
+    with:
+      env: staging
+    secrets: inherit
+
+  # Migrations de schéma D1 sur la base réelle (pumas-db-staging --remote).
   # Jouées AVANT le déploiement du Worker pour que le nouveau code trouve un
-  # schéma à jour (DT-003 : les migrations sont hors du périmètre Terraform).
+  # schéma à jour (DT-003 : les migrations sont hors du périmètre Terraform),
+  # et APRÈS l'infra pour que la base existe (dépendance sur infra-staging).
   d1-migrate:
-    name: D1 migrations (--remote)
-    needs: [verify, guard]
+    name: D1 migrations staging (--remote)
+    needs: [infra-staging, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
@@ -111,14 +126,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Apply D1 migrations (pumas-db-sandbox, remote)
-        run: pnpm exec nx run api:d1-migrate-remote
+      - name: Apply D1 migrations (pumas-db-staging, remote)
+        run: pnpm exec nx run api:d1-migrate-remote --env=staging
 
-  # Déploiement du Worker Hono unique (pumas-api-sandbox). L'artefact réel est
+  # Déploiement du Worker Hono unique (pumas-api-staging). L'artefact réel est
   # bundlé par wrangler lui-même (pas par `nx build api`, qui ne sert qu'au
   # gate typecheck du job `verify` — cf. progress/SOCLE-T03.md).
   deploy-worker:
-    name: Deploy Worker (wrangler deploy)
+    name: Deploy Worker staging (wrangler deploy)
     needs: [d1-migrate, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
@@ -140,16 +155,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: wrangler deploy (pumas-api-sandbox)
-        run: pnpm exec nx run api:deploy
+      - name: wrangler deploy (pumas-api-staging)
+        run: pnpm exec nx run api:deploy --env=staging
 
   # Déploiement du front (SPA Angular buildée) sur Cloudflare Pages, en
-  # direct-upload (le projet Pages "pumas-web-sandbox" est déclaré par
+  # direct-upload (le projet Pages "pumas-web-staging" est déclaré par
   # Terraform sans contenu, cf. infra/terraform/pages.tf — DT-003). Indépendant
-  # du Worker : front et back sont deux artefacts découplés.
+  # du Worker (parallèle à d1-migrate/deploy-worker) : front et back sont deux
+  # artefacts découplés ; dépend seulement de l'infra staging.
   deploy-pages:
-    name: Deploy Pages (wrangler pages deploy)
-    needs: [verify, guard]
+    name: Deploy Pages staging (wrangler pages deploy)
+    needs: [infra-staging, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
@@ -173,5 +189,5 @@ jobs:
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
 
-      - name: wrangler pages deploy (pumas-web-sandbox)
-        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-sandbox --branch=main
+      - name: wrangler pages deploy (pumas-web-staging)
+        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-staging --branch=main
