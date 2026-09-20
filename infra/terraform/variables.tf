@@ -16,13 +16,12 @@ variable "cloudflare_api_token" {
 }
 
 variable "environment" {
-  description = "Environnement de déploiement. `sandbox` est le seul environnement à ce stade (DT-008)."
+  description = "Environnement de déploiement (dev, staging, …). Fourni via -var-file=<env>.tfvars ; pas de défaut pour éviter tout apply implicite sur le mauvais env."
   type        = string
-  default     = "sandbox"
 
   validation {
     condition     = can(regex("^[a-z0-9]+$", var.environment))
-    error_message = "environment doit être en minuscules/chiffres (ex. sandbox, prod)."
+    error_message = "environment doit être en minuscules/chiffres (ex. dev, staging)."
   }
 }
 
@@ -66,10 +65,6 @@ variable "zone_id" {
 # CONTRAINTE DURE (DT-024) : app_hostname DOIT être distinct du FQDN servi par le
 # Cloudflare Tunnel existant et du site existant, sous peine de collision DNS.
 variable "app_hostname" {
-  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*). DOIT être distinct du FQDN du tunnel/site existant (DT-024). Requis si enable_custom_domains = true."
+  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*). DOIT être distinct du FQDN du tunnel/site existant (DT-024). Fourni par <env>.tfvars ; `<env>.pumasdepau.totoshomelab.com`. Requis si enable_custom_domains = true."
   type        = string
-  # Valeur du sous-domaine dédié de la sandbox (arbitrée avec l'humain). Sert
-  # de défaut au workflow CI (pas de tfvars en CI) ; sans effet tant que
-  # enable_custom_domains = false (ressources gated off).
-  default = "pumasdepau.totoshomelab.com"
 }

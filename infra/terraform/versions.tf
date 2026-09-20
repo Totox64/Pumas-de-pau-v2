@@ -14,15 +14,15 @@ terraform {
     }
   }
 
-  # Backend d'état : R2 distant verrouillé (DT-019 ACTÉE le 2026-08-26).
+  # Backend d'état multi-env : R2 distant verrouillé (DT-019 ACTÉE le 2026-08-26).
   # Bascule `local` → R2 pour l'`apply` partagé/CI (US-019). Le backend `s3` est
   # compatible R2 (S3-compatible), tout-Cloudflare (DT-002/004), résidence UE
   # (DT-006), verrouillage NATIF via `use_lockfile` (Terraform >= 1.10, SANS
   # DynamoDB). Voir README §Backend d'état pour bootstrap + migration.
   #
-  # IMPORTANT — bloc STATIQUE : Terraform n'interpole PAS de variable dans un
-  # bloc backend. Les valeurs ci-dessous sont non sensibles et committées ; les
-  # deux éléments dépendant du compte sont fournis HORS DÉPÔT :
+  # IMPORTANT — bloc PARTIEL : Terraform n'interpole PAS de variable dans un
+  # bloc backend. Les valeurs statiques (non sensibles) sont ci-dessous ; les
+  # éléments dépendant du compte et de l'environnement sont fournis HORS DÉPÔT :
   #   1. L'ENDPOINT R2 (contient l'ACCOUNT_ID) — NON committé. Fourni via la
   #      variable d'env standard du SDK AWS `AWS_ENDPOINT_URL_S3` :
   #        export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
@@ -30,9 +30,12 @@ terraform {
   #      git-ignoré) contenant `endpoints = { s3 = "https://<ACCOUNT_ID>...." }`.
   #   2. Les CREDENTIALS du backend = R2 Access Keys (≠ token provider), via
   #      `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (jamais loggés).
+  #   3. La CLE d'état PAR ENVIRONNEMENT, via `-backend-config="key=<env>/terraform.tfstate"` :
+  #      `dev/terraform.tfstate`, `staging/terraform.tfstate`, etc.
   backend "s3" {
-    bucket = "pumas-tfstate-sandbox"     # bucket R2 DÉDIÉ à l'état (≠ pumas-media-sandbox)
-    key    = "sandbox/terraform.tfstate" # clé/chemin de l'objet d'état
+    bucket = "pumas-tfstate" # bucket R2 d'état MULTI-ENV (une clé par env)
+    # key fourni HORS bloc : -backend-config="key=<env>/terraform.tfstate"
+    # (dev/terraform.tfstate, staging/terraform.tfstate). Voir README.
     region = "auto"                      # R2 n'a pas de région AWS → "auto"
 
     # endpoints.s3 fourni hors dépôt (AWS_ENDPOINT_URL_S3 ou -backend-config),
