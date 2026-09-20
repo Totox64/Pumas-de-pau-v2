@@ -9,7 +9,7 @@
 -- DESTRUCTIF & SANS REPRISE : `DROP TABLE users` sans INSERT..SELECT — les
 -- comptes existants sont perdus (les anciennes lignes n'ont ni first_name/
 -- last_name/birth_date, désormais NOT NULL). Acceptable car exécutée en
--- en environnement de test avant toute donnée réelle (DT-008, prod différée). À revoir avant
+-- environnement de test avant toute donnée réelle (DT-008, prod différée). À revoir avant
 -- l'ouverture prod si des comptes doivent survivre.
 
 PRAGMA foreign_keys = OFF;
