@@ -16,23 +16,30 @@ import { roleGuard } from './core/auth/role.guard';
  *
  * Les autres routes métier (vitrine US-003) remplaceront le reste des pages
  * de démonstration au fil des stories suivantes.
+ *
+ * Chaque route porte un `title` : affiché dans la barre compacte du shell et
+ * dans l'onglet du navigateur via `PageTitleStrategy` (core/navigation).
  */
 export const appRoutes: Route[] = [
   {
     path: '',
+    title: 'Accueil',
     loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
   {
     path: 'login',
+    title: 'Connexion',
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
   },
   {
     path: 'register',
+    title: 'Inscription',
     loadComponent: () =>
       import('./pages/register/register').then((m) => m.Register),
   },
   {
     path: 'access-denied',
+    title: 'Accès refusé',
     loadComponent: () =>
       import('./pages/access-denied/access-denied').then(
         (m) => m.AccessDenied,
@@ -40,12 +47,14 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'espace-coach',
+    title: 'Espace coach',
     canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
   },
   {
     path: 'bureau-admin',
+    title: 'Bureau admin',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/bureau-admin-hub/bureau-admin-hub').then(
@@ -54,12 +63,14 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'comptes',
+    title: 'Comptes',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/comptes/comptes').then((m) => m.Comptes),
   },
   {
     path: 'referentiel',
+    title: 'Référentiel',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/referentiel-home/referentiel-home').then(
@@ -68,6 +79,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'referentiel/categories',
+    title: 'Catégories',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/categories/categories').then(
@@ -76,6 +88,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'referentiel/equipes',
+    title: 'Équipes',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/teams/teams').then((m) => m.Teams),
@@ -85,12 +98,14 @@ export const appRoutes: Route[] = [
     // l'exigence de l'endpoint back — un `bureau-admin` sans rôle `coach`
     // n'y accède pas, rôles indépendants sans hiérarchie).
     path: 'referentiel/equipes/:id/effectif',
+    title: 'Effectif',
     canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/referentiel/effectif/effectif').then((m) => m.Effectif),
   },
   {
     path: 'referentiel/joueurs',
+    title: 'Joueurs',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/players/players').then((m) => m.Players),
