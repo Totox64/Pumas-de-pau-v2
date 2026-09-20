@@ -136,20 +136,31 @@ jobs:
         uses: actions/github-script@v7
         env:
           PR_NUMBER: ${{ inputs.pr_number }}
+          DEPLOY_OK: ${{ needs.deploy-worker.result == 'success' && needs.deploy-pages.result == 'success' }}
         with:
           script: |
             const marker = '<!-- pumas-pr-preview -->';
             const issue_number = Number(process.env.PR_NUMBER);
+            const deployOk = process.env.DEPLOY_OK === 'true';
             const url = 'https://dev.pumasdepau.totoshomelab.com';
-            const body = [
-              marker,
-              '### 🚀 PR déployée sur l\'environnement dev',
-              '',
-              `- **Application (same-origin)** : [${url}](${url})`,
-              '',
-              `_Déployé pour le commit ${context.sha.slice(0, 7)} — environnement dev (une PR à la fois)._`,
-            ].join('\n');
             const { owner, repo } = context.repo;
+            const pr = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
+            const sha = pr.data.head.sha.slice(0, 7);
+            const body = deployOk
+              ? [
+                  marker,
+                  '### 🚀 PR déployée sur l\'environnement dev',
+                  '',
+                  `- **Application (same-origin)** : [${url}](${url})`,
+                  '',
+                  `_Déployé pour le commit ${sha} — environnement dev (une PR à la fois)._`,
+                ].join('\n')
+              : [
+                  marker,
+                  '### ⚠️ Déploiement sur dev échoué',
+                  '',
+                  `Le déploiement du commit ${sha} sur l'environnement dev a échoué — voir les logs du run.`,
+                ].join('\n');
             const { data: comments } = await github.rest.issues.listComments({
               owner, repo, issue_number, per_page: 100,
             });

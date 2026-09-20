@@ -49,7 +49,10 @@ jobs:
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     concurrency:
-      group: terraform-${{ inputs.env }}
+      # Groupe partagé `tf-<env>` (aussi utilisé par deploy-infra.yml) : sérialise
+      # tout apply Terraform d'un même env, qu'il soit auto (cd/deploy-pr) ou
+      # manuel (bootstrap). cancel-in-progress:false — jamais couper un apply.
+      group: tf-${{ inputs.env }}
       cancel-in-progress: false
     defaults:
       run:

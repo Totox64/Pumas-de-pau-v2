@@ -105,7 +105,7 @@
     "d1-migrate-local": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler d1 migrations apply pumas-db-{args.env} --local --env {args.env}",
+        "command": "wrangler d1 migrations apply pumas-db --local",
         "cwd": "apps/api"
       }
     },

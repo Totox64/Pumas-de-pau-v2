@@ -28,7 +28,7 @@ on:
           - apply
 
 concurrency:
-  group: deploy-infra-${{ inputs.env }}
+  group: tf-${{ inputs.env }}
   cancel-in-progress: false
 
 permissions:
