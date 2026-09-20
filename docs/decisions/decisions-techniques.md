@@ -303,18 +303,20 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
-### [DT-022] Budget de bundle front : `maximumWarning` 510 kB
-- 2026-08-17 · actée · liens : DT-010
-- **Décision** : `apps/web/project.json` : `maximumWarning` **510 kB**,
+### [DT-022] Budget de bundle front : `maximumWarning` 660 kB
+- 2026-08-17 · actée (relevée 2026-09-20) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/web/project.json` : `maximumWarning` **660 kB**,
   `maximumError` **1 Mo**. Tout relèvement ultérieur est justifié en revue et
   escaladé s'il traduit une dérive ; priorité aux mitigations (lazy-loading,
   imports Material standalone ciblés).
-- **Pourquoi** : le bundle initial atteint 502,07 kB à cause d'un couplage
-  Angular Material ↔ Forms (`forwardRef()` non annotés `@__PURE__`) non
-  éliminable par tree-shaking ; renoncer à Material/Reactive Forms contredirait DT-010.
-- **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget.
-- **Impact** : **dette assumée** ~2 kB imputables à la librairie, marge ~8 kB ;
-  vigilance sur chaque évolution UI.
+- **Pourquoi** : bundle initial ~647 kB : couplage Material ↔ Forms non
+  tree-shakable (base historique), shell de navigation (toolbar/sidenav), et
+  `MatTooltip` du repli de rôles compact qui tire le CDK Overlay (~82 kB) dans
+  le bundle **initial** — coût assumé pour le détail des rôles au tactile.
+- **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
+  `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
+- **Impact** : **dette assumée** ~82 kB imputables à l'Overlay, marge ~13 kB ;
+  vigilance accrue sur chaque évolution UI, Overlay désormais en bundle initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9

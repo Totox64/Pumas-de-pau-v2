@@ -32,6 +32,10 @@
   --grey-200: #e2e0da;
   --grey-50: #f2f1ee;
 
+  // Texte des items de navigation sur fond `--black` (charte §E : items
+  // 14 px #D8D8D8, actif blanc). Contraste ≈ 13:1 sur noir.
+  --nav-item: #d8d8d8;
+
   // --- Sémantiques — statut UNIQUEMENT, jamais décoratif (charte §B) --------
   --win: #2f7d4f;
   --loss: #b23b3b;

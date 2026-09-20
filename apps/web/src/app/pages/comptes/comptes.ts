@@ -11,9 +11,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import type { AccountDto, CategoryDto, Role, TeamDto } from '@pumas/shared-contracts';
+import type { AccountDto, CategoryDto, TeamDto } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
   countSansRole, matchesFilter, matchesSearch, sortAccounts,
@@ -162,9 +163,7 @@ export class Comptes implements OnInit {
     return this.teamName()[id] ?? id;
   }
 
-  protected roleLabel(role: Role): string {
-    return { joueur: 'Joueur', coach: 'Coach', 'bureau-admin': 'Bureau' }[role];
-  }
+  protected readonly roleLabel = roleLabel;
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
     if (this.sortKey() !== key) return null;

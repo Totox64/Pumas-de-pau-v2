@@ -1,205 +1,40 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatBadge } from '@angular/material/badge';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
+import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { BehaviorSubject, map, of } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserDto } from '@pumas/shared-contracts';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { AuthService } from './core/auth/auth.service';
+import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 
 /**
- * Double de test pour `BreakpointObserver` : permet de piloter explicitement
- * si le viewport est considere "handset" (mobile) sans dependre de
- * `window.matchMedia` (non fiable sous jsdom). Adossé à un `BehaviorSubject`
- * (plutôt qu'un `of()` figé) pour pouvoir **simuler un changement de
- * breakpoint en cours de vie du composant** (`setMatches`), nécessaire au
- * test de réconciliation du `linkedSignal` (BUG003-T01).
+ * Double de `BreakpointObserver` : pilote le format compact (< 960 px) sans
+ * dépendre de `window.matchMedia` (non fiable sous jsdom). `BehaviorSubject`
+ * pour simuler un changement de format en cours de vie (`setCompact`).
  */
 class FakeBreakpointObserver {
   private readonly matches$: BehaviorSubject<boolean>;
 
-  constructor(initialMatches: boolean) {
-    this.matches$ = new BehaviorSubject(initialMatches);
+  constructor(initialCompact: boolean) {
+    this.matches$ = new BehaviorSubject(initialCompact);
   }
 
   observe() {
     return this.matches$.pipe(map((matches) => ({ matches, breakpoints: {} })));
   }
 
-  setMatches(matches: boolean): void {
-    this.matches$.next(matches);
+  setCompact(compact: boolean): void {
+    this.matches$.next(compact);
   }
 }
 
-/** @returns le double `FakeBreakpointObserver`, pilotable via `setMatches()`. */
-function configureTestBed(isHandset: boolean): FakeBreakpointObserver {
-  const fakeBreakpointObserver = new FakeBreakpointObserver(isHandset);
-  TestBed.configureTestingModule({
-    imports: [App],
-    providers: [
-      ...appConfig.providers,
-      {
-        provide: BreakpointObserver,
-        useValue: fakeBreakpointObserver,
-      },
-    ],
-  });
-  return fakeBreakpointObserver;
-}
-
-describe('App', () => {
-  beforeEach(async () => {
-    configureTestBed(false);
-    await TestBed.compileComponents();
-  });
-
-  it('creates the root component', () => {
-    const fixture = TestBed.createComponent(App);
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('affiche le lockup du club dans la toolbar (charte §E)', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    const logo = compiled.querySelector(
-      'mat-toolbar img.app-shell__logo',
-    ) as HTMLImageElement | null;
-    expect(logo).toBeTruthy();
-    expect(logo?.getAttribute('src')).toBe(
-      '/theme/logo/pumas-lockup-dark.svg',
-    );
-    expect(logo?.getAttribute('alt')).toBe('Pumas de Pau');
-  });
-
-  it('propose un lien de navigation Accueil dans le sidenav', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(
-      compiled.querySelector('mat-sidenav a[routerLink="/"]'),
-    ).toBeTruthy();
-  });
-});
-
-describe('App — sidenav responsive (mobile-first, DT-009/010)', () => {
-  it('est ferme (mode "over") par defaut sur un viewport handset', async () => {
-    configureTestBed(true);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance['sidenavMode']()).toBe('over');
-    expect(fixture.componentInstance['sidenavOpened']()).toBe(false);
-  });
-
-  it('s’ouvre quand on clique sur le bouton menu, sur un viewport handset', async () => {
-    configureTestBed(true);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const menuButton = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[aria-label="Afficher ou masquer le menu de navigation"]',
-    ) as HTMLButtonElement;
-    menuButton.click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance['sidenavOpened']()).toBe(true);
-  });
-
-  it('est en mode "side", ouvert par défaut, mais repliable au clic sur le bouton menu (BUG003-T01)', async () => {
-    configureTestBed(false);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance['sidenavMode']()).toBe('side');
-    expect(fixture.componentInstance['sidenavOpened']()).toBe(true);
-
-    const menuButton = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[aria-label="Afficher ou masquer le menu de navigation"]',
-    ) as HTMLButtonElement;
-
-    menuButton.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance['sidenavOpened']()).toBe(false);
-
-    menuButton.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance['sidenavOpened']()).toBe(true);
-  });
-
-  it('réconcilie vers le nouveau défaut après un override manuel quand le breakpoint change (BUG003-T01)', async () => {
-    // Ce test prouve que `linkedSignal` **discarde** un override manuel
-    // périmé au changement de breakpoint, plutôt que de le laisser
-    // "coller" (ce qu'un simple `signal` figé ferait). Une bascule
-    // aller-retour du breakpoint inverse le défaut deux fois ; si la
-    // réconciliation n'avait pas lieu, la valeur resterait bloquée sur le
-    // dernier override manuel au lieu de suivre le nouveau défaut desktop.
-    const fakeBreakpointObserver = configureTestBed(false);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-
-    // Desktop : ouvert par défaut.
-    expect(component['sidenavOpened']()).toBe(true);
-
-    // Override manuel : replié, en désaccord avec le défaut desktop (true).
-    const menuButton = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[aria-label="Afficher ou masquer le menu de navigation"]',
-    ) as HTMLButtonElement;
-    menuButton.click();
-    fixture.detectChanges();
-    expect(component['sidenavOpened']()).toBe(false);
-
-    // Bascule vers "handset" : le défaut handset (fermé) coïncide avec
-    // l'override précédent — étape intermédiaire, pas encore probante seule.
-    fakeBreakpointObserver.setMatches(true);
-    fixture.detectChanges();
-    expect(component['sidenavMode']()).toBe('over');
-    expect(component['sidenavOpened']()).toBe(false);
-
-    // Retour à "desktop" : si la réconciliation a bien eu lieu à l'étape
-    // précédente (discard de l'override), le défaut recalculé ici est de
-    // nouveau `true` — **différent** du dernier override manuel (`false`),
-    // ce qui prouve que ce n'est pas une valeur figée qui aurait "collé".
-    fakeBreakpointObserver.setMatches(false);
-    fixture.detectChanges();
-    expect(component['sidenavMode']()).toBe('side');
-    expect(component['sidenavOpened']()).toBe(true);
-  });
-});
-
-const COACH: UserDto = {
-  id: 'u1',
-  email: 'coach@pumas.fr',
-  firstName: 'X',
-  lastName: 'Y',
-  birthDate: '1990-01-01',
-  roles: ['coach'],
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-const ADMIN: UserDto = {
-  id: 'u2',
-  email: 'admin@pumas.fr',
-  firstName: 'X',
-  lastName: 'Y',
-  birthDate: '1990-01-01',
-  roles: ['bureau-admin'],
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-
-/** Double minimal d'`AuthService`, pilotable par test (shell, rôles indépendants). */
+/** Double minimal d'`AuthService`, pilotable par test (rôles indépendants). */
 class FakeAuthService {
   private user: UserDto | null = null;
   readonly logout = vi.fn().mockReturnValue(of(undefined));
@@ -221,147 +56,387 @@ class FakeAuthService {
   }
 }
 
-function configureShellAuthTestBed(fakeAuth: FakeAuthService): void {
+const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+const COACH: UserDto = { ...BASE, id: 'u1', email: 'coach@pumas.fr', roles: ['coach'] };
+const ADMIN: UserDto = { ...BASE, id: 'u2', email: 'admin@pumas.fr', roles: ['bureau-admin'] };
+const MULTI: UserDto = {
+  ...BASE,
+  id: 'u3',
+  email: 'multi@pumas.fr',
+  roles: ['joueur', 'bureau-admin', 'coach'],
+};
+const SANS_ROLE: UserDto = { ...BASE, id: 'u4', email: 'nouveau@pumas.fr', roles: [] };
+
+interface ShellOptions {
+  compact?: boolean;
+  user?: UserDto | null;
+  pageTitle?: string;
+  routes?: Parameters<typeof provideRouter>[0];
+}
+
+function configureShell({ compact = false, user = null, pageTitle = '', routes = [] }: ShellOptions = {}) {
+  const breakpoints = new FakeBreakpointObserver(compact);
+  const auth = new FakeAuthService();
+  auth.setUser(user);
   TestBed.configureTestingModule({
     imports: [App],
     providers: [
-      provideRouter([]),
-      { provide: BreakpointObserver, useValue: new FakeBreakpointObserver(false) },
-      { provide: AuthService, useValue: fakeAuth as unknown as AuthService },
+      provideRouter(routes),
+      { provide: BreakpointObserver, useValue: breakpoints },
+      { provide: AuthService, useValue: auth as unknown as AuthService },
+      { provide: PageTitleStrategy, useValue: { pageTitle: signal(pageTitle) } },
     ],
   });
+  return { breakpoints, auth };
 }
 
-describe('App — navigation conditionnelle par rôles indépendants', () => {
-  it('propose un lien de connexion et aucun lien de déconnexion quand personne n’est connecté', async () => {
-    const fakeAuth = new FakeAuthService();
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
+async function render(): Promise<ComponentFixture<App>> {
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return fixture;
+}
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/login"]')).toBeTruthy();
-    expect(compiled.textContent).not.toContain('Déconnexion');
+function q<T extends Element = HTMLElement>(fixture: ComponentFixture<App>, selector: string): T | null {
+  return (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+}
+
+function texts(fixture: ComponentFixture<App>, selector: string): string[] {
+  return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(selector)).map((el) =>
+    (el.textContent ?? '').trim(),
+  );
+}
+
+const MENU_BUTTON = 'button[aria-label="Afficher ou masquer le menu de navigation"]';
+
+@Component({ standalone: true, template: '' })
+class Stub {}
+
+describe('App — configuration applicative', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        ...appConfig.providers,
+        { provide: BreakpointObserver, useValue: new FakeBreakpointObserver(false) },
+      ],
+    });
   });
 
-  it('propose la déconnexion, et aucun lien de connexion, une fois connecté', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(COACH);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/login"]')).toBeFalsy();
-    expect(compiled.textContent).toContain('Déconnexion');
+  it('creates the root component', async () => {
+    const fixture = await render();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('n’affiche ni « Espace coach » ni « Bureau admin » pour un visiteur non connecté', async () => {
-    const fakeAuth = new FakeAuthService();
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
+  it('branche PageTitleStrategy comme TitleStrategy du routeur (même instance)', () => {
+    expect(TestBed.inject(TitleStrategy)).toBe(TestBed.inject(PageTitleStrategy));
+  });
+});
+
+describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', () => {
+  it('affiche le lockup du club, lié à l’accueil (charte §E)', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    const logo = q<HTMLImageElement>(fixture, 'mat-toolbar a[routerLink="/"] img.app-shell__logo');
+    expect(logo).toBeTruthy();
+    expect(logo?.getAttribute('src')).toBe('/theme/logo/pumas-lockup-dark.svg');
+    expect(logo?.getAttribute('alt')).toBe('Pumas de Pau');
+  });
+
+  it('rend la navigation en ligne, sans menu latéral ni hamburger', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeTruthy();
+    expect(q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]')).toBeTruthy();
+    expect(q(fixture, 'mat-sidenav')).toBeFalsy();
+    expect(q(fixture, MENU_BUTTON)).toBeFalsy();
+    expect(q(fixture, '[data-testid="page-title"]')).toBeFalsy();
+  });
+
+  it('enveloppe la barre dans un landmark banner (<header>)', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    expect(q(fixture, 'header mat-toolbar.app-shell__bar')).toBeTruthy();
+  });
+
+  it('offre un lien d’évitement (skip link) vers le contenu principal', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    const skip = q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link');
+    expect(skip?.getAttribute('href')).toBe('#main-content');
+    expect(q(fixture, 'main#main-content')).toBeTruthy();
+  });
+
+  it('expose la page courante aux lecteurs d’écran (aria-current="page") sur le lien actif', async () => {
+    configureShell({
+      compact: false,
+      user: ADMIN,
+      routes: [
+        { path: '', component: Stub },
+        { path: 'comptes', component: Stub },
+      ],
+    });
+    const fixture = await render();
+    await TestBed.inject(Router).navigate(['/comptes']);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/espace-coach"]')).toBeFalsy();
-    expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeFalsy();
+    const active = q(fixture, 'nav[data-testid="session-nav"] a[data-testid="nav-comptes"]');
+    expect(active?.getAttribute('aria-current')).toBe('page');
+    const home = q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]');
+    expect(home?.hasAttribute('aria-current')).toBe(false);
+  });
+});
+
+describe('App — format compact (< 960 px) : hamburger + menu latéral', () => {
+  it('rend le hamburger et un menu latéral fermé, sans navigation en ligne', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    expect(q(fixture, MENU_BUTTON)).toBeTruthy();
+    expect(q(fixture, 'mat-sidenav')).toBeTruthy();
+    expect(q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]')).toBeTruthy();
+    expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeFalsy();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offre aussi le lien d’évitement en compact', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    expect(
+      q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link')?.getAttribute('href'),
+    ).toBe('#main-content');
+    expect(q(fixture, 'main#main-content')).toBeTruthy();
+  });
+
+  it('lie le hamburger au tiroir (aria-controls) et libellise le landmark du menu', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    const drawerId = q(fixture, 'mat-sidenav')?.getAttribute('id');
+    expect(drawerId).toBeTruthy();
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-controls')).toBe(drawerId);
+    expect(
+      q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]')?.getAttribute('aria-label'),
+    ).toBe('Navigation principale');
+  });
+
+  it('ouvre le menu au clic sur le hamburger', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('affiche le titre de la page courante dans la barre', async () => {
+    configureShell({ compact: true, pageTitle: 'Comptes' });
+    const fixture = await render();
+    expect(q(fixture, 'mat-toolbar [data-testid="page-title"]')?.textContent?.trim()).toBe('Comptes');
+  });
+
+  it('referme le menu après un clic sur un lien', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    q<HTMLAnchorElement>(fixture, 'mat-sidenav a[routerLink="/"]')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+
+  it('resynchronise l’état quand Material referme le tiroir (Échap/backdrop)', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+
+    fixture.debugElement.query(By.css('mat-sidenav')).triggerEventHandler('openedChange', false);
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+
+  it('place l’email dans le pied du menu, pas dans la barre', async () => {
+    configureShell({ compact: true, user: COACH });
+    const fixture = await render();
+    expect(q(fixture, 'mat-toolbar [data-testid="account-email"]')).toBeFalsy();
+    expect(q(fixture, 'mat-sidenav [data-testid="account-email"]')?.textContent?.trim()).toBe(
+      'coach@pumas.fr',
+    );
+  });
+
+  it('retire le menu et le remet à fermé quand le format passe à étendu', async () => {
+    const { breakpoints } = configureShell({ compact: true });
+    const fixture = await render();
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+
+    breakpoints.setCompact(false);
+    fixture.detectChanges();
+    expect(q(fixture, 'mat-sidenav')).toBeFalsy();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+
+    breakpoints.setCompact(true);
+    fixture.detectChanges();
+    expect(q(fixture, 'mat-sidenav')).toBeTruthy();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+});
+
+describe.each([
+  { label: 'étendu', compact: false },
+  { label: 'compact', compact: true },
+])('App — navigation conditionnelle par rôles indépendants (format $label)', ({ compact }) => {
+  it('propose Connexion et aucune Déconnexion quand personne n’est connecté', async () => {
+    configureShell({ compact });
+    const fixture = await render();
+    expect(q(fixture, 'a[routerLink="/login"]')).toBeTruthy();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Déconnexion');
+  });
+
+  it('propose Déconnexion et aucune Connexion une fois connecté', async () => {
+    configureShell({ compact, user: COACH });
+    const fixture = await render();
+    expect(q(fixture, 'a[routerLink="/login"]')).toBeFalsy();
+    expect(q(fixture, 'button[data-testid="logout"]')).toBeTruthy();
+  });
+
+  it('n’affiche ni « Espace coach » ni « Bureau admin » pour un visiteur', async () => {
+    configureShell({ compact });
+    const fixture = await render();
+    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
+    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
   });
 
   it('affiche « Espace coach » mais pas « Bureau admin » pour un coach', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(COACH);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/espace-coach"]')).toBeTruthy();
-    expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeFalsy();
+    configureShell({ compact, user: COACH });
+    const fixture = await render();
+    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeTruthy();
+    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
   });
 
-  it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach (rôles indépendants)', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(ADMIN);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/espace-coach"]')).toBeFalsy();
-    expect(compiled.querySelector('a[routerLink="/bureau-admin"]')).toBeTruthy();
+  it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach', async () => {
+    configureShell({ compact, user: ADMIN });
+    const fixture = await render();
+    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
+    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
   });
 
-  it('n’affiche pas « Comptes » pour un coach', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(COACH);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
+  it('n’affiche « Comptes » que pour un bureau-admin', async () => {
+    configureShell({ compact, user: COACH });
+    let fixture = await render();
+    expect(q(fixture, '[data-testid="nav-comptes"]')).toBeFalsy();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('[data-testid="nav-comptes"]')).toBeFalsy();
+    TestBed.resetTestingModule();
+    configureShell({ compact, user: ADMIN });
+    fixture = await render();
+    expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
   });
 
-  it('affiche « Comptes » pour un bureau-admin', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(ADMIN);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('[data-testid="nav-comptes"]')).toBeTruthy();
-  });
-
-  it('la déconnexion appelle AuthService.logout() et ramène vers l’accueil', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(COACH);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
+  it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
+    const { auth } = configureShell({ compact, user: COACH });
+    const fixture = await render();
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    await fixture.whenStable();
+
+    q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
     fixture.detectChanges();
 
-    const logoutButton = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[data-testid="logout"]',
-    ) as HTMLButtonElement;
-    logoutButton.click();
-    fixture.detectChanges();
-
-    expect(fakeAuth.logout).toHaveBeenCalled();
+    expect(auth.logout).toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith('/');
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
   });
 
-  it('n’utilise aucune icône Material (glyphe de police retirée pour RGPD) dans les nouveaux liens de session', async () => {
-    const fakeAuth = new FakeAuthService();
-    fakeAuth.setUser(ADMIN);
-    configureShellAuthTestBed(fakeAuth);
-    await TestBed.compileComponents();
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    fixture.detectChanges();
+  it('n’utilise aucune icône Material dans les liens de session', async () => {
+    configureShell({ compact, user: ADMIN });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="session-nav"] mat-icon')).toBeFalsy();
+  });
+});
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const sessionSection = compiled.querySelector(
-      '[data-testid="session-nav"]',
-    ) as HTMLElement;
-    expect(sessionSection).toBeTruthy();
-    expect(sessionSection.querySelector('mat-icon')).toBeFalsy();
+describe('App — zone compte (badges de rôle, email)', () => {
+  it('affiche un badge par rôle porté, dans l’ordre Bureau · Coach · Joueur', async () => {
+    configureShell({ compact: false, user: MULTI });
+    const fixture = await render();
+    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual([
+      'Bureau',
+      'Coach',
+      'Joueur',
+    ]);
+  });
+
+  it('n’affiche aucun badge pour un compte sans rôle', async () => {
+    configureShell({ compact: false, user: SANS_ROLE });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
+  });
+
+  it('garde le badge nommé dans la barre au format compact quand un seul rôle est porté', async () => {
+    configureShell({ compact: true, user: ADMIN });
+    const fixture = await render();
+    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual(['Bureau']);
+    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+  });
+
+  it('en compact, replie plusieurs rôles en un badge Material chiffré (détail en tooltip)', async () => {
+    configureShell({ compact: true, user: MULTI });
+    const fixture = await render();
+
+    // Le titre reprend la main : plus de liste de badges dépliée.
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
+
+    // Une vignette unique portant le nombre de rôles.
+    const summary = q(fixture, 'mat-toolbar [data-testid="role-badges-summary"]');
+    expect(summary).toBeTruthy();
+    const badge = fixture.debugElement
+      .query(By.directive(MatBadge))
+      .injector.get(MatBadge);
+    expect(String(badge.content)).toBe('3');
+
+    // Détail complet accessible : tooltip Material + aria-label.
+    const tooltip = fixture.debugElement
+      .query(By.directive(MatTooltip))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Bureau · Coach · Joueur');
+    expect(summary?.getAttribute('aria-label')).toContain('Bureau · Coach · Joueur');
+
+    // Focusable au clavier : le tooltip s'ouvre aussi au focus, pas seulement
+    // au survol souris / appui long tactile.
+    expect(summary?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('au format étendu, garde tous les badges nommés même avec plusieurs rôles', async () => {
+    configureShell({ compact: false, user: MULTI });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual([
+      'Bureau',
+      'Coach',
+      'Joueur',
+    ]);
+  });
+
+  it('affiche l’email dans la barre au format étendu', async () => {
+    configureShell({ compact: false, user: ADMIN });
+    const fixture = await render();
+    expect(q(fixture, 'mat-toolbar [data-testid="account-email"]')?.textContent?.trim()).toBe(
+      'admin@pumas.fr',
+    );
+  });
+
+  it('n’affiche ni email ni badge pour un visiteur, mais le bouton Connexion dans la barre', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="account-email"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
+    expect(q(fixture, 'mat-toolbar a[routerLink="/login"]')).toBeTruthy();
   });
 });

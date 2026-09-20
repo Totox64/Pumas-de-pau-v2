@@ -108,6 +108,8 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
       '--grey-400': '#9a9a9a',
       '--grey-200': '#e2e0da',
       '--grey-50': '#f2f1ee',
+      // Texte des items de navigation sur fond noir (charte §E).
+      '--nav-item': '#d8d8d8',
       '--win': '#2f7d4f',
       '--loss': '#b23b3b',
       '--pending': '#c07a1e',

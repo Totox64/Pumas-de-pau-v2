@@ -252,3 +252,12 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     });
   });
 });
+
+describe('appRoutes — titre de page (barre compacte + onglet navigateur)', () => {
+  it('chaque route déclare un `title` non vide', () => {
+    for (const route of appRoutes) {
+      expect(typeof route.title, `route "${route.path}"`).toBe('string');
+      expect((route.title as string).length, `route "${route.path}"`).toBeGreaterThan(0);
+    }
+  });
+});

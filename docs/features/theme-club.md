@@ -136,6 +136,25 @@ Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
 en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
 `2px --pumas-gold`. Bouton « Espace membre » en contour clair à droite.
 
+**Navigation applicative (shell)** — deux formats, mêmes tokens que la
+navigation publique (`app.ts` / `app.html` / `app.scss`) :
+- **Étendu (≥ 960 px)** : plaque `--black`, lockup SVG à gauche, liens de
+  navigation en ligne 14 px `--nav-item`, lien actif blanc souligné
+  `2px solid --pumas-gold` ; à droite, badges de rôle (`--font-label` 12 px
+  capitales, or sur `--ink`), email tronqué, bouton « Déconnexion »/« Connexion »
+  en contour clair `--nav-item`.
+- **Compact (56 px)** : hamburger, titre de la page courante en
+  `--font-label` 17 px capitales or ; **rôles** — un seul rôle : badge nommé
+  inchangé ; **plusieurs rôles** : repliés en une vignette Material chiffrée
+  (icône `badge` + `MatBadge` au nombre de rôles, or sur `--ink`) pour laisser
+  la pleine largeur au titre, détail (« Bureau · Coach · Joueur », ordre
+  DT-032) en tooltip `MatTooltip` (survol souris, focus clavier, appui long
+  tactile) et en `aria-label` ;
+  aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
+  `--black`, 280 px) avec lockup en tête, liens `--nav-item` (actif : blanc +
+  filet or vertical), pied avec email et déconnexion (ou bouton « Connexion »
+  seul si anonyme).
+
 ## F. Données sportives
 - **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
   lignes 15 px séparées par `1px solid #F0EFE9` ; date en `--grey-700`, rencontre
@@ -176,6 +195,7 @@ composant : tout passe par ces variables.
   --grey-400: #9a9a9a;
   --grey-200: #e2e0da;
   --grey-50: #f2f1ee;
+  --nav-item: #d8d8d8;
   --white: #ffffff;
 
   --win: #2f7d4f;
@@ -229,9 +249,11 @@ construit exclusivement sur les tokens ci-dessus.
 
 ## Références
 - Décisions : [`DT-031`](../decisions/decisions-techniques.md) (thème / mapping
-  Material), `DT-006` (auto-hébergement des polices), `DT-010` (Angular Material),
-  `DT-030` (police d'icônes), `DT-022` (budget de bundle).
+  Material), `DT-006` (auto-hébergement des polices), `DT-009` (mobile-first),
+  `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
+  bundle).
 - Code : `apps/web/src/styles/theme/**`, `apps/web/src/styles.scss`,
-  `apps/web/public/theme/fonts/**`.
+  `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
+  `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-09-05.
+**Dernière mise à jour** : 2026-09-20.

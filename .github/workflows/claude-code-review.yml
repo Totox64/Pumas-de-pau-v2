@@ -50,7 +50,7 @@ jobs:
                l'auteur (le compte de cette Action) et qui sont encore non résolus.
             2. Pour chacun, lis le code concerné tel qu'il est à HEAD_SHA
                (`git show ${{ github.event.pull_request.head.sha }}:<chemin>`) et
-               juge si le finding est désormais traité.
+               juge si le finding est désormais traité ou si un commentaire rend le retour acceptable.
             3. Si — et seulement si — il l'est, résous la conversation :
                ```
                gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<threadId>
