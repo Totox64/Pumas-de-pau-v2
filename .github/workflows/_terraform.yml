@@ -1,0 +1,123 @@
+name: _terraform (reusable)
+
+# Workflow RÉUTILISABLE (workflow_call) : terraform init/plan/apply pour UN env.
+# Apply AUTOMATIQUE (arbitrage humain 2026-09-20, DT-025 réécrite) : plus de gate
+# 2-runs. Garde-fous CONSERVÉS : backend != local, PAS de destroy, concurrency par
+# env, plan archivé (traçabilité), guard secrets -> skipped propre (DT-020).
+
+on:
+  workflow_call:
+    inputs:
+      env:
+        description: "Environnement cible (dev|staging)."
+        type: string
+        required: true
+      ref:
+        description: >-
+          Réf Git à appliquer (défaut : réf déclencheuse du workflow appelant).
+          deploy-pr.yml passe refs/pull/<n>/head pour appliquer l'infra DE LA PR
+          (symétrie « de bout en bout », DT-025) ; cd.yml laisse le défaut (main).
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: '1.10.5'
+  TF_INPUT: 'false'
+
+jobs:
+  guard:
+    name: Guard (secrets Cloudflare + R2 présents ?)
+    runs-on: ubuntu-latest
+    outputs:
+      has_secrets: ${{ steps.check.outputs.has_secrets }}
+    steps:
+      - name: Vérifier la présence des secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+            echo "Secrets absents : apply infra skipped (dégradation propre, DT-020)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  apply:
+    name: Terraform apply (${{ inputs.env }})
+    needs: [guard]
+    if: needs.guard.outputs.has_secrets == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      # Groupe partagé `tf-<env>` (aussi utilisé par deploy-infra.yml) : sérialise
+      # tout apply Terraform d'un même env, qu'il soit auto (cd/deploy-pr) ou
+      # manuel (bootstrap). cancel-in-progress:false — jamais couper un apply.
+      group: tf-${{ inputs.env }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
+      TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Terraform (CLI épinglée)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform init (backend R2, clé par env)
+        run: terraform init -input=false -backend-config="key=${{ inputs.env }}/terraform.tfstate"
+
+      - name: Garde-fou — refuser un backend d'état `local`
+        run: |
+          if [ ! -f .terraform/terraform.tfstate ]; then
+            backend_type="local"
+          else
+            backend_type="$(jq -r '.backend.type // "local"' .terraform/terraform.tfstate)"
+          fi
+          echo "Backend d'état résolu : ${backend_type}"
+          if [ "$backend_type" = "local" ]; then
+            echo "::error::Backend d'état = 'local'. Apply refusé (DT-019)."
+            exit 1
+          fi
+
+      # `fmt -check` a été déplacé vers ci.yml (gate PR) : un drift de FORME ne
+      # doit pas bloquer une livraison staging dans ce chemin d'apply auto
+      # (DT-025). `validate` reste ici : offline, cheap, fail-fast sur une config
+      # réellement invalide juste avant le plan/apply.
+      - name: Terraform validate
+        run: terraform validate -no-color
+
+      - name: Terraform plan (-var-file=<env>.tfvars, -out=tfplan)
+        run: terraform plan -input=false -no-color -var-file="${{ inputs.env }}.tfvars" -out=tfplan
+
+      - name: Archiver le plan (artefact, traçabilité)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.env }}
+          path: infra/terraform/tfplan
+          retention-days: 5
+          if-no-files-found: error
+
+      - name: Terraform apply (auto-approve du plan archivé)
+        run: terraform apply -input=false -no-color tfplan

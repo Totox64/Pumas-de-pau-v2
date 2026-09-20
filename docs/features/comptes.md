@@ -205,7 +205,7 @@ rôles compris — pas de route dédiée par champ.
   recevoir ses nouveaux rôles.
 - Migration `0004_comptes.sql` **destructive et sans reprise** (`DROP TABLE
   users`) : les comptes existants avant son exécution sont perdus. Acceptable
-  car jouée en sandbox avant toute donnée réelle (DT-008) ; à revoir avant
+  car jouée en environnement de test avant toute donnée réelle (DT-008) ; à revoir avant
   l'ouverture prod si des comptes doivent survivre.
 
 ## Références

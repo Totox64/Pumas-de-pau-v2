@@ -1,4 +1,4 @@
--- Migration 0001 — baseline du schéma D1 (`pumas-db-sandbox`).
+-- Migration 0001 — baseline du schéma D1 (`pumas-db-<env>`).
 --
 -- SOCLE-T03 : migration **initiale volontairement vide** (aucun DDL). Elle sert
 -- de socle applicable proprement et valide l'outillage `wrangler d1 migrations`

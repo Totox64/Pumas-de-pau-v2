@@ -56,12 +56,13 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : **Terraform** = ressources d'infra déclaratives (DNS, projet
   Pages, D1, KV, R2, domaines/routes). **wrangler + GitHub Actions** = déploiement
   du code du Worker et migrations D1. La CI/CD applicative (`ci.yml`, `cd.yml`)
-  ne touche jamais à l'infra. **Exception unique et cadrée** : un seul workflow à
-  `workflow_dispatch` strict peut exécuter `terraform plan` et `apply` (DT-025),
-  sous garde-fous : aucun trigger automatique ; plan archivé et relu avant apply ;
-  apply qui rejoue le plan archivé ; confirmation humaine explicite entre les
-  deux ; traçabilité (auteur, sorties) ; pas de `terraform destroy` ; backend
-  d'état R2 obligatoire (DT-019).
+  ne réalise **aucun `apply` infra** (seul un gate de forme `terraform fmt` en
+  lecture seule, sans credentials, vit dans `ci.yml`). **Exception cadrée** :
+  l'`apply` Terraform est exécuté **automatiquement par environnement** dans les
+  pipelines (cd.yml → staging, deploy-pr.yml → dev, via `_terraform.yml`), sous
+  garde-fous : backend R2 obligatoire (DT-019), refus si backend `local`, pas de
+  `terraform destroy`, `concurrency` par env, plan archivé ; un wrapper manuel
+  (`deploy-infra.yml`) couvre le bootstrap (DT-025).
 - **Pourquoi** : sans partage explicite, IaC et CI se marchent dessus ; Terraform
   gère mal le cycle de vie applicatif et les migrations.
 - **Écarté** : tout piloter par Terraform (code et migrations inclus).
@@ -118,13 +119,18 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : chaîne de contenu simple ; le prerender reste réactivable sans
   changer l'architecture si le besoin SEO se confirme.
 
-### [DT-008] Un seul environnement (sandbox)
-- 2026-08-09 · actée · liens : DF-001, DT-020, DT-026, PO-T3
-- **Décision** : un seul environnement de test **sandbox** ; une production
-  séparée est une décision **différée**.
-- **Pourquoi** : phase de test/adoption, surcoût injustifié.
-- **Écarté** : sandbox + prod dès le départ.
-- **Impact** : IaC et CI mono-environnement ; à rouvrir avant exploitation réelle.
+### [DT-008] Deux environnements : `dev` + `staging`
+- 2026-08-09 · actée (révisée 2026-09-20) · liens : DF-001, DT-020, DT-024, DT-025, DT-026 · arbitrage humain
+- **Décision** : deux environnements isolés — `dev` (banc de test des PR) et
+  `staging` (reflet permanent de `main`), chacun avec son jeu complet de
+  ressources Cloudflare. Schéma réutilisable pour de futurs envs. `prod` reste
+  différé.
+- **Pourquoi** : tester les PR sans polluer le reflet de `main` ; séparer les
+  données de test des données de la branche stable.
+- **Écarté** : environnement unique partagé (risque de corruption croisée) ;
+  `prod` immédiat (phase de test/adoption).
+- **Impact** : IaC/CI paramétrées par env (`-var-file`, `--env`) ; à rouvrir
+  pour `prod` avant exploitation réelle.
 
 ### [DT-009] PWA et mobile-first obligatoires
 - 2026-08-10 · actée · liens : DT-002, DT-007, DT-014 · arbitrage humain
@@ -234,8 +240,9 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-16 · actée · liens : DT-003, DT-024
 - **Décision** : Terraform ne déclare **pas** de `cloudflare_workers_script` ; il
   ne porte que le routage du Worker (route de chemin same-origin, DT-024) en
-  référençant le service `pumas-api-sandbox`. Le service et son code sont créés
-  par le premier `wrangler deploy`. Pages est en direct-upload (pas de `source`).
+  référençant le service Worker (nommé par env, `infra/naming.md`). Le service
+  et son code sont créés par le premier `wrangler deploy`. Pages est en
+  direct-upload (pas de `source`).
 - **Pourquoi** : le provider v5 exige le code du script pour déclarer un Worker,
   ce qui ferait piloter le déploiement par Terraform (contraire à DT-003).
 - **Écarté** : `cloudflare_workers_script` en Terraform.
@@ -245,8 +252,9 @@ courant**, pas l'historique du raisonnement.
 ### [DT-019] Backend d'état Terraform : R2 distant verrouillé
 - 2026-08-16 · actée (2026-08-26) · liens : DT-002, DT-004, DT-006, DT-025, PO-T6 · arbitrage humain
 - **Décision** : `backend "s3"` compatible R2 dans `infra/terraform/versions.tf`
-  (fait foi) : bucket dédié **`pumas-tfstate-sandbox`** (≠ `pumas-media-sandbox`,
-  résidence UE), clé `sandbox/terraform.tfstate`, `region = "auto"`,
+  (fait foi) : bucket dédié **`pumas-tfstate`** (≠ buckets média, résidence UE),
+  **une clé par env** (`dev/terraform.tfstate`, `staging/terraform.tfstate`)
+  fournie via `-backend-config` (bloc backend **partiel**), `region = "auto"`,
   **`use_lockfile = true`** (lock natif S3, Terraform ≥ 1.10, sans DynamoDB),
   `skip_*` requis par R2. L'endpoint (contient l'ACCOUNT_ID) est fourni **hors
   bloc** : `AWS_ENDPOINT_URL_S3` en local ou `-backend-config=backend.hcl`
@@ -266,16 +274,18 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
-  `skipped`, jamais rouge. Ordre : migrations D1 (`--remote`) **avant**
-  `wrangler deploy` ; `pages deploy` en parallèle ; réutilise les targets Nx
-  `api:deploy` / `api:d1-migrate-remote`. Pas de GitHub Environments pour la CD
-  applicative (env unique). **Node 24** en CI.
+  `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
+  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
+  Worker (`wrangler deploy --env staging`) ; `pages deploy`
+  (pumas-web-staging) en parallèle, dépendant seulement de l'infra. Targets Nx
+  **env-aware** (`--env`). Pas de gate d'approbation manuel pour la CD
+  applicative. **Node 24** en CI.
 - **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
   création des secrets.
-- **Écarté** : modifier `defaultBase` de `nx.json` ; Environments (sur-ingénierie) ;
-  migrations/déploiement par Terraform.
-- **Impact** : le workflow d'infra (DT-025) utilise un Environment pour la seule
-  traçabilité ; à réévaluer si `prod` est instruit.
+- **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel
+  (sur-ingénierie) ; migrations/déploiement par Terraform.
+- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare, sans
+  gate manuel additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée · liens : DT-018, DT-024, PO-T8 · arbitrage humain
@@ -314,58 +324,55 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : duplication tolérée à court terme (risque faible).
 
 ### [DT-024] Empreinte Terraform du Worker en route same-origin sous `app_hostname`
-- 2026-08-24 · actée · liens : DT-003, DT-018, DT-021
-- **Décision** : `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
-  vers `pumas-api-sandbox` ; Pages porte `app_hostname` via `cloudflare_pages_domain`
-  ; un **`cloudflare_dns_record.app_pages`** CNAME `proxied` vers
-  `<projet>.pages.dev` (`infra/terraform/pages.tf`), le tout gated par
-  `enable_custom_domains`. Worker en `basePath('/api')`, front `API_BASE_URL='/api'`.
-  Aucune ressource tunnel déclarée ; **`app_hostname` doit être distinct** du FQDN
-  du tunnel existant et du site existant.
-- **Pourquoi** : DT-018 provisionnait un domaine custom séparé (cross-origin) ;
-  la zone `totoshomelab.com` porte un wildcard `*` → Tunnel, donc sans record
-  spécifique le sous-domaine est capté par le wildcard (404).
-- **Écarté** : `cloudflare_workers_custom_domain` sur `api.<…>` (cross-origin).
-- **Impact** : ordre d'`apply` inchangé (socle → premier `wrangler deploy` →
-  `apply` avec `enable_custom_domains=true`) ; le tunnel n'est jamais dans le
-  state ; empreinte DNS bornée à un record réversible.
+- 2026-08-24 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-018, DT-021 · arbitrage humain
+- **Décision** : `app_hostname` est **par env** (`<env>.pumasdepau.totoshomelab.com`,
+  dans `<env>.tfvars`). Chaque env a son `cloudflare_workers_route` `${app_hostname}/api/*`,
+  son `cloudflare_pages_domain` et son `cloudflare_dns_record.app_pages` (CNAME `proxied`
+  → `<projet>.pages.dev`, `pages.tf`), gated par `enable_custom_domains` ; Worker
+  `basePath('/api')`, front `API_BASE_URL='/api'`. L'**activation** `enable_custom_domains`
+  (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`),
+  **hors** `<env>.tfvars`. Aucune ressource tunnel ; sous-domaine **distinct** du tunnel/site.
+- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le sous-domaine
+  est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` : dans les tfvars il
+  neutralisait l'override CI et forçait un apply domaines-on avant le 1er `wrangler deploy`.
+- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env (surface
+  CI/config en plus, non requise aujourd'hui).
+- **Impact** : ordre d'`apply` inchangé (socle domaines-off → `wrangler deploy` → `apply`
+  domaines-on) ; tunnel jamais dans le state ; DNS réversible. **Dette** : activation
+  domaines commune dev+staging (pas de dev ON / staging OFF via CI).
 
-### [DT-025] Workflow d'`apply` infra sous contrôle humain (`deploy-infra.yml`)
-- 2026-08-26 · actée · liens : DT-003, DT-019, DT-020 · arbitrage humain
-- **Décision** : workflow dédié, **`workflow_dispatch` uniquement**, un seul run
-  infra à la fois (`concurrency`). **Deux runs distincts** : `mode=plan-only`
-  (init/validate/fmt/plan, résumé publié, `tfplan` archivé en artefact) puis
-  `mode=apply` qui exige `plan_run_id` **et** `confirm == APPLY`, rejoue ce
-  `tfplan` sans re-plan et échoue explicitement si plan absent ou périmé. Job
-  `guard` → `skipped` sans secrets (`CLOUDFLARE_*`, `AWS_*` = R2 Access Keys ;
-  scopes du token dans `infra/terraform/README.md`). Variables
-  `TF_ENABLE_CUSTOM_DOMAINS` (défaut `false`) et `TF_ZONE_ID` pilotent
-  l'activation same-origin. Refus d'`apply` si le backend n'est pas `s3`/R2.
-  `environment: infra-apply` conservé pour la seule traçabilité. Pas de `destroy`.
-- **Pourquoi** : tracer l'`apply` (qui/quand/quoi) ; les required reviewers
-  d'Environment sont indisponibles sur dépôt privé Free.
-- **Écarté** : plan→apply enchaînés sans gate ; Environment protégé comme gate ;
-  re-plan dans le job apply ; étendre `cd.yml`.
-- **Impact** : **dette assumée** : le checkpoint repose sur la discipline de
-  l'opérateur (seul le mainteneur dispatche) ; retour au gate natif si le dépôt
-  devient public/payant.
+### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap
+- 2026-08-26 · actée (révisée 2026-09-20) · liens : DT-003, DT-019, DT-020 · arbitrage humain
+- **Décision** : l'`apply` Terraform est **automatique par env** dans les
+  pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
+  `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
+  Plus de gate humain « 2 runs ». `deploy-infra.yml` reste un **wrapper manuel**
+  (`workflow_dispatch`, inputs `env` + `mode`) pour le bootstrap et le one-off.
+- **Pourquoi** : staging doit refléter `main` sans intervention ; symétrie dev
+  pour tester une PR de bout en bout (infra comprise).
+- **Écarté** : gate 2-runs (friction incompatible avec l'auto) ; apply par
+  Terraform Cloud.
+- **Impact** : **dette assumée** — perte du checkpoint humain anti-apply
+  accidentel ; atténuée par garde-fous conservés (backend != local, pas de
+  `destroy`, `concurrency` par env, plan archivé, `skipped` sans secrets).
 
-### [DT-026] Déploiement de preview par PR (`deploy-pr.yml`)
-- 2026-09-04 · actée · liens : DT-003, DT-008, DT-020
-- **Décision** : `on: pull_request` (hors brouillon). Front → Pages en preview
-  de branche (`https://<branche>.pumas-web-sandbox.pages.dev`). Worker →
-  **`wrangler versions upload`** (version de preview, jamais promue). Code
-  existant seulement, aucun provisioning, bindings lus dans `wrangler.toml`.
-  **Migrations D1 hors du flux PR** (réservées à `cd.yml` sur `main`). Job
-  `guard` → `skipped` sans secrets (fork PR sûr) ; `concurrency` par PR,
-  `permissions` minimales, commentaire sticky durci (`toJSON`).
-- **Pourquoi** : preview vivante par PR sans toucher `main`, gravée pour ne pas
-  devenir une troisième façon de déployer.
-- **Écarté** : target Nx `api:deploy` (= promotion prod).
-- **Impact** : la preview partage D1/KV/R2 avec la sandbox (risque de
-  corruption, levé à la séparation prod/sandbox). Dette mineure : encapsuler
-  `versions upload` en target Nx. **Ouvert (humain)** : token dédié preview à
-  scopes réduits au lieu du `CLOUDFLARE_API_TOKEN` partagé.
+### [DT-026] Déploiement de PR sur l'environnement dev (`deploy-pr.yml`)
+- 2026-09-04 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-020, DT-025
+- **Décision** : `deploy-pr.yml` en **`workflow_dispatch`** avec input
+  `pr_number` (plus de trigger `pull_request` automatique). Déploie la PR sur
+  l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
+  → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
+  (pumas-web-dev) → commentaire sticky avec l'URL dev. Job `guard` → `skipped`
+  sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
+  branches du même dépôt).
+- **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
+  comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
+  code **et** IaC du HEAD de la PR avec `secrets: inherit` (Cloudflare/R2) — un
+  contributeur externe ne doit pas faire tourner d'IaC non revue avec ces creds.
+- **Écarté** : preview par branche partageant les ressources (corruption
+  croisée) ; trigger automatique par PR (coût/bruit).
+- **Impact** : dev = env unique partagé entre PR (last-wins, migrations
+  persistantes jusqu'au prochain déploiement) ; acceptable (dev jetable).
 
 ---
 
@@ -475,9 +482,13 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : le workflow `claude-code-review.yml` lance la review de PR avec
   `/superpowers:requesting-code-review` (plugin `superpowers@superpowers-dev`,
   marketplace tiers `obra/superpowers`). Le skill dispatche un sous-agent
-  reviewer ; l'agent top-level publie la synthèse via `gh pr comment`
-  (`pull-requests: write`, `GH_TOKEN`). Checkout `fetch-depth: 0`, diff
-  `origin/main...HEAD`.
+  reviewer ; l'agent top-level publie les findings en commentaires inline
+  (une review GitHub via `gh api .../pulls/.../reviews`, un commentaire par
+  finding ancré sur sa ligne), et se replie sur un commentaire général
+  (`gh pr comment`) pour ce qui n'est pas rattachable à une ligne
+  (`pull-requests: write`, `GH_TOKEN`). Checkout `fetch-depth: 0`, diff et
+  ancrage sur le head réel de la PR (`pull_request.head.sha`, pas le merge
+  commit du checkout).
 - **Pourquoi** : réutiliser l'outillage superpowers déjà en place plutôt que le
   plugin first-party `code-review`.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur

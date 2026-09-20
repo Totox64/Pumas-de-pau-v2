@@ -10,7 +10,8 @@
 - **DT-002** free tier Cloudflare · **DT-003** frontière Terraform ↔ wrangler/CI
 - **DT-004** D1 (relationnel) + KV (sessions/cache) + R2 (médias)
 - **DT-006** données en **UE** (D1 `location hint = Europe`)
-- **DT-008** **un seul environnement : `sandbox`** (prod différée)
+- **DT-008** environnements `dev` et `staging` ; schéma réutilisable pour les
+  futurs envs (`prod` différée)
 - **DT-011** **Worker Hono unique** (`apps/api`)
 
 ## Convention générale
@@ -23,23 +24,23 @@ pumas-<ressource>[-<qualifieur>]-<env>
 - **`<ressource>`** : type logique (`web`, `api`, `db`, `kv`, `media`…).
 - **`<qualifieur>`** _(optionnel)_ : distingue plusieurs instances d'un même type
   (ex. `sessions` vs `cache` pour KV).
-- **`<env>`** : environnement de déploiement. **`sandbox`** est le seul
-  environnement à ce stade (DT-008). Un futur `prod` réutilisera le même schéma.
+- **`<env>`** : environnement de déploiement. Environnements `dev` et
+  `staging` ; schéma réutilisable pour les futurs envs (DT-008).
 
 Caractères : minuscules, chiffres et tirets (`-`) uniquement (compatible DNS /
 noms de ressources Cloudflare).
 
-## Ressources & noms retenus (env `sandbox`)
+## Ressources & noms retenus (par environnement)
 
-| Ressource Cloudflare        | Nom                         | Notes                                       |
-| --------------------------- | --------------------------- | ------------------------------------------- |
-| Pages project (front `web`) | `pumas-web-sandbox`         | SPA Angular servie en statique (DT-002/007) |
-| Worker (`api`, Hono unique) | `pumas-api-sandbox`         | DT-011 ; déployé par wrangler/CI (DT-003)   |
-| D1 database                 | `pumas-db-sandbox`          | `location_hint = weur` (UE, DT-006)         |
-| KV namespace — sessions     | `pumas-kv-sessions-sandbox` | Sessions cookie signé + KV (DT-005)         |
-| KV namespace — cache/config | `pumas-kv-cache-sandbox`    | Cache / configuration (DT-004)              |
-| R2 bucket — médias          | `pumas-media-sandbox`       | Images vitrine & assets lourds (DT-004)     |
-| Domaine custom              | _(fourni par le bureau)_    | Escalade **E4** (credentials/domaine)       |
+| Ressource Cloudflare        | `dev`                    | `staging`                    |
+| --------------------------- | ------------------------ | ----------------------------- |
+| Pages project (front `web`) | `pumas-web-dev`          | `pumas-web-staging`          |
+| Worker (`api`, Hono unique) | `pumas-api-dev`          | `pumas-api-staging`          |
+| D1 database                 | `pumas-db-dev`           | `pumas-db-staging`           |
+| KV namespace — sessions     | `pumas-kv-sessions-dev`  | `pumas-kv-sessions-staging`  |
+| KV namespace — cache/config | `pumas-kv-cache-dev`     | `pumas-kv-cache-staging`     |
+| R2 bucket — médias          | `pumas-media-dev`        | `pumas-media-staging`        |
+| Domaine custom (`app_hostname`) | `dev.pumasdepau.totoshomelab.com` | `staging.pumasdepau.totoshomelab.com` |
 
 ## Noms de bindings dans le Worker (stables, indépendants de l'env)
 
@@ -47,12 +48,12 @@ Ces identifiants sont **référencés dans le code** (`c.env.*`) et déclarés d
 `wrangler.toml` (T03). Ils ne portent **pas** le suffixe d'environnement : c'est
 la ressource pointée qui change selon l'env, pas le nom du binding.
 
-| Binding (code) | Type | Ressource sandbox pointée   |
-| -------------- | ---- | --------------------------- |
-| `DB`           | D1   | `pumas-db-sandbox`          |
-| `SESSIONS`     | KV   | `pumas-kv-sessions-sandbox` |
-| `CACHE`        | KV   | `pumas-kv-cache-sandbox`    |
-| `MEDIA`        | R2   | `pumas-media-sandbox`       |
+| Binding (code) | Type | Ressource pointée                          |
+| -------------- | ---- | ------------------------------------------- |
+| `DB`           | D1   | selon `--env` : `pumas-db-<env>`           |
+| `SESSIONS`     | KV   | selon `--env` : `pumas-kv-sessions-<env>`  |
+| `CACHE`        | KV   | selon `--env` : `pumas-kv-cache-<env>`     |
+| `MEDIA`        | R2   | selon `--env` : `pumas-media-<env>`        |
 
 ## Règles de cohérence (à respecter par T03 & T04)
 
@@ -63,5 +64,5 @@ la ressource pointée qui change selon l'env, pas le nom du binding.
 3. **D1 en UE obligatoire** (`location_hint = weur`) — DT-006.
 4. **Free tier only** : tout besoin dépassant le free tier est **escaladé
    (E2) avant provisioning** — DT-002.
-5. Un futur environnement `prod` **réutilise ce schéma** en substituant le
-   suffixe `-sandbox` par `-prod` (à instruire — DT-008).
+5. Chaque environnement **substitue `<env>`** dans le schéma ci-dessus
+   (`dev`, `staging` ; un futur `prod` réutiliserait la même convention — DT-008).

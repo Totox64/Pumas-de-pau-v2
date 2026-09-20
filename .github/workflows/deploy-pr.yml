@@ -1,192 +1,217 @@
-name: Deploy PR preview
+name: Deploy PR to dev
 
-# Deploiement de PREVIEW par PR sur l'environnement Cloudflare (sandbox).
-#
-# But : pour chaque pull request, publier le code de la branche sur Cloudflare
-# SANS toucher a la production (main). Deux artefacts previsualises, decouples :
-#   - Front (SPA Angular) -> Cloudflare Pages en preview de branche
-#     (`wrangler pages deploy --branch=<branche-PR>`), qui expose une URL
-#     d'alias dediee `https://<branche>.pumas-web-sandbox.pages.dev`.
-#   - Worker (Hono) -> nouvelle VERSION previsualisee (`wrangler versions
-#     upload`), qui expose une "Version Preview URL" propre a la PR, SANS
-#     promouvoir la version en production (contrairement a `wrangler deploy`).
-# Les deux URLs sont ensuite postees en commentaire sticky sur la PR.
-#
-# Frontiere DT-003 (stricte) : comme cd.yml, ce workflow ne fait QUE deployer du
-# code deja existant via wrangler — il ne cree/modifie JAMAIS d'infra (Terraform,
-# joue par l'humain). Il partage l'infra sandbox (D1/KV/R2) avec la prod : c'est
-# un environnement de test, la preview lit/ecrit les memes ressources.
-#
-# Migrations D1 : VOLONTAIREMENT hors de ce flux. Jouer une migration issue d'une
-# PR non mergee contre la base sandbox partagee est risque (elle impacterait tout
-# le monde). Les migrations restent l'apanage de cd.yml (sur push main). Si une PR
-# a besoin d'un schema, mergez-la ou jouez la migration manuellement.
-#
-# Escalade E4 : sans les secrets `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`,
-# les jobs de deploiement se degradent proprement en `skipped` (jamais rouge) via
-# le meme pattern `guard` que cd.yml (le contexte `secrets` n'est lisible que dans
-# une ETAPE, pas dans un `if:` de job).
+# Déploiement MANUEL d'une PR sur l'environnement dev (banc de test, une PR à la
+# fois), déclenché par workflow_dispatch avec le numéro de PR (DT-026). Déploie
+# le CODE de la PR + joue les migrations D1 sur dev (dev isolé de staging) +
+# applique l'infra dev, puis commente sur la PR (URL dev si succès, message
+# d'erreur si un job de déploiement échoue).
+# Frontière DT-003 : le code Worker et les migrations passent par wrangler ; seul
+# _terraform.yml applique l'infra.
+# Restriction DT-026 : refuse les PR issues d'un fork (le job `guard` échoue si
+# le HEAD de la PR n'est pas une branche de ce dépôt) — deploy-pr exécute code +
+# IaC du HEAD avec `secrets: inherit`, à réserver aux contributeurs du dépôt.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Numéro de la PR à déployer sur dev."
+        required: true
+        type: string
 
-# Une seule preview en vol par PR : une nouvelle poussee annule la precedente.
 concurrency:
-  group: deploy-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # DT-026 : dev = banc de test PARTAGÉ, UNE PR à la fois. Groupe CONSTANT (pas
+  # par pr_number) pour sérialiser les déploiements de PR *différentes* sur le
+  # dev partagé — sinon migrations/worker/pages de deux PR se courent après (seul
+  # l'apply tf-dev était sérialisé). cancel-in-progress:false : ne jamais couper
+  # un run en cours (cohérent avec le garde-fou tf-<env>) ; la PR suivante attend.
+  group: deploy-pr-dev
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  pull-requests: write # requis pour poster le commentaire de preview
+  pull-requests: write # requis pour le commentaire de preview
 
 jobs:
-  # Lit les secrets Cloudflare dans une ETAPE (seul endroit ou `secrets` est
-  # accessible) et expose un booleen consomme par les jobs avals. Sans secrets,
-  # `has_secrets=false` => jobs de deploiement `skipped` (DT-020, jamais rouge).
   guard:
-    name: Guard (secrets Cloudflare presents ?)
-    # Pas de preview pour une PR en brouillon.
-    if: github.event.pull_request.draft == false
+    name: Guard (PR du dépôt · secrets Cloudflare + R2 présents ?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      - name: Verifier la presence des secrets Cloudflare
+      # Refuse une PR issue d'un FORK (DT-026) : deploy-pr checkout puis exécute
+      # le CODE et applique l'IaC du HEAD de la PR avec `secrets: inherit`
+      # (Cloudflare/R2). Restreindre aux branches du même dépôt empêche un
+      # contributeur externe de faire tourner de l'IaC non revue avec les
+      # credentials du repo. Échec DUR (pas skip) : c'est un refus de sécurité.
+      - name: Refuser les PR de fork (même dépôt uniquement)
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        with:
+          script: |
+            const pull_number = Number(process.env.PR_NUMBER);
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number,
+            });
+            const headRepo = pr.head.repo && pr.head.repo.full_name;
+            const baseRepo = pr.base.repo.full_name;
+            if (headRepo !== baseRepo) {
+              core.setFailed(
+                `PR #${pull_number} vient d'un fork (${headRepo || 'dépôt supprimé'}) : ` +
+                `deploy-pr est restreint aux branches de ${baseRepo} ` +
+                `(exécution de code + IaC avec secrets:inherit). Dispatch refusé.`
+              );
+            }
+
+      # Contrôle les 4 secrets (Cloudflare + R2), en miroir du guard de
+      # _terraform.yml : sinon l'apply infra dev serait `skipped` pendant que
+      # d1-migrate/deploy-worker tourneraient contre une infra jamais appliquée.
+      - name: Vérifier la présence des secrets Cloudflare + R2
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
             echo "has_secrets=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Front : build prod + deploiement Pages sur une branche de preview. Le
-  # `--branch` (nom de la branche source de la PR) declenche cote Cloudflare une
-  # preview de branche avec une URL d'alias stable pour cette branche.
-  deploy-pages:
-    name: Deploy Pages preview (wrangler pages deploy)
-    needs: guard
+  # Infra dev : apply Terraform automatique (symétrie avec staging).
+  infra-dev:
+    name: Terraform apply (dev)
+    needs: [guard]
+    if: needs.guard.outputs.has_secrets == 'true'
+    uses: ./.github/workflows/_terraform.yml
+    with:
+      env: dev
+      # Applique l'infra DE LA PR (pas de main) : deploy-pr teste la PR de bout
+      # en bout, infra comprise (DT-025).
+      ref: refs/pull/${{ inputs.pr_number }}/head
+    secrets: inherit
+
+  d1-migrate:
+    name: D1 migrations dev (--remote)
+    needs: [infra-dev, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
-    outputs:
-      url: ${{ steps.deploy.outputs.url }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Checkout
+      - name: Checkout (HEAD de la PR)
         uses: actions/checkout@v4
-
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
+      - name: Enable Corepack
         run: corepack enable
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Apply D1 migrations (pumas-db-dev, remote)
+        run: pnpm exec nx run api:d1-migrate-remote --env=dev
 
+  deploy-worker:
+    name: Deploy Worker dev (wrangler deploy)
+    needs: [d1-migrate, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout (HEAD de la PR)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: wrangler deploy (pumas-api-dev)
+        run: pnpm exec nx run api:deploy --env=dev
+
+  deploy-pages:
+    name: Deploy Pages dev (wrangler pages deploy)
+    needs: [infra-dev, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout (HEAD de la PR)
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr_number }}/head
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Enable Corepack
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
+      - name: wrangler pages deploy (pumas-web-dev)
+        run: pnpm exec wrangler pages deploy dist/apps/web/browser --project-name=pumas-web-dev --branch=main
 
-      - name: wrangler pages deploy (branche de preview)
-        id: deploy
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          out=$(pnpm exec wrangler pages deploy dist/apps/web/browser \
-            --project-name=pumas-web-sandbox \
-            --branch="$HEAD_REF" 2>&1 | tee /dev/stderr)
-          # L'URL d'alias de branche est la plus stable ; a defaut on prend la
-          # premiere URL *.pumas-web-sandbox.pages.dev rencontree.
-          url=$(printf '%s\n' "$out" \
-            | grep -oE 'https://[a-z0-9-]+\.pumas-web-sandbox\.pages\.dev' \
-            | tail -n1 || true)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
-  # Worker : upload d'une nouvelle VERSION previsualisee (pas de promotion en
-  # prod). Cloudflare expose une "Version Preview URL" unique par version.
-  deploy-worker:
-    name: Deploy Worker preview (wrangler versions upload)
-    needs: guard
-    if: needs.guard.outputs.has_secrets == 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      url: ${{ steps.deploy.outputs.url }}
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: wrangler versions upload (version de preview)
-        id: deploy
-        working-directory: apps/api
-        run: |
-          out=$(pnpm exec wrangler versions upload 2>&1 | tee /dev/stderr)
-          url=$(printf '%s\n' "$out" \
-            | grep -i 'Version Preview URL' \
-            | grep -oE 'https://[^[:space:]]+' \
-            | head -n1 || true)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
-  # Poste (ou met a jour) un commentaire sticky sur la PR avec les deux URLs.
-  # `always()` : on veut le commentaire meme si un des deux deploiements a
-  # echoue, pour rendre l'echec visible dans la PR.
   comment:
-    name: Comment preview URLs on PR
-    needs: [guard, deploy-pages, deploy-worker]
+    name: Comment dev URL on PR
+    needs: [guard, deploy-worker, deploy-pages]
     if: always() && needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Poster/mettre a jour le commentaire de preview
+      - name: Poster/mettre à jour le commentaire
         uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          DEPLOY_OK: ${{ needs.deploy-worker.result == 'success' && needs.deploy-pages.result == 'success' }}
         with:
           script: |
             const marker = '<!-- pumas-pr-preview -->';
-            const pages = ${{ toJSON(needs['deploy-pages'].outputs.url) }} || '';
-            const worker = ${{ toJSON(needs['deploy-worker'].outputs.url) }} || '';
-            const line = (label, url) =>
-              `- **${label}** : ${url ? `[${url}](${url})` : '_deploiement indisponible_'}`;
-            const body = [
-              marker,
-              '### 🚀 Preview Cloudflare de cette PR',
-              '',
-              line('Front (Pages)', pages),
-              line('API (Worker)', worker),
-              '',
-              `_Mis a jour pour le commit ${context.sha.slice(0, 7)} — environnement sandbox partage._`,
-            ].join('\n');
+            const issue_number = Number(process.env.PR_NUMBER);
+            const deployOk = process.env.DEPLOY_OK === 'true';
+            const url = 'https://dev.pumasdepau.totoshomelab.com';
             const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
+            const pr = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
+            const sha = pr.data.head.sha.slice(0, 7);
+            const body = deployOk
+              ? [
+                  marker,
+                  '### 🚀 PR déployée sur l\'environnement dev',
+                  '',
+                  `- **Application (same-origin)** : [${url}](${url})`,
+                  '',
+                  `_Déployé pour le commit ${sha} — environnement dev (une PR à la fois)._`,
+                ].join('\n')
+              : [
+                  marker,
+                  '### ⚠️ Déploiement sur dev échoué',
+                  '',
+                  `Le déploiement du commit ${sha} sur l'environnement dev a échoué — voir les logs du run.`,
+                ].join('\n');
             const { data: comments } = await github.rest.issues.listComments({
               owner, repo, issue_number, per_page: 100,
             });
             const existing = comments.find((c) => c.body && c.body.includes(marker));
             if (existing) {
-              await github.rest.issues.updateComment({
-                owner, repo, comment_id: existing.id, body,
-              });
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
             } else {
-              await github.rest.issues.createComment({
-                owner, repo, issue_number, body,
-              });
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }

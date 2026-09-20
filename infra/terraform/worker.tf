@@ -1,4 +1,4 @@
-# Worker Hono unique (`pumas-api-sandbox`, DT-011) — empreinte Terraform.
+# Worker Hono unique (`pumas-api-<env>`, DT-011) — empreinte Terraform.
 #
 # TENSION DT-003 / provider Cloudflare (actée DT-018, réalignée DT-024) :
 # Le provider ne permet pas de déclarer un Worker "vide" : la ressource
@@ -14,7 +14,7 @@
 # cookie de session reste `SameSite=Lax` et il n'y a AUCUN CORS (DT-021).
 #
 # L'empreinte du Worker dans Terraform se limite donc à son INFRASTRUCTURE DE
-# ROUTAGE : la route qui attache le service `pumas-api-sandbox` au chemin
+# ROUTAGE : la route qui attache le service `pumas-api-<env>` au chemin
 # `/api/*` du sous-domaine dédié. Le nom du service apparaît ici (contrat
 # `infra/naming.md`) sans que Terraform ne gère le code (DT-003 respecté).
 #

@@ -7,15 +7,15 @@
 
 Terraform déclare **uniquement les ressources d'infra déclaratives** :
 
-| Ressource                        | Fichier      | Nom (env `sandbox`)                     |
+| Ressource                        | Fichier      | Nom (par env, `-var-file=<env>.tfvars`) |
 | -------------------------------- | ------------ | --------------------------------------- |
-| Base **D1** (`weur`, UE — DT-006)| `d1.tf`      | `pumas-db-sandbox`                      |
-| **KV** sessions                  | `kv.tf`      | `pumas-kv-sessions-sandbox`             |
-| **KV** cache/config              | `kv.tf`      | `pumas-kv-cache-sandbox`                |
-| Bucket **R2** (`weur`, UE)       | `r2.tf`      | `pumas-media-sandbox`                   |
-| Projet **Pages** (front)         | `pages.tf`   | `pumas-web-sandbox`                     |
+| Base **D1** (`weur`, UE — DT-006)| `d1.tf`      | `pumas-db-<env>`                        |
+| **KV** sessions                  | `kv.tf`      | `pumas-kv-sessions-<env>`               |
+| **KV** cache/config              | `kv.tf`      | `pumas-kv-cache-<env>`                  |
+| Bucket **R2** (`weur`, UE)       | `r2.tf`      | `pumas-media-<env>`                     |
+| Projet **Pages** (front)         | `pages.tf`   | `pumas-web-<env>`                       |
 | Custom domain **front** same-origin (E-C/E-D) | `pages.tf`   | `cloudflare_pages_domain` sur `app_hostname` (gated) |
-| Route **API/Worker** `${app_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route` → `pumas-api-sandbox` (gated) |
+| Route **API/Worker** `${app_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route` → `pumas-api-<env>` (gated) |
 
 > **Note D1 — `read_replication` (DT-006)** : `d1.tf` fixe **explicitement**
 > `read_replication = { mode = "disabled" }` (pas de réplica de lecture hors UE,
@@ -23,13 +23,14 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 > `read_replication = null` à l'UPDATE si on l'omettait, et **l'API D1 rejette**
 > ce `null` (code 7400). Ne pas retirer ce bloc en croyant simplifier.
 
-Noms conformes au contrat [`../naming.md`](../naming.md). **Environnement
-`sandbox` unique** (DT-008) — les noms sont construits depuis `var.environment`
-pour qu'un futur `prod` réutilise le même schéma.
+Noms conformes au contrat [`../naming.md`](../naming.md). **Environnements
+`dev` et `staging`** (DT-008) — les noms sont construits depuis `var.environment`
+(fourni par `-var-file=<env>.tfvars`) pour que ce même schéma reste réutilisable
+pour de futurs envs.
 
 **HORS périmètre Terraform (DT-003, strict)** :
 
-- Le **déploiement du code** du Worker (`pumas-api-sandbox`) → **wrangler/CI**.
+- Le **déploiement du code** du Worker (`pumas-api-<env>`) → **wrangler/CI**.
 - Les **migrations de schéma D1** (dossier `migrations/`) → **wrangler/CI**.
 - L'**upload des artefacts** Pages buildés → **wrangler/CI**.
 
@@ -45,14 +46,14 @@ plus** un domaine custom séparé (`cloudflare_workers_custom_domain`, modèle
 cross-origin abandonné). Le front (Pages) porte le **sous-domaine dédié**
 `app_hostname` via `cloudflare_pages_domain` ; l'API est montée sous la **même
 origine** par `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
-(`worker.tf`), qui référence le service `pumas-api-sandbox` par son nom. Ainsi
+(`worker.tf`), qui référence le service `pumas-api-<env>` par son nom. Ainsi
 `API_BASE_URL='/api'` reste relatif, le cookie de session reste `SameSite=Lax`
 et il n'y a **aucun CORS** (DT-021).
 
 **Un `cloudflare_dns_record` spécifique du sous-domaine EST déclaré**
-(`pages.tf:47`, gated par `enable_custom_domains`) — **amendement DT-024 du
-2026-08-28**. Raison : la zone porte un **wildcard préexistant**
-`*.totoshomelab.com` → **Cloudflare Tunnel** ; sans record **plus spécifique**,
+(`pages.tf:47`, gated par `enable_custom_domains`) — **DT-024**. Raison : la
+zone porte un **wildcard préexistant** `*.totoshomelab.com` → **Cloudflare
+Tunnel** ; sans record **plus spécifique**,
 `${app_hostname}/` serait capté par le wildcard (→ 404). Le record (CNAME
 `proxied` → `<pages-project>.pages.dev`) l'emporte sur le wildcard, la route
 Worker `${app_hostname}/api/*` restant prioritaire à l'edge pour l'API. Il
@@ -88,8 +89,14 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
 4. **(Optionnel, quand le sous-domaine dédié est confirmé)**
-   `enable_custom_domains=true` + `zone_id` + `app_hostname` (le DNS de la zone
-   est déjà géré chez Cloudflare — DT-002, pas de migration DNS). **Same-origin
+   `enable_custom_domains=true` + `zone_id` (+ `app_hostname`, lui déjà dans
+   `<env>.tfvars`). **`enable_custom_domains` et `zone_id` ne vivent PAS dans
+   `<env>.tfvars`** (un `-var-file` écraserait ces knobs et casserait le bootstrap
+   « domaines off » — DT-024) : les fournir via `TF_VAR_enable_custom_domains` /
+   `TF_VAR_zone_id`, ou en CI via les **vars de dépôt** `TF_ENABLE_CUSTOM_DOMAINS`
+   / `TF_ZONE_ID`. Activer les domaines **exige** `TF_ZONE_ID` (précondition
+   `zone_id != ""`, sinon le plan échoue). Le DNS de la zone est déjà géré chez
+   Cloudflare — DT-002, pas de migration DNS. **Same-origin
    (DT-021/DT-024)** : un seul `app_hostname` porte le front (`/*`) ET l'API
    (`/api/*`) — plus de `web_hostname`/`api_hostname` séparés.
    **⚠️ Contrainte dure (DT-024)** : `app_hostname` **DOIT être distinct** du FQDN
@@ -97,9 +104,11 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    collision ci-dessous).
 
 5. **Secret applicatif du Worker `SESSION_SECRET`** (hors Terraform, DT-003) : à
-   poser via `wrangler secret put SESSION_SECRET` au moment du premier déploiement
-   du Worker (cf. §Ordre d'apply, étape 2). Rappelé ici car c'est un prérequis de
-   fait au bon fonctionnement du login en ligne, même s'il ne relève pas de l'`apply`.
+   poser **par env** via `wrangler secret put SESSION_SECRET --env <dev|staging>`
+   au premier déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour
+   tout env déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
+   Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
+   relève pas de l'`apply`.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -109,23 +118,28 @@ renseigner (le `.tfvars` est git-ignoré).
 ```bash
 # Prérequis backend R2 (voir §Backend d'état) : bucket bootstrapé + exports
 #   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINT_URL_S3
-terraform init          # télécharge le provider, initialise le backend R2 distant
-terraform validate      # config valide
-terraform plan          # revue du plan
-terraform apply         # crée les ressources (après revue)
+# Sélection de l'env : clé de state (backend) + var-file (ressources), ex. dev :
+terraform init -backend-config="key=dev/terraform.tfstate"  # backend R2 distant, state de l'env dev
+terraform validate                                          # config valide
+terraform plan -var-file=dev.tfvars                         # revue du plan pour dev
+terraform apply -var-file=dev.tfvars                        # crée les ressources de dev (après revue)
+# Pour staging : -backend-config="key=staging/terraform.tfstate" + -var-file=staging.tfvars
 ```
 
-**Ordre d'apply same-origin (DT-024)** : le service Worker `pumas-api-sandbox`
-doit exister (déployé une première fois par wrangler) **avant** d'appliquer la
-route `cloudflare_workers_route`. Séquence recommandée :
+**Ordre d'apply same-origin (DT-024)** : cette séquence s'applique **par
+environnement** (`dev` puis `staging`, chacun avec sa clé de state et son
+`-var-file`). Pour un env donné, le service Worker `pumas-api-<env>` doit
+exister (déployé une première fois par wrangler) **avant** d'appliquer la
+route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
-1. `apply` **socle** (domaines off) — D1/KV/R2 + projet Pages.
-2. report des outputs D1/KV dans `apps/api/wrangler.toml` + `wrangler secret put SESSION_SECRET`.
-3. **premier `wrangler deploy`** → crée le service `pumas-api-sandbox`.
-4. `nx build web` + `wrangler pages deploy` → front sur Pages.
-5. `apply` avec **`enable_custom_domains=true`** + `zone_id` + `app_hostname`
+1. `apply` **socle** (domaines off) — D1/KV/R2 + projet Pages, pour cet env.
+2. report des outputs D1/KV dans `apps/api/wrangler.toml` + `wrangler secret put SESSION_SECRET --env <e>`.
+3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
+4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
+5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou
+   vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`, **pas** dans `<env>.tfvars`)
    → crée le custom domain Pages (`app_hostname`, `/*`) **et** la route Worker
-   (`${app_hostname}/api/*`).
+   (`${app_hostname}/api/*`), pour cet env.
 
 **Réversibilité** : `enable_custom_domains=false` puis `apply` retire route +
 custom domain sans effet de bord DNS sur l'existant.
@@ -151,9 +165,13 @@ la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E
 
 Backend **R2 distant verrouillé** (`versions.tf`, `backend "s3"` compatible R2 —
 **DT-019 ACTÉE**). L'état est stocké dans un **bucket R2 dédié**
-`pumas-tfstate-sandbox` (≠ `pumas-media-sandbox`), clé
-`sandbox/terraform.tfstate`, verrouillé nativement par `use_lockfile` (Terraform
-≥ 1.10, **sans DynamoDB**). Tout-Cloudflare (DT-002/004), résidence UE (DT-006).
+`pumas-tfstate` (≠ `pumas-media-<env>`), **une clé par environnement** —
+`dev/terraform.tfstate`, `staging/terraform.tfstate` —, fournie au moment de
+l'`init` via `-backend-config="key=<env>/terraform.tfstate"` (le bloc
+`backend "s3"` de `versions.tf` est partiel : bucket/région/`use_lockfile`/
+`skip_*` sont committés, la clé et l'endpoint ne le sont pas). Verrouillage
+natif par `use_lockfile` (Terraform ≥ 1.10, **sans DynamoDB**). Tout-Cloudflare
+(DT-002/004), résidence UE (DT-006).
 
 ### Deux jeux de secrets DISTINCTS
 
@@ -186,14 +204,15 @@ export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
 
 Le bucket d'état **doit préexister** avant le premier `init` R2, et il est créé
 **HORS de ce state**. **Choix délibéré** : on **ne déclare aucune ressource
-`cloudflare_r2_bucket` pour `pumas-tfstate-sandbox`** dans ce Terraform. Un
-bucket d'état qui se gérerait lui-même serait un cycle (le state contiendrait la
+`cloudflare_r2_bucket` pour `pumas-tfstate`** dans ce Terraform. Un bucket
+d'état qui se gérerait lui-même serait un cycle (le state contiendrait la
 ressource qui l'héberge) et un `destroy`/drift pourrait **supprimer le bucket
-qui porte l'état** — inacceptable. Il est donc bootstrapé à la main :
+qui porte l'état** — inacceptable. Il est donc bootstrapé à la main, **une
+seule fois** (le même bucket héberge les clés `dev/` et `staging/`) :
 
 ```bash
 # Dashboard Cloudflare > R2 > Create bucket, OU :
-wrangler r2 bucket create pumas-tfstate-sandbox    # résidence UE (weur/eeur — DT-006)
+wrangler r2 bucket create pumas-tfstate    # résidence UE (weur/eeur — DT-006)
 ```
 
 Puis générer des **R2 Access Keys** (R2 > Manage R2 API Tokens) et les exporter
@@ -221,10 +240,11 @@ Procédure, une fois le bucket bootstrapé et les 3 exports en place :
 export AWS_ACCESS_KEY_ID="..." AWS_SECRET_ACCESS_KEY="..."   # R2 Access Keys
 export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
 
-terraform init -migrate-state    # détecte local -> s3, propose de copier le state
+# -backend-config="key=<env>/terraform.tfstate" cible la clé de l'env migré :
+terraform init -migrate-state -backend-config="key=dev/terraform.tfstate"
 # Terraform demande confirmation ("yes") avant de copier terraform.tfstate vers R2.
 terraform validate
-terraform plan -var 'cloudflare_account_id=...' -var 'cloudflare_api_token=...'
+terraform plan -var-file=dev.tfvars -var 'cloudflare_account_id=...' -var 'cloudflare_api_token=...'
 # ATTENDU sur un state sain : "No changes" (ou seulement le diff voulu),
 # JAMAIS une recréation massive de l'existant. Sinon : STOP, on a migré le
 # mauvais state — ne pas apply.

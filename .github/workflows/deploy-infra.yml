@@ -1,117 +1,51 @@
-name: Deploy Infra (Terraform)
+name: Deploy Infra (manuel — bootstrap/one-off)
 
-# Workflow d'INFRA (US-019 / DT-025 amendée le 2026-08-28) : `terraform plan`
-# puis, après confirmation humaine, `terraform apply` de l'infrastructure
-# Cloudflare (Pages project, Worker route, D1, KV, R2, domaines). MANUEL STRICT.
-#
-# Distinct de cd.yml (applicatif : wrangler deploy + migrations D1). Ici on ne
-# touche QUE l'infra Terraform. Frontière DT-003 (amendée le 2026-08-26) :
-# UNE exception unique et cadrée autorise ce SEUL workflow à `apply` l'infra —
-# toute la CI/CD applicative reste, elle, interdite d'infra.
-#
-# GATE D'APPROBATION = DEUX RUNS SÉPARÉS (DT-025 amendée le 2026-08-28) :
-# Le dépôt est PRIVÉ sur plan Free → les protection rules d'Environment
-# (required reviewers) sont INDISPONIBLES. Le gate d'approbation passe donc au
-# niveau du workflow, à coût nul, en préservant l'esprit « relire le plan AVANT
-# d'appliquer » :
-#   1. RUN plan-only (mode=plan-only) : produit + ARCHIVE le plan (artefact
-#      `tfplan`), l'affiche (résumé $GITHUB_STEP_SUMMARY) et EXPOSE de façon
-#      copiable son `github.run_id`. L'humain relit ce plan sur un run TERMINÉ.
-#   2. RUN apply (mode=apply) : second dispatch DÉLIBÉRÉ qui désigne
-#      explicitement le plan à rejouer via `plan_run_id` (le run-id du run 1) +
-#      confirme en tapant `confirm=APPLY`. Il télécharge l'artefact `tfplan` de
-#      CE run précis (download cross-run) et exécute `terraform apply tfplan`
-#      (rejeu fidèle, AUCUN re-plan). Dispatcher l'apply sur la MÊME ref que le
-#      plan-only (sinon `apply tfplan` refuse un plan périmé et échoue proprement).
-#
-# GARDE-FOUS DURS (DT-025 amendée / amendement DT-003 / DT-019) :
-#   - `workflow_dispatch` UNIQUEMENT : aucun `push`/`pull_request`/`schedule`/
-#     merge ne déclenche ce workflow (garde-fou anti-apply automatique). Le vrai
-#     contrôle d'accès = seul le mainteneur peut dispatcher.
-#   - `inputs.mode` : `plan-only` (défaut) n'exécute QUE le plan ; `apply`
-#     n'exécute QUE l'apply (par rejeu d'un tfplan antérieur) — jamais les deux
-#     dans le même run.
-#   - Confirmation HUMAINE explicite entre plan et apply (matériel du gate,
-#     DT-025 amendée) : le run `apply` exige `plan_run_id` non vide ET
-#     `confirm == APPLY` ; à défaut le job ÉCHOUE en rouge explicite (pas de
-#     skip silencieux) → anti-apply accidentel.
-#   - `concurrency` (cancel-in-progress: false) : UN SEUL run infra à la fois —
-#     renforce la réserve de verrouillage d'état R2 (DT-019).
-#   - L'apply REJOUE un plan ARCHIVÉ et LISIBLE (`terraform apply tfplan`) — pas
-#     de re-plan implicite non revu ; un plan périmé est refusé par Terraform.
-#   - Garde-fou anti state-vide : après `init`, on ÉCHOUE si le backend résolu est
-#     `local` (un apply sur state local vide recréerait toute l'infra — DT-019).
-#   - PAS de `terraform destroy` exposé (US-019 l'exclut).
-#   - Secrets JAMAIS loggés : lus en `env:` de step (jamais `echo`és) ; le pattern
-#     `guard` (cd.yml / DT-020) dégrade proprement en `skipped` sans secrets.
-#
-# SECRETS (secrets de dépôt — escalades E-A/E-C, jamais committés) :
-#   - CLOUDFLARE_API_TOKEN   -> TF_VAR_cloudflare_api_token  (provider Cloudflare)
-#   - CLOUDFLARE_ACCOUNT_ID  -> TF_VAR_cloudflare_account_id (provider Cloudflare)
-#   - AWS_ACCESS_KEY_ID      -> R2 Access Key ID     (backend d'état S3/R2, DT-019)
-#   - AWS_SECRET_ACCESS_KEY  -> R2 Secret Access Key (backend d'état S3/R2, DT-019)
-#   (les R2 Access Keys sont DISTINCTES du token provider — DT-019.)
-#
-# PRÉREQUIS OPÉRATIONNELS (humain, cf. exec-plan US19.5) : bucket d'état R2
-# bootstrappé + backend basculé local->R2 (E-B). L'Environment `infra-apply`
-# (E-D) devient OPTIONNEL (traçabilité seule, sans required reviewers indispo sur
-# privé Free) : ce n'est plus un prérequis dur du premier apply.
+# Wrapper MANUEL d'infra Terraform pour un env donné (dev|staging). Sert au
+# BOOTSTRAP initial (ordre d'apply same-origin DT-024 : socle -> 1er wrangler
+# deploy --env <e> -> apply enable_custom_domains=true) et aux opérations
+# ponctuelles. L'apply NOMINAL est désormais dans cd.yml (staging) et
+# deploy-pr.yml (dev) — DT-025 réécrite. Deux modes : plan-only (relecture) et
+# apply (init/plan/apply dans le même run, auto-approve). Garde-fous conservés :
+# backend != local, PAS de destroy, concurrency, plan archivé, guard secrets.
 
 on:
   workflow_dispatch:
     inputs:
+      env:
+        description: "Environnement cible."
+        type: choice
+        required: true
+        options:
+          - dev
+          - staging
       mode:
-        description: "Mode : plan-only (produit/archive le plan, à relire) ou apply (rejoue un tfplan antérieur — voir plan_run_id/confirm)."
+        description: "plan-only (produit/archive le plan) ou apply (init/plan/apply)."
         type: choice
         required: true
         default: plan-only
         options:
           - plan-only
           - apply
-      plan_run_id:
-        description: "run-id d'un run plan-only antérieur dont le tfplan sera rejoué. Requis si mode=apply."
-        type: string
-        required: false
-        default: ""
-      confirm:
-        description: "taper exactement APPLY pour confirmer. Requis si mode=apply."
-        type: string
-        required: false
-        default: ""
 
-# Un seul run infra à la fois (DT-025). cancel-in-progress:false : on ne coupe
-# JAMAIS un run infra en cours (un apply interrompu laisserait un état partiel).
 concurrency:
-  group: deploy-infra-${{ github.workflow }}
+  group: tf-${{ inputs.env }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-  # `actions: read` : requis par le download cross-run de l'artefact `tfplan`
-  # (le run `apply` télécharge le plan d'un run plan-only ANTÉRIEUR via
-  # `run-id`, DT-025 amendée).
-  actions: read
 
 env:
-  # Terraform CLI épinglée (>= 1.10 requis par le verrouillage d'état R2 natif
-  # `use_lockfile`, DT-019 ; version outillée du socle T04 = 1.10.5).
   TF_VERSION: '1.10.5'
-  # Sortie non interactive (aucune invite ne doit bloquer un run CI).
   TF_INPUT: 'false'
 
 jobs:
-  # Job de garde (pattern cd.yml / DT-020) : le contexte `secrets` N'EST PAS
-  # accessible dans un `if:` de job — il l'est seulement dans l'`env:` d'une
-  # STEP. On lit donc les secrets ici et on expose un output booléen consommé
-  # par les jobs avals via `needs` + `if`. Sans secrets (E-A/E-C non fournis),
-  # `has_secrets=false` -> plan/apply `skipped` proprement (jamais rouge).
   guard:
     name: Guard (secrets provider + R2 présents ?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      - name: Vérifier la présence des secrets (Cloudflare + R2 Access Keys)
+      - name: Vérifier la présence des secrets
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -119,68 +53,42 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          # On teste uniquement la NON-vacuité (jamais la valeur -> jamais loggé).
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
             && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
             echo "has_secrets=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
-            echo "Secrets provider Cloudflare et/ou R2 Access Keys absents : plan/apply seront skipped (dégradation propre, DT-020)." >> "$GITHUB_STEP_SUMMARY"
+            echo "Secrets absents : plan/apply skipped (DT-020)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # Job PLAN : init (backend R2) -> fmt -check -> validate -> plan -out=tfplan.
-  # Publie le plan (artefact `tfplan` + résumé lisible). Garde-fou backend!=local.
-  plan:
-    name: Terraform plan
+  terraform:
+    name: Terraform ${{ inputs.mode }} (${{ inputs.env }})
     needs: [guard]
-    if: needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'plan-only'
+    if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: infra/terraform
     env:
-      # Provider Cloudflare : les variables Terraform (variables.tf) sont
-      # alimentées par les secrets via le mécanisme TF_VAR_*.
       TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # Same-origin (US-018 / DT-024) : active la route Worker /api/* + le domaine
-      # Pages sur app_hostname. Fournis via des VARIABLES de dépôt (Settings →
-      # Secrets and variables → Actions → Variables) — ce ne sont PAS des secrets.
-      # Absents -> 'false'/'' : socle sans domaine custom (la precondition
-      # Terraform garde-fou si enable=true sans zone_id/app_hostname).
       TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
       TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
-      # Backend d'état S3/R2 : R2 Access Keys (DT-019), lues nativement par le
-      # backend S3 depuis l'environnement. Distinctes du token provider.
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      # Endpoint R2 du backend d'état : le bloc `backend "s3"` (versions.tf) omet
-      # volontairement `endpoints` (bloc statique, account id non committé — DT-019),
-      # donc l'endpoint est fourni ICI via l'env que lit nativement le backend S3.
-      # Dérivé du secret CLOUDFLARE_ACCOUNT_ID (déjà gardé par `guard`) → aucun
-      # secret supplémentaire. Sans lui, `init` viserait AWS S3 et non R2.
       AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Terraform (CLI épinglée)
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
-          # Wrapper désactivé : on veut les codes de sortie et la sortie brute
-          # de plan/apply, non enrobés par le wrapper de l'action.
           terraform_wrapper: false
-
-      - name: Terraform init (backend R2)
-        run: terraform init -input=false
-
-      - name: Garde-fou — refuser un backend d'état `local` (anti state-vide)
+      - name: Terraform init (backend R2, clé par env)
+        run: terraform init -input=false -backend-config="key=${{ inputs.env }}/terraform.tfstate"
+      - name: Garde-fou — refuser un backend d'état `local`
         run: |
-          # Vérifie le backend RÉSOLU par `init` (pas le HCL déclaré) : init met
-          # en cache la config de backend dans .terraform/terraform.tfstate.
-          # Un backend `local` (ou l'absence de cache) signifie state vide en CI
-          # -> un apply recréerait toute l'infra (DT-019). On échoue AVANT plan.
           if [ ! -f .terraform/terraform.tfstate ]; then
             backend_type="local"
           else
@@ -188,169 +96,34 @@ jobs:
           fi
           echo "Backend d'état résolu : ${backend_type}"
           if [ "$backend_type" = "local" ]; then
-            echo "::error::Backend d'état résolu = 'local'. L'apply CI exige le backend R2 distant (DT-019). Basculer le backend (US019-T01) avant d'exécuter ce workflow."
+            echo "::error::Backend d'état = 'local'. Refusé (DT-019)."
             exit 1
           fi
-
+      # `fmt -check` reste bloquant ICI (contrairement au chemin d'apply auto de
+      # _terraform.yml, où il a été sorti vers le gate PR de ci.yml) : deploy-infra
+      # est un wrapper MANUEL de bootstrap/one-off déclenché par un humain, pas un
+      # chemin de livraison auto — un refus sur drift de forme y est acceptable.
       - name: Terraform fmt -check
         run: terraform fmt -check -recursive
-
       - name: Terraform validate
         run: terraform validate -no-color
-
-      - name: Terraform plan (-out=tfplan)
-        run: terraform plan -input=false -no-color -out=tfplan
-
-      - name: Résumé lisible du plan ($GITHUB_STEP_SUMMARY)
+      - name: Terraform plan (-var-file, -out=tfplan)
+        run: terraform plan -input=false -no-color -var-file="${{ inputs.env }}.tfvars" -out=tfplan
+      - name: Résumé du plan ($GITHUB_STEP_SUMMARY)
         run: |
-          # terraform masque les valeurs `sensitive` -> pas de fuite de secret.
           {
-            echo "## Terraform plan (mode: ${{ inputs.mode }})"
-            echo "Auteur du dispatch : \`${{ github.actor }}\` — run \`${{ github.run_id }}\`"
-            echo ""
-            echo "### Pour APPLIQUER ce plan (DT-025 amendée : gate = 2 runs)"
-            echo "Relire le plan ci-dessous, puis dispatcher un NOUVEAU run avec :"
-            echo "- \`mode\` = **apply**"
-            echo "- \`plan_run_id\` = **\`${{ github.run_id }}\`**  ← le run-id de CE run plan-only"
-            echo "- \`confirm\` = **APPLY**"
-            echo "Dispatcher l'apply sur la MÊME ref que ce run (sinon le plan est périmé et l'apply échoue)."
-            echo ""
+            echo "## Terraform plan (${{ inputs.env }}, mode: ${{ inputs.mode }})"
             echo '```'
             terraform show -no-color tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Archiver le plan (artefact `tfplan`)
+      - name: Archiver le plan
         uses: actions/upload-artifact@v4
         with:
-          name: tfplan
-          # Le plan est un binaire lié au commit + à l'état R2 courants ; il sera
-          # rejoué TEL QUEL par le job apply (pas de re-plan). Chemin relatif à la
-          # racine du dépôt (les steps `uses:` ignorent `defaults.working-directory`).
+          name: tfplan-${{ inputs.env }}
           path: infra/terraform/tfplan
           retention-days: 5
           if-no-files-found: error
-
-  # Job APPLY : ne s'exécute QUE si mode == apply et si les secrets sont présents.
-  # PAS de `needs: plan` (le plan a été produit par un run plan-only ANTÉRIEUR) :
-  # ce run REJOUE le tfplan archivé du run désigné par `plan_run_id`. Le gate
-  # d'approbation est le dispatch délibéré de CE run (mode=apply + plan_run_id +
-  # confirm=APPLY), pas l'Environment (indispo en protection sur privé Free).
-  apply:
-    name: Terraform apply (rejeu d'un tfplan antérieur)
-    needs: [guard]
-    if: ${{ needs.guard.outputs.has_secrets == 'true' && inputs.mode == 'apply' }}
-    runs-on: ubuntu-latest
-    # `environment: infra-apply` : traçabilité/scope UNIQUEMENT (Deployment
-    # history — critère US-019 #5) — PAS le gate d'approbation. Les protection
-    # rules (required reviewers) sont indisponibles sur dépôt privé Free ; le
-    # gate réel = plan-only séparé + rejeu par run-id + confirm=APPLY (DT-025
-    # amendée le 2026-08-28). Conservé pour compat ascendante : si le dépôt passe
-    # public/payant, réactiver required reviewers redevient un simple réglage.
-    environment: infra-apply
-    defaults:
-      run:
-        working-directory: infra/terraform
-    env:
-      TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TF_VAR_cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # Same-origin (cf. job `plan`) : mêmes Variables de dépôt.
-      TF_VAR_enable_custom_domains: ${{ vars.TF_ENABLE_CUSTOM_DOMAINS || 'false' }}
-      TF_VAR_zone_id: ${{ vars.TF_ZONE_ID }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      # Endpoint R2 du backend d'état (cf. job `plan`) — indispensable à `init`.
-      AWS_ENDPOINT_URL_S3: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
-    steps:
-      # PREMIER step, AVANT tout terraform : gate de confirmation au niveau du
-      # workflow (DT-025 amendée). Échoue en ROUGE explicite (pas de skip
-      # silencieux) si la confirmation tapée ou le run-id du plan manquent.
-      # N'affiche AUCUN secret ; ne loggue que des drapeaux de contrôle.
-      - name: Gate de confirmation (confirm=APPLY + plan_run_id requis)
-        # Ce step tourne AVANT le checkout : il ne doit PAS hériter du
-        # `working-directory: infra/terraform` du job (dossier inexistant tant que
-        # le checkout n'a pas eu lieu -> le shell échouerait à démarrer). On force
-        # la racine du workspace, qui existe toujours.
-        working-directory: ${{ github.workspace }}
-        # Inputs libres passés par `env:` (jamais interpolés en clair dans le
-        # `run:`) -> pas d'injection de script via une valeur d'input arbitraire.
-        env:
-          INPUT_CONFIRM: ${{ inputs.confirm }}
-          INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
-        run: |
-          fail=0
-          if [ "$INPUT_CONFIRM" != "APPLY" ]; then
-            echo "::error::Confirmation invalide : taper exactement 'APPLY' dans l'input 'confirm' pour lancer un apply (DT-025 amendée)."
-            fail=1
-          fi
-          if [ -z "$INPUT_PLAN_RUN_ID" ]; then
-            echo "::error::'plan_run_id' est vide : renseigner le run-id d'un run plan-only antérieur dont le tfplan sera rejoué (DT-025 amendée)."
-            fail=1
-          fi
-          if [ "$fail" -ne 0 ]; then
-            exit 1
-          fi
-          echo "Gate OK : rejeu du tfplan du run plan-only #${INPUT_PLAN_RUN_ID}, confirmé par ${{ github.actor }}."
-
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform (CLI épinglée)
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
-
-      - name: Terraform init (backend R2)
-        run: terraform init -input=false
-
-      - name: Garde-fou — refuser un backend d'état `local` (anti state-vide)
-        run: |
-          if [ ! -f .terraform/terraform.tfstate ]; then
-            backend_type="local"
-          else
-            backend_type="$(jq -r '.backend.type // "local"' .terraform/terraform.tfstate)"
-          fi
-          echo "Backend d'état résolu : ${backend_type}"
-          if [ "$backend_type" = "local" ]; then
-            echo "::error::Backend d'état résolu = 'local'. Apply refusé (DT-019)."
-            exit 1
-          fi
-
-      - name: Télécharger le plan archivé du run plan-only désigné (`tfplan`)
-        uses: actions/download-artifact@v4
-        with:
-          name: tfplan
-          # Restauré dans le workdir Terraform (relatif à la racine du dépôt).
-          path: infra/terraform
-          # Download CROSS-RUN : récupère l'artefact `tfplan` du run plan-only
-          # ANTÉRIEUR désigné par l'opérateur (DT-025 amendée). Requiert
-          # `permissions: actions: read` + le `github-token` pour l'API artefacts.
-          run-id: ${{ inputs.plan_run_id }}
-          github-token: ${{ github.token }}
-
-      - name: Terraform apply (rejoue le plan archivé du run désigné)
-        run: |
-          # REJOUE exactement le plan relu dans le run plan-only #plan_run_id :
-          # aucun re-plan, aucun -auto-approve implicite d'un plan neuf.
-          # `apply tfplan` applique le binaire archivé et REFUSE un plan périmé
-          # (lineage/serial d'état divergents) -> si l'état/le code a bougé
-          # depuis le plan-only, l'apply échoue proprement (dispatcher l'apply
-          # sur la MÊME ref que le plan-only). AUCUN `terraform destroy` exposé.
-          terraform apply -input=false -no-color tfplan
-
-      - name: Traçabilité de l'apply ($GITHUB_STEP_SUMMARY)
-        if: always()
-        # `if: always()` -> ce step tourne même si le job a échoué AVANT le
-        # checkout (ex. gate rouge). Il ne doit donc pas dépendre de
-        # `infra/terraform` : racine du workspace (toujours présente).
-        working-directory: ${{ github.workspace }}
-        # Input libre `plan_run_id` passé par `env:` (anti-injection, cf. gate).
-        env:
-          INPUT_PLAN_RUN_ID: ${{ inputs.plan_run_id }}
-        run: |
-          {
-            echo "## Terraform apply"
-            echo "Rejeu du plan archivé par le run plan-only \`${INPUT_PLAN_RUN_ID}\`."
-            echo "Auteur du dispatch : \`${{ github.actor }}\` — run apply \`${{ github.run_id }}\` — statut : \`${{ job.status }}\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Terraform apply (si mode=apply)
+        if: inputs.mode == 'apply'
+        run: terraform apply -input=false -no-color tfplan

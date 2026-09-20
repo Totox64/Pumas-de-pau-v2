@@ -4,46 +4,109 @@
 # **migrations D1**). Il NE provisionne PAS l'infra — la creation des ressources
 # (D1/KV/R2, location UE, domaine) reste declaree par Terraform (SOCLE-T04).
 # Les noms de ressources et de bindings suivent le contrat `infra/naming.md`
-# (SOCLE-T01). Un seul environnement a ce stade : `sandbox` (DT-008).
+# (SOCLE-T01). Environnements `dev` et `staging` selectionnes par `--env` ;
+# le top-level sert uniquement au dev LOCAL (`wrangler dev`, miniflare).
 #
-# Les identifiants (`database_id`, KV `id`) sont des PLACEHOLDERS : ils sont
-# produits a la creation des ressources (Terraform T04 / wrangler) et injectes
-# via les secrets/vars de la CI (escalade E4). Ils permettent le dev LOCAL
-# (`--local`, workerd/miniflare) sans compte Cloudflare.
+# Les identifiants (`database_id`, KV `id`) des blocs [env.*] sont des
+# PLACEHOLDERS (`REMPLIR_APRES_APPLY_<ENV>`) : les vrais ids sont produits par
+# l'apply Terraform de l'env (outputs.tf) et reportes MANUELLEMENT ici puis
+# commites (cf. infra/terraform/README.md, "Terraform cree -> wrangler
+# reference"). AUCUNE injection CI ne les substitue aujourd'hui (dette de
+# bootstrap assumee). Les ids du top-level sont ignores en `--local`, ce qui
+# permet le dev LOCAL (workerd/miniflare) sans compte Cloudflare.
 
-name = "pumas-api-sandbox"
+name = "pumas-api"
 main = "src/main.ts"
 compatibility_date = "2026-08-16"
 
 # ── Secret de signature des cookies de session (US001-BACK, DT-005).
-#    [vars] fournit une valeur de DEV LOCAL uniquement. En sandbox/prod, la
-#    valeur reelle DOIT etre posee comme SECRET Worker :
-#      wrangler secret put SESSION_SECRET
-#    (ou secret CI) — un secret prime sur la var homonyme. NE JAMAIS committer
-#    de secret reel ici. Escalade E4 (credentials/secrets fournis par l'humain).
+#    Ce [vars] top-level fournit une valeur de DEV LOCAL uniquement (wrangler
+#    dev / miniflare). Il n'est PAS deploye a distance : les blocs [env.*] ne
+#    sont pas des heritiers du [vars] top-level (les vars ne sont pas heritees).
+#    En dev/staging, SESSION_SECRET DOIT etre pose comme SECRET Worker, par env :
+#      wrangler secret put SESSION_SECRET --env <dev|staging>   (ou secret CI)
+#    NE JAMAIS le definir en clair dans [env.*.vars] : une var en clair est
+#    RE-UPLOADEE a chaque `wrangler deploy --env` et ECRASE le secret homonyme
+#    (le clair l'emporte) — le secret deviendrait la valeur publique du depot,
+#    ouvrant la forge des cookies de session (DT-005). Escalade E4 (secrets
+#    fournis par l'humain).
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
+
+# ── Bindings top-level : simulation LOCALE uniquement (wrangler dev --local).
+#    Noms de ressources sans suffixe d'env ; les ids sont des placeholders
+#    ignores en --local. Les ressources distantes reelles vivent dans les
+#    blocs [env.dev] / [env.staging] ci-dessous.
 
 # ── D1 (relationnel) : comptes/roles, referentiel, contenu vitrine (DT-004).
 #    location = weur (UE, DT-006) est fixee A LA CREATION (Terraform T04), pas ici.
 #    Les migrations de schema vivent dans /migrations (DT-003), jouees par wrangler.
 [[d1_databases]]
 binding = "DB"
-database_name = "pumas-db-sandbox"
-database_id = "f4fa7c85-9e0b-490b-9483-8860929e5105" # cree par Terraform (US-019)
+database_name = "pumas-db"
+database_id = "f4fa7c85-9e0b-490b-9483-8860929e5105" # placeholder dev local
 migrations_dir = "../../migrations"
 
 # ── KV sessions : cookie signe + KV (DT-005).
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "c75695420c4c49d39c250f8c9f191530" # cree par Terraform (US-019)
+id = "c75695420c4c49d39c250f8c9f191530" # placeholder dev local
 
 # ── KV cache / configuration (DT-004).
 [[kv_namespaces]]
 binding = "CACHE"
-id = "85bac3df9e47468f958abf99a76d0e81" # cree par Terraform (US-019)
+id = "85bac3df9e47468f958abf99a76d0e81" # placeholder dev local
 
 # ── R2 medias & assets lourds : images vitrine, etc. (DT-004).
 [[r2_buckets]]
 binding = "MEDIA"
-bucket_name = "pumas-media-sandbox"
+bucket_name = "pumas-media"
+
+# ── Environnement dev (banc de test des PR). Ressources isolées (naming.md).
+#    Pas de [env.dev.vars] : SESSION_SECRET est pose via `wrangler secret put
+#    --env dev` (voir en-tete). Un bloc vars en clair l'ecraserait a chaque deploy.
+[env.dev]
+name = "pumas-api-dev"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "pumas-db-dev"
+database_id = "REMPLIR_APRES_APPLY_DEV"
+migrations_dir = "../../migrations"
+
+[[env.dev.kv_namespaces]]
+binding = "SESSIONS"
+id = "REMPLIR_APRES_APPLY_DEV"
+
+[[env.dev.kv_namespaces]]
+binding = "CACHE"
+id = "REMPLIR_APRES_APPLY_DEV"
+
+[[env.dev.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pumas-media-dev"
+
+# ── Environnement staging (reflet permanent de main). Ressources isolées.
+#    Pas de [env.staging.vars] : SESSION_SECRET est pose via `wrangler secret put
+#    --env staging` (voir en-tete). Un bloc vars en clair l'ecraserait a chaque
+#    deploy — critique ici (env permanent, comptes reels dont bureau-admin).
+[env.staging]
+name = "pumas-api-staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "pumas-db-staging"
+database_id = "REMPLIR_APRES_APPLY_STAGING"
+migrations_dir = "../../migrations"
+
+[[env.staging.kv_namespaces]]
+binding = "SESSIONS"
+id = "REMPLIR_APRES_APPLY_STAGING"
+
+[[env.staging.kv_namespaces]]
+binding = "CACHE"
+id = "REMPLIR_APRES_APPLY_STAGING"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pumas-media-staging"
