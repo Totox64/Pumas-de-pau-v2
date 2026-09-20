@@ -134,6 +134,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+        env:
+          D1_ID: ${{ needs.infra-staging.outputs.d1_id }}
+          KV_SESSIONS_ID: ${{ needs.infra-staging.outputs.kv_sessions_id }}
+          KV_CACHE_ID: ${{ needs.infra-staging.outputs.kv_cache_id }}
+        run: node apps/api/tools/inject-wrangler-ids.mjs staging
+
       - name: Apply D1 migrations (pumas-db-staging, remote)
         run: pnpm exec nx run api:d1-migrate-remote --environment=staging
 
@@ -142,7 +149,9 @@ jobs:
   # gate typecheck du job `verify` — cf. progress/SOCLE-T03.md).
   deploy-worker:
     name: Deploy Worker staging (wrangler deploy)
-    needs: [d1-migrate, guard]
+    # `infra-staging` dans les needs : le déploiement du Worker câble TOUS les
+    # bindings (D1 + 2 KV) — il lui faut les ids d'outputs Terraform.
+    needs: [d1-migrate, infra-staging, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     env:
@@ -162,6 +171,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+        env:
+          D1_ID: ${{ needs.infra-staging.outputs.d1_id }}
+          KV_SESSIONS_ID: ${{ needs.infra-staging.outputs.kv_sessions_id }}
+          KV_CACHE_ID: ${{ needs.infra-staging.outputs.kv_cache_id }}
+        run: node apps/api/tools/inject-wrangler-ids.mjs staging
 
       - name: wrangler deploy (pumas-api-staging)
         run: pnpm exec nx run api:deploy --environment=staging

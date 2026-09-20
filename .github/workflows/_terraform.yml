@@ -20,6 +20,20 @@ on:
         type: string
         required: false
         default: ''
+    outputs:
+      # Ids des ressources créées, à injecter dans wrangler.toml par les jobs
+      # avals (migrations/deploy) — l'apply est la source de vérité (DT-025).
+      # Vides si l'apply est `skipped` (secrets absents) : les jobs consommateurs
+      # sont alors eux-mêmes gardés par le même `has_secrets` (dégradation propre).
+      d1_id:
+        description: "database_id D1 de l'env (binding DB)."
+        value: ${{ jobs.apply.outputs.d1_id }}
+      kv_sessions_id:
+        description: "id du namespace KV sessions (binding SESSIONS)."
+        value: ${{ jobs.apply.outputs.kv_sessions_id }}
+      kv_cache_id:
+        description: "id du namespace KV cache (binding CACHE)."
+        value: ${{ jobs.apply.outputs.kv_cache_id }}
 
 permissions:
   contents: read
@@ -56,6 +70,10 @@ jobs:
     needs: [guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      d1_id: ${{ steps.tf_outputs.outputs.d1_id }}
+      kv_sessions_id: ${{ steps.tf_outputs.outputs.kv_sessions_id }}
+      kv_cache_id: ${{ steps.tf_outputs.outputs.kv_cache_id }}
     concurrency:
       # Groupe partagé `tf-<env>` (aussi utilisé par deploy-infra.yml) : sérialise
       # tout apply Terraform d'un même env, qu'il soit auto (cd/deploy-pr) ou
@@ -121,3 +139,24 @@ jobs:
 
       - name: Terraform apply (auto-approve du plan archivé)
         run: terraform apply -input=false -no-color tfplan
+
+      # Expose les ids des ressources créées (D1 + KV) en outputs de job, pour
+      # que les jobs avals (migrations/deploy) les injectent dans wrangler.toml
+      # (DT-003/DT-025). `-raw` : valeur brute, sans guillemets JSON.
+      - name: Exposer les ids de ressources (outputs Terraform)
+        id: tf_outputs
+        run: |
+          # `set -e` explicite (et non seulement le défaut du runner) : rend le
+          # garde-fou réel même si un `shell:` est ajouté un jour. Assigner
+          # d'abord : un `terraform output` en échec fait échouer l'étape ici (à
+          # la source) ; dans `echo "$(...)"`, le code non-nul de la substitution
+          # serait masqué par celui d'`echo`.
+          set -euo pipefail
+          d1_id="$(terraform output -raw d1_database_id)"
+          kv_sessions_id="$(terraform output -raw kv_sessions_namespace_id)"
+          kv_cache_id="$(terraform output -raw kv_cache_namespace_id)"
+          {
+            echo "d1_id=$d1_id"
+            echo "kv_sessions_id=$kv_sessions_id"
+            echo "kv_cache_id=$kv_cache_id"
+          } >> "$GITHUB_OUTPUT"

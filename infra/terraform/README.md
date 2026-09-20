@@ -62,10 +62,19 @@ same-origin et non-régression préservés (DT-021/DT-024).
 
 ## Terraform crée → wrangler référence
 
-Les `outputs` (`outputs.tf`) exposent les identifiants à reporter dans
-`apps/api/wrangler.toml` (T03) : `d1_database_id`, `kv_sessions_namespace_id`,
+Les `outputs` (`outputs.tf`) exposent les identifiants consommés par
+`apps/api/wrangler.toml` : `d1_database_id`, `kv_sessions_namespace_id`,
 `kv_cache_namespace_id`, `r2_bucket_name`, `pages_project_name`,
 `worker_service_name`.
+
+Les ids **variables** (D1 `database_id`, KV `id`) ne sont **pas commités** : les
+blocs `[env.*]` de `wrangler.toml` portent un token distinct par binding
+(`REMPLIR_<BINDING>_<ENV>`) que la CI remplace **dans le job**, avant
+`wrangler d1 migrations apply` / `deploy`, à partir de ces outputs Terraform
+(via `apps/api/tools/inject-wrangler-ids.mjs`, appelé par `cd.yml`/`deploy-pr.yml`
+— DT-003/DT-025). L'`apply` Terraform expose ces ids en `outputs` de
+`_terraform.yml`. Les noms fixes (`r2_bucket_name`, `pages_project_name`,
+`worker_service_name`) restent, eux, écrits en clair dans `wrangler.toml`/CI.
 
 ## Ce que l'humain doit fournir avant l'`apply` (escalade E4)
 
@@ -133,7 +142,10 @@ exister (déployé une première fois par wrangler) **avant** d'appliquer la
 route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
 1. `apply` **socle** (domaines off) — D1/KV/R2 + projet Pages, pour cet env.
-2. report des outputs D1/KV dans `apps/api/wrangler.toml` + `wrangler secret put SESSION_SECRET --env <e>`.
+2. injection **locale et non commitée** des ids D1/KV dans `wrangler.toml`
+   (`D1_ID=… KV_SESSIONS_ID=… KV_CACHE_ID=… node apps/api/tools/inject-wrangler-ids.mjs <e>`,
+   ids repris des outputs Terraform — même mécanisme qu'en CI, ne pas committer)
+   + `wrangler secret put SESSION_SECRET --env <e>`.
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
 4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
 5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou

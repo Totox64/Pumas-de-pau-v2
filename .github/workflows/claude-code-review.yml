@@ -11,6 +11,55 @@ on:
     #   - "src/**/*.jsx"
 
 jobs:
+  # Job indépendant, sans `needs` → tourne EN PARALLÈLE de claude-review.
+  # Il ne touche qu'aux threads d'un passage précédent (les résoudre s'ils sont
+  # traités) ; claude-review, lui, en crée de nouveaux. Objets disjoints, aucun
+  # conflit possible entre les deux jobs.
+  resolve-stale-comments:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # write needed to resolve prior review threads via GraphQL
+      pull-requests: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # full history so `git show <head sha>:<path>` reads files at HEAD_SHA
+          fetch-depth: 0
+
+      - name: Resolve addressed review threads
+        uses: anthropics/claude-code-action@v1
+        env:
+          # lets this step read PR comments and resolve threads via `gh api`
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Tu tournes dans une GitHub Action, sans interaction humaine, sur la
+            PR #${{ github.event.pull_request.number }} du dépôt ${{ github.repository }}.
+            Ta seule tâche : faire le ménage de TES commentaires de review déjà
+            ouverts lors d'un passage précédent. Ne poste AUCUN nouveau commentaire
+            et ne fais AUCUNE review — c'est un autre job qui s'en charge.
+
+            1. Liste les threads de review de la PR et leur état via GraphQL
+               (`reviewThreads` : `id`, `isResolved`, et l'`author.login` du
+               premier commentaire). Ne considère que les threads dont TU es
+               l'auteur (le compte de cette Action) et qui sont encore non résolus.
+            2. Pour chacun, lis le code concerné tel qu'il est à HEAD_SHA
+               (`git show ${{ github.event.pull_request.head.sha }}:<chemin>`) et
+               juge si le finding est désormais traité.
+            3. Si — et seulement si — il l'est, résous la conversation :
+               ```
+               gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<threadId>
+               ```
+            Laisse ouverts les threads non traités, et ne touche jamais aux threads
+            ouverts par quelqu'un d'autre.
+          # Bash = git + `gh api`/GraphQL ; Read/Grep/Glob pour inspecter le code.
+          claude_args: '--allowedTools "Bash,Read,Grep,Glob"'
+
   claude-review:
     # Optional: Filter by PR author
     # if: |
