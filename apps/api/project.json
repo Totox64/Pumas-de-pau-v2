@@ -91,14 +91,14 @@
     "deploy": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler deploy --env {args.env}",
+        "command": "wrangler deploy --env {args.environment}",
         "cwd": "apps/api"
       }
     },
     "d1-migrate-create": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler d1 migrations create pumas-db-{args.env} {args.name}",
+        "command": "wrangler d1 migrations create pumas-db-{args.environment} {args.name}",
         "cwd": "apps/api"
       }
     },
@@ -112,7 +112,7 @@
     "d1-migrate-remote": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler d1 migrations apply pumas-db-{args.env} --remote --env {args.env}",
+        "command": "wrangler d1 migrations apply pumas-db-{args.environment} --remote --env {args.environment}",
         "cwd": "apps/api"
       }
     }

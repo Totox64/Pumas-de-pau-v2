@@ -119,7 +119,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Apply D1 migrations (pumas-db-dev, remote)
-        run: pnpm exec nx run api:d1-migrate-remote --env=dev
+        run: pnpm exec nx run api:d1-migrate-remote --environment=dev
 
   deploy-worker:
     name: Deploy Worker dev (wrangler deploy)
@@ -143,7 +143,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: wrangler deploy (pumas-api-dev)
-        run: pnpm exec nx run api:deploy --env=dev
+        run: pnpm exec nx run api:deploy --environment=dev
 
   deploy-pages:
     name: Deploy Pages dev (wrangler pages deploy)

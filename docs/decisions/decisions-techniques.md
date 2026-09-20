@@ -278,7 +278,8 @@ courant**, pas l'historique du raisonnement.
   (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
   Worker (`wrangler deploy --env staging`) ; `pages deploy`
   (pumas-web-staging) en parallèle, dépendant seulement de l'infra. Targets Nx
-  **env-aware** (`--env`). Pas de gate d'approbation manuel pour la CD
+  **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
+  wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.
 - **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
   création des secrets.
