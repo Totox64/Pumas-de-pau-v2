@@ -10,17 +10,20 @@ import { Router, RouterModule } from '@angular/router';
 import { hasRole } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
+import { orderedRoleLabels } from './core/auth/role-label';
+import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 
 /**
- * Composant racine : app shell mobile-first (SOCLE-T02, DT-009/010).
+ * Composant racine : app shell mobile-first (DT-009/010, charte §E).
  *
- * Toolbar + sidenav Angular Material. Le sidenav bascule automatiquement de
- * mode entre `over` (superposé) sous le seuil "handset" et `side` (fixe)
- * au-dessus, via `BreakpointObserver` (Angular CDK) ; son ouverture, elle,
- * est par défaut ouverte sur desktop et fermée sur mobile, mais reste
- * **toujours pilotable** par le bouton menu sur tous les formats
- * (`toggleSidenav`, BUG003-T01). Aucune page métier ici : le `router-outlet`
- * accueille les écrans posés par les stories suivantes (US-001/US-002/US-003).
+ * Deux formats pilotés par `BreakpointObserver` (Angular CDK) :
+ * - **étendu** (≥ 960 px) : barre haute noire, lockup, liens de navigation
+ *   en ligne, zone compte (badges de rôle, email, déconnexion). Aucun menu
+ *   latéral dans le DOM.
+ * - **compact** (< 960 px) : hamburger + titre de page + badges dans la
+ *   barre ; `mat-sidenav` superposé (`over`) portant les liens et, en pied,
+ *   l'email et la déconnexion.
+ * Aucune page métier ici : le `router-outlet` accueille les écrans.
  */
 @Component({
   imports: [
@@ -29,14 +32,9 @@ import { AuthService } from './core/auth/auth.service';
     MatSidenavModule,
     // Directives Material importées **individuellement** (pas les
     // NgModule agrégateurs `MatListModule`/`MatButtonModule`) : ces modules
-    // regroupent, dans le même fichier, des classes non utilisées ici
-    // (`MatSelectionList`, qui dépend de `@angular/forms` ; `MatButton` en
-    // variante `flat`/`raised`/`stroked`) qui, une fois utilisées ailleurs
-    // dans l'app (écrans login/inscription), se retrouvaient entraînées dans
-    // le bundle **initial** (chargé par ce composant racine, non lazy) plutôt
-    // que dans leurs chunks lazy respectifs — dépassement du budget de bundle
-    // (cf. décision consignée au fichier d'avancement US001-FRONT). Import
-    // ciblé des seules classes réellement utilisées par ce composant.
+    // entraîneraient dans le bundle **initial** des classes utilisées
+    // ailleurs en lazy (`MatSelectionList` → `@angular/forms`, variantes de
+    // `MatButton`), au détriment du budget de bundle (DT-022).
     MatNavList,
     MatListItem,
     MatIconModule,
@@ -49,56 +47,59 @@ import { AuthService } from './core/auth/auth.service';
 export class App {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
+  private readonly pageTitleStrategy = inject(PageTitleStrategy);
   protected readonly auth = inject(AuthService);
 
-  /** Rôles courants (indépendants, DF-001 révisée) — pilotent la nav. */
+  /** Rôles courants (indépendants, DT-032) — pilotent la nav. */
   protected readonly isCoach = computed(() => hasRole(this.auth.roles(), 'coach'));
 
   protected readonly isBureauAdmin = computed(() =>
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
-  /** `true` sous le seuil "handset" (mobile-first, DT-009). */
-  protected readonly isHandset = toSignal(
+  /** `true` sous 960 px (`XSmall` + `Small`) : hamburger + menu latéral. */
+  protected readonly isCompact = toSignal(
     this.breakpointObserver
-      .observe(Breakpoints.Handset)
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
       .pipe(map((result) => result.matches)),
     { initialValue: false },
   );
 
+  /** Titre de la route courante (barre compacte). */
+  protected readonly pageTitle = this.pageTitleStrategy.pageTitle;
+
+  protected readonly email = computed(() => this.auth.currentUser()?.email ?? null);
+
+  /** Libellés des rôles portés, ordre d'affichage Bureau · Coach · Joueur. */
+  protected readonly roleBadges = computed(() => orderedRoleLabels(this.auth.roles()));
+
   /**
-   * Ouverture manuelle du sidenav, pilotée par le bouton menu
-   * (`toggleSidenav()`/`closeSidenavOnHandset()`). `linkedSignal` (et non un
-   * `signal` figé) : sa valeur **par défaut** dépend du breakpoint — ouvert
-   * sur desktop (`!isHandset() = true`), fermé sur mobile (`!isHandset() =
-   * false`) — et se **réconcilie automatiquement** vers ce défaut quand le
-   * breakpoint change, sans effet de bord manuel (BUG003-T01 : corrige le
-   * bouton hamburger inerte hors mobile).
+   * Ouverture du menu latéral (format compact). `linkedSignal` sur
+   * `isCompact` : tout changement de format remet le menu à fermé, sans
+   * effet de bord manuel.
    */
-  private readonly manualOpened = linkedSignal(() => !this.isHandset());
+  protected readonly drawerOpened = linkedSignal({
+    source: this.isCompact,
+    computation: () => false,
+  });
 
-  protected readonly sidenavMode = computed<'over' | 'side'>(() =>
-    this.isHandset() ? 'over' : 'side',
-  );
-
-  /** Piloté par le bouton menu sur TOUS les formats (desktop inclus). */
-  protected readonly sidenavOpened = computed(() => this.manualOpened());
-
-  protected toggleSidenav(): void {
-    this.manualOpened.update((opened) => !opened);
+  protected toggleDrawer(): void {
+    this.drawerOpened.update((opened) => !opened);
   }
 
-  /** Referme le sidenav après un clic sur un lien, uniquement en mode "over". */
-  protected closeSidenavOnHandset(): void {
-    if (this.isHandset()) {
-      this.manualOpened.set(false);
-    }
+  /** Resynchronise l'état après une fermeture par Material (clic sur le fond). */
+  protected setDrawerOpened(opened: boolean): void {
+    this.drawerOpened.set(opened);
   }
 
-  /** Déconnexion (US-001) : efface la session puis ramène à l'accueil. */
+  protected closeDrawer(): void {
+    this.drawerOpened.set(false);
+  }
+
+  /** Déconnexion : efface la session, referme le menu, ramène à l'accueil. */
   protected logout(): void {
     this.auth.logout().subscribe(() => {
-      this.closeSidenavOnHandset();
+      this.closeDrawer();
       void this.router.navigateByUrl('/');
     });
   }
