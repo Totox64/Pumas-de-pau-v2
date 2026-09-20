@@ -274,16 +274,17 @@ courant**, pas l'historique du raisonnement.
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
   `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
-  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) →
-  `wrangler deploy --env staging` → `pages deploy` (pumas-web-staging) ;
-  targets Nx **env-aware** (`--env`). Pas de GitHub Environments pour la CD
+  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
+  Worker (`wrangler deploy --env staging`) ; `pages deploy`
+  (pumas-web-staging) en parallèle, dépendant seulement de l'infra. Targets Nx
+  **env-aware** (`--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.
 - **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
   création des secrets.
-- **Écarté** : modifier `defaultBase` de `nx.json` ; Environments (sur-ingénierie) ;
-  migrations/déploiement par Terraform.
-- **Impact** : le workflow d'infra (DT-025) utilise un Environment pour la seule
-  traçabilité ; à réévaluer si `prod` est instruit.
+- **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel
+  (sur-ingénierie) ; migrations/déploiement par Terraform.
+- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare, sans
+  gate manuel additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée · liens : DT-018, DT-024, PO-T8 · arbitrage humain
