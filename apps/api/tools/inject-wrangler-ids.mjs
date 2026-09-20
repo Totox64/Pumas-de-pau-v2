@@ -57,7 +57,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error('Usage : node inject-wrangler-ids.mjs <dev|staging>');
     process.exit(2);
   }
-  const wranglerPath = fileURLToPath(new URL('../wrangler.toml', import.meta.url));
+  // Cible par défaut : le wrangler.toml du package. `WRANGLER_TOML_PATH`
+  // permet de rediriger vers un fichier temporaire (test du wrapper CLI) sans
+  // changer le contrat d'appel des workflows (`node ... <env>` + env D1_ID/…).
+  const wranglerPath =
+    process.env.WRANGLER_TOML_PATH ??
+    fileURLToPath(new URL('../wrangler.toml', import.meta.url));
   const injected = injectWranglerIds(readFileSync(wranglerPath, 'utf8'), {
     env,
     d1Id: process.env.D1_ID ?? '',

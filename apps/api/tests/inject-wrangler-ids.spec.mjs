@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { injectWranglerIds } from '../tools/inject-wrangler-ids.mjs';
+
+const CLI = fileURLToPath(
+  new URL('../tools/inject-wrangler-ids.mjs', import.meta.url),
+);
 
 // Fragment representatif de wrangler.toml : blocs top-level (dev local) ET
 // [env.*] (dev/staging), avec des tokens DISTINCTS par binding (D1 / KV
@@ -111,5 +121,72 @@ describe('injectWranglerIds', () => {
     expect(() => injectWranglerIds(once, { env: 'dev', ...IDS })).toThrow(
       /REMPLIR_D1_DEV introuvable/,
     );
+  });
+});
+
+// Le wrapper CLI est la surface dont dépend la CI (lecture des env D1_ID/…,
+// validation d'arg, I/O fichier). On l'exerce en sous-processus contre un
+// wrangler.toml temporaire (`WRANGLER_TOML_PATH`), sans toucher au vrai fichier.
+describe('CLI inject-wrangler-ids.mjs', () => {
+  let dir;
+  let tomlPath;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'inject-wrangler-'));
+    tomlPath = join(dir, 'wrangler.toml');
+    writeFileSync(tomlPath, TOML);
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('injecte les ids depuis les env et réécrit le fichier (sortie 0)', () => {
+    const res = spawnSync(process.execPath, [CLI, 'dev'], {
+      env: {
+        ...process.env,
+        WRANGLER_TOML_PATH: tomlPath,
+        D1_ID: 'd1-cli-1111',
+        KV_SESSIONS_ID: 'kv-cli-sessions-2222',
+        KV_CACHE_ID: 'kv-cli-cache-3333',
+      },
+      encoding: 'utf8',
+    });
+
+    expect(res.status).toBe(0);
+    const written = readFileSync(tomlPath, 'utf8');
+    expect(written).toContain('database_id = "d1-cli-1111"');
+    expect(written).toContain('id = "kv-cli-sessions-2222"');
+    expect(written).not.toContain('REMPLIR_D1_DEV');
+    // ids top-level (dev local) préservés jusque dans le chemin CLI.
+    expect(written).toContain(`database_id = "${LOCAL_D1_ID}"`);
+  });
+
+  it('sort en non-zéro (2) si l’argument <env> manque', () => {
+    const res = spawnSync(process.execPath, [CLI], {
+      env: { ...process.env, WRANGLER_TOML_PATH: tomlPath },
+      encoding: 'utf8',
+    });
+
+    expect(res.status).toBe(2);
+    // Le fichier n'est pas touché.
+    expect(readFileSync(tomlPath, 'utf8')).toContain('REMPLIR_D1_DEV');
+  });
+
+  it('sort en non-zéro si un id (env) est manquant (garde-fou)', () => {
+    // On retire explicitement les ids d'un éventuel env hôte : sinon un runner
+    // qui exporterait D1_ID/… ferait réussir l'injection et fausserait le test.
+    const env = { ...process.env, WRANGLER_TOML_PATH: tomlPath };
+    delete env.D1_ID;
+    delete env.KV_SESSIONS_ID;
+    delete env.KV_CACHE_ID;
+    const res = spawnSync(process.execPath, [CLI, 'dev'], {
+      env,
+      encoding: 'utf8',
+    });
+
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(/REMPLIR_D1_DEV/);
+    expect(readFileSync(tomlPath, 'utf8')).toContain('REMPLIR_D1_DEV');
   });
 });

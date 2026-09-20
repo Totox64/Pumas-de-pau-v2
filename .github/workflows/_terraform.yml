@@ -146,9 +146,12 @@ jobs:
       - name: Exposer les ids de ressources (outputs Terraform)
         id: tf_outputs
         run: |
-          # Assigner d'abord : sous `set -e`, un `terraform output` en échec
-          # fait échouer l'étape ici (à la source). Dans `echo "$(...)"`, le
-          # code non-nul de la substitution serait masqué par celui d'`echo`.
+          # `set -e` explicite (et non seulement le défaut du runner) : rend le
+          # garde-fou réel même si un `shell:` est ajouté un jour. Assigner
+          # d'abord : un `terraform output` en échec fait échouer l'étape ici (à
+          # la source) ; dans `echo "$(...)"`, le code non-nul de la substitution
+          # serait masqué par celui d'`echo`.
+          set -euo pipefail
           d1_id="$(terraform output -raw d1_database_id)"
           kv_sessions_id="$(terraform output -raw kv_sessions_namespace_id)"
           kv_cache_id="$(terraform output -raw kv_cache_namespace_id)"
