@@ -158,8 +158,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Joueur, un badge par rôle porté). **En compact, quand plusieurs rôles sont
   portés**, les badges nommés se replient en une vignette Material chiffrée
   (nombre de rôles) pour laisser la pleine largeur au titre de page ; le
-  détail des rôles reste accessible en tooltip (appui long tactile) et en
-  `aria-label` — un seul rôle en compact ou le format étendu affichent
+  détail des rôles reste accessible en tooltip (survol souris, focus clavier,
+  appui long tactile) et en `aria-label` — un seul rôle en compact ou le
+  format étendu affichent
   toujours les badges nommés en ligne. Déconnexion/connexion depuis la barre
   en étendu, depuis le pied du menu latéral en compact. Le titre de la page
   courante (barre compacte + onglet navigateur « Titre · Pumas de Pau ») vient

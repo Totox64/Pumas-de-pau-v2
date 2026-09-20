@@ -407,6 +407,10 @@ describe('App — zone compte (badges de rôle, email)', () => {
       .injector.get(MatTooltip);
     expect(tooltip.message).toBe('Bureau · Coach · Joueur');
     expect(summary?.getAttribute('aria-label')).toContain('Bureau · Coach · Joueur');
+
+    // Focusable au clavier : le tooltip s'ouvre aussi au focus, pas seulement
+    // au survol souris / appui long tactile.
+    expect(summary?.getAttribute('tabindex')).toBe('0');
   });
 
   it('au format étendu, garde tous les badges nommés même avec plusieurs rôles', async () => {

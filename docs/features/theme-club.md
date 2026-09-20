@@ -148,7 +148,8 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   inchangé ; **plusieurs rôles** : repliés en une vignette Material chiffrée
   (icône `badge` + `MatBadge` au nombre de rôles, or sur `--ink`) pour laisser
   la pleine largeur au titre, détail (« Bureau · Coach · Joueur », ordre
-  DT-032) en tooltip `MatTooltip` (appui long tactile) et en `aria-label` ;
+  DT-032) en tooltip `MatTooltip` (survol souris, focus clavier, appui long
+  tactile) et en `aria-label` ;
   aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
   `--black`, 280 px) avec lockup en tête, liens `--nav-item` (actif : blanc +
   filet or vertical), pied avec email et déconnexion (ou bouton « Connexion »
