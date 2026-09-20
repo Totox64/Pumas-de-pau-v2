@@ -470,6 +470,25 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
+- 2026-09-20 · actée · liens : DT-001 · arbitrage humain
+- **Décision** : le workflow `claude-code-review.yml` lance la review de PR avec
+  `/superpowers:requesting-code-review` (plugin `superpowers@superpowers-dev`,
+  marketplace tiers `obra/superpowers`). Le skill dispatche un sous-agent
+  reviewer ; l'agent top-level publie la synthèse via `gh pr comment`
+  (`pull-requests: write`, `GH_TOKEN`). Checkout `fetch-depth: 0`, diff
+  `origin/main...HEAD`.
+- **Pourquoi** : réutiliser l'outillage superpowers déjà en place plutôt que le
+  plugin first-party `code-review`.
+- **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur
+  un tag figé (refusé : canal `superpowers-dev` mouvant assumé).
+- **Impact** : frontière de confiance CI élargie à un tiers non épinglé (exécuté
+  à chaque PR, OAuth token en scope) → CI non reproductible, assumé. Publication
+  dépendante du suivi du prompt par le LLM (non déterministe). Coexiste avec les
+  gates `.claude/agents/` (review CI = complément, pas source de vérité).
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
