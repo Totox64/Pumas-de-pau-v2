@@ -66,6 +66,10 @@ export class CompteEditDialog {
   };
   protected readonly saving = signal(false);
   protected readonly banner = signal<{ tone: 'error' | 'info'; title: string; text: string; reload?: boolean } | null>(null);
+  /** Un changement de ses *propres* rôles révoque ses sessions (DT-032) : on
+   * l'avertit et on exige une seconde confirmation avant d'envoyer, pour ne pas
+   * le déconnecter par surprise. */
+  private readonly selfRoleChangeConfirmed = signal(false);
 
   protected readonly form = this.fb.group({
     firstName: [this.data.account.firstName, [Validators.required]],
@@ -81,6 +85,15 @@ export class CompteEditDialog {
     }),
   });
 
+  /** Vrai si l'appelant édite son propre compte et que le set de rôles change :
+   * `bureau-admin` étant verrouillé pour soi, seuls `joueur`/`coach` peuvent
+   * bouger, mais chacun révoque quand même ses sessions côté serveur. */
+  private rolesChangedForSelf(): boolean {
+    if (!this.data.isSelf) return false;
+    const raw = this.form.getRawValue();
+    return ROLES.some((r) => raw.roles[r] !== this.data.account.roles.includes(r));
+  }
+
   protected age(): number | null {
     const v = this.form.controls.birthDate.value;
     return validBirthDate(v) ? ageAt(v) : null;
@@ -94,6 +107,12 @@ export class CompteEditDialog {
     this.form.controls.licenceNumber.updateValueAndValidity({ emitEvent: false });
     this.form.controls.categoryId.updateValueAndValidity({ emitEvent: false });
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    if (this.rolesChangedForSelf() && !this.selfRoleChangeConfirmed()) {
+      this.selfRoleChangeConfirmed.set(true);
+      this.banner.set({ tone: 'info', title: 'Vous modifiez vos propres rôles',
+        text: 'Vous serez déconnecté immédiatement et devrez vous reconnecter pour que vos nouveaux rôles s’appliquent. Cliquez à nouveau sur « Enregistrer » pour confirmer.' });
+      return;
+    }
     this.banner.set(null);
     this.saving.set(true);
     const raw = this.form.getRawValue();
@@ -104,7 +123,14 @@ export class CompteEditDialog {
     };
     this.comptes.update(this.data.account.id, body).subscribe({
       next: (account) => { this.saving.set(false); this.ref.close({ kind: 'updated', account }); },
-      error: (err: unknown) => { this.saving.set(false); this.showError(apiErrorCode(err)); },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        // L'envoi a échoué, le dialogue reste ouvert : on re-demande la
+        // confirmation si l'appelant retouche ses propres rôles, pour ne pas
+        // le déconnecter sans nouvel avertissement.
+        this.selfRoleChangeConfirmed.set(false);
+        this.showError(apiErrorCode(err));
+      },
     });
   }
 

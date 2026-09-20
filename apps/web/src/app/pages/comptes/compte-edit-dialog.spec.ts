@@ -76,6 +76,36 @@ describe('CompteEditDialog', () => {
     expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain('au moins un compte bureau admin');
   });
 
+  it('avertit avant de changer ses propres rôles (auto-déconnexion) et confirme au second enregistrement', () => {
+    const { fixture, http, el } = setup(true);
+    const c = fixture.componentInstance;
+    c['form'].controls.roles.controls.coach.setValue(false);
+    c['save']();
+    fixture.detectChanges();
+    // Premier clic : avertissement, aucune requête envoyée.
+    http.expectNone('/api/users/a');
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain('déconnecté');
+    // Second clic : confirmation, la requête part.
+    c['save']();
+    expect(http.expectOne('/api/users/a').request.body.roles).toEqual(['joueur']);
+  });
+
+  it('n’avertit pas en changeant les rôles d’un autre compte : envoi direct', () => {
+    const { fixture, http } = setup(false);
+    const c = fixture.componentInstance;
+    c['form'].controls.roles.controls.coach.setValue(false);
+    c['save']();
+    expect(http.expectOne('/api/users/a').request.body.roles).toEqual(['joueur']);
+  });
+
+  it('ne prévient pas quand seuls des champs hors rôles changent sur son propre compte', () => {
+    const { fixture, http } = setup(true);
+    const c = fixture.componentInstance;
+    c['form'].controls.licenceNumber.setValue(null);
+    c['save']();
+    expect(http.expectOne('/api/users/a').request.method).toBe('PUT');
+  });
+
   it('délègue la suppression au dialogue dédié et ferme sur succès', () => {
     const deleteOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
     const { fixture, close } = setup(false, deleteOpen);

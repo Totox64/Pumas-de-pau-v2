@@ -35,6 +35,11 @@ est une appartenance simple (`roles.includes(required)`), pas un rang. Un
 compte fraîchement inscrit démarre **sans rôle** : connecté, il ne voit rien
 de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
 bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`).
+La restriction DF-006 porte sur le **nominatif de l'effectif joueur** (fiche
+joueur) : l'**identité de compte** (prénom, nom, date de naissance, âge)
+affichée par la page comptes est un jeu de données distinct, inhérent à
+l'administration des comptes, et reste visible à tout `bureau-admin` même
+sans `coach`.
 
 ## Comment ça marche (vue d'ensemble)
 
@@ -100,7 +105,13 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
   Chaque ligne/carte signale visuellement le compte courant (« Vous »).
   L'édition ouvre `CompteEditDialog` (formulaire réactif : identité, licence,
   catégorie, équipes, cases à cocher par rôle) ; la case `bureau-admin` est
-  désactivée sur son propre compte. La suppression ouvre `CompteDeleteDialog`,
+  désactivée sur son propre compte. Si l'appelant modifie ses propres rôles
+  (`joueur`/`coach`, `bureau-admin` étant verrouillé pour soi), un premier
+  clic sur « Enregistrer » n'envoie rien : un bandeau l'avertit qu'il sera
+  déconnecté immédiatement (tout changement de rôles révoque les sessions,
+  DT-032) et qu'il devra se reconnecter ; un second clic confirme et envoie
+  la requête. C'est une confirmation front (UX) ; le garde-fou serveur
+  (révocation) est inchangé. La suppression ouvre `CompteDeleteDialog`,
   qui exige de **saisir le mot `SUPPRIMER`** pour activer le bouton de
   confirmation ; le bouton supprimer est également désactivé sur son propre
   compte.
@@ -168,7 +179,9 @@ rôles compris — pas de route dédiée par champ.
 - **Attribuer ou retirer un rôle** : ouvrir le compte concerné, cocher/
   décocher `joueur` / `coach` / `bureau-admin`, enregistrer — le compte visé
   perd immédiatement ses sessions actives si ses rôles changent, et reçoit
-  ses nouveaux rôles à sa prochaine connexion.
+  ses nouveaux rôles à sa prochaine connexion. Sur son propre compte, un
+  premier « Enregistrer » se contente d'avertir de la déconnexion à venir ;
+  le second clic confirme et envoie la requête.
 - **Supprimer un compte** : dialogue d'édition → « Supprimer » → saisir
   `SUPPRIMER` → confirmer. Indisponible sur son propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
