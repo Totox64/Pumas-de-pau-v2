@@ -1,0 +1,61 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    # Optional: Only run on specific file changes
+    # paths:
+    #   - "src/**/*.ts"
+    #   - "src/**/*.tsx"
+    #   - "src/**/*.js"
+    #   - "src/**/*.jsx"
+
+jobs:
+  claude-review:
+    # Optional: Filter by PR author
+    # if: |
+    #   github.event.pull_request.user.login == 'external-contributor' ||
+    #   github.event.pull_request.user.login == 'new-developer' ||
+    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # write needed so the review synthesis can be posted back as a PR comment
+      pull-requests: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # full history so requesting-code-review can diff origin/main...HEAD
+          fetch-depth: 0
+
+      - name: Run Claude Code Review
+        id: claude-review
+        uses: anthropics/claude-code-action@v1
+        env:
+          # lets the review step post the synthesis with `gh pr comment`
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: 'https://github.com/obra/superpowers.git'
+          plugins: 'superpowers@superpowers-dev'
+          # requesting-code-review dispatches a reviewer subagent that returns its
+          # findings to the caller; in CI we tell the caller to publish them on the PR.
+          prompt: |
+            /superpowers:requesting-code-review
+
+            Contexte : tu tournes dans une GitHub Action, sans interaction humaine, sur
+            la PR #${{ github.event.pull_request.number }} du dépôt ${{ github.repository }}.
+            Utilise `origin/main` comme BASE_SHA et `HEAD` comme HEAD_SHA (compare
+            origin/main...HEAD). Une fois les findings du sous-agent reviewer reçus,
+            publie-les en un commentaire de synthèse sur la PR (forces, issues
+            Critical/Important/Minor, verdict) avec :
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file <fichier>`.
+          # Task = dispatch du sous-agent reviewer ; Bash = git + `gh pr comment`.
+          claude_args: '--allowedTools "Task,Bash,Read,Grep,Glob"'
+          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
+          # or https://code.claude.com/docs/en/cli-reference for available options
+
