@@ -1,37 +1,207 @@
-// App shell mobile-first (SOCLE-T02, DT-009). Le sidenav est superposé
-// ("over") sur mobile et fixe ("side") au-dessus du seuil handset (voir
-// app.ts / BreakpointObserver) : ces règles ne fixent qu'une largeur, la
-// bascule de mode est gérée par Angular Material.
+// App shell (DT-009/010, charte §E). Format étendu (≥ 960 px) : barre haute
+// noire, liens en ligne. Format compact : hamburger + menu latéral superposé.
+// Aucune valeur en dur : tokens de charte uniquement (DT-031, §H). Les
+// composants Material (toolbar, sidenav, liste) sont habillés par surcharge
+// de leurs tokens `--mat-*`.
 .app-shell {
   height: 100dvh;
 
-  &__sidenav {
-    width: 240px;
-  }
-
-  &__toolbar {
+  // --- Barre ---------------------------------------------------------------
+  &__bar {
+    --mat-toolbar-container-background-color: var(--black);
+    --mat-toolbar-container-text-color: var(--nav-item);
+    --mat-toolbar-standard-height: 62px;
+    --mat-toolbar-mobile-height: 62px;
     position: sticky;
     top: 0;
     z-index: 1;
+    gap: var(--space-6);
+    padding: 0 var(--space-6);
+    font-family: var(--font-sans);
+
+    &--compact {
+      --mat-toolbar-standard-height: 56px;
+      --mat-toolbar-mobile-height: 56px;
+      gap: var(--space-3);
+      padding: 0 var(--space-4);
+    }
   }
 
-  // Lockup club (charte §E « Navigation publique ») : hauteur contrainte à
-  // la toolbar Material (64px desktop / 56px mobile), largeur libre. Fond
-  // transparent, posé sur la toolbar `primary` déjà noire (asset THEME-T02).
+  &__menu-button {
+    color: var(--white);
+    flex: none;
+  }
+
+  &__page-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: var(--font-label);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--pumas-gold);
+  }
+
+  &__brand,
+  &__drawer-brand {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  // Lockup club (charte §E/§G) sur plaque `--black`.
   &__logo {
     height: 40px;
     width: auto;
-    margin-left: 0.5rem;
   }
 
+  &__nav {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-6);
+  }
+
+  &__nav-link {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--nav-item);
+    text-decoration: none;
+    padding-bottom: var(--space-1);
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--white);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+
+    &--active {
+      color: var(--white);
+      border-bottom-color: var(--pumas-gold);
+    }
+  }
+
+  // --- Zone compte ---------------------------------------------------------
+  &__account {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+  }
+
+  &__badges {
+    display: flex;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__badge {
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: var(--space-1) var(--space-3);
+    border-radius: 999px;
+    background: var(--pumas-gold);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  &__email {
+    font-size: 14px;
+    color: var(--nav-item);
+    max-width: 220px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__session-button {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--nav-item);
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: var(--nav-item);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--white);
+      color: var(--ink);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+  }
+
+  // --- Menu latéral (compact) ---------------------------------------------
+  &__drawer {
+    --mat-sidenav-container-background-color: var(--black);
+    --mat-sidenav-container-text-color: var(--nav-item);
+    --mat-list-list-item-label-text-color: var(--nav-item);
+    --mat-list-list-item-hover-label-text-color: var(--white);
+    --mat-list-list-item-focus-label-text-color: var(--white);
+    --mat-list-list-item-hover-state-layer-color: var(--white);
+    --mat-list-list-item-focus-state-layer-color: var(--white);
+    --mat-list-list-item-label-text-size: 15px;
+    --mat-list-list-item-label-text-weight: 500;
+    width: 280px;
+    background: var(--black);
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__drawer-brand {
+    padding: var(--space-4);
+  }
+
+  // Item actif du menu : blanc + filet or vertical (pendant du souligné).
+  &__drawer &__nav-link--active {
+    --mat-list-list-item-label-text-color: var(--white);
+    box-shadow: inset 2px 0 0 var(--pumas-gold);
+  }
+
+  &__drawer-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-top: 1px solid var(--grey-700);
+
+    .app-shell__email {
+      font-size: 13px;
+      color: var(--grey-400);
+      max-width: 100%;
+    }
+  }
+
+  // --- Contenu -------------------------------------------------------------
   &__content {
-    padding: 1rem;
+    padding: var(--space-4);
     // Confort de lecture mobile : pas de zoom nécessaire (DT-009 DoD).
     max-width: 100%;
     box-sizing: border-box;
-  }
-
-  &__nav-link--active {
-    font-weight: 600;
   }
 }
