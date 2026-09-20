@@ -51,8 +51,9 @@ origine** par `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
 et il n'y a **aucun CORS** (DT-021).
 
 **Un `cloudflare_dns_record` spécifique du sous-domaine EST déclaré**
-(`pages.tf:47`, gated par `enable_custom_domains`) — **DT-024**. Raison : la zone porte un **wildcard préexistant**
-`*.totoshomelab.com` → **Cloudflare Tunnel** ; sans record **plus spécifique**,
+(`pages.tf:47`, gated par `enable_custom_domains`) — **DT-024**. Raison : la
+zone porte un **wildcard préexistant** `*.totoshomelab.com` → **Cloudflare
+Tunnel** ; sans record **plus spécifique**,
 `${app_hostname}/` serait capté par le wildcard (→ 404). Le record (CNAME
 `proxied` → `<pages-project>.pages.dev`) l'emporte sur le wildcard, la route
 Worker `${app_hostname}/api/*` restant prioritaire à l'edge pour l'API. Il
