@@ -155,8 +155,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   format étendu (≥ 960 px), en menu latéral superposé au format compact.
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Coach ·
-  Joueur, un badge par rôle porté). Déconnexion/connexion depuis la barre en
-  étendu, depuis le pied du menu latéral en compact. Le titre de la page
+  Joueur, un badge par rôle porté). **En compact, quand plusieurs rôles sont
+  portés**, les badges nommés se replient en une vignette Material chiffrée
+  (nombre de rôles) pour laisser la pleine largeur au titre de page ; le
+  détail des rôles reste accessible en tooltip (appui long tactile) et en
+  `aria-label` — un seul rôle en compact ou le format étendu affichent
+  toujours les badges nommés en ligne. Déconnexion/connexion depuis la barre
+  en étendu, depuis le pied du menu latéral en compact. Le titre de la page
   courante (barre compacte + onglet navigateur « Titre · Pumas de Pau ») vient
   de `core/navigation/page-title.strategy.ts` (`PageTitleStrategy`), qui lit
   la propriété `title` de chaque route.

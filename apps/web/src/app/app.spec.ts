@@ -1,6 +1,9 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatBadge } from '@angular/material/badge';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { BehaviorSubject, map, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -341,10 +344,45 @@ describe('App — zone compte (badges de rôle, email)', () => {
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
   });
 
-  it('garde les badges dans la barre au format compact', async () => {
+  it('garde le badge nommé dans la barre au format compact quand un seul rôle est porté', async () => {
     configureShell({ compact: true, user: ADMIN });
     const fixture = await render();
     expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual(['Bureau']);
+    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+  });
+
+  it('en compact, replie plusieurs rôles en un badge Material chiffré (détail en tooltip)', async () => {
+    configureShell({ compact: true, user: MULTI });
+    const fixture = await render();
+
+    // Le titre reprend la main : plus de liste de badges dépliée.
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
+
+    // Une vignette unique portant le nombre de rôles.
+    const summary = q(fixture, 'mat-toolbar [data-testid="role-badges-summary"]');
+    expect(summary).toBeTruthy();
+    const badge = fixture.debugElement
+      .query(By.directive(MatBadge))
+      .injector.get(MatBadge);
+    expect(String(badge.content)).toBe('3');
+
+    // Détail complet accessible : tooltip Material + aria-label.
+    const tooltip = fixture.debugElement
+      .query(By.directive(MatTooltip))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Bureau · Coach · Joueur');
+    expect(summary?.getAttribute('aria-label')).toContain('Bureau · Coach · Joueur');
+  });
+
+  it('au format étendu, garde tous les badges nommés même avec plusieurs rôles', async () => {
+    configureShell({ compact: false, user: MULTI });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual([
+      'Bureau',
+      'Coach',
+      'Joueur',
+    ]);
   });
 
   it('affiche l’email dans la barre au format étendu', async () => {

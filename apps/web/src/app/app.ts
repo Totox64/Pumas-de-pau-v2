@@ -1,11 +1,13 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListItem, MatNavList } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatTooltip } from '@angular/material/tooltip';
 import { Router, RouterModule } from '@angular/router';
 import { hasRole } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
@@ -39,6 +41,8 @@ import { PageTitleStrategy } from './core/navigation/page-title.strategy';
     MatListItem,
     MatIconModule,
     MatIconButton,
+    MatBadge,
+    MatTooltip,
   ],
   selector: 'app-root',
   templateUrl: './app.html',
@@ -72,6 +76,12 @@ export class App {
 
   /** Libellés des rôles portés, ordre d'affichage Bureau · Coach · Joueur. */
   protected readonly roleBadges = computed(() => orderedRoleLabels(this.auth.roles()));
+
+  /**
+   * Détail des rôles pour le repli compact (tooltip + `aria-label` de la
+   * vignette chiffrée) : « Bureau · Coach · Joueur ».
+   */
+  protected readonly roleSummary = computed(() => this.roleBadges().join(' · '));
 
   /**
    * Ouverture du menu latéral (format compact). `linkedSignal` sur

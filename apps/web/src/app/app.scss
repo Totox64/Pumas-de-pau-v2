@@ -121,6 +121,17 @@
     white-space: nowrap;
   }
 
+  // Vignette de repli (barre compacte, plusieurs rôles) : icône + pastille
+  // chiffrée Material aux couleurs de charte, laissant le titre lisible.
+  &__badge-summary {
+    --mat-badge-background-color: var(--pumas-gold);
+    --mat-badge-text-color: var(--ink);
+    flex: none;
+    color: var(--nav-item);
+    cursor: default;
+    overflow: visible;
+  }
+
   &__email {
     font-size: 14px;
     color: var(--nav-item);

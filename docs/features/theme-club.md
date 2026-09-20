@@ -144,10 +144,15 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   capitales, or sur `--ink`), email tronqué, bouton « Déconnexion »/« Connexion »
   en contour clair `--nav-item`.
 - **Compact (56 px)** : hamburger, titre de la page courante en
-  `--font-label` 17 px capitales or, badges de rôle ; menu latéral superposé
-  (`mat-sidenav` mode `over`, fond `--black`, 280 px) avec lockup en tête,
-  liens `--nav-item` (actif : blanc + filet or vertical), pied avec email et
-  déconnexion (ou bouton « Connexion » seul si anonyme).
+  `--font-label` 17 px capitales or ; **rôles** — un seul rôle : badge nommé
+  inchangé ; **plusieurs rôles** : repliés en une vignette Material chiffrée
+  (icône `badge` + `MatBadge` au nombre de rôles, or sur `--ink`) pour laisser
+  la pleine largeur au titre, détail (« Bureau · Coach · Joueur », ordre
+  DT-032) en tooltip `MatTooltip` (appui long tactile) et en `aria-label` ;
+  aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
+  `--black`, 280 px) avec lockup en tête, liens `--nav-item` (actif : blanc +
+  filet or vertical), pied avec email et déconnexion (ou bouton « Connexion »
+  seul si anonyme).
 
 ## F. Données sportives
 - **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
