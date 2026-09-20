@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # write needed so the review synthesis can be posted back as a PR comment
+      # write needed to post the review + inline comments back on the PR
       pull-requests: write
       id-token: write
 
@@ -29,14 +29,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # full history so requesting-code-review can diff origin/main...HEAD
+          # full history so requesting-code-review can diff origin/main...<PR head SHA>
           fetch-depth: 0
 
       - name: Run Claude Code Review
         id: claude-review
         uses: anthropics/claude-code-action@v1
         env:
-          # lets the review step post the synthesis with `gh pr comment`
+          # lets the review step create the PR review + inline comments via `gh api`
+          # (and post a general `gh pr comment` fallback for line-agnostic findings)
           GH_TOKEN: ${{ github.token }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -49,12 +50,48 @@ jobs:
 
             Contexte : tu tournes dans une GitHub Action, sans interaction humaine, sur
             la PR #${{ github.event.pull_request.number }} du dépôt ${{ github.repository }}.
-            Utilise `origin/main` comme BASE_SHA et `HEAD` comme HEAD_SHA (compare
-            origin/main...HEAD). Une fois les findings du sous-agent reviewer reçus,
-            publie-les en un commentaire de synthèse sur la PR (forces, issues
-            Critical/Important/Minor, verdict) avec :
-            `gh pr comment ${{ github.event.pull_request.number }} --body-file <fichier>`.
-          # Task = dispatch du sous-agent reviewer ; Bash = git + `gh pr comment`.
+            Utilise `origin/main` comme BASE_SHA et le head réel de la PR
+            `${{ github.event.pull_request.head.sha }}` comme HEAD_SHA (compare
+            origin/main...${{ github.event.pull_request.head.sha }}). Ne te sers PAS
+            de `HEAD` : sur un event `pull_request`, le checkout pointe sur le merge
+            commit, absent de la liste des commits de la PR.
+
+            Pour lire un fichier tel qu'il est à HEAD_SHA (et non l'arbre extrait, qui
+            est le merge commit), utilise `git show ${{ github.event.pull_request.head.sha }}:<chemin>`
+            afin que tes numéros de ligne collent au diff.
+
+            Publication des findings du sous-agent reviewer : privilégie les
+            **commentaires inline**, ancrés sur la ligne de code concernée. Crée UNE
+            seule review sur la PR via l'API et attache chaque finding rattachable à un
+            fichier + une ligne comme commentaire inline de cette review. Écris le corps
+            de chaque commentaire dans un fichier et passe-le avec `@` (évite tout souci
+            de quoting shell si le finding contient apostrophes, backticks, `$` ou sauts
+            de ligne) :
+            ```
+            gh api --method POST \
+              /repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/reviews \
+              -f commit_id="${{ github.event.pull_request.head.sha }}" \
+              -f event=COMMENT \
+              -F 'body=@synthese.txt' \
+              -F 'comments[][path]=<chemin>' -F 'comments[][line]=<n° ligne>' \
+              -F 'comments[][body]=@finding1.txt' \
+              # répéter le triplet path/line/body (body=@fichierN.txt) pour chaque finding inline
+            ```
+            Chaque `line` doit être un numéro de ligne présent dans le diff, côté
+            HEAD_SHA (le même `${{ github.event.pull_request.head.sha }}` que `commit_id`).
+            Pour une plage, ajoute `comments[][start_line]`. Préfixe le body de chaque
+            commentaire par sa sévérité (Critical / Important / Minor).
+
+            Repli en commentaire général avec
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file <fichier>` :
+            - pour tout finding NON rattachable à une ligne précise (remarque transverse,
+              fichier absent du diff, verdict global) — ceux-là vont dans le `body` de la
+              review ou, à défaut, en commentaire général ;
+            - **et** si l'appel `gh api` échoue (l'endpoint reviews est atomique : une
+              seule `line` hors diff → 422 → aucune review créée). Dans ce cas, replie
+              l'INTÉGRALITÉ des findings en un commentaire général pour ne rien perdre.
+            N'utilise le commentaire général que dans ces deux cas.
+          # Task = dispatch du sous-agent reviewer ; Bash = git + `gh api` / `gh pr comment`.
           claude_args: '--allowedTools "Task,Bash,Read,Grep,Glob"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options

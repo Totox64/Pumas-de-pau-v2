@@ -478,9 +478,13 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : le workflow `claude-code-review.yml` lance la review de PR avec
   `/superpowers:requesting-code-review` (plugin `superpowers@superpowers-dev`,
   marketplace tiers `obra/superpowers`). Le skill dispatche un sous-agent
-  reviewer ; l'agent top-level publie la synthèse via `gh pr comment`
-  (`pull-requests: write`, `GH_TOKEN`). Checkout `fetch-depth: 0`, diff
-  `origin/main...HEAD`.
+  reviewer ; l'agent top-level publie les findings en commentaires inline
+  (une review GitHub via `gh api .../pulls/.../reviews`, un commentaire par
+  finding ancré sur sa ligne), et se replie sur un commentaire général
+  (`gh pr comment`) pour ce qui n'est pas rattachable à une ligne
+  (`pull-requests: write`, `GH_TOKEN`). Checkout `fetch-depth: 0`, diff et
+  ancrage sur le head réel de la PR (`pull_request.head.sha`, pas le merge
+  commit du checkout).
 - **Pourquoi** : réutiliser l'outillage superpowers déjà en place plutôt que le
   plugin first-party `code-review`.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur
