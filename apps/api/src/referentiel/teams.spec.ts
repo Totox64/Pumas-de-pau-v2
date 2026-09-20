@@ -1,9 +1,9 @@
 import { TeamRepository } from './teams';
-import { FakeReferentielD1 } from './testing/fake-referentiel-d1';
+import { FakeD1Database } from '../testing/fake-bindings';
 
 /** Tests du repository `teams` via le fake D1 dédié (US002-BACK). */
 function repo() {
-  const db = new FakeReferentielD1();
+  const db = new FakeD1Database();
   return { db, teams: new TeamRepository(db as unknown as D1Database) };
 }
 
@@ -55,5 +55,13 @@ describe('TeamRepository', () => {
       updated_at: 'now',
     });
     expect(await teams.countPlayers(team.id)).toBe(1);
+  });
+
+  it('countUsers reflète le rattachement des comptes', async () => {
+    const { db, teams } = repo();
+    const team = await teams.create('cat-1', 'Équipe A');
+    expect(await teams.countUsers(team.id)).toBe(0);
+    db.userTeams.push({ user_id: 'u1', team_id: team.id });
+    expect(await teams.countUsers(team.id)).toBe(1);
   });
 });

@@ -1,16 +1,18 @@
 # Pumas-de-pau-v2
 
-Le développement est fait **directement par la session principale Claude**, en
-dialogue avec le stakeholder humain. Les sous-agents sont des **gates de
-review** et un **rédacteur de documentation**, lancés **automatiquement en fin
-de développement**.
+Le développement est piloté par la **session principale Claude**, en dialogue
+avec le stakeholder humain. Elle peut implémenter elle-même ou déléguer
+l'implémentation à des sous-agents (subagent-driven development). Les gates de
+**review** et le **rédacteur de documentation** sont lancés **automatiquement
+en fin de développement**.
 
 ## Rôle de la session principale
 
-Tu es le **développeur** du repo et le seul à pouvoir dispatcher des
-sous-agents. Tu implémentes toi-même (TDD, tests et lint au vert avant de te
-déclarer terminé), puis tu déclenches les gates et la doc selon les règles
-ci-dessous. Tu remontes les décisions structurantes à l'humain.
+Tu pilotes le repo : tu dispatches les sous-agents (implémenteurs, reviewers,
+doc-writer). Que tu implémentes toi-même ou via des sous-agents, le TDD et les
+tests + lint au vert sont requis avant de te déclarer terminé ; puis tu
+déclenches les gates et la doc selon les règles ci-dessous. Tu remontes les
+décisions structurantes à l'humain.
 
 ## Conformité aux décisions actées (non négociable)
 

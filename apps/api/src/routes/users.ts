@@ -1,53 +1,120 @@
 import { Hono } from 'hono';
-import { AUTH_ERROR_CODES, isAssignableCircle } from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, hasRole, isRole, validBirthDate } from '@pumas/shared-contracts';
+import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
-import { UserRepository, toUserDto } from '../auth/users';
-import { requireCircle } from '../middleware/auth';
+import { readJson } from '../http/request';
+import { LicenceAlreadyUsedError, UserRepository, toAccountDto } from '../auth/users';
+import { revokeUserSessions } from '../auth/session';
+import { requireRole } from '../middleware/auth';
+import { CategoryRepository } from '../referentiel/categories';
+import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Endpoints de gestion des comptes réservés au `bureau-admin` (US001-BACK).
- *
- * `PUT /users/:id/role` attribue/retire un rôle (cercle connecté). Le
- * changement n'impacte **pas** les sessions actives : il se reflète à la
- * **prochaine session** de l'utilisateur (la session KV fige le rôle au login —
- * critère US-001). Protégé par `requireCircle('bureau-admin')` (DT-006) : un
- * `coach-staff` est refusé (403).
+ * Page comptes (réservée `bureau-admin`) : liste, remplacement complet des
+ * champs éditables, suppression. Garde-fous **serveur** : (a) l'appelant ne
+ * peut ni se retirer `bureau-admin` ni se supprimer ; (b) jamais zéro
+ * `bureau-admin`. Le contrôle (b) précède l'écriture (volumétrie DT-005 :
+ * la course entre deux admins simultanés est acceptée).
  */
-export const usersRoute = new Hono<AppEnv>().put(
-  '/users/:id/role',
-  requireCircle('bureau-admin'),
-  async (c) => {
-    const id = c.req.param('id');
+function nonEmpty(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const t = value.trim();
+  return t.length > 0 ? t : null;
+}
 
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      body = null;
-    }
-    const role = (body as { role?: unknown } | null)?.role;
+function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((r) => set.has(r));
+}
 
-    if (!isAssignableCircle(role)) {
-      return error(
-        c,
-        400,
-        AUTH_ERROR_CODES.INVALID_ROLE,
-        'Rôle non attribuable.'
-      );
-    }
+function parseUpdate(body: unknown): UpdateAccountRequest | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const b = body as Record<string, unknown>;
+  const firstName = nonEmpty(b['firstName']);
+  const lastName = nonEmpty(b['lastName']);
+  const birthDate = validBirthDate(b['birthDate']);
+  if (!firstName || !lastName || !birthDate) return null;
+  const licence = b['licenceNumber'];
+  if (licence !== null && (typeof licence !== 'number' || !Number.isInteger(licence) || licence < 0)) return null;
+  const categoryId = b['categoryId'] === null ? null : nonEmpty(b['categoryId']);
+  if (b['categoryId'] !== null && !categoryId) return null;
+  const teamIds = b['teamIds'];
+  if (!Array.isArray(teamIds) || !teamIds.every((t) => typeof t === 'string' && t.length > 0)) return null;
+  const roles = b['roles'];
+  if (!Array.isArray(roles) || !roles.every(isRole)) return null;
+  return {
+    firstName, lastName, birthDate, licenceNumber: licence as number | null, categoryId,
+    teamIds: [...new Set(teamIds as string[])], roles: [...new Set(roles as Role[])],
+  };
+}
 
+export const usersRoute = new Hono<AppEnv>()
+  .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
-    const updated = await users.updateRole(id, role);
-    if (!updated) {
-      return error(
-        c,
-        404,
-        AUTH_ERROR_CODES.USER_NOT_FOUND,
-        'Utilisateur introuvable.'
-      );
+    const accounts = (await users.list()).map((u) => toAccountDto(u));
+    return c.json({ accounts }, 200);
+  })
+  .put('/users/:id', requireRole('bureau-admin'), async (c) => {
+    const id = c.req.param('id');
+    const users = new UserRepository(c.env.DB);
+    const existing = await users.findById(id);
+    if (!existing) return error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+
+    const input = parseUpdate(await readJson(c));
+    if (!input) return error(c, 400, AUTH_ERROR_CODES.VALIDATION_ERROR, 'Champs invalides.');
+
+    const session = c.get('session');
+    const keepsAdmin = hasRole(input.roles, 'bureau-admin');
+    const wasAdmin = hasRole(existing.roles, 'bureau-admin');
+    if (session.userId === id && wasAdmin && !keepsAdmin) {
+      return error(c, 403, AUTH_ERROR_CODES.SELF_DEMOTION_FORBIDDEN, 'Vous ne pouvez pas retirer votre propre rôle bureau-admin.');
+    }
+    if (wasAdmin && !keepsAdmin && (await users.countAdmins()) <= 1) {
+      return error(c, 409, AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN, 'Le club doit conserver au moins un bureau-admin.');
+    }
+    if (input.licenceNumber !== null && (await users.findByLicence(input.licenceNumber, id))) {
+      return error(c, 409, AUTH_ERROR_CODES.LICENCE_ALREADY_USED, 'Numéro de licence déjà utilisé.');
+    }
+    if (input.categoryId && !(await new CategoryRepository(c.env.DB).findById(input.categoryId))) {
+      return error(c, 404, AUTH_ERROR_CODES.NOT_FOUND, 'Catégorie introuvable.');
+    }
+    const teams = new TeamRepository(c.env.DB);
+    for (const teamId of input.teamIds) {
+      if (!(await teams.findById(teamId))) return error(c, 404, AUTH_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     }
 
-    return c.json({ user: toUserDto(updated) }, 200);
-  }
-);
+    try {
+      const updated = await users.updateAccount(id, input);
+      if (!updated) return error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+      // Rôles figés au login (DT-005) : un changement de rôles ne prend effet
+      // qu'à la reconnexion. On révoque les sessions du compte pour rendre la
+      // (dés)escalade immédiate (symétrique de la suppression, DT-032).
+      if (!sameRoles(existing.roles, updated.roles)) {
+        await revokeUserSessions(c.env.SESSIONS, id);
+      }
+      return c.json({ account: toAccountDto(updated) }, 200);
+    } catch (err) {
+      if (err instanceof LicenceAlreadyUsedError) {
+        return error(c, 409, AUTH_ERROR_CODES.LICENCE_ALREADY_USED, 'Numéro de licence déjà utilisé.');
+      }
+      throw err;
+    }
+  })
+  .delete('/users/:id', requireRole('bureau-admin'), async (c) => {
+    const id = c.req.param('id');
+    const session = c.get('session');
+    if (session.userId === id) {
+      return error(c, 403, AUTH_ERROR_CODES.SELF_DEMOTION_FORBIDDEN, 'Vous ne pouvez pas supprimer votre propre compte.');
+    }
+    const users = new UserRepository(c.env.DB);
+    const existing = await users.findById(id);
+    if (!existing) return error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+    if (hasRole(existing.roles, 'bureau-admin') && (await users.countAdmins()) <= 1) {
+      return error(c, 409, AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN, 'Le club doit conserver au moins un bureau-admin.');
+    }
+    await users.delete(id);
+    await revokeUserSessions(c.env.SESSIONS, id);
+    return c.body(null, 204);
+  });

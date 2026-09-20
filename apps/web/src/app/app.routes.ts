@@ -1,18 +1,18 @@
 import { Route } from '@angular/router';
-import { circleGuard } from './core/auth/circle.guard';
+import { roleGuard } from './core/auth/role.guard';
 
 /**
- * Routing de l'app shell (SOCLE-T02 + US-001 + US002-FRONT). Routes d'auth
- * (`/login`, `/register`) publiques, routes de démonstration US-001 protégées
- * par `circleGuard` (`/espace-coach`, `/bureau-admin`, `/access-denied`), et
+ * Routing de l'app shell (SOCLE-T02 + rôles indépendants + US002-FRONT).
+ * Routes d'auth (`/login`, `/register`) publiques, routes protégées par
+ * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
+ * exige `coach`, `/comptes` et `/bureau-admin` exigent `bureau-admin`, et les
  * routes métier du **référentiel** (US-002, écrans bureau-admin) sous
  * `/referentiel/*` :
  * - `/referentiel` : hub de navigation (catégories/équipes/joueurs).
  * - `/referentiel/categories`, `/referentiel/equipes`, `/referentiel/joueurs` :
- *   CRUD, protégés `circleGuard('bureau-admin')`.
+ *   CRUD, protégés `roleGuard('bureau-admin')`.
  * - `/referentiel/equipes/:id/effectif` : vue effectif d'une équipe (CA2),
- *   également protégée `bureau-admin` (rang suffisant pour l'endpoint back,
- *   qui exige `coach-staff`).
+ *   protégée `roleGuard('coach')` (alignée sur l'exigence de l'endpoint back).
  *
  * Les autres routes métier (vitrine US-003) remplaceront le reste des pages
  * de démonstration au fil des stories suivantes.
@@ -40,21 +40,27 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'espace-coach',
-    canActivate: [circleGuard('coach-staff')],
+    canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
   },
   {
     path: 'bureau-admin',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
-      import('./pages/bureau-admin-space/bureau-admin-space').then(
-        (m) => m.BureauAdminSpace,
+      import('./pages/bureau-admin-hub/bureau-admin-hub').then(
+        (m) => m.BureauAdminHub,
       ),
   },
   {
+    path: 'comptes',
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/comptes/comptes').then((m) => m.Comptes),
+  },
+  {
     path: 'referentiel',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/referentiel-home/referentiel-home').then(
         (m) => m.ReferentielHome,
@@ -62,7 +68,7 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'referentiel/categories',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/categories/categories').then(
         (m) => m.Categories,
@@ -70,22 +76,22 @@ export const appRoutes: Route[] = [
   },
   {
     path: 'referentiel/equipes',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/teams/teams').then((m) => m.Teams),
   },
   {
-    // Vue effectif d'une équipe (CA2). Protégée `bureau-admin` (l'endpoint
-    // back exige `coach-staff`, satisfait par le rang supérieur de
-    // `bureau-admin` — seul cercle qui atteint cette route côté front).
+    // Vue effectif d'une équipe (CA2). Protégée `coach` (aligné sur
+    // l'exigence de l'endpoint back — un `bureau-admin` sans rôle `coach`
+    // n'y accède pas, rôles indépendants sans hiérarchie).
     path: 'referentiel/equipes/:id/effectif',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/referentiel/effectif/effectif').then((m) => m.Effectif),
   },
   {
     path: 'referentiel/joueurs',
-    canActivate: [circleGuard('bureau-admin')],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/referentiel/players/players').then((m) => m.Players),
   },

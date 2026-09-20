@@ -1,22 +1,21 @@
 import { createApp } from '../app';
-import { FakeReferentielD1 } from '../referentiel/testing/fake-referentiel-d1';
-import { FakeKVNamespace } from '../testing/fake-bindings';
+import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
-import type { AssignableCircle } from '@pumas/shared-contracts';
+import type { Role } from '@pumas/shared-contracts';
 
 /**
  * Tests d'intégration du référentiel (US002-BACK) via `app.request()` (DT-016).
  *
- * Couvre : CRUD `bureau-admin`, **cloisonnement des 4 cercles** sur chaque
- * surface (DT-006), rattachement sans re-saisie (CA2), et surtout la
- * **projection RGPD mineurs** (`GET /api/public/...` — US-010) : un mineur ne
- * fuit **rien** en public, un `coach-staff`/`bureau-admin` voit tout.
+ * Couvre : CRUD `bureau-admin`, **autorisation par rôles indépendants** sur
+ * chaque surface (DT-006, pas de hiérarchie), rattachement sans re-saisie
+ * (CA2), et surtout la **projection RGPD** (`GET /api/public/...` — US-010) :
+ * aucun joueur ne fuit **rien** en public, un rôle `coach` voit tout.
  */
 function harness() {
   const app = createApp();
-  const db = new FakeReferentielD1();
+  const db = new FakeD1Database();
   const env = {
     DB: db,
     SESSIONS: new FakeKVNamespace(),
@@ -49,13 +48,24 @@ function json(method: string, body: unknown): RequestInit {
   };
 }
 
-async function seed(
-  repo: UserRepository,
-  email: string,
-  role: AssignableCircle
-): Promise<void> {
-  const created = await repo.create({ email, password: await hashPassword('password123') });
-  if (role !== 'membre-joueur') await repo.updateRole(created.id, role);
+async function seed(repo: UserRepository, email: string, roles: Role[]): Promise<string> {
+  const created = await repo.create({
+    email,
+    password: await hashPassword('password123'),
+    firstName: 'T',
+    lastName: 'Test',
+    birthDate: '1990-01-01',
+  });
+  await repo.updateAccount(created.id, {
+    firstName: 'T',
+    lastName: 'Test',
+    birthDate: '1990-01-01',
+    licenceNumber: null,
+    categoryId: null,
+    teamIds: [],
+    roles,
+  });
+  return created.id;
 }
 
 /** Ouvre une session pour un rôle donné et renvoie un client authentifié. */
@@ -65,7 +75,7 @@ async function loginAs(h: ReturnType<typeof harness>, email: string) {
   return cli;
 }
 
-describe('Référentiel — cloisonnement des 4 cercles (DT-006)', () => {
+describe('Référentiel — autorisation par rôles indépendants (DT-006)', () => {
   it('refuse (401) un anonyme sur les endpoints de gestion', async () => {
     const h = harness();
     const anon = h.client();
@@ -74,9 +84,9 @@ describe('Référentiel — cloisonnement des 4 cercles (DT-006)', () => {
     expect((await anon('/api/players')).status).toBe(401);
   });
 
-  it('refuse (403) un coach-staff sur les endpoints réservés bureau-admin', async () => {
+  it('refuse (403) un coach sans bureau-admin sur les endpoints réservés bureau-admin', async () => {
     const h = harness();
-    await seed(h.repo, 'coach@example.com', 'coach-staff');
+    await seed(h.repo, 'coach@example.com', ['coach']);
     const coach = await loginAs(h, 'coach@example.com');
     expect((await coach('/api/categories')).status).toBe(403);
     expect(
@@ -86,7 +96,7 @@ describe('Référentiel — cloisonnement des 4 cercles (DT-006)', () => {
 
   it('autorise (200/201) le bureau-admin', async () => {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     expect((await admin('/api/categories')).status).toBe(200);
     expect(
@@ -98,8 +108,8 @@ describe('Référentiel — cloisonnement des 4 cercles (DT-006)', () => {
 describe('Référentiel — CRUD & rattachement (US-002)', () => {
   it('déroule catégorie → équipe → joueur → rattachement → effectif (CA1/CA2)', async () => {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
-    await seed(h.repo, 'coach@example.com', 'coach-staff');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
+    await seed(h.repo, 'coach@example.com', ['coach']);
     const admin = await loginAs(h, 'admin@example.com');
 
     const cat = (await (
@@ -130,7 +140,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     );
     expect(assigned.status).toBe(200);
 
-    // L'effectif de l'équipe reflète le rattachement (vue coach-staff).
+    // L'effectif de l'équipe reflète le rattachement (vue coach).
     const coach = await loginAs(h, 'coach@example.com');
     const effectif = (await (
       await coach(`/api/teams/${team.team.id}/effectif`)
@@ -140,7 +150,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
 
   it('rejette la création d’équipe sur catégorie inexistante (404 NOT_FOUND)', async () => {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     const res = await admin(
       '/api/teams',
@@ -154,7 +164,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
 
   it('valide le corps de création de joueur (400 VALIDATION_ERROR)', async () => {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     const res = await admin(
       '/api/players',
@@ -168,7 +178,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
 
   it('empêche la suppression d’une catégorie encore référencée (409 CONFLICT)', async () => {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     const cat = (await (
       await admin('/api/categories', json('POST', { name: 'Séniors' }))
@@ -182,12 +192,23 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     });
     expect(res.status).toBe(409);
   });
+
+  it('refuse (409) la suppression d’une équipe rattachée à un compte', async () => {
+    const h = harness();
+    const adminId = await seed(h.repo, 'admin@example.com', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@example.com');
+    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
+    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
+    await h.repo.updateAccount(adminId, { firstName: 'T', lastName: 'Test', birthDate: '1990-01-01', licenceNumber: null, categoryId: cat.category.id, teamIds: [team.team.id], roles: ['bureau-admin'] });
+    expect((await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status).toBe(409);
+    expect((await admin(`/api/categories/${cat.category.id}`, { method: 'DELETE' })).status).toBe(409);
+  });
 });
 
 describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () => {
   /** Amorce une équipe contenant un mineur ET un majeur. */
   async function seedTeamWithMinorAndAdult(h: ReturnType<typeof harness>) {
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     const cat = (await (
       await admin('/api/categories', json('POST', { name: 'Jeunes' }))
@@ -263,10 +284,10 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     expect(raw).not.toContain(adultId);
   });
 
-  it('un coach-staff voit TOUT l’effectif, mineur inclus avec toutes ses données', async () => {
+  it('un coach voit TOUT l’effectif, mineur inclus avec toutes ses données', async () => {
     const h = harness();
     const { teamId } = await seedTeamWithMinorAndAdult(h);
-    await seed(h.repo, 'coach@example.com', 'coach-staff');
+    await seed(h.repo, 'coach@example.com', ['coach']);
     const coach = await loginAs(h, 'coach@example.com');
     const body = (await (
       await coach(`/api/teams/${teamId}/effectif`)
@@ -277,14 +298,23 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     expect(minor?.birthDate).toBe('2015-01-01');
   });
 
-  it('l’effectif complet (coach) refuse un membre-joueur (403) et un anonyme (401)', async () => {
+  it('l’effectif complet (coach) refuse un simple joueur (403) et un anonyme (401)', async () => {
     const h = harness();
     const { teamId } = await seedTeamWithMinorAndAdult(h);
-    await seed(h.repo, 'membre@example.com', 'membre-joueur');
+    await seed(h.repo, 'membre@example.com', ['joueur']);
     const membre = await loginAs(h, 'membre@example.com');
     expect((await membre(`/api/teams/${teamId}/effectif`)).status).toBe(403);
     const anon = h.client();
     expect((await anon(`/api/teams/${teamId}/effectif`)).status).toBe(401);
+  });
+
+  it('un bureau-admin SANS rôle coach reçoit 403 sur l’effectif nominatif (pas de hiérarchie)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@example.com');
+    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
+    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
+    expect((await admin(`/api/teams/${team.team.id}/effectif`)).status).toBe(403);
   });
 });
 
@@ -292,7 +322,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
   /** bureau-admin connecté + 1 catégorie/équipe + 1 joueur non rattaché. */
   async function setup() {
     const h = harness();
-    await seed(h.repo, 'admin@example.com', 'bureau-admin');
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
     const cat = (await (
       await admin('/api/categories', json('POST', { name: 'Séniors' }))
@@ -341,14 +371,14 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
   // ── Q2 : effectif (vide / équipe absente) & rattachement (absente / null) ─────
   it('GET /teams/:id/effectif sur équipe inexistante → 404', async () => {
     const h = harness();
-    await seed(h.repo, 'coach@example.com', 'coach-staff');
+    await seed(h.repo, 'coach@example.com', ['coach']);
     const coach = await loginAs(h, 'coach@example.com');
     expect((await coach('/api/teams/ghost/effectif')).status).toBe(404);
   });
 
   it('GET /teams/:id/effectif d’une équipe vide → 200 avec players []', async () => {
     const { h, teamId } = await setup();
-    await seed(h.repo, 'coach@example.com', 'coach-staff');
+    await seed(h.repo, 'coach@example.com', ['coach']);
     const coach = await loginAs(h, 'coach@example.com');
     const res = await coach(`/api/teams/${teamId}/effectif`);
     expect(res.status).toBe(200);

@@ -10,7 +10,10 @@ import { AuthService } from './auth.service';
 const COACH_USER: UserDto = {
   id: 'u1',
   email: 'coach@pumas.fr',
-  role: 'coach-staff',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['coach'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -32,23 +35,29 @@ describe('AuthService', () => {
     // Chaque test doit consommer ses propres requêtes en attente.
   });
 
-  it('démarre non authentifié, cercle "public"', () => {
+  it('démarre non authentifié, aucun rôle', () => {
     const { service, httpMock } = setup();
 
     expect(service.currentUser()).toBeNull();
-    expect(service.circle()).toBe('public');
+    expect(service.roles()).toEqual([]);
     expect(service.isAuthenticated()).toBe(false);
 
     httpMock.verify();
   });
 
   describe('register()', () => {
-    it('POST /auth/register avec les identifiants, ne connecte pas automatiquement', () => {
+    it('POST /auth/register avec identité + identifiants, ne connecte pas automatiquement', () => {
       const { service, httpMock } = setup();
 
       let result: UserDto | undefined;
       service
-        .register({ email: 'joueur@pumas.fr', password: 'motdepasse123' })
+        .register({
+          email: 'joueur@pumas.fr',
+          password: 'motdepasse123',
+          firstName: 'Julien',
+          lastName: 'Aguirre',
+          birthDate: '1998-03-14',
+        })
         .subscribe((user) => (result = user));
 
       const req = httpMock.expectOne('/api/auth/register');
@@ -56,6 +65,9 @@ describe('AuthService', () => {
       expect(req.request.body).toEqual({
         email: 'joueur@pumas.fr',
         password: 'motdepasse123',
+        firstName: 'Julien',
+        lastName: 'Aguirre',
+        birthDate: '1998-03-14',
       });
       expect(req.request.withCredentials).toBe(true);
       req.flush(
@@ -63,7 +75,10 @@ describe('AuthService', () => {
           user: {
             id: 'u2',
             email: 'joueur@pumas.fr',
-            role: 'membre-joueur',
+            firstName: 'Julien',
+            lastName: 'Aguirre',
+            birthDate: '1998-03-14',
+            roles: [],
             createdAt: '2026-01-01T00:00:00.000Z',
           },
         },
@@ -94,7 +109,7 @@ describe('AuthService', () => {
 
       expect(result).toEqual(COACH_USER);
       expect(service.currentUser()).toEqual(COACH_USER);
-      expect(service.circle()).toBe('coach-staff');
+      expect(service.roles()).toEqual(['coach']);
       expect(service.isAuthenticated()).toBe(true);
 
       httpMock.verify();
@@ -136,7 +151,7 @@ describe('AuthService', () => {
 
       expect(completed).toBe(true);
       expect(service.currentUser()).toBeNull();
-      expect(service.circle()).toBe('public');
+      expect(service.roles()).toEqual([]);
 
       httpMock.verify();
     });

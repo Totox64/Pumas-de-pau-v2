@@ -1,20 +1,20 @@
 import { Hono } from 'hono';
 import { setSignedCookie } from 'hono/cookie';
 import type { AppEnv } from '../bindings';
-import { requireAuth, requireCircle } from './auth';
+import { requireAuth, requireRole } from './auth';
 import { createSession } from '../auth/session';
 import { SESSION_COOKIE as COOKIE_NAME } from '../auth/cookies';
 import { FakeKVNamespace } from '../testing/fake-bindings';
 import type { UserRecord } from '../auth/users';
+import type { Role } from '@pumas/shared-contracts';
 
 const SECRET = 'test-secret-please-change';
 
-function userWithRole(role: UserRecord['role']): UserRecord {
+function userWithRoles(roles: Role[]): UserRecord {
   return {
-    id: `user-${role}`,
-    email: `${role}@example.com`,
-    role,
-    createdAt: '2026-01-01T00:00:00.000Z',
+    id: `user-${roles.join('+') || 'none'}`, email: 'x@example.com',
+    firstName: 'X', lastName: 'Y', birthDate: '1990-01-01', licenceNumber: null, categoryId: null,
+    roles, teamIds: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
     password: { hash: 'h', salt: 's', iterations: 100 },
   };
 }
@@ -24,7 +24,7 @@ function userWithRole(role: UserRecord['role']): UserRecord {
  * cookie signé valide pour une session KV donnée.
  */
 function appWith(
-  guard: ReturnType<typeof requireCircle>,
+  guard: ReturnType<typeof requireRole> | typeof requireAuth,
   kv: FakeKVNamespace
 ) {
   const app = new Hono<AppEnv>();
@@ -37,7 +37,7 @@ function appWith(
     return c.body(null, 204);
   });
 
-  app.get('/protected', guard, (c) => c.json({ role: c.get('session').role }));
+  app.get('/protected', guard, (c) => c.json({ roles: c.get('session').roles }));
 
   return {
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
@@ -56,7 +56,7 @@ async function signedCookieFor(sessionId: string): Promise<string> {
   return setCookie.split(';')[0]; // "pumas_session=<value>"
 }
 
-describe('middleware d’autorisation — cœur du cloisonnement 4 cercles (DT-006/US-010)', () => {
+describe('middleware d’autorisation — rôles indépendants, sans hiérarchie (DT-006)', () => {
   it('refuse (401) un public non authentifié sur une route interne', async () => {
     const kv = new FakeKVNamespace();
     const { request } = appWith(requireAuth, kv);
@@ -83,7 +83,7 @@ describe('middleware d’autorisation — cœur du cloisonnement 4 cercles (DT-0
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRole('membre-joueur')
+      userWithRoles(['joueur'])
     );
     const { request } = appWith(requireAuth, kv);
     const cookie = await signedCookieFor(sessionId);
@@ -91,16 +91,16 @@ describe('middleware d’autorisation — cœur du cloisonnement 4 cercles (DT-0
     const res = await request('/protected', { headers: { cookie } });
 
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ role: 'membre-joueur' });
+    await expect(res.json()).resolves.toEqual({ roles: ['joueur'] });
   });
 
-  it('refuse (403) un coach-staff sur une route réservée au bureau-admin', async () => {
+  it('refuse (403) un coach sur une route réservée au bureau-admin', async () => {
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRole('coach-staff')
+      userWithRoles(['coach'])
     );
-    const { request } = appWith(requireCircle('bureau-admin'), kv);
+    const { request } = appWith(requireRole('bureau-admin'), kv);
     const cookie = await signedCookieFor(sessionId);
 
     const res = await request('/protected', { headers: { cookie } });
@@ -111,17 +111,19 @@ describe('middleware d’autorisation — cœur du cloisonnement 4 cercles (DT-0
     });
   });
 
-  it('autorise un bureau-admin sur une route coach-staff (cercle supérieur)', async () => {
+  it('un bureau-admin sans coach est refusé (403) sur une route coach — pas de hiérarchie', async () => {
     const kv = new FakeKVNamespace();
-    const sessionId = await createSession(
-      kv as unknown as KVNamespace,
-      userWithRole('bureau-admin')
-    );
-    const { request } = appWith(requireCircle('coach-staff'), kv);
-    const cookie = await signedCookieFor(sessionId);
+    const { request } = appWith(requireRole('coach'), kv);
+    const sid = await createSession(kv as unknown as KVNamespace, userWithRoles(['bureau-admin']));
+    const res = await request('/protected', { headers: { cookie: await signedCookieFor(sid) } });
+    expect(res.status).toBe(403);
+  });
 
-    const res = await request('/protected', { headers: { cookie } });
-
+  it('requireAuth accepte un compte sans aucun rôle', async () => {
+    const kv = new FakeKVNamespace();
+    const { request } = appWith(requireAuth, kv);
+    const sid = await createSession(kv as unknown as KVNamespace, userWithRoles([]));
+    const res = await request('/protected', { headers: { cookie: await signedCookieFor(sid) } });
     expect(res.status).toBe(200);
   });
 
@@ -129,7 +131,7 @@ describe('middleware d’autorisation — cœur du cloisonnement 4 cercles (DT-0
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRole('membre-joueur')
+      userWithRoles(['joueur'])
     );
     const { request } = appWith(requireAuth, kv);
 

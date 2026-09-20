@@ -4,9 +4,9 @@ import type { Observable } from 'rxjs';
 import { catchError, map, of, shareReplay, tap } from 'rxjs';
 import type {
   AuthResponse,
-  Circle,
   LoginRequest,
   RegisterRequest,
+  Role,
   UserDto,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from './api-base-url';
@@ -17,7 +17,7 @@ import { API_BASE_URL } from './api-base-url';
  *
  * L'**autorisation réelle reste côté serveur** (DT-006) : cet état n'est
  * qu'un **reflet** utilisé pour l'UX (affichage conditionnel, garde de
- * navigation côté `circleGuard`) — jamais la source de vérité.
+ * navigation côté `roleGuard`) — jamais la source de vérité.
  *
  * N'hydrate PAS automatiquement au chargement (pas de logique dans le
  * constructeur ni d'`APP_INITIALIZER`, pour ne pas polluer les `TestBed` qui
@@ -36,10 +36,10 @@ export class AuthService {
   /** Utilisateur courant, ou `null` si non connecté. */
   readonly currentUser = this.userSignal.asReadonly();
 
-  /** Cercle courant (DF-001) : `'public'` tant qu'aucune session n'est active. */
-  readonly circle = computed<Circle>(() => this.userSignal()?.role ?? 'public');
+  /** Rôles en vigueur (figés dans la session) ; `[]` hors session ou sans rôle. */
+  readonly roles = computed<readonly Role[]>(() => this.userSignal()?.roles ?? []);
 
-  /** Vrai si une session est active (raccourci de `circle() !== 'public'`). */
+  /** Vrai si une session est active. */
   readonly isAuthenticated = computed(() => this.userSignal() !== null);
 
   /** Cache l'observable d'hydratation en cours/résolu (idempotence). */

@@ -19,11 +19,11 @@ import { API_BASE_URL } from '../auth/api-base-url';
 /**
  * Consommation du contrat **référentiel** (US002-BACK, `@pumas/shared-contracts`
  * `referentiel.ts`) : catégories / équipes / joueurs, rattachement joueur ↔
- * équipe, vue effectif. Côté API (`requireCircle`, DT-006), la plupart des
- * routes sont réservées `bureau-admin` — exception : `GET /teams/:id/effectif`
- * exige seulement `coach-staff`, l'écran qui l'affiche restant lui-même
- * derrière une garde front `circleGuard('bureau-admin')` plus restrictive.
- * Ce service ne fait qu'appeler l'API avec le cookie de session
+ * équipe, vue effectif. Côté API (`requireRole`, DT-006), la plupart des
+ * routes exigent le rôle `bureau-admin` — exception : `GET /teams/:id/effectif`
+ * exige le rôle `coach`, l'écran qui l'affiche restant lui-même derrière
+ * `roleGuard('coach')` (pas de hiérarchie : un `bureau-admin` sans rôle
+ * `coach` n'y accède pas). Ce service ne fait qu'appeler l'API avec le cookie de session
  * (`withCredentials: true`, même pattern qu'`AuthService`) ; l'autorisation
  * réelle reste vérifiée par le serveur, jamais ici.
  *
@@ -99,8 +99,9 @@ export class ReferentielService {
 
   /**
    * Effectif complet d'une équipe (CA2 : le joueur rattaché apparaît **sans
-   * re-saisie**). Réservé `coach-staff`+ côté API ; `bureau-admin` (seul
-   * cercle qui atteint cet écran, cf. `circleGuard`) a un rang supérieur.
+   * re-saisie**). Réservé au rôle `coach` côté API (`requireRole('coach')`) ;
+   * l'écran front est protégé par `roleGuard('coach')`, sans hiérarchie avec
+   * `bureau-admin`.
    */
   getEffectif(teamId: string): Observable<EffectifDto> {
     return this.http.get<EffectifDto>(`${this.baseUrl}/teams/${teamId}/effectif`, {

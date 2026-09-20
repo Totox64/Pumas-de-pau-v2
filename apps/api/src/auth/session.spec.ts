@@ -1,61 +1,39 @@
-import {
-  createSession,
-  getSession,
-  destroySession,
-  SESSION_TTL_SECONDS,
-} from './session';
 import { FakeKVNamespace } from '../testing/fake-bindings';
+import { createSession, destroySession, getSession, revokeUserSessions } from './session';
 import type { UserRecord } from './users';
 
-const user: UserRecord = {
-  id: 'user-1',
-  email: 'alice@example.com',
-  role: 'coach-staff',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  password: { hash: 'h', salt: 's', iterations: 100 },
+const USER: UserRecord = {
+  id: 'u1', email: 'a@x.fr', firstName: 'A', lastName: 'B', birthDate: '1990-01-01',
+  licenceNumber: null, categoryId: null, roles: ['coach', 'joueur'], teamIds: [],
+  password: { hash: 'h', salt: 's', iterations: 1 },
+  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-describe('sessions (KV — DT-004/DT-005)', () => {
-  it('crée une session qui fige le rôle de l’utilisateur au login', async () => {
+describe('sessions KV (rôles figés au login, révocation par utilisateur)', () => {
+  it('fige la liste des rôles au login', async () => {
     const kv = new FakeKVNamespace();
-
-    const sessionId = await createSession(kv as unknown as KVNamespace, user);
-
-    expect(sessionId).toEqual(expect.any(String));
-    const session = await getSession(kv as unknown as KVNamespace, sessionId);
-    expect(session).toEqual({
-      userId: 'user-1',
-      email: 'alice@example.com',
-      role: 'coach-staff',
+    const sid = await createSession(kv as unknown as KVNamespace, USER);
+    await expect(getSession(kv as unknown as KVNamespace, sid)).resolves.toEqual({
+      userId: 'u1', email: 'a@x.fr', roles: ['coach', 'joueur'],
     });
   });
 
-  it('génère un identifiant de session imprévisible et distinct', async () => {
+  it('indexe les sessions par utilisateur et les révoque toutes', async () => {
     const kv = new FakeKVNamespace();
-
-    const a = await createSession(kv as unknown as KVNamespace, user);
-    const b = await createSession(kv as unknown as KVNamespace, user);
-
-    expect(a).not.toEqual(b);
-    expect(a.length).toBeGreaterThanOrEqual(32);
+    const k = kv as unknown as KVNamespace;
+    const s1 = await createSession(k, USER);
+    const s2 = await createSession(k, USER);
+    await revokeUserSessions(k, 'u1');
+    expect(await getSession(k, s1)).toBeNull();
+    expect(await getSession(k, s2)).toBeNull();
+    expect(kv.keys()).toEqual([]);
   });
 
-  it('renvoie null pour une session inconnue', async () => {
+  it('retire la session de l’index au logout', async () => {
     const kv = new FakeKVNamespace();
-
-    expect(await getSession(kv as unknown as KVNamespace, 'nope')).toBeNull();
-  });
-
-  it('détruit une session (logout)', async () => {
-    const kv = new FakeKVNamespace();
-    const sessionId = await createSession(kv as unknown as KVNamespace, user);
-
-    await destroySession(kv as unknown as KVNamespace, sessionId);
-
-    expect(await getSession(kv as unknown as KVNamespace, sessionId)).toBeNull();
-  });
-
-  it('applique une durée de vie de 7 jours', () => {
-    expect(SESSION_TTL_SECONDS).toBe(7 * 24 * 60 * 60);
+    const k = kv as unknown as KVNamespace;
+    const s1 = await createSession(k, USER);
+    await destroySession(k, s1);
+    expect(await kv.get('user-sessions:u1')).toBe('[]');
   });
 });

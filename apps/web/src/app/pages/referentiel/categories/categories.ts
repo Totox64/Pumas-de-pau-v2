@@ -15,7 +15,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
  * Écran **bureau-admin** : CRUD des catégories (US-002, CA1). Liste +
  * formulaire réactif Material (création/édition inline), mobile-first — même
  * patron que `login`/`register` (carte centrée, un formulaire par écran).
- * Protégé par `circleGuard('bureau-admin')` (`app.routes.ts`).
+ * Protégé par `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
   selector: 'app-referentiel-categories',

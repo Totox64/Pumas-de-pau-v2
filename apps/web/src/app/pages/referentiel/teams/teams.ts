@@ -20,7 +20,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
  * Écran **bureau-admin** : CRUD des équipes, rattachées à une catégorie
  * (US-002, CA1). Chaque équipe porte un lien vers sa **vue effectif**
  * (`/referentiel/equipes/:id/effectif`, CA2 — le joueur y apparaît sans
- * re-saisie). Protégé par `circleGuard('bureau-admin')` (`app.routes.ts`).
+ * re-saisie). Protégé par `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
   selector: 'app-referentiel-teams',

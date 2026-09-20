@@ -3,7 +3,7 @@ import type { CategoryDto } from '@pumas/shared-contracts';
 /**
  * Accès à la table `categories` de D1 (US002-BACK). Encapsule tout le SQL relatif
  * aux catégories du référentiel. Le cloisonnement RGPD (DT-006) est appliqué en
- * amont par le middleware d'autorisation (`requireCircle('bureau-admin')`).
+ * amont par le middleware d'autorisation (`requireRole('bureau-admin')`).
  */
 
 interface CategoryRow {
@@ -80,6 +80,15 @@ export class CategoryRepository {
   async countTeams(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM teams WHERE category_id = ?')
+      .bind(id)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
+  /** Nombre de comptes rattachés à cette catégorie (garde-fou de suppression). */
+  async countUsers(id: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
       .bind(id)
       .first<{ n: number }>();
     return row?.n ?? 0;

@@ -10,7 +10,10 @@ import { Login } from './login';
 const COACH: UserDto = {
   id: 'u1',
   email: 'coach@pumas.fr',
-  role: 'coach-staff',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: ['coach'],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

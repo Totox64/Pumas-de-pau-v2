@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
@@ -20,12 +20,14 @@ import { requireAuth } from '../middleware/auth';
 
 /**
  * Endpoints d'authentification (US001-BACK) : inscription, connexion,
- * déconnexion, profil courant. Auth **maison** (DT-005) : auto-inscription puis
- * attribution de rôle par le `bureau-admin` (cf. `routes/users.ts`).
+ * déconnexion, profil courant. Auth **maison** (DT-005 révisée) :
+ * auto-inscription **avec identité** (`firstName`/`lastName`/`birthDate`),
+ * compte créé **sans rôle** — attribution des rôles ensuite par le
+ * `bureau-admin` (cf. `routes/users.ts`).
  *
  * Sécurité : mots de passe hachés **PBKDF2** (DT-012), sessions **cookie signé +
  * KV** (DT-004/005), messages d'erreur **génériques** (pas d'énumération de
- * comptes), rôle **figé au login** dans la session (reflet à la prochaine
+ * comptes), rôles **figés au login** dans la session (reflet à la prochaine
  * session — critère US-001).
  */
 const MIN_PASSWORD_LENGTH = 8;
@@ -43,6 +45,12 @@ interface Credentials {
   password: string;
 }
 
+interface RegisterBody extends Credentials {
+  firstName: string;
+  lastName: string;
+  birthDate: string;
+}
+
 /** Valide et normalise un corps `{ email, password }`. */
 function parseCredentials(body: unknown): Credentials | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -53,18 +61,37 @@ function parseCredentials(body: unknown): Credentials | null {
   return { email: trimmed, password };
 }
 
+/** Renvoie une chaîne non vide (trim) ou `null`. */
+function nonEmpty(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const t = value.trim();
+  return t.length > 0 ? t : null;
+}
+
+/** Valide `{ email, password, firstName, lastName, birthDate }`. */
+function parseRegister(body: unknown): RegisterBody | null {
+  const creds = parseCredentials(body);
+  if (!creds) return null;
+  const { firstName, lastName, birthDate } = body as Record<string, unknown>;
+  const first = nonEmpty(firstName);
+  const last = nonEmpty(lastName);
+  const birth = validBirthDate(birthDate);
+  if (!first || !last || !birth) return null;
+  return { ...creds, firstName: first, lastName: last, birthDate: birth };
+}
+
 export const authRoute = new Hono<AppEnv>()
   .post('/auth/register', async (c) => {
-    const creds = parseCredentials(await readJson(c));
-    if (!creds) {
+    const input = parseRegister(await readJson(c));
+    if (!input) {
       return error(
         c,
         400,
         AUTH_ERROR_CODES.VALIDATION_ERROR,
-        'Email et mot de passe requis.'
+        'Email, mot de passe, prénom, nom et date de naissance (YYYY-MM-DD) requis.'
       );
     }
-    if (creds.password.length < MIN_PASSWORD_LENGTH) {
+    if (input.password.length < MIN_PASSWORD_LENGTH) {
       return error(
         c,
         400,
@@ -76,8 +103,11 @@ export const authRoute = new Hono<AppEnv>()
     const users = new UserRepository(c.env.DB);
     try {
       const user = await users.create({
-        email: creds.email,
-        password: await hashPassword(creds.password),
+        email: input.email,
+        password: await hashPassword(input.password),
+        firstName: input.firstName,
+        lastName: input.lastName,
+        birthDate: input.birthDate,
       });
       return c.json({ user: toUserDto(user) }, 201);
     } catch (err) {
@@ -147,8 +177,8 @@ export const authRoute = new Hono<AppEnv>()
         'Session expirée.'
       );
     }
-    // Le rôle exposé est celui **en vigueur** (figé dans la session), pas
-    // forcément le rôle courant en base — cohérent avec « reflet à la prochaine
-    // session » (critère US-001).
-    return c.json({ user: toUserDto(user, session.role) }, 200);
+    // Les rôles exposés sont ceux **en vigueur** (figés dans la session), pas
+    // forcément les rôles courants en base — cohérent avec « reflet à la
+    // prochaine session » (critère US-001).
+    return c.json({ user: toUserDto(user, session.roles) }, 200);
   });

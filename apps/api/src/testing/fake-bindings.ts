@@ -1,50 +1,64 @@
 /**
- * Doubles de test **en mémoire** des bindings Cloudflare (D1 / KV), pour les
- * tests du Worker en environnement Vitest `node` (DT-016 : bindings mockés,
- * pas de workerd réel).
- *
- * Portée volontairement **minimale** : ces fakes ne couvrent que le sous-ensemble
- * de l'API D1/KV réellement utilisé par US001-BACK (une poignée de requêtes SQL
- * ciblées + get/put/delete KV). Ce n'est **pas** un moteur SQL générique : la
- * fidélité d'intégration D1/KV réelle reste déléguée aux tests locaux `wrangler`
- * (et, si un besoin apparaît, à `@cloudflare/vitest-pool-workers` — cf. DT-016).
- *
- * Fichier **utilitaire de test** (pas de `.spec`) : consommé par les specs.
+ * Doubles de test **en mémoire** des bindings Cloudflare (D1 / KV) — DT-016.
+ * Fake D1 **unique** du Worker (dette DT-028 résorbée) : `users` +
+ * `user_roles` + `user_teams` + `categories` / `teams` / `players`. Pas un
+ * moteur SQL : reconnaissance par motif des requêtes émises par les
+ * repositories. Contraintes simulées : UNIQUE(email), UNIQUE(licence_number)
+ * partiel, cascade users → user_roles / user_teams.
  */
 
-interface UserRow {
+export interface UserRow {
   id: string;
   email: string;
   password_hash: string;
   password_salt: string;
   password_iterations: number;
-  role: string;
+  first_name: string;
+  last_name: string;
+  birth_date: string;
+  licence_number: number | null;
+  category_id: string | null;
+  player_id: string | null;
   created_at: string;
   updated_at: string;
 }
+interface UserRoleRow { user_id: string; role: string }
+interface UserTeamRow { user_id: string; team_id: string }
+interface CategoryRow { id: string; name: string; created_at: string; updated_at: string }
+interface TeamRow { id: string; category_id: string; name: string; created_at: string; updated_at: string }
+interface PlayerRow {
+  id: string; first_name: string; last_name: string; birth_date: string;
+  team_id: string | null; created_at: string; updated_at: string;
+}
 
-/**
- * Fake D1 reconnaissant les requêtes de la table `users` par motif. Applique la
- * contrainte `UNIQUE(email)` en levant l'erreur au format D1 réel, afin que le
- * repository puisse la traiter comme le ferait la vraie base.
- */
+function now(): string {
+  return new Date().toISOString();
+}
+
 export class FakeD1Database {
-  private readonly rows: UserRow[] = [];
+  readonly users: UserRow[] = [];
+  readonly userRoles: UserRoleRow[] = [];
+  readonly userTeams: UserTeamRow[] = [];
+  readonly categories: CategoryRow[] = [];
+  readonly teams: TeamRow[] = [];
+  readonly players: PlayerRow[] = [];
 
-  /** Accès direct aux lignes (assertions de test uniquement). */
-  get users(): readonly UserRow[] {
-    return this.rows;
+  prepare(sql: string): FakeStatement {
+    return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
   }
 
-  prepare(sql: string): FakeD1PreparedStatement {
-    return new FakeD1PreparedStatement(this.rows, sql);
+  /** Comme D1 : exécute séquentiellement (atomicité non simulée). */
+  async batch(statements: FakeStatement[]): Promise<{ success: true }[]> {
+    const out: { success: true }[] = [];
+    for (const s of statements) out.push(await s.run());
+    return out;
   }
 }
 
-class FakeD1PreparedStatement {
+export class FakeStatement {
   private args: unknown[] = [];
 
-  constructor(private readonly rows: UserRow[], private readonly sql: string) {}
+  constructor(private readonly db: FakeD1Database, private readonly sql: string) {}
 
   bind(...args: unknown[]): this {
     this.args = args;
@@ -52,59 +66,219 @@ class FakeD1PreparedStatement {
   }
 
   async first<T = unknown>(): Promise<T | null> {
-    const normalized = this.sql.replace(/\s+/g, ' ').trim();
+    const { sql, db } = this;
+    const a = this.args;
 
-    if (normalized.includes('WHERE email = ?')) {
-      const [email] = this.args as [string];
-      return (this.rows.find((r) => r.email === email) ?? null) as T | null;
+    if (sql.startsWith('SELECT * FROM users WHERE email = ?')) {
+      return (db.users.find((r) => r.email === a[0]) ?? null) as T | null;
     }
-    if (normalized.includes('WHERE id = ?')) {
-      const [id] = this.args as [string];
-      return (this.rows.find((r) => r.id === id) ?? null) as T | null;
+    if (sql.startsWith('SELECT * FROM users WHERE id = ?')) {
+      return (db.users.find((r) => r.id === a[0]) ?? null) as T | null;
     }
-    return null;
+    if (sql.startsWith('SELECT id FROM users WHERE licence_number = ? AND id != ?')) {
+      const row = db.users.find((r) => r.licence_number === a[0] && r.id !== a[1]);
+      return (row ? { id: row.id } : null) as T | null;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')) {
+      return { n: db.userRoles.filter((r) => r.role === a[0]).length } as T;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM user_teams WHERE team_id = ?')) {
+      return { n: db.userTeams.filter((r) => r.team_id === a[0]).length } as T;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')) {
+      return { n: db.users.filter((r) => r.category_id === a[0]).length } as T;
+    }
+    if (sql.includes('COUNT(*) AS n FROM teams WHERE category_id = ?')) {
+      return { n: db.teams.filter((t) => t.category_id === a[0]).length } as T;
+    }
+    if (sql.includes('COUNT(*) AS n FROM players WHERE team_id = ?')) {
+      return { n: db.players.filter((p) => p.team_id === a[0]).length } as T;
+    }
+    if (sql.startsWith('SELECT * FROM categories WHERE id = ?')) {
+      return (db.categories.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT * FROM teams WHERE id = ?')) {
+      return (db.teams.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT * FROM players WHERE id = ?')) {
+      return (db.players.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    throw new Error(`FakeD1.first: requête non gérée: ${sql}`);
+  }
+
+  async all<T = unknown>(): Promise<{ results: T[] }> {
+    const { sql, db } = this;
+    const a = this.args;
+
+    if (sql.startsWith('SELECT * FROM users ORDER BY last_name, first_name')) {
+      const rows = [...db.users].sort(
+        (x, y) => byLastThenFirst(x, y) || x.email.localeCompare(y.email)
+      );
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT role FROM user_roles WHERE user_id = ? ORDER BY role')) {
+      const rows = db.userRoles
+        .filter((r) => r.user_id === a[0])
+        .map((r) => ({ role: r.role }))
+        .sort((x, y) => x.role.localeCompare(y.role));
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, role FROM user_roles ORDER BY role')) {
+      const rows = [...db.userRoles].sort((x, y) => x.role.localeCompare(y.role));
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT team_id FROM user_teams WHERE user_id = ?')) {
+      const rows = db.userTeams.filter((r) => r.user_id === a[0]).map((r) => ({ team_id: r.team_id }));
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, team_id FROM user_teams')) {
+      return { results: [...db.userTeams] as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM categories ORDER BY name')) {
+      return { results: [...db.categories].sort((x, y) => x.name.localeCompare(y.name)) as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM teams ORDER BY name')) {
+      return { results: [...db.teams].sort((x, y) => x.name.localeCompare(y.name)) as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM players WHERE team_id = ?')) {
+      return { results: db.players.filter((p) => p.team_id === a[0]).sort(byLastThenFirst) as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM players ORDER BY last_name, first_name')) {
+      return { results: [...db.players].sort(byLastThenFirst) as T[] };
+    }
+    throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
   async run(): Promise<{ success: true }> {
-    const normalized = this.sql.replace(/\s+/g, ' ').trim();
+    const { sql, db } = this;
+    const a = this.args;
+    const ts = now();
 
-    if (normalized.startsWith('INSERT INTO users')) {
-      const [id, email, hash, salt, iterations, role] = this.args as [
-        string,
-        string,
-        string,
-        string,
-        number,
-        string
+    // ── users ──────────────────────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO users')) {
+      const [id, email, hash, salt, iterations, firstName, lastName, birthDate] = a as [
+        string, string, string, string, number, string, string, string
       ];
-      if (this.rows.some((r) => r.email === email)) {
+      if (db.users.some((r) => r.email === email)) {
         throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
       }
-      const now = new Date().toISOString();
-      this.rows.push({
-        id,
-        email,
-        password_hash: hash,
-        password_salt: salt,
-        password_iterations: iterations,
-        role,
-        created_at: now,
-        updated_at: now,
+      db.users.push({
+        id, email, password_hash: hash, password_salt: salt, password_iterations: iterations,
+        first_name: firstName, last_name: lastName, birth_date: birthDate,
+        licence_number: null, category_id: null, player_id: null, created_at: ts, updated_at: ts,
       });
       return { success: true };
     }
-
-    if (normalized.startsWith('UPDATE users SET role')) {
-      const [role, id] = this.args as [string, string];
-      const row = this.rows.find((r) => r.id === id);
+    if (sql.startsWith('UPDATE users SET first_name = ?')) {
+      const [firstName, lastName, birthDate, licence, categoryId, id] = a as [
+        string, string, string, number | null, string | null, string
+      ];
+      if (licence !== null && db.users.some((r) => r.id !== id && r.licence_number === licence)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.licence_number');
+      }
+      const row = db.users.find((r) => r.id === id);
       if (row) {
-        row.role = role;
-        row.updated_at = new Date().toISOString();
+        row.first_name = firstName; row.last_name = lastName; row.birth_date = birthDate;
+        row.licence_number = licence; row.category_id = categoryId; row.updated_at = ts;
       }
       return { success: true };
     }
+    if (sql.startsWith('DELETE FROM users WHERE id = ?')) {
+      const [id] = a as [string];
+      removeAll(db.users, (r) => r.id === id);
+      removeAll(db.userRoles, (r) => r.user_id === id);
+      removeAll(db.userTeams, (r) => r.user_id === id);
+      return { success: true };
+    }
+    // ── user_roles / user_teams ─────────────────────────────────────────────
+    if (sql.startsWith('DELETE FROM user_roles WHERE user_id = ?')) {
+      removeAll(db.userRoles, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO user_roles')) {
+      const [userId, role] = a as [string, string];
+      if (!db.userRoles.some((r) => r.user_id === userId && r.role === role)) {
+        db.userRoles.push({ user_id: userId, role });
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM user_teams WHERE user_id = ?')) {
+      removeAll(db.userTeams, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO user_teams')) {
+      const [userId, teamId] = a as [string, string];
+      if (!db.userTeams.some((r) => r.user_id === userId && r.team_id === teamId)) {
+        db.userTeams.push({ user_id: userId, team_id: teamId });
+      }
+      return { success: true };
+    }
+    // ── categories / teams / players : INSERT/UPDATE/DELETE du référentiel ──
+    if (sql.startsWith('INSERT INTO categories')) {
+      const [id, name] = a as [string, string];
+      db.categories.push({ id, name, created_at: ts, updated_at: ts });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE categories SET name')) {
+      const [name, id] = a as [string, string];
+      const row = db.categories.find((r) => r.id === id);
+      if (row) { row.name = name; row.updated_at = ts; }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM categories WHERE id = ?')) {
+      removeAll(db.categories, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO teams')) {
+      const [id, categoryId, name] = a as [string, string, string];
+      db.teams.push({ id, category_id: categoryId, name, created_at: ts, updated_at: ts });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE teams SET category_id')) {
+      const [categoryId, name, id] = a as [string, string, string];
+      const row = db.teams.find((r) => r.id === id);
+      if (row) { row.category_id = categoryId; row.name = name; row.updated_at = ts; }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM teams WHERE id = ?')) {
+      removeAll(db.teams, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO players')) {
+      const [id, firstName, lastName, birthDate, teamId] = a as [string, string, string, string, string | null];
+      db.players.push({ id, first_name: firstName, last_name: lastName, birth_date: birthDate, team_id: teamId, created_at: ts, updated_at: ts });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE players SET first_name')) {
+      const [firstName, lastName, birthDate, teamId, id] = a as [string, string, string, string | null, string];
+      const row = db.players.find((r) => r.id === id);
+      if (row) { row.first_name = firstName; row.last_name = lastName; row.birth_date = birthDate; row.team_id = teamId; row.updated_at = ts; }
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE players SET team_id')) {
+      const [teamId, id] = a as [string | null, string];
+      const row = db.players.find((r) => r.id === id);
+      if (row) { row.team_id = teamId; row.updated_at = ts; }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM players WHERE id = ?')) {
+      removeAll(db.players, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    throw new Error(`FakeD1.run: requête non gérée: ${sql}`);
+  }
+}
 
-    throw new Error(`FakeD1: requête non gérée: ${normalized}`);
+function byLastThenFirst(
+  x: { last_name: string; first_name: string },
+  y: { last_name: string; first_name: string }
+): number {
+  return x.last_name.localeCompare(y.last_name) || x.first_name.localeCompare(y.first_name);
+}
+
+function removeAll<T>(rows: T[], predicate: (row: T) => boolean): void {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    if (predicate(rows[i])) rows.splice(i, 1);
   }
 }
 
@@ -149,5 +323,10 @@ export class FakeKVNamespace {
   /** Nombre d'entrées vivantes (assertions de test). */
   get size(): number {
     return this.store.size;
+  }
+
+  /** Clés vivantes (assertions de test). */
+  keys(): string[] {
+    return [...this.store.keys()];
   }
 }

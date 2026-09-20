@@ -1,9 +1,9 @@
 import { CategoryRepository } from './categories';
-import { FakeReferentielD1 } from './testing/fake-referentiel-d1';
+import { FakeD1Database } from '../testing/fake-bindings';
 
 /** Tests du repository `categories` via le fake D1 dédié (US002-BACK). */
 function repo() {
-  const db = new FakeReferentielD1();
+  const db = new FakeD1Database();
   return { db, categories: new CategoryRepository(db as unknown as D1Database) };
 }
 
@@ -52,5 +52,27 @@ describe('CategoryRepository', () => {
       updated_at: 'now',
     });
     expect(await categories.countTeams(cat.id)).toBe(1);
+  });
+
+  it('countUsers reflète le rattachement des comptes', async () => {
+    const { db, categories } = repo();
+    const cat = await categories.create('Séniors');
+    expect(await categories.countUsers(cat.id)).toBe(0);
+    db.users.push({
+      id: 'u1',
+      email: 'a@example.com',
+      password_hash: 'h',
+      password_salt: 's',
+      password_iterations: 100,
+      first_name: 'A',
+      last_name: 'B',
+      birth_date: '1990-01-01',
+      licence_number: null,
+      category_id: cat.id,
+      player_id: null,
+      created_at: 'now',
+      updated_at: 'now',
+    });
+    expect(await categories.countUsers(cat.id)).toBe(1);
   });
 });

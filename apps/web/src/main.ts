@@ -9,7 +9,7 @@ bootstrapApplication(App, appConfig)
     // test (jamais exécuté par les specs, cf. décision AuthService — pas
     // d'auto-hydratation dans le constructeur/APP_INITIALIZER pour ne pas
     // polluer les TestBed qui réutilisent `appConfig.providers`). Couvre le
-    // cas nominal (chargement direct de l'app) ; `circleGuard` prend le
+    // cas nominal (chargement direct de l'app) ; `roleGuard` prend le
     // relais pour un deep-link direct vers une route protégée avant que
     // cette hydratation n'ait fini.
     appRef.injector.get(AuthService).ensureHydrated().subscribe();

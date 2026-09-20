@@ -1,34 +1,38 @@
-# Identité & droits (4 cercles)
+# Identité & droits (rôles cumulables)
 
 ## Résumé
 Chaque personne qui utilise le site (visiteur, joueur, coach, membre du
-bureau) dispose d'un compte optionnel et d'un **rôle parmi 4 cercles de
-droits** ; toute page ou action interne n'est accessible qu'aux cercles
-habilités, la décision d'accès étant **toujours vérifiée par le serveur**.
+bureau) dispose d'un compte optionnel et d'un **jeu de rôles indépendants et
+cumulables** (`joueur` / `coach` / `bureau-admin`, liste vide autorisée) ;
+toute page ou action interne n'est accessible qu'aux comptes portant le rôle
+requis, la décision d'accès étant **toujours vérifiée par le serveur**.
 
 ## Pourquoi
 Prérequis à toute fonction interne du site et à la conformité RGPD : sans
 cloisonnement fiable, aucune donnée de mineur ou d'équipe ne peut être
 protégée, et rien d'autre (référentiel, gestion d'équipe, officiels) ne peut
-être bâti dessus. Rattaché à la contrainte transverse DF-001 (RGPD, 4 cercles)
-du journal de décisions fonctionnelles.
+être bâti dessus. Rattaché à la contrainte transverse DF-001 (RGPD, rôles)
+du journal de décisions fonctionnelles. Le modèle de droits est passé d'un
+cercle hiérarchique unique par compte à des rôles cumulables et indépendants
+avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin) —
+détail dans [`comptes.md`](comptes.md)).
 
-## Les 4 cercles
-Ordonnés par privilège croissant (source de vérité :
+## Les rôles
+Trois rôles indépendants, **sans hiérarchie**, un compte peut en porter
+plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
-| Rang | Cercle | Sémantique |
-|------|--------|------------|
-| 0 | `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session. |
-| 1 | `membre-joueur` | Compte connecté « de base ». Rôle par défaut à l'inscription. |
-| 2 | `coach-staff` | Accède en plus aux écrans de gestion d'équipe. |
-| 3 | `bureau-admin` | Accède à tout, y compris l'administration des comptes/rôles. |
+| Rôle | Sémantique |
+|------|------------|
+| `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session — pas un rôle. |
+| `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
+| `coach` | Accède en plus aux écrans de gestion d'équipe et à l'effectif nominatif. |
+| `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 
-Un cercle supérieur satisfait toujours une exigence de cercle inférieur (un
-`bureau-admin` voit ce qu'un `coach-staff` voit, jamais l'inverse). Cette
-hiérarchie est portée par `CIRCLE_RANK` et la fonction `hasCircle(userCircle,
-required)`, utilisées **à l'identique** côté API (middleware) et côté front
-(garde de route) pour garantir une seule sémantique de rang.
+Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
+required)` est une simple appartenance à la liste (`roles.includes(required)`),
+utilisée **à l'identique** côté API (middleware) et côté front (garde de
+route) pour garantir une seule sémantique.
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/auth.ts` (frontière front/back —
@@ -37,32 +41,36 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
-| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ 8 caractères), rôle par défaut `membre-joueur`. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
+| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ 8 caractères + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
 | `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés »). |
 | `POST /auth/logout` | — | Détruit la session (KV) et efface le cookie. `204` sans corps. |
-| `GET /auth/me` | `membre-joueur` mini (= authentifié) | Retourne le profil courant, avec le **rôle figé dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
-| `PUT /users/:id/role` | `bureau-admin` | Attribue un rôle (`membre-joueur` \| `coach-staff` \| `bureau-admin`) à un compte cible. `200 {user}`. Erreurs : `400 INVALID_ROLE`, `404 USER_NOT_FOUND`, `403 FORBIDDEN` si l'appelant n'est pas `bureau-admin`. |
+| `GET /auth/me` | authentifié (`requireAuth`) | Retourne le profil courant, avec les **rôles figés dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
+
+L'attribution des rôles se fait via `PUT /users/:id` (voir
+[`comptes.md`](comptes.md)) : remplacement complet des champs éditables d'un
+compte, dont `roles`, réservé `bureau-admin`.
 
 Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `INVALID_CREDENTIALS`, `EMAIL_ALREADY_USED`, `UNAUTHENTICATED`, `FORBIDDEN`,
-`VALIDATION_ERROR`, `USER_NOT_FOUND`, `INVALID_ROLE`.
+`VALIDATION_ERROR`, `USER_NOT_FOUND`, `NOT_FOUND`, `LICENCE_ALREADY_USED`,
+`SELF_DEMOTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`.
 
 ## Comportement clé
 
-- **Parcours de compte en deux temps** (DT-005) : auto-inscription libre, puis
-  attribution du rôle par un `bureau-admin` via `PUT /users/:id/role`. Il n'y a
-  pas d'auto-élévation de privilège : un nouveau compte démarre toujours en
-  `membre-joueur`.
+- **Parcours de compte en deux temps** (DT-005) : auto-inscription libre avec
+  identité obligatoire, puis attribution des rôles par un `bureau-admin`
+  depuis la page comptes. Il n'y a pas d'auto-élévation de privilège : un
+  nouveau compte démarre toujours **sans rôle**.
 - **`register` ne connecte pas automatiquement** : l'API ne pose pas de cookie
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
-- **Le rôle est figé dans la session au login**, pas relu en base à chaque
-  requête. Une session est un enregistrement KV créé à la connexion. Si le
-  `bureau-admin` change le rôle d'un compte pendant qu'une session est
-  active, le changement **ne s'applique qu'à la prochaine connexion** de
-  l'utilisateur concerné (comportement voulu : les accès reflètent ce
-  changement à sa prochaine session).
+- **Les rôles sont figés dans la session au login**, pas relus en base à
+  chaque requête. Une session est un enregistrement KV créé à la connexion.
+  Si le `bureau-admin` change les rôles d'un compte, `PUT /users/:id` révoque
+  aussitôt les sessions actives de ce compte (voir [`comptes.md`](comptes.md)) :
+  l'utilisateur concerné doit se reconnecter, et reçoit alors ses rôles à jour
+  dès cette reconnexion — la (dés)escalade de privilège est donc immédiate.
 - **L'autorisation côté serveur fait seule autorité** (DT-006) : chaque route
-  interne de l'API passe par un middleware d'autorisation (`requireCircle`)
+  interne de l'API passe par un middleware d'autorisation (`requireRole`)
   **avant** son handler ; le front ne fait strictement que refléter cet état
   pour l'UX (affichage conditionnel, redirection). Un contrôle uniquement
   côté client serait contournable et n'a jamais été considéré comme
@@ -81,48 +89,48 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   cookie). Un cookie falsifié est rejeté (signature invalide → `401`). Le
   secret de signature (`SESSION_SECRET`) est une variable d'environnement
   Worker (à provisionner en secret réel avant tout déploiement, cf.
-  « dette » ci-dessous).
+  « dette » ci-dessous). Un index KV `user-sessions:<userId>` liste les
+  sessions actives d'un compte, ce qui permet de toutes les **révoquer** à la
+  suppression du compte et à tout changement de son set de rôles (voir
+  [`comptes.md`](comptes.md)).
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
 
 ## Comment ça marche (vue d'ensemble)
 
 ### Back (`apps/api/`)
-- `migrations/0002_auth.sql` : table `users` (identité, hash/sel/itérations
-  PBKDF2, rôle `CHECK` sur les 3 cercles connectés).
+- `migrations/0002_auth.sql` puis `migrations/0004_comptes.sql` : table
+  `users` (identité complète, hash/sel/itérations PBKDF2, licence, catégorie),
+  tables de liaison `user_roles` et `user_teams`.
 - `apps/api/src/auth/password.ts` : dérivation/vérification PBKDF2.
-- `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`
-  (ne renvoie jamais hash/sel).
+- `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`/
+  `toAccountDto` (ne renvoient jamais hash/sel).
 - `apps/api/src/auth/session.ts` + `cookies.ts` : sessions KV
-  (create/get/destroy) et cookie signé.
-- `apps/api/src/middleware/auth.ts` : `requireCircle(minimum)` — lit le
-  cookie signé, résout la session KV (source de vérité du rôle en vigueur),
-  vérifie le rang via `hasCircle`. `requireAuth = requireCircle('membre-joueur')`
-  (n'importe quel cercle connecté). Réponses `401` (non authentifié) vs `403`
-  (authentifié, cercle insuffisant) — deux cas distincts.
-- `apps/api/src/routes/auth.ts` et `routes/users.ts` : les 5 endpoints
-  ci-dessus.
+  (create/get/destroy/revokeUserSessions) et cookie signé.
+- `apps/api/src/middleware/auth.ts` : `requireRole(role)` — lit le cookie
+  signé, résout la session KV (source de vérité des rôles en vigueur),
+  vérifie l'appartenance via `hasRole`. `requireAuth` n'exige qu'une session
+  valide (rôles vides inclus). Réponses `401` (non authentifié) vs `403`
+  (authentifié, rôle requis absent) — deux cas distincts.
+- `apps/api/src/routes/auth.ts` et `routes/users.ts` : les endpoints
+  ci-dessus et ceux de la page comptes.
 
 ### Front (`apps/web/`)
 - `apps/web/src/app/core/auth/auth.service.ts` (`AuthService`, service
-  racine) : état de session réactif par **signal** (`currentUser`, `circle`
-  dérivé — `'public'` par défaut, `isAuthenticated`). Expose
+  racine) : état de session réactif par **signal** (`currentUser`, `roles`
+  dérivé — `[]` par défaut, `isAuthenticated`). Expose
   `register`/`login`/`logout`/`ensureHydrated`. Les appels HTTP utilisent
   `withCredentials: true` pour transmettre le cookie de session.
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
   lever en cas de `401`. C'est un **reflet UX**, jamais la source de vérité
   (DT-006) : toute action sensible reste revalidée côté serveur.
-- `apps/web/src/app/core/auth/circle.guard.ts` (`circleGuard(minCircle)`) :
-  garde de route paramétrée, **alignée 1:1** sur `requireCircle` côté API
-  (même fonction `hasCircle`/`CIRCLE_RANK` du contrat partagé). Hydrate
-  paresseusement la session (couvre un deep-link direct) puis redirige :
+- `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
+  route paramétrée, **alignée 1:1** sur `requireRole` côté API (même fonction
+  `hasRole` du contrat partagé). Hydrate paresseusement la session (couvre un
+  deep-link direct) puis redirige :
   - non connecté (`public`) → `/login` ;
-  - connecté mais cercle insuffisant → `/access-denied`.
-
-  Un seul mécanisme de garde couvre les deux besoins (route « juste
-  connectée » et route « réservée à un rôle ») : `membre-joueur` est déjà le
-  minimum connecté.
+  - connecté mais rôle requis absent → `/access-denied`.
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -132,47 +140,44 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `apps/web/src/app/pages/` :
   - `login/` : formulaire réactif (email + mot de passe), message d'erreur
     générique en cas d'échec, redirection vers `/` en cas de succès.
-  - `register/` : formulaire réactif avec validation, **pas de redirection
-    automatique** après succès — message de confirmation + lien vers
-    `/login` (cohérent avec le comportement back).
+  - `register/` : formulaire réactif avec identité obligatoire (prénom, nom,
+    date de naissance) en plus d'email/mot de passe, validation alignée sur
+    le back, **pas de redirection automatique** après succès — message de
+    confirmation + lien vers `/login` (cohérent avec le comportement back).
   - `access-denied/` : page affichée quand un utilisateur connecté n'a pas le
-    cercle requis.
-  - `coach-space/` et `bureau-admin-space/` : pages de **démonstration**
-    protégées (respectivement `circleGuard('coach-staff')` et
-    `circleGuard('bureau-admin')`), destinées à prouver le cloisonnement ;
-    elles seront remplacées par les écrans métier réels (référentiel, gestion
-    d'équipe, etc.).
-- **Intégration au shell** (`app.ts` / `app.html`) : entrée
-  connexion/déconnexion et liens de navigation conditionnels par cercle
-  (« Espace coach », « Bureau admin »), pilotés par `AuthService`/`hasCircle`.
+    rôle requis.
+  - `coach-space/` : page protégée par `roleGuard('coach')`.
+  - `bureau-admin-hub/` : hub bureau-admin (référentiel + comptes), protégé
+    par `roleGuard('bureau-admin')`.
+- **Intégration au shell** (`app.ts` / `app.html`) : entrées de navigation
+  conditionnelles par rôle (« Espace coach », « Bureau admin », « Comptes »),
+  pilotées par `AuthService`/`hasRole`.
 - **Routing** (`apps/web/src/app/app.routes.ts`) : routes `/login`,
-  `/register`, `/access-denied` publiques ; `/espace-coach` et
-  `/bureau-admin` protégées par `circleGuard`.
+  `/register`, `/access-denied` publiques ; `/espace-coach` protégée par
+  `roleGuard('coach')` ; `/bureau-admin` et `/comptes` protégées par
+  `roleGuard('bureau-admin')`.
 
 ## Comment l'utiliser
 
-- **S'inscrire** : `POST /auth/register` (ou écran `/register`) → compte créé
-  en rôle `membre-joueur`, puis se connecter séparément via `/login`.
+- **S'inscrire** : `POST /auth/register` (ou écran `/register`) avec identité
+  complète → compte créé **sans rôle**, puis se connecter séparément via
+  `/login`. Le bureau attribue ensuite les rôles depuis `/comptes`.
 - **Se connecter / se déconnecter** : `POST /auth/login` /
   `POST /auth/logout` (ou écrans `/login`, bouton déconnexion du shell).
 - **Consulter son profil courant** : `GET /auth/me` (ou
-  `AuthService.currentUser` / `.circle()` côté front une fois hydraté).
+  `AuthService.currentUser` / `.roles()` côté front une fois hydraté).
 - **Protéger une nouvelle route API** : appliquer le middleware
-  `requireCircle(<cercle minimal>)` (ou `requireAuth` pour « juste
-  connecté ») sur la route Hono concernée — c'est la **seule** protection qui
-  fait autorité.
-- **Protéger un nouvel écran front** : ajouter `canActivate: [circleGuard(<cercle
-  minimal>)]` sur la route Angular — pour l'UX uniquement, ne dispense pas de
-  protéger l'API correspondante côté serveur.
-- **Changer le rôle d'un compte** : `PUT /users/:id/role` (réservé
-  `bureau-admin`) ; effectif à la prochaine connexion du compte cible. Pas
-  d'écran d'administration des rôles pour l'instant (DF-005) : passage par
-  l'API directement.
+  `requireRole(<rôle>)` (ou `requireAuth` pour « juste connecté ») sur la
+  route Hono concernée — c'est la **seule** protection qui fait autorité.
+- **Protéger un nouvel écran front** : ajouter `canActivate:
+  [roleGuard(<rôle>)]` sur la route Angular — pour l'UX uniquement, ne
+  dispense pas de protéger l'API correspondante côté serveur.
+- **Gérer les comptes et leurs rôles** : page `/comptes`, réservée
+  `bureau-admin` — voir [`comptes.md`](comptes.md) pour le détail (édition,
+  suppression, garde-fous).
 
 ## Périmètre & limites connues
 
-- Pas d'écran front pour l'attribution de rôle (`PUT /users/:id/role`) :
-  chantier dédié à livrer avant l'usage réel par le bureau (DF-005).
 - `SESSION_SECRET` est actuellement une variable d'environnement de
   développement dans `apps/api/wrangler.toml` ; **doit être provisionné comme
   secret Worker réel** (`wrangler secret put`) avant tout déploiement hors
@@ -190,27 +195,30 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   mécanisme de configuration par environnement reste à mettre en place avant
   déploiement multi-domaine.
 - Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre.
-- Les pages `espace-coach` et `bureau-admin-space` sont des **pages de
-  démonstration** (preuve du cloisonnement), pas des écrans métier
-  définitifs.
+- La page `coach-space` reste une page de **démonstration** (preuve du
+  cloisonnement), pas un écran métier définitif.
 
 ## Références
 
 - Décisions techniques : [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1)
-  (auth maison, parcours en deux temps), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
+  (auth maison, identité obligatoire, parcours en deux temps),
+  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur uniquement), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
   (mobile-first), [DT-010](../decisions/decisions-techniques.md#dt-010-angular-material-par-défaut)
   (Angular Material), [DT-012](../decisions/decisions-techniques.md#dt-012-hachage-des-mots-de-passe--pbkdf2-via-webcrypto)
   (PBKDF2), [DT-013](../decisions/decisions-techniques.md#dt-013-structure-du-monorepo-et-frontières-de-modules)
-  (frontière `shared-contracts`).
+  (frontière `shared-contracts`), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
+  (rôles cumulables, page comptes).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/`,
-  `migrations/0002_auth.sql`.
+  `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
-  `circle.guard.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,
-  `access-denied/`, `coach-space/`, `bureau-admin-space/`),
+  `role.guard.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,
+  `access-denied/`, `coach-space/`, `bureau-admin-hub/`),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/main.ts`.
+- Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
+  comptes et rôles.
 
 ## Dernière mise à jour
-2026-08-17
+2026-09-20

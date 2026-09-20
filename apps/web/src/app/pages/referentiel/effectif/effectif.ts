@@ -10,9 +10,9 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
  * Vue **effectif** d'une équipe (US-002, CA2) : lecture seule, aucun champ de
  * saisie. Un joueur rattaché via l'écran `players` **apparaît ici sans
  * re-saisie** — c'est la preuve du critère d'acceptation, pas une seconde
- * source de données. Protégée par `circleGuard('bureau-admin')`
- * (`app.routes.ts`) ; l'endpoint back exige `coach-staff`, satisfait par le
- * rang supérieur de `bureau-admin`.
+ * source de données. Protégée par `roleGuard('coach')` (`app.routes.ts`),
+ * alignée sur l'exigence de l'endpoint back (`requireRole('coach')`) ; sans
+ * hiérarchie, un `bureau-admin` sans rôle `coach` n'y accède pas.
  */
 @Component({
   selector: 'app-referentiel-effectif',

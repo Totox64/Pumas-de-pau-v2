@@ -1,65 +1,30 @@
-import {
-  CIRCLES,
-  ASSIGNABLE_CIRCLES,
-  CIRCLE_RANK,
-  isCircle,
-  isAssignableCircle,
-  hasCircle,
-  AUTH_ERROR_CODES,
-} from './auth';
+import { AUTH_ERROR_CODES, ROLES, hasRole, isRole } from './auth';
 
-describe('contrat des 4 cercles', () => {
-  it('expose les 4 cercles de DF-001 dans l’ordre hiérarchique', () => {
-    expect(CIRCLES).toEqual([
-      'public',
-      'membre-joueur',
-      'coach-staff',
-      'bureau-admin',
-    ]);
+describe('rôles cumulables (DF-001 révisée)', () => {
+  it('expose exactement trois rôles attribuables', () => {
+    expect(ROLES).toEqual(['joueur', 'coach', 'bureau-admin']);
   });
 
-  it('n’autorise l’attribution que des 3 cercles connectés (jamais public)', () => {
-    expect(ASSIGNABLE_CIRCLES).toEqual([
-      'membre-joueur',
-      'coach-staff',
-      'bureau-admin',
-    ]);
-    expect(isAssignableCircle('public')).toBe(false);
-    expect(isAssignableCircle('coach-staff')).toBe(true);
-    expect(isAssignableCircle('root')).toBe(false);
+  it('isRole reconnaît un rôle et rejette le reste', () => {
+    expect(isRole('coach')).toBe(true);
+    expect(isRole('bureau-admin')).toBe(true);
+    expect(isRole('coach-staff')).toBe(false);
+    expect(isRole('public')).toBe(false);
+    expect(isRole(42)).toBe(false);
   });
 
-  it('classe les cercles par rang croissant de privilège', () => {
-    expect(CIRCLE_RANK['public']).toBe(0);
-    expect(CIRCLE_RANK['membre-joueur']).toBe(1);
-    expect(CIRCLE_RANK['coach-staff']).toBe(2);
-    expect(CIRCLE_RANK['bureau-admin']).toBe(3);
+  it('hasRole est une appartenance simple, sans hiérarchie', () => {
+    expect(hasRole(['bureau-admin'], 'bureau-admin')).toBe(true);
+    expect(hasRole(['bureau-admin'], 'coach')).toBe(false);
+    expect(hasRole(['coach', 'joueur'], 'coach')).toBe(true);
+    expect(hasRole([], 'joueur')).toBe(false);
   });
 
-  it('reconnaît un cercle valide', () => {
-    expect(isCircle('bureau-admin')).toBe(true);
-    expect(isCircle('inconnu')).toBe(false);
-  });
-
-  describe('hasCircle (un cercle supérieur satisfait une exigence inférieure)', () => {
-    it('accorde l’accès quand le rang de l’utilisateur atteint le minimum requis', () => {
-      expect(hasCircle('bureau-admin', 'coach-staff')).toBe(true);
-      expect(hasCircle('coach-staff', 'coach-staff')).toBe(true);
-    });
-
-    it('refuse quand le rang de l’utilisateur est en dessous du minimum requis', () => {
-      expect(hasCircle('coach-staff', 'bureau-admin')).toBe(false);
-      expect(hasCircle('public', 'membre-joueur')).toBe(false);
-    });
-  });
-
-  it('expose des codes d’erreur d’auth stables pour le front', () => {
-    expect(AUTH_ERROR_CODES.INVALID_CREDENTIALS).toBe('INVALID_CREDENTIALS');
-    expect(AUTH_ERROR_CODES.EMAIL_ALREADY_USED).toBe('EMAIL_ALREADY_USED');
-    expect(AUTH_ERROR_CODES.UNAUTHENTICATED).toBe('UNAUTHENTICATED');
-    expect(AUTH_ERROR_CODES.FORBIDDEN).toBe('FORBIDDEN');
-    expect(AUTH_ERROR_CODES.VALIDATION_ERROR).toBe('VALIDATION_ERROR');
-    expect(AUTH_ERROR_CODES.USER_NOT_FOUND).toBe('USER_NOT_FOUND');
-    expect(AUTH_ERROR_CODES.INVALID_ROLE).toBe('INVALID_ROLE');
+  it('publie les codes d’erreur des comptes', () => {
+    expect(AUTH_ERROR_CODES.LICENCE_ALREADY_USED).toBe('LICENCE_ALREADY_USED');
+    expect(AUTH_ERROR_CODES.SELF_DEMOTION_FORBIDDEN).toBe('SELF_DEMOTION_FORBIDDEN');
+    expect(AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN).toBe('LAST_ADMIN_FORBIDDEN');
+    expect(AUTH_ERROR_CODES.NOT_FOUND).toBe('NOT_FOUND');
+    expect(AUTH_ERROR_CODES).not.toHaveProperty('INVALID_ROLE');
   });
 });

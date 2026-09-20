@@ -2,6 +2,10 @@
 # Persistants en local (survivent a une compaction de contexte), hors versionnement.
 docs/reviews/
 
+# Specs et plans superpowers (brainstorming/writing-plans) : documents de
+# travail locaux, jamais versionnes.
+docs/superpowers/
+
 # --- Monorepo Nx + pnpm ---
 # Sorties de compilation
 dist

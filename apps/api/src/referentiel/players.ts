@@ -13,7 +13,7 @@ import {
  * jamais stocké (un booléen figé dériverait dans le temps). Ce repository ne fait
  * **aucune** projection RGPD : il expose le {@link PlayerDto} interne complet ;
  * la projection « zéro donnée mineur en public » est appliquée par la couche
- * route via `projectEffectifForCircle` (point de vérité unique, DT-006).
+ * route via `projectEffectifForRoles` (point de vérité unique, DT-006).
  */
 
 interface PlayerRow {

@@ -81,10 +81,14 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée · liens : DF-001, DT-004, DT-006, DT-012
-- **Décision** : auth implémentée dans le Worker. **Auto-inscription** puis
-  attribution du rôle par le `bureau-admin` parmi les 4 cercles. Sessions =
-  cookie signé + stockage **KV**. Volumétrie cible ~10 connexions/jour.
+- 2026-08-09 · actée · liens : DF-001, DT-004, DT-006, DT-012, DT-032
+- **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
+  identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
+  rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
+  comptes, effectifs à la prochaine connexion (révocation immédiate des
+  sessions au changement, cf. DT-032). Sessions = cookie signé + KV,
+  avec un index par utilisateur pour révocation. Volumétrie ~10
+  connexions/jour.
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
   gating interne ; un provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -94,9 +98,9 @@ courant**, pas l'historique du raisonnement.
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée · liens : DF-001, DF-004 · arbitrage humain
 - **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
-  service hors-UE). Le cloisonnement des 4 cercles est appliqué **côté API
-  Worker** ; le front ne fait pas foi. Données personnelles de mineurs **jamais
-  servies au cercle `public`**.
+  service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
+  **côté API Worker** ; le front ne fait pas foi. Données personnelles de
+  mineurs **jamais servies à un visiteur non authentifié (`public`)**.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
@@ -169,7 +173,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-013] Structure du monorepo et frontières de modules
 - 2026-08-16 · actée · liens : DT-001, DT-015, DT-023
 - **Décision** : `apps/web` (SPA Angular + Material + PWA), `apps/api` (Worker
-  Hono), `libs/shared-contracts` (types/DTO, énum des 4 cercles, codes d'erreur),
+  Hono), `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
   `infra/terraform`, `migrations/` (schéma D1), `.github/workflows/`. **Règle** :
   `web` et `api` ne partagent **que** via `shared-contracts` ; aucun import
   croisé app ↔ app. Frontières portées par les tags Nx (`enforce-module-boundaries`).
@@ -384,21 +388,11 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : élargissement de type rétro-compatible, enveloppe JSON émise
   identique ; contrat aligné DT-013, ouvert aux futurs domaines.
 
-### [DT-028] Fake D1 de test dupliqué (référentiel ↔ socle) — dette tracée
-- 2026-09-04 · actée · liens : DT-016, US-002
-- **Décision** : la duplication du fake D1 en mémoire entre
-  `apps/api/src/referentiel/testing/fake-referentiel-d1.ts` et le fake du socle
-  `apps/api/src/testing/fake-bindings.ts` est **tracée comme dette**, **non
-  consolidée maintenant**. Résorption rattachée à une future story touchant
-  légitimement `testing/` : extraire un noyau commun (reconnaissance de motifs +
-  registre de tables) dont dérivent les deux fakes.
-- **Pourquoi** : consolider pendant US-002 aurait imposé de rouvrir un fichier
-  socle partagé hors périmètre.
-- **Écarté** : consolider à la clôture d'US-002 (hors périmètre, sans valeur) ;
-  laisser la duplication non tracée (dérive silencieuse).
-- **Impact** : double maintenance temporaire des deux fakes, risque faible
-  (périmètre test, motifs stables, fidélité D1 réelle déléguée à `wrangler`,
-  DT-016) ; à lever à la prochaine story touchant `testing/`.
+### [DT-028] Fake D1 de test unique (référentiel + socle)
+- 2026-09-06 · actée · liens : DT-016, US-002
+- **Décision** : le fake D1 est **unique** (`apps/api/src/testing/fake-bindings.ts`)
+  et couvre comptes, liaisons et référentiel. Dette de duplication (fake
+  référentiel séparé) **résolue** : `fake-referentiel-d1.ts` supprimé.
 
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
 - 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
@@ -453,6 +447,26 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : tout écran se bâtit sur les tokens. Non structurants à confirmer en
   revue : densité Material (défaut `0`), noms des fichiers de tokens SCSS, câblage
   M3 exact de l'accent (secondary vs tertiary, hex inchangés).
+
+### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
+- 2026-09-06 · actée · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
+- **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`,
+  `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` = appartenance,
+  sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un compte
+  en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004).
+  API : `GET/PUT/DELETE /users`, remplacement
+  complet par `PUT`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
+  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et
+  la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
+- **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique
+  ne le représentait pas et donnait au bureau des accès coach implicites.
+- **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ;
+  colonnes JSON (garde-fous hors SQL) ; un endpoint par champ.
+- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux
+  admins acceptée, volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) et
+  diplômes hors périmètre ; `coach` est le seul seuil du nominatif (DF-006). Rôles
+  figés au login (DT-005) : un changement de rôles révoque les sessions du compte
+  pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
 
 ---
 
