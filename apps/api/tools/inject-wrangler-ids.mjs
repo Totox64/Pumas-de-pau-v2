@@ -44,7 +44,11 @@ export function injectWranglerIds(toml, { env, d1Id, kvSessionsId, kvCacheId }) 
         `Injection wrangler : placeholder ${token} introuvable dans wrangler.toml.`,
       );
     }
-    out = out.replaceAll(token, value);
+    // Remplaceur fonction : `value` est inséré littéralement, sans que d'éventuels
+    // motifs de remplacement (`$&`, `$$`, …) soient interprétés. Défensif — les
+    // ids Cloudflare (UUID/hex) n'en contiennent pas, mais le contrat reste sûr
+    // quelle que soit la source de `value`.
+    out = out.replaceAll(token, () => value);
   }
   return out;
 }
