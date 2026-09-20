@@ -8,7 +8,7 @@ import type { SessionData } from './auth/session';
  * nommage `infra/naming.md` (SOCLE-T01) : ils ne portent pas le suffixe d'env,
  * seule la ressource pointée change selon l'environnement.
  *
- * - `DB`       → D1 (`pumas-db-sandbox`, `location = weur`, UE — DT-004/006)
+ * - `DB`       → D1 (`pumas-db-<env>`, `location = weur`, UE — DT-004/006)
  * - `SESSIONS` → KV sessions cookie signé (DT-005)
  * - `CACHE`    → KV cache / configuration (DT-004)
  * - `MEDIA`    → R2 médias & assets lourds (DT-004)

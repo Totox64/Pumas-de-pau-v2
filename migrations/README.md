@@ -6,4 +6,4 @@ par Terraform**.
 
 **Convention** : fichiers SQL versionnés et ordonnés (appliqués par
 `wrangler d1 migrations`). La base cible et son binding suivent
-[`../infra/naming.md`](../infra/naming.md) (`DB` → `pumas-db-sandbox`).
+[`../infra/naming.md`](../infra/naming.md) (`DB` → `pumas-db-<env>`).

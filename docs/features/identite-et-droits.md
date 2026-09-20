@@ -181,7 +181,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `SESSION_SECRET` est actuellement une variable d'environnement de
   développement dans `apps/api/wrangler.toml` ; **doit être provisionné comme
   secret Worker réel** (`wrangler secret put`) avant tout déploiement hors
-  sandbox.
+  dev.
 - Le nombre d'itérations PBKDF2 (100 000) est un compromis initial
   sécurité/CPU du free tier Worker ; à valider/ajuster contre le CPU réel
   mesuré (OWASP 2023 recommande ~600k) — migrable sans changement de schéma
