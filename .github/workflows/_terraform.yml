@@ -101,9 +101,10 @@ jobs:
             exit 1
           fi
 
-      - name: Terraform fmt -check
-        run: terraform fmt -check -recursive
-
+      # `fmt -check` a été déplacé vers ci.yml (gate PR) : un drift de FORME ne
+      # doit pas bloquer une livraison staging dans ce chemin d'apply auto
+      # (DT-025). `validate` reste ici : offline, cheap, fail-fast sur une config
+      # réellement invalide juste avant le plan/apply.
       - name: Terraform validate
         run: terraform validate -no-color
 

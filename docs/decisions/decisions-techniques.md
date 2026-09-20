@@ -56,12 +56,13 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : **Terraform** = ressources d'infra déclaratives (DNS, projet
   Pages, D1, KV, R2, domaines/routes). **wrangler + GitHub Actions** = déploiement
   du code du Worker et migrations D1. La CI/CD applicative (`ci.yml`, `cd.yml`)
-  ne touche jamais à l'infra. **Exception cadrée** : l'`apply` Terraform est
-  exécuté **automatiquement par environnement** dans les pipelines (cd.yml →
-  staging, deploy-pr.yml → dev, via `_terraform.yml`), sous garde-fous : backend
-  R2 obligatoire (DT-019), refus si backend `local`, pas de `terraform destroy`,
-  `concurrency` par env, plan archivé ; un wrapper manuel (`deploy-infra.yml`)
-  couvre le bootstrap (DT-025).
+  ne réalise **aucun `apply` infra** (seul un gate de forme `terraform fmt` en
+  lecture seule, sans credentials, vit dans `ci.yml`). **Exception cadrée** :
+  l'`apply` Terraform est exécuté **automatiquement par environnement** dans les
+  pipelines (cd.yml → staging, deploy-pr.yml → dev, via `_terraform.yml`), sous
+  garde-fous : backend R2 obligatoire (DT-019), refus si backend `local`, pas de
+  `terraform destroy`, `concurrency` par env, plan archivé ; un wrapper manuel
+  (`deploy-infra.yml`) couvre le bootstrap (DT-025).
 - **Pourquoi** : sans partage explicite, IaC et CI se marchent dessus ; Terraform
   gère mal le cycle de vie applicatif et les migrations.
 - **Écarté** : tout piloter par Terraform (code et migrations inclus).
@@ -362,9 +363,12 @@ courant**, pas l'historique du raisonnement.
   l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
   → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
   (pumas-web-dev) → commentaire sticky avec l'URL dev. Job `guard` → `skipped`
-  sans secrets.
+  sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
+  branches du même dépôt).
 - **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
-  comprises (dev est séparé de staging).
+  comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
+  code **et** IaC du HEAD de la PR avec `secrets: inherit` (Cloudflare/R2) — un
+  contributeur externe ne doit pas faire tourner d'IaC non revue avec ces creds.
 - **Écarté** : preview par branche partageant les ressources (corruption
   croisée) ; trigger automatique par PR (coût/bruit).
 - **Impact** : dev = env unique partagé entre PR (last-wins, migrations

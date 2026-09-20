@@ -7,6 +7,9 @@ name: Deploy PR to dev
 # d'erreur si un job de déploiement échoue).
 # Frontière DT-003 : le code Worker et les migrations passent par wrangler ; seul
 # _terraform.yml applique l'infra.
+# Restriction DT-026 : refuse les PR issues d'un fork (le job `guard` échoue si
+# le HEAD de la PR n'est pas une branche de ce dépôt) — deploy-pr exécute code +
+# IaC du HEAD avec `secrets: inherit`, à réserver aux contributeurs du dépôt.
 
 on:
   workflow_dispatch:
@@ -31,18 +34,51 @@ permissions:
 
 jobs:
   guard:
-    name: Guard (secrets Cloudflare présents ?)
+    name: Guard (PR du dépôt · secrets Cloudflare + R2 présents ?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      - name: Vérifier la présence des secrets Cloudflare
+      # Refuse une PR issue d'un FORK (DT-026) : deploy-pr checkout puis exécute
+      # le CODE et applique l'IaC du HEAD de la PR avec `secrets: inherit`
+      # (Cloudflare/R2). Restreindre aux branches du même dépôt empêche un
+      # contributeur externe de faire tourner de l'IaC non revue avec les
+      # credentials du repo. Échec DUR (pas skip) : c'est un refus de sécurité.
+      - name: Refuser les PR de fork (même dépôt uniquement)
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        with:
+          script: |
+            const pull_number = Number(process.env.PR_NUMBER);
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number,
+            });
+            const headRepo = pr.head.repo && pr.head.repo.full_name;
+            const baseRepo = pr.base.repo.full_name;
+            if (headRepo !== baseRepo) {
+              core.setFailed(
+                `PR #${pull_number} vient d'un fork (${headRepo || 'dépôt supprimé'}) : ` +
+                `deploy-pr est restreint aux branches de ${baseRepo} ` +
+                `(exécution de code + IaC avec secrets:inherit). Dispatch refusé.`
+              );
+            }
+
+      # Contrôle les 4 secrets (Cloudflare + R2), en miroir du guard de
+      # _terraform.yml : sinon l'apply infra dev serait `skipped` pendant que
+      # d1-migrate/deploy-worker tourneraient contre une infra jamais appliquée.
+      - name: Vérifier la présence des secrets Cloudflare + R2
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
             echo "has_secrets=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"

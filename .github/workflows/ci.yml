@@ -1,9 +1,13 @@
 name: CI
 
-# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected.
+# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected, plus un gate de
+# FORME Terraform (`fmt -check`, offline).
 # Doit rester exécutable SANS AUCUN secret (aucune étape de déploiement ici,
-# voir cd.yml). Frontière DT-003 : ce workflow ne touche ni à l'infra
-# (Terraform) ni au déploiement (wrangler) — uniquement build/lint/test.
+# voir cd.yml). Frontière DT-003 : ce workflow ne réalise AUCUN apply infra ni
+# déploiement (wrangler) — uniquement build/lint/test et la vérif de formatage
+# Terraform (lecture seule, sans credentials). Le `fmt -check` vit ici (gate PR)
+# plutôt que dans le chemin d'apply de _terraform.yml, pour qu'un drift de format
+# ne bloque pas une livraison staging (DT-025 : apply auto, chemin bloquant).
 
 on:
   pull_request:
@@ -58,3 +62,29 @@ jobs:
 
       - name: Build (nx affected)
         run: pnpm exec nx affected -t build --parallel=3
+
+  # Gate de forme Terraform (offline, sans secret) : le `fmt -check` vit ici (gate
+  # PR) et non dans le chemin d'apply de _terraform.yml, pour qu'un drift de forme
+  # soit détecté au niveau PR sans bloquer une livraison staging (DT-025).
+  terraform-fmt:
+    name: Terraform fmt -check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform (CLI épinglée)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          # Aligner avec TF_VERSION de _terraform.yml / deploy-infra.yml : `fmt`
+          # peut normaliser différemment selon la version, ce gate doit refléter
+          # celle du chemin d'apply. (GitHub Actions ne partage pas d'env entre
+          # workflows → épinglage répété, à bumper ensemble.)
+          terraform_version: '1.10.5'
+          terraform_wrapper: false
+
+      - name: Terraform fmt -check
+        run: terraform fmt -check -recursive

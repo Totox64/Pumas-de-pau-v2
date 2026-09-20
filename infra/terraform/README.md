@@ -104,9 +104,11 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    collision ci-dessous).
 
 5. **Secret applicatif du Worker `SESSION_SECRET`** (hors Terraform, DT-003) : à
-   poser via `wrangler secret put SESSION_SECRET` au moment du premier déploiement
-   du Worker (cf. §Ordre d'apply, étape 2). Rappelé ici car c'est un prérequis de
-   fait au bon fonctionnement du login en ligne, même s'il ne relève pas de l'`apply`.
+   poser **par env** via `wrangler secret put SESSION_SECRET --env <dev|staging>`
+   au premier déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour
+   tout env déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
+   Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
+   relève pas de l'`apply`.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).

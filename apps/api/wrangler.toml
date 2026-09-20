@@ -20,11 +20,16 @@ main = "src/main.ts"
 compatibility_date = "2026-08-16"
 
 # ── Secret de signature des cookies de session (US001-BACK, DT-005).
-#    [vars] fournit une valeur de DEV LOCAL uniquement. En dev/staging, la
-#    valeur reelle DOIT etre posee comme SECRET Worker :
-#      wrangler secret put SESSION_SECRET
-#    (ou secret CI) — un secret prime sur la var homonyme. NE JAMAIS committer
-#    de secret reel ici. Escalade E4 (credentials/secrets fournis par l'humain).
+#    Ce [vars] top-level fournit une valeur de DEV LOCAL uniquement (wrangler
+#    dev / miniflare). Il n'est PAS deploye a distance : les blocs [env.*] ne
+#    sont pas des heritiers du [vars] top-level (les vars ne sont pas heritees).
+#    En dev/staging, SESSION_SECRET DOIT etre pose comme SECRET Worker, par env :
+#      wrangler secret put SESSION_SECRET --env <dev|staging>   (ou secret CI)
+#    NE JAMAIS le definir en clair dans [env.*.vars] : une var en clair est
+#    RE-UPLOADEE a chaque `wrangler deploy --env` et ECRASE le secret homonyme
+#    (le clair l'emporte) — le secret deviendrait la valeur publique du depot,
+#    ouvrant la forge des cookies de session (DT-005). Escalade E4 (secrets
+#    fournis par l'humain).
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 
@@ -58,11 +63,10 @@ binding = "MEDIA"
 bucket_name = "pumas-media"
 
 # ── Environnement dev (banc de test des PR). Ressources isolées (naming.md).
+#    Pas de [env.dev.vars] : SESSION_SECRET est pose via `wrangler secret put
+#    --env dev` (voir en-tete). Un bloc vars en clair l'ecraserait a chaque deploy.
 [env.dev]
 name = "pumas-api-dev"
-
-[env.dev.vars]
-SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 
 [[env.dev.d1_databases]]
 binding = "DB"
@@ -83,11 +87,11 @@ binding = "MEDIA"
 bucket_name = "pumas-media-dev"
 
 # ── Environnement staging (reflet permanent de main). Ressources isolées.
+#    Pas de [env.staging.vars] : SESSION_SECRET est pose via `wrangler secret put
+#    --env staging` (voir en-tete). Un bloc vars en clair l'ecraserait a chaque
+#    deploy — critique ici (env permanent, comptes reels dont bureau-admin).
 [env.staging]
 name = "pumas-api-staging"
-
-[env.staging.vars]
-SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 
 [[env.staging.d1_databases]]
 binding = "DB"

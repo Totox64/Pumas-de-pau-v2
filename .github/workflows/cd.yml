@@ -13,11 +13,12 @@ name: CD
 # `_terraform.yml` (garde-fous conservés : backend non-local, pas de destroy,
 # plan archivé) — plus de gate 2-runs manuel.
 #
-# Escalade E4 : tant que les secrets `CLOUDFLARE_API_TOKEN` et
-# `CLOUDFLARE_ACCOUNT_ID` ne sont pas créés sur le repo (fournis par l'humain),
-# les jobs de déploiement se dégradent proprement en `skipped` (pas d'échec, pas
-# de déploiement). Le job `verify` (lint/test/build complet), lui, tourne
-# toujours et ne nécessite aucun secret.
+# Escalade E4 : tant que les secrets requis ne sont pas créés sur le repo
+# (fournis par l'humain), les jobs de déploiement se dégradent proprement en
+# `skipped` (pas d'échec, pas de déploiement). La liste exacte fait foi dans le
+# job `guard` ci-dessous (Cloudflare + R2, en miroir de `_terraform.yml`). Le job
+# `verify` (lint/test/build complet), lui, tourne toujours et ne nécessite aucun
+# secret.
 #
 # NOTE (SOCLE-FIX / M1) : le contexte `secrets` n'est PAS accessible dans un
 # `if:` de JOB (ni de step) sur GitHub Actions — seuls `github`, `needs`,
@@ -72,18 +73,25 @@ jobs:
   # secrets (E4 non fourni), `has_secrets` vaut `false` et les jobs avals sont
   # `skipped` proprement — jamais en erreur (DT-020 : "CD skipped, jamais rouge").
   guard:
-    name: Guard (secrets Cloudflare présents ?)
+    name: Guard (secrets Cloudflare + R2 présents ?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      - name: Vérifier la présence des secrets Cloudflare
+      # Contrôle les 4 secrets (Cloudflare + R2), en miroir du guard de
+      # _terraform.yml : si R2 manque, l'apply infra serait `skipped` mais
+      # d1-migrate/deploy-worker tourneraient contre une infra jamais appliquée.
+      # On skippe donc TOUT le chemin de déploiement de façon cohérente.
+      - name: Vérifier la présence des secrets Cloudflare + R2
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] \
+            && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; then
             echo "has_secrets=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"

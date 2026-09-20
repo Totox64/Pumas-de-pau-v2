@@ -99,6 +99,10 @@ jobs:
             echo "::error::Backend d'état = 'local'. Refusé (DT-019)."
             exit 1
           fi
+      # `fmt -check` reste bloquant ICI (contrairement au chemin d'apply auto de
+      # _terraform.yml, où il a été sorti vers le gate PR de ci.yml) : deploy-infra
+      # est un wrapper MANUEL de bootstrap/one-off déclenché par un humain, pas un
+      # chemin de livraison auto — un refus sur drift de forme y est acceptable.
       - name: Terraform fmt -check
         run: terraform fmt -check -recursive
       - name: Terraform validate
