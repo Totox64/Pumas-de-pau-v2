@@ -2,6 +2,7 @@
 <mat-sidenav-container class="app-shell">
   @if (isCompact()) {
     <mat-sidenav
+      id="app-shell-drawer"
       class="app-shell__drawer"
       mode="over"
       [opened]="drawerOpened()"
@@ -15,11 +16,12 @@
         />
       </a>
 
-      <mat-nav-list data-testid="session-nav">
+      <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
         <a
           mat-list-item
           routerLink="/"
           routerLinkActive="app-shell__nav-link--active"
+          ariaCurrentWhenActive="page"
           [routerLinkActiveOptions]="{ exact: true }"
           (click)="closeDrawer()"
         >
@@ -30,6 +32,7 @@
             mat-list-item
             routerLink="/espace-coach"
             routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
             (click)="closeDrawer()"
           >
             Espace coach
@@ -40,6 +43,7 @@
             mat-list-item
             routerLink="/bureau-admin"
             routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
             (click)="closeDrawer()"
           >
             Bureau admin
@@ -48,6 +52,7 @@
             mat-list-item
             routerLink="/comptes"
             routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
             data-testid="nav-comptes"
             (click)="closeDrawer()"
           >
@@ -84,6 +89,7 @@
           type="button"
           class="app-shell__menu-button"
           [attr.aria-expanded]="drawerOpened()"
+          aria-controls="app-shell-drawer"
           aria-label="Afficher ou masquer le menu de navigation"
           (click)="toggleDrawer()"
         >
@@ -102,6 +108,7 @@
           <a
             routerLink="/"
             routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: true }"
             class="app-shell__nav-link"
           >
@@ -111,6 +118,7 @@
             <a
               routerLink="/espace-coach"
               routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
               class="app-shell__nav-link"
             >
               Espace coach
@@ -120,6 +128,7 @@
             <a
               routerLink="/bureau-admin"
               routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
               class="app-shell__nav-link"
             >
               Bureau admin
@@ -127,6 +136,7 @@
             <a
               routerLink="/comptes"
               routerLinkActive="app-shell__nav-link--active"
+              ariaCurrentWhenActive="page"
               class="app-shell__nav-link"
               data-testid="nav-comptes"
             >

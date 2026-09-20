@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
 import { BehaviorSubject, map, of } from 'rxjs';
@@ -73,16 +73,17 @@ interface ShellOptions {
   compact?: boolean;
   user?: UserDto | null;
   pageTitle?: string;
+  routes?: Parameters<typeof provideRouter>[0];
 }
 
-function configureShell({ compact = false, user = null, pageTitle = '' }: ShellOptions = {}) {
+function configureShell({ compact = false, user = null, pageTitle = '', routes = [] }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
   auth.setUser(user);
   TestBed.configureTestingModule({
     imports: [App],
     providers: [
-      provideRouter([]),
+      provideRouter(routes),
       { provide: BreakpointObserver, useValue: breakpoints },
       { provide: AuthService, useValue: auth as unknown as AuthService },
       { provide: PageTitleStrategy, useValue: { pageTitle: signal(pageTitle) } },
@@ -110,6 +111,9 @@ function texts(fixture: ComponentFixture<App>, selector: string): string[] {
 }
 
 const MENU_BUTTON = 'button[aria-label="Afficher ou masquer le menu de navigation"]';
+
+@Component({ standalone: true, template: '' })
+class Stub {}
 
 describe('App — configuration applicative', () => {
   beforeEach(() => {
@@ -151,6 +155,25 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     expect(q(fixture, MENU_BUTTON)).toBeFalsy();
     expect(q(fixture, '[data-testid="page-title"]')).toBeFalsy();
   });
+
+  it('expose la page courante aux lecteurs d’écran (aria-current="page") sur le lien actif', async () => {
+    configureShell({
+      compact: false,
+      user: ADMIN,
+      routes: [
+        { path: '', component: Stub },
+        { path: 'comptes', component: Stub },
+      ],
+    });
+    const fixture = await render();
+    await TestBed.inject(Router).navigate(['/comptes']);
+    fixture.detectChanges();
+
+    const active = q(fixture, 'nav[data-testid="session-nav"] a[data-testid="nav-comptes"]');
+    expect(active?.getAttribute('aria-current')).toBe('page');
+    const home = q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]');
+    expect(home?.hasAttribute('aria-current')).toBe(false);
+  });
 });
 
 describe('App — format compact (< 960 px) : hamburger + menu latéral', () => {
@@ -163,6 +186,17 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeFalsy();
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
     expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('lie le hamburger au tiroir (aria-controls) et libellise le landmark du menu', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    const drawerId = q(fixture, 'mat-sidenav')?.getAttribute('id');
+    expect(drawerId).toBeTruthy();
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-controls')).toBe(drawerId);
+    expect(
+      q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]')?.getAttribute('aria-label'),
+    ).toBe('Navigation principale');
   });
 
   it('ouvre le menu au clic sur le hamburger', async () => {
