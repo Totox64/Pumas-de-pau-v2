@@ -6,15 +6,44 @@
 .app-shell {
   height: 100dvh;
 
+  // Lien d'évitement clavier : hors écran, révélé au focus (WCAG 2.4.1 est
+  // déjà tenu par le landmark <main> ; ceci est un confort clavier).
+  &__skip-link {
+    position: fixed;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 10;
+    transform: translateY(-200%);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--white);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:focus {
+      transform: translateY(0);
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+  }
+
   // --- Barre ---------------------------------------------------------------
+  // Le landmark banner porte le collage sticky : wrapper de la hauteur exacte
+  // de la barre, il doit rester en tête plutôt que défiler avec son contenu.
+  &__banner {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
   &__bar {
     --mat-toolbar-container-background-color: var(--black);
     --mat-toolbar-container-text-color: var(--nav-item);
     --mat-toolbar-standard-height: 62px;
     --mat-toolbar-mobile-height: 62px;
-    position: sticky;
-    top: 0;
-    z-index: 1;
     gap: var(--space-6);
     padding: 0 var(--space-6);
     font-family: var(--font-sans);

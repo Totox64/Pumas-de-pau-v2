@@ -159,6 +159,20 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     expect(q(fixture, '[data-testid="page-title"]')).toBeFalsy();
   });
 
+  it('enveloppe la barre dans un landmark banner (<header>)', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    expect(q(fixture, 'header mat-toolbar.app-shell__bar')).toBeTruthy();
+  });
+
+  it('offre un lien d’évitement (skip link) vers le contenu principal', async () => {
+    configureShell({ compact: false });
+    const fixture = await render();
+    const skip = q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link');
+    expect(skip?.getAttribute('href')).toBe('#main-content');
+    expect(q(fixture, 'main#main-content')).toBeTruthy();
+  });
+
   it('expose la page courante aux lecteurs d’écran (aria-current="page") sur le lien actif', async () => {
     configureShell({
       compact: false,
@@ -189,6 +203,15 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeFalsy();
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
     expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offre aussi le lien d’évitement en compact', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    expect(
+      q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link')?.getAttribute('href'),
+    ).toBe('#main-content');
+    expect(q(fixture, 'main#main-content')).toBeTruthy();
   });
 
   it('lie le hamburger au tiroir (aria-controls) et libellise le landmark du menu', async () => {
@@ -224,6 +247,18 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
     fixture.detectChanges();
     q<HTMLAnchorElement>(fixture, 'mat-sidenav a[routerLink="/"]')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+
+  it('resynchronise l’état quand Material referme le tiroir (Échap/backdrop)', async () => {
+    configureShell({ compact: true });
+    const fixture = await render();
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+
+    fixture.debugElement.query(By.css('mat-sidenav')).triggerEventHandler('openedChange', false);
     fixture.detectChanges();
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
   });

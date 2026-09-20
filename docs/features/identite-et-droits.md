@@ -165,6 +165,19 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   courante (barre compacte + onglet navigateur « Titre · Pumas de Pau ») vient
   de `core/navigation/page-title.strategy.ts` (`PageTitleStrategy`), qui lit
   la propriété `title` de chaque route.
+- **Accessibilité du shell** : lien courant marqué `aria-current="page"`
+  (`ariaCurrentWhenActive="page"`) dans la barre étendue comme dans le menu
+  latéral ; hamburger relié au tiroir par `aria-expanded` +
+  `aria-controls="app-shell-drawer"` ; landmarks `<nav aria-label="Navigation
+  principale">` (barre étendue) et `mat-nav-list aria-label="Navigation
+  principale"` (menu compact), toolbar enveloppée dans un landmark banner
+  (`<header class="app-shell__banner">`), contenu dans `<main
+  id="main-content">`. Lien d'évitement clavier
+  (`<a class="app-shell__skip-link" href="#main-content">Aller au
+  contenu</a>`), hors écran et révélé au focus, en confort complémentaire au
+  landmark `<main>` (WCAG 2.4.1 déjà tenu par ce dernier). Le tiroir compact
+  (`mat-sidenav mode="over"`) fournit nativement focus-trap, fermeture à
+  Échap, backdrop et restauration du focus.
 - **Routing** (`apps/web/src/app/app.routes.ts`) : routes `/login`,
   `/register`, `/access-denied` publiques ; `/espace-coach` protégée par
   `roleGuard('coach')` ; `/bureau-admin` et `/comptes` protégées par
