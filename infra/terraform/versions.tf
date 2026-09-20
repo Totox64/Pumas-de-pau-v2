@@ -36,7 +36,7 @@ terraform {
     bucket = "pumas-tfstate" # bucket R2 d'état MULTI-ENV (une clé par env)
     # key fourni HORS bloc : -backend-config="key=<env>/terraform.tfstate"
     # (dev/terraform.tfstate, staging/terraform.tfstate). Voir README.
-    region = "auto"          # R2 n'a pas de région AWS → "auto"
+    region = "auto" # R2 n'a pas de région AWS → "auto"
 
     # endpoints.s3 fourni hors dépôt (AWS_ENDPOINT_URL_S3 ou -backend-config),
     # car il contient l'ACCOUNT_ID (voir commentaire ci-dessus).
