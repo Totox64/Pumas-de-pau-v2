@@ -135,7 +135,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Apply D1 migrations (pumas-db-staging, remote)
-        run: pnpm exec nx run api:d1-migrate-remote --env=staging
+        run: pnpm exec nx run api:d1-migrate-remote --environment=staging
 
   # Déploiement du Worker Hono unique (pumas-api-staging). L'artefact réel est
   # bundlé par wrangler lui-même (pas par `nx build api`, qui ne sert qu'au
@@ -164,7 +164,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: wrangler deploy (pumas-api-staging)
-        run: pnpm exec nx run api:deploy --env=staging
+        run: pnpm exec nx run api:deploy --environment=staging
 
   # Déploiement du front (SPA Angular buildée) sur Cloudflare Pages, en
   # direct-upload (le projet Pages "pumas-web-staging" est déclaré par
