@@ -7,10 +7,13 @@
 # (SOCLE-T01). Environnements `dev` et `staging` selectionnes par `--env` ;
 # le top-level sert uniquement au dev LOCAL (`wrangler dev`, miniflare).
 #
-# Les identifiants (`database_id`, KV `id`) sont des PLACEHOLDERS : ils sont
-# produits a la creation des ressources (Terraform T04 / wrangler) et injectes
-# via les secrets/vars de la CI (escalade E4). Ils permettent le dev LOCAL
-# (`--local`, workerd/miniflare) sans compte Cloudflare.
+# Les identifiants (`database_id`, KV `id`) des blocs [env.*] sont des
+# PLACEHOLDERS (`REMPLIR_APRES_APPLY_<ENV>`) : les vrais ids sont produits par
+# l'apply Terraform de l'env (outputs.tf) et reportes MANUELLEMENT ici puis
+# commites (cf. infra/terraform/README.md, "Terraform cree -> wrangler
+# reference"). AUCUNE injection CI ne les substitue aujourd'hui (dette de
+# bootstrap assumee). Les ids du top-level sont ignores en `--local`, ce qui
+# permet le dev LOCAL (workerd/miniflare) sans compte Cloudflare.
 
 name = "pumas-api"
 main = "src/main.ts"

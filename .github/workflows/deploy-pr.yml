@@ -17,8 +17,13 @@ on:
         type: string
 
 concurrency:
-  group: deploy-pr-${{ inputs.pr_number }}
-  cancel-in-progress: true
+  # DT-026 : dev = banc de test PARTAGÉ, UNE PR à la fois. Groupe CONSTANT (pas
+  # par pr_number) pour sérialiser les déploiements de PR *différentes* sur le
+  # dev partagé — sinon migrations/worker/pages de deux PR se courent après (seul
+  # l'apply tf-dev était sérialisé). cancel-in-progress:false : ne jamais couper
+  # un run en cours (cohérent avec le garde-fou tf-<env>) ; la PR suivante attend.
+  group: deploy-pr-dev
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -51,6 +56,9 @@ jobs:
     uses: ./.github/workflows/_terraform.yml
     with:
       env: dev
+      # Applique l'infra DE LA PR (pas de main) : deploy-pr teste la PR de bout
+      # en bout, infra comprise (DT-025).
+      ref: refs/pull/${{ inputs.pr_number }}/head
     secrets: inherit
 
   d1-migrate:

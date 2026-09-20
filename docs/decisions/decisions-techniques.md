@@ -119,7 +119,7 @@ courant**, pas l'historique du raisonnement.
   changer l'architecture si le besoin SEO se confirme.
 
 ### [DT-008] Deux environnements : `dev` + `staging`
-- 2026-08-09 · actée (révisée 2026-09-20) · liens : DF-001, DT-020, DT-025, DT-026 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-09-20) · liens : DF-001, DT-020, DT-024, DT-025, DT-026 · arbitrage humain
 - **Décision** : deux environnements isolés — `dev` (banc de test des PR) et
   `staging` (reflet permanent de `main`), chacun avec son jeu complet de
   ressources Cloudflare. Schéma réutilisable pour de futurs envs. `prod` reste
@@ -323,23 +323,22 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : duplication tolérée à court terme (risque faible).
 
 ### [DT-024] Empreinte Terraform du Worker en route same-origin sous `app_hostname`
-- 2026-08-24 · actée · liens : DT-003, DT-018, DT-021
-- **Décision** : `app_hostname` est **par environnement**
-  (`<env>.pumasdepau.totoshomelab.com`, ex. `dev.` / `staging.`). Chaque env a
-  son `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`** vers
-  son Worker, son `cloudflare_pages_domain` (Pages porte `app_hostname`) et son
-  **`cloudflare_dns_record.app_pages`** CNAME `proxied` vers `<projet>.pages.dev`
-  (`infra/terraform/pages.tf`), le tout gated par `enable_custom_domains`.
-  Worker en `basePath('/api')`, front `API_BASE_URL='/api'`. Aucune ressource
-  tunnel déclarée ; **chaque sous-domaine doit être distinct** du FQDN du
-  tunnel existant et du site existant.
-- **Pourquoi** : DT-018 provisionnait un domaine custom séparé (cross-origin) ;
-  la zone `totoshomelab.com` porte un wildcard `*` → Tunnel, donc sans record
-  spécifique le sous-domaine est capté par le wildcard (404).
-- **Écarté** : `cloudflare_workers_custom_domain` sur `api.<…>` (cross-origin).
-- **Impact** : ordre d'`apply` inchangé (socle → premier `wrangler deploy` →
-  `apply` avec `enable_custom_domains=true`) ; le tunnel n'est jamais dans le
-  state ; empreinte DNS bornée à un record réversible.
+- 2026-08-24 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-018, DT-021 · arbitrage humain
+- **Décision** : `app_hostname` est **par env** (`<env>.pumasdepau.totoshomelab.com`,
+  dans `<env>.tfvars`). Chaque env a son `cloudflare_workers_route` `${app_hostname}/api/*`,
+  son `cloudflare_pages_domain` et son `cloudflare_dns_record.app_pages` (CNAME `proxied`
+  → `<projet>.pages.dev`, `pages.tf`), gated par `enable_custom_domains` ; Worker
+  `basePath('/api')`, front `API_BASE_URL='/api'`. L'**activation** `enable_custom_domains`
+  (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`),
+  **hors** `<env>.tfvars`. Aucune ressource tunnel ; sous-domaine **distinct** du tunnel/site.
+- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le sous-domaine
+  est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` : dans les tfvars il
+  neutralisait l'override CI et forçait un apply domaines-on avant le 1er `wrangler deploy`.
+- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env (surface
+  CI/config en plus, non requise aujourd'hui).
+- **Impact** : ordre d'`apply` inchangé (socle domaines-off → `wrangler deploy` → `apply`
+  domaines-on) ; tunnel jamais dans le state ; DNS réversible. **Dette** : activation
+  domaines commune dev+staging (pas de dev ON / staging OFF via CI).
 
 ### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap
 - 2026-08-26 · actée (révisée 2026-09-20) · liens : DT-003, DT-019, DT-020 · arbitrage humain

@@ -89,8 +89,14 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
 4. **(Optionnel, quand le sous-domaine dédié est confirmé)**
-   `enable_custom_domains=true` + `zone_id` + `app_hostname` (le DNS de la zone
-   est déjà géré chez Cloudflare — DT-002, pas de migration DNS). **Same-origin
+   `enable_custom_domains=true` + `zone_id` (+ `app_hostname`, lui déjà dans
+   `<env>.tfvars`). **`enable_custom_domains` et `zone_id` ne vivent PAS dans
+   `<env>.tfvars`** (un `-var-file` écraserait ces knobs et casserait le bootstrap
+   « domaines off » — DT-024) : les fournir via `TF_VAR_enable_custom_domains` /
+   `TF_VAR_zone_id`, ou en CI via les **vars de dépôt** `TF_ENABLE_CUSTOM_DOMAINS`
+   / `TF_ZONE_ID`. Activer les domaines **exige** `TF_ZONE_ID` (précondition
+   `zone_id != ""`, sinon le plan échoue). Le DNS de la zone est déjà géré chez
+   Cloudflare — DT-002, pas de migration DNS. **Same-origin
    (DT-021/DT-024)** : un seul `app_hostname` porte le front (`/*`) ET l'API
    (`/api/*`) — plus de `web_hostname`/`api_hostname` séparés.
    **⚠️ Contrainte dure (DT-024)** : `app_hostname` **DOIT être distinct** du FQDN
@@ -128,7 +134,8 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 2. report des outputs D1/KV dans `apps/api/wrangler.toml` + `wrangler secret put SESSION_SECRET --env <e>`.
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
 4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
-5. `apply` avec **`enable_custom_domains=true`** + `zone_id` + `app_hostname`
+5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou
+   vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`, **pas** dans `<env>.tfvars`)
    → crée le custom domain Pages (`app_hostname`, `/*`) **et** la route Worker
    (`${app_hostname}/api/*`), pour cet env.
 

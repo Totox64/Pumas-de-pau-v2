@@ -12,6 +12,14 @@ on:
         description: "Environnement cible (dev|staging)."
         type: string
         required: true
+      ref:
+        description: >-
+          Réf Git à appliquer (défaut : réf déclencheuse du workflow appelant).
+          deploy-pr.yml passe refs/pull/<n>/head pour appliquer l'infra DE LA PR
+          (symétrie « de bout en bout », DT-025) ; cd.yml laisse le défaut (main).
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -68,6 +76,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Setup Terraform (CLI épinglée)
         uses: hashicorp/setup-terraform@v3
