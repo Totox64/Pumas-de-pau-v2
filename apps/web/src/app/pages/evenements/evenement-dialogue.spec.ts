@@ -44,10 +44,18 @@ describe('EvenementDialogue — création', () => {
     const { c } = setup();
     for (const [name, max] of [['title', EVENT_TEXT_MAX.title], ['location', EVENT_TEXT_MAX.location], ['notes', EVENT_TEXT_MAX.notes]] as const) {
       const ctrl = c['form'].controls[name];
+      ctrl.setValue('');
+      expect(ctrl.hasError('maxlength')).toBe(false); // vide → valide (serveur stocke null)
       ctrl.setValue('x'.repeat(max + 1));
       expect(ctrl.hasError('maxlength')).toBe(true);
       ctrl.setValue('x'.repeat(max));
       expect(ctrl.hasError('maxlength')).toBe(false);
+      // Borne mesurée sur la valeur trimmée (alignée sur le serveur) : `max`
+      // caractères significatifs entourés d'espaces restent valides.
+      ctrl.setValue(`  ${'x'.repeat(max)}  `);
+      expect(ctrl.hasError('maxlength')).toBe(false);
+      ctrl.setValue(` ${'x'.repeat(max + 1)} `);
+      expect(ctrl.hasError('maxlength')).toBe(true);
     }
   });
 

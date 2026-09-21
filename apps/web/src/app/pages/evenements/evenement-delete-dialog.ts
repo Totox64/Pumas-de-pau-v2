@@ -64,10 +64,11 @@ export class EvenementDeleteDialog {
         // satisfaite, on ferme donc comme une suppression réussie pour que la liste
         // parente retire la ligne fantôme, plutôt que d'afficher une erreur inline.
         if (code === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND) { this.ref.close(true); return; }
+        // `DELETE /events/:id` ne renvoie, par contrat, que 404 EVENT_NOT_FOUND (traité
+        // ci-dessus) ou 204 : un événement hors périmètre est masqué en 404, jamais 403.
+        // Tout autre échec est donc réseau/serveur → message générique.
         this.deleting.set(false);
-        this.errorMessage.set(
-          code === EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN ? 'Cette équipe ne fait pas partie de votre périmètre.'
-          : 'La suppression a échoué. Réessayez.');
+        this.errorMessage.set('La suppression a échoué. Réessayez.');
       },
     });
   }

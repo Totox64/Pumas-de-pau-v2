@@ -36,6 +36,18 @@ function localDateTimeValidator(control: AbstractControl<string>): ValidationErr
   return control.value && validLocalDateTime(control.value) === null ? { localDateTime: true } : null;
 }
 
+/**
+ * Longueur maximale mesurée sur la valeur **trimmée**, alignée sur `optionalText`
+ * côté serveur (qui trim puis borne) : une saisie que le serveur accepterait n'est
+ * jamais bloquée côté client. Conserve la clé d'erreur `maxlength` (mat-error existant).
+ */
+function maxLengthTrimmed(max: number) {
+  return (control: AbstractControl<string>): ValidationErrors | null => {
+    const length = (control.value ?? '').trim().length;
+    return length > max ? { maxlength: { requiredLength: max, actualLength: length } } : null;
+  };
+}
+
 /** Validateurs croisés lus depuis le groupe parent (ré-évalués sur changement du début). */
 function endsAfterStart(control: AbstractControl<string>): ValidationErrors | null {
   const start = control.parent?.get('startsAt')?.value as string | undefined;
@@ -79,12 +91,12 @@ export class EvenementDialogue {
   protected readonly form = this.fb.group({
     teamId: [this.data.event?.teamId ?? this.data.teams[0]?.id ?? '', [Validators.required]],
     type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [Validators.required]),
-    title: [this.data.event?.title ?? '', [Validators.maxLength(EVENT_TEXT_MAX.title)]],
+    title: [this.data.event?.title ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.title)]],
     startsAt: [this.data.event?.startsAt ?? `${this.data.initialDate ?? todayLocal()}T18:00`, [Validators.required, localDateTimeValidator]],
     endsAt: ['', [Validators.required, localDateTimeValidator, endsAfterStart]],
     meetingAt: ['', [localDateTimeValidator, meetingBeforeStart]],
-    location: [this.data.event?.location ?? '', [Validators.maxLength(EVENT_TEXT_MAX.location)]],
-    notes: [this.data.event?.notes ?? '', [Validators.maxLength(EVENT_TEXT_MAX.notes)]],
+    location: [this.data.event?.location ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.location)]],
+    notes: [this.data.event?.notes ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.notes)]],
   });
 
   /** Bornes de longueur des champs libres (attribut `maxlength`, cap de saisie). */

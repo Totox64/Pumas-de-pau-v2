@@ -44,12 +44,12 @@ describe('EvenementDeleteDialog', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
-  it('affiche un message par code et reste ouvert en erreur', () => {
+  it('erreur réseau/serveur : message générique et reste ouvert (DELETE ne renvoie que 404/204)', () => {
     const { el, http, close, fixture } = setup();
     (el.querySelector('[data-testid="confirm"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1').flush({ error: { code: 'TEAM_FORBIDDEN', message: 'x' } }, { status: 403, statusText: 'Forbidden' });
+    http.expectOne('/api/events/e1').flush({ error: { code: 'X', message: 'x' } }, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
-    expect(el.textContent).toContain('ne fait pas partie de votre périmètre');
+    expect(el.textContent).toContain('La suppression a échoué. Réessayez.');
     expect(close).not.toHaveBeenCalled();
   });
 
