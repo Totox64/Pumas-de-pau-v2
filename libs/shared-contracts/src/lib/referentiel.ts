@@ -193,6 +193,8 @@ export const REFERENTIEL_ERROR_CODES = {
   NOT_FOUND: 'NOT_FOUND',
   /** Opération en conflit (ex. suppression d'une catégorie encore référencée). */
   CONFLICT: 'CONFLICT',
+  /** Suppression d'une équipe qui porte encore des événements (spec événements). */
+  TEAM_HAS_EVENTS: 'TEAM_HAS_EVENTS',
 } as const;
 
 /** Union des codes d'erreur du référentiel. */
