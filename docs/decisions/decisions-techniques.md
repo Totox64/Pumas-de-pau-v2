@@ -72,11 +72,11 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée · liens : DT-002, DT-005, DT-006, DF-001
+- 2026-08-09 · actée · liens : DT-002, DT-005, DT-006, DF-001, DT-034
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
-  (catégories/équipes/joueurs), convocations, présence, sélection et contenu
-  éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2**
-  pour médias et assets lourds.
+  (catégories/équipes/joueurs), **événements** (matchs/entraînements),
+  convocations, présence, sélection et contenu éditable de la vitrine ; **KV**
+  pour sessions/jetons, cache, config ; **R2** pour médias et assets lourds.
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
 - **Écarté** : BaaS externe (tout-Cloudflare, UE) ; KV comme store principal
@@ -502,6 +502,29 @@ courant**, pas l'historique du raisonnement.
   à chaque PR, OAuth token en scope) → CI non reproductible, assumé. Publication
   dépendante du suivi du prompt par le LLM (non déterministe). Coexiste avec les
   gates `.claude/agents/` (review CI = complément, pas source de vérité).
+
+---
+
+### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
+- 2026-09-21 · actée · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032 · arbitrage humain
+- **Décision** : une table `events` unique (équipe, `type` match/entraînement,
+  début, fin, rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en
+  union discriminée sur `type`, futurs champs match par migration + membre
+  d'union. Dates en **heure locale sans fuseau** (`YYYY-MM-DDTHH:mm`),
+  comparables en texte. Accès `coach` **ou** `bureau-admin` (`requireAnyRole`,
+  `roleGuard` en liste) ; périmètre coach = équipes `user_teams` lues **à
+  chaque requête** ; lecture par fenêtre `from`/`to` obligatoire ; suppression
+  d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`).
+- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement
+  d'heure) ; aucun champ propre aux matchs n'existe encore (YAGNI) ; un
+  rattachement fait par le bureau doit prendre effet sans reconnexion ; budget
+  de bundle DT-022.
+- **Écarté** : tables satellites par type ou colonne JSON (rien à y mettre) ;
+  UTC (conversions et pièges DST) ; équipes en session (figées au login) ;
+  bibliothèque calendrier (poids, thème à surcharger).
+- **Impact** : `apps/api/src/evenements/`, `routes/events.ts`,
+  `migrations/0005_evenements.sql`, `apps/web/src/app/pages/evenements/` ;
+  récurrence, statut annulé, convocations et vue joueur restent à venir.
 
 ---
 
