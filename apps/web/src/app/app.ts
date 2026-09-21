@@ -61,6 +61,9 @@ export class App {
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
+  /** Écran Événements : ouvert à `coach` ou `bureau-admin`. */
+  protected readonly canSeeEvenements = computed(() => this.isCoach() || this.isBureauAdmin());
+
   /** `true` sous 960 px (`XSmall` + `Small`) : hamburger + menu latéral. */
   protected readonly isCompact = toSignal(
     this.breakpointObserver

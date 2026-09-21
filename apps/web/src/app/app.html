@@ -38,6 +38,18 @@
             Espace coach
           </a>
         }
+        @if (canSeeEvenements()) {
+          <a
+            mat-list-item
+            routerLink="/evenements"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            data-testid="nav-evenements"
+            (click)="closeDrawer()"
+          >
+            Événements
+          </a>
+        }
         @if (isBureauAdmin()) {
           <a
             mat-list-item
@@ -124,6 +136,17 @@
                 class="app-shell__nav-link"
               >
                 Espace coach
+              </a>
+            }
+            @if (canSeeEvenements()) {
+              <a
+                routerLink="/evenements"
+                routerLinkActive="app-shell__nav-link--active"
+                ariaCurrentWhenActive="page"
+                class="app-shell__nav-link"
+                data-testid="nav-evenements"
+              >
+                Événements
               </a>
             }
             @if (isBureauAdmin()) {

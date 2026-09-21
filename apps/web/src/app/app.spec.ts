@@ -341,6 +341,27 @@ describe.each([
     expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
   });
 
+  it('affiche « Événements » pour un coach et pour un bureau-admin, pas pour un visiteur ni un compte sans rôle', async () => {
+    configureShell({ compact });
+    let fixture = await render();
+    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact, user: SANS_ROLE });
+    fixture = await render();
+    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact, user: COACH });
+    fixture = await render();
+    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact, user: ADMIN });
+    fixture = await render();
+    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+  });
+
   it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
     const { auth } = configureShell({ compact, user: COACH });
     const fixture = await render();

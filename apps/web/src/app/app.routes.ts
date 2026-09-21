@@ -5,9 +5,10 @@ import { roleGuard } from './core/auth/role.guard';
  * Routing de l'app shell (SOCLE-T02 + rôles indépendants + US002-FRONT).
  * Routes d'auth (`/login`, `/register`) publiques, routes protégées par
  * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
- * exige `coach`, `/comptes` et `/bureau-admin` exigent `bureau-admin`, et les
- * routes métier du **référentiel** (US-002, écrans bureau-admin) sous
- * `/referentiel/*` :
+ * exige `coach`, `/comptes` et `/bureau-admin` exigent `bureau-admin`,
+ * `/evenements` exige `coach` **ou** `bureau-admin` (`roleGuard` avec une
+ * liste, alignée sur `requireAnyRole` côté API), et les routes métier du
+ * **référentiel** (US-002, écrans bureau-admin) sous `/referentiel/*` :
  * - `/referentiel` : hub de navigation (catégories/équipes/joueurs).
  * - `/referentiel/categories`, `/referentiel/equipes`, `/referentiel/joueurs` :
  *   CRUD, protégés `roleGuard('bureau-admin')`.
@@ -51,6 +52,15 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard('coach')],
     loadComponent: () =>
       import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
+  },
+  {
+    // Ouverte à `coach` OU `bureau-admin` (rôles indépendants, un seul
+    // suffit), alignée sur `requireAnyRole` côté API.
+    path: 'evenements',
+    title: 'Événements',
+    canActivate: [roleGuard(['coach', 'bureau-admin'])],
+    loadComponent: () =>
+      import('./pages/evenements/evenements').then((m) => m.Evenements),
   },
   {
     path: 'bureau-admin',
