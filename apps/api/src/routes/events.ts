@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { EVENEMENTS_ERROR_CODES, checkEventTimes, isEventType, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
+import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, checkEventTimes, isEventType, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
 import type { EventInput, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
@@ -33,12 +33,16 @@ function parseQuery(params: Record<string, string | undefined>): EventsQuery | n
   return query;
 }
 
-/** Chaîne optionnelle : `null`/absent → `null`, string → trim (vide → `null`), autre → invalide (`undefined`). */
-function optionalText(value: unknown): string | null | undefined {
+/**
+ * Chaîne optionnelle : `null`/absent → `null`, string → trim (vide → `null`),
+ * dépassant `max` caractères ou non-string → invalide (`undefined`).
+ */
+function optionalText(value: unknown, max: number): string | null | undefined {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'string') return undefined;
   const t = value.trim();
-  return t.length > 0 ? t : null;
+  if (t.length === 0) return null;
+  return t.length <= max ? t : undefined;
 }
 
 /** Valide un `EventInput` complet (format + règles temporelles) ; `null` si invalide. */
@@ -52,9 +56,9 @@ function parseInput(body: unknown): EventInput | null {
   const meetingAt = b['meetingAt'] === null || b['meetingAt'] === undefined ? null : validLocalDateTime(b['meetingAt']);
   if (!teamId || !type || !startsAt || !endsAt) return null;
   if (b['meetingAt'] !== null && b['meetingAt'] !== undefined && meetingAt === null) return null;
-  const title = optionalText(b['title']);
-  const location = optionalText(b['location']);
-  const notes = optionalText(b['notes']);
+  const title = optionalText(b['title'], EVENT_TEXT_MAX.title);
+  const location = optionalText(b['location'], EVENT_TEXT_MAX.location);
+  const notes = optionalText(b['notes'], EVENT_TEXT_MAX.notes);
   if (title === undefined || location === undefined || notes === undefined) return null;
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
   return { teamId, type, title, startsAt, endsAt, meetingAt, location, notes };
@@ -91,13 +95,17 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    if (!existing) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
+    // Inexistant OU hors périmètre → même 404, avant tout parsing du corps : ne
+    // pas révéler l'existence d'un événement d'une autre équipe (oracle).
+    if (!existing || !inScope(scope, existing.teamId)) {
+      return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    }
     const input = parseInput(await readJson(c));
     if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Champs invalides.');
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
-    if (!inScope(scope, existing.teamId) || !inScope(scope, input.teamId)) {
-      return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
-    }
+    // Déplacer vers une équipe hors périmètre : refus explicite (pas une fuite
+    // d'existence, l'événement visé étant déjà dans le périmètre de l'appelant).
+    if (!inScope(scope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
     if (!(await new TeamRepository(c.env.DB).findById(input.teamId))) return error(c, 404, EVENEMENTS_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     const event = await events.update(id, input);
     if (!event) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
@@ -107,9 +115,11 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    if (!existing) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
     const scope = await resolveTeamScope(c.env.DB, c.get('session'));
-    if (!inScope(scope, existing.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
+    // Inexistant OU hors périmètre → même 404 (oracle d'existence, cf. PUT).
+    if (!existing || !inScope(scope, existing.teamId)) {
+      return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    }
     await events.delete(id);
     return c.body(null, 204);
   });

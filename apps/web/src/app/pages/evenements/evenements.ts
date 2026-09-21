@@ -116,9 +116,18 @@ export class Evenements {
     this.loading.set(true);
     this.loadError.set(false);
     this.evenements.list(w).subscribe({
-      next: (events) => { this.events.set(events); this.loading.set(false); },
-      error: () => { this.loading.set(false); this.loadError.set(true); },
+      // Une réponse d'une fenêtre entre-temps abandonnée (navigation rapide entre
+      // mois/périodes) est ignorée : sans cette garde, une réponse tardive pourrait
+      // écraser les données de la fenêtre courante (bug d'ordonnancement).
+      next: (events) => { if (this.isStaleWindow(w)) return; this.events.set(events); this.loading.set(false); },
+      error: () => { if (this.isStaleWindow(w)) return; this.loading.set(false); this.loadError.set(true); },
     });
+  }
+
+  /** La fenêtre `w` d'une requête ne correspond plus à la fenêtre courante. */
+  private isStaleWindow(w: { from: string; to: string }): boolean {
+    const cur = this.window();
+    return w.from !== cur.from || w.to !== cur.to;
   }
 
   protected setView(view: View): void {

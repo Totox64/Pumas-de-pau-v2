@@ -28,11 +28,11 @@ point d'accroche des futurs champs propres aux matchs (adversaire, score…) :
 | `id` | `string` | UUID v4. |
 | `teamId` | `string` | Équipe rattachée (`teams.id`). |
 | `type` | `'match' \| 'entrainement'` | Discriminant de l'union (`MatchEventDto` / `TrainingEventDto`). |
-| `title` | `string \| null` | Titre libre ; à défaut, libellé dérivé (`eventLabel` : « Match <équipe> » / « Entraînement <équipe> »). |
+| `title` | `string \| null` | Titre libre (≤ 200 caractères, `EVENT_TEXT_MAX`) ; à défaut, libellé dérivé (`eventLabel` : « Match <équipe> » / « Entraînement <équipe> »). |
 | `startsAt` | `string` | `YYYY-MM-DDTHH:mm`, **heure locale du club, sans fuseau** (Europe/Paris implicite). |
 | `endsAt` | `string` | Idem, strictement après `startsAt`. |
 | `meetingAt` | `string \| null` | Idem, antérieur ou égal à `startsAt`, ou absent. |
-| `location`, `notes` | `string \| null` | Texte libre. |
+| `location`, `notes` | `string \| null` | Texte libre borné (`EVENT_TEXT_MAX`) : `location` ≤ 200, `notes` ≤ 2000 caractères. |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
 
 Le format « heure locale sans fuseau » est un choix assumé (DT-034) : un
@@ -56,9 +56,9 @@ indépendants).
 |----------|-------|
 | `GET /events/teams` | Équipes du **périmètre de l'appelant** (toutes pour `bureau-admin`, équipes rattachées pour `coach`) — alimente le sélecteur d'équipe du formulaire et le filtre. |
 | `GET /events` | Liste sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`. `400 VALIDATION_ERROR` si la fenêtre est absente/invalide ou `from > to` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
-| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). `400 VALIDATION_ERROR` (format/règles temporelles), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
-| `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND`, `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (vérifié sur l'équipe **actuelle** de l'événement et sur l'équipe **cible** du corps), `404 NOT_FOUND` (équipe cible inexistante). |
-| `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND`, `403 TEAM_FORBIDDEN`. `204` sans corps. |
+| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
+| `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante). |
+| `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `204` sans corps. |
 
 Codes d'erreur stables (`EVENEMENTS_ERROR_CODES`) : `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`.

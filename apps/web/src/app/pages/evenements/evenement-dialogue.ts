@@ -7,7 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
-  EVENEMENTS_ERROR_CODES, EVENT_TYPES, checkEventTimes, validLocalDateTime,
+  EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_TYPES, checkEventTimes, validLocalDateTime,
   type EventDto, type EventInput, type EventType, type TeamDto,
 } from '@pumas/shared-contracts';
 import { EvenementsService } from '../../core/evenements/evenements.service';
@@ -79,13 +79,16 @@ export class EvenementDialogue {
   protected readonly form = this.fb.group({
     teamId: [this.data.event?.teamId ?? this.data.teams[0]?.id ?? '', [Validators.required]],
     type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [Validators.required]),
-    title: [this.data.event?.title ?? ''],
+    title: [this.data.event?.title ?? '', [Validators.maxLength(EVENT_TEXT_MAX.title)]],
     startsAt: [this.data.event?.startsAt ?? `${this.data.initialDate ?? todayLocal()}T18:00`, [Validators.required, localDateTimeValidator]],
     endsAt: ['', [Validators.required, localDateTimeValidator, endsAfterStart]],
     meetingAt: ['', [localDateTimeValidator, meetingBeforeStart]],
-    location: [this.data.event?.location ?? ''],
-    notes: [this.data.event?.notes ?? ''],
+    location: [this.data.event?.location ?? '', [Validators.maxLength(EVENT_TEXT_MAX.location)]],
+    notes: [this.data.event?.notes ?? '', [Validators.maxLength(EVENT_TEXT_MAX.notes)]],
   });
+
+  /** Bornes de longueur des champs libres (attribut `maxlength`, cap de saisie). */
+  protected readonly textMax = EVENT_TEXT_MAX;
 
   constructor() {
     const { startsAt, endsAt, meetingAt } = this.form.controls;

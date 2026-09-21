@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import type { EventDto, TeamDto } from '@pumas/shared-contracts';
+import { EVENT_TEXT_MAX, type EventDto, type TeamDto } from '@pumas/shared-contracts';
 import { EvenementDialogue, type EvenementDialogueData } from './evenement-dialogue';
 
 const TEAMS: TeamDto[] = [
@@ -38,6 +38,17 @@ describe('EvenementDialogue — création', () => {
     expect(c['form'].getRawValue()).toMatchObject({ teamId: 't1', type: 'entrainement', startsAt: '2026-09-26T18:00', endsAt: '2026-09-26T19:30' });
     expect(el.textContent).toContain('Nouvel événement');
     expect(el.textContent).toContain('Samedi 26 septembre 2026');
+  });
+
+  it('borne la longueur des champs texte libres (title/location/notes)', () => {
+    const { c } = setup();
+    for (const [name, max] of [['title', EVENT_TEXT_MAX.title], ['location', EVENT_TEXT_MAX.location], ['notes', EVENT_TEXT_MAX.notes]] as const) {
+      const ctrl = c['form'].controls[name];
+      ctrl.setValue('x'.repeat(max + 1));
+      expect(ctrl.hasError('maxlength')).toBe(true);
+      ctrl.setValue('x'.repeat(max));
+      expect(ctrl.hasError('maxlength')).toBe(false);
+    }
   });
 
   it('la fin suit le début tant qu’elle n’a pas été modifiée, puis reste figée', () => {

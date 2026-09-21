@@ -49,6 +49,13 @@ export interface TrainingEventDto extends EventBase {
 /** Événement, discriminé par `type`. */
 export type EventDto = MatchEventDto | TrainingEventDto;
 
+/**
+ * Longueurs maximales des champs texte libres, appliquées **serveur et client**
+ * (borne défensive : la table `events` a des colonnes `TEXT` non bornées). Titre
+ * et lieu sont de courts libellés ; les notes accueillent du texte plus long.
+ */
+export const EVENT_TEXT_MAX = { title: 200, location: 200, notes: 2000 } as const;
+
 /** Corps de création / modification (remplacement complet, nullables explicites). */
 export interface EventInput {
   readonly teamId: string;

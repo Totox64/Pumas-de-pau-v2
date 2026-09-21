@@ -127,6 +127,24 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     expect(c['visible']().map((e) => e.id)).toEqual(['old2', 'old1']);
   });
 
+  it('load() ignore la réponse d’une fenêtre abandonnée (navigation rapide, anti-course)', () => {
+    const { http, c, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['setMonth']('2026-10');
+    fixture.detectChanges();
+    const reqOct = http.expectOne('/api/events?from=2026-10-01&to=2026-10-31');
+    c['setMonth']('2026-11');
+    fixture.detectChanges();
+    const reqNov = http.expectOne('/api/events?from=2026-11-01&to=2026-11-30');
+    // La réponse de la fenêtre courante (novembre) arrive, puis celle de la
+    // fenêtre abandonnée (octobre) : cette dernière ne doit pas écraser les données.
+    reqNov.flush({ events: [ev({ id: 'nov', startsAt: '2026-11-05T10:00' })] });
+    reqOct.flush({ events: [ev({ id: 'oct', startsAt: '2026-10-05T10:00' })] });
+    fixture.detectChanges();
+    expect(c['visible']().map((e) => e.id)).toEqual(['nov']);
+    expect(c['loading']()).toBe(false);
+  });
+
   it('les filtres équipe et type s’appliquent côté client sans requête', () => {
     const { http, c, fixture } = setup();
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });

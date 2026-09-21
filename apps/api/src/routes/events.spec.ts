@@ -4,6 +4,7 @@ import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
+import { EVENT_TEXT_MAX } from '@pumas/shared-contracts';
 import type { EventInput, Role } from '@pumas/shared-contracts';
 
 export function harness() {
@@ -165,6 +166,20 @@ describe('POST /events', () => {
     expect(missing.status).toBe(404);
     await expect(missing.json()).resolves.toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
   });
+
+  it('400 VALIDATION_ERROR : champ texte libre au-delà de la borne, 201 à la borne exacte', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    for (const bad of [
+      { ...INPUT, title: 'x'.repeat(EVENT_TEXT_MAX.title + 1) },
+      { ...INPUT, location: 'x'.repeat(EVENT_TEXT_MAX.location + 1) },
+      { ...INPUT, notes: 'x'.repeat(EVENT_TEXT_MAX.notes + 1) },
+    ]) {
+      expect((await admin('/api/events', json('POST', bad))).status).toBe(400);
+    }
+    const atLimit = await admin('/api/events', json('POST', { ...INPUT, notes: 'x'.repeat(EVENT_TEXT_MAX.notes) }));
+    expect(atLimit.status).toBe(201);
+  });
 });
 
 describe('PUT /events/:id', () => {
@@ -179,12 +194,20 @@ describe('PUT /events/:id', () => {
     expect((await admin('/api/events/ghost', json('PUT', INPUT))).status).toBe(404);
   });
 
-  it('coach : 403 si l’équipe actuelle OU l’équipe cible est hors périmètre, 200 sinon', async () => {
+  it('coach : 404 (comme inexistant) si l’événement est hors périmètre, 403 si l’équipe cible l’est, 200 sinon', async () => {
     const h = harness();
     const mine = await h.events.create({ ...INPUT, teamId: 't2' });
     const other = await h.events.create({ ...INPUT, teamId: 't1' });
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2', 't3']);
-    expect((await coach(`/api/events/${other.id}`, json('PUT', { ...INPUT, teamId: 't2' }))).status).toBe(403);
+    // Événement hors périmètre : 404 EVENT_NOT_FOUND, identique à un id inexistant
+    // (pas d'oracle d'existence). Vaut même avec un corps invalide (avant parsing).
+    const outOfScope = await coach(`/api/events/${other.id}`, json('PUT', { ...INPUT, teamId: 't2' }));
+    expect(outOfScope.status).toBe(404);
+    await expect(outOfScope.json()).resolves.toEqual({ error: { code: 'EVENT_NOT_FOUND', message: expect.any(String) } });
+    expect((await coach(`/api/events/${other.id}`, json('PUT', { ...INPUT, endsAt: '2026-09-23T17:00' }))).status).toBe(404);
+    expect((await coach('/api/events/ghost', json('PUT', { ...INPUT, teamId: 't2' }))).status).toBe(404);
+    expect((await h.events.findById(other.id))?.teamId).toBe('t1'); // inchangé
+    // Événement dans le périmètre mais déplacé vers une équipe hors périmètre : 403.
     expect((await coach(`/api/events/${mine.id}`, json('PUT', { ...INPUT, teamId: 't1' }))).status).toBe(403);
     expect((await coach(`/api/events/${mine.id}`, json('PUT', { ...INPUT, teamId: 't3' }))).status).toBe(200);
     expect((await h.events.findById(mine.id))?.teamId).toBe('t3');
@@ -200,12 +223,18 @@ describe('PUT /events/:id', () => {
 });
 
 describe('DELETE /events/:id', () => {
-  it('204 dans le périmètre, 403 hors périmètre, 404 inexistant', async () => {
+  it('204 dans le périmètre, 404 hors périmètre (comme inexistant), 404 inexistant', async () => {
     const h = harness();
     const mine = await h.events.create({ ...INPUT, teamId: 't2' });
     const other = await h.events.create({ ...INPUT, teamId: 't1' });
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
-    expect((await coach(`/api/events/${other.id}`, { method: 'DELETE' })).status).toBe(403);
+    // Hors périmètre : 404 EVENT_NOT_FOUND, indistinguable d'un id inexistant, et
+    // l'événement d'une autre équipe n'est pas supprimé.
+    const outOfScope = await coach(`/api/events/${other.id}`, { method: 'DELETE' });
+    expect(outOfScope.status).toBe(404);
+    await expect(outOfScope.json()).resolves.toEqual({ error: { code: 'EVENT_NOT_FOUND', message: expect.any(String) } });
+    expect((await coach('/api/events/ghost', { method: 'DELETE' })).status).toBe(404);
+    expect(await h.events.findById(other.id)).not.toBeNull();
     expect((await coach(`/api/events/${mine.id}`, { method: 'DELETE' })).status).toBe(204);
     expect(await h.events.findById(mine.id)).toBeNull();
     const res = await coach(`/api/events/${mine.id}`, { method: 'DELETE' });
