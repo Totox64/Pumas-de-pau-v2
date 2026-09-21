@@ -1,6 +1,6 @@
-<section class="ev">
+<section class="ev" [class.ev--compact]="isCompact()">
   <header class="ev__header">
-    <div>
+    <div class="ev__headings">
       <h1 class="ev__title">Événements</h1>
       @if (!noTeams() && !loadError()) {
         <p class="ev__summary" data-testid="summary">
@@ -21,6 +21,11 @@
       </mat-button-toggle-group>
       @if (!isCompact()) {
         <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()">+ Nouvel événement</button>
+      } @else if (!noTeams()) {
+        <button mat-icon-button type="button" class="ev__kebab" data-testid="filters" [attr.aria-label]="filtersActive() ? 'Filtres (actifs)' : 'Filtres'" (click)="openFilters()">
+          <mat-icon>more_vert</mat-icon>
+          @if (filtersActive()) { <span class="ev__kebab-dot" data-testid="filters-active" aria-hidden="true"></span> }
+        </button>
       }
     </div>
   </header>

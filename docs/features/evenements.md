@@ -107,6 +107,7 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 | `evenements-liste.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`. |
 | `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis le dialogue d'édition, bouton « Supprimer »). |
+| `evenements-filtres-dialogue.ts` / `.html` | Dialogue plein écran de filtres **Équipe**/**Type**, mobile uniquement (ouvert par le bouton ⋮ de l'en-tête compact), application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
@@ -116,12 +117,23 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   inversé). Préférence de vue mémorisée en `localStorage`
   (`evenements.vue`) ; par défaut, mois en format étendu, liste en compact
   (< 960 px).
+- **En-tête compact (< 960 px, maquette écran 05)** : le titre in-page
+  « Événements » (déjà porté par la top bar de l'app), la ligne résumé et les
+  filtres inline sont masqués. La barre haute ne garde que la bascule
+  Mois / Liste (deux segments égaux, pleine largeur) suivie du bouton **⋮**
+  (trois points verticaux) qui ouvre le dialogue de filtres.
 - **Fenêtre chargée depuis l'API** : mois affiché en vue grille, ou fenêtre
   à venir/passée en vue liste (`GET /events?from&to`, sans `teamId`/`type`).
   Les **filtres équipe et type sont appliqués côté client**, sur les
   événements déjà chargés pour cette fenêtre (`EventsQuery` accepte bien
   `teamId`/`type` côté contrat et service, mais l'écran ne les utilise pas
-  pour la requête réseau).
+  pour la requête réseau). En format étendu, chips **Équipe**/**Type**
+  inline ; en compact, dialogue plein écran (`EvenementsFiltresDialogue`,
+  bouton ⋮) proposant les mêmes chips, chaque sélection s'appliquant en
+  direct (callbacks `onTeam`/`onType` branchés sur les setters de la page,
+  bouton « Fermer » sans « Appliquer »). Une pastille or (`--pumas-gold`)
+  s'affiche sur le ⋮ quand un filtre équipe ou type est actif (≠
+  Toutes/Tous), les chips n'étant pas visibles en compact.
 - **Création** : clic sur « + Nouvel événement » (bouton sticky en compact)
   ou clic sur un jour de la grille en format étendu (pré-remplit la date,
   18 h par défaut, fin = début + 1 h 30 tant que l'utilisateur ne la
@@ -145,6 +157,9 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 - **Modifier/supprimer** : clic sur un événement → dialogue pré-rempli
   (`PUT /events/:id`) → bouton « Supprimer » → confirmation
   (`DELETE /events/:id`).
+- **Filtrer par équipe/type** : chips inline en format étendu ; en compact,
+  bouton ⋮ de l'en-tête → dialogue de filtres, sélection appliquée
+  immédiatement.
 - **Lister les équipes accessibles** (sélecteur/filtre) : `GET /events/teams`.
 - **Intégrer un nouveau champ propre aux matchs** : étendre `MatchEventDto`
   dans le contrat partagé, la migration (colonne `NULL`) et le formulaire —
@@ -157,7 +172,9 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   schéma ou l'écran livrés ici.
 - Filtres équipe/type de l'écran appliqués **côté client** sur la fenêtre
   déjà chargée (pas de nouvelle requête réseau au changement de filtre) —
-  écart de design assumé, cohérent avec la volumétrie visée.
+  écart de design assumé, cohérent avec la volumétrie visée — que l'accès
+  se fasse par les chips inline (format étendu) ou par le dialogue de
+  filtres (compact).
 - Page Équipes (référentiel) : le message d'erreur affiché sur
   `409 TEAM_HAS_EVENTS` ne donne ni compteur d'événements, ni raccourci
   « Voir les événements » de l'équipe — écart de design assumé.
@@ -183,10 +200,10 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 - Front : `apps/web/src/app/core/evenements/evenements.service.ts`,
   `apps/web/src/app/pages/evenements/` (`evenements.ts`, `evenements-mois.ts`,
   `evenements-liste.ts`, `evenement-dialogue.ts`,
-  `evenement-delete-dialog.ts`, `calendrier.ts`),
-  `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
-  `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
-  (entrée de menu).
+  `evenement-delete-dialog.ts`, `evenements-filtres-dialogue.ts`,
+  `calendrier.ts`), `apps/web/src/app/core/auth/role.guard.ts` (garde
+  multi-rôles), `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/
+  `app.ts` (entrée de menu).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) (garde
   multi-rôles) et [`referentiel-commun.md`](referentiel-commun.md) (garde-fou
   de suppression d'équipe).

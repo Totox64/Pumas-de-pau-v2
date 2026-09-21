@@ -160,4 +160,53 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
     expect(c['events']()).toEqual([]);
   });
+
+  it('created hors de la fenêtre chargée n’est pas fusionné (pas de surcompte)', () => {
+    const { http, c, dialogOpen } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    const outside = ev({ id: 'oct', startsAt: '2026-10-05T18:00', endsAt: '2026-10-05T19:00' });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'created', event: outside }) });
+    c['openCreate']();
+    expect(c['events']().map((e) => e.id)).toEqual(['a', 'b']);
+    expect(c['counts']().total).toBe(2);
+  });
+
+  it('updated déplacé hors de la fenêtre chargée est retiré de la liste', () => {
+    const { http, c, dialogOpen } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    const moved = ev({ id: 'a', startsAt: '2026-10-05T18:00', endsAt: '2026-10-05T19:00' });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'updated', event: moved }) });
+    c['openEdit'](EVENTS[0]);
+    expect(c['events']().map((e) => e.id)).toEqual(['b']);
+  });
+});
+
+describe('Evenements — filtres mobile (compact)', () => {
+  it('desktop : pas de bouton de filtres ⋮', () => {
+    const { http, el } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    expect(el.querySelector('[data-testid="filters"]')).toBeNull();
+  });
+
+  it('compact : ⋮ ouvre le dialogue avec équipe/type courants ; un callback applique en direct', () => {
+    const { http, c, el, dialogOpen } = setup({ compact: true, storedView: 'mois' });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['filterTeam'].set('t2');
+    (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
+    const data = dialogOpen.mock.calls.at(-1)?.[1].data;
+    expect(data).toMatchObject({ teams: TEAMS, team: 't2', type: null });
+    data.onType('match');
+    expect(c['filterType']()).toBe('match');
+  });
+
+  it('compact : pastille + aria-label « actifs » seulement quand un filtre est posé', () => {
+    const { http, c, el, fixture } = setup({ compact: true, storedView: 'mois' });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    expect(el.querySelector('[data-testid="filters-active"]')).toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')?.getAttribute('aria-label')).toBe('Filtres');
+    c['filterType'].set('match');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filters-active"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')?.getAttribute('aria-label')).toBe('Filtres (actifs)');
+  });
 });

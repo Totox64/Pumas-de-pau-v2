@@ -36,7 +36,14 @@
   &__banner {
     position: sticky;
     top: 0;
-    z-index: 1;
+    // Plaque opaque (couleur de la barre) + niveau strictement au-dessus du
+    // contenu défilant, bouton sticky de page compris : sans fond propre et à
+    // z-index 1, la barre était à égalité avec le libellé Material du bouton
+    // (position:relative; z-index:1) dans le contexte d'empilement commun
+    // (mat-sidenav-content), et l'ordre DOM laissait le texte passer dessus.
+    // Reste sous le lien d'évitement clavier (z-index 10), qui doit primer.
+    z-index: 2;
+    background: var(--black);
   }
 
   &__bar {

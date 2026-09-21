@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { hasRole, type EventDto, type EventType, type TeamDto } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
@@ -12,6 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { formatMonthName, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
 import { EvenementDialogue, type EvenementDialogueData, type EvenementDialogueResult } from './evenement-dialogue';
+import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
 import { EvenementsListe } from './evenements-liste';
 import { EvenementsMois } from './evenements-mois';
 
@@ -40,7 +42,7 @@ function storeView(view: View): void {
  */
 @Component({
   selector: 'app-evenements',
-  imports: [MatButtonModule, MatButtonToggleModule, MatChipsModule, MatDialogModule, MatSnackBarModule, EvenementsListe, EvenementsMois],
+  imports: [MatButtonModule, MatButtonToggleModule, MatChipsModule, MatDialogModule, MatIconModule, MatSnackBarModule, EvenementsListe, EvenementsMois],
   templateUrl: './evenements.html',
   styleUrl: './evenements.scss',
 })
@@ -74,6 +76,8 @@ export class Evenements {
   protected readonly filterTeam = signal<string | null>(null);
   protected readonly filterType = signal<EventType | null>(null);
 
+  /** Un filtre équipe ou type est actif (≠ Toutes/Tous) : pastille sur le ⋮ mobile. */
+  protected readonly filtersActive = computed(() => this.filterTeam() !== null || this.filterType() !== null);
   protected readonly noTeams = computed(() => this.teamsLoaded() && this.teams().length === 0);
   protected readonly teamName = (id: string): string => this.teams().find((t) => t.id === id)?.name ?? id;
   protected readonly myTeamsLabel = computed(() => this.teams().map((t) => t.name).join(', '));
@@ -128,6 +132,17 @@ export class Evenements {
   protected setFilterTeam(id: string | null): void { this.filterTeam.set(id); }
   protected setFilterType(t: EventType | null): void { this.filterType.set(t); }
 
+  /** Mobile : ouvre le dialogue de filtres (équipe/type) en plein écran, appliqué en direct. */
+  protected openFilters(): void {
+    const data: EvenementsFiltresData = {
+      teams: this.teams(), team: this.filterTeam(), type: this.filterType(),
+      onTeam: (id) => this.setFilterTeam(id), onType: (t) => this.setFilterType(t),
+    };
+    this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(EvenementsFiltresDialogue, {
+      data, width: '100vw', maxWidth: '100vw', height: '100dvh', autoFocus: 'first-tabbable',
+    });
+  }
+
   /** Desktop : sélectionne et ouvre la création pré-remplie ; compact : sélectionne seulement. */
   protected onDayClick(date: string): void {
     this.selectedDay.set(date);
@@ -153,12 +168,27 @@ export class Evenements {
       .subscribe((result) => this.applyResult(result, data.event));
   }
 
+  /** L'événement `e` appartient-il à la fenêtre actuellement chargée ? (`visible()`/`counts()` la supposent close.) */
+  private inWindow(e: EventDto): boolean {
+    const { from, to } = this.window();
+    const day = e.startsAt.slice(0, 10);
+    return day >= from && day <= to;
+  }
+
   private applyResult(result: EvenementDialogueResult | undefined, edited?: EventDto): void {
     if (!result) return;
+    const byStart = (a: EventDto, b: EventDto): number => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
+    // Fusion optimiste bornée à la fenêtre chargée : un événement créé/déplacé hors fenêtre
+    // (ex. création au mois courant alors qu'un autre mois est affiché) fausserait le comptage
+    // et resterait invisible ; on l'omet et le prochain rechargement de sa fenêtre le montrera.
     if (result.kind === 'created') {
-      this.events.update((list) => [...list, result.event].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id)));
+      if (this.inWindow(result.event)) this.events.update((list) => [...list, result.event].sort(byStart));
     } else if (result.kind === 'updated') {
-      this.events.update((list) => list.map((e) => (e.id === result.event.id ? result.event : e)).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id)));
+      const updated = result.event;
+      this.events.update((list) => {
+        const rest = list.filter((e) => e.id !== updated.id);
+        return this.inWindow(updated) ? [...rest, updated].sort(byStart) : rest;
+      });
     } else if (result.kind === 'deleted') {
       this.events.update((list) => list.filter((e) => e.id !== edited?.id));
       this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
