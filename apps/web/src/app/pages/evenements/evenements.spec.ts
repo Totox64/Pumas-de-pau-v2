@@ -58,6 +58,22 @@ describe('Evenements — vue par défaut et chargement', () => {
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain('1 entraînement');
   });
 
+  it('« Nouvel événement » : le préfixe est une icône Material « add », pas un caractère « + »', () => {
+    const { http, el } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    const btn = el.querySelector('[data-testid="new"]') as HTMLElement;
+    expect(btn.querySelector('mat-icon')?.textContent?.trim()).toBe('add');
+    expect(btn.textContent).not.toContain('+');
+  });
+
+  it('compact : le bouton flottant de création porte aussi l’icône « add », pas un « + »', () => {
+    const { http, el } = setup({ compact: true, storedView: 'liste' });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({ events: [] });
+    const fab = el.querySelector('.ev__fab [data-testid="new"]') as HTMLElement;
+    expect(fab.querySelector('mat-icon')?.textContent?.trim()).toBe('add');
+    expect(fab.textContent).not.toContain('+');
+  });
+
   it('mobile : vue liste, fenêtre « à venir » de 12 mois, ligne « Vos équipes » pour un coach', () => {
     const { http, el, fixture } = setup({ roles: ['coach'], compact: true });
     http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({ events: EVENTS });

@@ -20,7 +20,7 @@
         <mat-button-toggle value="liste">Liste</mat-button-toggle>
       </mat-button-toggle-group>
       @if (!isCompact()) {
-        <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()">+ Nouvel événement</button>
+        <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()"><mat-icon>add</mat-icon>Nouvel événement</button>
       } @else if (!noTeams()) {
         <button mat-icon-button type="button" class="ev__kebab" data-testid="filters" [attr.aria-label]="filtersActive() ? 'Filtres (actifs)' : 'Filtres'" (click)="openFilters()">
           <mat-icon>more_vert</mat-icon>
@@ -84,8 +84,8 @@
   }
 
   @if (isCompact() && !noTeams()) {
-    <div class="ev__sticky">
-      <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()">+ Nouvel événement</button>
+    <div class="ev__fab">
+      <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()"><mat-icon>add</mat-icon>Nouvel événement</button>
     </div>
   }
 </section>

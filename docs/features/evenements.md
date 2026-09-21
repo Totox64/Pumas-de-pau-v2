@@ -134,8 +134,9 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   bouton « Fermer » sans « Appliquer »). Une pastille or (`--pumas-gold`)
   s'affiche sur le ⋮ quand un filtre équipe ou type est actif (≠
   Toutes/Tous), les chips n'étant pas visibles en compact.
-- **Création** : clic sur « + Nouvel événement » (bouton sticky en compact)
-  ou clic sur un jour de la grille en format étendu (pré-remplit la date,
+- **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant
+  fixé en bas à droite de l'écran en compact) ou clic sur un jour de la grille
+  en format étendu (pré-remplit la date,
   18 h par défaut, fin = début + 1 h 30 tant que l'utilisateur ne la
   modifie pas). En compact, le clic sur un jour sélectionne seulement (la
   création reste un geste explicite).
@@ -152,8 +153,8 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 ## Comment l'utiliser
 - **Consulter/planifier des événements** : se connecter avec un compte
   portant `coach` ou `bureau-admin`, aller sur `/evenements`.
-- **Créer un événement** : bouton « + Nouvel événement » ou clic sur un jour
-  de la grille (format étendu) → dialogue → `POST /events`.
+- **Créer un événement** : bouton « Nouvel événement » (icône `add`) ou clic
+  sur un jour de la grille (format étendu) → dialogue → `POST /events`.
 - **Modifier/supprimer** : clic sur un événement → dialogue pré-rempli
   (`PUT /events/:id`) → bouton « Supprimer » → confirmation
   (`DELETE /events/:id`).

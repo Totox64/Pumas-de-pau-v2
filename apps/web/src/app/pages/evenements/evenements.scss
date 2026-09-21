@@ -18,8 +18,8 @@
 // Compact (< 960 px, cf. maquette écran 05) : titre (déjà dans la top bar),
 // résumé et filtres inline masqués ; la barre haute ne garde que la bascule de
 // vue (deux segments égaux, `flex:1`) suivie du bouton ⋮ ouvrant le dialogue de
-// filtres. Piloté par `isCompact()` ; le bouton de création passe en barre
-// collée (`.ev__sticky`).
+// filtres. Piloté par `isCompact()` ; le bouton de création passe en bouton
+// flottant fixe (`.ev__fab`).
 .ev--compact .ev__headings, .ev--compact .ev__filters { display: none; }
 .ev--compact .ev__header { flex-direction: column; align-items: stretch; gap: var(--space-4); }
 .ev--compact .ev__actions { flex-wrap: nowrap; }
@@ -27,10 +27,15 @@
 // Pastille or signalant un filtre actif quand les chips inline sont masquées.
 .ev__kebab { position: relative; flex: 0 0 auto; }
 .ev__kebab-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 999px; background: var(--pumas-gold); box-shadow: 0 0 0 2px var(--white); }
-// z-index: 0 confine le libellé du bouton Material (z-index:1 interne) dans ce
-// contexte d'empilement, sous la top bar (app-shell__banner) qui doit rester
-// au-dessus du contenu défilant.
-.ev__sticky { position: sticky; bottom: 0; z-index: 0; display: flex; justify-content: flex-end; padding: var(--space-2) 0; button { min-height: 44px; } }
+// Bouton de création en FAB étendu, fixé en bas à droite du viewport : toujours
+// visible en compact quel que soit le défilement. Le sidenav est en `mode="over"`
+// (aucun ancêtre transformé), donc `position: fixed` s'ancre bien au viewport.
+// z-index au-dessus du contenu défilant ; il reste sous l'overlay CDK des
+// dialogues. La top bar occupe le haut, aucun recouvrement possible.
+.ev__fab { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 20; display: flex;
+  button { min-height: 44px; box-shadow: var(--shadow-float); } }
+// Réserve d'espace bas en compact : la légende n'est pas masquée par le FAB fixe.
+.ev--compact { padding-bottom: calc(var(--space-4) + 52px); }
 // États sélectionnés/actifs de la barre d'outils : noir de marque (`--black`
 // #0E0E0E, cf. maquette pages-evenements.dc.html) au lieu du gris Material par
 // défaut (`secondary-container` pour toggle/chips, `primary` #5F5E5E pour le

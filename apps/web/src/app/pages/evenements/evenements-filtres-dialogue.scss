@@ -5,3 +5,12 @@
 .flt__group { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); }
 .flt__label { font-family: var(--font-label); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grey-700); }
 mat-chip-option { --mat-chip-elevated-selected-container-color: var(--black); --mat-chip-selected-label-text-color: var(--white); }
+
+// Dialogue plein écran (`100dvh`) : le host remplit la surface flex-colonne de
+// Material et le contenu grandit, ce qui pousse la barre d'actions tout en bas
+// du viewport (contenu court sinon flottant au milieu).
+:host { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+mat-dialog-content { flex: 1 1 auto; }
+// Bouton « Fermer » au noir de marque (comme le bouton de création), au lieu du
+// gris `primary` Material par défaut : surcharge des tokens de composant.
+[data-testid='close-filters'] { --mat-button-filled-container-color: var(--black); --mat-button-filled-label-text-color: var(--white); }

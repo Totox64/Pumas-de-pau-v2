@@ -139,7 +139,7 @@ export class Evenements {
       onTeam: (id) => this.setFilterTeam(id), onType: (t) => this.setFilterType(t),
     };
     this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(EvenementsFiltresDialogue, {
-      data, width: '100vw', maxWidth: '100vw', height: '100dvh', autoFocus: 'first-tabbable',
+      data, width: '100vw', maxWidth: '100vw', height: '100dvh', panelClass: 'ev-filtres-dialog', autoFocus: 'first-tabbable',
     });
   }
 
