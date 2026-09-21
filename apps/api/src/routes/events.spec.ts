@@ -122,3 +122,94 @@ describe('GET /events', () => {
     expect(await body(await alone('/api/events?from=2026-09-01&to=2026-09-30'))).toEqual({ events: [] });
   });
 });
+
+describe('POST /events', () => {
+  it('201 et normalise les chaînes vides en null', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await coach('/api/events', json('POST', { ...INPUT, title: '  ', location: ' Stade ', notes: '' }));
+    expect(res.status).toBe(201);
+    const { event } = await body<{ event: { id: string; title: string | null; location: string | null; notes: string | null; type: string } }>(res);
+    expect(event).toMatchObject({ title: null, location: 'Stade', notes: null, type: 'entrainement' });
+    expect(await h.events.findById(event.id)).not.toBeNull();
+  });
+
+  it('400 VALIDATION_ERROR : type inconnu, date mal formée, fin ≤ début, rdv > début, teamId vide, corps absent', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    for (const bad of [
+      { ...INPUT, type: 'tournoi' },
+      { ...INPUT, startsAt: '2026-09-23 18:00' },
+      { ...INPUT, endsAt: '2026-09-23T18:00' },
+      { ...INPUT, meetingAt: '2026-09-23T18:30' },
+      { ...INPUT, teamId: '' },
+      { ...INPUT, title: 42 },
+    ]) {
+      const res = await admin('/api/events', json('POST', bad));
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String) } });
+    }
+    expect((await admin('/api/events', { method: 'POST' })).status).toBe(400);
+  });
+
+  it('403 TEAM_FORBIDDEN hors périmètre (coach sans équipe inclus), 404 NOT_FOUND équipe inexistante', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
+    const forbidden = await coach('/api/events', json('POST', { ...INPUT, teamId: 't1' }));
+    expect(forbidden.status).toBe(403);
+    await expect(forbidden.json()).resolves.toEqual({ error: { code: 'TEAM_FORBIDDEN', message: expect.any(String) } });
+    const alone = await loginAs(h, 'solo@x.fr', ['coach']);
+    expect((await alone('/api/events', json('POST', INPUT))).status).toBe(403);
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const missing = await admin('/api/events', json('POST', { ...INPUT, teamId: 'ghost' }));
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
+  });
+});
+
+describe('PUT /events/:id', () => {
+  it('200 remplace tous les champs ; 404 EVENT_NOT_FOUND', async () => {
+    const h = harness();
+    const created = await h.events.create(INPUT);
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(`/api/events/${created.id}`, json('PUT', { ...INPUT, type: 'match', title: 'Plateau', teamId: 't3', meetingAt: '2026-09-23T17:00' }));
+    expect(res.status).toBe(200);
+    expect((await body<{ event: { type: string; title: string; teamId: string; meetingAt: string } }>(res)).event)
+      .toMatchObject({ type: 'match', title: 'Plateau', teamId: 't3', meetingAt: '2026-09-23T17:00' });
+    expect((await admin('/api/events/ghost', json('PUT', INPUT))).status).toBe(404);
+  });
+
+  it('coach : 403 si l’équipe actuelle OU l’équipe cible est hors périmètre, 200 sinon', async () => {
+    const h = harness();
+    const mine = await h.events.create({ ...INPUT, teamId: 't2' });
+    const other = await h.events.create({ ...INPUT, teamId: 't1' });
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2', 't3']);
+    expect((await coach(`/api/events/${other.id}`, json('PUT', { ...INPUT, teamId: 't2' }))).status).toBe(403);
+    expect((await coach(`/api/events/${mine.id}`, json('PUT', { ...INPUT, teamId: 't1' }))).status).toBe(403);
+    expect((await coach(`/api/events/${mine.id}`, json('PUT', { ...INPUT, teamId: 't3' }))).status).toBe(200);
+    expect((await h.events.findById(mine.id))?.teamId).toBe('t3');
+  });
+
+  it('400 sur règle temporelle violée, la ligne reste inchangée', async () => {
+    const h = harness();
+    const created = await h.events.create(INPUT);
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    expect((await admin(`/api/events/${created.id}`, json('PUT', { ...INPUT, endsAt: '2026-09-23T17:00' }))).status).toBe(400);
+    expect(await h.events.findById(created.id)).toEqual(created);
+  });
+});
+
+describe('DELETE /events/:id', () => {
+  it('204 dans le périmètre, 403 hors périmètre, 404 inexistant', async () => {
+    const h = harness();
+    const mine = await h.events.create({ ...INPUT, teamId: 't2' });
+    const other = await h.events.create({ ...INPUT, teamId: 't1' });
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
+    expect((await coach(`/api/events/${other.id}`, { method: 'DELETE' })).status).toBe(403);
+    expect((await coach(`/api/events/${mine.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect(await h.events.findById(mine.id)).toBeNull();
+    const res = await coach(`/api/events/${mine.id}`, { method: 'DELETE' });
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toEqual({ error: { code: 'EVENT_NOT_FOUND', message: expect.any(String) } });
+  });
+});
