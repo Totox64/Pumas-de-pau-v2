@@ -7,7 +7,7 @@ const ev = (p: Partial<EventDto>): EventDto => ({
   id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-02T18:00', endsAt: '2026-09-02T19:30',
   meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
 } as EventDto);
-const EVENTS = [ev({ id: 'a' }), ev({ id: 'b', teamId: 't2', startsAt: '2026-09-02T19:00', endsAt: '2026-09-02T20:30' }), ev({ id: 'c', type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' })];
+const EVENTS = [ev({ id: 'a' }), ev({ id: 'b', teamId: 't2', startsAt: '2026-09-02T19:00', endsAt: '2026-09-02T20:30' }), ev({ id: 'c', type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' }), ev({ id: 'out', startsAt: '2026-08-31T10:00', endsAt: '2026-08-31T11:00' })];
 
 @Component({
   imports: [EvenementsMois],
@@ -40,6 +40,21 @@ describe('EvenementsMois — desktop', () => {
     const pills = el.querySelector('[data-date="2026-09-02"]')?.querySelectorAll('[data-testid="pill"]') ?? [];
     expect(Array.from(pills).map((p) => p.textContent?.trim())).toEqual(['18:00 Entraînement U13', '19:00 Entraînement U15']);
     expect(el.querySelector('[data-date="2026-09-26"] [data-testid="pill"]')?.getAttribute('data-type')).toBe('match');
+  });
+
+  it('ne rend aucun événement sur les cases hors mois (fenêtre non chargée)', () => {
+    const { el } = setup();
+    const outCell = el.querySelector('[data-date="2026-08-31"]');
+    expect(outCell?.getAttribute('data-in-month')).toBe('false');
+    expect(outCell?.querySelectorAll('[data-testid="pill"]')).toHaveLength(0);
+  });
+
+  it('n’émet pas dayClick et n’est pas focusable sur une case hors mois', () => {
+    const { el, host } = setup();
+    const outCell = el.querySelector('[data-date="2026-08-31"]') as HTMLElement;
+    outCell.click();
+    expect(host.day).toBeNull();
+    expect(outCell.getAttribute('tabindex')).toBe('-1');
   });
 
   it('émet select au clic sur une puce (sans dayClick) et dayClick au clic sur la case', () => {

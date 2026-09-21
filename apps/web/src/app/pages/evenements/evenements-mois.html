@@ -15,20 +15,22 @@
 
   <div class="mois__grid" role="grid">
     @for (c of cells(); track c.date) {
-      <div class="mois__cell" data-testid="cell" role="gridcell" tabindex="0"
+      <div class="mois__cell" data-testid="cell" role="gridcell" [attr.tabindex]="c.inMonth ? 0 : -1"
            [attr.data-date]="c.date" [attr.data-in-month]="c.inMonth"
            [class.mois__cell--out]="!c.inMonth" [class.mois__cell--today]="c.date === today()" [class.mois__cell--selected]="c.date === selectedDay()"
-           [attr.aria-label]="formatDayLong(c.date)" (click)="dayClick.emit(c.date)" (keydown.enter)="dayClick.emit(c.date)">
+           [attr.aria-label]="formatDayLong(c.date)" (click)="c.inMonth && dayClick.emit(c.date)" (keydown.enter)="c.inMonth && dayClick.emit(c.date)">
         <span class="mois__num">{{ +c.date.slice(8, 10) }}</span>
-        @if (compact()) {
-          <span class="mois__dots">
-            @for (e of eventsOf(c.date); track e.id) { <span class="mois__dot" data-testid="dot" [attr.data-type]="e.type" [class.mois__dot--match]="e.type === 'match'"></span> }
-          </span>
-        } @else {
-          @for (e of eventsOf(c.date); track e.id) {
-            <button type="button" class="mois__pill" data-testid="pill" [attr.data-type]="e.type" [class.mois__pill--match]="e.type === 'match'" (click)="pick($event, e)">
-              {{ timeOf(e.startsAt) }} {{ label(e) }}
-            </button>
+        @if (c.inMonth) {
+          @if (compact()) {
+            <span class="mois__dots">
+              @for (e of eventsOf(c.date); track e.id) { <span class="mois__dot" data-testid="dot" [attr.data-type]="e.type" [class.mois__dot--match]="e.type === 'match'"></span> }
+            </span>
+          } @else {
+            @for (e of eventsOf(c.date); track e.id) {
+              <button type="button" class="mois__pill" data-testid="pill" [attr.data-type]="e.type" [class.mois__pill--match]="e.type === 'match'" (click)="pick($event, e)">
+                {{ timeOf(e.startsAt) }} {{ label(e) }}
+              </button>
+            }
           }
         }
       </div>
