@@ -52,4 +52,13 @@ describe('EvenementDeleteDialog', () => {
     expect(el.textContent).toContain('ne fait pas partie de votre périmètre');
     expect(close).not.toHaveBeenCalled();
   });
+
+  it('EVENT_NOT_FOUND (déjà supprimé ailleurs) : ferme avec true pour retirer la ligne fantôme', () => {
+    const { el, http, close, fixture } = setup();
+    (el.querySelector('[data-testid="confirm"]') as HTMLButtonElement).click();
+    http.expectOne('/api/events/e1').flush({ error: { code: 'EVENT_NOT_FOUND', message: 'x' } }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledWith(true);
+    expect(el.querySelector('.del__error')).toBeNull(); // aucune erreur inline affichée
+  });
 });

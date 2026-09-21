@@ -59,11 +59,14 @@ export class EvenementDeleteDialog {
     this.evenements.remove(this.data.event.id).subscribe({
       next: () => this.ref.close(true),
       error: (err: unknown) => {
-        this.deleting.set(false);
         const code = apiErrorCode(err);
+        // Déjà supprimé côté serveur : l'intention (retirer l'événement) est déjà
+        // satisfaite, on ferme donc comme une suppression réussie pour que la liste
+        // parente retire la ligne fantôme, plutôt que d'afficher une erreur inline.
+        if (code === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND) { this.ref.close(true); return; }
+        this.deleting.set(false);
         this.errorMessage.set(
           code === EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN ? 'Cette équipe ne fait pas partie de votre périmètre.'
-          : code === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND ? "Cet événement n'existe plus."
           : 'La suppression a échoué. Réessayez.');
       },
     });
