@@ -1,0 +1,35 @@
+name: Setup pnpm
+description: >
+  Active Corepack (pnpm épinglé via package.json "packageManager"), installe
+  Node avec cache du store pnpm (clé = hash du pnpm-lock.yaml), puis installe
+  les dépendances en --frozen-lockfile. Les packages sont ainsi téléchargés
+  une seule fois : le store est mis en cache par GitHub Actions et restauré
+  d'un job/run à l'autre, `pnpm install` se contentant alors de lier depuis le
+  store (aucun re-téléchargement réseau).
+
+  Corepack est activé AVANT actions/setup-node : le cache `pnpm` a besoin que
+  `pnpm` soit sur le PATH pour résoudre le chemin du store (`pnpm store path`).
+
+  N'inclut pas le checkout : les jobs ont des refs différents (HEAD, PR/head).
+
+inputs:
+  node-version:
+    description: Version de Node.js à installer.
+    default: '24'
+
+runs:
+  using: composite
+  steps:
+    - name: Enable Corepack (pins pnpm via package.json "packageManager")
+      shell: bash
+      run: corepack enable
+
+    - name: Setup Node.js (+ cache du store pnpm)
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
