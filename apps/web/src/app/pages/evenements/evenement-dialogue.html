@@ -26,7 +26,7 @@
       @if (form.controls.startsAt.hasError('required')) { <mat-error>Le début est obligatoire.</mat-error> }
       @else if (form.controls.startsAt.hasError('localDateTime')) { <mat-error>Date invalide.</mat-error> }</mat-form-field>
     <mat-form-field appearance="outline"><mat-label>Fin</mat-label><input matInput type="datetime-local" formControlName="endsAt" required (input)="markEndEdited()" />
-      @if (data.mode === 'create') { <mat-hint>Pré-remplie à début + 1 h 30, suit le début tant qu'elle n'est pas modifiée.</mat-hint> }
+      @if (data.mode === 'create') { <mat-hint>Défaut : début + 1 h 30, suit le début si non modifiée.</mat-hint> }
       @if (form.controls.endsAt.hasError('required')) { <mat-error>La fin est obligatoire.</mat-error> }
       @else if (form.controls.endsAt.hasError('localDateTime')) { <mat-error>Date invalide.</mat-error> }
       @else if (form.controls.endsAt.hasError('endNotAfterStart')) { <mat-error>La fin doit être postérieure au début.</mat-error> }</mat-form-field>
