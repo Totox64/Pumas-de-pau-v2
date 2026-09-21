@@ -53,16 +53,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
 
       - name: Lint · Test · Build (nx run-many, tous les projets)
         run: pnpm exec nx run-many -t lint test build
@@ -123,16 +115,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
 
       - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
         env:
@@ -161,16 +145,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
 
       - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
         env:
@@ -199,16 +175,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
 
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
