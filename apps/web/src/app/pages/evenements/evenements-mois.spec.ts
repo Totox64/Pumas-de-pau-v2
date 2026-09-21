@@ -1,0 +1,78 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { EventDto } from '@pumas/shared-contracts';
+import { EvenementsMois } from './evenements-mois';
+
+const ev = (p: Partial<EventDto>): EventDto => ({
+  id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-02T18:00', endsAt: '2026-09-02T19:30',
+  meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
+} as EventDto);
+const EVENTS = [ev({ id: 'a' }), ev({ id: 'b', teamId: 't2', startsAt: '2026-09-02T19:00', endsAt: '2026-09-02T20:30' }), ev({ id: 'c', type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' })];
+
+@Component({
+  imports: [EvenementsMois],
+  template: `<app-evenements-mois [month]="month()" [events]="events" today="2026-09-21" [teamName]="teamName" [selectedDay]="selected()" [compact]="compact()"
+    (monthChange)="month.set($event)" (select)="picked = $event" (dayClick)="day = $event" />`,
+})
+class Host { month = signal('2026-09'); events = EVENTS; selected = signal<string | null>('2026-09-26'); compact = signal(false); teamName = (id: string) => ({ t1: 'U13', t2: 'U15' }[id] ?? id); picked: EventDto | null = null; day: string | null = null; }
+
+function setup(compact = false) {
+  TestBed.configureTestingModule({ imports: [Host] });
+  const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.compact.set(compact);
+  fixture.detectChanges();
+  return { fixture, el: fixture.nativeElement as HTMLElement, host: fixture.componentInstance };
+}
+
+describe('EvenementsMois — desktop', () => {
+  it('rend 35 cases pour septembre 2026, grise les jours hors mois, marque aujourd’hui et le jour sélectionné', () => {
+    const { el } = setup();
+    const cells = el.querySelectorAll('[data-testid="cell"]');
+    expect(cells).toHaveLength(35);
+    expect(cells[0].getAttribute('data-in-month')).toBe('false');
+    expect(el.querySelector('[data-testid="cell"][data-date="2026-09-21"]')?.classList.contains('mois__cell--today')).toBe(true);
+    expect(el.querySelector('[data-testid="cell"][data-date="2026-09-26"]')?.classList.contains('mois__cell--selected')).toBe(true);
+    expect(el.querySelector('[data-testid="title"]')?.textContent).toContain('Septembre');
+  });
+
+  it('place des puces horodatées et typées dans les cases', () => {
+    const { el } = setup();
+    const pills = el.querySelector('[data-date="2026-09-02"]')?.querySelectorAll('[data-testid="pill"]') ?? [];
+    expect(Array.from(pills).map((p) => p.textContent?.trim())).toEqual(['18:00 Entraînement U13', '19:00 Entraînement U15']);
+    expect(el.querySelector('[data-date="2026-09-26"] [data-testid="pill"]')?.getAttribute('data-type')).toBe('match');
+  });
+
+  it('émet select au clic sur une puce (sans dayClick) et dayClick au clic sur la case', () => {
+    const { el, host } = setup();
+    (el.querySelector('[data-date="2026-09-26"] [data-testid="pill"]') as HTMLElement).click();
+    expect(host.picked?.id).toBe('c');
+    expect(host.day).toBeNull();
+    (el.querySelector('[data-date="2026-09-10"]') as HTMLElement).click();
+    expect(host.day).toBe('2026-09-10');
+  });
+
+  it('navigue : précédent, suivant, aujourd’hui', () => {
+    const { el, host, fixture } = setup();
+    (el.querySelector('[data-testid="prev"]') as HTMLElement).click();
+    expect(host.month()).toBe('2026-08');
+    fixture.detectChanges();
+    (el.querySelector('[data-testid="next"]') as HTMLElement).click();
+    (el.querySelector('[data-testid="next"]') as HTMLElement).click();
+    expect(host.month()).toBe('2026-10');
+    (el.querySelector('[data-testid="today"]') as HTMLElement).click();
+    expect(host.month()).toBe('2026-09');
+  });
+});
+
+describe('EvenementsMois — compact', () => {
+  it('affiche des points par événement et détaille le jour sélectionné sous la grille', () => {
+    const { el, host } = setup(true);
+    expect(el.querySelector('[data-date="2026-09-02"]')?.querySelectorAll('[data-testid="dot"]')).toHaveLength(2);
+    expect(el.querySelector('[data-date="2026-09-26"] [data-testid="dot"]')?.getAttribute('data-type')).toBe('match');
+    const detail = el.querySelector('[data-testid="day-detail"]');
+    expect(detail?.textContent).toContain('Samedi 26 septembre');
+    expect(detail?.textContent).toContain('Match U13');
+    (detail?.querySelector('[data-testid="card"]') as HTMLElement).click();
+    expect(host.picked?.id).toBe('c');
+  });
+});

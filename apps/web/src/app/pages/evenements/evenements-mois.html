@@ -1,0 +1,55 @@
+<div class="mois" [class.mois--compact]="compact()">
+  <header class="mois__head">
+    <div class="mois__nav">
+      <button mat-icon-button type="button" data-testid="prev" aria-label="Mois précédent" (click)="prev()"><mat-icon>chevron_left</mat-icon></button>
+      @if (compact()) { <span class="mois__title" data-testid="title">{{ title().name }} <span class="mois__year">{{ title().year }}</span></span> }
+      <button mat-icon-button type="button" data-testid="next" aria-label="Mois suivant" (click)="next()"><mat-icon>chevron_right</mat-icon></button>
+      @if (!compact()) { <button type="button" class="mois__today-btn" data-testid="today" (click)="goToday()">Aujourd'hui</button> }
+    </div>
+    @if (!compact()) { <span class="mois__title" data-testid="title">{{ title().name }} <span class="mois__year">{{ title().year }}</span></span> }
+  </header>
+
+  <div class="mois__weekdays" aria-hidden="true">
+    @for (d of (compact() ? weekdaysShort : weekdaysLong); track $index) { <span class="mois__weekday">{{ d }}</span> }
+  </div>
+
+  <div class="mois__grid" role="grid">
+    @for (c of cells(); track c.date) {
+      <div class="mois__cell" data-testid="cell" role="gridcell" tabindex="0"
+           [attr.data-date]="c.date" [attr.data-in-month]="c.inMonth"
+           [class.mois__cell--out]="!c.inMonth" [class.mois__cell--today]="c.date === today()" [class.mois__cell--selected]="c.date === selectedDay()"
+           [attr.aria-label]="formatDayLong(c.date)" (click)="dayClick.emit(c.date)" (keydown.enter)="dayClick.emit(c.date)">
+        <span class="mois__num">{{ +c.date.slice(8, 10) }}</span>
+        @if (compact()) {
+          <span class="mois__dots">
+            @for (e of eventsOf(c.date); track e.id) { <span class="mois__dot" data-testid="dot" [attr.data-type]="e.type" [class.mois__dot--match]="e.type === 'match'"></span> }
+          </span>
+        } @else {
+          @for (e of eventsOf(c.date); track e.id) {
+            <button type="button" class="mois__pill" data-testid="pill" [attr.data-type]="e.type" [class.mois__pill--match]="e.type === 'match'" (click)="pick($event, e)">
+              {{ timeOf(e.startsAt) }} {{ label(e) }}
+            </button>
+          }
+        }
+      </div>
+    }
+  </div>
+
+  @if (compact() && selectedDay()) {
+    <section class="mois__detail" data-testid="day-detail">
+      <h3 class="mois__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
+      @if (selectedEvents().length === 0) {
+        <p class="mois__empty">Aucun événement ce jour.</p>
+      } @else {
+        <ul class="mois__cards">
+          @for (e of selectedEvents(); track e.id) {
+            <li class="mois__card" data-testid="card" [class.mois__card--match]="e.type === 'match'" tabindex="0" role="button" (click)="select.emit(e)" (keydown.enter)="select.emit(e)">
+              <div class="mois__card-head"><span class="mois__time">{{ timeOf(e.startsAt) }} → {{ timeOf(e.endsAt) }}</span><span class="mois__badge" [class.mois__badge--match]="e.type === 'match'">{{ typeLabelShort(e.type) }}</span></div>
+              <div class="mois__label">{{ label(e) }}</div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
