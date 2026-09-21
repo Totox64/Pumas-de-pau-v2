@@ -514,7 +514,7 @@ courant**, pas l'historique du raisonnement.
   comparables en texte. Accès `coach` **ou** `bureau-admin` (`requireAnyRole`,
   `roleGuard` en liste) ; périmètre coach = équipes `user_teams` lues **à
   chaque requête** ; lecture par fenêtre `from`/`to` obligatoire ; suppression
-  d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`).
+  d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement
   d'heure) ; aucun champ propre aux matchs n'existe encore (YAGNI) ; un
   rattachement fait par le bureau doit prendre effet sans reconnexion ; budget
@@ -522,9 +522,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : tables satellites par type ou colonne JSON (rien à y mettre) ;
   UTC (conversions et pièges DST) ; équipes en session (figées au login) ;
   bibliothèque calendrier (poids, thème à surcharger).
-- **Impact** : `apps/api/src/evenements/`, `routes/events.ts`,
-  `migrations/0005_evenements.sql`, `apps/web/src/app/pages/evenements/` ;
-  récurrence, statut annulé, convocations et vue joueur restent à venir.
+- **Impact** : `evenements/` (api + web), `routes/events.ts`,
+  `migrations/0005_evenements.sql` ; récurrence, statut annulé, convocations
+  et vue joueur restent à venir.
 
 ---
 
