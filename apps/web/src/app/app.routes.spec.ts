@@ -171,6 +171,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(harness, httpMock, authService, '/evenements', COACH);
     expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
@@ -178,6 +179,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     harness = await RouterTestingHarness.create();
     await navigateWithSession(harness, httpMock, authService, '/evenements', ADMIN);
     expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });

@@ -1,0 +1,18 @@
+.ev { display: flex; flex-direction: column; gap: var(--space-6); max-width: 1180px; margin: 0 auto; }
+.ev__header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-6); }
+.ev__title { margin: 0; font: var(--mat-sys-headline-medium); letter-spacing: -0.025em; }
+.ev__summary { margin: var(--space-2) 0 0; color: var(--grey-700); }
+.ev__actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.ev__filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.ev__filter-label { font-family: var(--font-label); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--grey-400); }
+.ev__filter-sep { width: 1px; height: 22px; background: var(--grey-200); margin: 0 var(--space-2); }
+.ev__tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--grey-200); }
+.ev__tab { all: unset; cursor: pointer; font-weight: 500; color: var(--grey-700); padding-bottom: var(--space-3); border-bottom: 3px solid transparent;
+  &--active { font-weight: 600; color: var(--ink); border-bottom-color: var(--pumas-gold); } &:focus-visible { outline: var(--focus-ring); } }
+.ev__state { background: var(--white); border: 1px solid var(--grey-200); border-radius: var(--radius-card); padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3);
+  p { margin: 0; color: var(--grey-700); } &--error { box-shadow: inset 3px 0 0 var(--loss); } }
+.ev__kicker { font-family: var(--font-label); font-size: 11.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--grey-400); &--error { color: var(--loss); } }
+.ev__state-title { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.015em; }
+.ev__legend, .ev__loading { color: var(--grey-400); font: var(--mat-sys-body-small); }
+.ev__error { color: var(--mat-sys-error); }
+.ev__sticky { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: var(--space-2) 0; button { min-height: 44px; } }

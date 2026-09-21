@@ -1,0 +1,163 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import type { EventDto, TeamDto } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
+import { Evenements } from './evenements';
+
+const TEAMS: TeamDto[] = [
+  { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
+  { id: 't2', categoryId: 'c1', name: 'U15', createdAt: '', updatedAt: '' },
+];
+const ev = (p: Partial<EventDto>): EventDto => ({
+  id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-23T18:00', endsAt: '2026-09-23T19:30',
+  meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
+} as EventDto);
+const EVENTS = [ev({ id: 'a' }), ev({ id: 'b', teamId: 't2', type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' })];
+
+interface Options { roles?: string[]; compact?: boolean; teams?: TeamDto[]; storedView?: string | null }
+
+function setup({ roles = ['bureau-admin'], compact = false, teams = TEAMS, storedView = null }: Options = {}) {
+  vi.useFakeTimers({ now: new Date(2026, 8, 21, 10, 0, 0), toFake: ['Date'] });
+  localStorage.clear();
+  if (storedView) localStorage.setItem('evenements.vue', storedView);
+  const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(undefined) });
+  TestBed.configureTestingModule({
+    imports: [Evenements],
+    providers: [
+      provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(), provideRouter([]),
+      { provide: AuthService, useValue: { roles: () => roles, currentUser: () => ({ id: 'me' }), isAuthenticated: () => true } },
+      { provide: BreakpointObserver, useValue: { observe: () => of({ matches: compact, breakpoints: {} }) } },
+    ],
+  });
+  TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
+  const fixture = TestBed.createComponent(Evenements);
+  const http = TestBed.inject(HttpTestingController);
+  fixture.detectChanges();
+  http.expectOne('/api/events/teams').flush({ teams });
+  fixture.detectChanges();
+  return { fixture, http, el: fixture.nativeElement as HTMLElement, c: fixture.componentInstance, dialogOpen };
+}
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('Evenements — vue par défaut et chargement', () => {
+  it('desktop : vue mois, charge le mois courant et résume les compteurs', () => {
+    const { http, el, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(el.querySelector('app-evenements-mois')).not.toBeNull();
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain('2 événements en septembre');
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain('1 match');
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain('1 entraînement');
+  });
+
+  it('mobile : vue liste, fenêtre « à venir » de 12 mois, ligne « Vos équipes » pour un coach', () => {
+    const { http, el, fixture } = setup({ roles: ['coach'], compact: true });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(el.querySelector('app-evenements-liste')).not.toBeNull();
+    expect(el.querySelector('[data-testid="my-teams"]')?.textContent).toContain('U13');
+    expect(el.querySelector('[data-testid="my-teams"]')?.textContent).toContain('U15');
+  });
+
+  it('la préférence localStorage prime sur la largeur et la bascule l’enregistre', () => {
+    const { http, c, fixture } = setup({ storedView: 'liste' });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({ events: [] });
+    c['setView']('mois');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    expect(localStorage.getItem('evenements.vue')).toBe('mois');
+  });
+
+  it('coach sans équipe : message, création désactivée, aucun chargement d’événements', () => {
+    const { http, el } = setup({ roles: ['coach'], teams: [] });
+    http.expectNone('/api/events?from=2026-09-01&to=2026-09-30');
+    expect(el.querySelector('[data-testid="no-team"]')?.textContent).toContain('Aucune équipe ne vous est rattachée');
+    expect((el.querySelector('[data-testid="new"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('erreur de chargement : message et « Réessayer » relance la requête', () => {
+    const { http, el, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ error: { code: 'X', message: 'x' } }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="load-error"]')?.textContent).toContain('Impossible de charger les événements');
+    (el.querySelector('[data-testid="retry"]') as HTMLButtonElement).click();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="empty-month"]')?.textContent).toContain('Aucun événement en septembre');
+  });
+});
+
+describe('Evenements — navigation, filtres, dialogues', () => {
+  it('changer de mois recharge la fenêtre ; passer en liste puis « Passé » charge 12 mois antichronologiques', () => {
+    const { http, c, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['setMonth']('2026-10');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2026-10-01&to=2026-10-31').flush({ events: [] });
+    c['setView']('liste');
+    c['setPeriode']('passe');
+    fixture.detectChanges();
+    // Un seul rechargement : l'effect ne voit que l'état final (liste + passé).
+    http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({ events: [ev({ id: 'old1', startsAt: '2026-08-01T10:00' }), ev({ id: 'old2', startsAt: '2026-08-15T10:00' })] });
+    fixture.detectChanges();
+    expect(c['visible']().map((e) => e.id)).toEqual(['old2', 'old1']);
+  });
+
+  it('les filtres équipe et type s’appliquent côté client sans requête', () => {
+    const { http, c, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    c['filterTeam'].set('t2');
+    fixture.detectChanges();
+    expect(c['visible']().map((e) => e.id)).toEqual(['b']);
+    c['filterTeam'].set(null);
+    c['filterType'].set('entrainement');
+    expect(c['visible']().map((e) => e.id)).toEqual(['a']);
+    http.expectNone((r) => r.url.startsWith('/api/events?'));
+  });
+
+  it('« Nouvel événement » ouvre le dialogue en création avec les équipes ; un clic sur un jour (desktop) pré-remplit la date', () => {
+    const { http, c, dialogOpen } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['openCreate']();
+    expect(dialogOpen).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ mode: 'create', teams: TEAMS }) }));
+    c['onDayClick']('2026-09-26');
+    expect(dialogOpen).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ mode: 'create', initialDate: '2026-09-26' }) }));
+    expect(c['selectedDay']()).toBe('2026-09-26');
+  });
+
+  it('compact : un clic sur un jour sélectionne sans ouvrir de dialogue', () => {
+    const { http, c, dialogOpen } = setup({ compact: true, storedView: 'mois' });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['onDayClick']('2026-09-26');
+    expect(dialogOpen).not.toHaveBeenCalled();
+    expect(c['selectedDay']()).toBe('2026-09-26');
+  });
+
+  it('résultats de dialogue : created insère et trie, updated remplace, deleted retire, stale recharge', () => {
+    const { http, c, fixture, dialogOpen } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    const created = ev({ id: 'n', startsAt: '2026-09-24T18:00', endsAt: '2026-09-24T19:00' });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'created', event: created }) });
+    c['openCreate']();
+    expect(c['events']().map((e) => e.id)).toEqual(['a', 'n', 'b']);
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'updated', event: { ...created, title: 'T' } }) });
+    c['openEdit'](created);
+    expect(c['events']().find((e) => e.id === 'n')?.title).toBe('T');
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'deleted' }) });
+    c['openEdit'](created);
+    expect(c['events']().map((e) => e.id)).toEqual(['a', 'b']);
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'stale' }) });
+    c['openEdit'](EVENTS[0]);
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    expect(c['events']()).toEqual([]);
+  });
+});
