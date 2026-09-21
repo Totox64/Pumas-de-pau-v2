@@ -98,6 +98,16 @@ describe('GET /events', () => {
     }
   });
 
+  it('400 VALIDATION_ERROR : plage au-delà de la borne d’amplitude, 200 exactement à la borne', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    // 2026-01-01 → 2027-02-04 = 400 jours inclusifs (EVENT_WINDOW_MAX_DAYS) ; +1 jour dépasse.
+    expect((await admin('/api/events?from=2026-01-01&to=2027-02-04')).status).toBe(200);
+    const tooWide = await admin('/api/events?from=2026-01-01&to=2027-02-05');
+    expect(tooWide.status).toBe(400);
+    await expect(tooWide.json()).resolves.toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String) } });
+  });
+
   it('bureau-admin : fenêtre inclusive, tri, filtres teamId et type', async () => {
     const h = harness();
     const { a, b } = await seedEvents(h);

@@ -56,6 +56,14 @@ export type EventDto = MatchEventDto | TrainingEventDto;
  */
 export const EVENT_TEXT_MAX = { title: 200, location: 200, notes: 2000 } as const;
 
+/**
+ * Amplitude maximale (jours inclusifs) d'une fenêtre `GET /events`, borne
+ * défensive côté serveur : les vues de l'écran ne dépassent jamais un an, donc
+ * un appelant authentifié ne peut demander une plage arbitraire qui chargerait
+ * toute la table en mémoire avant le filtrage périmètre. ~13 mois de marge.
+ */
+export const EVENT_WINDOW_MAX_DAYS = 400;
+
 /** Corps de création / modification (remplacement complet, nullables explicites). */
 export interface EventInput {
   readonly teamId: string;

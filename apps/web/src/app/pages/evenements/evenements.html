@@ -65,12 +65,21 @@
       <app-evenements-mois [month]="month()" [events]="visible()" [today]="today" [teamName]="teamName" [selectedDay]="selectedDay()" [compact]="isCompact()"
         (monthChange)="setMonth($event)" (select)="openEdit($event)" (dayClick)="onDayClick($event)" />
       @if (emptyMonth()) {
-        <div class="ev__state" data-testid="empty-month">
-          <span class="ev__kicker">Mois vide</span>
-          <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
-          <p>Cliquez sur un jour de la grille pour créer un événement à cette date.</p>
-          <button mat-stroked-button type="button" (click)="goToday()">Revenir à aujourd'hui</button>
-        </div>
+        @if (emptyMonthFiltered()) {
+          <div class="ev__state" data-testid="empty-month-filtered">
+            <span class="ev__kicker">Filtre actif</span>
+            <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
+            <p>Ce mois contient des événements, mais aucun ne correspond au filtre équipe/type courant.</p>
+            <button mat-stroked-button type="button" (click)="clearFilters()">Réinitialiser les filtres</button>
+          </div>
+        } @else {
+          <div class="ev__state" data-testid="empty-month">
+            <span class="ev__kicker">Mois vide</span>
+            <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
+            <p>Cliquez sur un jour de la grille pour créer un événement à cette date.</p>
+            <button mat-stroked-button type="button" (click)="goToday()">Revenir à aujourd'hui</button>
+          </div>
+        }
       }
     } @else {
       <div class="ev__tabs" role="tablist">
@@ -85,7 +94,7 @@
 
   @if (isCompact() && !noTeams()) {
     <div class="ev__fab">
-      <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate()"><mat-icon>add</mat-icon>Nouvel événement</button>
+      <button mat-flat-button type="button" data-testid="new" [disabled]="noTeams()" (click)="openCreate(selectedDay() ?? undefined)"><mat-icon>add</mat-icon>Nouvel événement</button>
     </div>
   }
 </section>

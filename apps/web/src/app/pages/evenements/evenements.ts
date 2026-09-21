@@ -98,6 +98,8 @@ export class Evenements {
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
   protected readonly emptyMonth = computed(() => this.view() === 'mois' && !this.loading() && !this.loadError() && this.visible().length === 0);
+  /** Mois affiché non vide, mais le filtre équipe/type courant masque tous ses événements. */
+  protected readonly emptyMonthFiltered = computed(() => this.emptyMonth() && this.filtersActive() && this.events().length > 0);
 
   constructor() {
     this.evenements.listTeams().subscribe({
@@ -140,6 +142,7 @@ export class Evenements {
   protected goToday(): void { this.setMonth(monthOf(this.today)); }
   protected setFilterTeam(id: string | null): void { this.filterTeam.set(id); }
   protected setFilterType(t: EventType | null): void { this.filterType.set(t); }
+  protected clearFilters(): void { this.filterTeam.set(null); this.filterType.set(null); }
 
   /** Mobile : ouvre le dialogue de filtres (équipe/type) en plein écran, appliqué en direct. */
   protected openFilters(): void {

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, checkEventTimes, isEventType, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
+import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
 import type { EventInput, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
@@ -16,11 +16,18 @@ import { TeamRepository } from '../referentiel/teams';
  * serveur** (DT-006) en lecture comme en écriture.
  */
 
-/** Parse `from` / `to` / `teamId` / `type` ; `null` si la fenêtre est absente ou invalide. */
+/** Jours inclusifs entre deux dates `YYYY-MM-DD` déjà validées (`from` ≤ `to`). */
+function windowDays(from: string, to: string): number {
+  const utcMs = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
+}
+
+/** Parse `from` / `to` / `teamId` / `type` ; `null` si la fenêtre est absente, invalide ou trop large. */
 function parseQuery(params: Record<string, string | undefined>): EventsQuery | null {
   const from = validLocalDate(params['from']);
   const to = validLocalDate(params['to']);
   if (!from || !to || from > to) return null;
+  if (windowDays(from, to) > EVENT_WINDOW_MAX_DAYS) return null;
   const query: { -readonly [K in keyof EventsQuery]: EventsQuery[K] } = { from, to };
   if (params['teamId'] !== undefined) {
     if (params['teamId'].length === 0) return null;

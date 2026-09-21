@@ -55,7 +55,7 @@ indépendants).
 | Endpoint | Effet |
 |----------|-------|
 | `GET /events/teams` | Équipes du **périmètre de l'appelant** (toutes pour `bureau-admin`, équipes rattachées pour `coach`) — alimente le sélecteur d'équipe du formulaire et le filtre. |
-| `GET /events` | Liste sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`. `400 VALIDATION_ERROR` si la fenêtre est absente/invalide ou `from > to` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
+| `GET /events` | Liste sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`. `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
 | `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
 | `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante). |
 | `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `204` sans corps. |
@@ -134,12 +134,20 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   bouton « Fermer » sans « Appliquer »). Une pastille or (`--pumas-gold`)
   s'affiche sur le ⋮ quand un filtre équipe ou type est actif (≠
   Toutes/Tous), les chips n'étant pas visibles en compact.
+- **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
+  événement affiche le bandeau « Aucun événement en <mois> »
+  (`empty-month`, bouton « Revenir à aujourd'hui »). Si le mois contient des
+  événements mais que le filtre équipe/type actif les masque tous, le
+  bandeau devient « Aucun événement ne correspond au filtre »
+  (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
+  équipe et type à « Toutes »/« Tous »).
 - **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant
   fixé en bas à droite de l'écran en compact) ou clic sur un jour de la grille
   en format étendu (pré-remplit la date,
   18 h par défaut, fin = début + 1 h 30 tant que l'utilisateur ne la
   modifie pas). En compact, le clic sur un jour sélectionne seulement (la
-  création reste un geste explicite).
+  création reste un geste explicite via le bouton flottant, qui pré-remplit
+  alors le jour sélectionné, à défaut le jour courant).
 - **Édition** : clic sur un événement (grille ou liste) ouvre le même
   dialogue pré-rempli ; bouton « Supprimer » qui ouvre le dialogue de
   confirmation.
@@ -181,7 +189,13 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   « Voir les événements » de l'équipe — écart de design assumé.
 - `EventRepository.list` charge toute la fenêtre en mémoire avant de
   filtrer (périmètre, équipe, type) : adapté à la volumétrie d'un club, pas
-  conçu pour une volumétrie plus large.
+  conçu pour une volumétrie plus large. En défense, `GET /events` rejette
+  (`400 VALIDATION_ERROR`) une fenêtre dont l'amplitude dépasse
+  `EVENT_WINDOW_MAX_DAYS` (~13 mois) ; les vues de l'écran restent sous ce
+  plafond (mois affiché, ou 12 mois à venir/passés).
+- La fenêtre `GET /events` est bornée sur `starts_at` seul : un événement
+  multi-jours est rattaché à son seul jour de début (le multi-jours est hors
+  périmètre, DF-003).
 - Pas de vérification serveur de l'unicité/chevauchement d'événements pour
   une même équipe : deux événements peuvent se chevaucher.
 

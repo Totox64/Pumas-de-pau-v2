@@ -175,6 +175,33 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     expect(c['selectedDay']()).toBe('2026-09-26');
   });
 
+  it('compact : le FAB de création pré-remplit le jour sélectionné, ou part du jour courant sans sélection', () => {
+    const { http, el, dialogOpen, fixture } = setup({ compact: true, storedView: 'mois' });
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    const fab = () => el.querySelector('.ev__fab [data-testid="new"]') as HTMLButtonElement;
+    fab().click();
+    expect(dialogOpen).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ mode: 'create', initialDate: undefined }) }));
+    fixture.componentInstance['onDayClick']('2026-09-26');
+    fixture.detectChanges();
+    fab().click();
+    expect(dialogOpen).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ mode: 'create', initialDate: '2026-09-26' }) }));
+  });
+
+  it('vue mois : un filtre qui masque tous les événements affiche « aucun ne correspond au filtre », réinitialisable', () => {
+    const { http, el, c, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
+    c['filterTeam'].set('t1');
+    c['filterType'].set('match'); // 'a' est t1/entrainement, 'b' est t2/match : aucun ne passe les deux filtres
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
+    expect(el.querySelector('[data-testid="empty-month-filtered"]')?.textContent).toContain('Aucun événement ne correspond au filtre');
+    (el.querySelector('[data-testid="empty-month-filtered"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(c['filterTeam']()).toBeNull();
+    expect(c['filterType']()).toBeNull();
+    expect(el.querySelector('[data-testid="empty-month-filtered"]')).toBeNull();
+  });
+
   it('résultats de dialogue : created insère et trie, updated remplace, deleted retire, stale recharge', () => {
     const { http, c, fixture, dialogOpen } = setup();
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: EVENTS });
