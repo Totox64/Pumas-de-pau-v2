@@ -37,7 +37,7 @@ function harness() {
     };
   }
 
-  return { app, env, client, repo: new UserRepository(env.DB) };
+  return { app, env, client, repo: new UserRepository(env.DB), db };
 }
 
 function json(method: string, body: unknown): RequestInit {
@@ -202,6 +202,20 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     await h.repo.updateAccount(adminId, { firstName: 'T', lastName: 'Test', birthDate: '1990-01-01', licenceNumber: null, categoryId: cat.category.id, teamIds: [team.team.id], roles: ['bureau-admin'] });
     expect((await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status).toBe(409);
     expect((await admin(`/api/categories/${cat.category.id}`, { method: 'DELETE' })).status).toBe(409);
+  });
+
+  it('refuse (409 TEAM_HAS_EVENTS) la suppression d’une équipe qui porte des événements', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@example.com', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@example.com');
+    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
+    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
+    h.db.events.push({ id: 'e1', team_id: team.team.id, type: 'match', title: null, starts_at: '2026-09-26T13:00', ends_at: '2026-09-26T15:00', meeting_at: null, location: null, notes: null, created_at: '', updated_at: '' });
+    const res = await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' });
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({ error: { code: 'TEAM_HAS_EVENTS', message: expect.any(String) } });
+    h.db.events.length = 0;
+    expect((await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status).toBe(204);
   });
 });
 

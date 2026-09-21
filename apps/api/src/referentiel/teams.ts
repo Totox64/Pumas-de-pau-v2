@@ -99,4 +99,13 @@ export class TeamRepository {
       .first<{ n: number }>();
     return row?.n ?? 0;
   }
+
+  /** Nombre d'événements rattachés (garde-fou de suppression, spec événements). */
+  async countEvents(id: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')
+      .bind(id)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
 }

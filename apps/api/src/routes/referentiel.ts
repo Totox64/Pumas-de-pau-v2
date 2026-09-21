@@ -193,6 +193,14 @@ export const referentielRoute = new Hono<AppEnv>()
   .delete('/teams/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const repo = new TeamRepository(c.env.DB);
+    if ((await repo.countEvents(id)) > 0) {
+      return error(
+        c,
+        409,
+        REFERENTIEL_ERROR_CODES.TEAM_HAS_EVENTS,
+        'Équipe encore rattachée à des événements.'
+      );
+    }
     if ((await repo.countPlayers(id)) > 0 || (await repo.countUsers(id)) > 0) {
       return error(
         c,
