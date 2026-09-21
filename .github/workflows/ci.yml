@@ -43,16 +43,8 @@ jobs:
         with:
           main-branch-name: main
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Enable Corepack (pins pnpm via package.json "packageManager")
-        run: corepack enable
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
 
       - name: Lint (nx affected)
         run: pnpm exec nx affected -t lint --parallel=3
