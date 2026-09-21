@@ -86,7 +86,7 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | `GET /categories`, `POST /categories` | rôle `bureau-admin` | Liste / crée une catégorie. |
 | `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`) si des équipes **ou des comptes** la référencent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
-| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée (`409 CONFLICT`) si des joueurs **ou des comptes** y sont rattachés. |
+| `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des joueurs **ou des comptes** y sont rattachés (`409 CONFLICT`). |
 | `GET /teams/:id/effectif` | rôle `coach` | Roster **complet** de l'équipe (`{ team, players }`), projeté selon les rôles de l'appelant via `projectEffectifForRoles` — un `bureau-admin` **sans** rôle `coach` reçoit `403` (rôles indépendants, pas de hiérarchie). |
 | `GET /players`, `POST /players` | rôle `bureau-admin` | Liste / crée un joueur (`firstName`, `lastName`, `birthDate` ISO requis ; `teamId` optionnel dès la création). |
 | `GET \| PUT \| DELETE /players/:id` | rôle `bureau-admin` | Lit / met à jour / supprime un joueur. |
@@ -95,7 +95,7 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | `GET /public/teams/:id/effectif` | public (sans auth) | Effectif public **agrégé non-nominatif** : `PublicEffectifDto = { team, playerCount }`, via `projectPublicEffectif` (DF-006). |
 
 Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
-`NOT_FOUND`, `CONFLICT`.
+`NOT_FOUND`, `CONFLICT`, `TEAM_HAS_EVENTS`.
 
 **Validation des dates de naissance** (`validBirthDate`, module partagé
 `birth-date.ts`) : format ISO strict `YYYY-MM-DD`, round-trip ISO (rejette les
@@ -103,12 +103,16 @@ dates calendaires impossibles, ex. `2015-02-30`), pas de date future, âge
 plausible (≤ 150 ans) — durci suite à un finding du gate qualité, et réutilisé
 tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 
-## Garde-fous de suppression (catégorie / équipe rattachée à un compte)
+## Garde-fous de suppression (catégorie / équipe rattachée)
 Une catégorie ou une équipe encore référencée par un **compte** (catégorie de
 licence via `users.category_id`, équipes liées via `user_teams`) ne peut pas
 être supprimée : `DELETE /categories/:id` et `DELETE /teams/:id` renvoient
 `409 CONFLICT` dans ce cas, au même titre que pour les équipes/joueurs déjà
 rattachés (`CategoryRepository.countUsers`, `TeamRepository.countUsers`).
+Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
+peut pas non plus être supprimée : `DELETE /teams/:id` renvoie
+`409 TEAM_HAS_EVENTS` dans ce cas (`TeamRepository.countEvents`), vérifié
+avant le garde-fou joueurs/comptes — voir [`evenements.md`](evenements.md).
 
 ## Modèle de données
 `migrations/0003_referentiel.sql` (additive, ne modifie pas 0001/0002) :
@@ -211,7 +215,8 @@ incrément ultérieur si le besoin le justifie.
   `apps/web/src/app/pages/referentiel/` (`referentiel-home/`, `categories/`,
   `teams/`, `players/`, `effectif/`), `apps/web/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
-  catégorie/équipes).
+  catégorie/équipes) et [`evenements.md`](evenements.md) (garde-fou de
+  suppression d'équipe rattachée à des événements).
 
 ## Dernière mise à jour
-2026-09-06
+2026-09-21
