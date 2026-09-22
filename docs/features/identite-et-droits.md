@@ -70,11 +70,14 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   l'utilisateur concerné doit se reconnecter, et reçoit alors ses rôles à jour
   dès cette reconnexion — la (dés)escalade de privilège est donc immédiate.
 - **L'autorisation côté serveur fait seule autorité** (DT-006) : chaque route
-  interne de l'API passe par un middleware d'autorisation (`requireRole`)
-  **avant** son handler ; le front ne fait strictement que refléter cet état
-  pour l'UX (affichage conditionnel, redirection). Un contrôle uniquement
-  côté client serait contournable et n'a jamais été considéré comme
-  suffisant.
+  interne de l'API passe par un middleware d'autorisation (`requireRole(role)`
+  pour un rôle précis, `requireAnyRole(...roles)` pour « au moins un des
+  rôles listés » — écran ouvert à plusieurs rôles indépendants, ex. l'écran
+  Événements ouvert à `coach` **ou** `bureau-admin`, voir
+  [`evenements.md`](evenements.md)) **avant** son handler ; le front ne fait
+  strictement que refléter cet état pour l'UX (affichage conditionnel,
+  redirection). Un contrôle uniquement côté client serait contournable et
+  n'a jamais été considéré comme suffisant.
 - **Sécurité du mot de passe** (DT-012) : hachage **PBKDF2-HMAC-SHA256** via
   WebCrypto (natif au runtime Cloudflare Worker, pas de dépendance), sel
   16 octets par utilisateur, 100 000 itérations stockées par utilisateur
@@ -109,7 +112,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (create/get/destroy/revokeUserSessions) et cookie signé.
 - `apps/api/src/middleware/auth.ts` : `requireRole(role)` — lit le cookie
   signé, résout la session KV (source de vérité des rôles en vigueur),
-  vérifie l'appartenance via `hasRole`. `requireAuth` n'exige qu'une session
+  vérifie l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
+  la même logique pour « au moins un des rôles listés » (rôles toujours
+  indépendants, pas de hiérarchie). `requireAuth` n'exige qu'une session
   valide (rôles vides inclus). Réponses `401` (non authentifié) vs `403`
   (authentifié, rôle requis absent) — deux cas distincts.
 - `apps/api/src/routes/auth.ts` et `routes/users.ts` : les endpoints
@@ -126,11 +131,15 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   lever en cas de `401`. C'est un **reflet UX**, jamais la source de vérité
   (DT-006) : toute action sensible reste revalidée côté serveur.
 - `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
-  route paramétrée, **alignée 1:1** sur `requireRole` côté API (même fonction
-  `hasRole` du contrat partagé). Hydrate paresseusement la session (couvre un
-  deep-link direct) puis redirige :
+  route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
+  API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
+  ou une **liste** de rôles (`roleGuard(['coach', 'bureau-admin'])`) : avec
+  une liste, un seul des rôles suffit — c'est ainsi que l'écran Événements
+  s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
+  Hydrate paresseusement la session (couvre un deep-link direct) puis
+  redirige :
   - non connecté (`public`) → `/login` ;
-  - connecté mais rôle requis absent → `/access-denied`.
+  - connecté mais aucun rôle requis présent → `/access-denied`.
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -194,10 +203,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - **Consulter son profil courant** : `GET /auth/me` (ou
   `AuthService.currentUser` / `.roles()` côté front une fois hydraté).
 - **Protéger une nouvelle route API** : appliquer le middleware
-  `requireRole(<rôle>)` (ou `requireAuth` pour « juste connecté ») sur la
-  route Hono concernée — c'est la **seule** protection qui fait autorité.
+  `requireRole(<rôle>)` (un seul rôle), `requireAnyRole(<rôle1>, <rôle2>, …)`
+  (plusieurs rôles indépendants acceptés) ou `requireAuth` (« juste
+  connecté ») sur la route Hono concernée — c'est la **seule** protection
+  qui fait autorité.
 - **Protéger un nouvel écran front** : ajouter `canActivate:
-  [roleGuard(<rôle>)]` sur la route Angular — pour l'UX uniquement, ne
+  [roleGuard(<rôle>)]` (ou `roleGuard([<rôle1>, <rôle2>])` pour plusieurs
+  rôles indépendants) sur la route Angular — pour l'UX uniquement, ne
   dispense pas de protéger l'API correspondante côté serveur.
 - **Gérer les comptes et leurs rôles** : page `/comptes`, réservée
   `bureau-admin` — voir [`comptes.md`](comptes.md) pour le détail (édition,
@@ -248,7 +260,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/web/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
-  comptes et rôles.
+  comptes et rôles, et [`evenements.md`](evenements.md) pour un exemple
+  d'écran ouvert à plusieurs rôles indépendants (`requireAnyRole`,
+  `roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-09-20
+2026-09-21

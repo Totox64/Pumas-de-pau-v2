@@ -59,20 +59,24 @@ pas l'historique du raisonnement.
 - **Impact** : le stakeholder a tranché « tout en MVP » → DF-003.
 
 ### [DF-003] MVP élargi à la gestion sportive (officiels + entité matchs)
-- 2026-08-10 · actée · liens : DF-001, DF-002 · arbitrage humain
+- 2026-08-10 · actée (révisée 2026-09-21) · liens : DF-001, DF-002, DT-034 · arbitrage humain
 - **Décision** : les deux chantiers officiels (liste + validité ; affectation aux
   matchs) entrent au **MVP**. Le chantier calendriers inter-catégories est
-  scindé : l'**entité Matchs** (référentiel des rencontres) entre au MVP comme
-  prérequis de l'affectation des officiels et support de la sélection match ; la
-  visibilité inter-catégories et l'export public restent hors MVP. Le MVP a
-  **3 composantes** : (A) vitrine, (B) équipe coach, (C) gestion sportive.
+  scindé : l'**entité Matchs** entre au MVP, réalisée par les **événements de
+  type `match`** de l'écran Événements (DT-034 ; un événement = équipe, type
+  match/entraînement, début, fin, rendez-vous), prérequis de l'affectation des
+  officiels et support de la sélection match ; la visibilité inter-catégories et
+  l'export public restent hors MVP. Le MVP a **3 composantes** : (A) vitrine,
+  (B) équipe coach, (C) gestion sportive.
 - **Pourquoi** : le stakeholder assume l'élargissement du périmètre.
 - **Écarté** : faire entrer les calendriers inter-catégories en entier (visibilité
   transverse et export non requis par les officiels, YAGNI) ; garder les
   officiels hors MVP (DF-002).
 - **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste
   prioritaire, la composante C est livrable mais non bloquante pour la démo ;
-  périmètre candidat à un découpage en deux incréments.
+  périmètre candidat à un découpage en deux incréments ; l'écran Événements
+  (coach ou bureau-admin, périmètre par équipes rattachées) est livré, les
+  champs propres aux matchs (adversaire, score) restent à venir.
 
 ### [DF-004] Droits RGPD au MVP : exercice des droits par process manuel
 - 2026-08-16 · actée · liens : DF-001, DT-006

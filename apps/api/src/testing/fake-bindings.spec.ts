@@ -49,3 +49,35 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
     expect(results).toEqual([{ role: 'coach' }]);
   });
 });
+
+describe('FakeD1Database — events', () => {
+  const INSERT_EVENT =
+    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+
+  it('insère, lit par id, met à jour et supprime un événement', async () => {
+    const db = new FakeD1Database();
+    await db.prepare(INSERT_EVENT).bind('e1', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
+    const row = await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first<{ type: string; created_at: string }>();
+    expect(row?.type).toBe('match');
+    expect(row?.created_at).toMatch(/Z$/);
+    await db.prepare("UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
+      .bind('t1', 'entrainement', 'Titre', '2026-09-26T13:00', '2026-09-26T15:00', '2026-09-26T12:00', 'Nay', 'notes', 'e1').run();
+    const updated = await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first<{ type: string; title: string; location: string }>();
+    expect(updated).toMatchObject({ type: 'entrainement', title: 'Titre', location: 'Nay' });
+    await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
+    expect(await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first()).toBeNull();
+  });
+
+  it('liste une fenêtre triée par starts_at puis id et compte par équipe', async () => {
+    const db = new FakeD1Database();
+    await db.prepare(INSERT_EVENT).bind('b', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
+    await db.prepare(INSERT_EVENT).bind('a', 't2', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
+    await db.prepare(INSERT_EVENT).bind('c', 't1', 'entrainement', null, '2026-10-02T18:00', '2026-10-02T19:30', null, null, null).run();
+    const { results } = await db
+      .prepare('SELECT * FROM events WHERE starts_at >= ? AND starts_at <= ? ORDER BY starts_at, id')
+      .bind('2026-09-01T00:00', '2026-09-30T23:59').all<{ id: string }>();
+    expect(results.map((r) => r.id)).toEqual(['a', 'b']);
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?').bind('t1').first<{ n: number }>();
+    expect(count?.n).toBe(2);
+  });
+});

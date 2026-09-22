@@ -5,7 +5,7 @@
     <h2 mat-dialog-title class="edit__title">{{ data.account.firstName }} {{ data.account.lastName }}</h2>
     <p class="edit__meta">{{ data.isSelf ? 'Votre compte' : data.account.email + ' · email non modifiable' }}</p>
   </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()"><span aria-hidden="true">×</span></button>
+  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()"><mat-icon>close</mat-icon></button>
 </header>
 
 <mat-dialog-content>

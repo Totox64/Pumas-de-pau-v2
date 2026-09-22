@@ -1,10 +1,10 @@
 /**
  * Doubles de test **en mémoire** des bindings Cloudflare (D1 / KV) — DT-016.
  * Fake D1 **unique** du Worker (dette DT-028 résorbée) : `users` +
- * `user_roles` + `user_teams` + `categories` / `teams` / `players`. Pas un
- * moteur SQL : reconnaissance par motif des requêtes émises par les
- * repositories. Contraintes simulées : UNIQUE(email), UNIQUE(licence_number)
- * partiel, cascade users → user_roles / user_teams.
+ * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
+ * `events`. Pas un moteur SQL : reconnaissance par motif des requêtes émises
+ * par les repositories. Contraintes simulées : UNIQUE(email),
+ * UNIQUE(licence_number) partiel, cascade users → user_roles / user_teams.
  */
 
 export interface UserRow {
@@ -30,6 +30,11 @@ interface PlayerRow {
   id: string; first_name: string; last_name: string; birth_date: string;
   team_id: string | null; created_at: string; updated_at: string;
 }
+export interface EventRow {
+  id: string; team_id: string; type: string; title: string | null;
+  starts_at: string; ends_at: string; meeting_at: string | null;
+  location: string | null; notes: string | null; created_at: string; updated_at: string;
+}
 
 function now(): string {
   return new Date().toISOString();
@@ -42,6 +47,7 @@ export class FakeD1Database {
   readonly categories: CategoryRow[] = [];
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
+  readonly events: EventRow[] = [];
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
@@ -103,6 +109,12 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM players WHERE id = ?')) {
       return (db.players.find((r) => r.id === a[0]) ?? null) as T | null;
     }
+    if (sql.startsWith('SELECT * FROM events WHERE id = ?')) {
+      return (db.events.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
+      return { n: db.events.filter((r) => r.team_id === a[0]).length } as T;
+    }
     throw new Error(`FakeD1.first: requête non gérée: ${sql}`);
   }
 
@@ -145,6 +157,13 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM players ORDER BY last_name, first_name')) {
       return { results: [...db.players].sort(byLastThenFirst) as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM events WHERE starts_at >= ? AND starts_at <= ? ORDER BY starts_at, id')) {
+      const [from, to] = a as [string, string];
+      const rows = db.events
+        .filter((r) => r.starts_at >= from && r.starts_at <= to)
+        .sort((x, y) => x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id));
+      return { results: rows as T[] };
     }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
@@ -263,6 +282,27 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM players WHERE id = ?')) {
       removeAll(db.players, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    // ── events ────────────────────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO events')) {
+      const [id, teamId, type, title, startsAt, endsAt, meetingAt, location, notes] =
+        a as [string, string, string, string | null, string, string, string | null, string | null, string | null];
+      db.events.push({ id, team_id: teamId, type, title, starts_at: startsAt, ends_at: endsAt, meeting_at: meetingAt, location, notes, created_at: ts, updated_at: ts });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE events SET team_id')) {
+      const [teamId, type, title, startsAt, endsAt, meetingAt, location, notes, id] =
+        a as [string, string, string | null, string, string, string | null, string | null, string | null, string];
+      const row = db.events.find((r) => r.id === id);
+      if (row) {
+        row.team_id = teamId; row.type = type; row.title = title; row.starts_at = startsAt; row.ends_at = endsAt;
+        row.meeting_at = meetingAt; row.location = location; row.notes = notes; row.updated_at = ts;
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM events WHERE id = ?')) {
+      removeAll(db.events, (r) => r.id === a[0]);
       return { success: true };
     }
     throw new Error(`FakeD1.run: requête non gérée: ${sql}`);

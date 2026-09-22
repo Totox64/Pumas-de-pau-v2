@@ -167,6 +167,28 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
+  it('(e) /evenements est ouvert à un coach seul et à un bureau-admin seul, fermé à un joueur seul', async () => {
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/evenements', COACH);
+    expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
+    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/evenements', ADMIN);
+    expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
+    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/evenements', { ...COACH, id: 'u9', roles: ['joueur'] });
+    expect(router.url).toBe('/access-denied');
+  });
+
   describe('routes /referentiel/* (US002-FRONT — garde bureau-admin)', () => {
     it('(e) un coach est bloqué sur le hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();

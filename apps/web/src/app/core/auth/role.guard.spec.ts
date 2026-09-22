@@ -19,7 +19,8 @@ class FakeAuthService {
   ensureHydrated(): Observable<UserDto | null> { return of(this.authenticated ? USER : null); }
 }
 
-function runGuard(role: Role, fake: FakeAuthService): Promise<boolean | UrlTree> {
+function runGuard(role: Role | readonly Role[], fake: FakeAuthService): Promise<boolean | UrlTree> {
+  TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [provideRouter([]), { provide: AuthService, useValue: fake as unknown as AuthService }],
   });
@@ -48,5 +49,20 @@ describe('roleGuard', () => {
     fake.authenticated = true;
     fake.rolesValue = ['joueur', 'coach'];
     expect(await runGuard('coach', fake)).toBe(true);
+  });
+
+  it('avec une liste, laisse passer dès qu’un rôle est porté (bureau-admin sans coach)', async () => {
+    const fake = new FakeAuthService();
+    fake.authenticated = true;
+    fake.rolesValue = ['bureau-admin'];
+    expect(await runGuard(['coach', 'bureau-admin'], fake)).toBe(true);
+  });
+
+  it('avec une liste, redirige un joueur seul vers /access-denied et un visiteur vers /login', async () => {
+    const fake = new FakeAuthService();
+    fake.authenticated = true;
+    fake.rolesValue = ['joueur'];
+    expect((await runGuard(['coach', 'bureau-admin'], fake) as UrlTree).toString()).toBe('/access-denied');
+    expect((await runGuard(['coach', 'bureau-admin'], new FakeAuthService()) as UrlTree).toString()).toBe('/login');
   });
 });

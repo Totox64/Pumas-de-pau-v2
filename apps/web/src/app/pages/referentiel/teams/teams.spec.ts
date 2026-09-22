@@ -126,4 +126,24 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
 
     httpMock.verify();
   });
+
+  it('affiche un message dédié quand l’équipe porte encore des événements (TEAM_HAS_EVENTS)', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    flushInitialLoad(httpMock);
+    fixture.detectChanges();
+
+    fixture.componentInstance['remove'](TEAM);
+
+    httpMock.expectOne('/api/teams/team-1').flush(
+      { error: { code: 'TEAM_HAS_EVENTS', message: 'x' } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('porte encore des événements');
+
+    httpMock.verify();
+  });
 });
