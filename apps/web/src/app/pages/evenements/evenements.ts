@@ -11,7 +11,7 @@ import { hasRole, type EventDto, type EventType, type TeamDto } from '@pumas/sha
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
-import { formatMonthName, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
+import { formatMonthName, groupByDay, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
 import { EvenementDialogue, type EvenementDialogueData, type EvenementDialogueResult } from './evenement-dialogue';
 import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
 import { EvenementsListe } from './evenements-liste';
@@ -90,7 +90,12 @@ export class Evenements {
     const team = this.filterTeam();
     const type = this.filterType();
     const list = this.events().filter((e) => (!team || e.teamId === team) && (!type || e.type === type));
-    return this.view() === 'liste' && this.periode() === 'passe' ? [...list].reverse() : list;
+    // Vue Liste « Passé » : jours du plus récent au plus ancien, mais ordre
+    // horaire croissant À L'INTÉRIEUR d'un jour. On inverse les GROUPES (pas la
+    // liste plate, qui inverserait aussi l'intra-jour).
+    return this.view() === 'liste' && this.periode() === 'passe'
+      ? groupByDay(list).slice().reverse().flatMap((g) => [...g.events])
+      : list;
   });
   protected readonly counts = computed(() => {
     const list = this.visible();

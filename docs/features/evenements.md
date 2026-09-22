@@ -198,6 +198,12 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   périmètre, DF-003).
 - Pas de vérification serveur de l'unicité/chevauchement d'événements pour
   une même équipe : deux événements peuvent se chevaucher.
+- Suppression d'équipe (`DELETE /teams/:id`) : le garde-fou `409 TEAM_HAS_EVENTS`
+  lit `countEvents` puis supprime en requêtes non transactionnelles. Une création
+  d'événement qui s'intercale peut produire un `500` (violation FK) au lieu d'un
+  `409` propre — fenêtre infime (~10 connexions/jour, DT-005), la FK
+  `events.team_id` empêche tout orphelin. Course assumée, symétrique de la course
+  « dernier admin » de DT-032.
 - Les dates locales sont **exactement** `YYYY-MM-DDTHH:mm` (précision minute) :
   le contrat rejette toute composante secondes. Choix assumé — `datetime-local`
   émet la minute par défaut (step 60) et l'invariant largeur-fixe traverse

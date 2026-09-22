@@ -127,6 +127,24 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     expect(c['visible']().map((e) => e.id)).toEqual(['old2', 'old1']);
   });
 
+  it('vue Liste « Passé » : jours du plus récent au plus ancien, ordre horaire croissant dans un même jour', () => {
+    const { http, c, fixture } = setup();
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
+    c['setView']('liste');
+    c['setPeriode']('passe');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
+      events: [
+        ev({ id: 'd1-matin', startsAt: '2026-08-01T10:00' }),
+        ev({ id: 'd1-soir', startsAt: '2026-08-01T18:00' }),
+        ev({ id: 'd2', startsAt: '2026-08-15T10:00' }),
+      ],
+    });
+    fixture.detectChanges();
+    // Jour récent (15 août) en tête ; dans le 1ᵉʳ août, matin avant soir.
+    expect(c['visible']().map((e) => e.id)).toEqual(['d2', 'd1-matin', 'd1-soir']);
+  });
+
   it('load() ignore la réponse d’une fenêtre abandonnée (navigation rapide, anti-course)', () => {
     const { http, c, fixture } = setup();
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
