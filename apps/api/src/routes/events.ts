@@ -1,20 +1,35 @@
 import { Hono } from 'hono';
 import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, parseRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
-import type { EventInput, EventsQuery } from '@pumas/shared-contracts';
+import type { EventInput, EventListItemDto, EventTeamDto, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAnyRole } from '../middleware/auth';
+import { UserRepository } from '../auth/users';
+import { buildDetail, buildSummary, canSee, indexOfficials, isEditable, type OfficialsIndex } from '../evenements/access';
+import { nowLocal } from '../evenements/clock';
 import { EventRepository } from '../evenements/events';
-import { inScope, resolveTeamScope } from '../evenements/scope';
+import { OfficialResponseRepository } from '../evenements/official-responses';
+import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Événements sportifs (spec 2026-09-21). Toutes les routes exigent `coach`
- * **ou** `bureau-admin` (rôles indépendants, DT-032) ; le périmètre
- * d'équipes est résolu à chaque requête (`scope.ts`) et appliqué **côté
- * serveur** (DT-006) en lecture comme en écriture.
+ * Événements sportifs (spec 2026-09-21 ; besoin en officiels, spec
+ * 2026-09-22). Les routes sont ouvertes aux **quatre rôles** (coach,
+ * bureau-admin, officiel, officiel-admin, indépendants, DT-032) ; l'union des
+ * périmètres est résolue à chaque requête par `resolveAccess` (`scope.ts`) et
+ * appliquée **côté serveur** (DT-006) via les projections pures d'`access.ts`.
  */
+
+/** Officiels du club (comptes `officiel` + diplômes), index par id — chargés une fois par requête. */
+async function loadOfficials(db: D1Database): Promise<OfficialsIndex> {
+  return indexOfficials((await new UserRepository(db).listOfficials()).map((u) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, diplomas: u.diplomas })));
+}
+
+/** Un compte officiel / officiel-admin voit toutes les équipes du club (noms non personnels). */
+function seesAllTeams(access: CallerAccess): boolean {
+  return access.officialsAdmin || access.official !== null;
+}
 
 /** Jours inclusifs entre deux dates `YYYY-MM-DD` déjà validées (`from` ≤ `to`). */
 function windowDays(from: string, to: string): number {
@@ -78,29 +93,53 @@ function parseInput(body: unknown): EventInput | null {
   return { ...base, type: 'entrainement' };
 }
 
-const anyRole = requireAnyRole('coach', 'bureau-admin');
+const anyRole = requireAnyRole('coach', 'bureau-admin', 'officiel', 'officiel-admin');
 
 export const eventsRoute = new Hono<AppEnv>()
   .get('/events/teams', anyRole, async (c) => {
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
-    const teams = (await new TeamRepository(c.env.DB).list()).filter((t) => inScope(scope, t.id));
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const teams: EventTeamDto[] = (await new TeamRepository(c.env.DB).list())
+      .filter((t) => seesAllTeams(access) || inScope(access.teamScope, t.id))
+      .map((t) => ({ ...t, editable: inScope(access.teamScope, t.id) }));
     return c.json({ teams }, 200);
   })
   .get('/events', anyRole, async (c) => {
     const query = parseQuery(c.req.query());
     if (!query) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Fenêtre from/to (YYYY-MM-DD) requise, filtres invalides.');
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
-    if (query.teamId && !inScope(scope, query.teamId)) {
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (query.teamId && !seesAllTeams(access) && !inScope(access.teamScope, query.teamId)) {
       return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
     }
-    const events = (await new EventRepository(c.env.DB).list(query)).filter((e) => inScope(scope, e.teamId));
-    return c.json({ events }, 200);
+    const events = await new EventRepository(c.env.DB).list(query);
+    const ids = new Set(events.map((e) => e.id));
+    const responses = (await new OfficialResponseRepository(c.env.DB).listAll()).filter((r) => ids.has(r.event_id));
+    const officials = await loadOfficials(c.env.DB);
+    const now = nowLocal();
+    const items: EventListItemDto[] = [];
+    for (const event of events) {
+      const own = responses.filter((r) => r.event_id === event.id);
+      if (!canSee(access, event, own.find((r) => r.user_id === access.userId))) continue;
+      items.push({ event, editable: isEditable(access, event), officials: event.type === 'match' ? buildSummary(access, event, own, officials, now) : null });
+    }
+    return c.json({ events: items }, 200);
+  })
+  .get('/events/:id/officiels', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const event = await new EventRepository(c.env.DB).findById(id);
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const own = event ? await new OfficialResponseRepository(c.env.DB).listForEvent(id) : [];
+    // Inexistant OU invisible → même 404 (pas d'oracle d'existence).
+    if (!event || !canSee(access, event, own.find((r) => r.user_id === access.userId))) {
+      return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    }
+    if (event.type !== 'match') return error(c, 400, EVENEMENTS_ERROR_CODES.NOT_A_MATCH, 'Un entraînement ne porte pas d’officiels.');
+    return c.json({ officials: buildDetail(access, event, own, await loadOfficials(c.env.DB), nowLocal()) }, 200);
   })
   .post('/events', anyRole, async (c) => {
     const input = parseInput(await readJson(c));
     if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Champs invalides.');
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
-    if (!inScope(scope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!inScope(access.teamScope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
     if (!(await new TeamRepository(c.env.DB).findById(input.teamId))) return error(c, 404, EVENEMENTS_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     const event = await new EventRepository(c.env.DB).create(input);
     return c.json({ event }, 201);
@@ -109,17 +148,17 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
+    const access = await resolveAccess(c.env.DB, c.get('session'));
     // Inexistant OU hors périmètre → même 404, avant tout parsing du corps : ne
     // pas révéler l'existence d'un événement d'une autre équipe (oracle).
-    if (!existing || !inScope(scope, existing.teamId)) {
+    if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
     }
     const input = parseInput(await readJson(c));
     if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Champs invalides.');
     // Déplacer vers une équipe hors périmètre : refus explicite (pas une fuite
     // d'existence, l'événement visé étant déjà dans le périmètre de l'appelant).
-    if (!inScope(scope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
+    if (!inScope(access.teamScope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
     if (!(await new TeamRepository(c.env.DB).findById(input.teamId))) return error(c, 404, EVENEMENTS_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     const event = await events.update(id, input);
     if (!event) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
@@ -129,9 +168,9 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    const scope = await resolveTeamScope(c.env.DB, c.get('session'));
+    const access = await resolveAccess(c.env.DB, c.get('session'));
     // Inexistant OU hors périmètre → même 404 (oracle d'existence, cf. PUT).
-    if (!existing || !inScope(scope, existing.teamId)) {
+    if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
     }
     await events.delete(id);
