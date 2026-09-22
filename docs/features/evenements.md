@@ -1,27 +1,33 @@
 # Écran Événements (matchs et entraînements)
 
 ## Résumé
-Un écran `/evenements` où les `coach` (limités à leurs équipes) et le
-`bureau-admin` (toutes les équipes) planifient et consultent les **matchs et
-entraînements** d'une équipe — grille mois maison ou liste chronologique,
-création/édition/suppression par dialogue.
+Un écran `/evenements` où `coach` et `bureau-admin` planifient et consultent
+les **matchs et entraînements** d'une équipe (grille mois maison ou liste
+chronologique, création/édition/suppression par dialogue), et où `officiel`
+et `officiel-admin` consultent les matchs et gèrent les officiels — le détail
+de ce dernier volet est documenté dans [`officiels.md`](officiels.md).
 
 ## Pourquoi
 Réalise l'**entité Matchs** entrée au MVP par
 [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
 (« MVP élargi à la gestion sportive ») : un match est un **événement de type
-`match`**, prérequis d'un futur chantier d'affectation des officiels et
-support d'une future sélection. La modélisation (table unique typée, heure
-locale, périmètre par équipes) est actée par
+`match`**, support de l'affectation des officiels (livrée, détail dans
+[`officiels.md`](officiels.md)) et d'une future sélection joueurs. La
+modélisation (table unique typée, heure locale, périmètre par équipes) est
+actée par
 [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes),
 qui s'appuie sur [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
 (persistance D1) et sur les rôles indépendants de
 [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-(un accès ouvert à `coach` **ou** `bureau-admin`, sans hiérarchie).
+(un accès ouvert à plusieurs rôles indépendants, sans hiérarchie). Le besoin
+et l'affectation des officiels sur un match (satellite 1:1, DT-034 révisée
+le 2026-09-22) sont détaillés dans [`officiels.md`](officiels.md), acté par
+[DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
+et [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union).
 
 ## L'entité
 Union discriminée sur `type` (`libs/shared-contracts/src/lib/evenements.ts`),
-point d'accroche des futurs champs propres aux matchs (adversaire, score…) :
+point d'accroche des champs propres aux matchs :
 
 | Champ | Type | Règle |
 |-------|------|-------|
@@ -34,6 +40,7 @@ point d'accroche des futurs champs propres aux matchs (adversaire, score…) :
 | `meetingAt` | `string \| null` | Idem, antérieur ou égal à `startsAt`, ou absent. |
 | `location`, `notes` | `string \| null` | Texte libre borné (`EVENT_TEXT_MAX`) : `location` ≤ 200, `notes` ≤ 2000 caractères. |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
+| `officials`, `locked`, `lockedAt` (`MatchEventDto` seulement) | — | Besoin en officiels et verrou, portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
 
 Le format « heure locale sans fuseau » est un choix assumé (DT-034) : un
 entraînement à 18 h reste 18 h au changement d'heure, sans conversion ni
@@ -48,38 +55,49 @@ formulaire).
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/evenements.ts`, implémenté dans
 `apps/api/src/routes/events.ts`, monté sous `basePath('/api')`. Toutes les
-routes exigent `coach` **ou** `bureau-admin` (`requireAnyRole('coach',
-'bureau-admin')`) — DT-006 (autorisation côté serveur), DT-032 (rôles
-indépendants).
+routes exigent l'un des **quatre rôles** événements (`requireAnyRole('coach',
+'bureau-admin', 'officiel', 'officiel-admin')`) — DT-006 (autorisation côté
+serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
+(réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
 | Endpoint | Effet |
 |----------|-------|
-| `GET /events/teams` | Équipes du **périmètre de l'appelant** (toutes pour `bureau-admin`, équipes rattachées pour `coach`) — alimente le sélecteur d'équipe du formulaire et le filtre. |
-| `GET /events` | Liste sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`. `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
-| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
-| `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante). |
-| `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `204` sans corps. |
+| `GET /events/teams` | Équipes du **périmètre de l'appelant** : éditables (toutes pour `bureau-admin`, rattachées pour `coach`, aucune sinon) marquées `editable`, plus toutes les équipes du club pour `officiel`/`officiel-admin` — alimente le sélecteur d'équipe du formulaire et le filtre. |
+| `GET /events` | `EventListItemDto[]` (`{ event, editable, officials }`) sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`, restreint à ce que l'appelant peut voir (`canSee`, voir [`officiels.md`](officiels.md)). `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
+| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites ; besoin en officiels obligatoire pour un match). `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
+| `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : besoin/type figés). |
+| `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `409 MATCH_LOCKED` (match verrouillé), `204` sans corps. |
 
 Codes d'erreur stables (`EVENEMENTS_ERROR_CODES`) : `VALIDATION_ERROR`,
-`EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`.
+`EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`, plus `MATCH_LOCKED`,
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH` propres aux routes officiels
+(voir [`officiels.md`](officiels.md)).
 
-## Périmètre d'équipes (coach vs bureau-admin)
-Résolu à **chaque requête** par `apps/api/src/evenements/scope.ts`
-(`resolveTeamScope`), jamais mis en cache dans la session : un `bureau-admin`
-voit toutes les équipes (`'all'`) ; un `coach` voit l'ensemble des `team_id`
-lus dans `user_teams` pour son compte à l'instant de la requête — un
-rattachement fait par le bureau prend donc effet **immédiatement**, sans que
-l'utilisateur ait à se reconnecter (contrairement aux rôles, figés en session
-— voir [`identite-et-droits.md`](identite-et-droits.md)). Le périmètre est
-appliqué aussi bien en lecture (`GET /events`, `GET /events/teams`) qu'en
-écriture (équipe cible de `POST`/`PUT`, équipe actuelle de `PUT`/`DELETE`).
+## Périmètre (quatre rôles, union résolue à chaque requête)
+`apps/api/src/evenements/scope.ts` (`resolveAccess`) résout, à **chaque
+requête**, jamais en session : les équipes **éditables** (`teamScope` —
+`'all'` pour `bureau-admin`, `user_teams` lus à l'instant de la requête pour
+`coach`, vide sinon) ; si l'appelant porte `officiel-admin` ; ses niveaux
+détenus par poste s'il porte `officiel` (`null` sinon). Un rattachement
+d'équipe fait par le bureau prend donc effet **immédiatement**, sans que le
+`coach` ait à se reconnecter (contrairement aux rôles, figés en session — voir
+[`identite-et-droits.md`](identite-et-droits.md)) ; il en va de même pour un
+changement de diplômes d'un `officiel`. Le périmètre éditable est appliqué en
+lecture (`GET /events`, `GET /events/teams`) comme en écriture (équipe cible
+de `POST`/`PUT`, équipe actuelle de `PUT`/`DELETE`) ; la visibilité d'un match
+pour `officiel`/`officiel-admin` (éligibilité, réponse déjà donnée) est
+projetée par `apps/api/src/evenements/access.ts` — voir
+[`officiels.md`](officiels.md) pour le détail complet.
 
 ## Modèle de données
 `migrations/0005_evenements.sql` (additive) : table `events` unique (`id`,
 `team_id` FK `teams`, `type` avec `CHECK` SQL, `title`, `starts_at`,
 `ends_at`, `meeting_at`, `location`, `notes`, `created_at`/`updated_at`).
 Index `idx_events_team_starts (team_id, starts_at)` et `idx_events_starts
-(starts_at)`. Aucune donnée personnelle dans cette table.
+(starts_at)`. Aucune donnée personnelle dans cette table. Le besoin et le
+verrou d'un match vivent dans le satellite 1:1 `match_officials`
+(`migrations/0006_officiels.sql`), pas dans `events` — voir
+[`officiels.md`](officiels.md).
 `apps/api/src/evenements/events.ts` (`EventRepository`) charge la fenêtre
 `[from 00:00, to 23:59]` en une requête SQL puis applique périmètre/filtres
 `teamId`/`type` **en mémoire** — choix assumé à la volumétrie d'un club
@@ -94,20 +112,21 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 
 ## Écran front
 `apps/web/src/app/pages/evenements/**`, route `/evenements` protégée par
-`roleGuard(['coach', 'bureau-admin'])` (garde à liste : un seul rôle
-suffit, alignée sur `requireAnyRole` côté API) ; entrée de menu
-« Événements » affichée dès que le compte porte l'un des deux rôles.
-Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
+`roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin'])` (garde à
+liste : un seul rôle suffit, alignée sur `requireAnyRole` côté API) ; entrée
+de menu « Événements » affichée dès que le compte porte l'un des quatre
+rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 (`EvenementsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
 |-----------|------|
-| `evenements.ts` / `.html` | Page conteneur : bascule vue mois/liste, filtres, fenêtre chargée, ouverture des dialogues, gestion des états (chargement, erreur, aucune équipe, mois vide). |
+| `evenements.ts` / `.html` | Page conteneur : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, gestion des états (chargement, erreur, aucune équipe, mois vide). |
 | `evenements-mois.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `evenements-liste.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
-| `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`. |
-| `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis le dialogue d'édition, bouton « Supprimer »). |
-| `evenements-filtres-dialogue.ts` / `.html` | Dialogue plein écran de filtres **Équipe**/**Type**, mobile uniquement (ouvert par le bouton ⋮ de l'en-tête compact), application en direct. |
+| `evenement-consultation-dialogue.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
+| `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. |
+| `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
+| `evenements-filtres-dialogue.ts` / `.html` | Dialogue plein écran de filtres **Équipe**/**Type**/**Statut**/**Effectif**, mobile uniquement (ouvert par le bouton ⋮ de l'en-tête compact), application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
@@ -148,37 +167,50 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   modifie pas). En compact, le clic sur un jour sélectionne seulement (la
   création reste un geste explicite via le bouton flottant, qui pré-remplit
   alors le jour sélectionné, à défaut le jour courant).
-- **Édition** : clic sur un événement (grille ou liste) ouvre le même
-  dialogue pré-rempli ; bouton « Supprimer » qui ouvre le dialogue de
-  confirmation.
+- **Consultation puis édition** : clic sur un événement (grille ou liste)
+  ouvre la fenêtre de consultation, projetée selon ce que le serveur autorise
+  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
+  bouton « Modifier » (si éditable) qui rouvre le dialogue d'édition
+  pré-rempli, bouton « Supprimer » qui ouvre le dialogue de confirmation.
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
 - **Erreurs serveur** mappées par code dans le dialogue (`TEAM_FORBIDDEN`,
   `NOT_FOUND`, `VALIDATION_ERROR`, `EVENT_NOT_FOUND` — ce dernier propose de
-  fermer et recharger la page, l'événement ayant disparu côté serveur).
+  fermer et recharger la page, l'événement ayant disparu côté serveur) ;
+  les codes propres à la réponse/au verrou des officiels sont mappés dans la
+  fenêtre de consultation (voir [`officiels.md`](officiels.md)).
 
 ## Comment l'utiliser
 - **Consulter/planifier des événements** : se connecter avec un compte
-  portant `coach` ou `bureau-admin`, aller sur `/evenements`.
+  portant `coach`, `bureau-admin`, `officiel` ou `officiel-admin`, aller sur
+  `/evenements`.
 - **Créer un événement** : bouton « Nouvel événement » (icône `add`) ou clic
-  sur un jour de la grille (format étendu) → dialogue → `POST /events`.
-- **Modifier/supprimer** : clic sur un événement → dialogue pré-rempli
+  sur un jour de la grille (format étendu) → dialogue → `POST /events`
+  (`coach`/`bureau-admin` uniquement).
+- **Consulter/modifier/supprimer** : clic sur un événement → fenêtre de
+  consultation → « Modifier » (si éditable) → dialogue pré-rempli
   (`PUT /events/:id`) → bouton « Supprimer » → confirmation
   (`DELETE /events/:id`).
-- **Filtrer par équipe/type** : chips inline en format étendu ; en compact,
-  bouton ⋮ de l'en-tête → dialogue de filtres, sélection appliquée
-  immédiatement.
+- **Répondre ou gérer les officiels d'un match** : depuis la fenêtre de
+  consultation — voir [`officiels.md`](officiels.md).
+- **Filtrer par équipe/type/statut/effectif** : chips inline en format
+  étendu ; en compact, bouton ⋮ de l'en-tête → dialogue de filtres,
+  sélection appliquée immédiatement.
 - **Lister les équipes accessibles** (sélecteur/filtre) : `GET /events/teams`.
 - **Intégrer un nouveau champ propre aux matchs** : étendre `MatchEventDto`
   dans le contrat partagé, la migration (colonne `NULL`) et le formulaire —
-  la table `events` reste unique par choix (DT-034), pas de table satellite.
+  la table `events` reste unique par choix (DT-034), pas de table satellite
+  (le besoin en officiels, lui, vit dans le satellite `match_officials`,
+  donnée d'une autre entité — voir [`officiels.md`](officiels.md)).
 
 ## Périmètre & limites connues
 - **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
-  propres aux matchs (adversaire, score…), statut annulé, convocations,
-  vue joueur. Aucun de ces éléments n'est présent dans le contrat, le
-  schéma ou l'écran livrés ici.
+  propres aux matchs autres que les officiels (adversaire, score…), statut
+  annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
+  le contrat, le schéma ou l'écran livrés ici. Les limites propres aux
+  officiels (péremption des diplômes, notifications…) sont dans
+  [`officiels.md`](officiels.md).
 - Filtres équipe/type de l'écran appliqués **côté client** sur la fenêtre
   déjà chargée (pas de nouvelle requête réseau au changement de filtre) —
   écart de design assumé, cohérent avec la volumétrie visée — que l'accès
@@ -212,27 +244,32 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 
 ## Références
 - Décisions fonctionnelles : [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
-  (entité Matchs = événements de type `match`).
+  (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
+  (officiels, détail dans [`officiels.md`](officiels.md)).
 - Décisions techniques : [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
-  (modélisation, heure locale, périmètre), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
+  (modélisation, heure locale, périmètre), [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
+  (modèle officiels), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
   (budget de bundle, pas de bibliothèque calendrier).
 - Contrat partagé : `libs/shared-contracts/src/lib/evenements.ts`.
 - Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
-  (`events.ts`, `scope.ts`), `apps/api/src/middleware/auth.ts`
-  (`requireAnyRole`), `migrations/0005_evenements.sql`.
+  (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`, `clock.ts`),
+  `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
+  `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/evenements/evenements.service.ts`,
   `apps/web/src/app/pages/evenements/` (`evenements.ts`, `evenements-mois.ts`,
-  `evenements-liste.ts`, `evenement-dialogue.ts`,
-  `evenement-delete-dialog.ts`, `evenements-filtres-dialogue.ts`,
-  `calendrier.ts`), `apps/web/src/app/core/auth/role.guard.ts` (garde
-  multi-rôles), `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/
-  `app.ts` (entrée de menu).
+  `evenements-liste.ts`, `evenement-consultation-dialogue.ts`,
+  `evenement-dialogue.ts`, `evenement-delete-dialog.ts`,
+  `evenements-filtres-dialogue.ts`, `calendrier.ts`),
+  `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
+  `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
+  (entrée de menu).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) (garde
-  multi-rôles) et [`referentiel-commun.md`](referentiel-commun.md) (garde-fou
-  de suppression d'équipe).
+  multi-rôles), [`referentiel-commun.md`](referentiel-commun.md) (garde-fou
+  de suppression d'équipe) et [`officiels.md`](officiels.md) (gestion des
+  officiels sur les matchs).
 
 ## Dernière mise à jour
-2026-09-21
+2026-09-22

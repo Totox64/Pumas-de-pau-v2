@@ -2,10 +2,12 @@
 
 ## Résumé
 Le `bureau-admin` gère depuis une page `/comptes` **tous les comptes**
-inscrits (identité, licence, catégorie, équipes, rôles) et peut en supprimer
-un, sur un modèle de droits fait de **rôles indépendants et cumulables**
-(`joueur` / `coach` / `bureau-admin`) plutôt que d'un cercle hiérarchique
-unique.
+inscrits (identité, licence, catégorie, équipes, rôles, diplômes) et peut en
+supprimer un ; l'`officiel-admin` y accède aussi, avec un **périmètre réduit**
+aux comptes `officiel` (nom, prénom, email, diplômes). Le modèle de droits
+est fait de **rôles indépendants et cumulables** (`joueur` / `coach` /
+`officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
+hiérarchique unique.
 
 ## Pourquoi
 Une même personne cumule souvent plusieurs casquettes (joueur **et** coach,
@@ -13,22 +15,27 @@ bureau-admin **et** coach) : le cercle hiérarchique unique ne le représentait
 pas, et donnait implicitement au bureau des accès coach qu'il n'avait pas
 forcément. Cette feature lève aussi la réserve DF-005 (attribution des rôles
 réservée à l'API, sans écran) et porte la révision de DF-001 (le cadre du MVP
-passe de 4 cercles à `public` + trois rôles cumulables). Décision de fond :
+passe de 4 cercles à `public` + rôles cumulables). L'ouverture à
+`officiel-admin` (diplômes des officiels, DF-007) est un périmètre réduit du
+même écran, pas une page distincte. Décision de fond :
 [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin).
 Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
 [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
 [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
+[DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Trois rôles **indépendants**, stockés en table de liaison `user_roles`, **sans
+Cinq rôles **indépendants**, stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
 |------|-------|
 | `joueur` | Rien de plus qu'un compte sans rôle pour l'instant — prépare un futur chantier convocations/présence. |
 | `coach` | Espace coach et effectifs **nominatifs** (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
-| `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
+| `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
+| `officiel-admin` | Accède à `/comptes` en **périmètre réduit** (diplômes des comptes `officiel`) et gère l'affectation des officiels sur les matchs. |
+| `bureau-admin` | Référentiel, page comptes en entier, attribution des rôles. |
 
 Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
@@ -44,24 +51,37 @@ sans `coach`.
 ## Comment ça marche (vue d'ensemble)
 
 ### Contrat partagé (`libs/shared-contracts/src/lib/auth.ts`)
-Source de vérité des rôles : `ROLES = ['joueur', 'coach', 'bureau-admin']`,
-`Role`, `isRole`, `hasRole(roles, required)`. `UserDto` porte `roles: readonly
-Role[]` plus l'identité (`firstName`, `lastName`, `birthDate`). `AccountDto`
-(page comptes) ajoute `age` (calculé), `licenceNumber`, `categoryId`,
-`teamIds`, `createdAt`, `updatedAt`. `UpdateAccountRequest` porte
-l'intégralité des champs éditables (remplacement complet, pas de PATCH
-partiel). Les dates de naissance (`ageAt`, `isMinorAt`, `validBirthDate`) sont
-factorisées dans `libs/shared-contracts/src/lib/birth-date.ts`, module neutre
-partagé avec le référentiel.
+Source de vérité des rôles : `ROLES = ['joueur', 'coach', 'officiel',
+'officiel-admin', 'bureau-admin']`, `Role`, `isRole`, `hasRole(roles,
+required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
+(`firstName`, `lastName`, `birthDate`) et `diplomas: readonly DiplomaCode[]`.
+`AccountDto` (page comptes, `bureau-admin`) ajoute `age` (calculé),
+`licenceNumber`, `categoryId`, `teamIds`, `diplomas`, `createdAt`,
+`updatedAt`. `OfficialAccountDto` (page comptes, `officiel-admin` sans
+`bureau-admin`) réduit un compte `officiel` à `id`, `email`, `firstName`,
+`lastName`, `diplomas`. `UsersListResponse` discrimine les deux formes par
+`scope` (`'all'` | `'officiels'`). `UpdateAccountRequest` porte l'intégralité
+des champs éditables **hors diplômes** (remplacement complet, pas de PATCH
+partiel) ; `UpdateDiplomasRequest` (`PUT /users/:id/diplomas`) est le seul
+chemin d'écriture des diplômes, sur les codes de
+[`libs/shared-contracts/src/lib/officiels.ts`](../../libs/shared-contracts/src/lib/officiels.ts)
+(voir [`officiels.md`](officiels.md)). Les dates de naissance (`ageAt`,
+`isMinorAt`, `validBirthDate`) sont factorisées dans
+`libs/shared-contracts/src/lib/birth-date.ts`, module neutre partagé avec le
+référentiel.
 
-### Modèle de données (`migrations/0004_comptes.sql`)
+### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
 non-`NULL`), `category_id` (FK optionnelle vers `categories`) et `player_id`
 (FK optionnelle vers `players`, **réservée, jamais renseignée** par cette
 feature). La colonne `role` et son `CHECK` disparaissent au profit de deux
 tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
-team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
+team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
+`0006_officiels.sql` recrée `user_roles` avec un `CHECK` élargi à `officiel`/
+`officiel-admin` et ajoute `user_diplomas(user_id, diploma, expires_at)`
+(donnée personnelle par jointure, `expires_at` réservé) — voir
+[`officiels.md`](officiels.md).
 
 ### API (`apps/api/src/`)
 - `middleware/auth.ts` : `requireRole(role)` (`401` sans session, `403` si le
@@ -86,35 +106,43 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
 
 ### Front (`apps/web/src/app/`)
 - `core/auth/role.guard.ts` (`roleGuard(role)`) : garde de route par rôle
-  requis ; hydrate la session, laisse passer si `hasRole(auth.roles(), role)`,
-  sinon redirige vers `/login` (non connecté) ou `/access-denied` (connecté
-  sans le rôle). `AuthService.roles` est un signal calculé sur
-  `currentUser()?.roles`.
-- `core/comptes/comptes.service.ts` (`ComptesService`) : `list()`,
-  `update(id, body)`, `remove(id)` sur `GET/PUT/DELETE /users`.
+  requis, ou **liste de rôles** (un seul suffit) ; hydrate la session, laisse
+  passer si `hasRole(auth.roles(), role)`, sinon redirige vers `/login` (non
+  connecté) ou `/access-denied` (connecté sans le rôle). `AuthService.roles`
+  est un signal calculé sur `currentUser()?.roles`.
+- `core/comptes/comptes.service.ts` (`ComptesService`) : `list()` (projeté
+  serveur selon l'appelant, `UsersListResponse`), `update(id, body)`,
+  `remove(id)`, `updateDiplomas(id, diplomas)` sur `GET/PUT/DELETE /users`,
+  `PUT /users/:id/diplomas`.
 - `core/comptes/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
   email), `matchesFilter` (par rôle ou `sans-role`), `sortAccounts` (tri par
   colonne avec repli sur le nom), `countSansRole`.
 - `pages/comptes/` : la page `Comptes` (route `/comptes`,
-  `canActivate: [roleGuard('bureau-admin')]`) affiche un **tableau** en
-  desktop et des **cartes** en mobile (bascule sur `BreakpointObserver` /
-  `Breakpoints.Handset`), avec recherche, chips de filtre par rôle et tri par
-  en-tête cliquable (inversion du sens au second clic sur la même colonne).
-  Un bandeau de synthèse affiche le nombre de comptes et de comptes sans rôle.
-  Chaque ligne/carte signale visuellement le compte courant (« Vous »).
-  L'édition ouvre `CompteEditDialog` (formulaire réactif : identité, licence,
-  catégorie, équipes, cases à cocher par rôle) ; la case `bureau-admin` est
-  désactivée sur son propre compte. Si l'appelant modifie ses propres rôles
-  (`joueur`/`coach`, `bureau-admin` étant verrouillé pour soi), un premier
-  clic sur « Enregistrer » n'envoie rien : un bandeau l'avertit qu'il sera
-  déconnecté immédiatement (tout changement de rôles révoque les sessions,
-  DT-032) et qu'il devra se reconnecter ; un second clic confirme et envoie
-  la requête. C'est une confirmation front (UX) ; le garde-fou serveur
-  (révocation) est inchangé. La suppression ouvre `CompteDeleteDialog`,
-  qui exige de **saisir le mot `SUPPRIMER`** pour activer le bouton de
-  confirmation ; le bouton supprimer est également désactivé sur son propre
-  compte.
+  `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
+  `scope` renvoyé par `GET /users` pour adapter son affichage. En `scope:
+  'all'` (`bureau-admin`), tableau en desktop et **cartes** en mobile
+  (bascule sur `BreakpointObserver` / `Breakpoints.Handset`), avec recherche,
+  chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
+  second clic sur la même colonne) ; un bandeau de synthèse affiche le nombre
+  de comptes et de comptes sans rôle ; chaque ligne/carte signale
+  visuellement le compte courant (« Vous »). L'édition ouvre
+  `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
+  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
+  `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
+  est désactivée sur son propre compte. Si l'appelant modifie ses propres
+  rôles (`bureau-admin` étant verrouillé pour soi), un premier clic sur
+  « Enregistrer » n'envoie rien : un bandeau l'avertit qu'il sera déconnecté
+  immédiatement (tout changement de rôles révoque les sessions, DT-032) et
+  qu'il devra se reconnecter ; un second clic confirme et envoie la requête.
+  C'est une confirmation front (UX) ; le garde-fou serveur (révocation) est
+  inchangé. La suppression ouvre `CompteDeleteDialog`, qui exige de
+  **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
+  bouton supprimer est également désactivé sur son propre compte. En
+  `scope: 'officiels'` (`officiel-admin` sans `bureau-admin`), la liste est
+  réduite aux comptes `officiel` et à leurs champs autorisés ; seule action,
+  `CompteDiplomesDialog` (`PUT /users/:id/diplomas`) — voir
+  [`officiels.md`](officiels.md).
 - `pages/bureau-admin-hub/` : hub de l'espace bureau, simple navigation vers
   Référentiel et Comptes (pas de fetch).
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
@@ -122,32 +150,33 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`.
   côté back.
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
-- Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`,
-  aux côtés de « Espace coach » (si `coach`) et « Bureau admin » (si
-  `bureau-admin`).
+- Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`
+  **ou** `officiel-admin`, aux côtés de « Espace coach » (si `coach`) et
+  « Bureau admin » (si `bureau-admin`).
 
 ## API comptes (`apps/api/src/routes/users.ts`)
-Toutes les routes exigent `requireRole('bureau-admin')`.
 
-| Endpoint | Effet | Réponses |
-|---|---|---|
-| `GET /users` | Liste tous les comptes en `AccountDto[]`. | `200 { accounts }` |
-| `PUT /users/:id` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
-| `DELETE /users/:id` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
+| Endpoint | Protection | Effet | Réponses |
+|---|---|---|---|
+| `GET /users` | `bureau-admin` **ou** `officiel-admin` | Liste projetée par le **serveur** selon l'appelant : `{ scope: 'all', accounts: AccountDto[] }` pour `bureau-admin` (tous les comptes) ; `{ scope: 'officiels', accounts: OfficialAccountDto[] }` sinon (comptes `officiel` seulement, champs réduits — RGPD). | `200` |
+| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
+| `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte `officiel` (`UpdateDiplomasRequest`, seul chemin d'écriture) ; sans révocation de session (éligibilité relue à chaque requête). Un `officiel-admin` ciblant un compte hors de son périmètre (pas `officiel`) reçoit `404` (pas d'oracle d'existence). | `200 { diplomas }` |
+| `DELETE /users/:id` | `bureau-admin` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
 
 | Code | HTTP | Cas |
 |---|---|---|
-| `VALIDATION_ERROR` | 400 | Prénom/nom vide, date de naissance invalide, licence non entière négative, rôle inconnu, `teamIds` non tableau. |
-| `USER_NOT_FOUND` | 404 | Compte cible inexistant (déjà supprimé par un autre membre du bureau). |
+| `VALIDATION_ERROR` | 400 | Prénom/nom vide, date de naissance invalide, licence non entière négative, rôle inconnu, `teamIds` non tableau, diplôme inconnu. |
+| `USER_NOT_FOUND` | 404 | Compte cible inexistant (déjà supprimé par un autre membre du bureau), ou hors du périmètre `officiel-admin` sur `/diplomas`. |
 | `NOT_FOUND` | 404 | `categoryId` ou un `teamIds` référence une catégorie/équipe inexistante. |
 | `LICENCE_ALREADY_USED` | 409 | Numéro de licence déjà porté par un autre compte. |
 | `SELF_DEMOTION_FORBIDDEN` | 403 | L'appelant retire `bureau-admin` de son propre compte, ou tente de se supprimer. |
 | `LAST_ADMIN_FORBIDDEN` | 409 | L'opération (retrait du rôle ou suppression) laisserait zéro compte `bureau-admin`. |
 
-Une seule route (`PUT /users/:id`) porte l'ensemble des champs éditables,
-rôles compris — pas de route dédiée par champ.
+`PUT /users/:id` porte l'ensemble des champs éditables hors diplômes, rôles
+compris ; `PUT /users/:id/diplomas` est le second et seul autre chemin
+d'écriture (détail dans [`officiels.md`](officiels.md)).
 
 ## Garde-fous serveur (non contournables par le front)
 - **Pas d'auto-retrait de `bureau-admin`, pas d'auto-suppression** : un
@@ -174,16 +203,20 @@ rôles compris — pas de route dédiée par champ.
   l'index `user-sessions:<userId>` tenu par `createSession`/`destroySession`.
 
 ## Comment l'utiliser
-- **Consulter/gérer les comptes** : se connecter en `bureau-admin`, ouvrir
-  « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
-- **Attribuer ou retirer un rôle** : ouvrir le compte concerné, cocher/
-  décocher `joueur` / `coach` / `bureau-admin`, enregistrer — le compte visé
+- **Consulter/gérer tous les comptes** : se connecter en `bureau-admin`,
+  ouvrir « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
+- **Gérer les diplômes des officiels** : se connecter en `bureau-admin` ou
+  `officiel-admin`, ouvrir « Comptes », dialogue diplômes du compte visé
+  (`PUT /users/:id/diplomas`) — voir [`officiels.md`](officiels.md).
+- **Attribuer ou retirer un rôle** (réservé `bureau-admin`) : ouvrir le
+  compte concerné, cocher/décocher un rôle, enregistrer — le compte visé
   perd immédiatement ses sessions actives si ses rôles changent, et reçoit
   ses nouveaux rôles à sa prochaine connexion. Sur son propre compte, un
   premier « Enregistrer » se contente d'avertir de la déconnexion à venir ;
   le second clic confirme et envoie la requête.
-- **Supprimer un compte** : dialogue d'édition → « Supprimer » → saisir
-  `SUPPRIMER` → confirmer. Indisponible sur son propre compte.
+- **Supprimer un compte** (réservé `bureau-admin`) : dialogue d'édition →
+  « Supprimer » → saisir `SUPPRIMER` → confirmer. Indisponible sur son
+  propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
   avec `firstName`, `lastName`, `birthDate` en plus d'email/mot de passe ; le
   compte est créé sans rôle.
@@ -191,7 +224,6 @@ rôles compris — pas de route dédiée par champ.
 ## Périmètre & limites connues
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
   ni éditable) ; pas de création automatique de fiche joueur associée.
-- Pas de gestion des diplômes/officiels depuis cette page (chantier dédié).
 - Pas de création de compte, de changement d'email ni de réinitialisation de
   mot de passe depuis la page comptes.
 - Les équipes liées à un compte (`user_teams`) sont une simple liste, sans
@@ -210,22 +242,29 @@ rôles compris — pas de route dédiée par champ.
 
 ## Références
 - Décisions : [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-  (rôles cumulables, garde-fous admin), [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
+  (rôles cumulables, garde-fous admin, périmètre `officiel-admin`),
+  [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
+  (diplômes), [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
   [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
+  [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
-  `libs/shared-contracts/src/lib/birth-date.ts`.
+  `libs/shared-contracts/src/lib/birth-date.ts`,
+  `libs/shared-contracts/src/lib/officiels.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
-  `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`.
+  `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
+  `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/comptes/` (`comptes.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/comptes/` (`comptes.ts`,
-  `compte-edit-dialog.ts`, `compte-delete-dialog.ts`),
-  `apps/web/src/app/pages/bureau-admin-hub/`,
+  `compte-edit-dialog.ts`, `compte-delete-dialog.ts`,
+  `compte-diplomes-dialog.ts`), `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
+- Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
+  diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-09-20
+2026-09-22

@@ -1,10 +1,11 @@
 # Identité & droits (rôles cumulables)
 
 ## Résumé
-Chaque personne qui utilise le site (visiteur, joueur, coach, membre du
-bureau) dispose d'un compte optionnel et d'un **jeu de rôles indépendants et
-cumulables** (`joueur` / `coach` / `bureau-admin`, liste vide autorisée) ;
-toute page ou action interne n'est accessible qu'aux comptes portant le rôle
+Chaque personne qui utilise le site (visiteur, joueur, coach, officiel,
+membre du bureau) dispose d'un compte optionnel et d'un **jeu de rôles
+indépendants et cumulables** (`joueur` / `coach` / `officiel` /
+`officiel-admin` / `bureau-admin`, liste vide autorisée) ; toute page ou
+action interne n'est accessible qu'aux comptes portant l'un des rôles
 requis, la décision d'accès étant **toujours vérifiée par le serveur**.
 
 ## Pourquoi
@@ -18,7 +19,7 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Trois rôles indépendants, **sans hiérarchie**, un compte peut en porter
+Cinq rôles indépendants, **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
@@ -27,6 +28,8 @@ plusieurs ou aucun (source de vérité :
 | `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session — pas un rôle. |
 | `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
 | `coach` | Accède en plus aux écrans de gestion d'équipe et à l'effectif nominatif. |
+| `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
+| `officiel-admin` | Accède à la page comptes en périmètre réduit (diplômes des officiels) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
@@ -48,7 +51,9 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 
 L'attribution des rôles se fait via `PUT /users/:id` (voir
 [`comptes.md`](comptes.md)) : remplacement complet des champs éditables d'un
-compte, dont `roles`, réservé `bureau-admin`.
+compte, dont `roles`, réservé `bureau-admin`. Les diplômes d'un compte
+`officiel` sont un chemin d'écriture distinct, `PUT /users/:id/diplomas`
+(`bureau-admin` **ou** `officiel-admin` — voir [`officiels.md`](officiels.md)).
 
 Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `INVALID_CREDENTIALS`, `EMAIL_ALREADY_USED`, `UNAUTHENTICATED`, `FORBIDDEN`,
@@ -248,11 +253,12 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (Angular Material), [DT-012](../decisions/decisions-techniques.md#dt-012-hachage-des-mots-de-passe--pbkdf2-via-webcrypto)
   (PBKDF2), [DT-013](../decisions/decisions-techniques.md#dt-013-structure-du-monorepo-et-frontières-de-modules)
   (frontière `shared-contracts`), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-  (rôles cumulables, page comptes).
+  (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/`,
-  `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`.
+  `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
+  `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
   `role.guard.ts`, `role-label.ts`), `apps/web/src/app/pages/` (`login/`,
   `register/`, `access-denied/`, `coach-space/`, `bureau-admin-hub/`),
@@ -260,9 +266,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/web/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
-  comptes et rôles, et [`evenements.md`](evenements.md) pour un exemple
+  comptes et rôles, [`evenements.md`](evenements.md) pour un exemple
   d'écran ouvert à plusieurs rôles indépendants (`requireAnyRole`,
-  `roleGuard` en liste).
+  `roleGuard` en liste), et [`officiels.md`](officiels.md) pour les rôles
+  `officiel`/`officiel-admin`.
 
 ## Dernière mise à jour
-2026-09-21
+2026-09-22

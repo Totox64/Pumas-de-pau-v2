@@ -1,0 +1,306 @@
+# Gestion des officiels (arbitres et scoreurs)
+
+## Résumé
+Un compte portant le rôle `officiel` voit les matchs où ses diplômes le
+rendent éligible et y répond **présent sur un poste** ou **absent** ; un
+`officiel-admin` définit le besoin de chaque match, gère les diplômes des
+officiels et **verrouille** la liste des retenus.
+
+## Pourquoi
+Réalise les deux chantiers officiels (liste + diplômes ; affectation aux
+matchs) entrés au MVP par
+[DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs),
+détaillés par
+[DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
+(éligibilité par diplôme, réponse sur un seul poste, verrouillage par
+l'admin). S'appuie sur les rôles indépendants et la page comptes
+([DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)),
+sur l'entité événements
+([DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes))
+et sur le modèle dédié
+([DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)).
+Cohérent avec
+[DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach) :
+le nominatif des réponses n'est jamais public, réservé à l'admin (candidats)
+ou révélé une fois verrouillé (retenus).
+
+## Les rôles (indépendants, sans hiérarchie)
+Cinq rôles au total, cumulables, sans hiérarchie
+([`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
+
+| Rôle | Accès |
+|------|-------|
+| `officiel` | Voit les matchs où il est éligible ou a déjà répondu ; répond présent (un poste) ou absent. |
+| `officiel-admin` | Voit tous les matchs, gère les diplômes des officiels depuis `/comptes`, verrouille/déverrouille la liste des retenus par match. |
+
+`officiel` et `officiel-admin` ne se supposent pas l'un l'autre, et ne
+donnent accès ni à `coach` ni à `bureau-admin` : un `officiel-admin` seul ne
+voit ni le référentiel ni l'effectif nominatif des équipes.
+
+## Le modèle : diplômes, besoin, effectif
+
+### Diplômes (liste codée)
+`libs/shared-contracts/src/lib/officiels.ts` (`OFFICIAL_DIPLOMAS`) porte la
+liste **codée en dur** (pas de référentiel en base, choix YAGNI acté par
+DT-035) : `AF1`/`AF2` (poste arbitre, niveaux 1/2), `SF1`/`SF2` (poste
+scoreur, niveaux 1/2), `UC_REGLE` (prérequis informatif, `post: null`,
+n'ouvre aucun poste). Stockés par compte dans `user_diplomas` (donnée
+**personnelle** par jointure, jamais servie au public), colonne `expires_at`
+réservée (péremption non implémentée). Hiérarchie **dans** le poste
+seulement : un niveau détenu N couvre tout besoin de niveau ≤ N du **même**
+poste (`heldLevel`, `isEligible`) — un `AF2` ne couvre jamais un besoin
+scoreur.
+
+### Besoin (`OfficialsRequirement`)
+Par poste (`arbitre`/`scoreur`), un couple `{ count, minLevel }` (`count = 0`
+⇔ `minLevel = null`, borné à `OFFICIALS_COUNT_MAX = 10`, un seul niveau
+minimum par poste et par match). Porté par deux satellites 1:1 (migration
+0006, DT-035, colonnes identiques via `requirement-rows.ts`) :
+- `team_official_defaults` : besoin par défaut d'une équipe (`TeamDto.officialDefaults`,
+  éditable dans l'écran Équipes du référentiel, `null` = pas de défaut).
+- `match_officials` : besoin **propre au match**, plus `locked_at` (verrou).
+  À la création d'un match, le formulaire **pré-remplit** le besoin avec le
+  défaut de l'équipe choisie (front, `evenement-dialogue.ts`,
+  `applyTeamDefault`) ; l'utilisateur peut l'ajuster avant envoi — c'est la
+  valeur soumise dans `EventInput.officials` qui est persistée, pas une copie
+  faite côté serveur à l'insertion.
+
+### Réponses (`event_official_responses`)
+Une ligne par `(event_id, user_id)` — la **clé primaire impose un seul
+poste** par officiel et par match : répondre présent sur un autre poste
+remplace la réponse précédente (`retained` remis à 0). `retained` n'a de sens
+que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
+
+## Le flux : besoin → visibilité → réponse → verrouillage
+1. **Besoin** : un `coach`/`bureau-admin` crée ou édite un match (écran
+   Événements) et fixe son besoin en officiels (pré-rempli depuis le défaut
+   de l'équipe).
+2. **Visibilité** (`apps/api/src/evenements/access.ts`, `canSee`) : un match
+   est visible par qui peut l'éditer (équipe dans le périmètre), par
+   l'`officiel-admin` (tous les matchs), et par un `officiel` **éligible sur
+   au moins un poste du besoin, ou ayant déjà répondu** (pour continuer à
+   voir un match où il a répondu même si le besoin change ensuite).
+3. **Réponse** (`PUT /events/:id/officiels/reponse`) : un `officiel` répond
+   présent sur **un** poste où il est éligible, ou absent — refusé si le
+   match est verrouillé (`409 MATCH_LOCKED`) ou a commencé
+   (`409 MATCH_STARTED`, comparaison à `nowLocal()`, heure Europe/Paris) ou
+   s'il n'est pas éligible sur le poste demandé (`403 NOT_ELIGIBLE`).
+4. **Verrouillage** (`PUT /events/:id/officiels/verrou`, `officiel-admin`
+   seul) : sélectionne, par poste, des officiels **présents et encore
+   éligibles** (un besoin durci après coup peut rendre un présent
+   inéligible) ; nombre libre, plus ou moins que le besoin. Fige
+   `locked_at` et `retained` en un seul `batch`. Un match verrouillé fige
+   son **besoin**, son **type** et interdit sa **suppression**
+   (`409 MATCH_LOCKED`) tant qu'il n'est pas déverrouilli
+   (`DELETE .../verrou`, réponses conservées, retenus effacés).
+5. **Effectif** (`computeStaffing`) : `none` (aucun besoin), `insufficient`
+   ou `complete` — comparé aux **présents éligibles** avant verrouillage, aux
+   **retenus** après.
+
+## Périmètre d'accès (`resolveAccess`, `apps/api/src/evenements/scope.ts`)
+Résolu à **chaque requête**, jamais mis en session (les diplômes et
+rattachements peuvent changer sans reconnexion) :
+
+| Champ | Contenu |
+|-------|---------|
+| `teamScope` | Équipes **éditables** : `'all'` (bureau-admin), `user_teams` (coach), vide sinon (un officiel/officiel-admin n'édite aucun événement). |
+| `officialsAdmin` | `true` si le rôle `officiel-admin` est porté. |
+| `official` | Niveaux détenus par poste (`heldLevels`, lus depuis `user_diplomas`) si le rôle `officiel` est porté, sinon `null`. |
+
+`GET /events/teams` (sélecteur/filtre d'équipe) renvoie, en plus des équipes
+éditables, **toutes les équipes** du club à un `officiel`/`officiel-admin`
+(`seesAllTeams`) — nom d'équipe seulement, aucune donnée personnelle.
+
+## Page Comptes ouverte à `officiel-admin` (périmètre réduit)
+`GET /users` projette selon l'appelant
+(`UsersListResponse`, filtrage **serveur**, RGPD) :
+- `bureau-admin` → `{ scope: 'all', accounts: AccountDto[] }` (tous les
+  comptes, tous les champs, inchangé).
+- `officiel-admin` sans `bureau-admin` → `{ scope: 'officiels', accounts:
+  OfficialAccountDto[] }` : **seuls les comptes portant `officiel`**,
+  réduits à `id`, `email`, `firstName`, `lastName`, `diplomas` — ni
+  naissance, ni licence, ni équipes, ni rôles.
+
+Seule écriture ouverte à `officiel-admin` : `PUT /users/:id/diplomas`
+(remplacement complet des diplômes, `requireAnyRole('bureau-admin',
+'officiel-admin')`), sans révocation de session (l'éligibilité est relue à
+chaque requête, pas figée au login). Un `officiel-admin` ciblant un compte
+qui n'est pas `officiel` reçoit `404 USER_NOT_FOUND` (pas d'oracle
+d'existence sur les comptes hors de son périmètre). Voir aussi
+[`comptes.md`](comptes.md).
+
+## Contrat d'API
+`libs/shared-contracts/src/lib/officiels.ts` (diplômes, besoin, effectif,
+DTO réponse/résumé/détail/verrou) et `evenements.ts` (`MatchEventDto.officials`,
+`EventListItemDto.officials`). Implémenté dans `apps/api/src/routes/events.ts`,
+ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
+'bureau-admin', 'officiel', 'officiel-admin')`) :
+
+| Endpoint | Effet |
+|----------|-------|
+| `GET /events` | `EventListItemDto[]` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement) filtré par visibilité (`canSee`). |
+| `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
+| `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
+| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé. |
+| `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis) ; réponses conservées, `retained` effacé. |
+
+Codes d'erreur ajoutés à `EVENEMENTS_ERROR_CODES` : `MATCH_LOCKED`,
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH` (voir
+[`evenements.md`](evenements.md) pour les codes déjà existants).
+`PUT`/`DELETE /events/:id` refusent tout changement de besoin/type ou une
+suppression sur un match verrouillé (`409 MATCH_LOCKED`).
+
+`apps/api/src/routes/referentiel.ts` porte le défaut d'équipe :
+`officialDefaults` optionnel sur `POST /teams` et `PUT /teams/:id`
+(`undefined` = inchangé, `null` = suppression, objet = besoin validé).
+
+## Modèle de données
+`migrations/0006_officiels.sql` (voir commentaire d'en-tête pour le détail) :
+`user_roles` recréée avec un `CHECK` élargi à `officiel`/`officiel-admin`
+(SQLite ne modifie pas un `CHECK` en place) ; `user_diplomas` (diplômes d'un
+compte, `expires_at` réservé) ; `team_official_defaults` et `match_officials`
+(satellites 1:1, colonnes de besoin identiques + `locked_at` sur le second) ;
+`event_official_responses` (PK `(event_id, user_id)`, `CHECK` couplant
+`response`/`post`/`retained`). `match_officials` est rétro-rempli à 0 × 0
+pour les matchs déjà existants.
+
+## Écran front
+`apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts` est la
+**fenêtre unique de consultation** d'un événement, projetée selon ce que le
+serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
+officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
+pas de bloc officiels. Actions : Modifier/Supprimer (éditable), Présent/
+Absent avec choix du poste si plusieurs sont éligibles (`officiel`),
+Verrouiller/Déverrouiller avec sélection des retenus par poste
+(`officiel-admin`). Les erreurs serveur sont mappées par code
+(`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
+`EVENT_NOT_FOUND` → fermeture + rechargement de la fenêtre).
+
+Composants partagés (`apps/web/src/app/shared/officiels/`), sans dépendance
+Angular, testables isolément :
+- `officiels-affichage.ts` : libellés de poste/diplôme, résumé de besoin
+  (`requirementSummary`), statut personnel (`myStatus` :
+  à-répondre/présent/absent/retenu/non-retenu), filtres statut/effectif,
+  ligne d'effectif compacte (`officialsLine`).
+- `officiels-besoin-champs.ts`/`.html` : champ de formulaire réutilisable
+  (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
+  d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
+
+Page Événements (`evenements.ts`) : filtres supplémentaires **Statut**
+(affiché à un `officiel`, sur son propre statut) et **Effectif** (affiché à
+l'`officiel-admin`, sur `insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) ;
+un compteur de matchs « à répondre » badge le bouton de filtres mobile ; un
+en-tête « Vos diplômes » (chips) et un message dérivé (« vous pouvez
+arbitrer et/ou tenir la feuille de score ») s'affichent à un `officiel` ; un
+`officiel` sans diplôme et sans autre rôle éditeur voit un état dédié
+(aucun match ne peut lui être proposé).
+
+Page Comptes (`apps/web/src/app/pages/comptes/`) : un `officiel-admin` sans
+`bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
+sans les actions d'édition complète ; seule action disponible,
+`compte-diplomes-dialog.ts` (`PUT /users/:id/diplomas`). Le dialogue
+d'édition complet (`compte-edit-dialog.ts`, réservé `bureau-admin`) porte en
+plus les cases `officiel`/`officiel-admin` et, si `officiel` est coché, les
+cases à cocher par diplôme (`OFFICIAL_DIPLOMAS`), enregistrées par un second
+appel dédié (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`.
+
+Écran Équipes (référentiel, `pages/referentiel/teams/`) : champ « Officiels
+par défaut » (`app-officiels-besoin-champs`) sur la création/édition d'une
+équipe, affiché en résumé dans la liste.
+
+Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
+`officiel-admin` (`canSeeComptes`), entrée « Événements » visible aussi à
+`officiel`/`officiel-admin` (`canSeeEvenements`).
+
+## Comment l'utiliser
+- **Répondre à un match** : se connecter avec un compte portant `officiel`,
+  ouvrir `/evenements`, ouvrir un match visible, choisir Présent (poste) ou
+  Absent.
+- **Gérer le besoin par défaut d'une équipe** : `/referentiel/equipes`
+  (`bureau-admin`), champ « Officiels par défaut » à la création/édition.
+- **Ajuster le besoin d'un match** : dialogue d'édition de l'événement
+  (`coach`/`bureau-admin`), pré-rempli depuis le défaut de l'équipe.
+- **Verrouiller/déverrouiller les officiels d'un match** : se connecter en
+  `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
+  présents éligibles à retenir par poste, « Verrouiller » (ou
+  « Déverrouiller »).
+- **Attribuer/modifier des diplômes** : `/comptes` (`bureau-admin` ou
+  `officiel-admin`), ouvrir le dialogue diplômes du compte officiel visé.
+- **Attribuer le rôle `officiel`/`officiel-admin`** : `/comptes`, réservé
+  `bureau-admin` (dialogue d'édition complet).
+
+## Périmètre & limites connues
+- **Péremption des diplômes hors périmètre** : `user_diplomas.expires_at`
+  est une colonne réservée, ni lue ni écrite par cette version (DF-007,
+  DT-035).
+- **Un seul niveau minimum par poste et par match** : pas de besoin
+  hétérogène (ex. deux arbitres de niveaux différents sur un même match) ;
+  c'est l'admin qui choisit qui retenir au verrouillage.
+- **Un seul poste par officiel et par match**, imposé par la clé primaire de
+  `event_official_responses` — un officiel double diplômé ne peut pas se
+  déclarer présent sur les deux postes du même match.
+- **Un silencieux ou un absent ne peut jamais être retenu** au verrouillage
+  (choix acté, DF-007) — seuls les présents encore éligibles le peuvent.
+- **Aucune notification** : ni au besoin publié, ni à la réponse, ni au
+  verrouillage.
+- **Match devenu entraînement** : `PUT /events/:id` supprime le besoin
+  (`match_officials`) et **toutes les réponses** de ce match
+  (`event_official_responses`) — perte assumée, un entraînement ne porte pas
+  d'officiels ; refusé si le match était verrouillé (déverrouiller d'abord).
+- **Volumétrie club** : réponses et officiels (comptes `officiel`) sont
+  chargés intégralement en mémoire par requête (`listAll`, `listOfficials`),
+  cohérent avec le choix déjà assumé pour `EventRepository.list` (voir
+  [`evenements.md`](evenements.md)).
+- **Enveloppe d'erreur sans détail** au refus de verrouillage
+  (`400 VALIDATION_ERROR` générique) : le front ne distingue pas *lequel*
+  des retenus n'est plus présent/éligible, seulement qu'il faut revérifier
+  la sélection.
+- **Diplômes codés en dur** dans `shared-contracts` (pas de référentiel en
+  base) : ajouter un diplôme est une PR (contrat + `CHECK` de migration),
+  choix YAGNI assumé (DT-035).
+- **`resolveTeamScope` vide hors `coach`/`bureau-admin`** : un `officiel`/
+  `officiel-admin` sans l'un de ces deux rôles n'édite aucun événement,
+  même les siens.
+
+## Références
+- Décisions fonctionnelles :
+  [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
+  (chantiers officiels au MVP),
+  [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
+  (règles métier),
+  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
+  (nominatif restreint, cohérence).
+- Décisions techniques :
+  [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
+  (rôles, page comptes),
+  [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
+  (événements, satellite),
+  [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
+  (modèle détaillé), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
+  (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
+  (autorisation côté serveur), [DT-028](../decisions/decisions-techniques.md#dt-028-fake-d1-de-test-unique-référentiel--socle)
+  (fake D1 unique).
+- Contrat partagé : `libs/shared-contracts/src/lib/officiels.ts`,
+  `libs/shared-contracts/src/lib/evenements.ts` (union `MatchEventDto`),
+  `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
+  `UsersListResponse`).
+- Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
+  `official-responses.ts`, `events.ts`, `clock.ts`), `apps/api/src/officiels/requirement-rows.ts`,
+  `apps/api/src/routes/events.ts`, `apps/api/src/routes/users.ts`,
+  `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
+  `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`.
+- Front : `apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts`,
+  `apps/web/src/app/pages/evenements/evenement-dialogue.ts` (pré-remplissage
+  du besoin), `apps/web/src/app/pages/comptes/` (`comptes.ts`,
+  `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
+  `apps/web/src/app/pages/referentiel/teams/` (défaut d'équipe),
+  `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,
+  `officiels-besoin-champs.ts`), `apps/web/src/app/app.routes.ts`,
+  `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
+- Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre
+  d'équipes, garde-fous), [`comptes.md`](comptes.md) (page comptes,
+  périmètre réduit `officiel-admin`), [`identite-et-droits.md`](identite-et-droits.md)
+  (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
+
+## Dernière mise à jour
+2026-09-22

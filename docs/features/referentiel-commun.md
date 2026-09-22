@@ -71,7 +71,11 @@ Le rattachement joueur ↔ équipe est matérialisé par une **FK simple**
 (`players.team_id`, choix YAGNI) : un joueur rattaché apparaît dans
 l'effectif de son équipe **sans re-saisie ailleurs** (2ᵉ critère
 d'acceptation US-002). Le roster multi-équipes (US-008, à venir) pourra
-introduire une table de liaison sans casser ce schéma.
+introduire une table de liaison sans casser ce schéma. Une équipe porte
+aussi un **besoin par défaut en officiels** (`TeamDto.officialDefaults`,
+satellite `team_official_defaults`, `null` = pas de défaut), copié dans le
+formulaire à la création d'un match de cette équipe — voir
+[`officiels.md`](officiels.md).
 
 Une catégorie et une équipe peuvent aussi être référencées par un **compte**
 (catégorie de licence, équipes liées) via la page comptes — voir
@@ -133,7 +137,7 @@ que `core/auth/auth.service.ts`) :
 |-------|-------|---------|
 | `/referentiel` | `referentiel-home` | Hub de navigation vers les 3 CRUD. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
-| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), lien vers l'effectif. |
+| `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif. |
 | `/referentiel/joueurs` | `players` | CRUD joueurs, rattachement à une équipe, badge « Mineur » (dérivé `isMinor`). |
 | `/referentiel/equipes/:id/effectif` | `effectif` | Vue **lecture seule** du roster complet d'une équipe. |
 
@@ -206,17 +210,21 @@ incrément ultérieur si le besoin le justifie.
 - Décisions techniques : [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur uniquement, données en UE), [DT-031](../decisions/decisions-techniques.md#dt-031-thème-club-identité-visuelle--mapping-angular-material)
   (thème Material / tokens), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-  (rôles cumulables, garde-fous de suppression sur les comptes).
+  (rôles cumulables, garde-fous de suppression sur les comptes),
+  [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
+  (besoin par défaut en officiels d'une équipe).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`.
 - Back : `apps/api/src/routes/referentiel.ts`, `apps/api/src/referentiel/`
-  (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`.
+  (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
+  `migrations/0006_officiels.sql` (`team_official_defaults`).
 - Front : `apps/web/src/app/core/referentiel/referentiel.service.ts`,
   `apps/web/src/app/pages/referentiel/` (`referentiel-home/`, `categories/`,
   `teams/`, `players/`, `effectif/`), `apps/web/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
-  catégorie/équipes) et [`evenements.md`](evenements.md) (garde-fou de
-  suppression d'équipe rattachée à des événements).
+  catégorie/équipes), [`evenements.md`](evenements.md) (garde-fou de
+  suppression d'équipe rattachée à des événements) et
+  [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-09-21
+2026-09-22
