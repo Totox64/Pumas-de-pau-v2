@@ -1,25 +1,29 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
-  EMPTY_REQUIREMENT, EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_TYPES, checkEventTimes, validLocalDateTime,
-  type EventDto, type EventInput, type EventType, type TeamDto,
+  EMPTY_REQUIREMENT, EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_TYPES, checkEventTimes, sameRequirement, validLocalDateTime,
+  type EventDto, type EventInput, type EventTeamDto, type EventType, type OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
+import { requirementSummary } from '../../shared/officiels/officiels-affichage';
 import { addMinutes, dateOf, eventLabel, formatDayFull, todayLocal, typeLabel } from './calendrier';
 import { EvenementDeleteDialog, type EvenementDeleteDialogData } from './evenement-delete-dialog';
 
 export interface EvenementDialogueData {
   readonly mode: 'create' | 'edit';
   readonly event?: EventDto;
-  readonly teams: readonly TeamDto[];
+  readonly teams: readonly EventTeamDto[];
   /** Création : jour pré-rempli (`YYYY-MM-DD`). */
   readonly initialDate?: string;
   readonly teamName: (id: string) => string;
@@ -71,7 +75,7 @@ function meetingBeforeStart(control: AbstractControl<string>): ValidationErrors 
  */
 @Component({
   selector: 'app-evenement-dialogue',
-  imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule],
+  imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatDialogModule, MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, OfficielsBesoinChamps],
   templateUrl: './evenement-dialogue.html',
   styleUrl: './evenement-dialogue.scss',
 })
@@ -89,8 +93,15 @@ export class EvenementDialogue {
   /** Création : la fin suit le début tant que l'utilisateur ne l'a pas touchée. */
   private endEdited = this.data.mode === 'edit';
 
+  protected readonly editableTeams = this.data.teams.filter((t) => t.editable);
+  protected readonly locked = this.data.event?.type === 'match' && this.data.event.locked;
+  protected readonly requirementSummary = requirementSummary;
+  /** Création : le changement d'équipe re-copie le défaut tant que la section n'a pas été touchée. */
+  private officialsTouched = this.data.mode === 'edit';
+  protected readonly expanded = signal(false);
+
   protected readonly form = this.fb.group({
-    teamId: [this.data.event?.teamId ?? this.data.teams[0]?.id ?? '', [Validators.required]],
+    teamId: [this.data.event?.teamId ?? this.editableTeams[0]?.id ?? '', [Validators.required]],
     type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [Validators.required]),
     title: [this.data.event?.title ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.title)]],
     startsAt: [this.data.event?.startsAt ?? `${this.data.initialDate ?? todayLocal()}T18:00`, [Validators.required, localDateTimeValidator]],
@@ -98,13 +109,28 @@ export class EvenementDialogue {
     meetingAt: ['', [localDateTimeValidator, meetingBeforeStart]],
     location: [this.data.event?.location ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.location)]],
     notes: [this.data.event?.notes ?? '', [maxLengthTrimmed(EVENT_TEXT_MAX.notes)]],
+    officials: this.fb.control<OfficialsRequirement>(
+      { value: this.data.event?.type === 'match' ? this.data.event.officials : EMPTY_REQUIREMENT, disabled: this.locked },
+    ),
   });
 
   /** Bornes de longueur des champs libres (attribut `maxlength`, cap de saisie). */
   protected readonly textMax = EVENT_TEXT_MAX;
 
+  protected readonly type = toSignal(this.form.controls.type.valueChanges, { initialValue: this.form.controls.type.value });
+  protected readonly officials = toSignal(this.form.controls.officials.valueChanges, { initialValue: this.form.controls.officials.value });
+  protected readonly teamId = toSignal(this.form.controls.teamId.valueChanges, { initialValue: this.form.controls.teamId.value });
+
+  /** « 2 AF1 · 1 SF1 — défaut U15 » si la valeur est encore le défaut de l'équipe, sinon le résumé seul. */
+  protected readonly officialsSummary = computed(() => {
+    const team = this.data.teams.find((t) => t.id === this.teamId());
+    const value = this.officials();
+    const fromDefault = team?.officialDefaults && sameRequirement(team.officialDefaults, value);
+    return fromDefault ? `${requirementSummary(value)} — défaut ${team.name}` : requirementSummary(value);
+  });
+
   constructor() {
-    const { startsAt, endsAt, meetingAt } = this.form.controls;
+    const { startsAt, endsAt, meetingAt, teamId, type } = this.form.controls;
     endsAt.setValue(this.data.event?.endsAt ?? addMinutes(startsAt.value, DEFAULT_DURATION_MIN), { emitEvent: false });
     meetingAt.setValue(this.data.event?.meetingAt ?? '', { emitEvent: false });
     startsAt.valueChanges.subscribe((start) => {
@@ -112,6 +138,25 @@ export class EvenementDialogue {
       endsAt.updateValueAndValidity({ emitEvent: false });
       meetingAt.updateValueAndValidity({ emitEvent: false });
     });
+    if (this.data.mode === 'create') {
+      this.applyTeamDefault(teamId.value);
+      teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
+    } else {
+      this.expanded.set(false);
+    }
+    if (this.locked) type.disable();
+  }
+
+  private applyTeamDefault(teamId: string): void {
+    if (this.officialsTouched) return;
+    const def = this.data.teams.find((t) => t.id === teamId)?.officialDefaults ?? null;
+    this.form.controls.officials.setValue(def ?? EMPTY_REQUIREMENT, { emitEvent: true });
+    this.expanded.set(def === null);
+  }
+
+  /** Appelé à l'ouverture du panneau ou à la première saisie : fige la copie du défaut. */
+  protected markOfficialsTouched(): void {
+    this.officialsTouched = true;
   }
 
   /** Appelé par le template sur `(input)` du champ fin. */
@@ -135,8 +180,7 @@ export class EvenementDialogue {
     const text = (v: string): string | null => (v.trim().length > 0 ? v.trim() : null);
     const base = { teamId: raw.teamId, title: text(raw.title), startsAt: raw.startsAt, endsAt: raw.endsAt, meetingAt: raw.meetingAt ? raw.meetingAt : null, location: text(raw.location), notes: text(raw.notes) };
     if (raw.type === 'match') {
-      const officials = this.data.event?.type === 'match' ? this.data.event.officials : EMPTY_REQUIREMENT;
-      return { ...base, type: 'match', officials };
+      return { ...base, type: 'match', officials: raw.officials };
     }
     return { ...base, type: 'entrainement' };
   }
@@ -167,6 +211,7 @@ export class EvenementDialogue {
       case EVENEMENTS_ERROR_CODES.NOT_FOUND: return { text: "Cette équipe n'existe plus dans le référentiel." };
       case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR: return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
       case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND: return { text: "Cet événement n'existe plus.", reload: true };
+      case EVENEMENTS_ERROR_CODES.MATCH_LOCKED: return { text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le besoin ou le type.' };
       default: return { text: "L'enregistrement a échoué. Réessayez." };
     }
   }

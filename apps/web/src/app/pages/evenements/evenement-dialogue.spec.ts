@@ -4,12 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import { EMPTY_REQUIREMENT, EVENT_TEXT_MAX, type EventDto, type TeamDto } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, EVENT_TEXT_MAX, type EventDto, type EventTeamDto } from '@pumas/shared-contracts';
 import { EvenementDialogue, type EvenementDialogueData } from './evenement-dialogue';
 
-const TEAMS: TeamDto[] = [
-  { id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' },
-  { id: 't2', categoryId: 'c1', name: 'U15', officialDefaults: null, createdAt: '', updatedAt: '' },
+const TEAMS: EventTeamDto[] = [
+  { id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, editable: true, createdAt: '', updatedAt: '' },
+  { id: 't2', categoryId: 'c1', name: 'U15', officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } }, editable: true, createdAt: '', updatedAt: '' },
+  { id: 't3', categoryId: 'c1', name: 'U11', officialDefaults: null, editable: false, createdAt: '', updatedAt: '' },
 ];
 const EVENT: EventDto = {
   id: 'e1', teamId: 't2', type: 'match', title: 'Plateau', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',
@@ -134,5 +135,58 @@ describe('EvenementDialogue — édition', () => {
   it('le bouton Supprimer n’existe qu’en édition', () => {
     expect(setup().el.querySelector('[data-testid="delete"]')).toBeNull();
     expect(setup({ mode: 'edit', event: EVENT }).el.querySelector('[data-testid="delete"]')).not.toBeNull();
+  });
+});
+
+describe('EvenementDialogue — officiels', () => {
+  const DEF = { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } };
+
+  it('ne propose que les équipes éditables', () => {
+    const { c } = setup();
+    expect(c['editableTeams'].map((t) => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('en entraînement la section est absente ; en match sans défaut elle est dépliée à 0 × 0', () => {
+    const { c, fixture, el } = setup();
+    expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
+    c['form'].controls.type.setValue('match');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="officials-panel"]')).not.toBeNull();
+    expect(c['expanded']()).toBe(true);
+    expect(c['form'].controls.officials.value).toEqual(EMPTY_REQUIREMENT);
+  });
+
+  it('création : choisir une équipe à défaut copie le défaut et replie le panneau avec résumé « 2 AF1 · 1 SF1 — défaut U15 » ; tant que la section n’est pas touchée, changer d’équipe re-copie', () => {
+    const { c, fixture, el } = setup();
+    c['form'].controls.type.setValue('match');
+    c['form'].controls.teamId.setValue('t2');
+    fixture.detectChanges();
+    expect(c['form'].controls.officials.value).toEqual(DEF);
+    expect(c['expanded']()).toBe(false);
+    expect(el.querySelector('[data-testid="officials-summary"]')?.textContent).toContain('2 AF1 · 1 SF1 — défaut U15');
+    c['form'].controls.teamId.setValue('t1');
+    expect(c['form'].controls.officials.value).toEqual(EMPTY_REQUIREMENT);
+    c['form'].controls.teamId.setValue('t2');
+    c['markOfficialsTouched']();
+    c['form'].controls.officials.setValue({ ...DEF, scoreur: { count: 0, minLevel: null } });
+    c['form'].controls.teamId.setValue('t1');
+    expect(c['form'].controls.officials.value).toEqual({ ...DEF, scoreur: { count: 0, minLevel: null } });
+  });
+
+  it('envoie officials dans le corps d’un match, jamais pour un entraînement', () => {
+    const { c, http } = setup();
+    c['form'].controls.type.setValue('match');
+    c['form'].controls.teamId.setValue('t2');
+    c['save']();
+    expect(http.expectOne('/api/events').request.body).toMatchObject({ type: 'match', teamId: 't2', officials: DEF });
+  });
+
+  it('édition d’un match verrouillé : section désactivée avec mention, « Supprimer » désactivé, corps avec le besoin inchangé', () => {
+    const { c, el, http } = setup({ mode: 'edit', event: { ...EVENT, officials: DEF, locked: true, lockedAt: '2026-09-22T16:42:00.000Z' } });
+    expect(c['form'].controls.officials.disabled).toBe(true);
+    expect(el.textContent).toContain('La liste des officiels est verrouillée');
+    expect((el.querySelector('[data-testid="delete"]') as HTMLButtonElement).disabled).toBe(true);
+    c['save']();
+    expect(http.expectOne(`/api/events/${EVENT.id}`).request.body).toMatchObject({ officials: DEF });
   });
 });
