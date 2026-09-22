@@ -1,6 +1,6 @@
 ---
 name: reviewer-security
-description: Gate sécurité. Lancé automatiquement en fin de développement quand scripts/review-routing.sh le désigne (API, câblage/middleware, contrats partagés, migrations, infra/CI, dépendances). Vérifie l'authentification et l'autorisation côté serveur, la validation des entrées, la protection des données personnelles (RGPD, mineurs), la gestion des secrets et des sessions, les injections et la surface exposée. Ne modifie pas le code : produit des findings et un verdict.
+description: Gate sécurité. Lancé automatiquement en fin de développement quand scripts/review-routing.sh le désigne (API et ses specs, câblage/middleware, contrats partagés, migrations, infra/CI, dépendances). Vérifie l'authentification et l'autorisation côté serveur, la validation des entrées, la protection des données personnelles (RGPD, mineurs), la gestion des secrets et des sessions, les injections et la surface exposée. Ne modifie pas le code : produit des findings et un verdict.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

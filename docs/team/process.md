@@ -72,14 +72,14 @@ est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 | `process`           | `.claude/**`, `CLAUDE.md` (`.md` inclus)                                                      |              |              | ✔             |          |
 | `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |          |
 | `tests` (API)       | `apps/api/src/**/*.spec.ts` (preuve des garde-fous auth/rôles, DT-005/DT-032)                | ✔            |              |               | ✔        |
-| `tests`             | `*.spec.ts`, `*.spec.mjs`, `*/testing/*`, `test-setup.ts` (hors `libs/shared-contracts/**`)  | ✔            |              |               |          |
+| `tests`             | `*.spec.ts`, `*.spec.mjs`, `*/testing/*`, `*/test-setup.ts` (hors `libs/shared-contracts/**`) | ✔            |              |               |          |
 | `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/index.html`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               | ✔        |
 | `api`               | `apps/api/src/**` (frontière de sécurité, DT-006)                                             | ✔            |              | (si doc-writer) | ✔      |
 | `web` / `libs`      | `apps/web/src/**`, `libs/*/src/**`                                                            | ✔            |              | (si doc-writer) |        |
 | `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               | ✔        |
 | `infra`             | `infra/**`, `.github/**`, `*/wrangler.toml`, `scripts/**`, `apps/*/tools/**`, `.gitignore`, `.gitattributes` (hors `.md`, captés par `docs`) | | ✔ | ✔     | ✔        |
 | `deps`              | `package.json` (racine ou par projet), `pnpm-lock.yaml` (supply chain)                        |              | ✔            |               | ✔        |
-| `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔     |               |          |
+| `build`             | `nx.json`, `tsconfig.base.json`, `*/tsconfig*.json`, `pnpm-workspace.yaml`, `*/project.json`, configs eslint/vitest/vite, `*/ngsw-config.json`, commitlint |  | ✔     |               |          |
 | `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |          |
 
 > **Markdown sous une arborescence de code/infra.** Comme `docs`/`process`
