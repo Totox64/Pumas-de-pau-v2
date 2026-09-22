@@ -14,18 +14,28 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
   const close = vi.fn();
   const onTeam = vi.fn();
   const onType = vi.fn();
+  const onStatus = vi.fn();
+  const onStaffing = vi.fn();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [EvenementsFiltresDialogue],
     providers: [
       provideNoopAnimations(),
-      { provide: MAT_DIALOG_DATA, useValue: { teams: TEAMS, team: null, type: null, onTeam, onType, ...data } },
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: {
+          teams: TEAMS, team: null, type: null, onTeam, onType,
+          status: null, staffing: null, onStatus, onStaffing,
+          showStatus: false, showStaffing: false, showType: true,
+          ...data,
+        },
+      },
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
   const fixture = TestBed.createComponent(EvenementsFiltresDialogue);
   fixture.detectChanges();
-  return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, close, onTeam, onType };
+  return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, close, onTeam, onType, onStatus, onStaffing };
 }
 
 const chip = (el: HTMLElement, label: string): HTMLElement =>
@@ -62,5 +72,23 @@ describe('EvenementsFiltresDialogue', () => {
     const { el, close } = setup();
     (el.querySelector('[data-testid="close-filters"]') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalled();
+  });
+
+  it('affiche les groupes Mon statut et Effectif seulement si demandés, masque Type si showType est faux, et remonte onStatus / onStaffing en direct', () => {
+    const hidden = setup({ showStatus: false, showStaffing: false, showType: true });
+    expect(hidden.el.querySelector('[aria-label="Filtrer par statut"]')).toBeNull();
+    expect(hidden.el.querySelector('[aria-label="Filtrer par effectif"]')).toBeNull();
+    expect(hidden.el.querySelector('[aria-label="Filtrer par type"]')).not.toBeNull();
+
+    const noType = setup({ showType: false });
+    expect(noType.el.querySelector('[aria-label="Filtrer par type"]')).toBeNull();
+
+    const { c, onStatus, onStaffing } = setup({ showStatus: true, showStaffing: true });
+    c['pickStatus']('present');
+    expect(onStatus).toHaveBeenCalledWith('present');
+    expect(c['status']()).toBe('present');
+    c['pickStaffing']('verrouille');
+    expect(onStaffing).toHaveBeenCalledWith('verrouille');
+    expect(c['staffing']()).toBe('verrouille');
   });
 });

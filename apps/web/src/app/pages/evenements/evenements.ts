@@ -7,11 +7,16 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { hasRole, type EventDto, type EventListItemDto, type EventTeamDto, type EventType } from '@pumas/shared-contracts';
+import { hasRole, heldLevel, type EventDto, type EventListItemDto, type EventTeamDto, type EventType } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
+import {
+  MY_STATUS_LABELS, MY_STATUS_ORDER, STAFFING_FILTER_LABELS, STAFFING_FILTER_ORDER, diplomaShort, matchesStaffing, myStatus,
+} from '../../shared/officiels/officiels-affichage';
+import type { MyStatus, StaffingFilter } from '../../shared/officiels/officiels-affichage';
 import { dateOf, formatMonthName, groupByDay, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
+import { EvenementConsultationDialogue, type EvenementConsultationData, type EvenementConsultationResult } from './evenement-consultation-dialogue';
 import { EvenementDialogue, type EvenementDialogueData, type EvenementDialogueResult } from './evenement-dialogue';
 import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
 import { EvenementsListe } from './evenements-liste';
@@ -56,6 +61,9 @@ export class Evenements {
 
   protected readonly today = todayLocal();
   protected readonly isBureauAdmin = computed(() => hasRole(this.auth.roles(), 'bureau-admin'));
+  protected readonly isCoach = computed(() => hasRole(this.auth.roles(), 'coach'));
+  protected readonly isOfficiel = computed(() => hasRole(this.auth.roles(), 'officiel'));
+  protected readonly isOfficielAdmin = computed(() => hasRole(this.auth.roles(), 'officiel-admin'));
   protected readonly isCompact = toSignal(
     this.breakpoints.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map((r) => r.matches)),
     { initialValue: false },
@@ -76,12 +84,38 @@ export class Evenements {
   protected readonly selectedDay = signal<string | null>(null);
   protected readonly filterTeam = signal<string | null>(null);
   protected readonly filterType = signal<EventType | null>(null);
+  protected readonly filterStatus = signal<MyStatus | null>(null);
+  protected readonly filterStaffing = signal<StaffingFilter | null>(null);
 
-  /** Un filtre équipe ou type est actif (≠ Toutes/Tous) : pastille sur le ⋮ mobile. */
-  protected readonly filtersActive = computed(() => this.filterTeam() !== null || this.filterType() !== null);
+  /** Un filtre est actif (≠ Toutes/Tous) : pastille sur le ⋮ mobile. */
+  protected readonly filtersActive = computed(() =>
+    this.filterTeam() !== null || this.filterType() !== null || this.filterStatus() !== null || this.filterStaffing() !== null);
   protected readonly noTeams = computed(() => this.teamsLoaded() && this.teams().length === 0);
   protected readonly teamName = (id: string): string => this.teams().find((t) => t.id === id)?.name ?? id;
   protected readonly myTeamsLabel = computed(() => this.teams().map((t) => t.name).join(', '));
+
+  /** Au moins une équipe éditable dans le périmètre : seul un coach/bureau-admin peut créer/modifier. */
+  protected readonly canEdit = computed(() => this.teams().some((t) => t.editable));
+  /** Le filtre Type n'a de sens que pour qui distingue matchs et entraînements pour créer/organiser. */
+  protected readonly showType = computed(() => this.isCoach() || this.isBureauAdmin());
+  protected readonly myDiplomas = computed(() => this.auth.currentUser()?.diplomas ?? []);
+  /** Officiel sans diplôme, ne créant/gérant rien d'autre : aucun match ne peut lui être proposé. */
+  protected readonly noDiplomas = computed(() => this.isOfficiel() && this.myDiplomas().length === 0 && !this.canEdit() && !this.isOfficielAdmin());
+  protected readonly officialAbilities = computed(() => {
+    const diplomas = this.myDiplomas();
+    const abilities: string[] = [];
+    if (heldLevel(diplomas, 'arbitre') !== null) abilities.push('arbitrer');
+    if (heldLevel(diplomas, 'scoreur') !== null) abilities.push('tenir la feuille de score');
+    return abilities.join(' et ');
+  });
+
+  protected readonly statusOrder = MY_STATUS_ORDER;
+  protected readonly statusLabels = MY_STATUS_LABELS;
+  protected readonly staffingOrder = STAFFING_FILTER_ORDER;
+  protected readonly staffingLabels = STAFFING_FILTER_LABELS;
+  protected readonly diplomaShort = diplomaShort;
+  /** Nombre de matchs où l'officiel doit encore répondre : compteur sur le ⋮ mobile. */
+  protected readonly statusCounter = computed(() => this.events().filter((i) => i.officials && myStatus(i.officials) === 'a-repondre').length);
 
   /** Fenêtre chargée : mois affiché, ou 12 mois à venir / passés en liste. */
   private readonly window = computed(() =>
@@ -90,7 +124,13 @@ export class Evenements {
   protected readonly visible = computed(() => {
     const team = this.filterTeam();
     const type = this.filterType();
-    const list = this.events().filter((i) => (!team || i.event.teamId === team) && (!type || i.event.type === type));
+    const status = this.filterStatus();
+    const staffing = this.filterStaffing();
+    const list = this.events().filter((i) =>
+      (!team || i.event.teamId === team) &&
+      (!type || i.event.type === type) &&
+      (!status || (!!i.officials && myStatus(i.officials) === status)) &&
+      (!staffing || (!!i.officials && matchesStaffing(i.officials, staffing))));
     // Vue Liste « Passé » : jours du plus récent au plus ancien, mais ordre
     // horaire croissant À L'INTÉRIEUR d'un jour. On inverse les GROUPES (pas la
     // liste plate, qui inverserait aussi l'intra-jour).
@@ -148,13 +188,19 @@ export class Evenements {
   protected goToday(): void { this.setMonth(monthOf(this.today)); }
   protected setFilterTeam(id: string | null): void { this.filterTeam.set(id); }
   protected setFilterType(t: EventType | null): void { this.filterType.set(t); }
-  protected clearFilters(): void { this.filterTeam.set(null); this.filterType.set(null); }
+  protected setFilterStatus(s: MyStatus | null): void { this.filterStatus.set(s); }
+  protected setFilterStaffing(s: StaffingFilter | null): void { this.filterStaffing.set(s); }
+  protected clearFilters(): void {
+    this.filterTeam.set(null); this.filterType.set(null); this.filterStatus.set(null); this.filterStaffing.set(null);
+  }
 
-  /** Mobile : ouvre le dialogue de filtres (équipe/type) en plein écran, appliqué en direct. */
+  /** Mobile : ouvre le dialogue de filtres (équipe/type/statut/effectif) en plein écran, appliqué en direct. */
   protected openFilters(): void {
     const data: EvenementsFiltresData = {
-      teams: this.teams(), team: this.filterTeam(), type: this.filterType(),
+      teams: this.teams(), team: this.filterTeam(), type: this.filterType(), status: this.filterStatus(), staffing: this.filterStaffing(),
       onTeam: (id) => this.setFilterTeam(id), onType: (t) => this.setFilterType(t),
+      onStatus: (s) => this.setFilterStatus(s), onStaffing: (s) => this.setFilterStaffing(s),
+      showStatus: this.isOfficiel(), showStaffing: this.isOfficielAdmin(), showType: this.showType(),
     };
     this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(EvenementsFiltresDialogue, {
       data, width: '100vw', maxWidth: '100vw', height: '100dvh', panelClass: 'ev-filtres-dialog', autoFocus: 'first-tabbable',
@@ -168,12 +214,29 @@ export class Evenements {
   }
 
   protected openCreate(initialDate?: string): void {
-    if (this.noTeams()) return;
+    if (!this.canEdit()) return;
     this.open({ mode: 'create', teams: this.teams(), initialDate, teamName: this.teamName });
   }
 
-  protected openEdit(item: EventListItemDto): void {
-    this.open({ mode: 'edit', event: item.event, teams: this.teams(), teamName: this.teamName });
+  /** Tout clic ouvre la consultation ; « Modifier » y renvoie vers le dialogue d'édition. */
+  protected openConsult(item: EventListItemDto): void {
+    const compact = this.isCompact();
+    const data: EvenementConsultationData = { item, teamName: this.teamName(item.event.teamId) };
+    this.dialog
+      .open<EvenementConsultationDialogue, EvenementConsultationData, EvenementConsultationResult>(EvenementConsultationDialogue, {
+        data, width: compact ? '100vw' : '640px', maxWidth: '100vw', height: compact ? '100dvh' : undefined, autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (!result) return;
+        if (result.kind === 'edit') this.openEdit(item.event);
+        else if (result.kind === 'deleted') { this.events.update((list) => list.filter((i) => i.event.id !== item.event.id)); this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 }); }
+        else this.load();
+      });
+  }
+
+  protected openEdit(event: EventDto): void {
+    this.open({ mode: 'edit', event, teams: this.teams(), teamName: this.teamName });
   }
 
   private open(data: EvenementDialogueData): void {

@@ -41,3 +41,6 @@
 // surcharge le token de composant, jamais de hex en dur. (Boutons pleins et
 // bascules : traités globalement dans `styles.scss`, charte §E.)
 .ev__filters mat-chip-option { --mat-chip-elevated-selected-container-color: var(--black); --mat-chip-selected-label-text-color: var(--white); }
+// Compteur « À répondre · n » précédant le ⋮ compact (officiel) : même gabarit
+// de pastille que les badges de statut, en bordure or (charte §E).
+.ev__counter { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--pumas-gold); font-family: var(--font-label); font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
