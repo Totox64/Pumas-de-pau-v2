@@ -34,4 +34,14 @@ describe('OfficialResponseRepository', () => {
     expect((await repo.listForEvent('e1')).every((r) => r.retained === 0)).toBe(true);
     expect(await repo.listForEvent('e1')).toHaveLength(3);
   });
+
+  it('lock appelé deux fois sans unlock : les retenus non repris redeviennent retained=0', async () => {
+    const { repo } = make();
+    await repo.upsert('e1', 'u1', { response: 'present', post: 'arbitre' });
+    await repo.upsert('e1', 'u2', { response: 'present', post: 'arbitre' });
+    await repo.upsert('e1', 'u3', { response: 'present', post: 'scoreur' });
+    await repo.lock('e1', { arbitre: ['u1'], scoreur: ['u3'] });
+    await repo.lock('e1', { arbitre: ['u2'], scoreur: [] });
+    expect((await repo.listForEvent('e1')).map((r) => [r.user_id, r.retained])).toEqual([['u1', 0], ['u2', 1], ['u3', 0]]);
+  });
 });

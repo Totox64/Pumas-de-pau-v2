@@ -40,10 +40,11 @@ export class OfficialResponseRepository {
     await this.db.prepare(UPSERT).bind(eventId, userId, post, response.response).run();
   }
 
-  /** Verrouille : `locked_at` + `retained = 1` sur les ids donnés (déjà validés présents et éligibles par la route). */
+  /** Verrouille : `locked_at` + `retained = 1` sur les ids donnés (déjà validés présents et éligibles par la route). Remet d'abord tout le monde à 0 : un ré-appel sans `unlock` entre deux ne laisse pas de retenus obsolètes. */
   async lock(eventId: string, retained: Readonly<Record<OfficialPost, readonly string[]>>): Promise<void> {
     const statements = [
       this.db.prepare("UPDATE match_officials SET locked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE event_id = ?").bind(eventId),
+      this.db.prepare('UPDATE event_official_responses SET retained = 0 WHERE event_id = ?').bind(eventId),
       ...OFFICIAL_POSTS.flatMap((post) => retained[post].map((userId) =>
         this.db.prepare('UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?').bind(eventId, userId))),
     ];
