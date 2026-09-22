@@ -169,6 +169,73 @@ describe('PUT /users/:id', () => {
   });
 });
 
+describe('/users — périmètre officiel-admin (spec officiels)', () => {
+  it('GET /users : bureau-admin reçoit scope all avec diplômes ; officiel-admin seul ne reçoit que les officiels, sans naissance ni licence', async () => {
+    const h = harness();
+    const officiel = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
+    await h.repo.replaceDiplomas(officiel, ['AF1', 'SF1']);
+    await seed(h.repo, 'joueur@x.fr', ['joueur']);
+    await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+
+    const all = (await (await (await loginAs(h, 'admin@x.fr'))('/api/users')).json()) as { scope: string; accounts: { email: string; diplomas: string[] }[] };
+    expect(all.scope).toBe('all');
+    expect(all.accounts.find((a) => a.email === 'off@x.fr')?.diplomas).toEqual(['AF1', 'SF1']);
+
+    const res = await (await loginAs(h, 'oa@x.fr'))('/api/users');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { scope: string; accounts: Record<string, unknown>[] };
+    expect(body.scope).toBe('officiels');
+    expect(body.accounts.map((a) => a['email'])).toEqual(['off@x.fr']);
+    expect(Object.keys(body.accounts[0]).sort()).toEqual(['diplomas', 'email', 'firstName', 'id', 'lastName']);
+  });
+
+  it('GET /users : 403 pour un officiel simple', async () => {
+    const h = harness();
+    await seed(h.repo, 'off@x.fr', ['officiel']);
+    expect((await (await loginAs(h, 'off@x.fr'))('/api/users')).status).toBe(403);
+  });
+
+  it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur les seuls officiels (404 sinon), sans révoquer les sessions', async () => {
+    const h = harness();
+    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
+    const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
+    await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const cible = await loginAs(h, 'off@x.fr');
+    const before = h.kv.size;
+
+    const oa = await loginAs(h, 'oa@x.fr');
+    const ok = await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: ['SF1', 'AF1', 'AF1'] }));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ diplomas: ['AF1', 'SF1'] });
+    expect((await oa(`/api/users/${joueur}/diplomas`, json('PUT', { diplomas: ['AF1'] }))).status).toBe(404);
+    expect((await oa(`/api/users/inconnu/diplomas`, json('PUT', { diplomas: [] }))).status).toBe(404);
+    expect((await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: ['BF9'] }))).status).toBe(400);
+    expect((await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: 'AF1' }))).status).toBe(400);
+
+    const admin = await loginAs(h, 'admin@x.fr');
+    expect((await admin(`/api/users/${joueur}/diplomas`, json('PUT', { diplomas: ['UC_REGLE'] }))).status).toBe(200);
+    expect((await (await cible('/api/auth/me')).json()) as { user: { diplomas: string[] } }).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
+    // deux logins de plus (oa, admin), chacun sa première connexion : une clé
+    // `session:` + une clé d'index `user-sessions:` par compte (session.ts) ;
+    // aucune révocation n'aurait dû retirer d'entrée.
+    expect(h.kv.size).toBe(before + 4);
+  });
+
+  it('PUT /users/:id accepte les nouveaux rôles et ignore un champ diplomas', async () => {
+    const h = harness();
+    const id = await seed(h.repo, 'x@x.fr', []);
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(`/api/users/${id}`, json('PUT', { ...BASE, roles: ['officiel', 'officiel-admin'], diplomas: ['AF1'] }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { account: { roles: string[]; diplomas: string[] } };
+    expect(body.account.roles).toEqual(['officiel', 'officiel-admin']);
+    expect(body.account.diplomas).toEqual([]);
+  });
+});
+
 describe('DELETE /users/:id', () => {
   it('supprime le compte, ses liaisons et révoque ses sessions (204)', async () => {
     const h = harness();
