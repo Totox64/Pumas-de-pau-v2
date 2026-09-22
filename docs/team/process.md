@@ -15,6 +15,7 @@ l'application touchées.
 | `reviewer-code-quality`        | Gate qualité de code                                    | opus   |
 | `reviewer-architecture`        | Gate architecture (escalade les choix structurants)     | opus   |
 | `reviewer-documentation`       | Gate documentation                                      | sonnet |
+| `reviewer-security`            | Gate sécurité (auth/autorisation, entrées, RGPD, secrets) | opus |
 | `doc-writer`                   | Doc de feature persistante (`docs/features/`)           | sonnet |
 
 Un sous-agent ne peut pas en dispatcher un autre : seule la session principale
@@ -33,10 +34,11 @@ Session principale
    ▼
 doc-writer  (si feature nouvelle/modifiée)          → docs/features/<feature>.md
    ▼
-Reviewers désignés par le routage, en parallèle     → docs/reviews/review-*.md (jetables)
+Reviewers désignés par le routage, en parallèle     → findings + verdict en réponse
    ├──► reviewer-code-quality
    ├──► reviewer-architecture ──► escalade éventuelle → humain
-   └──► reviewer-documentation
+   ├──► reviewer-documentation
+   └──► reviewer-security     ──► escalade éventuelle → humain
    ▼
 Bloquants corrigés → gates bloqués relancés → tous verts → commit / merge
 ```
@@ -58,23 +60,26 @@ foi. Il classe chaque fichier touché dans une zone et en déduit les gates. Le
 l'ordre du tableau, du haut vers le bas**, et la première qui matche gagne. Les
 zones dont l'appartenance prime sur l'extension (`contracts`, `process`, `docs`,
 `tests`) passent **avant** les zones de localisation code (`wiring`, `api`,
-`web`, `libs`, `migrations`, `infra`, `build`). Conséquence : **tout `**/*.md`
+`web`, `libs`, `migrations`, `infra`, `deps`, `build`). Conséquence : **tout `**/*.md`
 est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`) quel que
 soit son emplacement — un `.md` sous `infra/**` ou `.github/**` ne déclenche donc
 **pas** `architecture`, seulement `documentation` (voir la note sous le tableau).
 
-| Zone                | Chemins                                                                                       | code-quality | architecture | documentation |
-|---------------------|-----------------------------------------------------------------------------------------------|:------------:|:------------:|:-------------:|
-| `contracts`         | `libs/shared-contracts/**` (API publique front ↔ back ; specs et `.md` inclus)               | ✔            | ✔            | ✔             |
-| `process`           | `.claude/**`, `CLAUDE.md` (`.md` inclus)                                                      |              |              | ✔             |
-| `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |
-| `tests`             | `*.spec.ts`, `*/testing/*`, `test-setup.ts` (hors `libs/shared-contracts/**`)                | ✔            |              |               |
-| `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               |
-| `api` / `web` / `libs` | `apps/api/src/**`, `apps/web/src/**`, `libs/*/src/**`                                      | ✔            |              | (si doc-writer) |
-| `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               |
-| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**` (hors `.md`, captés par `docs`)       |              | ✔            | ✔             |
-| `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `package.json`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔ |               |
-| `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |
+| Zone                | Chemins                                                                                       | code-quality | architecture | documentation | security |
+|---------------------|-----------------------------------------------------------------------------------------------|:------------:|:------------:|:-------------:|:--------:|
+| `contracts`         | `libs/shared-contracts/**` (API publique front ↔ back ; specs et `.md` inclus)               | ✔            | ✔            | ✔             | ✔        |
+| `process`           | `.claude/**`, `CLAUDE.md` (`.md` inclus)                                                      |              |              | ✔             |          |
+| `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |          |
+| `tests` (API)       | `apps/api/src/**/*.spec.ts` (preuve des garde-fous auth/rôles, DT-005/DT-032)                | ✔            |              |               | ✔        |
+| `tests`             | `*.spec.ts`, `*.spec.mjs`, `*/testing/*`, `test-setup.ts` (hors `libs/shared-contracts/**`)  | ✔            |              |               |          |
+| `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/index.html`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               | ✔        |
+| `api`               | `apps/api/src/**` (frontière de sécurité, DT-006)                                             | ✔            |              | (si doc-writer) | ✔      |
+| `web` / `libs`      | `apps/web/src/**`, `libs/*/src/**`                                                            | ✔            |              | (si doc-writer) |        |
+| `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               | ✔        |
+| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**`, `apps/*/tools/**`, `.gitignore`, `.gitattributes` (hors `.md`, captés par `docs`) | | ✔ | ✔     | ✔        |
+| `deps`              | `package.json`, `pnpm-lock.yaml` (supply chain)                                               |              | ✔            |               | ✔        |
+| `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔     |               |          |
+| `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |          |
 
 > **Markdown sous une arborescence de code/infra.** Comme `docs`/`process`
 > priment, un `.md` sous `wiring`, `api`/`web`/`libs`, `migrations`, `infra` ou
@@ -92,6 +97,13 @@ Règles complémentaires :
   feature existante (pas pour un fix, un refactor, de la config).
 - **`reviewer-documentation?`** : requis **uniquement** si le `doc-writer` a été
   lancé ; il passe après lui et valide la page de feature.
+- **`reviewer-security`** : l'API est la frontière de sécurité (autorisation
+  côté serveur, DT-006), donc toute route, requête ou spec de l'API passe le
+  gate. Côté front, seuls les fichiers de câblage (`core/**` : guards,
+  intercepteurs ; `index.html` : aucun appel réseau tiers, DT-006) le
+  déclenchent, via `wiring`. La sanitisation des pages (XSS) est **hors gate
+  sécurité**, assumé : couverte par `code-quality` et la review CI (DT-033).
+- Tout fichier hors table (zone `autre`) ne déclenche **aucun** gate, assumé.
 - Le routage est **exhaustif et exclusif** : on lance exactement les reviewers
   listés, pas plus, pas moins. Pour changer la politique, on modifie le script
   et cette table ensemble.
@@ -102,12 +114,10 @@ Règles complémentaires :
 |--------------------------------------|--------------------------|--------------------------------|
 | `docs/features/<feature>.md` + index | `doc-writer`             | **versionné, durable**         |
 | `docs/decisions/*.md`                | session principale / humain | **versionné, durable**      |
-| `docs/reviews/review-*.md`           | reviewers                | **jetable**, ignoré par git    |
 
-Les rapports de `docs/reviews/` sont écrasés à chaque passage ; leur contenu
-utile est repris intégralement dans la réponse du reviewer à la session
-principale. Ils survivent à une compaction de contexte mais pas au repo : git
-ne les versionne pas.
+Les reviewers ne produisent **aucun fichier** : leurs findings et leur verdict
+tiennent dans leur réponse finale à la session principale, qui corrige les
+bloquants et relance les gates concernés.
 
 ## Journal de décisions (durable)
 
@@ -132,6 +142,7 @@ en suivant le **template concis en tête de chaque fichier** (Décision / Pourqu
 | `reviewer-code-quality`     | L                   | L               |
 | `reviewer-architecture`     | L                   | L (influence via findings / escalade) |
 | `reviewer-documentation`    | L                   | L               |
+| `reviewer-security`         | L                   | L (influence via findings / escalade) |
 
 Règles d'édition : on **modifie une décision en place** ; jamais de section
 « amendement », d'avenant ni d'entrée horodatée d'historique. Git fait foi.
@@ -143,6 +154,9 @@ Une décision structurante est escaladée à l'humain avant d'être actée.
   nouvelles consignées.
 - Tests écrits (TDD), tests et lint au vert.
 - `scripts/review-routing.sh` exécuté ; **tous les gates désignés sont verts**.
+  Un gate `⛔ BLOQUÉ` se traite avant toute autre action ; si le contexte a été
+  compacté depuis un verdict, le gate est relancé (aucun rapport ne survit à
+  la session).
 - Doc de feature écrite/mise à jour dans `docs/features/` si feature nouvelle
   ou modifiée, et validée par le gate documentation.
 - Escalades éventuelles tranchées par l'humain.

@@ -1,7 +1,7 @@
 ---
 name: reviewer-architecture
 description: Gate architecture. Lancé automatiquement en fin de développement quand scripts/review-routing.sh le désigne (fichiers de câblage, nouveaux modules, contrats partagés, migrations, infra/CI, config du monorepo). Vérifie le respect des frontières, le couplage/cohésion, la cohérence avec les patterns et décisions actées, l'absence de dérive. Escalade les décisions structurantes. Ne modifie pas le code.
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
@@ -42,8 +42,7 @@ frontières qu'ils traversent.
   architectural concret.
 
 ## Sortie
-Écris `docs/reviews/review-architecture.md` (jetable, hors git) : findings
-(plus sévères en premier), section **Décisions à escalader** (le cas échéant),
-puis **verdict** : `✅ VERT` ou `⛔ BLOQUÉ`. **Reprends l'intégralité des
-findings, des escalades et le verdict dans ta réponse finale** : la session
-principale ne lit que ça.
+Ta **réponse finale** est ton seul livrable : tu n'écris aucun fichier. Elle
+contient l'intégralité des findings (plus sévères en premier), une section
+**Décisions à escalader** (le cas échéant), puis le **verdict** : `✅ VERT` ou
+`⛔ BLOQUÉ`.

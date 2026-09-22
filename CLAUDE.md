@@ -41,6 +41,7 @@ condenser, pas à étendre.
 | `reviewer-code-quality`   | Gate qualité de code (correction, tests, lisibilité)       |
 | `reviewer-architecture`   | Gate architecture (frontières, couplage, dérive)           |
 | `reviewer-documentation`  | Gate documentation (doc ↔ code, `docs/features/`)          |
+| `reviewer-security`       | Gate sécurité (auth/autorisation, entrées, RGPD, secrets)  |
 | `doc-writer`              | Rédige/met à jour `docs/features/<feature>.md` + l'index   |
 
 Les reviewers **ne modifient jamais** le code : ils produisent des findings et
@@ -78,7 +79,8 @@ Un gate `⛔ BLOQUÉ` non levé interdit le merge.
 - **Routage des reviewers = sortie du script**, pas ton jugement.
 - Les **reviewers ne modifient jamais le code** ; le doc-writer n'en écrit pas.
 - Les **décisions architecturales structurantes** sont escaladées à l'humain.
-- Reviewers `code-quality` et `architecture` tournent sur **Opus** ;
+- Reviewers `code-quality`, `architecture` et `security` tournent sur **Opus** ;
   `documentation` et `doc-writer` sur **Sonnet** (défini dans chaque agent).
-- Les rapports de review vont dans `docs/reviews/` (jetables, ignorés par git).
+- Les reviewers n'écrivent aucun fichier : leur réponse finale (findings +
+  verdict) est leur seul livrable.
 - Détail complet : [`docs/team/process.md`](docs/team/process.md).
