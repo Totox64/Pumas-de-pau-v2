@@ -456,9 +456,12 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
   les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
   (M3 déjà en place) ; dark mode ce périmètre.
-- **Impact** : tout écran se bâtit sur les tokens. Non structurants à confirmer en
-  revue : densité Material (défaut `0`), noms des fichiers de tokens SCSS, câblage
-  M3 exact de l'accent (secondary vs tertiary, hex inchangés).
+- **Impact** : tout écran se bâtit sur les tokens. Le rôle M3 `primary` dérivé du
+  noir rend gris (ton ~40 HCT) : les tokens de composant des boutons pleins et
+  bascules sélectionnées sont épinglés sur `--black`/`--white` globalement
+  (`styles.scss`) — une variante « Or » en bouton plein exige une surcharge locale.
+  Non structurants à confirmer en revue : densité Material (défaut `0`), noms des
+  fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
 - 2026-09-06 · actée · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain

@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import type { EventType, TeamDto } from '@pumas/shared-contracts';
 
 export interface EvenementsFiltresData {
@@ -21,7 +22,7 @@ export interface EvenementsFiltresData {
  */
 @Component({
   selector: 'app-evenements-filtres-dialogue',
-  imports: [MatButtonModule, MatChipsModule, MatDialogModule],
+  imports: [MatButtonModule, MatChipsModule, MatDialogModule, MatIconModule],
   templateUrl: './evenements-filtres-dialogue.html',
   styleUrl: './evenements-filtres-dialogue.scss',
 })

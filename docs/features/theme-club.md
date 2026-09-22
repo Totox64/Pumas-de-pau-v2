@@ -102,6 +102,11 @@ Jamais `outline: none` sans remplacement visible.
 | Texte | texte `--pumas-gold-text` ; survol fond `--pumas-gold-pale` | liens d'action, « voir tout → » |
 | Désactivé | fond `--grey-200`, texte `--grey-400`, `cursor: not-allowed` | — |
 
+Câblage : la variante **Primaire** (noir) est appliquée **globalement** à tous
+les boutons pleins Material et aux bascules sélectionnées (`styles.scss`, cf. §I).
+Une variante **Or** en bouton plein exige donc une surcharge locale explicite des
+tokens de composant, sinon le noir global l'emporte.
+
 **Formulaires** — champ : rayon 2 px, bordure `1px solid #D4D2CA`, fond blanc,
 texte 15 px, padding 12/14 px.
 - Actif : bordure `1.5px solid --pumas-gold`.
@@ -232,6 +237,12 @@ Material configurée sur `--font-sans`.
   inchangés. Cible : rester M3 (pas de bascule M2).
 - **Interdiction des couleurs par défaut d'Angular Material** : aucune teinte
   Material par défaut ne doit subsister.
+- **Boutons pleins / bascules sélectionnées épinglés sur `--black`** : le rôle M3
+  `primary` dérivé du noir de charte ne rend pas noir pur sur les conteneurs de
+  composant (ton ~40 HCT, gris moyen). On surcharge donc globalement les tokens
+  de composant (`--mat-button-filled-container-color`,
+  `--mat-button-toggle-selected-state-background-color`) sur `--black`/`--white`
+  dans `styles.scss`, une fois pour toute l'app (charte §E, cf. DT-031).
 
 ## Comment l'utiliser
 Couche de thème sous `apps/web/src/styles/theme/` : tokens `:root`, pipeline

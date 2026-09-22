@@ -11,6 +11,3 @@ mat-chip-option { --mat-chip-elevated-selected-container-color: var(--black); --
 // du viewport (contenu court sinon flottant au milieu).
 :host { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 mat-dialog-content { flex: 1 1 auto; }
-// Bouton « Fermer » au noir de marque (comme le bouton de création), au lieu du
-// gris `primary` Material par défaut : surcharge des tokens de composant.
-[data-testid='close-filters'] { --mat-button-filled-container-color: var(--black); --mat-button-filled-label-text-color: var(--white); }

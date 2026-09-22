@@ -36,10 +36,8 @@
   button { min-height: 44px; box-shadow: var(--shadow-float); } }
 // Réserve d'espace bas en compact : la légende n'est pas masquée par le FAB fixe.
 .ev--compact { padding-bottom: calc(var(--space-4) + 52px); }
-// États sélectionnés/actifs de la barre d'outils : noir de marque (`--black`
-// #0E0E0E, cf. maquette pages-evenements.dc.html) au lieu du gris Material par
-// défaut (`secondary-container` pour toggle/chips, `primary` #5F5E5E pour le
-// bouton). On surcharge les tokens de composant Material, jamais de hex en dur.
-.ev__actions mat-button-toggle-group { --mat-button-toggle-selected-state-background-color: var(--black); --mat-button-toggle-selected-state-text-color: var(--white); }
+// Chips de filtre sélectionnées : noir de marque (`--black` #0E0E0E, cf. maquette
+// pages-evenements.dc.html) au lieu du gris `secondary-container` Material. On
+// surcharge le token de composant, jamais de hex en dur. (Boutons pleins et
+// bascules : traités globalement dans `styles.scss`, charte §E.)
 .ev__filters mat-chip-option { --mat-chip-elevated-selected-container-color: var(--black); --mat-chip-selected-label-text-color: var(--white); }
-[data-testid='new'] { --mat-button-filled-container-color: var(--black); --mat-button-filled-label-text-color: var(--white); }
