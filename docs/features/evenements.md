@@ -198,6 +198,11 @@ Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   périmètre, DF-003).
 - Pas de vérification serveur de l'unicité/chevauchement d'événements pour
   une même équipe : deux événements peuvent se chevaucher.
+- Les dates locales sont **exactement** `YYYY-MM-DDTHH:mm` (précision minute) :
+  le contrat rejette toute composante secondes. Choix assumé — `datetime-local`
+  émet la minute par défaut (step 60) et l'invariant largeur-fixe traverse
+  contrat/API/DB ; tolérer `:ss` imposerait une normalisation par troncature
+  partout, sans cas d'usage réel.
 
 ## Références
 - Décisions fonctionnelles : [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)

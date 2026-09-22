@@ -62,6 +62,7 @@
         <button mat-flat-button type="button" data-testid="retry" (click)="load()">Réessayer</button>
       </div>
     } @else if (view() === 'mois') {
+      @if (loading()) { <p class="ev__loading">Chargement…</p> }
       <app-evenements-mois [month]="month()" [events]="visible()" [today]="today" [teamName]="teamName" [selectedDay]="selectedDay()" [compact]="isCompact()"
         (monthChange)="setMonth($event)" (select)="openEdit($event)" (dayClick)="onDayClick($event)" />
       @if (emptyMonth()) {
