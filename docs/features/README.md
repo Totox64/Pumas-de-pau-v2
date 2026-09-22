@@ -5,8 +5,8 @@ par l'agent [`doc-writer`](../../.claude/agents/doc-writer.md) (lancé en fin de
 développement pour toute feature nouvelle ou modifiée) et validée par le gate
 [`reviewer-documentation`](../../.claude/agents/reviewer-documentation.md).
 
-> À ne pas confondre avec `docs/reviews/` (rapports de review **jetables**,
-> hors git) ni `docs/decisions/` (journaux de décisions, le *pourquoi*).
+> À ne pas confondre avec `docs/decisions/` (journaux de décisions, le
+> *pourquoi*).
 > Processus complet : [`docs/team/process.md`](../team/process.md).
 
 ## Index des features

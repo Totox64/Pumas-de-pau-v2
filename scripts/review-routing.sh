@@ -40,8 +40,8 @@ fi
 collect_changed_files() {
   case "$mode" in
     files)  printf '%s\n' "${files[@]}" ;;
-    staged) git diff --name-only --cached ;;
-    auto)   git diff --name-only "$base"; git ls-files --others --exclude-standard ;;
+    staged) git diff --name-only --cached -- ;;
+    auto)   git diff --name-only "$base" --; git ls-files --others --exclude-standard ;;
   esac
 }
 
@@ -56,7 +56,7 @@ fi
 # zone → reviewers. Un fichier peut appartenir à plusieurs zones.
 declare -A zones=()          # zone → "1" si touchée
 declare -A zone_files=()     # zone → liste de fichiers (affichage)
-need_cq=0; need_arch=0; need_doc=0; feature_code=0
+need_cq=0; need_arch=0; need_doc=0; need_sec=0; feature_code=0
 
 tag() { zones["$1"]=1; zone_files["$1"]+="    - $2"$'\n'; }
 
@@ -67,9 +67,9 @@ for f in "${changed[@]}"; do
   # arm de code plus haut (ex. middleware/*, migrations/*, libs/*/src/*).
   case "$f" in
     # Contrats partagés = API publique front/back : tout fichier ici (specs et
-    # doc inclus) engage le contrat → les trois gates.
+    # doc inclus) engage le contrat → les quatre gates.
     libs/shared-contracts/*)
-      tag contracts "$f"; need_cq=1; need_arch=1; need_doc=1; feature_code=1 ;;
+      tag contracts "$f"; need_cq=1; need_arch=1; need_doc=1; need_sec=1; feature_code=1 ;;
 
     # Agents / instructions Claude (y compris .md) : documentation (cohérence du process).
     .claude/*|CLAUDE.md) tag process "$f"; need_doc=1 ;;
@@ -77,29 +77,42 @@ for f in "${changed[@]}"; do
     # Documentation : tout .md restant, où qu'il soit.
     docs/*|*.md)      tag docs "$f"; need_doc=1 ;;
 
+    # Specs de l'API : elles prouvent les garde-fous auth/rôles (DT-005, DT-032),
+    # leur affaiblissement passe donc aussi le gate sécurité.
+    apps/api/src/*.spec.ts)
+      tag tests "$f"; need_cq=1; need_sec=1 ;;
+
     # Tests et outillage de test : qualité de code seulement.
-    *.spec.ts|*/testing/*|*/test-setup.ts)
+    *.spec.ts|*.spec.mjs|*/testing/*|*/test-setup.ts)
       tag tests "$f"; need_cq=1 ;;
 
-    # Fichiers de câblage / frontières : architecture en plus de la qualité.
+    # Fichiers de câblage / frontières (middleware, auth, guards) : architecture
+    # et sécurité en plus de la qualité.
     apps/api/src/app.ts|apps/api/src/main.ts|apps/api/src/bindings.ts|apps/api/src/middleware/*|\
-    apps/web/src/app/app.config.ts|apps/web/src/app/app.routes.ts|apps/web/src/app/core/*|apps/web/src/main.ts)
-      tag wiring "$f"; need_cq=1; need_arch=1; feature_code=1 ;;
+    apps/web/src/app/app.config.ts|apps/web/src/app/app.routes.ts|apps/web/src/app/core/*|apps/web/src/main.ts|apps/web/src/index.html)
+      tag wiring "$f"; need_cq=1; need_arch=1; need_sec=1; feature_code=1 ;;
 
-    # Code applicatif courant.
-    apps/api/src/*)   tag api "$f"; need_cq=1; feature_code=1 ;;
+    # Code applicatif courant. L'API est la frontière de sécurité (DT-006) :
+    # toute route/requête touchée passe le gate sécurité ; le front, non.
+    apps/api/src/*)   tag api "$f"; need_cq=1; need_sec=1; feature_code=1 ;;
     apps/web/src/*)   tag web "$f"; need_cq=1; feature_code=1 ;;
     libs/*/src/*)     tag libs "$f"; need_cq=1; feature_code=1 ;;
 
     # Schéma de données : engage durablement.
-    migrations/*)     tag migrations "$f"; need_cq=1; need_arch=1 ;;
+    migrations/*)     tag migrations "$f"; need_cq=1; need_arch=1; need_sec=1 ;;
 
-    # Infra, CI/CD, déploiement : architecture + documentation (runbooks).
-    infra/*|.github/*|*/wrangler.toml|scripts/*)
-      tag infra "$f"; need_arch=1; need_doc=1 ;;
+    # Infra, CI/CD, déploiement, outillage de déploiement (apps/*/tools) et
+    # politique d'exclusion des secrets (.gitignore) : architecture +
+    # documentation (runbooks) + sécurité (secrets, permissions, surface exposée).
+    infra/*|.github/*|*/wrangler.toml|scripts/*|apps/*/tools/*|.gitignore|.gitattributes)
+      tag infra "$f"; need_arch=1; need_doc=1; need_sec=1 ;;
+
+    # Dépendances (supply chain), racine ou par projet : architecture + sécurité.
+    package.json|*/package.json|pnpm-lock.yaml)
+      tag deps "$f"; need_arch=1; need_sec=1 ;;
 
     # Configuration du monorepo / build.
-    nx.json|tsconfig.base.json|pnpm-workspace.yaml|package.json|pnpm-lock.yaml|\
+    nx.json|tsconfig.base.json|pnpm-workspace.yaml|\
     */project.json|*/tsconfig*.json|*eslint.config.*|*vitest.config.*|*vite.config.*|*/ngsw-config.json|commitlint.config.*)
       tag build "$f"; need_arch=1 ;;
 
@@ -113,7 +126,7 @@ if [ "$mode" != "files" ]; then
     case "$added" in
       apps/*/src/*|libs/*) need_arch=1; tag nouveaux-fichiers "$added" ;;
     esac
-  done < <({ [ "$mode" = staged ] && git diff --name-only --cached --diff-filter=A || git diff --name-only --diff-filter=A "$base"; git ls-files --others --exclude-standard; } | sed '/^$/d' | sort -u)
+  done < <({ [ "$mode" = staged ] && git diff --name-only --cached --diff-filter=A || git diff --name-only --diff-filter=A "$base" --; git ls-files --others --exclude-standard; } | sed '/^$/d' | sort -u)
 fi
 
 # Si du code applicatif a bougé sans doc touchée, le gate documentation n'est
@@ -123,7 +136,7 @@ doc_conditional=0
 
 # --- Sortie ----------------------------------------------------------------
 echo "Fichiers touchés (${#changed[@]}) par zone :"
-for z in tests contracts wiring api web libs migrations infra build docs process nouveaux-fichiers autre; do
+for z in tests contracts wiring api web libs migrations infra deps build docs process nouveaux-fichiers autre; do
   [ -n "${zones[$z]:-}" ] || continue
   echo "  [$z]"
   printf '%s' "${zone_files[$z]}"
@@ -133,8 +146,9 @@ echo "Reviewers requis :"
 [ "$need_cq"   = 1 ] && echo "  - reviewer-code-quality"
 [ "$need_arch" = 1 ] && echo "  - reviewer-architecture"
 [ "$need_doc"  = 1 ] && echo "  - reviewer-documentation"
+[ "$need_sec"  = 1 ] && echo "  - reviewer-security"
 [ "$doc_conditional" = 1 ] && echo "  - reviewer-documentation (seulement si le doc-writer est lancé)"
-[ "$need_cq$need_arch$need_doc" = 000 ] && echo "  (aucun)"
+[ "$need_cq$need_arch$need_doc$need_sec" = 0000 ] && echo "  (aucun)"
 echo
 if [ "$feature_code" = 1 ]; then
   echo "doc-writer : CANDIDAT — du code applicatif a bougé. À lancer si c'est une"
@@ -148,6 +162,7 @@ summary="ROUTING:"
 [ "$need_cq"   = 1 ] && summary+=" reviewer-code-quality"
 [ "$need_arch" = 1 ] && summary+=" reviewer-architecture"
 [ "$need_doc"  = 1 ] && summary+=" reviewer-documentation"
+[ "$need_sec"  = 1 ] && summary+=" reviewer-security"
 [ "$doc_conditional" = 1 ] && summary+=" reviewer-documentation?"
 [ "$feature_code" = 1 ] && summary+=" doc-writer?"
 echo

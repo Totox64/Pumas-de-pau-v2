@@ -1,7 +1,7 @@
 ---
 name: reviewer-documentation
 description: Gate documentation. Lancé automatiquement en fin de développement quand scripts/review-routing.sh le désigne (docs, README, contrats partagés, infra/CI, agents) ou après un passage du doc-writer. Vérifie que docs/features, README, doc d'API, commentaires et runbooks sont à jour et cohérents avec l'implémentation livrée et les décisions actées. Ne modifie ni code ni doc : produit des findings et un verdict.
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
@@ -39,7 +39,6 @@ intention du changement, et si le `doc-writer` vient de passer). Commence par
 - Tu n'écris pas dans `docs/decisions/`.
 
 ## Sortie
-Écris `docs/reviews/review-documentation.md` (jetable, hors git) : findings
-(plus sévères en premier) puis **verdict** : `✅ VERT` ou `⛔ BLOQUÉ`.
-**Reprends l'intégralité des findings et le verdict dans ta réponse finale** :
-la session principale ne lit que ça.
+Ta **réponse finale** est ton seul livrable : tu n'écris aucun fichier. Elle
+contient l'intégralité des findings (plus sévères en premier) puis le
+**verdict** : `✅ VERT` ou `⛔ BLOQUÉ`.
