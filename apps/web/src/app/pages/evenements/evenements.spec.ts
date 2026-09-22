@@ -269,7 +269,7 @@ describe('Evenements — filtres mobile (compact)', () => {
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
     c['filterTeam'].set('t2');
     (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
-    const data = dialogOpen.mock.calls.at(-1)?.[1].data;
+    const data = dialogOpen.mock.calls[dialogOpen.mock.calls.length - 1]?.[1].data;
     expect(data).toMatchObject({ teams: TEAMS, team: 't2', type: null });
     data.onType('match');
     expect(c['filterType']()).toBe('match');
