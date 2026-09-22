@@ -67,6 +67,27 @@ describe('Manifest PWA — icônes maskable/any (DT-009)', () => {
     expect(maskableSizes).toContain('512x512');
   });
 
+  it('les icônes `maskable` sont des images DÉDIÉES, distinctes des `any` de même taille', () => {
+    // Sans analyse d'image, on ne peut pas prouver que le crest tient dans la
+    // zone de sécurité ; on verrouille au moins que l'entrée `maskable` ne
+    // pointe pas (ou ne recopie pas) l'icône plein-cadre `any` de même taille —
+    // ce qui réintroduirait exactement le rognage corrigé.
+    const maskableIcons = icons.filter((i) => purposesOf(i).includes('maskable'));
+    for (const maskable of maskableIcons) {
+      const anyTwin = icons.find(
+        (i) => i.sizes === maskable.sizes && purposesOf(i).includes('any'),
+      );
+      expect(anyTwin, `aucune icône any en ${maskable.sizes} à comparer`).toBeDefined();
+      if (!anyTwin) continue; // narrowing TS ; l'assertion ci-dessus a déjà fait échouer le test
+      const maskableBytes = readFileSync(join(publicDir, maskable.src));
+      const anyBytes = readFileSync(join(publicDir, anyTwin.src));
+      expect(
+        maskableBytes.equals(anyBytes),
+        `${maskable.src} est identique à ${anyTwin.src}`,
+      ).toBe(false);
+    }
+  });
+
   it('tous les fichiers `src` référencés existent sur disque', () => {
     for (const icon of icons) {
       const filePath = join(publicDir, icon.src);
