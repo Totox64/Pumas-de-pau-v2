@@ -11,23 +11,30 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import type { AccountDto, CategoryDto, TeamDto } from '@pumas/shared-contracts';
+import { hasRole, type AccountDto, type CategoryDto, type OfficialAccountDto, type TeamDto } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
-  countSansRole, matchesFilter, matchesSearch, sortAccounts,
-  type AccountFilter, type SortDir, type SortKey,
+  countSansRole, matchesFilter, matchesOfficialSearch, matchesSearch, sortAccounts, sortOfficials,
+  type AccountFilter, type OfficialSortKey, type SortDir, type SortKey,
 } from '../../core/comptes/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
+import { diplomaShort } from '../../shared/officiels/officiels-affichage';
 import { CompteEditDialog, type CompteEditDialogData, type CompteEditDialogResult } from './compte-edit-dialog';
+import { CompteDiplomesDialog, type CompteDiplomesDialogData, type CompteDiplomesDialogResult } from './compte-diplomes-dialog';
 
 /**
- * Page **Comptes** (bureau-admin) : tous les comptes en lecture (tableau
- * desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
- * filtres par rôle ; édition et suppression par **dialogue de ligne**.
- * L'autorisation réelle reste serveur (DT-006).
+ * Page **Comptes**, ouverte à deux périmètres reflétés depuis `GET /users`
+ * (`UsersListResponse.scope`, filtrage RGPD côté serveur, DT-006) :
+ * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
+ *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
+ *   filtres par rôle ; édition et suppression par **dialogue de ligne** ; une
+ *   colonne Diplômes après Rôles.
+ * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
+ *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
+ *   (design écran 07).
  */
 @Component({
   selector: 'app-comptes',
@@ -44,7 +51,9 @@ export class Comptes implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
 
+  protected readonly scope = signal<'all' | 'officiels'>('all');
   protected readonly accounts = signal<AccountDto[]>([]);
+  protected readonly officials = signal<OfficialAccountDto[]>([]);
   protected readonly categories = signal<CategoryDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
   protected readonly loading = signal(true);
@@ -56,6 +65,7 @@ export class Comptes implements OnInit {
 
   protected readonly filters: readonly { value: AccountFilter; label: string }[] = [
     { value: 'tous', label: 'Tous' }, { value: 'joueur', label: 'Joueur' }, { value: 'coach', label: 'Coach' },
+    { value: 'officiel', label: 'Officiel' }, { value: 'officiel-admin', label: 'Admin officiels' },
     { value: 'bureau-admin', label: 'Bureau' }, { value: 'sans-role', label: 'Sans rôle' },
   ];
 
@@ -70,6 +80,13 @@ export class Comptes implements OnInit {
       this.sortKey(), this.sortDir(),
     ),
   );
+  protected readonly visibleOfficials = computed(() =>
+    sortOfficials(
+      this.officials().filter((o) => matchesOfficialSearch(o, this.search())),
+      this.sortKey() === 'firstName' ? 'firstName' : ('lastName' as OfficialSortKey),
+      this.sortDir(),
+    ),
+  );
   protected readonly sansRole = computed(() => countSansRole(this.accounts()));
   protected readonly categoryName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.categories().map((c) => [c.id, c.name])));
@@ -78,22 +95,33 @@ export class Comptes implements OnInit {
 
   ngOnInit(): void {
     this.loadAccounts();
-    this.referentiel.listCategories().subscribe({
-      next: (c) => this.categories.set(c),
-      error: () => this.errorMessage.set('Impossible de charger les catégories du référentiel.'),
-    });
-    this.referentiel.listTeams().subscribe({
-      next: (t) => this.teams.set(t),
-      error: () => this.errorMessage.set('Impossible de charger les équipes du référentiel.'),
-    });
+    // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel
+    // (catégories/équipes) : la liste réduite (`scope: 'officiels'`) n'en a
+    // de toute façon pas besoin.
+    if (hasRole(this.auth.roles(), 'bureau-admin')) {
+      this.referentiel.listCategories().subscribe({
+        next: (c) => this.categories.set(c),
+        error: () => this.errorMessage.set('Impossible de charger les catégories du référentiel.'),
+      });
+      this.referentiel.listTeams().subscribe({
+        next: (t) => this.teams.set(t),
+        error: () => this.errorMessage.set('Impossible de charger les équipes du référentiel.'),
+      });
+    }
   }
 
-  /** `GET /users` : chargement initial (`ngOnInit`) et rechargement forcé
-   * quand un dialogue signale que la liste locale est périmée (compte
-   * supprimé entre-temps par un autre membre du bureau — `USER_NOT_FOUND`). */
+  /** `GET /users`, projeté par le serveur selon l'appelant (`scope`) :
+   * chargement initial (`ngOnInit`) et rechargement forcé quand un dialogue
+   * signale que la liste locale est périmée (compte supprimé entre-temps par
+   * un autre membre — `USER_NOT_FOUND`). */
   private loadAccounts(): void {
     this.comptes.list().subscribe({
-      next: (accounts) => { this.accounts.set(accounts); this.loading.set(false); },
+      next: (res) => {
+        this.scope.set(res.scope);
+        if (res.scope === 'all') this.accounts.set([...res.accounts]);
+        else this.officials.set([...res.accounts]);
+        this.loading.set(false);
+      },
       error: () => { this.loading.set(false); this.errorMessage.set('Impossible de charger les comptes.'); },
     });
   }
@@ -146,6 +174,24 @@ export class Comptes implements OnInit {
         }
       });
   }
+
+  /** Dialogue « Diplômes », partagé par les deux périmètres (bureau-admin et
+   * officiel-admin) : seul `openEdit` (bureau-admin) donne accès aux autres
+   * champs, ce bouton-ci ne touche jamais qu'aux diplômes. */
+  protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
+    this.dialog
+      .open<CompteDiplomesDialog, CompteDiplomesDialogData, CompteDiplomesDialogResult>(CompteDiplomesDialog, {
+        data: { account }, maxWidth: '520px', autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (!result) return;
+        if ('stale' in result) { this.loadAccounts(); return; }
+        this.officials.update((list) => list.map((o) => (o.id === account.id ? { ...o, diplomas: result.diplomas } : o)));
+      });
+  }
+
+  protected readonly diplomaShort = diplomaShort;
 
   protected teamNames(a: AccountDto): string {
     return a.teamIds.map((t) => this.resolveTeamName(t)).join(', ');
