@@ -1,5 +1,5 @@
 import { FakeD1Database } from '../testing/fake-bindings';
-import { LicenceAlreadyUsedError, UserRepository, toAccountDto } from './users';
+import { LicenceAlreadyUsedError, UserRepository, toAccountDto, toOfficialAccountDto } from './users';
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -79,5 +79,32 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
     const dto = toAccountDto(a, new Date('2026-09-06T00:00:00Z'));
     expect(dto.age).toBe(39);
     expect(dto).not.toHaveProperty('password');
+  });
+});
+
+describe('UserRepository — diplômes', () => {
+  it('un compte neuf n’a aucun diplôme ; replaceDiplomas remplace, dédoublonne et hydrate', async () => {
+    const { repo } = makeRepo();
+    const user = await seedAccount(repo, 'o@x.fr');
+    expect(user.diplomas).toEqual([]);
+    expect(await repo.replaceDiplomas(user.id, ['SF1', 'AF1', 'AF1'])).toEqual(['AF1', 'SF1']);
+    expect((await repo.findById(user.id))?.diplomas).toEqual(['AF1', 'SF1']);
+    expect(await repo.diplomasOf(user.id)).toEqual(['AF1', 'SF1']);
+    expect(await repo.replaceDiplomas(user.id, [])).toEqual([]);
+    expect(await repo.replaceDiplomas('inconnu', ['AF1'])).toBeNull();
+  });
+
+  it('list() agrège les diplômes ; listOfficials() ne garde que les comptes portant officiel', async () => {
+    const { repo } = makeRepo();
+    const a = await seedAccount(repo, 'a@x.fr');
+    const b = await seedAccount(repo, 'b@x.fr');
+    await repo.updateAccount(a.id, { firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02', licenceNumber: null, categoryId: null, teamIds: [], roles: ['officiel', 'joueur'] });
+    await repo.replaceDiplomas(a.id, ['AF2']);
+    await repo.replaceDiplomas(b.id, ['SF1']);
+    const all = await repo.list();
+    expect(all.map((u) => [u.email, u.diplomas])).toEqual([['a@x.fr', ['AF2']], ['b@x.fr', ['SF1']]]);
+    expect((await repo.listOfficials()).map((u) => u.email)).toEqual(['a@x.fr']);
+    expect(toAccountDto(all[0]).diplomas).toEqual(['AF2']);
+    expect(toOfficialAccountDto(all[0])).toEqual({ id: a.id, email: 'a@x.fr', firstName: 'Sophie', lastName: 'Bidegain', diplomas: ['AF2'] });
   });
 });

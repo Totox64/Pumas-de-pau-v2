@@ -18,7 +18,7 @@ describe('Home', () => {
   it('affiche le bandeau « attend ses accès » pour un connecté sans rôle', () => {
     TestBed.configureTestingModule({ imports: [Home], providers: [{ provide: AuthService, useValue: {
       isAuthenticated: () => true, roles: () => [],
-      currentUser: () => ({ id: 'u', email: 'l@x.fr', firstName: 'Lucas', lastName: 'Etchegaray', birthDate: '2011-11-28', roles: [], createdAt: '' }),
+      currentUser: () => ({ id: 'u', email: 'l@x.fr', firstName: 'Lucas', lastName: 'Etchegaray', birthDate: '2011-11-28', roles: [], diplomas: [], createdAt: '' }),
     } }] });
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();

@@ -10,6 +10,8 @@ describe('role-label', () => {
   it('libelle chaque rôle', () => {
     expect(roleLabel('joueur')).toBe('Joueur');
     expect(roleLabel('coach')).toBe('Coach');
+    expect(roleLabel('officiel')).toBe('Officiel');
+    expect(roleLabel('officiel-admin')).toBe('Admin officiels');
     expect(roleLabel('bureau-admin')).toBe('Bureau');
   });
 
@@ -18,12 +20,8 @@ describe('role-label', () => {
     expect([...ROLE_DISPLAY_ORDER].sort()).toEqual([...ROLES].sort());
   });
 
-  it('ordonne les libellés Bureau · Coach · Joueur quel que soit l’ordre reçu', () => {
-    expect(orderedRoleLabels(['joueur', 'bureau-admin', 'coach'])).toEqual([
-      'Bureau',
-      'Coach',
-      'Joueur',
-    ]);
+  it('ordonne les libellés Bureau · Admin officiels · Coach · Officiel · Joueur quel que soit l’ordre reçu', () => {
+    expect(orderedRoleLabels(['joueur', 'officiel', 'coach', 'officiel-admin', 'bureau-admin'])).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel', 'Joueur']);
   });
 
   it('ne renvoie que les rôles portés, et rien sans rôle', () => {

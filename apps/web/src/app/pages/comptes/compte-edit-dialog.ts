@@ -11,6 +11,7 @@ import {
   AUTH_ERROR_CODES, ROLES, ageAt, validBirthDate,
   type AccountDto, type CategoryDto, type Role, type TeamDto, type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
+import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { CompteDeleteDialog, type CompteDeleteDialogData } from './compte-delete-dialog';
@@ -60,9 +61,12 @@ export class CompteEditDialog {
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly roles = ROLES;
+  protected readonly roleLabel = roleLabel;
   protected readonly roleHelp: Record<Role, string> = {
     joueur: 'Prépare convocations et présence. Aucun accès supplémentaire aujourd’hui.',
     coach: 'Espace coach et effectifs nominatifs.',
+    officiel: 'Voit les matchs où ses diplômes le rendent éligible et y répond présent ou absent.',
+    'officiel-admin': 'Voit tous les matchs, gère les diplômes des officiels, verrouille les officiels retenus.',
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
@@ -82,6 +86,8 @@ export class CompteEditDialog {
     roles: this.fb.group({
       joueur: this.data.account.roles.includes('joueur'),
       coach: this.data.account.roles.includes('coach'),
+      officiel: this.data.account.roles.includes('officiel'),
+      'officiel-admin': this.data.account.roles.includes('officiel-admin'),
       'bureau-admin': this.fb.control({ value: this.data.account.roles.includes('bureau-admin'), disabled: this.data.isSelf }),
     }),
   });

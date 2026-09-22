@@ -10,10 +10,10 @@ import type { AccountDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { Comptes } from './comptes';
 
-const ME: UserDto = { id: 'me', email: 'marie.laborde@pumasdepau.com', firstName: 'Marie', lastName: 'Laborde', birthDate: '1979-05-19', roles: ['bureau-admin'], createdAt: '' };
+const ME: UserDto = { id: 'me', email: 'marie.laborde@pumasdepau.com', firstName: 'Marie', lastName: 'Laborde', birthDate: '1979-05-19', roles: ['bureau-admin'], diplomas: [], createdAt: '' };
 const A = (p: Partial<AccountDto>): AccountDto => ({
   id: 'a', email: 'a@x.fr', firstName: 'Julien', lastName: 'Aguirre', birthDate: '1998-03-14', age: 28,
-  licenceNumber: 104512, categoryId: 'c1', teamIds: ['t1'], roles: ['joueur'], createdAt: '', updatedAt: '', ...p,
+  licenceNumber: 104512, categoryId: 'c1', teamIds: ['t1'], roles: ['joueur'], diplomas: [], createdAt: '', updatedAt: '', ...p,
 });
 const ACCOUNTS = [
   A({}),

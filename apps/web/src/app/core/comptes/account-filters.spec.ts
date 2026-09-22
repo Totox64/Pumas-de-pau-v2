@@ -3,7 +3,7 @@ import { countSansRole, matchesFilter, matchesSearch, sortAccounts } from './acc
 
 const base: AccountDto = {
   id: '1', email: 's.bidegain@gmail.com', firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02',
-  age: 39, licenceNumber: 98233, categoryId: null, teamIds: [], roles: ['coach', 'joueur'], createdAt: '', updatedAt: '',
+  age: 39, licenceNumber: 98233, categoryId: null, teamIds: [], roles: ['coach', 'joueur'], diplomas: [], createdAt: '', updatedAt: '',
 };
 const accented: AccountDto = { ...base, id: '2', email: 'aitor@orange.fr', firstName: 'Aitor', lastName: 'Bénésse', age: 45, licenceNumber: null, roles: ['joueur'] };
 const none: AccountDto = { ...base, id: '3', email: 'lucas.etch@gmail.com', firstName: 'Lucas', lastName: 'Etchegaray', age: 14, licenceNumber: null, roles: [] };

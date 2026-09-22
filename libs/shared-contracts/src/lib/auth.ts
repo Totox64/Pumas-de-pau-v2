@@ -1,3 +1,5 @@
+import type { DiplomaCode } from './officiels';
+
 /**
  * Contrat d'authentification & d'autorisation partagé front (`apps/web`) ↔
  * back (`apps/api`) — frontière DT-013.
@@ -8,8 +10,8 @@
  * session. L'autorisation reste appliquée **côté serveur** (DT-006).
  */
 
-/** Les trois rôles attribuables par le bureau, indépendants, cumulables. */
-export const ROLES = ['joueur', 'coach', 'bureau-admin'] as const;
+/** Les cinq rôles attribuables par le bureau, indépendants, cumulables. */
+export const ROLES = ['joueur', 'coach', 'officiel', 'officiel-admin', 'bureau-admin'] as const;
 
 /** Un des rôles attribuables. */
 export type Role = (typeof ROLES)[number];
@@ -64,6 +66,7 @@ export interface UserDto {
   readonly lastName: string;
   readonly birthDate: string;
   readonly roles: readonly Role[];
+  readonly diplomas: readonly DiplomaCode[];
   readonly createdAt: string;
 }
 
@@ -100,6 +103,7 @@ export interface AccountDto {
   readonly categoryId: string | null;
   readonly teamIds: readonly string[];
   readonly roles: readonly Role[];
+  readonly diplomas: readonly DiplomaCode[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -114,3 +118,22 @@ export interface UpdateAccountRequest {
   readonly teamIds: readonly string[];
   readonly roles: readonly Role[];
 }
+
+/** Compte tel que vu par un `officiel-admin` sans `bureau-admin` : périmètre réduit aux officiels et à leurs diplômes. */
+export interface OfficialAccountDto {
+  readonly id: string;
+  readonly email: string;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly diplomas: readonly DiplomaCode[];
+}
+
+/** `PUT /users/:id/diplomas` : remplacement complet — seul chemin d'écriture des diplômes. */
+export interface UpdateDiplomasRequest {
+  readonly diplomas: readonly DiplomaCode[];
+}
+
+/** `GET /users`, projeté selon l'appelant (`bureau-admin` : tout ; sinon les officiels). */
+export type UsersListResponse =
+  | { readonly scope: 'all'; readonly accounts: readonly AccountDto[] }
+  | { readonly scope: 'officiels'; readonly accounts: readonly OfficialAccountDto[] };

@@ -10,12 +10,12 @@ describe('ComptesService', () => {
     const http = TestBed.inject(HttpTestingController);
     let listed: unknown;
     svc.list().subscribe((v) => (listed = v));
-    http.expectOne({ method: 'GET', url: '/api/users' }).flush({ accounts: [{ id: 'a' }] });
-    expect(listed).toEqual([{ id: 'a' }]);
+    http.expectOne({ method: 'GET', url: '/api/users' }).flush({ accounts: [{ id: 'a', diplomas: [] }] });
+    expect(listed).toEqual([{ id: 'a', diplomas: [] }]);
     svc.update('a', { firstName: 'S', lastName: 'B', birthDate: '1987-07-02', licenceNumber: null, categoryId: null, teamIds: [], roles: [] }).subscribe();
     const put = http.expectOne({ method: 'PUT', url: '/api/users/a' });
     expect(put.request.withCredentials).toBe(true);
-    put.flush({ account: { id: 'a' } });
+    put.flush({ account: { id: 'a', diplomas: [] } });
     svc.remove('a').subscribe();
     http.expectOne({ method: 'DELETE', url: '/api/users/a' }).flush(null, { status: 204, statusText: 'No Content' });
     http.verify();

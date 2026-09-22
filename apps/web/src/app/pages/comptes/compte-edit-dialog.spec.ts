@@ -10,7 +10,7 @@ import { CompteEditDialog, type CompteEditDialogData } from './compte-edit-dialo
 
 const ACCOUNT: AccountDto = {
   id: 'a', email: 's.bidegain@gmail.com', firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02', age: 39,
-  licenceNumber: 98233, categoryId: 'c1', teamIds: ['t1'], roles: ['coach', 'joueur'], createdAt: '', updatedAt: '',
+  licenceNumber: 98233, categoryId: 'c1', teamIds: ['t1'], roles: ['coach', 'joueur'], diplomas: [], createdAt: '', updatedAt: '',
 };
 
 function setup(isSelf = false, deleteOpen = vi.fn()) {
@@ -42,7 +42,7 @@ describe('CompteEditDialog', () => {
   it('pré-remplit le formulaire et envoie le remplacement complet', () => {
     const { fixture, http, close } = setup();
     const c = fixture.componentInstance;
-    expect(c['form'].getRawValue()).toEqual({ firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02', licenceNumber: 98233, categoryId: 'c1', teamIds: ['t1'], roles: { joueur: true, coach: true, 'bureau-admin': false } });
+    expect(c['form'].getRawValue()).toEqual({ firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02', licenceNumber: 98233, categoryId: 'c1', teamIds: ['t1'], roles: { joueur: true, coach: true, officiel: false, 'officiel-admin': false, 'bureau-admin': false } });
     c['form'].controls.licenceNumber.setValue(null);
     c['save']();
     const req = http.expectOne('/api/users/a');

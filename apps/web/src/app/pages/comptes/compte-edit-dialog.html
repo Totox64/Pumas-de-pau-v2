@@ -44,7 +44,7 @@
     <fieldset class="edit__roles" formGroupName="roles">
       <legend>Rôles <span>— cumulables, indépendants, la liste peut être vide</span></legend>
       @for (r of roles; track r) {
-        <mat-checkbox [formControlName]="r"><strong>{{ r === 'bureau-admin' ? 'Bureau admin' : (r === 'coach' ? 'Coach' : 'Joueur') }}</strong>
+        <mat-checkbox [formControlName]="r"><strong>{{ r === 'bureau-admin' ? 'Bureau admin' : roleLabel(r) }}</strong>
           <span class="edit__help">{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer votre propre rôle bureau admin. Demandez à un autre membre du bureau.' : roleHelp[r] }}</span></mat-checkbox>
       }
       <p class="edit__note">Un changement de rôles s’applique à la prochaine connexion du membre.</p>
