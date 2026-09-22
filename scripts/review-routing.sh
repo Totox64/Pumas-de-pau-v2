@@ -40,7 +40,7 @@ fi
 collect_changed_files() {
   case "$mode" in
     files)  printf '%s\n' "${files[@]}" ;;
-    staged) git diff --name-only --cached ;;
+    staged) git diff --name-only --cached -- ;;
     auto)   git diff --name-only "$base" --; git ls-files --others --exclude-standard ;;
   esac
 }
@@ -107,8 +107,8 @@ for f in "${changed[@]}"; do
     infra/*|.github/*|*/wrangler.toml|scripts/*|apps/*/tools/*|.gitignore|.gitattributes)
       tag infra "$f"; need_arch=1; need_doc=1; need_sec=1 ;;
 
-    # Dépendances (supply chain) : architecture + sécurité.
-    package.json|pnpm-lock.yaml)
+    # Dépendances (supply chain), racine ou par projet : architecture + sécurité.
+    package.json|*/package.json|pnpm-lock.yaml)
       tag deps "$f"; need_arch=1; need_sec=1 ;;
 
     # Configuration du monorepo / build.

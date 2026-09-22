@@ -61,8 +61,9 @@ l'ordre du tableau, du haut vers le bas**, et la première qui matche gagne. Les
 zones dont l'appartenance prime sur l'extension (`contracts`, `process`, `docs`,
 `tests`) passent **avant** les zones de localisation code (`wiring`, `api`,
 `web`, `libs`, `migrations`, `infra`, `deps`, `build`). Conséquence : **tout `**/*.md`
-est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`) quel que
-soit son emplacement — un `.md` sous `infra/**` ou `.github/**` ne déclenche donc
+est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
+`contracts` sous `libs/shared-contracts/**`) quel que soit son emplacement — un
+`.md` sous `infra/**` ou `.github/**` ne déclenche donc
 **pas** `architecture`, seulement `documentation` (voir la note sous le tableau).
 
 | Zone                | Chemins                                                                                       | code-quality | architecture | documentation | security |
@@ -76,8 +77,8 @@ soit son emplacement — un `.md` sous `infra/**` ou `.github/**` ne déclenche 
 | `api`               | `apps/api/src/**` (frontière de sécurité, DT-006)                                             | ✔            |              | (si doc-writer) | ✔      |
 | `web` / `libs`      | `apps/web/src/**`, `libs/*/src/**`                                                            | ✔            |              | (si doc-writer) |        |
 | `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               | ✔        |
-| `infra`             | `infra/**`, `.github/**`, `wrangler.toml`, `scripts/**`, `apps/*/tools/**`, `.gitignore`, `.gitattributes` (hors `.md`, captés par `docs`) | | ✔ | ✔     | ✔        |
-| `deps`              | `package.json`, `pnpm-lock.yaml` (supply chain)                                               |              | ✔            |               | ✔        |
+| `infra`             | `infra/**`, `.github/**`, `*/wrangler.toml`, `scripts/**`, `apps/*/tools/**`, `.gitignore`, `.gitattributes` (hors `.md`, captés par `docs`) | | ✔ | ✔     | ✔        |
+| `deps`              | `package.json` (racine ou par projet), `pnpm-lock.yaml` (supply chain)                        |              | ✔            |               | ✔        |
 | `build`             | `nx.json`, `tsconfig*.json`, `pnpm-workspace.yaml`, `project.json`, configs eslint/vitest/vite, `ngsw-config.json`, commitlint |  | ✔     |               |          |
 | `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |          |
 
