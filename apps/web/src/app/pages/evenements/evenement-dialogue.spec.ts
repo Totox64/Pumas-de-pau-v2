@@ -181,12 +181,23 @@ describe('EvenementDialogue — officiels', () => {
     expect(http.expectOne('/api/events').request.body).toMatchObject({ type: 'match', teamId: 't2', officials: DEF });
   });
 
-  it('édition d’un match verrouillé : section désactivée avec mention, « Supprimer » désactivé, corps avec le besoin inchangé', () => {
+  it('édition d’un match verrouillé : panneau déplié (non atteignable au clic, en-tête désactivé) avec mention, « Supprimer » désactivé, corps avec le besoin inchangé', () => {
     const { c, el, http } = setup({ mode: 'edit', event: { ...EVENT, officials: DEF, locked: true, lockedAt: '2026-09-22T16:42:00.000Z' } });
     expect(c['form'].controls.officials.disabled).toBe(true);
+    // Le panneau est désactivé (en-tête non cliquable) : seul un dépliage
+    // programmatique à l'initialisation rend la mention et le besoin figé
+    // atteignables. `mat-expanded` reflète l'état réellement rendu par Material.
+    expect(c['expanded']()).toBe(true);
+    expect(el.querySelector('[data-testid="officials-panel"]')?.classList.contains('mat-expanded')).toBe(true);
     expect(el.textContent).toContain('La liste des officiels est verrouillée');
     expect((el.querySelector('[data-testid="delete"]') as HTMLButtonElement).disabled).toBe(true);
     c['save']();
     expect(http.expectOne(`/api/events/${EVENT.id}`).request.body).toMatchObject({ officials: DEF });
+  });
+
+  it('édition d’un match non verrouillé : panneau replié par défaut', () => {
+    const { c, el } = setup({ mode: 'edit', event: { ...EVENT, officials: DEF, locked: false } });
+    expect(c['expanded']()).toBe(false);
+    expect(el.querySelector('[data-testid="officials-panel"]')?.classList.contains('mat-expanded')).toBe(false);
   });
 });

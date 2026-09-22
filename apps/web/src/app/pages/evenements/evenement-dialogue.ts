@@ -95,7 +95,6 @@ export class EvenementDialogue {
 
   protected readonly editableTeams = this.data.teams.filter((t) => t.editable);
   protected readonly locked = this.data.event?.type === 'match' && this.data.event.locked;
-  protected readonly requirementSummary = requirementSummary;
   /** Création : le changement d'équipe re-copie le défaut tant que la section n'a pas été touchée. */
   private officialsTouched = this.data.mode === 'edit';
   protected readonly expanded = signal(false);
@@ -142,7 +141,11 @@ export class EvenementDialogue {
       this.applyTeamDefault(teamId.value);
       teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
     } else {
-      this.expanded.set(false);
+      // Un panneau désactivé (verrouillé) ne peut plus être ouvert par clic sur
+      // l'en-tête (Material ignore le toggle quand `disabled`) : il doit donc
+      // démarrer déplié pour que le besoin figé et le message de verrou restent
+      // visibles, sinon ils ne sont jamais atteignables.
+      this.expanded.set(this.locked);
     }
     if (this.locked) type.disable();
   }
