@@ -53,6 +53,8 @@ describe('EvenementsListe', () => {
     expect(days[1]).not.toContain('RDV');
     expect(days[2]).toContain('Plateau U13 à Nay');
     expect(el.querySelectorAll('[data-testid="row"][data-type="match"]')).toHaveLength(1);
+    // Le clic ouvre la consultation (lecture seule), pas l'édition : l'aria-label doit le refléter.
+    expect(el.querySelector('[data-testid="row"]')?.getAttribute('aria-label')).toContain('Consulter');
   });
 
   it('émet select au clic sur une ligne', () => {

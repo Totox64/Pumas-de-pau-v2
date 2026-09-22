@@ -27,7 +27,7 @@
         } @else {
           <ul class="liste__rows">
             @for (i of g.events; track i.event.id) {
-              <li class="liste__row" data-testid="row" [attr.data-type]="i.event.type" [attr.data-status]="statusOf(i)" [attr.data-staffing]="i.officials?.staffing ?? null" [class.liste__row--match]="i.event.type === 'match'" (click)="select.emit(i)" (keydown.enter)="select.emit(i)" tabindex="0" role="button" [attr.aria-label]="'Modifier ' + label(i.event)">
+              <li class="liste__row" data-testid="row" [attr.data-type]="i.event.type" [attr.data-status]="statusOf(i)" [attr.data-staffing]="i.officials?.staffing ?? null" [class.liste__row--match]="i.event.type === 'match'" (click)="select.emit(i)" (keydown.enter)="select.emit(i)" tabindex="0" role="button" [attr.aria-label]="'Consulter ' + label(i.event)">
                 <span class="liste__time">{{ timeOf(i.event.startsAt) }}<span class="liste__time-end"> → {{ timeOf(i.event.endsAt) }}</span></span>
                 <span class="liste__main">@if (iconOf(i); as icon) { <mat-icon class="liste__state" [attr.data-icon]="icon">{{ icon }}</mat-icon> }<span class="liste__label">{{ label(i.event) }}</span>@if (details(i.event)) { <span class="liste__details">{{ details(i.event) }}</span> }@if (officialsLine(i)) { <span class="liste__officials">Officiels : {{ officialsLine(i) }}</span> }</span>
                 <span class="liste__team">{{ teamName()(i.event.teamId) }}</span>
