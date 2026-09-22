@@ -421,3 +421,79 @@ describe('PUT / DELETE /events — match verrouillé', () => {
     expect((await off(`/api/events/${m.id}`, { method: 'DELETE' })).status).toBe(404);
   });
 });
+
+describe('PUT /events/:id/officiels/reponse', () => {
+  async function match(h: ReturnType<typeof harness>, startsAt = '2099-09-26T13:00') {
+    return h.events.create({ ...INPUT, type: 'match', startsAt, endsAt: `${startsAt.slice(0, 10)}T15:00`, officials: REQ });
+  }
+  const respond = (cli: Awaited<ReturnType<typeof loginAs>>, id: string, body: unknown) => cli(`/api/events/${id}/officiels/reponse`, json('PUT', body));
+
+  it('présent sur un poste éligible → 200 avec résumé ; poste non éligible → 403 NOT_ELIGIBLE ; absent efface le poste ; corps invalide → 400', async () => {
+    const h = harness();
+    const m = await match(h);
+    const { cli: off } = await loginOfficial(h, 'o@x.fr', ['AF1', 'SF1']);
+    const ok = await respond(off, m.id, { response: 'present', post: 'arbitre' });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { officials: { counts: unknown; mine: unknown } }).officials).toMatchObject({ counts: { arbitre: { present: 1, retained: 0 } }, mine: { response: { response: 'present', post: 'arbitre' } } });
+    const no = await respond(off, m.id, { response: 'present', post: 'scoreur' });
+    expect(no.status).toBe(403);
+    expect(((await no.json()) as { error: { code: string } }).error.code).toBe('NOT_ELIGIBLE');
+    const abs = await respond(off, m.id, { response: 'absent' });
+    expect(((await abs.json()) as { officials: { counts: { arbitre: { present: number } }; mine: { response: unknown } } }).officials).toMatchObject({ counts: { arbitre: { present: 0 } }, mine: { response: { response: 'absent' } } });
+    expect(h.db.officialResponses).toHaveLength(1);
+    expect((await respond(off, m.id, { response: 'oui' })).status).toBe(400);
+  });
+
+  it('403 sans rôle officiel, 404 match invisible, 400 sur un entraînement, 409 verrouillé, 409 commencé', async () => {
+    const h = harness();
+    const m = await match(h);
+    const tr = await h.events.create({ ...INPUT, teamId: 't1' });
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    expect((await respond(coach, m.id, { response: 'absent' })).status).toBe(403);
+    const { cli: off } = await loginOfficial(h, 'o@x.fr', ['AF1'], ['coach'], ['t1']);
+    expect((await respond(off, tr.id, { response: 'absent' })).status).toBe(400);
+    const { cli: scorer } = await loginOfficial(h, 's@x.fr', ['SF1']);
+    expect((await respond(scorer, m.id, { response: 'absent' })).status).toBe(404);
+    h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at = 'x';
+    const locked = await respond(off, m.id, { response: 'absent' });
+    expect(locked.status).toBe(409);
+    expect(((await locked.json()) as { error: { code: string } }).error.code).toBe('MATCH_LOCKED');
+    const past = await match(h, '2020-01-01T13:00');
+    const started = await respond(off, past.id, { response: 'absent' });
+    expect(started.status).toBe(409);
+    expect(((await started.json()) as { error: { code: string } }).error.code).toBe('MATCH_STARTED');
+  });
+});
+
+describe('PUT / DELETE /events/:id/officiels/verrou', () => {
+  it('retient des présents éligibles (plus que le besoin autorisé), refuse un absent / silencieux / mauvais poste / non éligible, re-verrouillage 409, déverrouillage conserve les réponses', async () => {
+    const h = harness();
+    const m = await h.events.create({ ...INPUT, type: 'match', startsAt: '2099-09-26T13:00', endsAt: '2099-09-26T15:00', officials: { arbitre: { count: 1, minLevel: 1 }, scoreur: { count: 1, minLevel: 2 } } });
+    const a = await loginOfficial(h, 'a@x.fr', ['AF2']);
+    const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
+    const s = await loginOfficial(h, 's@x.fr', ['SF1']);
+    const silent = await loginOfficial(h, 'z@x.fr', ['AF1']);
+    for (const [who, post] of [[a, 'arbitre'], [b, 'arbitre'], [s, 'scoreur']] as const) {
+      await who.cli(`/api/events/${m.id}/officiels/reponse`, json('PUT', post === 'scoreur' ? { response: 'absent' } : { response: 'present', post }));
+    }
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const lock = (body: unknown) => oa(`/api/events/${m.id}/officiels/verrou`, json('PUT', body));
+    expect((await lock({ retained: { arbitre: [s.id], scoreur: [] } })).status).toBe(400);      // absent
+    expect((await lock({ retained: { arbitre: [silent.id], scoreur: [] } })).status).toBe(400); // sans réponse
+    expect((await lock({ retained: { arbitre: [], scoreur: [a.id] } })).status).toBe(400);      // mauvais poste
+    expect((await (await loginOfficial(h, 'x@x.fr', ['AF1'])).cli(`/api/events/${m.id}/officiels/verrou`, json('PUT', { retained: { arbitre: [], scoreur: [] } }))).status).toBe(403);
+    const ok = await lock({ retained: { arbitre: [a.id, b.id], scoreur: [] } });
+    expect(ok.status).toBe(200);
+    const detail = ((await ok.json()) as { officials: { locked: boolean; staffing: string; retained: { arbitre: { userId: string }[] }; admin: { candidates: unknown[] } } }).officials;
+    expect(detail.locked).toBe(true);
+    expect(detail.staffing).toBe('insufficient');
+    expect(detail.retained.arbitre.map((p) => p.userId).sort()).toEqual([a.id, b.id].sort());
+    expect((await lock({ retained: { arbitre: [a.id], scoreur: [] } })).status).toBe(409);
+    const asOfficial = (await (await a.cli(`/api/events/${m.id}/officiels`)).json()) as { officials: { retained: { arbitre: unknown[] }; mine: { retained: boolean } } };
+    expect(asOfficial.officials.retained.arbitre).toHaveLength(2);
+    expect(asOfficial.officials.mine.retained).toBe(true);
+    const unlocked = await oa(`/api/events/${m.id}/officiels/verrou`, { method: 'DELETE' });
+    expect(unlocked.status).toBe(200);
+    expect(((await unlocked.json()) as { officials: { locked: boolean; counts: { arbitre: { present: number; retained: number } } } }).officials).toMatchObject({ locked: false, counts: { arbitre: { present: 2, retained: 0 } } });
+  });
+});

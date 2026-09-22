@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
-import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, parseRequirement, sameRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
+import { AUTH_ERROR_CODES, EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, OFFICIAL_POSTS, checkEventTimes, isEventType, parseLockRequest, parseRequirement, parseResponse, sameRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
 import type { EventInput, EventListItemDto, EventTeamDto, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAnyRole } from '../middleware/auth';
 import { UserRepository } from '../auth/users';
-import { buildDetail, buildSummary, canSee, indexOfficials, isEditable, type OfficialsIndex } from '../evenements/access';
+import { buildDetail, buildSummary, callerEligiblePosts, canSee, indexOfficials, isEditable, isEligiblePresent, type OfficialsIndex } from '../evenements/access';
 import { nowLocal } from '../evenements/clock';
 import { EventRepository } from '../evenements/events';
 import { OfficialResponseRepository } from '../evenements/official-responses';
@@ -183,4 +183,67 @@ export const eventsRoute = new Hono<AppEnv>()
     }
     await events.delete(id);
     return c.body(null, 204);
+  })
+  .put('/events/:id/officiels/reponse', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!access.official) return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel requis.');
+    const events = new EventRepository(c.env.DB);
+    const responses = new OfficialResponseRepository(c.env.DB);
+    const event = await events.findById(id);
+    const own = event ? await responses.listForEvent(id) : [];
+    if (!event || !canSee(access, event, own.find((r) => r.user_id === access.userId))) {
+      return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    }
+    if (event.type !== 'match') return error(c, 400, EVENEMENTS_ERROR_CODES.NOT_A_MATCH, 'Un entraînement ne porte pas d’officiels.');
+    const input = parseResponse(await readJson(c));
+    if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Réponse invalide.');
+    if (event.locked) return error(c, 409, EVENEMENTS_ERROR_CODES.MATCH_LOCKED, 'La liste des officiels est arrêtée.');
+    const now = nowLocal();
+    if (event.startsAt <= now) return error(c, 409, EVENEMENTS_ERROR_CODES.MATCH_STARTED, 'Le match a commencé.');
+    if (input.response === 'present' && !callerEligiblePosts(access, event).includes(input.post)) {
+      return error(c, 403, EVENEMENTS_ERROR_CODES.NOT_ELIGIBLE, 'Vos diplômes ne vous rendent pas éligible sur ce poste.');
+    }
+    await responses.upsert(id, access.userId, input);
+    return c.json({ officials: buildSummary(access, event, await responses.listForEvent(id), await loadOfficials(c.env.DB), now) }, 200);
+  })
+  .put('/events/:id/officiels/verrou', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!access.officialsAdmin) return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel-admin requis.');
+    const events = new EventRepository(c.env.DB);
+    const responses = new OfficialResponseRepository(c.env.DB);
+    const event = await events.findById(id);
+    if (!event) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    if (event.type !== 'match') return error(c, 400, EVENEMENTS_ERROR_CODES.NOT_A_MATCH, 'Un entraînement ne porte pas d’officiels.');
+    const input = parseLockRequest(await readJson(c));
+    if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Sélection invalide.');
+    if (event.locked) return error(c, 409, EVENEMENTS_ERROR_CODES.MATCH_LOCKED, 'Déjà verrouillé : déverrouillez avant de modifier la sélection.');
+    const own = await responses.listForEvent(id);
+    const officials = await loadOfficials(c.env.DB);
+    // Seuls des présents encore éligibles, sur le poste qu'ils ont choisi.
+    for (const post of OFFICIAL_POSTS) {
+      for (const userId of input.retained[post]) {
+        const row = own.find((r) => r.user_id === userId);
+        if (!row || row.post !== post || !isEligiblePresent(row, event, officials)) {
+          return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Un officiel retenu n’est plus présent ou éligible sur ce poste.');
+        }
+      }
+    }
+    await responses.lock(id, input.retained);
+    const locked = (await events.findById(id)) as typeof event;
+    return c.json({ officials: buildDetail(access, locked, await responses.listForEvent(id), officials, nowLocal()) }, 200);
+  })
+  .delete('/events/:id/officiels/verrou', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!access.officialsAdmin) return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel-admin requis.');
+    const events = new EventRepository(c.env.DB);
+    const responses = new OfficialResponseRepository(c.env.DB);
+    const event = await events.findById(id);
+    if (!event) return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    if (event.type !== 'match') return error(c, 400, EVENEMENTS_ERROR_CODES.NOT_A_MATCH, 'Un entraînement ne porte pas d’officiels.');
+    await responses.unlock(id);
+    const unlocked = (await events.findById(id)) as typeof event;
+    return c.json({ officials: buildDetail(access, unlocked, await responses.listForEvent(id), await loadOfficials(c.env.DB), nowLocal()) }, 200);
   });
