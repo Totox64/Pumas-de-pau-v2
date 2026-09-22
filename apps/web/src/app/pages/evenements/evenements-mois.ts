@@ -2,6 +2,8 @@ import { Component, computed, input, linkedSignal, output } from '@angular/core'
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
+import { MY_STATUS_LABELS, myStatus } from '../../shared/officiels/officiels-affichage';
+import type { MyStatus } from '../../shared/officiels/officiels-affichage';
 import {
   WEEKDAYS_LONG, WEEKDAYS_SHORT, addMonths, dateOf, eventLabel, formatDayLong, formatMonthTitle, monthCells, monthOf, timeOf, typeLabelShort,
 } from './calendrier';
@@ -76,4 +78,13 @@ export class EvenementsMois {
     event.stopPropagation();
     this.select.emit(i);
   }
+
+  protected readonly statusOf = (i: EventListItemDto): MyStatus | null => (i.officials ? myStatus(i.officials) : null);
+  protected readonly statusLabel = (s: MyStatus): string => MY_STATUS_LABELS[s];
+  /** Une seule icône : le verrou prime sur l'effectif insuffisant ; aucune si complet / sans besoin / statut personnel présent. */
+  protected readonly iconOf = (i: EventListItemDto): 'lock' | 'warning' | null => {
+    if (!i.officials || this.statusOf(i)) return null;
+    if (i.officials.locked) return 'lock';
+    return i.officials.staffing === 'insufficient' ? 'warning' : null;
+  };
 }

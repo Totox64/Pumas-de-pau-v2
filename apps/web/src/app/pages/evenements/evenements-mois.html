@@ -23,12 +23,12 @@
         @if (c.inMonth) {
           @if (compact()) {
             <span class="mois__dots">
-              @for (i of eventsOf(c.date); track i.event.id) { <span class="mois__dot" data-testid="dot" [attr.data-type]="i.event.type" [class.mois__dot--match]="i.event.type === 'match'"></span> }
+              @for (i of eventsOf(c.date); track i.event.id) { <span class="mois__dot" data-testid="dot" [attr.data-type]="i.event.type" [attr.data-status]="statusOf(i)" [class.mois__dot--match]="i.event.type === 'match'"></span> }
             </span>
           } @else {
             @for (i of eventsOf(c.date); track i.event.id) {
-              <button type="button" class="mois__pill" data-testid="pill" [attr.data-type]="i.event.type" [class.mois__pill--match]="i.event.type === 'match'" (click)="pick($event, i)">
-                {{ timeOf(i.event.startsAt) }} {{ label(i.event) }}
+              <button type="button" class="mois__pill" data-testid="pill" [attr.data-type]="i.event.type" [attr.data-status]="statusOf(i)" [class.mois__pill--match]="i.event.type === 'match'" (click)="pick($event, i)">
+                @if (iconOf(i); as icon) { <mat-icon class="mois__state" inline>{{ icon }}</mat-icon> }{{ timeOf(i.event.startsAt) }} {{ label(i.event) }}
               </button>
             }
           }
@@ -45,8 +45,12 @@
       } @else {
         <ul class="mois__cards">
           @for (i of selectedEvents(); track i.event.id) {
-            <li class="mois__card" data-testid="card" [class.mois__card--match]="i.event.type === 'match'" tabindex="0" role="button" (click)="select.emit(i)" (keydown.enter)="select.emit(i)">
-              <div class="mois__card-head"><span class="mois__time">{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span><span class="mois__badge" [class.mois__badge--match]="i.event.type === 'match'">{{ typeLabelShort(i.event.type) }}</span></div>
+            <li class="mois__card" data-testid="card" [attr.data-status]="statusOf(i)" [class.mois__card--match]="i.event.type === 'match'" tabindex="0" role="button" (click)="select.emit(i)" (keydown.enter)="select.emit(i)">
+              <div class="mois__card-head">
+                <span class="mois__time">{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span>
+                @if (iconOf(i); as icon) { <mat-icon class="mois__state" inline>{{ icon }}</mat-icon> }
+                @if (statusOf(i); as s) { <span class="mois__badge" data-testid="status" [attr.data-status]="s">{{ statusLabel(s) }}</span> } @else { <span class="mois__badge" [class.mois__badge--match]="i.event.type === 'match'">{{ typeLabelShort(i.event.type) }}</span> }
+              </div>
               <div class="mois__label">{{ label(i.event) }}</div>
             </li>
           }

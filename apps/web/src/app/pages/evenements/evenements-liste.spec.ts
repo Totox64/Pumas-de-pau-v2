@@ -32,6 +32,13 @@ function setup(compact = false) {
   return { fixture, el: fixture.nativeElement as HTMLElement, host: fixture.componentInstance };
 }
 
+function setupWith(items: EventListItemDto[], compact = false) {
+  const { fixture, el, host } = setup(compact);
+  host.events.set(items);
+  fixture.detectChanges();
+  return { fixture, el, host };
+}
+
 describe('EvenementsListe', () => {
   it('groupe par jour, marque Aujourd’hui, dérive le libellé, affiche lieu et RDV seulement s’ils existent', () => {
     const { el } = setup();
@@ -65,5 +72,36 @@ describe('EvenementsListe', () => {
     host.events.set([]);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="empty"]')?.textContent).toContain('Aucun événement');
+  });
+});
+
+const SUMMARY = {
+  requirement: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } },
+  locked: false, lockedAt: null, staffing: 'insufficient' as const,
+  counts: { arbitre: { present: 1, retained: 0 }, scoreur: { present: 0, retained: 0 } },
+  mine: null,
+};
+
+describe('EvenementsListe — officiels', () => {
+  it('match insuffisant : icône warning et ligne « Officiels : 1/2 arbitres · 0/1 scoreur » ; verrouillé : icône lock et « Liste arrêtée »', () => {
+    const { el } = setupWith([
+      item({ id: 'a', type: 'match' }, { officials: SUMMARY }),
+      item({ id: 'b', type: 'match', startsAt: '2026-09-22T13:00', endsAt: '2026-09-22T15:00' }, { officials: { ...SUMMARY, locked: true, lockedAt: 'x', staffing: 'complete', counts: { arbitre: { present: 2, retained: 2 }, scoreur: { present: 1, retained: 1 } } } }),
+    ]);
+    const rows = el.querySelectorAll('[data-testid="row"]');
+    expect(rows[0].querySelector('mat-icon')?.textContent?.trim()).toBe('warning');
+    expect(rows[0].textContent).toContain('Officiels');
+    expect(rows[0].textContent).toContain('1/2 arbitres · 0/1 scoreur');
+    expect(rows[0].getAttribute('data-staffing')).toBe('insufficient');
+    expect(rows[1].querySelector('mat-icon')?.textContent?.trim()).toBe('lock');
+    expect(rows[1].textContent).toContain('Liste arrêtée · 2 arbitres, 1 scoreur');
+  });
+
+  it('officiel : pastille de statut à la place de la puce de type, aucune icône d’effectif', () => {
+    const { el } = setupWith([item({ id: 'a', type: 'match' }, { officials: { ...SUMMARY, mine: { eligiblePosts: ['arbitre'], response: null, retained: false, canRespond: true } } })]);
+    const row = el.querySelector('[data-testid="row"]')!;
+    expect(row.getAttribute('data-status')).toBe('a-repondre');
+    expect(row.querySelector('[data-testid="status"]')?.textContent).toContain('À répondre');
+    expect(row.querySelector('mat-icon')).toBeNull();
   });
 });
