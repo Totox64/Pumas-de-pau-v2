@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, parseRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
+import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, parseRequirement, sameRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
 import type { EventInput, EventListItemDto, EventTeamDto, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
@@ -156,6 +156,11 @@ export const eventsRoute = new Hono<AppEnv>()
     }
     const input = parseInput(await readJson(c));
     if (!input) return error(c, 400, EVENEMENTS_ERROR_CODES.VALIDATION_ERROR, 'Champs invalides.');
+    // Match verrouillé : le besoin et le type sont figés (les retenus en dépendent) ;
+    // horaires, lieu et notes restent modifiables. Déverrouiller d'abord.
+    if (existing.type === 'match' && existing.locked && (input.type !== 'match' || !sameRequirement(existing.officials, input.officials))) {
+      return error(c, 409, EVENEMENTS_ERROR_CODES.MATCH_LOCKED, 'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin ou le type.');
+    }
     // Déplacer vers une équipe hors périmètre : refus explicite (pas une fuite
     // d'existence, l'événement visé étant déjà dans le périmètre de l'appelant).
     if (!inScope(access.teamScope, input.teamId)) return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
@@ -172,6 +177,9 @@ export const eventsRoute = new Hono<AppEnv>()
     // Inexistant OU hors périmètre → même 404 (oracle d'existence, cf. PUT).
     if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(c, 404, EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+    }
+    if (existing.type === 'match' && existing.locked) {
+      return error(c, 409, EVENEMENTS_ERROR_CODES.MATCH_LOCKED, 'Match verrouillé : déverrouillez la liste des officiels avant de supprimer.');
     }
     await events.delete(id);
     return c.body(null, 204);

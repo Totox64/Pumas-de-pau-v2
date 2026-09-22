@@ -387,3 +387,37 @@ describe('GET /events/:id/officiels', () => {
     expect(detail.officials.admin.candidates.map((c) => c.userId)).toEqual([id]);
   });
 });
+
+describe('PUT / DELETE /events — match verrouillé', () => {
+  async function lockedMatch(h: ReturnType<typeof harness>) {
+    const m = await h.events.create({ ...INPUT, type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', officials: REQ });
+    h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at = '2026-09-22T16:42:00.000Z';
+    return m;
+  }
+
+  it('besoin ou type modifié → 409 MATCH_LOCKED ; horaires/lieu modifiables ; suppression refusée puis acceptée après déverrouillage', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const m = await lockedMatch(h);
+    const body = { ...INPUT, type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', officials: REQ };
+    const changed = await admin(`/api/events/${m.id}`, json('PUT', { ...body, officials: { ...REQ, scoreur: { count: 0, minLevel: null } } }));
+    expect(changed.status).toBe(409);
+    expect(((await changed.json()) as { error: { code: string } }).error.code).toBe('MATCH_LOCKED');
+    expect((await admin(`/api/events/${m.id}`, json('PUT', { ...INPUT, startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' }))).status).toBe(409);
+    const moved = await admin(`/api/events/${m.id}`, json('PUT', { ...body, location: 'Nay', startsAt: '2026-09-26T14:00', endsAt: '2026-09-26T16:00' }));
+    expect(moved.status).toBe(200);
+    expect(((await moved.json()) as { event: { location: string; locked: boolean } }).event).toMatchObject({ location: 'Nay', locked: true });
+    expect((await admin(`/api/events/${m.id}`, { method: 'DELETE' })).status).toBe(409);
+    h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at = null;
+    expect((await admin(`/api/events/${m.id}`, { method: 'DELETE' })).status).toBe(204);
+  });
+
+  it('un officiel seul ne peut rien écrire (403 TEAM_FORBIDDEN), même sur un match qu’il voit', async () => {
+    const h = harness();
+    const m = await h.events.create({ ...INPUT, type: 'match', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', officials: REQ });
+    const { cli: off } = await loginOfficial(h, 'o@x.fr', ['AF1']);
+    expect((await off('/api/events', json('POST', { ...INPUT, type: 'match', officials: REQ }))).status).toBe(403);
+    expect((await off(`/api/events/${m.id}`, json('PUT', { ...INPUT, type: 'match', officials: REQ }))).status).toBe(404);
+    expect((await off(`/api/events/${m.id}`, { method: 'DELETE' })).status).toBe(404);
+  });
+});
