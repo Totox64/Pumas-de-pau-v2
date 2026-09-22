@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,12 +10,16 @@ import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import {
+  EMPTY_REQUIREMENT,
   REFERENTIEL_ERROR_CODES,
   type CategoryDto,
+  type OfficialsRequirement,
   type TeamDto,
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { OfficielsBesoinChamps } from '../../../shared/officiels/officiels-besoin-champs';
+import { requirementSummary } from '../../../shared/officiels/officiels-affichage';
 
 /**
  * Écran **bureau-admin** : CRUD des équipes, rattachées à une catégorie
@@ -34,6 +39,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
     MatInputModule,
     MatListModule,
     MatSelectModule,
+    OfficielsBesoinChamps,
   ],
   templateUrl: './teams.html',
   styleUrl: './teams.scss',
@@ -52,6 +58,13 @@ export class Teams implements OnInit {
   protected readonly form = this.formBuilder.group({
     categoryId: ['', [Validators.required]],
     name: ['', [Validators.required]],
+    officialDefaults: this.formBuilder.control<OfficialsRequirement | null>(null),
+  });
+
+  protected readonly requirementSummary = requirementSummary;
+  protected readonly hasDefaults = computed(() => this.defaults() !== null);
+  private readonly defaults = toSignal(this.form.controls.officialDefaults.valueChanges, {
+    initialValue: this.form.controls.officialDefaults.value,
   });
 
   /** Nom de catégorie d'une équipe, pour affichage (évite un lookup en template). */
@@ -94,11 +107,11 @@ export class Teams implements OnInit {
 
     this.submitting.set(true);
     this.errorMessage.set(null);
-    const { categoryId, name } = this.form.getRawValue();
+    const { categoryId, name, officialDefaults } = this.form.getRawValue();
     const editingId = this.editingId();
     const request = editingId
-      ? this.referentiel.updateTeam(editingId, { categoryId, name })
-      : this.referentiel.createTeam({ categoryId, name });
+      ? this.referentiel.updateTeam(editingId, { categoryId, name, officialDefaults })
+      : this.referentiel.createTeam({ categoryId, name, officialDefaults });
 
     request.subscribe({
       next: () => {
@@ -115,12 +128,24 @@ export class Teams implements OnInit {
 
   protected edit(team: TeamDto): void {
     this.editingId.set(team.id);
-    this.form.setValue({ categoryId: team.categoryId, name: team.name });
+    this.form.setValue({
+      categoryId: team.categoryId,
+      name: team.name,
+      officialDefaults: team.officialDefaults,
+    });
   }
 
   protected cancelEdit(): void {
     this.editingId.set(null);
-    this.form.reset({ categoryId: '', name: '' });
+    this.form.reset({ categoryId: '', name: '', officialDefaults: null });
+  }
+
+  protected addDefaults(): void {
+    this.form.controls.officialDefaults.setValue(EMPTY_REQUIREMENT);
+  }
+
+  protected clearDefaults(): void {
+    this.form.controls.officialDefaults.setValue(null);
   }
 
   protected remove(team: TeamDto): void {

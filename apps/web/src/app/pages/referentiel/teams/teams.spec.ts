@@ -25,6 +25,15 @@ const TEAM: TeamDto = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
+const TEAM_WITH_DEFAULTS: TeamDto = {
+  id: 'team-2',
+  categoryId: 'cat-1',
+  name: 'Équipe 2',
+  officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } },
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
 function setup(): {
   fixture: ReturnType<typeof TestBed.createComponent<Teams>>;
   httpMock: HttpTestingController;
@@ -73,12 +82,12 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    component['form'].setValue({ categoryId: 'cat-1', name: 'Équipe 2' });
+    component['form'].setValue({ categoryId: 'cat-1', name: 'Équipe 2', officialDefaults: null });
     component['submit']();
 
     const createReq = httpMock.expectOne('/api/teams');
     expect(createReq.request.method).toBe('POST');
-    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'Équipe 2' });
+    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'Équipe 2', officialDefaults: null });
     createReq.flush(
       { team: { ...TEAM, id: 'team-2', name: 'Équipe 2' } },
       { status: 201, statusText: 'Created' },
@@ -146,5 +155,46 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     expect(text).toContain('porte encore des événements');
 
     httpMock.verify();
+  });
+});
+
+describe('Teams — officiels par défaut', () => {
+  it('liste le résumé du défaut (« 2 AF1 · 1 SF1 » ou « — »)', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/categories').flush({ categories: [CATEGORY] });
+    httpMock.expectOne('/api/teams').flush({ teams: [TEAM, TEAM_WITH_DEFAULTS] });
+    fixture.detectChanges();
+    const items = fixture.nativeElement.querySelectorAll('[data-testid="team-defaults"]');
+    expect(items[0].textContent).toContain('—');
+    expect(items[1].textContent).toContain('2 AF1 · 1 SF1');
+  });
+
+  it('création sans défaut envoie officialDefaults null ; « Définir » ouvre la saisie et l’envoie ; « Supprimer le défaut » renvoie null', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/categories').flush({ categories: [CATEGORY] });
+    httpMock.expectOne('/api/teams').flush({ teams: [] });
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c['form'].patchValue({ categoryId: 'cat-1', name: 'U15' });
+    c['submit']();
+    const createReq = httpMock.expectOne('/api/teams');
+    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'U15', officialDefaults: null });
+    createReq.flush({ teams: [] });
+    httpMock.expectOne('/api/teams').flush({ teams: [] });
+    c['addDefaults']();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-officiels-besoin-champs')).not.toBeNull();
+    c['form'].patchValue({ categoryId: 'cat-1', name: 'U15', officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 0, minLevel: null } } });
+    c['submit']();
+    const secondCreateReq = httpMock.expectOne('/api/teams');
+    expect(secondCreateReq.request.body).toEqual({ categoryId: 'cat-1', name: 'U15', officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 0, minLevel: null } } });
+    secondCreateReq.flush({ teams: [] });
+    httpMock.expectOne('/api/teams').flush({ teams: [] });
+    c['edit'](TEAM_WITH_DEFAULTS);
+    c['clearDefaults']();
+    c['submit']();
+    expect(httpMock.expectOne(`/api/teams/${TEAM_WITH_DEFAULTS.id}`).request.body).toEqual({ categoryId: 'cat-1', name: TEAM_WITH_DEFAULTS.name, officialDefaults: null });
   });
 });

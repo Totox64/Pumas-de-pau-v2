@@ -22,3 +22,29 @@
   display: flex;
   gap: 0.25rem;
 }
+
+.referentiel-screen__defaults {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.referentiel-screen__defaults-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.referentiel-screen__defaults-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.referentiel-screen__hint {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
+}
