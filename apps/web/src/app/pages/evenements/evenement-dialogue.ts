@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
-  EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_TYPES, checkEventTimes, validLocalDateTime,
+  EMPTY_REQUIREMENT, EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_TYPES, checkEventTimes, validLocalDateTime,
   type EventDto, type EventInput, type EventType, type TeamDto,
 } from '@pumas/shared-contracts';
 import { EvenementsService } from '../../core/evenements/evenements.service';
@@ -133,10 +133,12 @@ export class EvenementDialogue {
   private toInput(): EventInput {
     const raw = this.form.getRawValue();
     const text = (v: string): string | null => (v.trim().length > 0 ? v.trim() : null);
-    return {
-      teamId: raw.teamId, type: raw.type, title: text(raw.title), startsAt: raw.startsAt, endsAt: raw.endsAt,
-      meetingAt: raw.meetingAt ? raw.meetingAt : null, location: text(raw.location), notes: text(raw.notes),
-    };
+    const base = { teamId: raw.teamId, title: text(raw.title), startsAt: raw.startsAt, endsAt: raw.endsAt, meetingAt: raw.meetingAt ? raw.meetingAt : null, location: text(raw.location), notes: text(raw.notes) };
+    if (raw.type === 'match') {
+      const officials = this.data.event?.type === 'match' ? this.data.event.officials : EMPTY_REQUIREMENT;
+      return { ...base, type: 'match', officials };
+    }
+    return { ...base, type: 'entrainement' };
   }
 
   protected save(): void {

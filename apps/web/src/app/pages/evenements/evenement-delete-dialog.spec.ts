@@ -4,12 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import type { EventDto } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, type EventDto } from '@pumas/shared-contracts';
 import { EvenementDeleteDialog } from './evenement-delete-dialog';
 
 const EVENT: EventDto = {
   id: 'e1', teamId: 't1', type: 'match', title: 'Plateau U13 à Nay', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',
   meetingAt: null, location: 'Stade municipal de Nay', notes: null, createdAt: '', updatedAt: '',
+  officials: EMPTY_REQUIREMENT, locked: false, lockedAt: null,
 };
 
 function setup() {

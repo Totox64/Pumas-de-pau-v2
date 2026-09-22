@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
+import { EVENEMENTS_ERROR_CODES, EVENT_TEXT_MAX, EVENT_WINDOW_MAX_DAYS, checkEventTimes, isEventType, parseRequirement, validLocalDate, validLocalDateTime } from '@pumas/shared-contracts';
 import type { EventInput, EventsQuery } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
@@ -68,7 +68,14 @@ function parseInput(body: unknown): EventInput | null {
   const notes = optionalText(b['notes'], EVENT_TEXT_MAX.notes);
   if (title === undefined || location === undefined || notes === undefined) return null;
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
-  return { teamId, type, title, startsAt, endsAt, meetingAt, location, notes };
+  const base = { teamId, title, startsAt, endsAt, meetingAt, location, notes };
+  if (type === 'match') {
+    const officials = parseRequirement(b['officials']);
+    if (!officials) return null;
+    return { ...base, type: 'match', officials };
+  }
+  if (b['officials'] !== undefined) return null;
+  return { ...base, type: 'entrainement' };
 }
 
 const anyRole = requireAnyRole('coach', 'bureau-admin');
@@ -86,7 +93,7 @@ export const eventsRoute = new Hono<AppEnv>()
     if (query.teamId && !inScope(scope, query.teamId)) {
       return error(c, 403, EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN, 'Équipe hors de votre périmètre.');
     }
-    const events = await new EventRepository(c.env.DB).list(query, scope);
+    const events = (await new EventRepository(c.env.DB).list(query)).filter((e) => inScope(scope, e.teamId));
     return c.json({ events }, 200);
   })
   .post('/events', anyRole, async (c) => {

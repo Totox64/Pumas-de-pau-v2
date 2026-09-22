@@ -1,16 +1,19 @@
 /**
  * Contrat d'API des **événements** sportifs (matchs / entraînements) —
- * spec 2026-09-21, DF-003 (entité Matchs = événement de type `match`).
+ * spec 2026-09-21, DF-003 (entité Matchs = événement de type `match`) ;
+ * besoin en officiels sur les matchs, spec 2026-09-22.
  * Publié dans `libs/shared-contracts` (frontière DT-013).
  *
  * Source de vérité unique de :
- * - la liste des types (`EVENT_TYPES`) et de l'union discriminée `EventDto`
- *   (point d'accroche des futurs champs propres aux matchs) ;
+ * - la liste des types (`EVENT_TYPES`) et de l'union discriminée `EventDto` ;
  * - le format des dates d'événement : **heure locale du club sans fuseau**,
  *   `YYYY-MM-DDTHH:mm` (Europe/Paris implicite), comparables en texte ;
  * - les règles temporelles partagées front/API (`checkEventTimes`) ;
  * - les codes d'erreur du domaine (DT-027).
  */
+
+import type { MatchOfficialsSummaryDto, OfficialsRequirement } from './officiels';
+import type { TeamDto } from './referentiel';
 
 export const EVENT_TYPES = ['match', 'entrainement'] as const;
 
@@ -36,9 +39,13 @@ interface EventBase {
   readonly updatedAt: string;
 }
 
-/** Match. Les futurs champs propres aux matchs (adversaire…) s'ajoutent ici. */
+/** Match. Le besoin en officiels vit dans le satellite `match_officials` (DT-034 révisée). */
 export interface MatchEventDto extends EventBase {
   readonly type: 'match';
+  readonly officials: OfficialsRequirement;
+  readonly locked: boolean;
+  /** UTC, `null` si non verrouillé. */
+  readonly lockedAt: string | null;
 }
 
 /** Entraînement. */
@@ -64,16 +71,38 @@ export const EVENT_TEXT_MAX = { title: 200, location: 200, notes: 2000 } as cons
  */
 export const EVENT_WINDOW_MAX_DAYS = 400;
 
-/** Corps de création / modification (remplacement complet, nullables explicites). */
-export interface EventInput {
+interface EventInputBase {
   readonly teamId: string;
-  readonly type: EventType;
   readonly title: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly meetingAt: string | null;
   readonly location: string | null;
   readonly notes: string | null;
+}
+
+/** Match : le besoin en officiels est obligatoire (0 × 0 autorisé). */
+export interface MatchEventInput extends EventInputBase {
+  readonly type: 'match';
+  readonly officials: OfficialsRequirement;
+}
+
+/** Entraînement : aucun besoin en officiels (un champ `officials` est refusé). */
+export interface TrainingEventInput extends EventInputBase {
+  readonly type: 'entrainement';
+}
+
+/** Corps de création / modification (remplacement complet, nullables explicites), discriminé par `type`. */
+export type EventInput = MatchEventInput | TrainingEventInput;
+
+/** Équipe telle que servie par `GET /events/teams` : `editable` = dans le périmètre d'équipes de l'appelant. */
+export type EventTeamDto = TeamDto & { readonly editable: boolean };
+
+/** Ligne de `GET /events` : l'événement, ce que l'appelant peut en faire, et le résumé officiels (matchs seulement). */
+export interface EventListItemDto {
+  readonly event: EventDto;
+  readonly editable: boolean;
+  readonly officials: MatchOfficialsSummaryDto | null;
 }
 
 /** Paramètres de `GET /events` : fenêtre obligatoire (`YYYY-MM-DD`, inclusifs). */
@@ -134,6 +163,14 @@ export const EVENEMENTS_ERROR_CODES = {
   NOT_FOUND: 'NOT_FOUND',
   /** Équipe hors du périmètre de l'appelant (coach non rattaché). */
   TEAM_FORBIDDEN: 'TEAM_FORBIDDEN',
+  /** Match verrouillé : réponse, re-verrouillage, changement de besoin/type, suppression refusés. */
+  MATCH_LOCKED: 'MATCH_LOCKED',
+  /** Match commencé : réponse refusée. */
+  MATCH_STARTED: 'MATCH_STARTED',
+  /** Présent demandé sur un poste où l'appelant n'est pas éligible. */
+  NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+  /** Route `/officiels*` appelée sur un entraînement. */
+  NOT_A_MATCH: 'NOT_A_MATCH',
 } as const;
 
 export type EvenementsErrorCode =

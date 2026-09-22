@@ -1,14 +1,15 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import type { EventDto, EventInput } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, type EventDto, type EventInput } from '@pumas/shared-contracts';
 import { EvenementsService } from './evenements.service';
 
 const EVENT: EventDto = {
   id: 'e1', teamId: 't1', type: 'match', title: null, startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',
   meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '',
+  officials: EMPTY_REQUIREMENT, locked: false, lockedAt: null,
 };
-const INPUT: EventInput = { teamId: 't1', type: 'match', title: null, startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', meetingAt: null, location: null, notes: null };
+const INPUT: EventInput = { teamId: 't1', type: 'match', title: null, startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', meetingAt: null, location: null, notes: null, officials: EMPTY_REQUIREMENT };
 
 function setup() {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });

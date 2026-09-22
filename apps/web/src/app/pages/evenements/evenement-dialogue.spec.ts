@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import { EVENT_TEXT_MAX, type EventDto, type TeamDto } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, EVENT_TEXT_MAX, type EventDto, type TeamDto } from '@pumas/shared-contracts';
 import { EvenementDialogue, type EvenementDialogueData } from './evenement-dialogue';
 
 const TEAMS: TeamDto[] = [
@@ -14,6 +14,7 @@ const TEAMS: TeamDto[] = [
 const EVENT: EventDto = {
   id: 'e1', teamId: 't2', type: 'match', title: 'Plateau', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',
   meetingAt: '2026-09-26T11:30', location: 'Nay', notes: null, createdAt: '', updatedAt: '',
+  officials: EMPTY_REQUIREMENT, locked: false, lockedAt: null,
 };
 
 function setup(data: Partial<EvenementDialogueData> = {}) {
@@ -116,6 +117,7 @@ describe('EvenementDialogue — édition', () => {
     c['save']();
     const req = http.expectOne('/api/events/e1');
     expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toMatchObject({ type: 'match', officials: EMPTY_REQUIREMENT });
     req.flush({ event: { ...EVENT, startsAt: '2026-09-26T14:00' } });
     expect(close).toHaveBeenCalledWith({ kind: 'updated', event: { ...EVENT, startsAt: '2026-09-26T14:00' } });
   });

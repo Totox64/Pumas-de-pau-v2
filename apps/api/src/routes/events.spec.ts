@@ -4,7 +4,7 @@ import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
-import { EVENT_TEXT_MAX } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, EVENT_TEXT_MAX } from '@pumas/shared-contracts';
 import type { EventInput, Role } from '@pumas/shared-contracts';
 
 export function harness() {
@@ -82,7 +82,7 @@ describe('GET /events/teams', () => {
 
 describe('GET /events', () => {
   async function seedEvents(h: ReturnType<typeof harness>) {
-    const a = await h.events.create({ ...INPUT, teamId: 't1', startsAt: '2026-09-05T15:00', endsAt: '2026-09-05T17:00', type: 'match' });
+    const a = await h.events.create({ ...INPUT, teamId: 't1', startsAt: '2026-09-05T15:00', endsAt: '2026-09-05T17:00', type: 'match', officials: EMPTY_REQUIREMENT });
     const b = await h.events.create({ ...INPUT, teamId: 't2', startsAt: '2026-09-09T18:00', endsAt: '2026-09-09T19:30' });
     const c = await h.events.create({ ...INPUT, teamId: 't1', startsAt: '2026-10-03T15:00', endsAt: '2026-10-03T17:00' });
     return { a, b, c };
@@ -197,7 +197,7 @@ describe('PUT /events/:id', () => {
     const h = harness();
     const created = await h.events.create(INPUT);
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
-    const res = await admin(`/api/events/${created.id}`, json('PUT', { ...INPUT, type: 'match', title: 'Plateau', teamId: 't3', meetingAt: '2026-09-23T17:00' }));
+    const res = await admin(`/api/events/${created.id}`, json('PUT', { ...INPUT, type: 'match', officials: EMPTY_REQUIREMENT, title: 'Plateau', teamId: 't3', meetingAt: '2026-09-23T17:00' }));
     expect(res.status).toBe(200);
     expect((await body<{ event: { type: string; title: string; teamId: string; meetingAt: string } }>(res)).event)
       .toMatchObject({ type: 'match', title: 'Plateau', teamId: 't3', meetingAt: '2026-09-23T17:00' });
@@ -250,5 +250,29 @@ describe('DELETE /events/:id', () => {
     const res = await coach(`/api/events/${mine.id}`, { method: 'DELETE' });
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: { code: 'EVENT_NOT_FOUND', message: expect.any(String) } });
+  });
+});
+
+describe('POST / PUT /events — besoin en officiels', () => {
+  const REQ = { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } };
+
+  it('match sans officials → 400 ; entraînement avec officials → 400 ; match valide → 201 avec officials et locked=false', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    expect((await admin('/api/events', json('POST', { ...INPUT, type: 'match' }))).status).toBe(400);
+    expect((await admin('/api/events', json('POST', { ...INPUT, officials: REQ }))).status).toBe(400);
+    const res = await admin('/api/events', json('POST', { ...INPUT, type: 'match', officials: REQ }));
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { event: unknown }).event).toMatchObject({ type: 'match', officials: REQ, locked: false, lockedAt: null });
+  });
+
+  it('PUT remplace le besoin d’un match non verrouillé', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const created = await h.events.create({ ...INPUT, type: 'match', officials: REQ });
+    const next = { ...REQ, arbitre: { count: 1, minLevel: 2 } };
+    const res = await admin(`/api/events/${created.id}`, json('PUT', { ...INPUT, type: 'match', officials: next }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { event: { officials: unknown } }).event.officials).toEqual(next);
   });
 });
