@@ -8,8 +8,8 @@ import { EVENT_TEXT_MAX, type EventDto, type TeamDto } from '@pumas/shared-contr
 import { EvenementDialogue, type EvenementDialogueData } from './evenement-dialogue';
 
 const TEAMS: TeamDto[] = [
-  { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
-  { id: 't2', categoryId: 'c1', name: 'U15', createdAt: '', updatedAt: '' },
+  { id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' },
+  { id: 't2', categoryId: 'c1', name: 'U15', officialDefaults: null, createdAt: '', updatedAt: '' },
 ];
 const EVENT: EventDto = {
   id: 'e1', teamId: 't2', type: 'match', title: 'Plateau', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',

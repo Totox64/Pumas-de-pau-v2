@@ -41,7 +41,7 @@ function setup(dialogOpen = vi.fn()) {
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
   http.expectOne('/api/categories').flush({ categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }] });
-  http.expectOne('/api/teams').flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'Séniors M', createdAt: '', updatedAt: '' }] });
+  http.expectOne('/api/teams').flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'Séniors M', officialDefaults: null, createdAt: '', updatedAt: '' }] });
   fixture.detectChanges();
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
 }

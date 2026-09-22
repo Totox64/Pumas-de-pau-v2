@@ -6,8 +6,8 @@ import type { TeamDto } from '@pumas/shared-contracts';
 import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
 
 const TEAMS: TeamDto[] = [
-  { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
-  { id: 't2', categoryId: 'c1', name: 'U15', createdAt: '', updatedAt: '' },
+  { id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' },
+  { id: 't2', categoryId: 'c1', name: 'U15', officialDefaults: null, createdAt: '', updatedAt: '' },
 ];
 
 function setup(data: Partial<EvenementsFiltresData> = {}) {

@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
 import {
   REFERENTIEL_ERROR_CODES,
+  parseRequirement,
   projectEffectifForRoles,
   projectPublicEffectif,
   toPublicTeam,
   validBirthDate,
+  type OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { requireRole } from '../middleware/auth';
@@ -33,6 +35,13 @@ function nonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+/** `officialDefaults` : absent → `undefined` (inchangé), `null` → `null` (suppression), objet → besoin validé, sinon `false` (invalide). */
+function parseOfficialDefaults(value: unknown): OfficialsRequirement | null | undefined | false {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return parseRequirement(value) ?? false;
 }
 
 export const referentielRoute = new Hono<AppEnv>()
@@ -123,6 +132,7 @@ export const referentielRoute = new Hono<AppEnv>()
     const body = (await readJson(c)) as {
       categoryId?: unknown;
       name?: unknown;
+      officialDefaults?: unknown;
     } | null;
     const categoryId = nonEmptyString(body?.categoryId);
     const name = nonEmptyString(body?.name);
@@ -132,6 +142,15 @@ export const referentielRoute = new Hono<AppEnv>()
         400,
         REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
         'categoryId et name sont requis.'
+      );
+    }
+    const officialDefaults = parseOfficialDefaults(body?.officialDefaults);
+    if (officialDefaults === false) {
+      return error(
+        c,
+        400,
+        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
+        'Officiels par défaut invalides.'
       );
     }
     const categories = new CategoryRepository(c.env.DB);
@@ -144,7 +163,10 @@ export const referentielRoute = new Hono<AppEnv>()
       );
     }
     const repo = new TeamRepository(c.env.DB);
-    return c.json({ team: await repo.create(categoryId, name) }, 201);
+    return c.json(
+      { team: await repo.create(categoryId, name, officialDefaults ?? null) },
+      201
+    );
   })
   .get('/teams/:id', requireRole('bureau-admin'), async (c) => {
     const repo = new TeamRepository(c.env.DB);
@@ -158,6 +180,7 @@ export const referentielRoute = new Hono<AppEnv>()
     const body = (await readJson(c)) as {
       categoryId?: unknown;
       name?: unknown;
+      officialDefaults?: unknown;
     } | null;
     const categoryId =
       body?.categoryId === undefined
@@ -172,6 +195,15 @@ export const referentielRoute = new Hono<AppEnv>()
         'Valeurs invalides.'
       );
     }
+    const officialDefaults = parseOfficialDefaults(body?.officialDefaults);
+    if (officialDefaults === false) {
+      return error(
+        c,
+        400,
+        REFERENTIEL_ERROR_CODES.VALIDATION_ERROR,
+        'Officiels par défaut invalides.'
+      );
+    }
     if (categoryId !== undefined) {
       const categories = new CategoryRepository(c.env.DB);
       if (!(await categories.findById(categoryId))) {
@@ -184,7 +216,11 @@ export const referentielRoute = new Hono<AppEnv>()
       }
     }
     const repo = new TeamRepository(c.env.DB);
-    const team = await repo.update(c.req.param('id'), { categoryId, name });
+    const team = await repo.update(c.req.param('id'), {
+      categoryId,
+      name,
+      officialDefaults,
+    });
     if (!team) {
       return error(c, 404, REFERENTIEL_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     }

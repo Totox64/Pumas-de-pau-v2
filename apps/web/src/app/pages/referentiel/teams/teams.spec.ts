@@ -20,6 +20,7 @@ const TEAM: TeamDto = {
   id: 'team-1',
   categoryId: 'cat-1',
   name: 'Équipe 1',
+  officialDefaults: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };

@@ -18,7 +18,7 @@ function setup(isSelf = false, deleteOpen = vi.fn()) {
   const data: CompteEditDialogData = {
     account: ACCOUNT, isSelf,
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
-    teams: [{ id: 't1', categoryId: 'c1', name: 'Séniors F', createdAt: '', updatedAt: '' }],
+    teams: [{ id: 't1', categoryId: 'c1', name: 'Séniors F', officialDefaults: null, createdAt: '', updatedAt: '' }],
   };
   TestBed.configureTestingModule({
     imports: [CompteEditDialog],

@@ -12,8 +12,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Evenements } from './evenements';
 
 const TEAMS: TeamDto[] = [
-  { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
-  { id: 't2', categoryId: 'c1', name: 'U15', createdAt: '', updatedAt: '' },
+  { id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' },
+  { id: 't2', categoryId: 'c1', name: 'U15', officialDefaults: null, createdAt: '', updatedAt: '' },
 ];
 const ev = (p: Partial<EventDto>): EventDto => ({
   id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-23T18:00', endsAt: '2026-09-23T19:30',

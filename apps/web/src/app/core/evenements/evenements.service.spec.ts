@@ -22,8 +22,8 @@ describe('EvenementsService', () => {
     service.listTeams().subscribe((t) => (teams = t));
     const req = http.expectOne('/api/events/teams');
     expect(req.request.withCredentials).toBe(true);
-    req.flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' }] });
-    expect(teams).toEqual([{ id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' }]);
+    req.flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' }] });
+    expect(teams).toEqual([{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' }]);
   });
 
   it('list sérialise la fenêtre et les filtres optionnels', () => {
