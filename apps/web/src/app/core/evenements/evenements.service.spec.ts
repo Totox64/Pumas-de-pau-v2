@@ -23,8 +23,8 @@ describe('EvenementsService', () => {
     service.listTeams().subscribe((t) => (teams = t));
     const req = http.expectOne('/api/events/teams');
     expect(req.request.withCredentials).toBe(true);
-    req.flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' }] });
-    expect(teams).toEqual([{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, createdAt: '', updatedAt: '' }]);
+    req.flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, editable: true, createdAt: '', updatedAt: '' }] });
+    expect(teams).toEqual([{ id: 't1', categoryId: 'c1', name: 'U13', officialDefaults: null, editable: true, createdAt: '', updatedAt: '' }]);
   });
 
   it('list sérialise la fenêtre et les filtres optionnels', () => {
@@ -33,8 +33,8 @@ describe('EvenementsService', () => {
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({ events: [] });
     let events: unknown;
     service.list({ from: '2026-09-01', to: '2026-09-30', teamId: 't1', type: 'match' }).subscribe((e) => (events = e));
-    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30&teamId=t1&type=match').flush({ events: [EVENT] });
-    expect(events).toEqual([EVENT]);
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30&teamId=t1&type=match').flush({ events: [{ event: EVENT, editable: true, officials: null }] });
+    expect(events).toEqual([{ event: EVENT, editable: true, officials: null }]);
   });
 
   it('create, update et remove ciblent les bonnes routes', () => {
@@ -48,5 +48,23 @@ describe('EvenementsService', () => {
     expect(http.expectOne('/api/events/e1').request.method).toBe('PUT');
     service.remove('e1').subscribe();
     expect(http.expectOne('/api/events/e1').request.method).toBe('DELETE');
+  });
+
+  it('officials / respond / lock / unlock déballent { officials }', () => {
+    const { service, http } = setup();
+    const detail = { requirement: EMPTY_REQUIREMENT, locked: false, lockedAt: null, staffing: 'none', counts: { arbitre: { present: 0, retained: 0 }, scoreur: { present: 0, retained: 0 } }, mine: null, retained: { arbitre: [], scoreur: [] }, admin: null };
+    let got: unknown;
+    service.officials('e1').subscribe((d) => (got = d));
+    http.expectOne({ method: 'GET', url: '/api/events/e1/officiels' }).flush({ officials: detail });
+    expect(got).toEqual(detail);
+    service.respond('e1', { response: 'present', post: 'arbitre' }).subscribe((d) => (got = d));
+    const r = http.expectOne({ method: 'PUT', url: '/api/events/e1/officiels/reponse' });
+    expect(r.request.body).toEqual({ response: 'present', post: 'arbitre' });
+    r.flush({ officials: detail });
+    service.lock('e1', { retained: { arbitre: ['u1'], scoreur: [] } }).subscribe((d) => (got = d));
+    http.expectOne({ method: 'PUT', url: '/api/events/e1/officiels/verrou' }).flush({ officials: detail });
+    service.unlock('e1').subscribe((d) => (got = d));
+    http.expectOne({ method: 'DELETE', url: '/api/events/e1/officiels/verrou' }).flush({ officials: detail });
+    expect(got).toEqual(detail);
   });
 });

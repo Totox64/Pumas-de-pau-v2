@@ -11,25 +11,25 @@
         </header>
         @if (compact()) {
           <ul class="liste__cards">
-            @for (e of g.events; track e.id) {
-              <li class="liste__card" data-testid="card" [attr.data-type]="e.type" [class.liste__card--match]="e.type === 'match'" (click)="select.emit(e)" (keydown.enter)="select.emit(e)" tabindex="0" role="button">
+            @for (i of g.events; track i.event.id) {
+              <li class="liste__card" data-testid="card" [attr.data-type]="i.event.type" [class.liste__card--match]="i.event.type === 'match'" (click)="select.emit(i)" (keydown.enter)="select.emit(i)" tabindex="0" role="button">
                 <div class="liste__card-head">
-                  <span class="liste__time">{{ timeOf(e.startsAt) }} → {{ timeOf(e.endsAt) }}</span>
-                  <span class="liste__badge" [class.liste__badge--match]="e.type === 'match'">{{ typeLabelShort(e.type) }}</span>
+                  <span class="liste__time">{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span>
+                  <span class="liste__badge" [class.liste__badge--match]="i.event.type === 'match'">{{ typeLabelShort(i.event.type) }}</span>
                 </div>
-                <div class="liste__label">{{ label(e) }}</div>
-                @if (details(e)) { <div class="liste__details">{{ details(e) }}</div> }
+                <div class="liste__label">{{ label(i.event) }}</div>
+                @if (details(i.event)) { <div class="liste__details">{{ details(i.event) }}</div> }
               </li>
             }
           </ul>
         } @else {
           <ul class="liste__rows">
-            @for (e of g.events; track e.id) {
-              <li class="liste__row" data-testid="row" [attr.data-type]="e.type" [class.liste__row--match]="e.type === 'match'" (click)="select.emit(e)" (keydown.enter)="select.emit(e)" tabindex="0" role="button" [attr.aria-label]="'Modifier ' + label(e)">
-                <span class="liste__time">{{ timeOf(e.startsAt) }}<span class="liste__time-end"> → {{ timeOf(e.endsAt) }}</span></span>
-                <span class="liste__main"><span class="liste__label">{{ label(e) }}</span>@if (details(e)) { <span class="liste__details">{{ details(e) }}</span> }</span>
-                <span class="liste__team">{{ teamName()(e.teamId) }}</span>
-                <span class="liste__badge" [class.liste__badge--match]="e.type === 'match'">{{ typeLabel(e.type) }}</span>
+            @for (i of g.events; track i.event.id) {
+              <li class="liste__row" data-testid="row" [attr.data-type]="i.event.type" [class.liste__row--match]="i.event.type === 'match'" (click)="select.emit(i)" (keydown.enter)="select.emit(i)" tabindex="0" role="button" [attr.aria-label]="'Modifier ' + label(i.event)">
+                <span class="liste__time">{{ timeOf(i.event.startsAt) }}<span class="liste__time-end"> → {{ timeOf(i.event.endsAt) }}</span></span>
+                <span class="liste__main"><span class="liste__label">{{ label(i.event) }}</span>@if (details(i.event)) { <span class="liste__details">{{ details(i.event) }}</span> }</span>
+                <span class="liste__team">{{ teamName()(i.event.teamId) }}</span>
+                <span class="liste__badge" [class.liste__badge--match]="i.event.type === 'match'">{{ typeLabel(i.event.type) }}</span>
               </li>
             }
           </ul>

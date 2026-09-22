@@ -3,10 +3,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import type { EventType, TeamDto } from '@pumas/shared-contracts';
+import type { EventTeamDto, EventType } from '@pumas/shared-contracts';
 
 export interface EvenementsFiltresData {
-  readonly teams: readonly TeamDto[];
+  readonly teams: readonly EventTeamDto[];
   readonly team: string | null;
   readonly type: EventType | null;
   /** Appliqués en direct (live) : chaque sélection remonte au parent. */

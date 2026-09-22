@@ -7,11 +7,11 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { hasRole, type EventDto, type EventType, type TeamDto } from '@pumas/shared-contracts';
+import { hasRole, type EventDto, type EventListItemDto, type EventTeamDto, type EventType } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
-import { formatMonthName, groupByDay, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
+import { dateOf, formatMonthName, groupByDay, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
 import { EvenementDialogue, type EvenementDialogueData, type EvenementDialogueResult } from './evenement-dialogue';
 import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
 import { EvenementsListe } from './evenements-liste';
@@ -34,8 +34,9 @@ function storeView(view: View): void {
 }
 
 /**
- * Page **Événements** (`coach` ou `bureau-admin`) : grille mensuelle ou
- * liste chronologique, filtres équipe / type côté client, création /
+ * Page **Événements** (`coach`, `bureau-admin`, `officiel` ou
+ * `officiel-admin`) : grille mensuelle ou liste chronologique, filtres
+ * équipe / type côté client, création /
  * édition / suppression par dialogue. Le périmètre d'équipes est celui
  * renvoyé par `GET /events/teams` ; l'autorisation réelle reste serveur
  * (DT-006). Design : écrans 01, 02, 05, 06.
@@ -60,10 +61,10 @@ export class Evenements {
     { initialValue: false },
   );
 
-  protected readonly teams = signal<TeamDto[]>([]);
+  protected readonly teams = signal<EventTeamDto[]>([]);
   protected readonly teamsLoaded = signal(false);
   protected readonly teamsError = signal(false);
-  protected readonly events = signal<EventDto[]>([]);
+  protected readonly events = signal<EventListItemDto[]>([]);
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
 
@@ -89,17 +90,17 @@ export class Evenements {
   protected readonly visible = computed(() => {
     const team = this.filterTeam();
     const type = this.filterType();
-    const list = this.events().filter((e) => (!team || e.teamId === team) && (!type || e.type === type));
+    const list = this.events().filter((i) => (!team || i.event.teamId === team) && (!type || i.event.type === type));
     // Vue Liste « Passé » : jours du plus récent au plus ancien, mais ordre
     // horaire croissant À L'INTÉRIEUR d'un jour. On inverse les GROUPES (pas la
     // liste plate, qui inverserait aussi l'intra-jour).
     return this.view() === 'liste' && this.periode() === 'passe'
-      ? groupByDay(list).slice().reverse().flatMap((g) => [...g.events])
+      ? groupByDay(list, (i) => dateOf(i.event.startsAt)).slice().reverse().flatMap((g) => [...g.events])
       : list;
   });
   protected readonly counts = computed(() => {
     const list = this.visible();
-    return { total: list.length, matchs: list.filter((e) => e.type === 'match').length, entrainements: list.filter((e) => e.type === 'entrainement').length };
+    return { total: list.length, matchs: list.filter((i) => i.event.type === 'match').length, entrainements: list.filter((i) => i.event.type === 'entrainement').length };
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
   protected readonly emptyMonth = computed(() => this.view() === 'mois' && !this.loading() && !this.loadError() && this.visible().length === 0);
@@ -171,8 +172,8 @@ export class Evenements {
     this.open({ mode: 'create', teams: this.teams(), initialDate, teamName: this.teamName });
   }
 
-  protected openEdit(event: EventDto): void {
-    this.open({ mode: 'edit', event, teams: this.teams(), teamName: this.teamName });
+  protected openEdit(item: EventListItemDto): void {
+    this.open({ mode: 'edit', event: item.event, teams: this.teams(), teamName: this.teamName });
   }
 
   private open(data: EvenementDialogueData): void {
@@ -185,29 +186,16 @@ export class Evenements {
       .subscribe((result) => this.applyResult(result, data.event));
   }
 
-  /** L'événement `e` appartient-il à la fenêtre actuellement chargée ? (`visible()`/`counts()` la supposent close.) */
-  private inWindow(e: EventDto): boolean {
-    const { from, to } = this.window();
-    const day = e.startsAt.slice(0, 10);
-    return day >= from && day <= to;
-  }
-
+  /**
+   * `created` / `updated` rechargent la fenêtre courante (source de vérité
+   * serveur : résumé officiels notamment, non recalculable côté client) ;
+   * `deleted` retire l'item localement ; `stale` recharge (événement disparu
+   * côté serveur, `EVENT_NOT_FOUND`).
+   */
   private applyResult(result: EvenementDialogueResult | undefined, edited?: EventDto): void {
     if (!result) return;
-    const byStart = (a: EventDto, b: EventDto): number => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
-    // Fusion optimiste bornée à la fenêtre chargée : un événement créé/déplacé hors fenêtre
-    // (ex. création au mois courant alors qu'un autre mois est affiché) fausserait le comptage
-    // et resterait invisible ; on l'omet et le prochain rechargement de sa fenêtre le montrera.
-    if (result.kind === 'created') {
-      if (this.inWindow(result.event)) this.events.update((list) => [...list, result.event].sort(byStart));
-    } else if (result.kind === 'updated') {
-      const updated = result.event;
-      this.events.update((list) => {
-        const rest = list.filter((e) => e.id !== updated.id);
-        return this.inWindow(updated) ? [...rest, updated].sort(byStart) : rest;
-      });
-    } else if (result.kind === 'deleted') {
-      this.events.update((list) => list.filter((e) => e.id !== edited?.id));
+    if (result.kind === 'deleted') {
+      this.events.update((list) => list.filter((i) => i.event.id !== edited?.id));
       this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
     } else {
       this.load();

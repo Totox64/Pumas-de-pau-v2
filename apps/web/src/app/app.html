@@ -60,6 +60,8 @@
           >
             Bureau admin
           </a>
+        }
+        @if (canSeeComptes()) {
           <a
             mat-list-item
             routerLink="/comptes"
@@ -158,6 +160,8 @@
               >
                 Bureau admin
               </a>
+            }
+            @if (canSeeComptes()) {
               <a
                 routerLink="/comptes"
                 routerLinkActive="app-shell__nav-link--active"

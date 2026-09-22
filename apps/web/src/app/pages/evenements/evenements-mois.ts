@@ -1,7 +1,7 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import type { EventDto } from '@pumas/shared-contracts';
+import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
   WEEKDAYS_LONG, WEEKDAYS_SHORT, addMonths, dateOf, eventLabel, formatDayLong, formatMonthTitle, monthCells, monthOf, timeOf, typeLabelShort,
 } from './calendrier';
@@ -19,14 +19,14 @@ import {
 })
 export class EvenementsMois {
   readonly month = input.required<string>();
-  readonly events = input.required<readonly EventDto[]>();
+  readonly events = input.required<readonly EventListItemDto[]>();
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
   readonly selectedDay = input.required<string | null>();
   readonly compact = input(false);
   readonly monthChange = output<string>();
   // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposée (brief task 14) : sélection d'une puce/carte, pas l'événement DOM `select`.
-  readonly select = output<EventDto>();
+  readonly select = output<EventListItemDto>();
   readonly dayClick = output<string>();
 
   protected readonly weekdaysLong = WEEKDAYS_LONG;
@@ -44,18 +44,18 @@ export class EvenementsMois {
   protected readonly displayMonth = linkedSignal({ source: this.month, computation: (month: string) => month });
   protected readonly title = computed(() => formatMonthTitle(this.displayMonth()));
   protected readonly cells = computed(() => monthCells(this.displayMonth()));
-  /** Événements par jour (`YYYY-MM-DD` → liste), ordre d'entrée conservé. */
+  /** Items par jour (`YYYY-MM-DD` → liste), ordre d'entrée conservé. */
   protected readonly byDay = computed(() => {
-    const map = new Map<string, EventDto[]>();
-    for (const e of this.events()) {
-      const d = dateOf(e.startsAt);
-      map.set(d, [...(map.get(d) ?? []), e]);
+    const map = new Map<string, EventListItemDto[]>();
+    for (const i of this.events()) {
+      const d = dateOf(i.event.startsAt);
+      map.set(d, [...(map.get(d) ?? []), i]);
     }
     return map;
   });
   protected readonly selectedEvents = computed(() => (this.selectedDay() ? this.byDay().get(this.selectedDay() as string) ?? [] : []));
 
-  protected eventsOf(date: string): readonly EventDto[] {
+  protected eventsOf(date: string): readonly EventListItemDto[] {
     return this.byDay().get(date) ?? [];
   }
 
@@ -72,8 +72,8 @@ export class EvenementsMois {
     this.monthChange.emit(month);
   }
 
-  protected pick(event: Event, e: EventDto): void {
+  protected pick(event: Event, i: EventListItemDto): void {
     event.stopPropagation();
-    this.select.emit(e);
+    this.select.emit(i);
   }
 }

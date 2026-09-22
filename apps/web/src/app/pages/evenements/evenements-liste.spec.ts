@@ -1,23 +1,28 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { EventDto } from '@pumas/shared-contracts';
+import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import { EvenementsListe } from './evenements-liste';
 
-const ev = (p: Partial<EventDto>): EventDto => ({
-  id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-21T19:00', endsAt: '2026-09-21T20:30',
-  meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
-} as EventDto);
+const item = (p: Partial<EventDto>, extra: Partial<EventListItemDto> = {}): EventListItemDto => ({
+  event: {
+    id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-21T19:00', endsAt: '2026-09-21T20:30',
+    meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
+  } as EventDto,
+  editable: true,
+  officials: null,
+  ...extra,
+});
 const EVENTS = [
-  ev({ id: 'a', location: 'Stade Jean Lacoste, terrain 2', meetingAt: '2026-09-21T18:40' }),
-  ev({ id: 'b', startsAt: '2026-09-23T18:00', endsAt: '2026-09-23T19:30' }),
-  ev({ id: 'c', type: 'match', title: 'Plateau U13 à Nay', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', location: 'Stade municipal de Nay' }),
+  item({ id: 'a', location: 'Stade Jean Lacoste, terrain 2', meetingAt: '2026-09-21T18:40' }),
+  item({ id: 'b', startsAt: '2026-09-23T18:00', endsAt: '2026-09-23T19:30' }),
+  item({ id: 'c', type: 'match', title: 'Plateau U13 à Nay', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', location: 'Stade municipal de Nay' }),
 ];
 
 @Component({
   imports: [EvenementsListe],
   template: `<app-evenements-liste [events]="events()" today="2026-09-21" [teamName]="teamName" [compact]="compact()" (select)="selected = $event" />`,
 })
-class Host { events = signal(EVENTS); compact = signal(false); teamName = (id: string) => (id === 't1' ? 'U13' : id); selected: EventDto | null = null; }
+class Host { events = signal(EVENTS); compact = signal(false); teamName = (id: string) => (id === 't1' ? 'U13' : id); selected: EventListItemDto | null = null; }
 
 function setup(compact = false) {
   TestBed.configureTestingModule({ imports: [Host] });
@@ -46,7 +51,7 @@ describe('EvenementsListe', () => {
   it('émet select au clic sur une ligne', () => {
     const { el, host } = setup();
     (el.querySelectorAll('[data-testid="row"]')[2] as HTMLElement).click();
-    expect(host.selected?.id).toBe('c');
+    expect(host.selected?.event.id).toBe('c');
   });
 
   it('en compact, rend des cartes avec le badge court', () => {
