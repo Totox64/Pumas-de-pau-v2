@@ -15,12 +15,6 @@
       <p class="ev__summary" data-testid="my-teams">
         Vos équipes : <strong>{{ myTeamsLabel() }}</strong>
       </p>
-      } @if (isOfficiel() && myDiplomas().length > 0) {
-      <p class="ev__summary" data-testid="my-diplomas">
-        Vos diplômes : @for (d of myDiplomas(); track d) {
-        <strong>{{ diplomaShort(d) }}</strong>{{ $last ? '' : ', ' }} } · vous
-        pouvez {{ officialAbilities() }}
-      </p>
       }
     </div>
     <div class="ev__actions">
@@ -43,7 +37,7 @@
       >
         <mat-icon>add</mat-icon>Nouvel événement
       </button>
-      } } @else if (!noTeams()) { @if (isOfficiel()) {
+      } } @if (showFiltersButton()) { @if (isOfficiel()) {
       <span class="ev__counter" data-testid="status-counter"
         >À répondre · {{ statusCounter() }}</span
       >
@@ -53,11 +47,11 @@
         type="button"
         class="ev__kebab"
         data-testid="filters"
-        [attr.aria-label]="filtersActive() ? 'Filtres (actifs)' : 'Filtres'"
+        [attr.aria-label]="menuFiltersActive() ? 'Filtres (actifs)' : 'Filtres'"
         (click)="openFilters()"
       >
         <mat-icon>more_vert</mat-icon>
-        @if (filtersActive()) {
+        @if (menuFiltersActive()) {
         <span
           class="ev__kebab-dot"
           data-testid="filters-active"
@@ -97,41 +91,6 @@
   </div>
   } @else {
   <div class="ev__filters" role="group" aria-label="Filtres">
-    @if (isOfficiel()) {
-    <span class="ev__filter-label">Mon statut</span>
-    <mat-chip-listbox
-      aria-label="Filtrer par statut"
-      [value]="filterStatus()"
-      (change)="setFilterStatus($event.value ?? null)"
-    >
-      <mat-chip-option [value]="null" [selected]="filterStatus() === null"
-        >Tous</mat-chip-option
-      >
-      @for (s of statusOrder; track s) {
-      <mat-chip-option [value]="s" [selected]="filterStatus() === s"
-        >{{ statusLabels[s] }}</mat-chip-option
-      >
-      }
-    </mat-chip-listbox>
-    <span class="ev__filter-sep"></span>
-    } @if (isOfficielAdmin()) {
-    <span class="ev__filter-label">Effectif</span>
-    <mat-chip-listbox
-      aria-label="Filtrer par effectif"
-      [value]="filterStaffing()"
-      (change)="setFilterStaffing($event.value ?? null)"
-    >
-      <mat-chip-option [value]="null" [selected]="filterStaffing() === null"
-        >Tous</mat-chip-option
-      >
-      @for (s of staffingOrder; track s) {
-      <mat-chip-option [value]="s" [selected]="filterStaffing() === s"
-        >{{ staffingLabels[s] }}</mat-chip-option
-      >
-      }
-    </mat-chip-listbox>
-    <span class="ev__filter-sep"></span>
-    }
     <span class="ev__filter-label">Équipe</span>
     <mat-chip-listbox
       aria-label="Filtrer par équipe"

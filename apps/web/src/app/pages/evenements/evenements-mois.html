@@ -66,9 +66,9 @@
       (keydown.enter)="c.inMonth && dayClick.emit(c.date)"
     >
       <span class="mois__num">{{ +c.date.slice(8, 10) }}</span>
-      @if (c.inMonth) { @if (compact()) {
+      @if (c.inMonth) { @if (compact()) { @let dots = dotsOf(c.date);
       <span class="mois__dots">
-        @for (i of eventsOf(c.date); track i.event.id) {
+        @for (i of dots.shown; track i.event.id) {
         <span
           class="mois__dot"
           data-testid="dot"
@@ -76,6 +76,8 @@
           [attr.data-status]="statusOf(i)"
           [class.mois__dot--match]="i.event.type === 'match'"
         ></span>
+        } @if (dots.hidden) {
+        <span class="mois__more" data-testid="more">+{{ dots.hidden }}</span>
         }
       </span>
       } @else { @for (i of eventsOf(c.date); track i.event.id) {
@@ -88,8 +90,8 @@
         [class.mois__pill--match]="i.event.type === 'match'"
         (click)="pick($event, i)"
       >
-        @if (iconOf(i); as icon) {
-        <mat-icon class="mois__state" inline>{{ icon }}</mat-icon> }{{
+        @if (pillIconOf(i); as icon) {
+        <mat-icon class="mois__state">{{ icon }}</mat-icon> }{{
         timeOf(i.event.startsAt) }} {{ label(i.event) }}
       </button>
       } } }
@@ -120,11 +122,9 @@
             >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span
           >
           @if (iconOf(i); as icon) {
-          <mat-icon class="mois__state" inline>{{ icon }}</mat-icon> } @if
-          (statusOf(i); as s) {
-          <span class="mois__badge" data-testid="status" [attr.data-status]="s"
-            >{{ statusLabel(s) }}</span
-          >
+          <mat-icon class="mois__state">{{ icon }}</mat-icon> } @if (statusOf(i)
+          && i.officials; as o) {
+          <app-statut-officiel data-testid="status" [officials]="o" />
           } @else {
           <span
             class="mois__badge"

@@ -157,6 +157,36 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
   });
 });
 
+describe('Tokens de marque — usages par l’app', () => {
+  it('toute custom property utilisée par l’app (`var(--…)` hors `--mat-*`, SCSS/TS/HTML) est définie dans la couche de thème', () => {
+    const defined = new Set(
+      allThemeScssFiles().flatMap((f) =>
+        [...readTheme(f).matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]),
+      ),
+    );
+    // SCSS, styles inline des composants (`.ts`) et attributs `style` (`.html`) ;
+    // les specs sont exclues (fixtures libres).
+    const stylesUnder = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? stylesUnder(join(dir, e.name))
+          : /\.(scss|ts|html)$/.test(e.name) && !e.name.endsWith('.spec.ts')
+            ? [join(dir, e.name)]
+            : [],
+      );
+    const undefinedUses = [
+      stylesScssPath,
+      ...stylesUnder(join(webRoot, 'src/app')),
+    ].flatMap((file) =>
+      [...readFileSync(file, 'utf-8').matchAll(/var\((--[a-z0-9-]+)/g)]
+        .map((m) => m[1])
+        .filter((t) => !t.startsWith('--mat-') && !defined.has(t))
+        .map((t) => `${file.slice(webRoot.length + 1)} → ${t}`),
+    );
+    expect(undefinedUses).toEqual([]);
+  });
+});
+
 describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, charte §C)', () => {
   const fontsDir = join(publicThemeDir, 'fonts');
 

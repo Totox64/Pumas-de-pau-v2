@@ -179,7 +179,7 @@ describe('EvenementsListe — officiels', () => {
     );
   });
 
-  it('officiel : pastille de statut à la place de la puce de type, aucune icône d’effectif', () => {
+  it('officiel : pastille de statut (icône + libellé, comme la consultation) à la place de la puce de type, aucune icône d’effectif', () => {
     const { el } = setupWith([
       item(
         { id: 'a', type: 'match' },
@@ -198,9 +198,10 @@ describe('EvenementsListe — officiels', () => {
     ]);
     const row = el.querySelector('[data-testid="row"]')!;
     expect(row.getAttribute('data-status')).toBe('a-repondre');
-    expect(row.querySelector('[data-testid="status"]')?.textContent).toContain(
-      'À répondre',
-    );
-    expect(row.querySelector('mat-icon')).toBeNull();
+    const chip = row.querySelector('[data-testid="status"]');
+    expect(chip?.tagName.toLowerCase()).toBe('app-statut-officiel');
+    expect(chip?.textContent).toContain('À répondre');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(row.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 });

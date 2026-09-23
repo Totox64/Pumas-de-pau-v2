@@ -16,7 +16,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
   hasRole,
-  heldLevel,
   type EventDto,
   type EventListItemDto,
   type EventTeamDto,
@@ -26,11 +25,6 @@ import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import {
-  MY_STATUS_LABELS,
-  MY_STATUS_ORDER,
-  STAFFING_FILTER_LABELS,
-  STAFFING_FILTER_ORDER,
-  diplomaShort,
   matchesStaffing,
   myStatus,
 } from '../../shared/officiels/officiels-affichage';
@@ -157,13 +151,19 @@ export class Evenements {
   protected readonly filterStatus = signal<MyStatus | null>(null);
   protected readonly filterStaffing = signal<StaffingFilter | null>(null);
 
-  /** Un filtre est actif (≠ Toutes/Tous) : pastille sur le ⋮ mobile. */
+  /** Un filtre est actif (≠ Toutes/Tous). */
   protected readonly filtersActive = computed(
     () =>
       this.filterTeam() !== null ||
       this.filterType() !== null ||
       this.filterStatus() !== null ||
       this.filterStaffing() !== null,
+  );
+  /** Un filtre porté par le ⋮ est actif (pastille) : tous en compact, statut/effectif seuls sur desktop. */
+  protected readonly menuFiltersActive = computed(() =>
+    this.isCompact()
+      ? this.filtersActive()
+      : this.filterStatus() !== null || this.filterStaffing() !== null,
   );
   protected readonly noTeams = computed(
     () => this.teamsLoaded() && this.teams().length === 0,
@@ -187,6 +187,13 @@ export class Evenements {
   protected readonly myDiplomas = computed(
     () => this.auth.currentUser()?.diplomas ?? [],
   );
+  /** Bouton ⋮ : tous les filtres en compact ; sur desktop, seulement s'il porte statut/effectif (et qu'un match peut être proposé). */
+  protected readonly showFiltersButton = computed(
+    () =>
+      !this.noTeams() &&
+      (this.isCompact() ||
+        ((this.isOfficiel() || this.isOfficielAdmin()) && !this.noDiplomas())),
+  );
   /** Officiel sans diplôme, ne créant/gérant rien d'autre : aucun match ne peut lui être proposé. */
   protected readonly noDiplomas = computed(
     () =>
@@ -195,21 +202,8 @@ export class Evenements {
       !this.canEdit() &&
       !this.isOfficielAdmin(),
   );
-  protected readonly officialAbilities = computed(() => {
-    const diplomas = this.myDiplomas();
-    const abilities: string[] = [];
-    if (heldLevel(diplomas, 'arbitre') !== null) abilities.push('arbitrer');
-    if (heldLevel(diplomas, 'scoreur') !== null)
-      abilities.push('tenir la feuille de score');
-    return abilities.join(' et ');
-  });
 
-  protected readonly statusOrder = MY_STATUS_ORDER;
-  protected readonly statusLabels = MY_STATUS_LABELS;
-  protected readonly staffingOrder = STAFFING_FILTER_ORDER;
-  protected readonly staffingLabels = STAFFING_FILTER_LABELS;
-  protected readonly diplomaShort = diplomaShort;
-  /** Nombre de matchs où l'officiel doit encore répondre : compteur sur le ⋮ mobile. */
+  /** Nombre de matchs où l'officiel doit encore répondre : compteur à côté du ⋮. */
   protected readonly statusCounter = computed(
     () =>
       this.events().filter(
@@ -351,8 +345,13 @@ export class Evenements {
     this.filterStaffing.set(null);
   }
 
-  /** Mobile : ouvre le dialogue de filtres (équipe/type/statut/effectif) en plein écran, appliqué en direct. */
+  /**
+   * Ouvre le dialogue de filtres, appliqué en direct : plein écran avec tous
+   * les filtres en compact ; sur desktop, statut/effectif seuls (équipe et
+   * type restent en chips inline).
+   */
   protected openFilters(): void {
+    const compact = this.isCompact();
     const data: EvenementsFiltresData = {
       teams: this.teams(),
       team: this.filterTeam(),
@@ -365,16 +364,17 @@ export class Evenements {
       onStaffing: (s) => this.setFilterStaffing(s),
       showStatus: this.isOfficiel(),
       showStaffing: this.isOfficielAdmin(),
-      showType: this.showType(),
+      showTeam: compact,
+      showType: compact && this.showType(),
     };
     this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(
       EvenementsFiltresDialogue,
       {
         data,
-        width: '100vw',
+        width: compact ? '100vw' : '560px',
         maxWidth: '100vw',
-        height: '100dvh',
-        panelClass: 'ev-filtres-dialog',
+        height: compact ? '100dvh' : undefined,
+        panelClass: compact ? 'ev-filtres-dialog' : undefined,
         autoFocus: 'first-tabbable',
       },
     );

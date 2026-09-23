@@ -52,6 +52,7 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
           onStaffing,
           showStatus: false,
           showStaffing: false,
+          showTeam: true,
           showType: true,
           ...data,
         },
@@ -103,6 +104,21 @@ describe('EvenementsFiltresDialogue', () => {
     c['pickType']('entrainement');
     expect(onType).toHaveBeenCalledWith('entrainement');
     expect(c['type']()).toBe('entrainement');
+  });
+
+  it('showTeam faux (desktop) : ni chips Équipe ni Type, titre « Statut et effectif »', () => {
+    const { el } = setup({
+      showStatus: true,
+      showStaffing: true,
+      showTeam: false,
+      showType: false,
+    });
+    expect(el.querySelector('[aria-label="Filtrer par équipe"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Filtrer par type"]')).toBeNull();
+    expect(
+      el.querySelector('[aria-label="Filtrer par statut"]'),
+    ).not.toBeNull();
+    expect(el.querySelector('h2')?.textContent).toContain('Statut et effectif');
   });
 
   it('« Fermer » referme le dialogue', () => {

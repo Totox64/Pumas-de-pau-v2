@@ -2,11 +2,11 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
-  MY_STATUS_LABELS,
   myStatus,
   officialsLine as officialsLineOf,
 } from '../../shared/officiels/officiels-affichage';
 import type { MyStatus } from '../../shared/officiels/officiels-affichage';
+import { StatutOfficiel } from '../../shared/officiels/statut-officiel';
 import {
   dateOf,
   eventLabel,
@@ -25,7 +25,7 @@ import {
  */
 @Component({
   selector: 'app-evenements-liste',
-  imports: [MatIconModule],
+  imports: [MatIconModule, StatutOfficiel],
   templateUrl: './evenements-liste.html',
   styleUrl: './evenements-liste.scss',
 })
@@ -69,7 +69,6 @@ export class EvenementsListe {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  protected readonly statusLabel = (s: MyStatus): string => MY_STATUS_LABELS[s];
   /** Une seule icône : le verrou prime sur l'effectif insuffisant ; aucune si complet / sans besoin / statut personnel présent. */
   protected readonly iconOf = (
     i: EventListItemDto,

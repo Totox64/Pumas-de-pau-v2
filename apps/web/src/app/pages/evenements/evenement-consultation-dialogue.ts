@@ -23,7 +23,6 @@ import type {
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
-  MY_STATUS_LABELS,
   POST_LABELS,
   diplomaShort,
   formatLockedAt,
@@ -32,6 +31,7 @@ import {
   postLabel,
   staffingLabel,
 } from '../../shared/officiels/officiels-affichage';
+import { StatutOfficiel } from '../../shared/officiels/statut-officiel';
 import {
   dateOf,
   eventLabel,
@@ -72,6 +72,7 @@ export type EvenementConsultationResult =
     MatCheckboxModule,
     MatDialogModule,
     MatIconModule,
+    StatutOfficiel,
   ],
   templateUrl: './evenement-consultation-dialogue.html',
   styleUrl: './evenement-consultation-dialogue.scss',
@@ -100,7 +101,6 @@ export class EvenementConsultationDialogue {
   protected readonly postLabel = postLabel;
   protected readonly levelCode = levelCode;
   protected readonly diplomaShort = diplomaShort;
-  protected readonly statusLabels = MY_STATUS_LABELS;
 
   /** Détail chargé (`null` tant que non chargé ou entraînement). */
   protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);

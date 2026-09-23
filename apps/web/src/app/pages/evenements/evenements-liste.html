@@ -36,13 +36,12 @@
           <mat-icon class="liste__state" [attr.data-icon]="icon"
             >{{ icon }}</mat-icon
           >
-          } @if (statusOf(i); as s) {
-          <span
+          } @if (statusOf(i) && i.officials; as o) {
+          <app-statut-officiel
             class="liste__status"
             data-testid="status"
-            [attr.data-status]="s"
-            >{{ statusLabel(s) }}</span
-          >
+            [officials]="o"
+          />
           } @else {
           <span
             class="liste__badge"
@@ -96,10 +95,12 @@
           }</span
         >
         <span class="liste__team">{{ teamName()(i.event.teamId) }}</span>
-        @if (statusOf(i); as s) {
-        <span class="liste__status" data-testid="status" [attr.data-status]="s"
-          >{{ statusLabel(s) }}</span
-        >
+        @if (statusOf(i) && i.officials; as o) {
+        <app-statut-officiel
+          class="liste__status"
+          data-testid="status"
+          [officials]="o"
+        />
         } @else {
         <span
           class="liste__badge"

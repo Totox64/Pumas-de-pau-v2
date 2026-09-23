@@ -32,12 +32,15 @@ export interface EvenementsFiltresData {
   readonly onStaffing: (s: StaffingFilter | null) => void;
   readonly showStatus: boolean;
   readonly showStaffing: boolean;
+  /** Faux sur desktop, où équipe et type restent en chips inline. */
+  readonly showTeam: boolean;
   readonly showType: boolean;
 }
 
 /**
- * Dialogue de filtrage statut / effectif / équipe / type, réservé au mobile
- * (compact) où les chips inline sont masquées (design écran 05). Application
+ * Dialogue de filtrage statut / effectif / équipe / type derrière le ⋮. En
+ * compact il porte tous les filtres (design écran 05) ; sur desktop, seulement
+ * statut / effectif (équipe et type restent en chips inline). Application
  * directe : chaque tap remonte via `onStatus` / `onStaffing` / `onTeam` /
  * `onType` ; le bouton « Fermer » ne fait que refermer. Même charte que le
  * dialogue de saisie (coque `dlg__*`).

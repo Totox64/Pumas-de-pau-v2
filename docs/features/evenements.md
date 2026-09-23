@@ -126,12 +126,15 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 | `evenement-consultation-dialogue.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
 | `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. |
 | `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
-| `evenements-filtres-dialogue.ts` / `.html` | Dialogue plein écran de filtres **Équipe**/**Type**/**Statut**/**Effectif**, mobile uniquement (ouvert par le bouton ⋮ de l'en-tête compact), application en direct. |
+| `evenements-filtres-dialogue.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
-- **Deux vues** : grille « Mois » (navigation mois par mois, jour sélectionné
-  affiche le détail en compact) et « Liste » chronologique avec bascule
+- **Deux vues** : grille « Mois » (navigation mois par mois ; en compact,
+  points triés matchs « à répondre » en premier — voir
+  [`officiels.md`](officiels.md) — et au plus 3 marques par jour : au-delà
+  de 3 événements, 2 points suivis de « +N » ; le jour sélectionné affiche
+  le détail de tous ses événements) et « Liste » chronologique avec bascule
   « À venir » (aujourd'hui → +12 mois) / « Passé » (-12 mois → hier, ordre
   inversé). Préférence de vue mémorisée en `localStorage`
   (`evenements.vue`) ; par défaut, mois en format étendu, liste en compact
@@ -146,13 +149,16 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   Les **filtres équipe et type sont appliqués côté client**, sur les
   événements déjà chargés pour cette fenêtre (`EventsQuery` accepte bien
   `teamId`/`type` côté contrat et service, mais l'écran ne les utilise pas
-  pour la requête réseau). En format étendu, chips **Équipe**/**Type**
-  inline ; en compact, dialogue plein écran (`EvenementsFiltresDialogue`,
-  bouton ⋮) proposant les mêmes chips, chaque sélection s'appliquant en
-  direct (callbacks `onTeam`/`onType` branchés sur les setters de la page,
-  bouton « Fermer » sans « Appliquer »). Une pastille or (`--pumas-gold`)
-  s'affiche sur le ⋮ quand un filtre équipe ou type est actif (≠
-  Toutes/Tous), les chips n'étant pas visibles en compact.
+  pour la requête réseau). Chips **Équipe**/**Type** inline en format
+  étendu ; en compact, dialogue plein écran (`EvenementsFiltresDialogue`,
+  bouton ⋮) proposant les mêmes chips plus Statut/Effectif, chaque sélection
+  s'appliquant en direct (callbacks `onTeam`/`onType`/`onStatus`/
+  `onStaffing` branchés sur les setters de la page, bouton « Fermer » sans
+  « Appliquer »). Sur desktop, un `officiel`/`officiel-admin` a en plus un
+  bouton ⋮ ouvrant le même dialogue réduit à Statut/Effectif (équipe et type
+  restent en chips inline) — voir [`officiels.md`](officiels.md). Une
+  pastille or (`--pumas-gold`) signale, sur le ⋮, un filtre actif parmi ceux
+  qu'il porte (tous en compact, Statut/Effectif seuls sur desktop).
 - **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
   événement affiche le bandeau « Aucun événement en <mois> »
   (`empty-month`, bouton « Revenir à aujourd'hui »). Si le mois contient des
@@ -194,8 +200,9 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   (`DELETE /events/:id`).
 - **Répondre ou gérer les officiels d'un match** : depuis la fenêtre de
   consultation — voir [`officiels.md`](officiels.md).
-- **Filtrer par équipe/type/statut/effectif** : chips inline en format
-  étendu ; en compact, bouton ⋮ de l'en-tête → dialogue de filtres,
+- **Filtrer par équipe/type** : chips inline (desktop et compact, ces
+  dernières via le dialogue ⋮ en compact). **Par statut/effectif**
+  (officiels) : bouton ⋮ → dialogue de filtres, desktop comme compact,
   sélection appliquée immédiatement.
 - **Lister les équipes accessibles** (sélecteur/filtre) : `GET /events/teams`.
 - **Intégrer un nouveau champ propre aux matchs** : étendre `MatchEventDto`
@@ -272,4 +279,4 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   officiels sur les matchs).
 
 ## Dernière mise à jour
-2026-09-22
+2026-09-23

@@ -63,6 +63,17 @@ export const MY_STATUS_ORDER: readonly MyStatus[] = [
   'non-retenu',
 ];
 
+/** Icône Material du statut personnel (puce de la grille mensuelle, pastille `app-statut-officiel`). */
+export const MY_STATUS_ICONS = {
+  'a-repondre': 'help',
+  present: 'check_circle',
+  absent: 'cancel',
+  retenu: 'verified',
+  'non-retenu': 'remove_circle',
+} as const satisfies Record<MyStatus, string>;
+
+export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
+
 /** Statut personnel de l'appelant ; `null` sans rôle officiel ou sans poste éligible ni réponse. */
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   const m = s.mine;
@@ -71,6 +82,16 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   if (m.response.response === 'absent') return 'absent';
   if (s.locked) return m.retained ? 'retenu' : 'non-retenu';
   return 'present';
+}
+
+/** « Présent · Arbitre » une fois présent (poste précisé), sinon le libellé du statut ; `null` sans statut. */
+export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
+  const status = myStatus(s);
+  if (!status) return null;
+  const r = s.mine?.response;
+  return status === 'present' && r?.response === 'present'
+    ? `${MY_STATUS_LABELS[status]} · ${postLabel(r.post)}`
+    : MY_STATUS_LABELS[status];
 }
 
 export type StaffingFilter =

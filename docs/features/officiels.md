@@ -176,24 +176,40 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND` → fermeture + rechargement de la fenêtre).
 
-Composants partagés (`apps/web/src/app/shared/officiels/`), sans dépendance
-Angular, testables isolément :
-- `officiels-affichage.ts` : libellés de poste/diplôme, résumé de besoin
-  (`requirementSummary`), statut personnel (`myStatus` :
-  à-répondre/présent/absent/retenu/non-retenu), filtres statut/effectif,
-  ligne d'effectif compacte (`officialsLine`).
+Composants partagés (`apps/web/src/app/shared/officiels/`) :
+- `officiels-affichage.ts`, sans dépendance Angular, testable isolément :
+  libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
+  personnel (`myStatus` : à-répondre/présent/absent/retenu/non-retenu) et son
+  libellé (`myStatusLabel`, poste précisé une fois présent, ex. « Présent ·
+  Arbitre »), filtres statut/effectif, ligne d'effectif compacte
+  (`officialsLine`).
+- `statut-officiel.ts`/`.scss` (`app-statut-officiel`) : pastille du statut
+  personnel — icône `MY_STATUS_ICONS` + `myStatusLabel`, fond plein aux
+  couleurs sémantiques (à répondre `--pending`, présent `--win`, absent
+  `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
+  match) ; partagée à l'identique par la vue Liste des événements (lignes
+  desktop et cartes compact), la carte du jour sélectionné de la vue Mois
+  (compact) et le bloc « Ma réponse » de la modale de consultation.
+- `_statut-couleurs.scss` : source unique statut → couleurs, consommée par la
+  pastille et par les points de la grille mensuelle compacte (même code
+  couleur partout ; point gris moyen pour « non retenu »).
 - `officiels-besoin-champs.ts`/`.html` : champ de formulaire réutilisable
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
-Page Événements (`evenements.ts`) : filtres supplémentaires **Statut**
-(affiché à un `officiel`, sur son propre statut) et **Effectif** (affiché à
-l'`officiel-admin`, sur `insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) ;
-un compteur de matchs « à répondre » badge le bouton de filtres mobile ; un
-en-tête « Vos diplômes » (chips) et un message dérivé (« vous pouvez
-arbitrer et/ou tenir la feuille de score ») s'affichent à un `officiel` ; un
-`officiel` sans diplôme et sans autre rôle éditeur voit un état dédié
-(aucun match ne peut lui être proposé).
+Page Événements (`evenements.ts`) : filtres **Statut** (à un `officiel`, sur
+son propre statut) et **Effectif** (à l'`officiel-admin`, sur
+`insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) sont portés par le
+dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
+type restent en chips inline sur desktop) ; un compteur « À répondre · n »
+accompagne le ⋮ pour un `officiel`, desktop comme mobile ; un `officiel`
+sans diplôme et sans autre rôle éditeur voit un état dédié (aucun match ne
+peut lui être proposé), sans ⋮ ni compteur sur desktop. Dans la grille
+mensuelle (format étendu), la puce d'un match affiche une seule icône Material : le statut personnel de
+l'officiel en priorité (`MY_STATUS_ICONS`, `officiels-affichage.ts` :
+à-répondre `help`, présent `check_circle`, absent `cancel`, retenu
+`verified`, non retenu `remove_circle`), sinon le verrou (`lock`), sinon
+l'effectif insuffisant (`warning`).
 
 Page Comptes (`apps/web/src/app/pages/comptes/`) : un `officiel-admin` sans
 `bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
@@ -295,7 +311,8 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
   `apps/web/src/app/pages/referentiel/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,
-  `officiels-besoin-champs.ts`), `apps/web/src/app/app.routes.ts`,
+  `officiels-besoin-champs.ts`, `statut-officiel.ts`),
+  `apps/web/src/app/app.routes.ts`,
   `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre
   d'équipes, garde-fous), [`comptes.md`](comptes.md) (page comptes,
@@ -303,4 +320,4 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-09-22
+2026-09-23

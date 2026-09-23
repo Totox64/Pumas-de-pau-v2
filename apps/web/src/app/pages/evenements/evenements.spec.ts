@@ -492,13 +492,59 @@ describe('Evenements — navigation, filtres, dialogues', () => {
   });
 });
 
-describe('Evenements — filtres mobile (compact)', () => {
-  it('desktop : pas de bouton de filtres ⋮', () => {
+describe('Evenements — bouton de filtres ⋮', () => {
+  it('desktop sans rôle officiel : pas de ⋮, filtres équipe/type en ligne', () => {
     const { http, el } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     expect(el.querySelector('[data-testid="filters"]')).toBeNull();
+    expect(
+      el.querySelector('[aria-label="Filtrer par équipe"]'),
+    ).not.toBeNull();
+    expect(el.querySelector('[aria-label="Filtrer par type"]')).not.toBeNull();
+  });
+
+  it('desktop officiel + officiel-admin : statut/effectif derrière ⋮ (dialogue sans équipe/type), équipe reste en ligne', () => {
+    const { http, c, el, fixture, dialogOpen } = setup({
+      roles: ['officiel', 'officiel-admin', 'coach'],
+      diplomas: ['AF1'],
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-label="Filtrer par statut"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Filtrer par effectif"]')).toBeNull();
+    expect(
+      el.querySelector('[aria-label="Filtrer par équipe"]'),
+    ).not.toBeNull();
+    expect(el.querySelector('[aria-label="Filtrer par type"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="status-counter"]')).not.toBeNull();
+    (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
+    const [, config] = dialogOpen.mock.calls[dialogOpen.mock.calls.length - 1];
+    expect(config.data).toMatchObject({
+      showStatus: true,
+      showStaffing: true,
+      showTeam: false,
+      showType: false,
+    });
+    expect(config.height).toBeUndefined();
+    config.data.onStaffing('verrouille');
+    expect(c['filterStaffing']()).toBe('verrouille');
+  });
+
+  it('desktop : la pastille ⋮ ne reflète que statut/effectif (équipe/type sont visibles en ligne)', () => {
+    const { http, c, el, fixture } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    c['filterTeam'].set('t1');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filters-active"]')).toBeNull();
+    c['filterStaffing'].set('complet');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filters-active"]')).not.toBeNull();
   });
 
   it('compact : ⋮ ouvre le dialogue avec équipe/type courants ; un callback applique en direct', () => {
@@ -513,7 +559,12 @@ describe('Evenements — filtres mobile (compact)', () => {
     (el.querySelector('[data-testid="filters"]') as HTMLButtonElement).click();
     const data =
       dialogOpen.mock.calls[dialogOpen.mock.calls.length - 1]?.[1].data;
-    expect(data).toMatchObject({ teams: TEAMS, team: 't2', type: null });
+    expect(data).toMatchObject({
+      teams: TEAMS,
+      team: 't2',
+      type: null,
+      showTeam: true,
+    });
     data.onType('match');
     expect(c['filterType']()).toBe('match');
   });
@@ -565,7 +616,7 @@ describe('Evenements — officiels', () => {
     response: { response: 'present' as const, post: 'arbitre' as const },
   };
 
-  it('officiel : ligne « Vos diplômes », pas de bouton de création, pas de filtre Type, chip « Mon statut » ; le clic ouvre la consultation', () => {
+  it('officiel : pas de rappel des diplômes, pas de bouton de création, pas de filtre Type, ⋮ de filtres ; le clic ouvre la consultation', () => {
     const { http, el, fixture, dialogOpen } = setup({
       roles: ['officiel'],
       diplomas: ['AF1', 'SF1'],
@@ -575,17 +626,11 @@ describe('Evenements — officiels', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [officialItem('m1', A_REPONDRE)] });
     fixture.detectChanges();
-    expect(
-      el.querySelector('[data-testid="my-diplomas"]')?.textContent,
-    ).toContain('AF1');
-    expect(
-      el.querySelector('[data-testid="my-diplomas"]')?.textContent,
-    ).toContain('SF1');
+    expect(el.querySelector('[data-testid="my-diplomas"]')).toBeNull();
+    expect(el.textContent).not.toContain('Vos diplômes');
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
     expect(el.querySelector('[aria-label="Filtrer par type"]')).toBeNull();
-    expect(
-      el.querySelector('[aria-label="Filtrer par statut"]'),
-    ).not.toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')).not.toBeNull();
     (el.querySelector('[data-testid="pill"]') as HTMLElement).click();
     expect(dialogOpen).toHaveBeenCalledWith(
       expect.anything(),
@@ -599,7 +644,7 @@ describe('Evenements — officiels', () => {
     );
   });
 
-  it('officiel sans diplôme et sans autre périmètre : état « Aucun match ne vous attend »', () => {
+  it('officiel sans diplôme et sans autre périmètre : état « Aucun match ne vous attend », sans ⋮ ni compteur sur desktop', () => {
     const { el } = setup({
       roles: ['officiel'],
       diplomas: [],
@@ -608,6 +653,8 @@ describe('Evenements — officiels', () => {
     expect(
       el.querySelector('[data-testid="no-diplomas"]')?.textContent,
     ).toContain('Aucun match ne vous attend');
+    expect(el.querySelector('[data-testid="filters"]')).toBeNull();
+    expect(el.querySelector('[data-testid="status-counter"]')).toBeNull();
   });
 
   it('filtre « Mon statut » côté client ; pastille or sur ⋮ en compact ; chip compteur « À répondre · 1 »', () => {
@@ -631,7 +678,7 @@ describe('Evenements — officiels', () => {
     expect(el.querySelector('[data-testid="filters-active"]')).not.toBeNull();
   });
 
-  it('officiel-admin : chip « Effectif », tout en lecture, filtre verrouillé côté client', () => {
+  it('officiel-admin : filtre « Effectif » derrière ⋮, tout en lecture, filtre verrouillé côté client', () => {
     const { http, el, fixture, c } = setup({
       roles: ['officiel-admin'],
       teams: TEAMS.map((t) => ({ ...t, editable: false })),
@@ -643,9 +690,7 @@ describe('Evenements — officiels', () => {
       ],
     });
     fixture.detectChanges();
-    expect(
-      el.querySelector('[aria-label="Filtrer par effectif"]'),
-    ).not.toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
     c['setFilterStaffing']('verrouille');
     expect(c['visible']().map((i) => i.event.id)).toEqual(['m2']);

@@ -134,7 +134,7 @@
     flex: 1;
   }
 }
-// Pastille or signalant un filtre actif quand les chips inline sont masquées.
+// Pastille or signalant un filtre actif porté par le ⋮ (chips non affichées inline).
 .ev__kebab {
   position: relative;
   flex: 0 0 auto;
@@ -177,7 +177,7 @@
   --mat-chip-elevated-selected-container-color: var(--black);
   --mat-chip-selected-label-text-color: var(--white);
 }
-// Compteur « À répondre · n » précédant le ⋮ compact (officiel) : même gabarit
+// Compteur « À répondre · n » précédant le ⋮ (officiel) : même gabarit
 // de pastille que les badges de statut, en bordure or (charte §E).
 .ev__counter {
   display: inline-flex;

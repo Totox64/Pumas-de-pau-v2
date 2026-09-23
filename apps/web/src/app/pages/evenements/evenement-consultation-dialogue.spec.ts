@@ -204,12 +204,24 @@ describe('EvenementConsultationDialogue — officiel', () => {
     canRespond: true,
   };
 
-  it('bloc « Ma réponse » : sélecteur de poste si deux postes éligibles, Présent envoie le poste choisi, résumé mis à jour, fermeture en changed', () => {
+  it('bloc « Ma réponse » (avant le besoin en officiels) : sélecteur de poste si deux postes éligibles, Présent envoie le poste choisi, résumé mis à jour, fermeture en changed', () => {
     const { el, c, http, close } = setup(
       {},
       { ...DETAIL, mine: { ...MINE, eligiblePosts: [...MINE.eligiblePosts] } },
     );
-    expect(el.querySelector('[data-testid="post-choice"]')).not.toBeNull();
+    const mine = el.querySelector('[data-testid="mine"]');
+    const officials = el.querySelector('[data-testid="officials"]');
+    expect(
+      mine &&
+        officials &&
+        mine.compareDocumentPosition(officials) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const choice = el.querySelector('[data-testid="post-choice"]');
+    expect(choice).not.toBeNull();
+    const labelId = choice?.getAttribute('aria-labelledby');
+    expect(labelId).toBeTruthy();
+    expect(el.querySelector(`#${labelId}`)?.textContent?.trim()).toBe('Poste');
     c['post'].set('scoreur');
     (el.querySelector('[data-testid="present"]') as HTMLButtonElement).click();
     const req = http.expectOne('/api/events/e1/officiels/reponse');
@@ -226,6 +238,35 @@ describe('EvenementConsultationDialogue — officiel', () => {
     });
     c['close']();
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('chip de statut : icône + libellé, poste précisé une fois présent', () => {
+    const answered = setup(
+      {},
+      {
+        ...DETAIL,
+        mine: {
+          ...MINE,
+          eligiblePosts: [...MINE.eligiblePosts],
+          response: { response: 'present', post: 'scoreur' },
+        },
+      },
+    );
+    const chip = answered.el.querySelector('[data-testid="my-status"]');
+    expect(chip?.getAttribute('data-status')).toBe('present');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'check_circle',
+    );
+    expect(chip?.textContent).toContain('Présent · Scoreur');
+
+    const pending = setup(
+      {},
+      { ...DETAIL, mine: { ...MINE, eligiblePosts: ['arbitre'] } },
+    );
+    const pendingChip = pending.el.querySelector('[data-testid="my-status"]');
+    expect(pendingChip?.getAttribute('data-status')).toBe('a-repondre');
+    expect(pendingChip?.textContent).toContain('À répondre');
+    expect(pendingChip?.textContent).not.toContain('·');
   });
 
   it('un seul poste éligible : pas de sélecteur, Présent l’implique ; Absent n’envoie pas de poste', () => {

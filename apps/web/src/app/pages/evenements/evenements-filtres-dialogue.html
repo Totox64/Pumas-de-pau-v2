@@ -1,7 +1,9 @@
 <header class="dlg__head">
   <div>
     <p class="dlg__kicker">Filtres</p>
-    <h2 mat-dialog-title class="dlg__title">Statut, effectif et équipe</h2>
+    <h2 mat-dialog-title class="dlg__title">
+      {{ data.showTeam ? 'Statut, effectif et équipe' : 'Statut et effectif' }}
+    </h2>
   </div>
   <button mat-icon-button type="button" aria-label="Fermer" (click)="close()">
     <mat-icon>close</mat-icon>
@@ -45,7 +47,7 @@
       }
     </mat-chip-listbox>
   </div>
-  }
+  } @if (data.showTeam) {
   <div class="flt__group">
     <span class="flt__label">Équipe</span>
     <mat-chip-listbox
@@ -63,7 +65,7 @@
       }
     </mat-chip-listbox>
   </div>
-  @if (data.showType) {
+  } @if (data.showType) {
   <div class="flt__group">
     <span class="flt__label">Type</span>
     <mat-chip-listbox

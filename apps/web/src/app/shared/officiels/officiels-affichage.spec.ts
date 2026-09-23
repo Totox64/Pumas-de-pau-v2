@@ -3,9 +3,11 @@ import {
   type MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import {
+  MY_STATUS_ICONS,
   formatLockedAt,
   matchesStaffing,
   myStatus,
+  myStatusLabel,
   officialsLine,
   requirementSummary,
   staffingLabel,
@@ -133,6 +135,45 @@ describe('officiels-affichage', () => {
         }),
       ),
     ).toBe('non-retenu');
+  });
+
+  it('myStatusLabel : libellé du statut, poste précisé une fois présent ; null sans statut', () => {
+    const mine = {
+      eligiblePosts: ['arbitre' as const],
+      retained: false,
+      canRespond: true,
+    };
+    expect(myStatusLabel(sum({}))).toBeNull();
+    expect(myStatusLabel(sum({ mine: { ...mine, response: null } }))).toBe(
+      'À répondre',
+    );
+    expect(
+      myStatusLabel(
+        sum({
+          mine: {
+            ...mine,
+            response: { response: 'present', post: 'arbitre' },
+          },
+        }),
+      ),
+    ).toBe('Présent · Arbitre');
+    expect(
+      myStatusLabel(
+        sum({
+          mine: { ...mine, response: { response: 'absent' } },
+        }),
+      ),
+    ).toBe('Absent');
+  });
+
+  it('MY_STATUS_ICONS : une icône Material par statut personnel', () => {
+    expect(MY_STATUS_ICONS).toEqual({
+      'a-repondre': 'help',
+      present: 'check_circle',
+      absent: 'cancel',
+      retenu: 'verified',
+      'non-retenu': 'remove_circle',
+    });
   });
 
   it('staffingLabel et matchesStaffing', () => {
