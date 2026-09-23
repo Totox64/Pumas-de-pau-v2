@@ -129,20 +129,13 @@
     }
   }
 
-  &__info-i {
+  &__info-icone {
     flex: none;
     width: 24px;
     height: 24px;
-    border-radius: 999px;
-    background: var(--info);
-    color: var(--white);
-    font-family: Georgia, serif;
-    font-style: italic;
-    font-weight: 700;
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    font-size: 24px;
+    line-height: 24px;
+    color: var(--info);
   }
 
   // --- Étapes --------------------------------------------------------------
