@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -47,10 +48,15 @@ async function rendre({
       },
     ],
   });
+  // Annonces lecteur d'écran : espionnées (le LiveAnnouncer réel écrit dans
+  // une région live qu'il crée lui-même sous <body>).
+  const annonce = vi
+    .spyOn(TestBed.inject(LiveAnnouncer), 'announce')
+    .mockResolvedValue();
   const fixture = TestBed.createComponent(Installation);
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, service };
+  return { fixture, service, annonce };
 }
 
 function q<T extends Element = HTMLElement>(
@@ -163,8 +169,8 @@ describe('Installation — prompt natif (Android)', () => {
     ).toContain('Ou pas à pas');
   });
 
-  it('acceptation : message de confirmation (role=status), guide toujours présent', async () => {
-    const { fixture, service } = await rendre({
+  it('acceptation : message de confirmation annoncé, guide toujours présent', async () => {
+    const { fixture, service, annonce } = await rendre({
       plateforme: 'android',
       prompt: true,
     });
@@ -179,14 +185,20 @@ describe('Installation — prompt natif (Android)', () => {
 
     expect(service.demanderInstallation).toHaveBeenCalledOnce();
     const ok = q(fixture, '[data-testid="natif-acceptee"]');
-    expect(ok?.getAttribute('role')).toBe('status');
     expect(ok?.textContent).toContain('Installation lancée');
+    // Annonce via LiveAnnouncer (région live persistante) : l'encart inséré
+    // par @if ne porte pas de rôle live, pour éviter une double annonce.
+    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+      "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
+      'polite',
+    );
+    expect(ok?.getAttribute('role')).toBeNull();
     expect(q(fixture, '[data-testid="installer-maintenant"]')).toBeFalsy();
     expect(qa(fixture, '[data-testid="etapes"] li')).toHaveLength(4);
   });
 
-  it('refus : message d’aide, bouton retiré, guide toujours présent', async () => {
-    const { fixture, service } = await rendre({
+  it('refus : message d’aide annoncé, bouton retiré, guide toujours présent', async () => {
+    const { fixture, service, annonce } = await rendre({
       plateforme: 'android',
       prompt: true,
     });
@@ -201,6 +213,10 @@ describe('Installation — prompt natif (Android)', () => {
 
     expect(q(fixture, '[data-testid="natif-refusee"]')?.textContent).toContain(
       'Suivez le guide ci-dessous',
+    );
+    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+      "Fenêtre d'installation fermée. Suivez le guide ci-dessous, ou rechargez la page pour réessayer.",
+      'polite',
     );
     expect(q(fixture, '[data-testid="installer-maintenant"]')).toBeFalsy();
     expect(qa(fixture, '[data-testid="etapes"] li')).toHaveLength(4);

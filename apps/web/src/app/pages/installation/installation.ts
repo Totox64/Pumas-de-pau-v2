@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   Component,
   computed,
@@ -16,6 +17,17 @@ import {
 import { ETAPES, ICONE_APP, type Os } from './installation.etapes';
 
 /**
+ * Retour affiché puis annoncé après la boîte native. Annoncé via
+ * `LiveAnnouncer` : sa région live préexiste dans le DOM, contrairement à un
+ * encart inséré par `@if`, que certains lecteurs d'écran n'annoncent pas.
+ */
+const MESSAGES_RETOUR = {
+  acceptee: "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
+  refusee:
+    "Fenêtre d'installation fermée. Suivez le guide ci-dessous, ou rechargez la page pour réessayer.",
+} as const;
+
+/**
  * Page publique « Installer l'application » (DT-037, maquette écrans 02 à
  * 06) : guide de l'OS détecté (Android par défaut) avec sélecteur pour
  * basculer, bouton « Installer maintenant » quand Chrome/Edge Android a émis
@@ -31,8 +43,10 @@ import { ETAPES, ICONE_APP, type Os } from './installation.etapes';
 })
 export class Installation {
   private readonly installation = inject(InstallationService);
+  private readonly annonceur = inject(LiveAnnouncer);
 
   protected readonly iconeApp = ICONE_APP;
+  protected readonly messagesRetour = MESSAGES_RETOUR;
   protected readonly estInstallee = this.installation.estInstallee;
   protected readonly promptDisponible = this.installation.promptDisponible;
 
@@ -67,5 +81,6 @@ export class Installation {
       return;
     }
     this.resultat.set(resultat);
+    void this.annonceur.announce(MESSAGES_RETOUR[resultat], 'polite');
   }
 }

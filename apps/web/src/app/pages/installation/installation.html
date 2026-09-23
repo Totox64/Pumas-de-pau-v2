@@ -59,24 +59,13 @@
     </button>
   </div>
   } @else if (resultat() === 'acceptee') {
-  <div
-    class="inst__natif inst__natif--retour"
-    role="status"
-    data-testid="natif-acceptee"
-  >
+  <div class="inst__natif inst__natif--retour" data-testid="natif-acceptee">
     <mat-icon class="inst__natif-check" aria-hidden="true">check</mat-icon>
-    <p>Installation lancée, l'icône apparaît sur votre écran d'accueil.</p>
+    <p>{{ messagesRetour.acceptee }}</p>
   </div>
   } @else if (resultat() === 'refusee') {
-  <div
-    class="inst__natif inst__natif--retour"
-    role="status"
-    data-testid="natif-refusee"
-  >
-    <p>
-      Fenêtre d'installation fermée. Suivez le guide ci-dessous, ou rechargez la
-      page pour réessayer.
-    </p>
+  <div class="inst__natif inst__natif--retour" data-testid="natif-refusee">
+    <p>{{ messagesRetour.refusee }}</p>
   </div>
   }
   <div class="inst__info" data-testid="info">

@@ -67,9 +67,10 @@ l'application ». Composant `Installation` :
 - `natifPropose` (computed) : Android **et** `promptDisponible()` **et**
   aucun résultat encore obtenu — affiche l'encart natif avec le bouton
   « Installer maintenant » (`installer()` → `demanderInstallation()`) ; sur
-  acceptation, message de confirmation (`role="status"`) ; sur refus, message
-  d'aide invitant à suivre le guide ou recharger ; un double tap est ignoré
-  (l'issue du premier appel fait foi). Jamais affiché sur le guide
+  acceptation, message de confirmation ; sur refus, message d'aide invitant à
+  suivre le guide ou recharger. Ces retours sont aussi annoncés aux lecteurs
+  d'écran via `LiveAnnouncer` (CDK), dont la région live préexiste dans le DOM ;
+  un double tap est ignoré (l'issue du premier appel fait foi). Jamais affiché sur le guide
   iOS (pas de `beforeinstallprompt` sur Safari).
 - Encart d'info contextuel (icône Material `info`) : « Utilisez Chrome » côté
   Android, « Utilisez Safari » côté iOS, pour orienter vers le navigateur au
