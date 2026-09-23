@@ -88,7 +88,7 @@ export const authRoute = new Hono<AppEnv>()
         c,
         400,
         AUTH_ERROR_CODES.VALIDATION_ERROR,
-        'Email, mot de passe, prénom, nom et date de naissance (YYYY-MM-DD) requis.'
+        'Email, mot de passe, prénom, nom et date de naissance (YYYY-MM-DD) requis.',
       );
     }
     if (input.password.length < MIN_PASSWORD_LENGTH) {
@@ -96,7 +96,7 @@ export const authRoute = new Hono<AppEnv>()
         c,
         400,
         AUTH_ERROR_CODES.VALIDATION_ERROR,
-        `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`
+        `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
       );
     }
 
@@ -116,7 +116,7 @@ export const authRoute = new Hono<AppEnv>()
           c,
           409,
           AUTH_ERROR_CODES.EMAIL_ALREADY_USED,
-          'Cet email est déjà utilisé.'
+          'Cet email est déjà utilisé.',
         );
       }
       throw err;
@@ -129,7 +129,7 @@ export const authRoute = new Hono<AppEnv>()
         c,
         400,
         AUTH_ERROR_CODES.VALIDATION_ERROR,
-        'Email et mot de passe requis.'
+        'Email et mot de passe requis.',
       );
     }
 
@@ -140,14 +140,14 @@ export const authRoute = new Hono<AppEnv>()
     // homogène → pas d'oracle d'énumération de comptes.
     const valid = await verifyPassword(
       creds.password,
-      user?.password ?? DUMMY_PASSWORD
+      user?.password ?? DUMMY_PASSWORD,
     );
     if (!user || !valid) {
       return error(
         c,
         401,
         AUTH_ERROR_CODES.INVALID_CREDENTIALS,
-        'Identifiants invalides.'
+        'Identifiants invalides.',
       );
     }
 
@@ -174,7 +174,7 @@ export const authRoute = new Hono<AppEnv>()
         c,
         401,
         AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Session expirée.'
+        'Session expirée.',
       );
     }
     // Les rôles exposés sont ceux **en vigueur** (figés dans la session), pas

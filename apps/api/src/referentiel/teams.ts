@@ -1,5 +1,13 @@
-import type { OfficialsRequirement, TeamDto, UpdateTeamInput } from '@pumas/shared-contracts';
-import { requirementParams, toRequirement, type RequirementColumns } from '../officiels/requirement-rows';
+import type {
+  OfficialsRequirement,
+  TeamDto,
+  UpdateTeamInput,
+} from '@pumas/shared-contracts';
+import {
+  requirementParams,
+  toRequirement,
+  type RequirementColumns,
+} from '../officiels/requirement-rows';
 
 /**
  * Accès à la table `teams` de D1 (US002-BACK). Une équipe est rattachée à une
@@ -24,7 +32,10 @@ const UPSERT_DEFAULTS =
   'INSERT INTO team_official_defaults (team_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(team_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
 
 /** Projette une ligne D1 (équipe + défaut d'officiels optionnel) vers le DTO partagé. */
-export function toTeamDto(row: TeamRow, defaults: DefaultsRow | null = null): TeamDto {
+export function toTeamDto(
+  row: TeamRow,
+  defaults: DefaultsRow | null = null,
+): TeamDto {
   return {
     id: row.id,
     categoryId: row.category_id,
@@ -42,7 +53,7 @@ export class TeamRepository {
   async create(
     categoryId: string,
     name: string,
-    officialDefaults: OfficialsRequirement | null = null
+    officialDefaults: OfficialsRequirement | null = null,
   ): Promise<TeamDto> {
     const id = crypto.randomUUID();
     await this.db.batch([
@@ -50,7 +61,11 @@ export class TeamRepository {
         .prepare('INSERT INTO teams (id, category_id, name) VALUES (?, ?, ?)')
         .bind(id, categoryId, name),
       ...(officialDefaults
-        ? [this.db.prepare(UPSERT_DEFAULTS).bind(id, ...requirementParams(officialDefaults))]
+        ? [
+            this.db
+              .prepare(UPSERT_DEFAULTS)
+              .bind(id, ...requirementParams(officialDefaults)),
+          ]
         : []),
     ]);
     const created = await this.findById(id);
@@ -62,10 +77,12 @@ export class TeamRepository {
   async list(): Promise<TeamDto[]> {
     const [{ results }, { results: defaults }] = await Promise.all([
       this.db.prepare('SELECT * FROM teams ORDER BY name').all<TeamRow>(),
-      this.db.prepare('SELECT * FROM team_official_defaults').all<DefaultsRow>(),
+      this.db
+        .prepare('SELECT * FROM team_official_defaults')
+        .all<DefaultsRow>(),
     ]);
     return results.map((row) =>
-      toTeamDto(row, defaults.find((d) => d.team_id === row.id) ?? null)
+      toTeamDto(row, defaults.find((d) => d.team_id === row.id) ?? null),
     );
   }
 
@@ -96,17 +113,21 @@ export class TeamRepository {
     const statements = [
       this.db
         .prepare(
-          `UPDATE teams SET category_id = ?, name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+          `UPDATE teams SET category_id = ?, name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
         )
         .bind(categoryId, name, id),
     ];
     if (input.officialDefaults === null) {
       statements.push(
-        this.db.prepare('DELETE FROM team_official_defaults WHERE team_id = ?').bind(id)
+        this.db
+          .prepare('DELETE FROM team_official_defaults WHERE team_id = ?')
+          .bind(id),
       );
     } else if (input.officialDefaults !== undefined) {
       statements.push(
-        this.db.prepare(UPSERT_DEFAULTS).bind(id, ...requirementParams(input.officialDefaults))
+        this.db
+          .prepare(UPSERT_DEFAULTS)
+          .bind(id, ...requirementParams(input.officialDefaults)),
       );
     }
     await this.db.batch(statements);

@@ -9,3 +9,8 @@
 
 # Lockfile auto-genere par pnpm
 pnpm-lock.yaml
+
+# Markdown hors perimetre : docs hand-maintenues (template decisions « 20 lignes »,
+# tables alignees a la main) ; Prettier y ajoute des lignes et re-aligne, ce qui
+# heurte les conventions de docs/. On prettifie le code, pas la doc.
+*.md

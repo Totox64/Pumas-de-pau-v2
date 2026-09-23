@@ -12,8 +12,14 @@ describe('ReferentielHome (hub de navigation bureau-admin — US-002)', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('a[routerLink="/referentiel/categories"]')).toBeTruthy();
-    expect(compiled.querySelector('a[routerLink="/referentiel/equipes"]')).toBeTruthy();
-    expect(compiled.querySelector('a[routerLink="/referentiel/joueurs"]')).toBeTruthy();
+    expect(
+      compiled.querySelector('a[routerLink="/referentiel/categories"]'),
+    ).toBeTruthy();
+    expect(
+      compiled.querySelector('a[routerLink="/referentiel/equipes"]'),
+    ).toBeTruthy();
+    expect(
+      compiled.querySelector('a[routerLink="/referentiel/joueurs"]'),
+    ).toBeTruthy();
   });
 });

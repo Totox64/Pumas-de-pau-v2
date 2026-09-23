@@ -1,4 +1,7 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,27 +9,81 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import type { AccountDto, OfficialAccountDto, UserDto } from '@pumas/shared-contracts';
+import type {
+  AccountDto,
+  OfficialAccountDto,
+  UserDto,
+} from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { Comptes } from './comptes';
 
-const ME: UserDto = { id: 'me', email: 'marie.laborde@pumasdepau.com', firstName: 'Marie', lastName: 'Laborde', birthDate: '1979-05-19', roles: ['bureau-admin'], diplomas: [], createdAt: '' };
+const ME: UserDto = {
+  id: 'me',
+  email: 'marie.laborde@pumasdepau.com',
+  firstName: 'Marie',
+  lastName: 'Laborde',
+  birthDate: '1979-05-19',
+  roles: ['bureau-admin'],
+  diplomas: [],
+  createdAt: '',
+};
 const A = (p: Partial<AccountDto>): AccountDto => ({
-  id: 'a', email: 'a@x.fr', firstName: 'Julien', lastName: 'Aguirre', birthDate: '1998-03-14', age: 28,
-  licenceNumber: 104512, categoryId: 'c1', teamIds: ['t1'], roles: ['joueur'], diplomas: [], createdAt: '', updatedAt: '', ...p,
+  id: 'a',
+  email: 'a@x.fr',
+  firstName: 'Julien',
+  lastName: 'Aguirre',
+  birthDate: '1998-03-14',
+  age: 28,
+  licenceNumber: 104512,
+  categoryId: 'c1',
+  teamIds: ['t1'],
+  roles: ['joueur'],
+  diplomas: [],
+  createdAt: '',
+  updatedAt: '',
+  ...p,
 });
 const ACCOUNTS = [
   A({}),
-  A({ id: 'me', email: ME.email, firstName: 'Marie', lastName: 'Laborde', roles: ['bureau-admin'], licenceNumber: 71904, categoryId: null, teamIds: [] }),
-  A({ id: 'n', email: 'paul.sallaberry@gmail.com', firstName: 'Paul', lastName: 'Sallaberry', licenceNumber: null, categoryId: null, teamIds: [], roles: [], diplomas: ['AF1', 'UC_REGLE'] }),
+  A({
+    id: 'me',
+    email: ME.email,
+    firstName: 'Marie',
+    lastName: 'Laborde',
+    roles: ['bureau-admin'],
+    licenceNumber: 71904,
+    categoryId: null,
+    teamIds: [],
+  }),
+  A({
+    id: 'n',
+    email: 'paul.sallaberry@gmail.com',
+    firstName: 'Paul',
+    lastName: 'Sallaberry',
+    licenceNumber: null,
+    categoryId: null,
+    teamIds: [],
+    roles: [],
+    diplomas: ['AF1', 'UC_REGLE'],
+  }),
 ];
 
 function setup(dialogOpen = vi.fn()) {
   TestBed.configureTestingModule({
     imports: [Comptes],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(), provideRouter([]),
-      { provide: AuthService, useValue: { currentUser: () => ME, roles: () => ME.roles, isAuthenticated: () => true } },
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      provideRouter([]),
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: () => ME,
+          roles: () => ME.roles,
+          isAuthenticated: () => true,
+        },
+      },
     ],
   });
   // `Comptes` importe `MatDialogModule` (fourni au niveau du module, pas
@@ -40,30 +97,67 @@ function setup(dialogOpen = vi.fn()) {
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS });
-  http.expectOne('/api/categories').flush({ categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }] });
-  http.expectOne('/api/teams').flush({ teams: [{ id: 't1', categoryId: 'c1', name: 'Séniors M', officialDefaults: null, createdAt: '', updatedAt: '' }] });
+  http.expectOne('/api/categories').flush({
+    categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
+  });
+  http.expectOne('/api/teams').flush({
+    teams: [
+      {
+        id: 't1',
+        categoryId: 'c1',
+        name: 'Séniors M',
+        officialDefaults: null,
+        createdAt: '',
+        updatedAt: '',
+      },
+    ],
+  });
   fixture.detectChanges();
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
 }
 
 const OFFICIALS: OfficialAccountDto[] = [
-  { id: 'o1', email: 'h.bidart@x.fr', firstName: 'Hélène', lastName: 'Bidart', diplomas: ['AF2', 'UC_REGLE'] },
-  { id: 'o2', email: 't@x.fr', firstName: 'Thomas', lastName: 'Sallenave', diplomas: [] },
+  {
+    id: 'o1',
+    email: 'h.bidart@x.fr',
+    firstName: 'Hélène',
+    lastName: 'Bidart',
+    diplomas: ['AF2', 'UC_REGLE'],
+  },
+  {
+    id: 'o2',
+    email: 't@x.fr',
+    firstName: 'Thomas',
+    lastName: 'Sallenave',
+    diplomas: [],
+  },
 ];
 
 function setupOfficiels(dialogOpen = vi.fn()) {
   TestBed.configureTestingModule({
     imports: [Comptes],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(), provideRouter([]),
-      { provide: AuthService, useValue: { currentUser: () => null, roles: () => ['officiel-admin'], isAuthenticated: () => true } },
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      provideRouter([]),
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: () => null,
+          roles: () => ['officiel-admin'],
+          isAuthenticated: () => true,
+        },
+      },
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
   const fixture = TestBed.createComponent(Comptes);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/users').flush({ scope: 'officiels', accounts: OFFICIALS });
+  http
+    .expectOne('/api/users')
+    .flush({ scope: 'officiels', accounts: OFFICIALS });
   http.verify();
   fixture.detectChanges();
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
@@ -72,7 +166,9 @@ function setupOfficiels(dialogOpen = vi.fn()) {
 describe('Comptes (page bureau-admin)', () => {
   it('affiche tous les comptes avec catégorie et équipes résolues, triés par nom', () => {
     const { el } = setup();
-    const rows = Array.from(el.querySelectorAll('[data-testid="account-row"]')).map((r) => r.textContent ?? '');
+    const rows = Array.from(
+      el.querySelectorAll('[data-testid="account-row"]'),
+    ).map((r) => r.textContent ?? '');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toContain('Aguirre');
     expect(rows[0]).toContain('Séniors M');
@@ -82,14 +178,18 @@ describe('Comptes (page bureau-admin)', () => {
 
   it('résume les comptes sans rôle', () => {
     const { el } = setup();
-    const summary = el.querySelector('[data-testid="summary"]')?.textContent ?? '';
+    const summary =
+      el.querySelector('[data-testid="summary"]')?.textContent ?? '';
     expect(summary).toContain('3 comptes');
     expect(summary).toContain('1 sans rôle');
   });
 
   it('signale la ligne de l’utilisateur courant', () => {
     const { el } = setup();
-    expect(el.querySelector('[data-testid="account-row"][data-self="true"]')?.textContent).toContain('Laborde');
+    expect(
+      el.querySelector('[data-testid="account-row"][data-self="true"]')
+        ?.textContent,
+    ).toContain('Laborde');
   });
 
   it('filtre et recherche', () => {
@@ -105,17 +205,30 @@ describe('Comptes (page bureau-admin)', () => {
   });
 
   it('ouvre le dialogue d’édition avec les données et met la ligne à jour au retour', () => {
-    const updated = A({ id: 'a', firstName: 'Julien', lastName: 'Aguirre-Modifié' });
-    const open = vi.fn().mockReturnValue({ afterClosed: () => of({ kind: 'updated', account: updated }) });
+    const updated = A({
+      id: 'a',
+      firstName: 'Julien',
+      lastName: 'Aguirre-Modifié',
+    });
+    const open = vi.fn().mockReturnValue({
+      afterClosed: () => of({ kind: 'updated', account: updated }),
+    });
     const { fixture, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
-    expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ account: ACCOUNTS[0], isSelf: false }) }));
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ account: ACCOUNTS[0], isSelf: false }),
+      }),
+    );
     fixture.detectChanges();
     expect(el.textContent).toContain('Aguirre-Modifié');
   });
 
   it('retire la ligne après suppression', () => {
-    const open = vi.fn().mockReturnValue({ afterClosed: () => of({ kind: 'deleted' }) });
+    const open = vi
+      .fn()
+      .mockReturnValue({ afterClosed: () => of({ kind: 'deleted' }) });
     const { fixture, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     fixture.detectChanges();
@@ -123,11 +236,15 @@ describe('Comptes (page bureau-admin)', () => {
   });
 
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
-    const open = vi.fn().mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
+    const open = vi
+      .fn()
+      .mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
     const { fixture, http, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     // Le compte 'a' n'existe plus côté serveur : une nouvelle liste sans lui.
-    http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
+    http
+      .expectOne('/api/users')
+      .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
   });
@@ -138,7 +255,11 @@ describe('Comptes (page bureau-admin)', () => {
     const sallaberry = rows.find((r) => r.textContent?.includes('Sallaberry'));
     expect(sallaberry?.textContent).toContain('AF1');
     expect(sallaberry?.textContent).toContain('UC Règle');
-    const aguirre = rows.find((r) => r.textContent?.includes('Aguirre') && !r.textContent?.includes('Modifié'));
+    const aguirre = rows.find(
+      (r) =>
+        r.textContent?.includes('Aguirre') &&
+        !r.textContent?.includes('Modifié'),
+    );
     expect(aguirre?.textContent).toContain('Aucun diplôme');
   });
 });
@@ -146,8 +267,12 @@ describe('Comptes (page bureau-admin)', () => {
 describe('Comptes — périmètre officiel-admin', () => {
   it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
     const { el } = setupOfficiels();
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain('2 comptes portant le rôle officiel');
-    const headers = Array.from(el.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
+      '2 comptes portant le rôle officiel',
+    );
+    const headers = Array.from(el.querySelectorAll('thead th')).map((th) =>
+      th.textContent?.trim(),
+    );
     expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
     expect(el.textContent).toContain('Aucun diplôme');
     expect(el.textContent).not.toContain('Naissance');
@@ -156,11 +281,22 @@ describe('Comptes — périmètre officiel-admin', () => {
   });
 
   it('« Diplômes » ouvre CompteDiplomesDialog et fusionne le résultat', () => {
-    const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
+    const dialogOpen = vi
+      .fn()
+      .mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
     const { el, fixture } = setupOfficiels(dialogOpen);
     (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(dialogOpen).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ account: expect.objectContaining({ id: 'o1' }) }) }));
-    expect(el.querySelector('[data-testid="account-row"]')?.textContent).toContain('AF1');
+    expect(dialogOpen).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          account: expect.objectContaining({ id: 'o1' }),
+        }),
+      }),
+    );
+    expect(
+      el.querySelector('[data-testid="account-row"]')?.textContent,
+    ).toContain('AF1');
   });
 });

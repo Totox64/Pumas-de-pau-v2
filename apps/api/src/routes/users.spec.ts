@@ -9,10 +9,17 @@ function harness() {
   const app = createApp();
   const db = new FakeD1Database();
   const kv = new FakeKVNamespace();
-  const env = { DB: db, SESSIONS: kv, SESSION_SECRET: 'test-secret-please-change' } as unknown as AppEnv['Bindings'];
+  const env = {
+    DB: db,
+    SESSIONS: kv,
+    SESSION_SECRET: 'test-secret-please-change',
+  } as unknown as AppEnv['Bindings'];
   function client() {
     let cookie = '';
-    return async function request(path: string, init: RequestInit = {}): Promise<Response> {
+    return async function request(
+      path: string,
+      init: RequestInit = {},
+    ): Promise<Response> {
       const headers = new Headers(init.headers);
       if (cookie) headers.set('cookie', cookie);
       const res = await app.request(path, { ...init, headers }, env);
@@ -25,23 +32,45 @@ function harness() {
 }
 
 function json(method: string, body: unknown): RequestInit {
-  return { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  return {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
 }
 
 const BASE: UpdateAccountRequest = {
-  firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02',
-  licenceNumber: null, categoryId: null, teamIds: [], roles: [],
+  firstName: 'Sophie',
+  lastName: 'Bidegain',
+  birthDate: '1987-07-02',
+  licenceNumber: null,
+  categoryId: null,
+  teamIds: [],
+  roles: [],
 };
 
-async function seed(repo: UserRepository, email: string, roles: Role[]): Promise<string> {
-  const u = await repo.create({ email, password: await hashPassword('password123'), firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02' });
+async function seed(
+  repo: UserRepository,
+  email: string,
+  roles: Role[],
+): Promise<string> {
+  const u = await repo.create({
+    email,
+    password: await hashPassword('password123'),
+    firstName: 'Sophie',
+    lastName: 'Bidegain',
+    birthDate: '1987-07-02',
+  });
   await repo.updateAccount(u.id, { ...BASE, roles });
   return u.id;
 }
 
 async function loginAs(h: ReturnType<typeof harness>, email: string) {
   const cli = h.client();
-  await cli('/api/auth/login', json('POST', { email, password: 'password123' }));
+  await cli(
+    '/api/auth/login',
+    json('POST', { email, password: 'password123' }),
+  );
   return cli;
 }
 
@@ -51,11 +80,18 @@ describe('/users — accès', () => {
     await seed(h.repo, 'coach@x.fr', ['coach']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     expect((await h.client()('/api/users')).status).toBe(401);
-    expect((await (await loginAs(h, 'coach@x.fr'))('/api/users')).status).toBe(403);
+    expect((await (await loginAs(h, 'coach@x.fr'))('/api/users')).status).toBe(
+      403,
+    );
     const res = await (await loginAs(h, 'admin@x.fr'))('/api/users');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: { email: string; age: number; roles: string[] }[] };
-    expect(body.accounts.map((a) => a.email)).toEqual(['admin@x.fr', 'coach@x.fr']);
+    const body = (await res.json()) as {
+      accounts: { email: string; age: number; roles: string[] }[];
+    };
+    expect(body.accounts.map((a) => a.email)).toEqual([
+      'admin@x.fr',
+      'coach@x.fr',
+    ]);
     expect(body.accounts[0].roles).toEqual(['bureau-admin']);
     expect(typeof body.accounts[0].age).toBe('number');
     expect(JSON.stringify(body)).not.toContain('password');
@@ -67,12 +103,34 @@ describe('PUT /users/:id', () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', []);
-    h.db.categories.push({ id: 'c1', name: 'Séniors', created_at: '', updated_at: '' });
-    h.db.teams.push({ id: 't1', category_id: 'c1', name: 'Séniors F', created_at: '', updated_at: '' });
+    h.db.categories.push({
+      id: 'c1',
+      name: 'Séniors',
+      created_at: '',
+      updated_at: '',
+    });
+    h.db.teams.push({
+      id: 't1',
+      category_id: 'c1',
+      name: 'Séniors F',
+      created_at: '',
+      updated_at: '',
+    });
     const admin = await loginAs(h, 'admin@x.fr');
-    const res = await admin(`/api/users/${target}`, json('PUT', { ...BASE, licenceNumber: 98233, categoryId: 'c1', teamIds: ['t1'], roles: ['coach', 'joueur'] }));
+    const res = await admin(
+      `/api/users/${target}`,
+      json('PUT', {
+        ...BASE,
+        licenceNumber: 98233,
+        categoryId: 'c1',
+        teamIds: ['t1'],
+        roles: ['coach', 'joueur'],
+      }),
+    );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { account: { roles: string[]; teamIds: string[]; licenceNumber: number } };
+    const body = (await res.json()) as {
+      account: { roles: string[]; teamIds: string[]; licenceNumber: number };
+    };
     expect(body.account.roles).toEqual(['coach', 'joueur']);
     expect(body.account.teamIds).toEqual(['t1']);
     expect(body.account.licenceNumber).toBe(98233);
@@ -92,7 +150,9 @@ describe('PUT /users/:id', () => {
     ]) {
       const res = await admin(`/api/users/${target}`, json('PUT', bad));
       expect(res.status).toBe(400);
-      await expect(res.json()).resolves.toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String) } });
+      await expect(res.json()).resolves.toEqual({
+        error: { code: 'VALIDATION_ERROR', message: expect.any(String) },
+      });
     }
   });
 
@@ -101,10 +161,20 @@ describe('PUT /users/:id', () => {
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', []);
     const admin = await loginAs(h, 'admin@x.fr');
-    expect((await admin('/api/users/ghost', json('PUT', BASE))).status).toBe(404);
-    const cat = await admin(`/api/users/${target}`, json('PUT', { ...BASE, categoryId: 'nope' }));
-    await expect(cat.json()).resolves.toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
-    const team = await admin(`/api/users/${target}`, json('PUT', { ...BASE, teamIds: ['nope'] }));
+    expect((await admin('/api/users/ghost', json('PUT', BASE))).status).toBe(
+      404,
+    );
+    const cat = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, categoryId: 'nope' }),
+    );
+    await expect(cat.json()).resolves.toEqual({
+      error: { code: 'NOT_FOUND', message: expect.any(String) },
+    });
+    const team = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, teamIds: ['nope'] }),
+    );
     expect(team.status).toBe(404);
   });
 
@@ -115,9 +185,14 @@ describe('PUT /users/:id', () => {
     const b = await seed(h.repo, 'b@x.fr', []);
     const admin = await loginAs(h, 'admin@x.fr');
     await admin(`/api/users/${a}`, json('PUT', { ...BASE, licenceNumber: 42 }));
-    const res = await admin(`/api/users/${b}`, json('PUT', { ...BASE, licenceNumber: 42 }));
+    const res = await admin(
+      `/api/users/${b}`,
+      json('PUT', { ...BASE, licenceNumber: 42 }),
+    );
     expect(res.status).toBe(409);
-    await expect(res.json()).resolves.toEqual({ error: { code: 'LICENCE_ALREADY_USED', message: expect.any(String) } });
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'LICENCE_ALREADY_USED', message: expect.any(String) },
+    });
   });
 
   it('403 SELF_DEMOTION_FORBIDDEN quand l’appelant retire son propre bureau-admin', async () => {
@@ -125,11 +200,23 @@ describe('PUT /users/:id', () => {
     const me = await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     await seed(h.repo, 'other@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
-    const res = await admin(`/api/users/${me}`, json('PUT', { ...BASE, roles: ['coach'] }));
+    const res = await admin(
+      `/api/users/${me}`,
+      json('PUT', { ...BASE, roles: ['coach'] }),
+    );
     expect(res.status).toBe(403);
-    await expect(res.json()).resolves.toEqual({ error: { code: 'SELF_DEMOTION_FORBIDDEN', message: expect.any(String) } });
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'SELF_DEMOTION_FORBIDDEN', message: expect.any(String) },
+    });
     // garder son rôle en changeant autre chose reste permis
-    expect((await admin(`/api/users/${me}`, json('PUT', { ...BASE, roles: ['bureau-admin', 'coach'] }))).status).toBe(200);
+    expect(
+      (
+        await admin(
+          `/api/users/${me}`,
+          json('PUT', { ...BASE, roles: ['bureau-admin', 'coach'] }),
+        )
+      ).status,
+    ).toBe(200);
   });
 
   it('409 LAST_ADMIN_FORBIDDEN quand on retire le dernier bureau-admin', async () => {
@@ -138,7 +225,10 @@ describe('PUT /users/:id', () => {
     const other = await seed(h.repo, 'other@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
     // retirer other est permis : il reste admin@x.fr
-    expect((await admin(`/api/users/${other}`, json('PUT', { ...BASE, roles: [] }))).status).toBe(200);
+    expect(
+      (await admin(`/api/users/${other}`, json('PUT', { ...BASE, roles: [] })))
+        .status,
+    ).toBe(200);
     // maintenant admin@x.fr est le dernier ; un second admin tente de le rétrograder
     const secondId = await seed(h.repo, 'second@x.fr', ['bureau-admin']);
     const second = await loginAs(h, 'second@x.fr');
@@ -146,9 +236,14 @@ describe('PUT /users/:id', () => {
     const adminRow = await h.repo.findByEmail('admin@x.fr');
     if (!adminRow) throw new Error('admin@x.fr introuvable après seed');
     const me = adminRow.id;
-    const res = await second(`/api/users/${me}`, json('PUT', { ...BASE, roles: [] }));
+    const res = await second(
+      `/api/users/${me}`,
+      json('PUT', { ...BASE, roles: [] }),
+    );
     expect(res.status).toBe(409);
-    await expect(res.json()).resolves.toEqual({ error: { code: 'LAST_ADMIN_FORBIDDEN', message: expect.any(String) } });
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'LAST_ADMIN_FORBIDDEN', message: expect.any(String) },
+    });
   });
 
   it('révoque les sessions du compte quand ses rôles changent, pas sinon', async () => {
@@ -159,12 +254,26 @@ describe('PUT /users/:id', () => {
 
     // changer autre chose que les rôles ne révoque pas la session
     const targetKeep = await loginAs(h, 't@x.fr');
-    expect((await admin(`/api/users/${target}`, json('PUT', { ...BASE, roles: ['coach'], firstName: 'Marie' }))).status).toBe(200);
+    expect(
+      (
+        await admin(
+          `/api/users/${target}`,
+          json('PUT', { ...BASE, roles: ['coach'], firstName: 'Marie' }),
+        )
+      ).status,
+    ).toBe(200);
     expect((await targetKeep('/api/auth/me')).status).toBe(200);
 
     // retirer/changer un rôle révoque immédiatement les sessions du compte
     const targetLoseRole = await loginAs(h, 't@x.fr');
-    expect((await admin(`/api/users/${target}`, json('PUT', { ...BASE, roles: ['joueur'] }))).status).toBe(200);
+    expect(
+      (
+        await admin(
+          `/api/users/${target}`,
+          json('PUT', { ...BASE, roles: ['joueur'] }),
+        )
+      ).status,
+    ).toBe(200);
     expect((await targetLoseRole('/api/auth/me')).status).toBe(401);
   });
 });
@@ -178,22 +287,43 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
 
-    const all = (await (await (await loginAs(h, 'admin@x.fr'))('/api/users')).json()) as { scope: string; accounts: { email: string; diplomas: string[] }[] };
+    const all = (await (
+      await (
+        await loginAs(h, 'admin@x.fr')
+      )('/api/users')
+    ).json()) as {
+      scope: string;
+      accounts: { email: string; diplomas: string[] }[];
+    };
     expect(all.scope).toBe('all');
-    expect(all.accounts.find((a) => a.email === 'off@x.fr')?.diplomas).toEqual(['AF1', 'SF1']);
+    expect(all.accounts.find((a) => a.email === 'off@x.fr')?.diplomas).toEqual([
+      'AF1',
+      'SF1',
+    ]);
 
     const res = await (await loginAs(h, 'oa@x.fr'))('/api/users');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { scope: string; accounts: Record<string, unknown>[] };
+    const body = (await res.json()) as {
+      scope: string;
+      accounts: Record<string, unknown>[];
+    };
     expect(body.scope).toBe('officiels');
     expect(body.accounts.map((a) => a['email'])).toEqual(['off@x.fr']);
-    expect(Object.keys(body.accounts[0]).sort()).toEqual(['diplomas', 'email', 'firstName', 'id', 'lastName']);
+    expect(Object.keys(body.accounts[0]).sort()).toEqual([
+      'diplomas',
+      'email',
+      'firstName',
+      'id',
+      'lastName',
+    ]);
   });
 
   it('GET /users : 403 pour un officiel simple', async () => {
     const h = harness();
     await seed(h.repo, 'off@x.fr', ['officiel']);
-    expect((await (await loginAs(h, 'off@x.fr'))('/api/users')).status).toBe(403);
+    expect((await (await loginAs(h, 'off@x.fr'))('/api/users')).status).toBe(
+      403,
+    );
   });
 
   it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur les seuls officiels (404 sinon), sans révoquer les sessions', async () => {
@@ -206,17 +336,55 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
     const before = h.kv.size;
 
     const oa = await loginAs(h, 'oa@x.fr');
-    const ok = await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: ['SF1', 'AF1', 'AF1'] }));
+    const ok = await oa(
+      `/api/users/${officiel}/diplomas`,
+      json('PUT', { diplomas: ['SF1', 'AF1', 'AF1'] }),
+    );
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ diplomas: ['AF1', 'SF1'] });
-    expect((await oa(`/api/users/${joueur}/diplomas`, json('PUT', { diplomas: ['AF1'] }))).status).toBe(404);
-    expect((await oa(`/api/users/inconnu/diplomas`, json('PUT', { diplomas: [] }))).status).toBe(404);
-    expect((await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: ['BF9'] }))).status).toBe(400);
-    expect((await oa(`/api/users/${officiel}/diplomas`, json('PUT', { diplomas: 'AF1' }))).status).toBe(400);
+    expect(
+      (
+        await oa(
+          `/api/users/${joueur}/diplomas`,
+          json('PUT', { diplomas: ['AF1'] }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (await oa(`/api/users/inconnu/diplomas`, json('PUT', { diplomas: [] })))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await oa(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', { diplomas: ['BF9'] }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await oa(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', { diplomas: 'AF1' }),
+        )
+      ).status,
+    ).toBe(400);
 
     const admin = await loginAs(h, 'admin@x.fr');
-    expect((await admin(`/api/users/${joueur}/diplomas`, json('PUT', { diplomas: ['UC_REGLE'] }))).status).toBe(200);
-    expect((await (await cible('/api/auth/me')).json()) as { user: { diplomas: string[] } }).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
+    expect(
+      (
+        await admin(
+          `/api/users/${joueur}/diplomas`,
+          json('PUT', { diplomas: ['UC_REGLE'] }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await (await cible('/api/auth/me')).json()) as {
+        user: { diplomas: string[] };
+      },
+    ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
     // deux logins de plus (oa, admin), chacun sa première connexion : une clé
     // `session:` + une clé d'index `user-sessions:` par compte (session.ts) ;
     // aucune révocation n'aurait dû retirer d'entrée.
@@ -228,9 +396,18 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
     const id = await seed(h.repo, 'x@x.fr', []);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
-    const res = await admin(`/api/users/${id}`, json('PUT', { ...BASE, roles: ['officiel', 'officiel-admin'], diplomas: ['AF1'] }));
+    const res = await admin(
+      `/api/users/${id}`,
+      json('PUT', {
+        ...BASE,
+        roles: ['officiel', 'officiel-admin'],
+        diplomas: ['AF1'],
+      }),
+    );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { account: { roles: string[]; diplomas: string[] } };
+    const body = (await res.json()) as {
+      account: { roles: string[]; diplomas: string[] };
+    };
     expect(body.account.roles).toEqual(['officiel', 'officiel-admin']);
     expect(body.account.diplomas).toEqual([]);
   });
@@ -244,7 +421,9 @@ describe('DELETE /users/:id', () => {
     const targetClient = await loginAs(h, 't@x.fr');
     expect((await targetClient('/api/auth/me')).status).toBe(200);
     const admin = await loginAs(h, 'admin@x.fr');
-    expect((await admin(`/api/users/${target}`, { method: 'DELETE' })).status).toBe(204);
+    expect(
+      (await admin(`/api/users/${target}`, { method: 'DELETE' })).status,
+    ).toBe(204);
     expect(await h.repo.findById(target)).toBeNull();
     expect(h.db.userRoles.filter((r) => r.user_id === target)).toHaveLength(0);
     expect((await targetClient('/api/auth/me')).status).toBe(401);
@@ -254,11 +433,15 @@ describe('DELETE /users/:id', () => {
     const h = harness();
     const me = await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
-    expect((await admin(`/api/users/${me}`, { method: 'DELETE' })).status).toBe(403);
+    expect((await admin(`/api/users/${me}`, { method: 'DELETE' })).status).toBe(
+      403,
+    );
     const other = await seed(h.repo, 'other@x.fr', ['bureau-admin']);
     await h.repo.updateAccount(me, { ...BASE, roles: [] });
     const res = await admin(`/api/users/${other}`, { method: 'DELETE' });
     expect(res.status).toBe(409);
-    expect((await admin('/api/users/ghost', { method: 'DELETE' })).status).toBe(404);
+    expect((await admin('/api/users/ghost', { method: 'DELETE' })).status).toBe(
+      404,
+    );
   });
 });

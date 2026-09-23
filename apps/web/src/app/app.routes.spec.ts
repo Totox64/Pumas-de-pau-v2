@@ -171,39 +171,99 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
 
   it('(e) /evenements est ouvert à un coach, un bureau-admin, un officiel et un officiel-admin, chacun seul, fermé à un joueur seul', async () => {
     let harness = await RouterTestingHarness.create();
-    await navigateWithSession(harness, httpMock, authService, '/evenements', COACH);
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/evenements',
+      COACH,
+    );
     expect(router.url).toBe('/evenements');
     httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
-    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
-    await navigateWithSession(harness, httpMock, authService, '/evenements', ADMIN);
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/evenements',
+      ADMIN,
+    );
     expect(router.url).toBe('/evenements');
     httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
-    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
-    await navigateWithSession(harness, httpMock, authService, '/evenements', { ...COACH, id: 'u10', roles: ['officiel'] });
+    await navigateWithSession(harness, httpMock, authService, '/evenements', {
+      ...COACH,
+      id: 'u10',
+      roles: ['officiel'],
+    });
     expect(router.url).toBe('/evenements');
     httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
-    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
-    await navigateWithSession(harness, httpMock, authService, '/evenements', { ...COACH, id: 'u11', roles: ['officiel-admin'] });
+    await navigateWithSession(harness, httpMock, authService, '/evenements', {
+      ...COACH,
+      id: 'u11',
+      roles: ['officiel-admin'],
+    });
     expect(router.url).toBe('/evenements');
     httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter(appRoutes), provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations()] });
-    httpMock = TestBed.inject(HttpTestingController); authService = TestBed.inject(AuthService); router = TestBed.inject(Router);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
-    await navigateWithSession(harness, httpMock, authService, '/evenements', { ...COACH, id: 'u9', roles: ['joueur'] });
+    await navigateWithSession(harness, httpMock, authService, '/evenements', {
+      ...COACH,
+      id: 'u9',
+      roles: ['joueur'],
+    });
     expect(router.url).toBe('/access-denied');
   });
 
@@ -211,7 +271,13 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     it('(e) un coach est bloqué sur le hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();
 
-      await navigateWithSession(harness, httpMock, authService, '/referentiel', COACH);
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel',
+        COACH,
+      );
 
       expect(router.url).toBe('/access-denied');
     });
@@ -219,7 +285,13 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     it('(f) un bureau-admin accède au hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();
 
-      await navigateWithSession(harness, httpMock, authService, '/referentiel', ADMIN);
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/referentiel',
+        ADMIN,
+      );
 
       expect(router.url).toBe('/referentiel');
     });
@@ -297,7 +369,10 @@ describe('appRoutes — titre de page (barre compacte + onglet navigateur)', () 
   it('chaque route déclare un `title` non vide', () => {
     for (const route of appRoutes) {
       expect(typeof route.title, `route "${route.path}"`).toBe('string');
-      expect((route.title as string).length, `route "${route.path}"`).toBeGreaterThan(0);
+      expect(
+        (route.title as string).length,
+        `route "${route.path}"`,
+      ).toBeGreaterThan(0);
     }
   });
 });

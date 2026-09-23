@@ -3,33 +3,72 @@ import { TestBed } from '@angular/core/testing';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import { EvenementsListe } from './evenements-liste';
 
-const item = (p: Partial<EventDto>, extra: Partial<EventListItemDto> = {}): EventListItemDto => ({
+const item = (
+  p: Partial<EventDto>,
+  extra: Partial<EventListItemDto> = {},
+): EventListItemDto => ({
   event: {
-    id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-21T19:00', endsAt: '2026-09-21T20:30',
-    meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
+    id: 'e',
+    teamId: 't1',
+    type: 'entrainement',
+    title: null,
+    startsAt: '2026-09-21T19:00',
+    endsAt: '2026-09-21T20:30',
+    meetingAt: null,
+    location: null,
+    notes: null,
+    createdAt: '',
+    updatedAt: '',
+    ...p,
   } as EventDto,
   editable: true,
   officials: null,
   ...extra,
 });
 const EVENTS = [
-  item({ id: 'a', location: 'Stade Jean Lacoste, terrain 2', meetingAt: '2026-09-21T18:40' }),
+  item({
+    id: 'a',
+    location: 'Stade Jean Lacoste, terrain 2',
+    meetingAt: '2026-09-21T18:40',
+  }),
   item({ id: 'b', startsAt: '2026-09-23T18:00', endsAt: '2026-09-23T19:30' }),
-  item({ id: 'c', type: 'match', title: 'Plateau U13 à Nay', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00', location: 'Stade municipal de Nay' }),
+  item({
+    id: 'c',
+    type: 'match',
+    title: 'Plateau U13 à Nay',
+    startsAt: '2026-09-26T13:00',
+    endsAt: '2026-09-26T15:00',
+    location: 'Stade municipal de Nay',
+  }),
 ];
 
 @Component({
   imports: [EvenementsListe],
-  template: `<app-evenements-liste [events]="events()" today="2026-09-21" [teamName]="teamName" [compact]="compact()" (select)="selected = $event" />`,
+  template: `<app-evenements-liste
+    [events]="events()"
+    today="2026-09-21"
+    [teamName]="teamName"
+    [compact]="compact()"
+    (select)="selected = $event"
+  />`,
 })
-class Host { events = signal(EVENTS); compact = signal(false); teamName = (id: string) => (id === 't1' ? 'U13' : id); selected: EventListItemDto | null = null; }
+class Host {
+  events = signal(EVENTS);
+  compact = signal(false);
+  teamName = (id: string) => (id === 't1' ? 'U13' : id);
+  selected: EventListItemDto | null = null;
+}
 
 function setup(compact = false) {
   TestBed.configureTestingModule({ imports: [Host] });
   const fixture = TestBed.createComponent(Host);
   fixture.componentInstance.compact.set(compact);
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, host: fixture.componentInstance };
+  return {
+    fixture,
+    el: fixture.nativeElement as HTMLElement,
+    host: fixture.componentInstance,
+  };
 }
 
 function setupWith(items: EventListItemDto[], compact = false) {
@@ -42,7 +81,9 @@ function setupWith(items: EventListItemDto[], compact = false) {
 describe('EvenementsListe', () => {
   it('groupe par jour, marque Aujourd’hui, dérive le libellé, affiche lieu et RDV seulement s’ils existent', () => {
     const { el } = setup();
-    const days = Array.from(el.querySelectorAll('[data-testid="day"]')).map((d) => d.textContent ?? '');
+    const days = Array.from(el.querySelectorAll('[data-testid="day"]')).map(
+      (d) => d.textContent ?? '',
+    );
     expect(days).toHaveLength(3);
     expect(days[0]).toContain("Aujourd'hui");
     expect(days[0]).toContain('Lundi 21 septembre');
@@ -52,9 +93,13 @@ describe('EvenementsListe', () => {
     expect(days[0]).toContain('Stade Jean Lacoste, terrain 2 · RDV 18:40');
     expect(days[1]).not.toContain('RDV');
     expect(days[2]).toContain('Plateau U13 à Nay');
-    expect(el.querySelectorAll('[data-testid="row"][data-type="match"]')).toHaveLength(1);
+    expect(
+      el.querySelectorAll('[data-testid="row"][data-type="match"]'),
+    ).toHaveLength(1);
     // Le clic ouvre la consultation (lecture seule), pas l'édition : l'aria-label doit le refléter.
-    expect(el.querySelector('[data-testid="row"]')?.getAttribute('aria-label')).toContain('Consulter');
+    expect(
+      el.querySelector('[data-testid="row"]')?.getAttribute('aria-label'),
+    ).toContain('Consulter');
   });
 
   it('émet select au clic sur une ligne', () => {
@@ -65,7 +110,9 @@ describe('EvenementsListe', () => {
 
   it('en compact, rend des cartes avec le badge court', () => {
     const { el } = setup(true);
-    expect(el.querySelector('[data-testid="card"]')?.textContent).toContain('Entraîn.');
+    expect(el.querySelector('[data-testid="card"]')?.textContent).toContain(
+      'Entraîn.',
+    );
     expect(el.querySelector('[data-testid="row"]')).toBeNull();
   });
 
@@ -73,14 +120,24 @@ describe('EvenementsListe', () => {
     const { el, host, fixture } = setup();
     host.events.set([]);
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="empty"]')?.textContent).toContain('Aucun événement');
+    expect(el.querySelector('[data-testid="empty"]')?.textContent).toContain(
+      'Aucun événement',
+    );
   });
 });
 
 const SUMMARY = {
-  requirement: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } },
-  locked: false, lockedAt: null, staffing: 'insufficient' as const,
-  counts: { arbitre: { present: 1, retained: 0 }, scoreur: { present: 0, retained: 0 } },
+  requirement: {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  },
+  locked: false,
+  lockedAt: null,
+  staffing: 'insufficient' as const,
+  counts: {
+    arbitre: { present: 1, retained: 0 },
+    scoreur: { present: 0, retained: 0 },
+  },
   mine: null,
 };
 
@@ -88,22 +145,62 @@ describe('EvenementsListe — officiels', () => {
   it('match insuffisant : icône warning et ligne « Officiels : 1/2 arbitres · 0/1 scoreur » ; verrouillé : icône lock et « Liste arrêtée »', () => {
     const { el } = setupWith([
       item({ id: 'a', type: 'match' }, { officials: SUMMARY }),
-      item({ id: 'b', type: 'match', startsAt: '2026-09-22T13:00', endsAt: '2026-09-22T15:00' }, { officials: { ...SUMMARY, locked: true, lockedAt: 'x', staffing: 'complete', counts: { arbitre: { present: 2, retained: 2 }, scoreur: { present: 1, retained: 1 } } } }),
+      item(
+        {
+          id: 'b',
+          type: 'match',
+          startsAt: '2026-09-22T13:00',
+          endsAt: '2026-09-22T15:00',
+        },
+        {
+          officials: {
+            ...SUMMARY,
+            locked: true,
+            lockedAt: 'x',
+            staffing: 'complete',
+            counts: {
+              arbitre: { present: 2, retained: 2 },
+              scoreur: { present: 1, retained: 1 },
+            },
+          },
+        },
+      ),
     ]);
     const rows = el.querySelectorAll('[data-testid="row"]');
-    expect(rows[0].querySelector('mat-icon')?.textContent?.trim()).toBe('warning');
+    expect(rows[0].querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'warning',
+    );
     expect(rows[0].textContent).toContain('Officiels');
     expect(rows[0].textContent).toContain('1/2 arbitres · 0/1 scoreur');
     expect(rows[0].getAttribute('data-staffing')).toBe('insufficient');
     expect(rows[1].querySelector('mat-icon')?.textContent?.trim()).toBe('lock');
-    expect(rows[1].textContent).toContain('Liste arrêtée · 2 arbitres, 1 scoreur');
+    expect(rows[1].textContent).toContain(
+      'Liste arrêtée · 2 arbitres, 1 scoreur',
+    );
   });
 
   it('officiel : pastille de statut à la place de la puce de type, aucune icône d’effectif', () => {
-    const { el } = setupWith([item({ id: 'a', type: 'match' }, { officials: { ...SUMMARY, mine: { eligiblePosts: ['arbitre'], response: null, retained: false, canRespond: true } } })]);
+    const { el } = setupWith([
+      item(
+        { id: 'a', type: 'match' },
+        {
+          officials: {
+            ...SUMMARY,
+            mine: {
+              eligiblePosts: ['arbitre'],
+              response: null,
+              retained: false,
+              canRespond: true,
+            },
+          },
+        },
+      ),
+    ]);
     const row = el.querySelector('[data-testid="row"]')!;
     expect(row.getAttribute('data-status')).toBe('a-repondre');
-    expect(row.querySelector('[data-testid="status"]')?.textContent).toContain('À répondre');
+    expect(row.querySelector('[data-testid="status"]')?.textContent).toContain(
+      'À répondre',
+    );
     expect(row.querySelector('mat-icon')).toBeNull();
   });
 });

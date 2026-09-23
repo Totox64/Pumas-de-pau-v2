@@ -15,9 +15,17 @@ const SECRET = 'test-secret-please-change';
 
 function userWithRoles(roles: Role[]): UserRecord {
   return {
-    id: `user-${roles.join('+') || 'none'}`, email: 'x@example.com',
-    firstName: 'X', lastName: 'Y', birthDate: '1990-01-01', licenceNumber: null, categoryId: null,
-    roles, teamIds: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    id: `user-${roles.join('+') || 'none'}`,
+    email: 'x@example.com',
+    firstName: 'X',
+    lastName: 'Y',
+    birthDate: '1990-01-01',
+    licenceNumber: null,
+    categoryId: null,
+    roles,
+    teamIds: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
     password: { hash: 'h', salt: 's', iterations: 100 },
   };
 }
@@ -28,10 +36,13 @@ function userWithRoles(roles: Role[]): UserRecord {
  */
 function appWith(
   guard: ReturnType<typeof requireRole> | typeof requireAuth,
-  kv: FakeKVNamespace
+  kv: FakeKVNamespace,
 ) {
   const app = new Hono<AppEnv>();
-  const env = { SESSIONS: kv, SESSION_SECRET: SECRET } as unknown as AppEnv['Bindings'];
+  const env = {
+    SESSIONS: kv,
+    SESSION_SECRET: SECRET,
+  } as unknown as AppEnv['Bindings'];
 
   // Petit utilitaire de route pour forger un cookie signé (émule un login).
   app.post('/__login', async (c) => {
@@ -40,7 +51,9 @@ function appWith(
     return c.body(null, 204);
   });
 
-  app.get('/protected', guard, (c) => c.json({ roles: c.get('session').roles }));
+  app.get('/protected', guard, (c) =>
+    c.json({ roles: c.get('session').roles }),
+  );
 
   return {
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
@@ -86,7 +99,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['joueur'])
+      userWithRoles(['joueur']),
     );
     const { request } = appWith(requireAuth, kv);
     const cookie = await signedCookieFor(sessionId);
@@ -101,7 +114,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['coach'])
+      userWithRoles(['coach']),
     );
     const { request } = appWith(requireRole('bureau-admin'), kv);
     const cookie = await signedCookieFor(sessionId);
@@ -117,16 +130,26 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
   it('un bureau-admin sans coach est refusé (403) sur une route coach — pas de hiérarchie', async () => {
     const kv = new FakeKVNamespace();
     const { request } = appWith(requireRole('coach'), kv);
-    const sid = await createSession(kv as unknown as KVNamespace, userWithRoles(['bureau-admin']));
-    const res = await request('/protected', { headers: { cookie: await signedCookieFor(sid) } });
+    const sid = await createSession(
+      kv as unknown as KVNamespace,
+      userWithRoles(['bureau-admin']),
+    );
+    const res = await request('/protected', {
+      headers: { cookie: await signedCookieFor(sid) },
+    });
     expect(res.status).toBe(403);
   });
 
   it('requireAuth accepte un compte sans aucun rôle', async () => {
     const kv = new FakeKVNamespace();
     const { request } = appWith(requireAuth, kv);
-    const sid = await createSession(kv as unknown as KVNamespace, userWithRoles([]));
-    const res = await request('/protected', { headers: { cookie: await signedCookieFor(sid) } });
+    const sid = await createSession(
+      kv as unknown as KVNamespace,
+      userWithRoles([]),
+    );
+    const res = await request('/protected', {
+      headers: { cookie: await signedCookieFor(sid) },
+    });
     expect(res.status).toBe(200);
   });
 
@@ -134,7 +157,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const kv = new FakeKVNamespace();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['joueur'])
+      userWithRoles(['joueur']),
     );
     const { request } = appWith(requireAuth, kv);
 
@@ -150,10 +173,21 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 function harness() {
   const app = createApp();
   // Route de test montée sous /api pour exercer le middleware seul.
-  app.route('/', new Hono<AppEnv>().get('/probe', requireAnyRole('coach', 'bureau-admin'), (c) => c.json({ ok: c.get('session').email }, 200)));
+  app.route(
+    '/',
+    new Hono<AppEnv>().get(
+      '/probe',
+      requireAnyRole('coach', 'bureau-admin'),
+      (c) => c.json({ ok: c.get('session').email }, 200),
+    ),
+  );
   const db = new FakeD1Database();
   const kv = new FakeKVNamespace();
-  const env = { DB: db, SESSIONS: kv, SESSION_SECRET: 'test-secret-please-change' } as unknown as AppEnv['Bindings'];
+  const env = {
+    DB: db,
+    SESSIONS: kv,
+    SESSION_SECRET: 'test-secret-please-change',
+  } as unknown as AppEnv['Bindings'];
   const repo = new UserRepository(env.DB);
   function client() {
     let cookie = '';
@@ -167,10 +201,28 @@ function harness() {
     };
   }
   async function loginAs(email: string, roles: Role[]) {
-    const u = await repo.create({ email, password: await hashPassword('password123'), firstName: 'A', lastName: 'B', birthDate: '1990-01-01' });
-    await repo.updateAccount(u.id, { firstName: 'A', lastName: 'B', birthDate: '1990-01-01', licenceNumber: null, categoryId: null, teamIds: [], roles });
+    const u = await repo.create({
+      email,
+      password: await hashPassword('password123'),
+      firstName: 'A',
+      lastName: 'B',
+      birthDate: '1990-01-01',
+    });
+    await repo.updateAccount(u.id, {
+      firstName: 'A',
+      lastName: 'B',
+      birthDate: '1990-01-01',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles,
+    });
     const cli = client();
-    await cli('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'password123' }) });
+    await cli('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: 'password123' }),
+    });
     return cli;
   }
   return { client, loginAs };
@@ -181,20 +233,33 @@ describe('requireAnyRole', () => {
     const h = harness();
     const res = await h.client()('/api/probe');
     expect(res.status).toBe(401);
-    await expect(res.json()).resolves.toEqual({ error: { code: 'UNAUTHENTICATED', message: expect.any(String) } });
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'UNAUTHENTICATED', message: expect.any(String) },
+    });
   });
 
   it('403 pour joueur seul et pour un compte sans rôle', async () => {
     const h = harness();
-    expect((await (await h.loginAs('j@x.fr', ['joueur']))('/api/probe')).status).toBe(403);
-    expect((await (await h.loginAs('n@x.fr', []))('/api/probe')).status).toBe(403);
+    expect(
+      (await (await h.loginAs('j@x.fr', ['joueur']))('/api/probe')).status,
+    ).toBe(403);
+    expect((await (await h.loginAs('n@x.fr', []))('/api/probe')).status).toBe(
+      403,
+    );
   });
 
   it('200 pour coach seul, bureau-admin seul et cumul joueur+coach', async () => {
     const h = harness();
-    expect((await (await h.loginAs('c@x.fr', ['coach']))('/api/probe')).status).toBe(200);
-    expect((await (await h.loginAs('a@x.fr', ['bureau-admin']))('/api/probe')).status).toBe(200);
-    const res = await (await h.loginAs('jc@x.fr', ['joueur', 'coach']))('/api/probe');
+    expect(
+      (await (await h.loginAs('c@x.fr', ['coach']))('/api/probe')).status,
+    ).toBe(200);
+    expect(
+      (await (await h.loginAs('a@x.fr', ['bureau-admin']))('/api/probe'))
+        .status,
+    ).toBe(200);
+    const res = await (
+      await h.loginAs('jc@x.fr', ['joueur', 'coach'])
+    )('/api/probe');
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ ok: 'jc@x.fr' });
   });

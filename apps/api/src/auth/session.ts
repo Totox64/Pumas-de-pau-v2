@@ -23,7 +23,10 @@ const SESSION_ID_BYTES = 32;
 function base64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 async function readIndex(kv: KVNamespace, userId: string): Promise<string[]> {
@@ -31,30 +34,50 @@ async function readIndex(kv: KVNamespace, userId: string): Promise<string[]> {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string')
+      : [];
   } catch {
     return [];
   }
 }
 
-async function writeIndex(kv: KVNamespace, userId: string, ids: string[]): Promise<void> {
+async function writeIndex(
+  kv: KVNamespace,
+  userId: string,
+  ids: string[],
+): Promise<void> {
   await kv.put(USER_INDEX_PREFIX + userId, JSON.stringify(ids), {
     expirationTtl: SESSION_TTL_SECONDS,
   });
 }
 
 /** Crée une session (rôles figés) et l'ajoute à l'index utilisateur. */
-export async function createSession(kv: KVNamespace, user: UserRecord): Promise<string> {
-  const sessionId = base64Url(crypto.getRandomValues(new Uint8Array(SESSION_ID_BYTES)));
-  const data: SessionData = { userId: user.id, email: user.email, roles: [...user.roles] };
-  await kv.put(KEY_PREFIX + sessionId, JSON.stringify(data), { expirationTtl: SESSION_TTL_SECONDS });
+export async function createSession(
+  kv: KVNamespace,
+  user: UserRecord,
+): Promise<string> {
+  const sessionId = base64Url(
+    crypto.getRandomValues(new Uint8Array(SESSION_ID_BYTES)),
+  );
+  const data: SessionData = {
+    userId: user.id,
+    email: user.email,
+    roles: [...user.roles],
+  };
+  await kv.put(KEY_PREFIX + sessionId, JSON.stringify(data), {
+    expirationTtl: SESSION_TTL_SECONDS,
+  });
   const ids = await readIndex(kv, user.id);
   await writeIndex(kv, user.id, [...ids, sessionId]);
   return sessionId;
 }
 
 /** Récupère une session, ou `null`. */
-export async function getSession(kv: KVNamespace, sessionId: string): Promise<SessionData | null> {
+export async function getSession(
+  kv: KVNamespace,
+  sessionId: string,
+): Promise<SessionData | null> {
   const raw = await kv.get(KEY_PREFIX + sessionId);
   if (!raw) return null;
   try {
@@ -65,17 +88,27 @@ export async function getSession(kv: KVNamespace, sessionId: string): Promise<Se
 }
 
 /** Détruit une session (logout) et la retire de l'index utilisateur. */
-export async function destroySession(kv: KVNamespace, sessionId: string): Promise<void> {
+export async function destroySession(
+  kv: KVNamespace,
+  sessionId: string,
+): Promise<void> {
   const session = await getSession(kv, sessionId);
   await kv.delete(KEY_PREFIX + sessionId);
   if (session) {
     const ids = await readIndex(kv, session.userId);
-    await writeIndex(kv, session.userId, ids.filter((id) => id !== sessionId));
+    await writeIndex(
+      kv,
+      session.userId,
+      ids.filter((id) => id !== sessionId),
+    );
   }
 }
 
 /** Révoque **toutes** les sessions d'un compte (suppression du compte). */
-export async function revokeUserSessions(kv: KVNamespace, userId: string): Promise<void> {
+export async function revokeUserSessions(
+  kv: KVNamespace,
+  userId: string,
+): Promise<void> {
   const ids = await readIndex(kv, userId);
   await Promise.all(ids.map((id) => kv.delete(KEY_PREFIX + id)));
   await kv.delete(USER_INDEX_PREFIX + userId);

@@ -73,7 +73,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let result: CategoryDto | undefined;
-      service.createCategory({ name: 'Séniors' }).subscribe((c) => (result = c));
+      service
+        .createCategory({ name: 'Séniors' })
+        .subscribe((c) => (result = c));
 
       const req = httpMock.expectOne('/api/categories');
       expect(req.request.method).toBe('POST');
@@ -105,7 +107,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let completed = false;
-      service.deleteCategory('cat-1').subscribe({ complete: () => (completed = true) });
+      service
+        .deleteCategory('cat-1')
+        .subscribe({ complete: () => (completed = true) });
 
       const req = httpMock.expectOne('/api/categories/cat-1');
       expect(req.request.method).toBe('DELETE');
@@ -141,7 +145,10 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
 
       const req = httpMock.expectOne('/api/teams');
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ categoryId: 'cat-1', name: 'Équipe 1' });
+      expect(req.request.body).toEqual({
+        categoryId: 'cat-1',
+        name: 'Équipe 1',
+      });
       req.flush({ team: TEAM }, { status: 201, statusText: 'Created' });
 
       expect(result).toEqual(TEAM);
@@ -152,7 +159,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let result: TeamDto | undefined;
-      service.updateTeam('team-1', { name: 'Équipe A' }).subscribe((t) => (result = t));
+      service
+        .updateTeam('team-1', { name: 'Équipe A' })
+        .subscribe((t) => (result = t));
 
       const req = httpMock.expectOne('/api/teams/team-1');
       expect(req.request.method).toBe('PUT');
@@ -166,7 +175,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let completed = false;
-      service.deleteTeam('team-1').subscribe({ complete: () => (completed = true) });
+      service
+        .deleteTeam('team-1')
+        .subscribe({ complete: () => (completed = true) });
 
       const req = httpMock.expectOne('/api/teams/team-1');
       expect(req.request.method).toBe('DELETE');
@@ -212,7 +223,11 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
 
       let result: PlayerDto | undefined;
       service
-        .createPlayer({ firstName: 'Jean', lastName: 'Dupont', birthDate: '1990-05-01' })
+        .createPlayer({
+          firstName: 'Jean',
+          lastName: 'Dupont',
+          birthDate: '1990-05-01',
+        })
         .subscribe((p) => (result = p));
 
       const req = httpMock.expectOne('/api/players');
@@ -248,7 +263,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let completed = false;
-      service.deletePlayer('player-1').subscribe({ complete: () => (completed = true) });
+      service
+        .deletePlayer('player-1')
+        .subscribe({ complete: () => (completed = true) });
 
       const req = httpMock.expectOne('/api/players/player-1');
       expect(req.request.method).toBe('DELETE');
@@ -262,7 +279,9 @@ describe('ReferentielService (US002-FRONT — consommation du contrat US002-BACK
       const { service, httpMock } = setup();
 
       let result: PlayerDto | undefined;
-      service.assignPlayerTeam('player-1', 'team-1').subscribe((p) => (result = p));
+      service
+        .assignPlayerTeam('player-1', 'team-1')
+        .subscribe((p) => (result = p));
 
       const req = httpMock.expectOne('/api/players/player-1/team');
       expect(req.request.method).toBe('PUT');

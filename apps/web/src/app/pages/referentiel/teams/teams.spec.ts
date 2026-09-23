@@ -29,7 +29,10 @@ const TEAM_WITH_DEFAULTS: TeamDto = {
   id: 'team-2',
   categoryId: 'cat-1',
   name: 'Équipe 2',
-  officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } },
+  officialDefaults: {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -82,18 +85,28 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    component['form'].setValue({ categoryId: 'cat-1', name: 'Équipe 2', officialDefaults: null });
+    component['form'].setValue({
+      categoryId: 'cat-1',
+      name: 'Équipe 2',
+      officialDefaults: null,
+    });
     component['submit']();
 
     const createReq = httpMock.expectOne('/api/teams');
     expect(createReq.request.method).toBe('POST');
-    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'Équipe 2', officialDefaults: null });
+    expect(createReq.request.body).toEqual({
+      categoryId: 'cat-1',
+      name: 'Équipe 2',
+      officialDefaults: null,
+    });
     createReq.flush(
       { team: { ...TEAM, id: 'team-2', name: 'Équipe 2' } },
       { status: 201, statusText: 'Created' },
     );
 
-    httpMock.expectOne('/api/teams').flush({ teams: [{ ...TEAM, id: 'team-2', name: 'Équipe 2' }] });
+    httpMock
+      .expectOne('/api/teams')
+      .flush({ teams: [{ ...TEAM, id: 'team-2', name: 'Équipe 2' }] });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -145,10 +158,12 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
 
     fixture.componentInstance['remove'](TEAM);
 
-    httpMock.expectOne('/api/teams/team-1').flush(
-      { error: { code: 'TEAM_HAS_EVENTS', message: 'x' } },
-      { status: 409, statusText: 'Conflict' },
-    );
+    httpMock
+      .expectOne('/api/teams/team-1')
+      .flush(
+        { error: { code: 'TEAM_HAS_EVENTS', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -163,9 +178,13 @@ describe('Teams — officiels par défaut', () => {
     const { fixture, httpMock } = setup();
     fixture.detectChanges();
     httpMock.expectOne('/api/categories').flush({ categories: [CATEGORY] });
-    httpMock.expectOne('/api/teams').flush({ teams: [TEAM, TEAM_WITH_DEFAULTS] });
+    httpMock
+      .expectOne('/api/teams')
+      .flush({ teams: [TEAM, TEAM_WITH_DEFAULTS] });
     fixture.detectChanges();
-    const items = fixture.nativeElement.querySelectorAll('[data-testid="team-defaults"]');
+    const items = fixture.nativeElement.querySelectorAll(
+      '[data-testid="team-defaults"]',
+    );
     expect(items[0].textContent).toContain('—');
     expect(items[1].textContent).toContain('2 AF1 · 1 SF1');
   });
@@ -180,21 +199,47 @@ describe('Teams — officiels par défaut', () => {
     c['form'].patchValue({ categoryId: 'cat-1', name: 'U15' });
     c['submit']();
     const createReq = httpMock.expectOne('/api/teams');
-    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'U15', officialDefaults: null });
+    expect(createReq.request.body).toEqual({
+      categoryId: 'cat-1',
+      name: 'U15',
+      officialDefaults: null,
+    });
     createReq.flush({ teams: [] });
     httpMock.expectOne('/api/teams').flush({ teams: [] });
     c['addDefaults']();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('app-officiels-besoin-champs')).not.toBeNull();
-    c['form'].patchValue({ categoryId: 'cat-1', name: 'U15', officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 0, minLevel: null } } });
+    expect(
+      fixture.nativeElement.querySelector('app-officiels-besoin-champs'),
+    ).not.toBeNull();
+    c['form'].patchValue({
+      categoryId: 'cat-1',
+      name: 'U15',
+      officialDefaults: {
+        arbitre: { count: 2, minLevel: 1 },
+        scoreur: { count: 0, minLevel: null },
+      },
+    });
     c['submit']();
     const secondCreateReq = httpMock.expectOne('/api/teams');
-    expect(secondCreateReq.request.body).toEqual({ categoryId: 'cat-1', name: 'U15', officialDefaults: { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 0, minLevel: null } } });
+    expect(secondCreateReq.request.body).toEqual({
+      categoryId: 'cat-1',
+      name: 'U15',
+      officialDefaults: {
+        arbitre: { count: 2, minLevel: 1 },
+        scoreur: { count: 0, minLevel: null },
+      },
+    });
     secondCreateReq.flush({ teams: [] });
     httpMock.expectOne('/api/teams').flush({ teams: [] });
     c['edit'](TEAM_WITH_DEFAULTS);
     c['clearDefaults']();
     c['submit']();
-    expect(httpMock.expectOne(`/api/teams/${TEAM_WITH_DEFAULTS.id}`).request.body).toEqual({ categoryId: 'cat-1', name: TEAM_WITH_DEFAULTS.name, officialDefaults: null });
+    expect(
+      httpMock.expectOne(`/api/teams/${TEAM_WITH_DEFAULTS.id}`).request.body,
+    ).toEqual({
+      categoryId: 'cat-1',
+      name: TEAM_WITH_DEFAULTS.name,
+      officialDefaults: null,
+    });
   });
 });

@@ -49,20 +49,20 @@ function fromBase64(value: string): Uint8Array<ArrayBuffer> {
 async function deriveBits(
   password: string,
   salt: Uint8Array<ArrayBuffer>,
-  iterations: number
+  iterations: number,
 ): Promise<Uint8Array> {
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),
     'PBKDF2',
     false,
-    ['deriveBits']
+    ['deriveBits'],
   );
 
   const derived = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt, iterations, hash: HASH },
     keyMaterial,
-    DERIVED_BITS
+    DERIVED_BITS,
   );
 
   return new Uint8Array(derived);
@@ -100,7 +100,7 @@ export async function hashPassword(password: string): Promise<StoredPassword> {
  */
 export async function verifyPassword(
   password: string,
-  stored: StoredPassword
+  stored: StoredPassword,
 ): Promise<boolean> {
   const salt = fromBase64(stored.salt);
   const derived = await deriveBits(password, salt, stored.iterations);

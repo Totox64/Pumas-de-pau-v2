@@ -45,7 +45,9 @@ function setup(): {
       provideRouter([]),
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap({ id: 'team-1' }) } },
+        useValue: {
+          snapshot: { paramMap: convertToParamMap({ id: 'team-1' }) },
+        },
       },
     ],
   });
@@ -76,7 +78,9 @@ describe('Effectif (vue lecture seule d’une équipe — US-002 CA2)', () => {
     expect(text).toContain('Jean');
     expect(text).toContain('Dupont');
     // Vue lecture seule : aucun champ de saisie sur cet écran.
-    expect(fixture.nativeElement.querySelectorAll('input, textarea').length).toBe(0);
+    expect(
+      fixture.nativeElement.querySelectorAll('input, textarea').length,
+    ).toBe(0);
 
     httpMock.verify();
   });
@@ -85,10 +89,12 @@ describe('Effectif (vue lecture seule d’une équipe — US-002 CA2)', () => {
     const { fixture, httpMock } = setup();
     fixture.detectChanges();
 
-    httpMock.expectOne('/api/teams/team-1/effectif').flush(
-      { error: { code: 'NOT_FOUND', message: 'Équipe introuvable.' } },
-      { status: 404, statusText: 'Not Found' },
-    );
+    httpMock
+      .expectOne('/api/teams/team-1/effectif')
+      .flush(
+        { error: { code: 'NOT_FOUND', message: 'Équipe introuvable.' } },
+        { status: 404, statusText: 'Not Found' },
+      );
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';

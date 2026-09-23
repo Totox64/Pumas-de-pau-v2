@@ -3,7 +3,10 @@
 
   <mat-card>
     <mat-card-header>
-      <mat-card-title>{{ editingId() ? "Modifier l'équipe" : 'Nouvelle équipe' }}</mat-card-title>
+      <mat-card-title
+        >{{ editingId() ? "Modifier l'équipe" : 'Nouvelle équipe'
+        }}</mat-card-title
+      >
     </mat-card-header>
 
     <mat-card-content>
@@ -12,46 +15,77 @@
           <mat-label>Catégorie</mat-label>
           <mat-select formControlName="categoryId">
             @for (category of categories(); track category.id) {
-              <mat-option [value]="category.id">{{ category.name }}</mat-option>
+            <mat-option [value]="category.id">{{ category.name }}</mat-option>
             }
           </mat-select>
-          @if (form.controls.categoryId.touched && form.controls.categoryId.hasError('required')) {
-            <mat-error>La catégorie est requise.</mat-error>
+          @if (form.controls.categoryId.touched &&
+          form.controls.categoryId.hasError('required')) {
+          <mat-error>La catégorie est requise.</mat-error>
           }
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="referentiel-screen__field">
           <mat-label>Nom de l'équipe</mat-label>
           <input matInput formControlName="name" autocomplete="off" />
-          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-            <mat-error>Le nom est requis.</mat-error>
+          @if (form.controls.name.touched &&
+          form.controls.name.hasError('required')) {
+          <mat-error>Le nom est requis.</mat-error>
           }
         </mat-form-field>
 
-        <section class="referentiel-screen__defaults" aria-labelledby="defaults-title">
+        <section
+          class="referentiel-screen__defaults"
+          aria-labelledby="defaults-title"
+        >
           <div class="referentiel-screen__defaults-head">
-            <h3 id="defaults-title" class="referentiel-screen__defaults-title">Officiels par défaut</h3>
+            <h3 id="defaults-title" class="referentiel-screen__defaults-title">
+              Officiels par défaut
+            </h3>
             @if (hasDefaults()) {
-              <button mat-button type="button" data-testid="clear-defaults" (click)="clearDefaults()">Supprimer le défaut</button>
+            <button
+              mat-button
+              type="button"
+              data-testid="clear-defaults"
+              (click)="clearDefaults()"
+            >
+              Supprimer le défaut
+            </button>
             } @else {
-              <button mat-stroked-button type="button" data-testid="add-defaults" (click)="addDefaults()">Définir des officiels par défaut</button>
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="add-defaults"
+              (click)="addDefaults()"
+            >
+              Définir des officiels par défaut
+            </button>
             }
           </div>
           @if (hasDefaults()) {
-            <app-officiels-besoin-champs formControlName="officialDefaults" />
+          <app-officiels-besoin-champs formControlName="officialDefaults" />
           }
-          <p class="referentiel-screen__hint">Le défaut n'est copié qu'à la création d'un match. Le modifier ne touche aucun match existant.</p>
+          <p class="referentiel-screen__hint">
+            Le défaut n'est copié qu'à la création d'un match. Le modifier ne
+            touche aucun match existant.
+          </p>
         </section>
 
         @if (errorMessage()) {
-          <p class="referentiel-screen__error" role="alert">{{ errorMessage() }}</p>
+        <p class="referentiel-screen__error" role="alert">
+          {{ errorMessage() }}
+        </p>
         }
 
-        <button mat-flat-button type="submit" color="primary" [disabled]="submitting()">
+        <button
+          mat-flat-button
+          type="submit"
+          color="primary"
+          [disabled]="submitting()"
+        >
           {{ editingId() ? 'Enregistrer' : 'Créer' }}
         </button>
         @if (editingId()) {
-          <button mat-button type="button" (click)="cancelEdit()">Annuler</button>
+        <button mat-button type="button" (click)="cancelEdit()">Annuler</button>
         }
       </form>
     </mat-card-content>
@@ -63,36 +97,47 @@
     </mat-card-header>
     <mat-card-content>
       @if (loading()) {
-        <p>Chargement…</p>
+      <p>Chargement…</p>
       } @else if (teams().length === 0) {
-        <p>Aucune équipe pour le moment.</p>
+      <p>Aucune équipe pour le moment.</p>
       } @else {
-        <mat-list>
-          @for (team of teams(); track team.id) {
-            <mat-list-item>
-              <span matListItemTitle>{{ team.name }}</span>
-              <span matListItemLine>{{ categoryNameById()[team.categoryId] }}</span>
-              <span matListItemLine data-testid="team-defaults">
-                Officiels par défaut : {{ team.officialDefaults ? requirementSummary(team.officialDefaults) : '—' }}
-              </span>
-              <div matListItemMeta class="referentiel-screen__actions">
-                <a
-                  mat-icon-button
-                  [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
-                  aria-label="Voir l'effectif"
-                >
-                  <mat-icon>groups</mat-icon>
-                </a>
-                <button mat-icon-button type="button" (click)="edit(team)" aria-label="Modifier">
-                  <mat-icon>edit</mat-icon>
-                </button>
-                <button mat-icon-button type="button" (click)="remove(team)" aria-label="Supprimer">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </div>
-            </mat-list-item>
-          }
-        </mat-list>
+      <mat-list>
+        @for (team of teams(); track team.id) {
+        <mat-list-item>
+          <span matListItemTitle>{{ team.name }}</span>
+          <span matListItemLine>{{ categoryNameById()[team.categoryId] }}</span>
+          <span matListItemLine data-testid="team-defaults">
+            Officiels par défaut : {{ team.officialDefaults ?
+            requirementSummary(team.officialDefaults) : '—' }}
+          </span>
+          <div matListItemMeta class="referentiel-screen__actions">
+            <a
+              mat-icon-button
+              [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
+              aria-label="Voir l'effectif"
+            >
+              <mat-icon>groups</mat-icon>
+            </a>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="edit(team)"
+              aria-label="Modifier"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="remove(team)"
+              aria-label="Supprimer"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        </mat-list-item>
+        }
+      </mat-list>
       }
     </mat-card-content>
   </mat-card>

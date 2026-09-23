@@ -11,7 +11,10 @@ export type { TeamScope } from './events';
  * `user_teams`, lues à chaque requête ; tout autre compte → aucune (un joueur
  * ou un officiel rattaché à une équipe n'y édite rien).
  */
-export async function resolveTeamScope(db: D1Database, session: SessionData): Promise<TeamScope> {
+export async function resolveTeamScope(
+  db: D1Database,
+  session: SessionData,
+): Promise<TeamScope> {
   if (hasRole(session.roles, 'bureau-admin')) return 'all';
   if (!hasRole(session.roles, 'coach')) return new Set();
   const { results } = await db
@@ -35,8 +38,18 @@ export interface CallerAccess {
   readonly official: HeldLevels | null;
 }
 
-export async function resolveAccess(db: D1Database, session: SessionData): Promise<CallerAccess> {
+export async function resolveAccess(
+  db: D1Database,
+  session: SessionData,
+): Promise<CallerAccess> {
   const teamScope = await resolveTeamScope(db, session);
-  const official = hasRole(session.roles, 'officiel') ? heldLevels(await new UserRepository(db).diplomasOf(session.userId)) : null;
-  return { userId: session.userId, teamScope, officialsAdmin: hasRole(session.roles, 'officiel-admin'), official };
+  const official = hasRole(session.roles, 'officiel')
+    ? heldLevels(await new UserRepository(db).diplomasOf(session.userId))
+    : null;
+  return {
+    userId: session.userId,
+    teamScope,
+    officialsAdmin: hasRole(session.roles, 'officiel-admin'),
+    official,
+  };
 }

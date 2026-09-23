@@ -1,74 +1,196 @@
 <header class="dlg__head">
   <div>
-    <p class="dlg__kicker">{{ data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement' }}</p>
+    <p class="dlg__kicker">
+      {{ data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement' }}
+    </p>
     <h2 mat-dialog-title class="dlg__title">{{ heading() }}</h2>
   </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()"><mat-icon>close</mat-icon></button>
+  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()">
+    <mat-icon>close</mat-icon>
+  </button>
 </header>
 
 <mat-dialog-content>
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="dlg__form">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Équipe</mat-label>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Équipe</mat-label>
       <mat-select formControlName="teamId" required>
-        @for (t of editableTeams; track t.id) { <mat-option [value]="t.id">{{ t.name }}</mat-option> }
+        @for (t of editableTeams; track t.id) {
+        <mat-option [value]="t.id">{{ t.name }}</mat-option> }
       </mat-select>
-      @if (form.controls.teamId.hasError('required')) { <mat-error>L'équipe est obligatoire.</mat-error> }
+      @if (form.controls.teamId.hasError('required')) {
+      <mat-error>L'équipe est obligatoire.</mat-error> }
     </mat-form-field>
     <div class="dlg__field">
       <span class="dlg__label" id="type-label">Type *</span>
-      <mat-button-toggle-group formControlName="type" aria-labelledby="type-label" class="dlg__toggle" hideSingleSelectionIndicator>
-        @for (t of types; track t) { <mat-button-toggle [value]="t">{{ typeLabel(t) }}</mat-button-toggle> }
+      <mat-button-toggle-group
+        formControlName="type"
+        aria-labelledby="type-label"
+        class="dlg__toggle"
+        hideSingleSelectionIndicator
+      >
+        @for (t of types; track t) {
+        <mat-button-toggle [value]="t">{{ typeLabel(t) }}</mat-button-toggle> }
       </mat-button-toggle-group>
     </div>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dlg__span"><mat-label>Titre</mat-label><input matInput formControlName="title" [attr.maxlength]="textMax.title" />
-      @if (form.controls.title.hasError('maxlength')) { <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error> }
-      @else { <mat-hint>Facultatif. Sans titre, l'événement s'affiche « {{ derivedLabel() }} ».</mat-hint> }</mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Début</mat-label><input matInput type="datetime-local" formControlName="startsAt" required />
-      @if (form.controls.startsAt.hasError('required')) { <mat-error>Le début est obligatoire.</mat-error> }
-      @else if (form.controls.startsAt.hasError('localDateTime')) { <mat-error>Date invalide.</mat-error> }</mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Fin</mat-label><input matInput type="datetime-local" formControlName="endsAt" required (input)="markEndEdited()" />
-      @if (data.mode === 'create') { <mat-hint>Défaut : début + 1 h 30, suit le début si non modifiée.</mat-hint> }
-      @if (form.controls.endsAt.hasError('required')) { <mat-error>La fin est obligatoire.</mat-error> }
-      @else if (form.controls.endsAt.hasError('localDateTime')) { <mat-error>Date invalide.</mat-error> }
-      @else if (form.controls.endsAt.hasError('endNotAfterStart')) { <mat-error>La fin doit être postérieure au début.</mat-error> }</mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Rendez-vous</mat-label><input matInput type="datetime-local" formControlName="meetingAt" />
-      @if (form.controls.meetingAt.hasError('localDateTime')) { <mat-error>Date invalide.</mat-error> }
-      @else if (form.controls.meetingAt.hasError('meetingAfterStart')) { <mat-error>Le rendez-vous doit précéder le début.</mat-error> }</mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Lieu</mat-label><input matInput formControlName="location" [attr.maxlength]="textMax.location" /></mat-form-field>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dlg__span"><mat-label>Notes</mat-label><textarea matInput formControlName="notes" rows="3" [attr.maxlength]="textMax.notes"></textarea></mat-form-field>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="dlg__span"
+      ><mat-label>Titre</mat-label
+      ><input
+        matInput
+        formControlName="title"
+        [attr.maxlength]="textMax.title"
+      />
+      @if (form.controls.title.hasError('maxlength')) {
+      <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error> }
+      @else {
+      <mat-hint
+        >Facultatif. Sans titre, l'événement s'affiche « {{ derivedLabel() }}
+        ».</mat-hint
+      >
+      }</mat-form-field
+    >
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Début</mat-label
+      ><input
+        matInput
+        type="datetime-local"
+        formControlName="startsAt"
+        required
+      />
+      @if (form.controls.startsAt.hasError('required')) {
+      <mat-error>Le début est obligatoire.</mat-error> } @else if
+      (form.controls.startsAt.hasError('localDateTime')) {
+      <mat-error>Date invalide.</mat-error> }</mat-form-field
+    >
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Fin</mat-label
+      ><input
+        matInput
+        type="datetime-local"
+        formControlName="endsAt"
+        required
+        (input)="markEndEdited()"
+      />
+      @if (data.mode === 'create') {
+      <mat-hint
+        >Défaut : début + 1 h 30, suit le début si non modifiée.</mat-hint
+      >
+      } @if (form.controls.endsAt.hasError('required')) {
+      <mat-error>La fin est obligatoire.</mat-error> } @else if
+      (form.controls.endsAt.hasError('localDateTime')) {
+      <mat-error>Date invalide.</mat-error> } @else if
+      (form.controls.endsAt.hasError('endNotAfterStart')) {
+      <mat-error>La fin doit être postérieure au début.</mat-error>
+      }</mat-form-field
+    >
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Rendez-vous</mat-label
+      ><input matInput type="datetime-local" formControlName="meetingAt" /> @if
+      (form.controls.meetingAt.hasError('localDateTime')) {
+      <mat-error>Date invalide.</mat-error> } @else if
+      (form.controls.meetingAt.hasError('meetingAfterStart')) {
+      <mat-error>Le rendez-vous doit précéder le début.</mat-error>
+      }</mat-form-field
+    >
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Lieu</mat-label
+      ><input
+        matInput
+        formControlName="location"
+        [attr.maxlength]="textMax.location"
+    /></mat-form-field>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="dlg__span"
+      ><mat-label>Notes</mat-label
+      ><textarea
+        matInput
+        formControlName="notes"
+        rows="3"
+        [attr.maxlength]="textMax.notes"
+      ></textarea>
+    </mat-form-field>
     @if (type() === 'match') {
-      <mat-expansion-panel class="dlg__span dlg__officials" data-testid="officials-panel" [expanded]="expanded()" (opened)="expanded.set(true); markOfficialsTouched()" (closed)="expanded.set(false)" [disabled]="locked">
-        <mat-expansion-panel-header>
-          <mat-panel-title>Officiels</mat-panel-title>
-          <mat-panel-description data-testid="officials-summary">{{ officialsSummary() }}</mat-panel-description>
-        </mat-expansion-panel-header>
-        @if (locked) {
-          <p class="dlg__locked" data-testid="officials-locked">La liste des officiels est verrouillée. Déverrouillez-la pour changer le besoin, le type ou supprimer le match. Horaires, lieu et notes restent modifiables.</p>
-        } @else {
-          <app-officiels-besoin-champs formControlName="officials" (focusin)="markOfficialsTouched()" />
-          @if (data.mode === 'create') { <p class="dlg__hint">Le changement d'équipe reprend son défaut tant que la section n'a pas été ouverte et modifiée.</p> }
-        }
-      </mat-expansion-panel>
+    <mat-expansion-panel
+      class="dlg__span dlg__officials"
+      data-testid="officials-panel"
+      [expanded]="expanded()"
+      (opened)="expanded.set(true); markOfficialsTouched()"
+      (closed)="expanded.set(false)"
+      [disabled]="locked"
+    >
+      <mat-expansion-panel-header>
+        <mat-panel-title>Officiels</mat-panel-title>
+        <mat-panel-description data-testid="officials-summary"
+          >{{ officialsSummary() }}</mat-panel-description
+        >
+      </mat-expansion-panel-header>
+      @if (locked) {
+      <p class="dlg__locked" data-testid="officials-locked">
+        La liste des officiels est verrouillée. Déverrouillez-la pour changer le
+        besoin, le type ou supprimer le match. Horaires, lieu et notes restent
+        modifiables.
+      </p>
+      } @else {
+      <app-officiels-besoin-champs
+        formControlName="officials"
+        (focusin)="markOfficialsTouched()"
+      />
+      @if (data.mode === 'create') {
+      <p class="dlg__hint">
+        Le changement d'équipe reprend son défaut tant que la section n'a pas
+        été ouverte et modifiée.
+      </p>
+      } }
+    </mat-expansion-panel>
     }
   </form>
   @if (banner(); as b) {
-    <div class="dlg__banner" role="alert" data-testid="server-banner">
-      <span class="dlg__banner-kicker">Réponse serveur</span>
-      <span>{{ b.text }}</span>
-      @if (b.reload) { <button mat-button type="button" data-testid="reload" (click)="reloadStale()">Fermer et recharger</button> }
-    </div>
+  <div class="dlg__banner" role="alert" data-testid="server-banner">
+    <span class="dlg__banner-kicker">Réponse serveur</span>
+    <span>{{ b.text }}</span>
+    @if (b.reload) {
+    <button
+      mat-button
+      type="button"
+      data-testid="reload"
+      (click)="reloadStale()"
+    >
+      Fermer et recharger
+    </button>
+    }
+  </div>
   }
 </mat-dialog-content>
 
 <mat-dialog-actions class="dlg__actions">
   @if (data.mode === 'edit') {
-    <button mat-button type="button" class="dlg__delete" data-testid="delete" [disabled]="locked" (click)="askDelete()">Supprimer</button>
+  <button
+    mat-button
+    type="button"
+    class="dlg__delete"
+    data-testid="delete"
+    [disabled]="locked"
+    (click)="askDelete()"
+  >
+    Supprimer
+  </button>
   } @else {
-    <span class="dlg__legend">* champs obligatoires</span>
+  <span class="dlg__legend">* champs obligatoires</span>
   }
   <span class="dlg__spacer"></span>
   <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
-  <button mat-flat-button type="button" data-testid="save" [disabled]="form.invalid || saving()" (click)="save()">
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="save"
+    [disabled]="form.invalid || saving()"
+    (click)="save()"
+  >
     {{ data.mode === 'edit' ? 'Enregistrer' : "Créer l'événement" }}
   </button>
 </mat-dialog-actions>

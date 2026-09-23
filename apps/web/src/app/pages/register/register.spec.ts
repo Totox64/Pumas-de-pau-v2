@@ -72,8 +72,12 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
     const { fixture } = setup();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('input[autocomplete="given-name"]')).toBeTruthy();
-    expect(compiled.querySelector('input[autocomplete="family-name"]')).toBeTruthy();
+    expect(
+      compiled.querySelector('input[autocomplete="given-name"]'),
+    ).toBeTruthy();
+    expect(
+      compiled.querySelector('input[autocomplete="family-name"]'),
+    ).toBeTruthy();
     expect(compiled.querySelector('input[type="date"]')).toBeTruthy();
     expect(compiled.querySelector('input[type="email"]')).toBeTruthy();
     expect(compiled.querySelector('input[type="password"]')).toBeTruthy();
@@ -152,7 +156,10 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
           () =>
             new (class extends Error {
               readonly error = {
-                error: { code: 'EMAIL_ALREADY_USED', message: 'Cet email est déjà utilisé.' },
+                error: {
+                  code: 'EMAIL_ALREADY_USED',
+                  message: 'Cet email est déjà utilisé.',
+                },
               };
             })(),
         ),
@@ -169,7 +176,9 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
     c['submit']();
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('déjà utilisé');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'déjà utilisé',
+    );
   });
 
   it('affiche un message dédié en cas d’erreur de validation serveur (VALIDATION_ERROR)', () => {

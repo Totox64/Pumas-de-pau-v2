@@ -55,19 +55,33 @@ export class App {
   protected readonly auth = inject(AuthService);
 
   /** Rôles courants (indépendants, DT-032) — pilotent la nav. */
-  protected readonly isCoach = computed(() => hasRole(this.auth.roles(), 'coach'));
+  protected readonly isCoach = computed(() =>
+    hasRole(this.auth.roles(), 'coach'),
+  );
 
   protected readonly isBureauAdmin = computed(() =>
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
-  protected readonly isOfficiel = computed(() => hasRole(this.auth.roles(), 'officiel'));
-  protected readonly isOfficielAdmin = computed(() => hasRole(this.auth.roles(), 'officiel-admin'));
+  protected readonly isOfficiel = computed(() =>
+    hasRole(this.auth.roles(), 'officiel'),
+  );
+  protected readonly isOfficielAdmin = computed(() =>
+    hasRole(this.auth.roles(), 'officiel-admin'),
+  );
 
   /** Écran Événements : coach, bureau-admin, officiel ou officiel-admin. */
-  protected readonly canSeeEvenements = computed(() => this.isCoach() || this.isBureauAdmin() || this.isOfficiel() || this.isOfficielAdmin());
+  protected readonly canSeeEvenements = computed(
+    () =>
+      this.isCoach() ||
+      this.isBureauAdmin() ||
+      this.isOfficiel() ||
+      this.isOfficielAdmin(),
+  );
   /** Page Comptes : bureau-admin (tout) ou officiel-admin (diplômes des officiels). */
-  protected readonly canSeeComptes = computed(() => this.isBureauAdmin() || this.isOfficielAdmin());
+  protected readonly canSeeComptes = computed(
+    () => this.isBureauAdmin() || this.isOfficielAdmin(),
+  );
 
   /** `true` sous 960 px (`XSmall` + `Small`) : hamburger + menu latéral. */
   protected readonly isCompact = toSignal(
@@ -80,16 +94,22 @@ export class App {
   /** Titre de la route courante (barre compacte). */
   protected readonly pageTitle = this.pageTitleStrategy.pageTitle;
 
-  protected readonly email = computed(() => this.auth.currentUser()?.email ?? null);
+  protected readonly email = computed(
+    () => this.auth.currentUser()?.email ?? null,
+  );
 
   /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
-  protected readonly roleBadges = computed(() => orderedRoleLabels(this.auth.roles()));
+  protected readonly roleBadges = computed(() =>
+    orderedRoleLabels(this.auth.roles()),
+  );
 
   /**
    * Détail des rôles pour le repli compact (tooltip + `aria-label` de la
    * vignette chiffrée) : « Bureau · Coach · Joueur ».
    */
-  protected readonly roleSummary = computed(() => this.roleBadges().join(' · '));
+  protected readonly roleSummary = computed(() =>
+    this.roleBadges().join(' · '),
+  );
 
   /**
    * Ouverture du menu latéral (format compact). `linkedSignal` sur

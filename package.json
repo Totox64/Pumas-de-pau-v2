@@ -10,7 +10,13 @@
     "build": "nx run-many -t build",
     "check": "nx run-many -t lint test build",
     "affected": "nx affected -t lint test build",
-    "commitlint": "commitlint"
+    "commitlint": "commitlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*": "prettier --ignore-unknown --write"
   },
   "private": true,
   "dependencies": {
@@ -67,9 +73,11 @@
     "esbuild": "^0.27.0",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
+    "husky": "^9.1.7",
     "jiti": "2.4.2",
     "jsdom": "~26.1.0",
     "jsonc-eslint-parser": "^2.1.0",
+    "lint-staged": "^17.5.1",
     "nx": "23.1.1",
     "prettier": "^3.8.1",
     "ts-node": "10.9.1",

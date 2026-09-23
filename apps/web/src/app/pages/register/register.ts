@@ -1,6 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -58,7 +62,10 @@ export class Register {
     lastName: ['', [Validators.required]],
     birthDate: ['', [Validators.required, birthDateValidator]],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)]],
+    password: [
+      '',
+      [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)],
+    ],
   });
 
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
@@ -75,7 +82,8 @@ export class Register {
     this.submitting.set(true);
     this.errorMessage.set(null);
     this.succeeded.set(false);
-    const { firstName, lastName, birthDate, email, password } = this.form.getRawValue();
+    const { firstName, lastName, birthDate, email, password } =
+      this.form.getRawValue();
 
     this.auth
       .register({

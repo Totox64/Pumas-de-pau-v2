@@ -1,4 +1,7 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -8,21 +11,42 @@ import { EMPTY_REQUIREMENT, type EventDto } from '@pumas/shared-contracts';
 import { EvenementDeleteDialog } from './evenement-delete-dialog';
 
 const EVENT: EventDto = {
-  id: 'e1', teamId: 't1', type: 'match', title: 'Plateau U13 à Nay', startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00',
-  meetingAt: null, location: 'Stade municipal de Nay', notes: null, createdAt: '', updatedAt: '',
-  officials: EMPTY_REQUIREMENT, locked: false, lockedAt: null,
+  id: 'e1',
+  teamId: 't1',
+  type: 'match',
+  title: 'Plateau U13 à Nay',
+  startsAt: '2026-09-26T13:00',
+  endsAt: '2026-09-26T15:00',
+  meetingAt: null,
+  location: 'Stade municipal de Nay',
+  notes: null,
+  createdAt: '',
+  updatedAt: '',
+  officials: EMPTY_REQUIREMENT,
+  locked: false,
+  lockedAt: null,
 };
 
 function setup() {
   const close = vi.fn();
   TestBed.configureTestingModule({
     imports: [EvenementDeleteDialog],
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(),
-      { provide: MAT_DIALOG_DATA, useValue: { event: EVENT, teamName: 'U13' } }, { provide: MatDialogRef, useValue: { close } }],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      { provide: MAT_DIALOG_DATA, useValue: { event: EVENT, teamName: 'U13' } },
+      { provide: MatDialogRef, useValue: { close } },
+    ],
   });
   const fixture = TestBed.createComponent(EvenementDeleteDialog);
   fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController), close };
+  return {
+    fixture,
+    el: fixture.nativeElement as HTMLElement,
+    http: TestBed.inject(HttpTestingController),
+    close,
+  };
 }
 
 describe('EvenementDeleteDialog', () => {
@@ -48,7 +72,12 @@ describe('EvenementDeleteDialog', () => {
   it('erreur réseau/serveur : message générique et reste ouvert (DELETE ne renvoie que 404/204)', () => {
     const { el, http, close, fixture } = setup();
     (el.querySelector('[data-testid="confirm"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1').flush({ error: { code: 'X', message: 'x' } }, { status: 500, statusText: 'Error' });
+    http
+      .expectOne('/api/events/e1')
+      .flush(
+        { error: { code: 'X', message: 'x' } },
+        { status: 500, statusText: 'Error' },
+      );
     fixture.detectChanges();
     expect(el.textContent).toContain('La suppression a échoué. Réessayez.');
     expect(close).not.toHaveBeenCalled();
@@ -57,7 +86,12 @@ describe('EvenementDeleteDialog', () => {
   it('EVENT_NOT_FOUND (déjà supprimé ailleurs) : ferme avec true pour retirer la ligne fantôme', () => {
     const { el, http, close, fixture } = setup();
     (el.querySelector('[data-testid="confirm"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1').flush({ error: { code: 'EVENT_NOT_FOUND', message: 'x' } }, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne('/api/events/e1')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
     fixture.detectChanges();
     expect(close).toHaveBeenCalledWith(true);
     expect(el.querySelector('.del__error')).toBeNull(); // aucune erreur inline affichée

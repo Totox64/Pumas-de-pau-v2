@@ -2,8 +2,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 import type {
-  EventDto, EventInput, EventListItemDto, EventTeamDto, EventsQuery,
-  LockRequest, MatchOfficialsDetailDto, MatchOfficialsSummaryDto, RespondRequest,
+  EventDto,
+  EventInput,
+  EventListItemDto,
+  EventTeamDto,
+  EventsQuery,
+  LockRequest,
+  MatchOfficialsDetailDto,
+  MatchOfficialsSummaryDto,
+  RespondRequest,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
@@ -22,7 +29,9 @@ export class EvenementsService {
   /** Équipes visibles par l'appelant, chacune avec `editable` (périmètre d'édition) et `officialDefaults`. */
   listTeams(): Observable<EventTeamDto[]> {
     return this.http
-      .get<{ teams: EventTeamDto[] }>(`${this.baseUrl}/events/teams`, { withCredentials: true })
+      .get<{ teams: EventTeamDto[] }>(`${this.baseUrl}/events/teams`, {
+        withCredentials: true,
+      })
       .pipe(map((r) => r.teams));
   }
 
@@ -31,47 +40,73 @@ export class EvenementsService {
     if (query.teamId) params = params.set('teamId', query.teamId);
     if (query.type) params = params.set('type', query.type);
     return this.http
-      .get<{ events: EventListItemDto[] }>(`${this.baseUrl}/events`, { params, withCredentials: true })
+      .get<{ events: EventListItemDto[] }>(`${this.baseUrl}/events`, {
+        params,
+        withCredentials: true,
+      })
       .pipe(map((r) => r.events));
   }
 
   create(input: EventInput): Observable<EventDto> {
     return this.http
-      .post<{ event: EventDto }>(`${this.baseUrl}/events`, input, { withCredentials: true })
+      .post<{ event: EventDto }>(`${this.baseUrl}/events`, input, {
+        withCredentials: true,
+      })
       .pipe(map((r) => r.event));
   }
 
   update(id: string, input: EventInput): Observable<EventDto> {
     return this.http
-      .put<{ event: EventDto }>(`${this.baseUrl}/events/${id}`, input, { withCredentials: true })
+      .put<{ event: EventDto }>(`${this.baseUrl}/events/${id}`, input, {
+        withCredentials: true,
+      })
       .pipe(map((r) => r.event));
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/events/${id}`, { withCredentials: true });
+    return this.http.delete<void>(`${this.baseUrl}/events/${id}`, {
+      withCredentials: true,
+    });
   }
 
   officials(id: string): Observable<MatchOfficialsDetailDto> {
     return this.http
-      .get<{ officials: MatchOfficialsDetailDto }>(`${this.baseUrl}/events/${id}/officiels`, { withCredentials: true })
+      .get<{ officials: MatchOfficialsDetailDto }>(
+        `${this.baseUrl}/events/${id}/officiels`,
+        { withCredentials: true },
+      )
       .pipe(map((r) => r.officials));
   }
 
-  respond(id: string, body: RespondRequest): Observable<MatchOfficialsSummaryDto> {
+  respond(
+    id: string,
+    body: RespondRequest,
+  ): Observable<MatchOfficialsSummaryDto> {
     return this.http
-      .put<{ officials: MatchOfficialsSummaryDto }>(`${this.baseUrl}/events/${id}/officiels/reponse`, body, { withCredentials: true })
+      .put<{ officials: MatchOfficialsSummaryDto }>(
+        `${this.baseUrl}/events/${id}/officiels/reponse`,
+        body,
+        { withCredentials: true },
+      )
       .pipe(map((r) => r.officials));
   }
 
   lock(id: string, body: LockRequest): Observable<MatchOfficialsDetailDto> {
     return this.http
-      .put<{ officials: MatchOfficialsDetailDto }>(`${this.baseUrl}/events/${id}/officiels/verrou`, body, { withCredentials: true })
+      .put<{ officials: MatchOfficialsDetailDto }>(
+        `${this.baseUrl}/events/${id}/officiels/verrou`,
+        body,
+        { withCredentials: true },
+      )
       .pipe(map((r) => r.officials));
   }
 
   unlock(id: string): Observable<MatchOfficialsDetailDto> {
     return this.http
-      .delete<{ officials: MatchOfficialsDetailDto }>(`${this.baseUrl}/events/${id}/officiels/verrou`, { withCredentials: true })
+      .delete<{ officials: MatchOfficialsDetailDto }>(
+        `${this.baseUrl}/events/${id}/officiels/verrou`,
+        { withCredentials: true },
+      )
       .pipe(map((r) => r.officials));
   }
 }

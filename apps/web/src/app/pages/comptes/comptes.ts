@@ -11,19 +11,41 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
-import { hasRole, type AccountDto, type CategoryDto, type OfficialAccountDto, type TeamDto } from '@pumas/shared-contracts';
+import {
+  hasRole,
+  type AccountDto,
+  type CategoryDto,
+  type OfficialAccountDto,
+  type TeamDto,
+} from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
-  countSansRole, matchesFilter, matchesOfficialSearch, matchesSearch, sortAccounts, sortOfficials,
-  type AccountFilter, type OfficialSortKey, type SortDir, type SortKey,
+  countSansRole,
+  matchesFilter,
+  matchesOfficialSearch,
+  matchesSearch,
+  sortAccounts,
+  sortOfficials,
+  type AccountFilter,
+  type OfficialSortKey,
+  type SortDir,
+  type SortKey,
 } from '../../core/comptes/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officiels/officiels-affichage';
-import { CompteEditDialog, type CompteEditDialogData, type CompteEditDialogResult } from './compte-edit-dialog';
-import { CompteDiplomesDialog, type CompteDiplomesDialogData, type CompteDiplomesDialogResult } from './compte-diplomes-dialog';
+import {
+  CompteEditDialog,
+  type CompteEditDialogData,
+  type CompteEditDialogResult,
+} from './compte-edit-dialog';
+import {
+  CompteDiplomesDialog,
+  type CompteDiplomesDialogData,
+  type CompteDiplomesDialogResult,
+} from './compte-diplomes-dialog';
 
 /**
  * Page **Comptes**, ouverte à deux périmètres reflétés depuis `GET /users`
@@ -38,8 +60,19 @@ import { CompteDiplomesDialog, type CompteDiplomesDialogData, type CompteDiplome
  */
 @Component({
   selector: 'app-comptes',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, MatButtonModule, MatChipsModule, MatDialogModule,
-    MatFormFieldModule, MatIconModule, MatInputModule, MatSnackBarModule],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSnackBarModule,
+  ],
   templateUrl: './comptes.html',
   styleUrl: './comptes.scss',
 })
@@ -63,10 +96,17 @@ export class Comptes implements OnInit {
   protected readonly sortKey = signal<SortKey>('lastName');
   protected readonly sortDir = signal<SortDir>('asc');
 
-  protected readonly filters: readonly { value: AccountFilter; label: string }[] = [
-    { value: 'tous', label: 'Tous' }, { value: 'joueur', label: 'Joueur' }, { value: 'coach', label: 'Coach' },
-    { value: 'officiel', label: 'Officiel' }, { value: 'officiel-admin', label: 'Admin officiels' },
-    { value: 'bureau-admin', label: 'Bureau' }, { value: 'sans-role', label: 'Sans rôle' },
+  protected readonly filters: readonly {
+    value: AccountFilter;
+    label: string;
+  }[] = [
+    { value: 'tous', label: 'Tous' },
+    { value: 'joueur', label: 'Joueur' },
+    { value: 'coach', label: 'Coach' },
+    { value: 'officiel', label: 'Officiel' },
+    { value: 'officiel-admin', label: 'Admin officiels' },
+    { value: 'bureau-admin', label: 'Bureau' },
+    { value: 'sans-role', label: 'Sans rôle' },
   ];
 
   protected readonly isHandset = toSignal(
@@ -76,22 +116,30 @@ export class Comptes implements OnInit {
 
   protected readonly visible = computed(() =>
     sortAccounts(
-      this.accounts().filter((a) => matchesFilter(a, this.filter()) && matchesSearch(a, this.search())),
-      this.sortKey(), this.sortDir(),
+      this.accounts().filter(
+        (a) =>
+          matchesFilter(a, this.filter()) && matchesSearch(a, this.search()),
+      ),
+      this.sortKey(),
+      this.sortDir(),
     ),
   );
   protected readonly visibleOfficials = computed(() =>
     sortOfficials(
       this.officials().filter((o) => matchesOfficialSearch(o, this.search())),
-      this.sortKey() === 'firstName' ? 'firstName' : ('lastName' as OfficialSortKey),
+      this.sortKey() === 'firstName'
+        ? 'firstName'
+        : ('lastName' as OfficialSortKey),
       this.sortDir(),
     ),
   );
   protected readonly sansRole = computed(() => countSansRole(this.accounts()));
   protected readonly categoryName = computed<Record<string, string>>(() =>
-    Object.fromEntries(this.categories().map((c) => [c.id, c.name])));
+    Object.fromEntries(this.categories().map((c) => [c.id, c.name])),
+  );
   protected readonly teamName = computed<Record<string, string>>(() =>
-    Object.fromEntries(this.teams().map((t) => [t.id, t.name])));
+    Object.fromEntries(this.teams().map((t) => [t.id, t.name])),
+  );
 
   ngOnInit(): void {
     this.loadAccounts();
@@ -101,11 +149,17 @@ export class Comptes implements OnInit {
     if (hasRole(this.auth.roles(), 'bureau-admin')) {
       this.referentiel.listCategories().subscribe({
         next: (c) => this.categories.set(c),
-        error: () => this.errorMessage.set('Impossible de charger les catégories du référentiel.'),
+        error: () =>
+          this.errorMessage.set(
+            'Impossible de charger les catégories du référentiel.',
+          ),
       });
       this.referentiel.listTeams().subscribe({
         next: (t) => this.teams.set(t),
-        error: () => this.errorMessage.set('Impossible de charger les équipes du référentiel.'),
+        error: () =>
+          this.errorMessage.set(
+            'Impossible de charger les équipes du référentiel.',
+          ),
       });
     }
   }
@@ -122,7 +176,10 @@ export class Comptes implements OnInit {
         else this.officials.set([...res.accounts]);
         this.loading.set(false);
       },
-      error: () => { this.loading.set(false); this.errorMessage.set('Impossible de charger les comptes.'); },
+      error: () => {
+        this.loading.set(false);
+        this.errorMessage.set('Impossible de charger les comptes.');
+      },
     });
   }
 
@@ -146,26 +203,40 @@ export class Comptes implements OnInit {
 
   protected openEdit(account: AccountDto): void {
     const data: CompteEditDialogData = {
-      account, categories: this.categories(), teams: this.teams(), isSelf: this.isSelf(account),
+      account,
+      categories: this.categories(),
+      teams: this.teams(),
+      isSelf: this.isSelf(account),
     };
     const handset = this.isHandset();
     this.dialog
-      .open<CompteEditDialog, CompteEditDialogData, CompteEditDialogResult>(CompteEditDialog, {
-        data,
-        width: handset ? '100vw' : '560px',
-        maxWidth: '100vw',
-        height: handset ? '100dvh' : undefined,
-        panelClass: 'compte-dialog',
-        autoFocus: 'first-tabbable',
-      })
+      .open<CompteEditDialog, CompteEditDialogData, CompteEditDialogResult>(
+        CompteEditDialog,
+        {
+          data,
+          width: handset ? '100vw' : '560px',
+          maxWidth: '100vw',
+          height: handset ? '100dvh' : undefined,
+          panelClass: 'compte-dialog',
+          autoFocus: 'first-tabbable',
+        },
+      )
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
         if (result.kind === 'updated') {
-          this.accounts.update((list) => list.map((a) => (a.id === result.account.id ? result.account : a)));
+          this.accounts.update((list) =>
+            list.map((a) => (a.id === result.account.id ? result.account : a)),
+          );
         } else if (result.kind === 'deleted') {
-          this.accounts.update((list) => list.filter((a) => a.id !== account.id));
-          this.snackBar.open('Compte supprimé. Ses sessions ont été révoquées.', 'Fermer', { duration: 5000 });
+          this.accounts.update((list) =>
+            list.filter((a) => a.id !== account.id),
+          );
+          this.snackBar.open(
+            'Compte supprimé. Ses sessions ont été révoquées.',
+            'Fermer',
+            { duration: 5000 },
+          );
         } else {
           // 'stale' : le compte n'existe plus côté serveur (USER_NOT_FOUND).
           // La liste locale est périmée — on la recharge réellement au lieu
@@ -180,14 +251,27 @@ export class Comptes implements OnInit {
    * champs, ce bouton-ci ne touche jamais qu'aux diplômes. */
   protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
     this.dialog
-      .open<CompteDiplomesDialog, CompteDiplomesDialogData, CompteDiplomesDialogResult>(CompteDiplomesDialog, {
-        data: { account }, maxWidth: '520px', autoFocus: 'first-tabbable',
+      .open<
+        CompteDiplomesDialog,
+        CompteDiplomesDialogData,
+        CompteDiplomesDialogResult
+      >(CompteDiplomesDialog, {
+        data: { account },
+        maxWidth: '520px',
+        autoFocus: 'first-tabbable',
       })
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
-        if ('stale' in result) { this.loadAccounts(); return; }
-        this.officials.update((list) => list.map((o) => (o.id === account.id ? { ...o, diplomas: result.diplomas } : o)));
+        if ('stale' in result) {
+          this.loadAccounts();
+          return;
+        }
+        this.officials.update((list) =>
+          list.map((o) =>
+            o.id === account.id ? { ...o, diplomas: result.diplomas } : o,
+          ),
+        );
       });
   }
 

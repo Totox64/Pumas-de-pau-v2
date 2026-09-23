@@ -55,9 +55,13 @@ export class ReferentielService {
 
   updateCategory(id: string, input: CategoryInput): Observable<CategoryDto> {
     return this.http
-      .put<{ category: CategoryDto }>(`${this.baseUrl}/categories/${id}`, input, {
-        withCredentials: true,
-      })
+      .put<{ category: CategoryDto }>(
+        `${this.baseUrl}/categories/${id}`,
+        input,
+        {
+          withCredentials: true,
+        },
+      )
       .pipe(map((response) => response.category));
   }
 
@@ -71,7 +75,9 @@ export class ReferentielService {
 
   listTeams(): Observable<TeamDto[]> {
     return this.http
-      .get<{ teams: TeamDto[] }>(`${this.baseUrl}/teams`, { withCredentials: true })
+      .get<{ teams: TeamDto[] }>(`${this.baseUrl}/teams`, {
+        withCredentials: true,
+      })
       .pipe(map((response) => response.teams));
   }
 
@@ -104,9 +110,12 @@ export class ReferentielService {
    * `bureau-admin`.
    */
   getEffectif(teamId: string): Observable<EffectifDto> {
-    return this.http.get<EffectifDto>(`${this.baseUrl}/teams/${teamId}/effectif`, {
-      withCredentials: true,
-    });
+    return this.http.get<EffectifDto>(
+      `${this.baseUrl}/teams/${teamId}/effectif`,
+      {
+        withCredentials: true,
+      },
+    );
   }
 
   // ── Joueurs ──────────────────────────────────────────────────────────────

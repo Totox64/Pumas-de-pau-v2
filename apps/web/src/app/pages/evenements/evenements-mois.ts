@@ -1,11 +1,30 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
-import { MY_STATUS_LABELS, myStatus } from '../../shared/officiels/officiels-affichage';
+import {
+  MY_STATUS_LABELS,
+  myStatus,
+} from '../../shared/officiels/officiels-affichage';
 import type { MyStatus } from '../../shared/officiels/officiels-affichage';
 import {
-  WEEKDAYS_LONG, WEEKDAYS_SHORT, addMonths, dateOf, eventLabel, formatDayLong, formatMonthTitle, monthCells, monthOf, timeOf, typeLabelShort,
+  WEEKDAYS_LONG,
+  WEEKDAYS_SHORT,
+  addMonths,
+  dateOf,
+  eventLabel,
+  formatDayLong,
+  formatMonthTitle,
+  monthCells,
+  monthOf,
+  timeOf,
+  typeLabelShort,
 } from './calendrier';
 
 /**
@@ -43,8 +62,13 @@ export class EvenementsMois {
    * `monthChange` → parent → re-binding de l'input (cf. `drawerOpened` dans
    * `app.ts`). Se resynchronise dès que le parent impose un nouveau mois.
    */
-  protected readonly displayMonth = linkedSignal({ source: this.month, computation: (month: string) => month });
-  protected readonly title = computed(() => formatMonthTitle(this.displayMonth()));
+  protected readonly displayMonth = linkedSignal({
+    source: this.month,
+    computation: (month: string) => month,
+  });
+  protected readonly title = computed(() =>
+    formatMonthTitle(this.displayMonth()),
+  );
   protected readonly cells = computed(() => monthCells(this.displayMonth()));
   /** Items par jour (`YYYY-MM-DD` → liste), ordre d'entrée conservé. */
   protected readonly byDay = computed(() => {
@@ -55,7 +79,11 @@ export class EvenementsMois {
     }
     return map;
   });
-  protected readonly selectedEvents = computed(() => (this.selectedDay() ? this.byDay().get(this.selectedDay() as string) ?? [] : []));
+  protected readonly selectedEvents = computed(() =>
+    this.selectedDay()
+      ? (this.byDay().get(this.selectedDay() as string) ?? [])
+      : [],
+  );
 
   protected eventsOf(date: string): readonly EventListItemDto[] {
     return this.byDay().get(date) ?? [];
@@ -65,9 +93,15 @@ export class EvenementsMois {
     return eventLabel(e, this.teamName()(e.teamId));
   }
 
-  protected prev(): void { this.go(addMonths(this.displayMonth(), -1)); }
-  protected next(): void { this.go(addMonths(this.displayMonth(), 1)); }
-  protected goToday(): void { this.go(monthOf(this.today())); }
+  protected prev(): void {
+    this.go(addMonths(this.displayMonth(), -1));
+  }
+  protected next(): void {
+    this.go(addMonths(this.displayMonth(), 1));
+  }
+  protected goToday(): void {
+    this.go(monthOf(this.today()));
+  }
 
   private go(month: string): void {
     this.displayMonth.set(month);
@@ -79,10 +113,13 @@ export class EvenementsMois {
     this.select.emit(i);
   }
 
-  protected readonly statusOf = (i: EventListItemDto): MyStatus | null => (i.officials ? myStatus(i.officials) : null);
+  protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
+    i.officials ? myStatus(i.officials) : null;
   protected readonly statusLabel = (s: MyStatus): string => MY_STATUS_LABELS[s];
   /** Une seule icône : le verrou prime sur l'effectif insuffisant ; aucune si complet / sans besoin / statut personnel présent. */
-  protected readonly iconOf = (i: EventListItemDto): 'lock' | 'warning' | null => {
+  protected readonly iconOf = (
+    i: EventListItemDto,
+  ): 'lock' | 'warning' | null => {
     if (!i.officials || this.statusOf(i)) return null;
     if (i.officials.locked) return 'lock';
     return i.officials.staffing === 'insufficient' ? 'warning' : null;

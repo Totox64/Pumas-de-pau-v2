@@ -43,9 +43,7 @@ export const appRoutes: Route[] = [
     path: 'access-denied',
     title: 'Accès refusé',
     loadComponent: () =>
-      import('./pages/access-denied/access-denied').then(
-        (m) => m.AccessDenied,
-      ),
+      import('./pages/access-denied/access-denied').then((m) => m.AccessDenied),
   },
   {
     path: 'espace-coach',
@@ -60,7 +58,9 @@ export const appRoutes: Route[] = [
     // côté API.
     path: 'evenements',
     title: 'Événements',
-    canActivate: [roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin'])],
+    canActivate: [
+      roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin']),
+    ],
     loadComponent: () =>
       import('./pages/evenements/evenements').then((m) => m.Evenements),
   },

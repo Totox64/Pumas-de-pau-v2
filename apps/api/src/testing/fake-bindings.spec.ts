@@ -6,29 +6,50 @@ const INSERT_USER =
 describe('FakeD1Database (double unique users + liaisons + référentiel)', () => {
   it('insère un compte avec identité et applique UNIQUE(email)', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
     await expect(
-      db.prepare(INSERT_USER).bind('u2', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run()
+      db
+        .prepare(INSERT_USER)
+        .bind('u2', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+        .run(),
     ).rejects.toThrow(/UNIQUE constraint failed: users.email/);
   });
 
   it('applique l’unicité de la licence à la mise à jour', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
-    await db.prepare(INSERT_USER).bind('u2', 'b@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u2', 'b@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
     const update =
       "UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
     await db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 'u1').run();
     await expect(
-      db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 'u2').run()
+      db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 'u2').run(),
     ).rejects.toThrow(/UNIQUE constraint failed: users.licence_number/);
   });
 
   it('supprime en cascade rôles et équipes avec le compte', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
-    await db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').bind('u1', 'coach').run();
-    await db.prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)').bind('u1', 't1').run();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
+    await db
+      .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
+      .bind('u1', 'coach')
+      .run();
+    await db
+      .prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)')
+      .bind('u1', 't1')
+      .run();
     await db.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
     expect(db.userRoles).toHaveLength(0);
     expect(db.userTeams).toHaveLength(0);
@@ -36,11 +57,18 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
 
   it('batch exécute les statements dans l’ordre', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
     await db.batch([
-      db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').bind('u1', 'joueur'),
+      db
+        .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
+        .bind('u1', 'joueur'),
       db.prepare('DELETE FROM user_roles WHERE user_id = ?').bind('u1'),
-      db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').bind('u1', 'coach'),
+      db
+        .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
+        .bind('u1', 'coach'),
     ]);
     const { results } = await db
       .prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY role')
@@ -56,28 +84,112 @@ describe('FakeD1Database — events', () => {
 
   it('insère, lit par id, met à jour et supprime un événement', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_EVENT).bind('e1', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
-    const row = await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first<{ type: string; created_at: string }>();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'e1',
+        't1',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
+    const row = await db
+      .prepare('SELECT * FROM events WHERE id = ?')
+      .bind('e1')
+      .first<{ type: string; created_at: string }>();
     expect(row?.type).toBe('match');
     expect(row?.created_at).toMatch(/Z$/);
-    await db.prepare("UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
-      .bind('t1', 'entrainement', 'Titre', '2026-09-26T13:00', '2026-09-26T15:00', '2026-09-26T12:00', 'Nay', 'notes', 'e1').run();
-    const updated = await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first<{ type: string; title: string; location: string }>();
-    expect(updated).toMatchObject({ type: 'entrainement', title: 'Titre', location: 'Nay' });
+    await db
+      .prepare(
+        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      )
+      .bind(
+        't1',
+        'entrainement',
+        'Titre',
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        '2026-09-26T12:00',
+        'Nay',
+        'notes',
+        'e1',
+      )
+      .run();
+    const updated = await db
+      .prepare('SELECT * FROM events WHERE id = ?')
+      .bind('e1')
+      .first<{ type: string; title: string; location: string }>();
+    expect(updated).toMatchObject({
+      type: 'entrainement',
+      title: 'Titre',
+      location: 'Nay',
+    });
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
-    expect(await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first()).toBeNull();
+    expect(
+      await db.prepare('SELECT * FROM events WHERE id = ?').bind('e1').first(),
+    ).toBeNull();
   });
 
   it('liste une fenêtre triée par starts_at puis id et compte par équipe', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_EVENT).bind('b', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
-    await db.prepare(INSERT_EVENT).bind('a', 't2', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
-    await db.prepare(INSERT_EVENT).bind('c', 't1', 'entrainement', null, '2026-10-02T18:00', '2026-10-02T19:30', null, null, null).run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'b',
+        't1',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'a',
+        't2',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'c',
+        't1',
+        'entrainement',
+        null,
+        '2026-10-02T18:00',
+        '2026-10-02T19:30',
+        null,
+        null,
+        null,
+      )
+      .run();
     const { results } = await db
-      .prepare('SELECT * FROM events WHERE starts_at >= ? AND starts_at <= ? ORDER BY starts_at, id')
-      .bind('2026-09-01T00:00', '2026-09-30T23:59').all<{ id: string }>();
+      .prepare(
+        'SELECT * FROM events WHERE starts_at >= ? AND starts_at <= ? ORDER BY starts_at, id',
+      )
+      .bind('2026-09-01T00:00', '2026-09-30T23:59')
+      .all<{ id: string }>();
     expect(results.map((r) => r.id)).toEqual(['a', 'b']);
-    const count = await db.prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?').bind('t1').first<{ n: number }>();
+    const count = await db
+      .prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')
+      .bind('t1')
+      .first<{ n: number }>();
     expect(count?.n).toBe(2);
   });
 });
@@ -85,45 +197,100 @@ describe('FakeD1Database — events', () => {
 describe('FakeD1Database — officiels', () => {
   const INSERT_EVENT =
     'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
-  const UPSERT_MATCH = 'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
-  const UPSERT_RESPONSE = "INSERT INTO event_official_responses (event_id, user_id, post, response) VALUES (?, ?, ?, ?) ON CONFLICT(event_id, user_id) DO UPDATE SET post = excluded.post, response = excluded.response, retained = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+  const UPSERT_MATCH =
+    'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
+  const UPSERT_RESPONSE =
+    "INSERT INTO event_official_responses (event_id, user_id, post, response) VALUES (?, ?, ?, ?) ON CONFLICT(event_id, user_id) DO UPDATE SET post = excluded.post, response = excluded.response, retained = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
   it('diplômes : remplace et lit par compte, cascade à la suppression du compte', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
-    await db.prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)').bind('u1', 'SF1').run();
-    await db.prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)').bind('u1', 'AF1').run();
-    const { results } = await db.prepare('SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma').bind('u1').all<{ diploma: string }>();
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
+    await db
+      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
+      .bind('u1', 'SF1')
+      .run();
+    await db
+      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
+      .bind('u1', 'AF1')
+      .run();
+    const { results } = await db
+      .prepare(
+        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+      )
+      .bind('u1')
+      .all<{ diploma: string }>();
     expect(results).toEqual([{ diploma: 'AF1' }, { diploma: 'SF1' }]);
-    await db.prepare('DELETE FROM user_diplomas WHERE user_id = ?').bind('u1').run();
+    await db
+      .prepare('DELETE FROM user_diplomas WHERE user_id = ?')
+      .bind('u1')
+      .run();
     expect(db.userDiplomas).toHaveLength(0);
-    await db.prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)').bind('u1', 'AF1').run();
+    await db
+      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
+      .bind('u1', 'AF1')
+      .run();
     await db.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
     expect(db.userDiplomas).toHaveLength(0);
   });
 
   it('défaut d’équipe : upsert, lecture, suppression, cascade à la suppression de l’équipe', async () => {
     const db = new FakeD1Database();
-    await db.prepare('INSERT INTO teams (id, category_id, name) VALUES (?, ?, ?)').bind('t1', 'c1', 'U13').run();
-    const upsert = 'INSERT INTO team_official_defaults (team_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(team_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
+    await db
+      .prepare('INSERT INTO teams (id, category_id, name) VALUES (?, ?, ?)')
+      .bind('t1', 'c1', 'U13')
+      .run();
+    const upsert =
+      'INSERT INTO team_official_defaults (team_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(team_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
     await db.prepare(upsert).bind('t1', 2, 1, 0, null).run();
     await db.prepare(upsert).bind('t1', 2, 1, 1, 2).run();
     expect(db.teamOfficialDefaults).toHaveLength(1);
-    expect(await db.prepare('SELECT * FROM team_official_defaults WHERE team_id = ?').bind('t1').first()).toMatchObject({ scoreurs_count: 1, scoreurs_min_level: 2 });
+    expect(
+      await db
+        .prepare('SELECT * FROM team_official_defaults WHERE team_id = ?')
+        .bind('t1')
+        .first(),
+    ).toMatchObject({ scoreurs_count: 1, scoreurs_min_level: 2 });
     await db.prepare('DELETE FROM teams WHERE id = ?').bind('t1').run();
     expect(db.teamOfficialDefaults).toHaveLength(0);
   });
 
   it('match_officials : upsert conserve locked_at, verrou / déverrouillage, cascade à la suppression de l’événement', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_EVENT).bind('e1', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'e1',
+        't1',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
     await db.prepare(UPSERT_MATCH).bind('e1', 2, 1, 1, 1).run();
-    await db.prepare("UPDATE match_officials SET locked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE event_id = ?").bind('e1').run();
+    await db
+      .prepare(
+        "UPDATE match_officials SET locked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE event_id = ?",
+      )
+      .bind('e1')
+      .run();
     await db.prepare(UPSERT_MATCH).bind('e1', 3, 2, 1, 1).run();
-    const row = await db.prepare('SELECT * FROM match_officials WHERE event_id = ?').bind('e1').first<{ arbitres_count: number; locked_at: string | null }>();
+    const row = await db
+      .prepare('SELECT * FROM match_officials WHERE event_id = ?')
+      .bind('e1')
+      .first<{ arbitres_count: number; locked_at: string | null }>();
     expect(row?.arbitres_count).toBe(3);
     expect(row?.locked_at).toMatch(/Z$/);
-    await db.prepare('UPDATE match_officials SET locked_at = NULL WHERE event_id = ?').bind('e1').run();
+    await db
+      .prepare('UPDATE match_officials SET locked_at = NULL WHERE event_id = ?')
+      .bind('e1')
+      .run();
     expect(db.matchOfficials[0].locked_at).toBeNull();
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
     expect(db.matchOfficials).toHaveLength(0);
@@ -131,23 +298,84 @@ describe('FakeD1Database — officiels', () => {
 
   it('réponses : upsert remet retained à 0, retenus par compte, remise à zéro, cascade événement et compte', async () => {
     const db = new FakeD1Database();
-    await db.prepare(INSERT_USER).bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01').run();
-    await db.prepare(INSERT_EVENT).bind('e1', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
-    await db.prepare(UPSERT_RESPONSE).bind('e1', 'u1', 'arbitre', 'present').run();
-    await db.prepare('UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?').bind('e1', 'u1').run();
-    expect(db.officialResponses[0]).toMatchObject({ post: 'arbitre', response: 'present', retained: 1 });
+    await db
+      .prepare(INSERT_USER)
+      .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
+      .run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'e1',
+        't1',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
+    await db
+      .prepare(UPSERT_RESPONSE)
+      .bind('e1', 'u1', 'arbitre', 'present')
+      .run();
+    await db
+      .prepare(
+        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+      )
+      .bind('e1', 'u1')
+      .run();
+    expect(db.officialResponses[0]).toMatchObject({
+      post: 'arbitre',
+      response: 'present',
+      retained: 1,
+    });
     await db.prepare(UPSERT_RESPONSE).bind('e1', 'u1', null, 'absent').run();
     expect(db.officialResponses).toHaveLength(1);
-    expect(db.officialResponses[0]).toMatchObject({ post: null, response: 'absent', retained: 0 });
-    await db.prepare('UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?').bind('e1', 'u1').run();
-    await db.prepare('UPDATE event_official_responses SET retained = 0 WHERE event_id = ?').bind('e1').run();
+    expect(db.officialResponses[0]).toMatchObject({
+      post: null,
+      response: 'absent',
+      retained: 0,
+    });
+    await db
+      .prepare(
+        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+      )
+      .bind('e1', 'u1')
+      .run();
+    await db
+      .prepare(
+        'UPDATE event_official_responses SET retained = 0 WHERE event_id = ?',
+      )
+      .bind('e1')
+      .run();
     expect(db.officialResponses[0].retained).toBe(0);
-    const { results } = await db.prepare('SELECT * FROM event_official_responses WHERE event_id = ?').bind('e1').all();
+    const { results } = await db
+      .prepare('SELECT * FROM event_official_responses WHERE event_id = ?')
+      .bind('e1')
+      .all();
     expect(results).toHaveLength(1);
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
     expect(db.officialResponses).toHaveLength(0);
-    await db.prepare(INSERT_EVENT).bind('e2', 't1', 'match', null, '2026-09-26T13:00', '2026-09-26T15:00', null, null, null).run();
-    await db.prepare(UPSERT_RESPONSE).bind('e2', 'u1', 'arbitre', 'present').run();
+    await db
+      .prepare(INSERT_EVENT)
+      .bind(
+        'e2',
+        't1',
+        'match',
+        null,
+        '2026-09-26T13:00',
+        '2026-09-26T15:00',
+        null,
+        null,
+        null,
+      )
+      .run();
+    await db
+      .prepare(UPSERT_RESPONSE)
+      .bind('e2', 'u1', 'arbitre', 'present')
+      .run();
     await db.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
     expect(db.officialResponses).toHaveLength(0);
   });

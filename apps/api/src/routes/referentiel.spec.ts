@@ -26,7 +26,7 @@ function harness() {
     let cookie = '';
     return async function request(
       path: string,
-      init: RequestInit = {}
+      init: RequestInit = {},
     ): Promise<Response> {
       const headers = new Headers(init.headers);
       if (cookie) headers.set('cookie', cookie);
@@ -48,7 +48,11 @@ function json(method: string, body: unknown): RequestInit {
   };
 }
 
-async function seed(repo: UserRepository, email: string, roles: Role[]): Promise<string> {
+async function seed(
+  repo: UserRepository,
+  email: string,
+  roles: Role[],
+): Promise<string> {
   const created = await repo.create({
     email,
     password: await hashPassword('password123'),
@@ -71,7 +75,10 @@ async function seed(repo: UserRepository, email: string, roles: Role[]): Promise
 /** Ouvre une session pour un rôle donné et renvoie un client authentifié. */
 async function loginAs(h: ReturnType<typeof harness>, email: string) {
   const cli = h.client();
-  await cli('/api/auth/login', json('POST', { email, password: 'password123' }));
+  await cli(
+    '/api/auth/login',
+    json('POST', { email, password: 'password123' }),
+  );
   return cli;
 }
 
@@ -90,7 +97,7 @@ describe('Référentiel — autorisation par rôles indépendants (DT-006)', () 
     const coach = await loginAs(h, 'coach@example.com');
     expect((await coach('/api/categories')).status).toBe(403);
     expect(
-      (await coach('/api/categories', json('POST', { name: 'X' }))).status
+      (await coach('/api/categories', json('POST', { name: 'X' }))).status,
     ).toBe(403);
   });
 
@@ -100,7 +107,8 @@ describe('Référentiel — autorisation par rôles indépendants (DT-006)', () 
     const admin = await loginAs(h, 'admin@example.com');
     expect((await admin('/api/categories')).status).toBe(200);
     expect(
-      (await admin('/api/categories', json('POST', { name: 'Séniors' }))).status
+      (await admin('/api/categories', json('POST', { name: 'Séniors' })))
+        .status,
     ).toBe(201);
   });
 });
@@ -118,7 +126,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     const team = (await (
       await admin(
         '/api/teams',
-        json('POST', { categoryId: cat.category.id, name: 'Équipe 1' })
+        json('POST', { categoryId: cat.category.id, name: 'Équipe 1' }),
       )
     ).json()) as { team: { id: string } };
     const player = (await (
@@ -128,7 +136,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
           firstName: 'Sam',
           lastName: 'Durand',
           birthDate: '2000-01-01',
-        })
+        }),
       )
     ).json()) as { player: { id: string; teamId: string | null } };
     expect(player.player.teamId).toBeNull();
@@ -136,7 +144,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     // Rattachement sans re-saisie ailleurs (CA2).
     const assigned = await admin(
       `/api/players/${player.player.id}/team`,
-      json('PUT', { teamId: team.team.id })
+      json('PUT', { teamId: team.team.id }),
     );
     expect(assigned.status).toBe(200);
 
@@ -154,7 +162,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     const admin = await loginAs(h, 'admin@example.com');
     const res = await admin(
       '/api/teams',
-      json('POST', { categoryId: 'ghost', name: 'X' })
+      json('POST', { categoryId: 'ghost', name: 'X' }),
     );
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({
@@ -168,7 +176,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     const admin = await loginAs(h, 'admin@example.com');
     const res = await admin(
       '/api/players',
-      json('POST', { firstName: 'Sam', lastName: 'Durand', birthDate: 'nope' })
+      json('POST', { firstName: 'Sam', lastName: 'Durand', birthDate: 'nope' }),
     );
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toEqual({
@@ -185,7 +193,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     ).json()) as { category: { id: string } };
     await admin(
       '/api/teams',
-      json('POST', { categoryId: cat.category.id, name: 'Équipe 1' })
+      json('POST', { categoryId: cat.category.id, name: 'Équipe 1' }),
     );
     const res = await admin(`/api/categories/${cat.category.id}`, {
       method: 'DELETE',
@@ -197,25 +205,68 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     const h = harness();
     const adminId = await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
-    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
-    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
-    await h.repo.updateAccount(adminId, { firstName: 'T', lastName: 'Test', birthDate: '1990-01-01', licenceNumber: null, categoryId: cat.category.id, teamIds: [team.team.id], roles: ['bureau-admin'] });
-    expect((await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status).toBe(409);
-    expect((await admin(`/api/categories/${cat.category.id}`, { method: 'DELETE' })).status).toBe(409);
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Séniors' }))
+    ).json()) as { category: { id: string } };
+    const team = (await (
+      await admin(
+        '/api/teams',
+        json('POST', { categoryId: cat.category.id, name: 'Séniors M' }),
+      )
+    ).json()) as { team: { id: string } };
+    await h.repo.updateAccount(adminId, {
+      firstName: 'T',
+      lastName: 'Test',
+      birthDate: '1990-01-01',
+      licenceNumber: null,
+      categoryId: cat.category.id,
+      teamIds: [team.team.id],
+      roles: ['bureau-admin'],
+    });
+    expect(
+      (await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status,
+    ).toBe(409);
+    expect(
+      (await admin(`/api/categories/${cat.category.id}`, { method: 'DELETE' }))
+        .status,
+    ).toBe(409);
   });
 
   it('refuse (409 TEAM_HAS_EVENTS) la suppression d’une équipe qui porte des événements', async () => {
     const h = harness();
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
-    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
-    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
-    h.db.events.push({ id: 'e1', team_id: team.team.id, type: 'match', title: null, starts_at: '2026-09-26T13:00', ends_at: '2026-09-26T15:00', meeting_at: null, location: null, notes: null, created_at: '', updated_at: '' });
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Séniors' }))
+    ).json()) as { category: { id: string } };
+    const team = (await (
+      await admin(
+        '/api/teams',
+        json('POST', { categoryId: cat.category.id, name: 'Séniors M' }),
+      )
+    ).json()) as { team: { id: string } };
+    h.db.events.push({
+      id: 'e1',
+      team_id: team.team.id,
+      type: 'match',
+      title: null,
+      starts_at: '2026-09-26T13:00',
+      ends_at: '2026-09-26T15:00',
+      meeting_at: null,
+      location: null,
+      notes: null,
+      created_at: '',
+      updated_at: '',
+    });
     const res = await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' });
     expect(res.status).toBe(409);
-    await expect(res.json()).resolves.toEqual({ error: { code: 'TEAM_HAS_EVENTS', message: expect.any(String) } });
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'TEAM_HAS_EVENTS', message: expect.any(String) },
+    });
     h.db.events.length = 0;
-    expect((await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status).toBe(204);
+    expect(
+      (await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status,
+    ).toBe(204);
   });
 });
 
@@ -230,7 +281,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const team = (await (
       await admin(
         '/api/teams',
-        json('POST', { categoryId: cat.category.id, name: 'U18' })
+        json('POST', { categoryId: cat.category.id, name: 'U18' }),
       )
     ).json()) as { team: { id: string } };
     const minor = (await (
@@ -241,7 +292,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
           lastName: 'Mineure',
           birthDate: '2015-01-01',
           teamId: team.team.id,
-        })
+        }),
       )
     ).json()) as { player: { id: string } };
     const adult = (await (
@@ -252,10 +303,15 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
           lastName: 'Majeur',
           birthDate: '1990-01-01',
           teamId: team.team.id,
-        })
+        }),
       )
     ).json()) as { player: { id: string } };
-    return { admin, teamId: team.team.id, minorId: minor.player.id, adultId: adult.player.id };
+    return {
+      admin,
+      teamId: team.team.id,
+      minorId: minor.player.id,
+      adultId: adult.player.id,
+    };
   }
 
   it('les endpoints publics sont accessibles SANS authentification', async () => {
@@ -263,7 +319,9 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const { teamId } = await seedTeamWithMinorAndAdult(h);
     const anon = h.client();
     expect((await anon('/api/public/teams')).status).toBe(200);
-    expect((await anon(`/api/public/teams/${teamId}/effectif`)).status).toBe(200);
+    expect((await anon(`/api/public/teams/${teamId}/effectif`)).status).toBe(
+      200,
+    );
   });
 
   it('l’effectif public est un agrégat non-nominatif (équipe + compte), sans individus', async () => {
@@ -284,7 +342,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const { teamId, minorId, adultId } = await seedTeamWithMinorAndAdult(h);
     const anon = h.client();
     const raw = JSON.stringify(
-      await (await anon(`/api/public/teams/${teamId}/effectif`)).json()
+      await (await anon(`/api/public/teams/${teamId}/effectif`)).json(),
     );
     // Le mineur ne fuit rien...
     expect(raw).not.toContain('Lea');
@@ -305,7 +363,9 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const coach = await loginAs(h, 'coach@example.com');
     const body = (await (
       await coach(`/api/teams/${teamId}/effectif`)
-    ).json()) as { players: { firstName: string; birthDate: string; isMinor: boolean }[] };
+    ).json()) as {
+      players: { firstName: string; birthDate: string; isMinor: boolean }[];
+    };
     expect(body.players).toHaveLength(2);
     const minor = body.players.find((p) => p.isMinor);
     expect(minor?.firstName).toBe('Lea');
@@ -326,9 +386,18 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const h = harness();
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
-    const cat = await (await admin('/api/categories', json('POST', { name: 'Séniors' }))).json() as { category: { id: string } };
-    const team = await (await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'Séniors M' }))).json() as { team: { id: string } };
-    expect((await admin(`/api/teams/${team.team.id}/effectif`)).status).toBe(403);
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Séniors' }))
+    ).json()) as { category: { id: string } };
+    const team = (await (
+      await admin(
+        '/api/teams',
+        json('POST', { categoryId: cat.category.id, name: 'Séniors M' }),
+      )
+    ).json()) as { team: { id: string } };
+    expect((await admin(`/api/teams/${team.team.id}/effectif`)).status).toBe(
+      403,
+    );
   });
 });
 
@@ -344,7 +413,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const team = (await (
       await admin(
         '/api/teams',
-        json('POST', { categoryId: cat.category.id, name: 'Équipe 1' })
+        json('POST', { categoryId: cat.category.id, name: 'Équipe 1' }),
       )
     ).json()) as { team: { id: string } };
     const player = (await (
@@ -354,7 +423,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
           firstName: 'Sam',
           lastName: 'Durand',
           birthDate: '2000-01-01',
-        })
+        }),
       )
     ).json()) as { player: { id: string } };
     return { h, admin, teamId: team.team.id, playerId: player.player.id };
@@ -377,7 +446,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const { admin, playerId } = await setup();
     const res = await admin(
       `/api/players/${playerId}/team`,
-      json('PUT', { autre: 1 })
+      json('PUT', { autre: 1 }),
     );
     expect(res.status).toBe(400);
   });
@@ -404,7 +473,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const { admin, playerId } = await setup();
     const res = await admin(
       `/api/players/${playerId}/team`,
-      json('PUT', { teamId: 'ghost' })
+      json('PUT', { teamId: 'ghost' }),
     );
     expect(res.status).toBe(404);
   });
@@ -414,7 +483,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     await admin(`/api/players/${playerId}/team`, json('PUT', { teamId }));
     const res = await admin(
       `/api/players/${playerId}/team`,
-      json('PUT', { teamId: null })
+      json('PUT', { teamId: null }),
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { player: { teamId: string | null } };
@@ -429,7 +498,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
       .slice(0, 10);
     const res = await admin(
       '/api/players',
-      json('POST', { firstName: 'A', lastName: 'B', birthDate: future })
+      json('POST', { firstName: 'A', lastName: 'B', birthDate: future }),
     );
     expect(res.status).toBe(400);
   });
@@ -438,7 +507,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const { admin } = await setup();
     const res = await admin(
       '/api/players',
-      json('POST', { firstName: 'A', lastName: 'B', birthDate: '2015-02-30' })
+      json('POST', { firstName: 'A', lastName: 'B', birthDate: '2015-02-30' }),
     );
     expect(res.status).toBe(400);
   });
@@ -447,7 +516,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const { admin } = await setup();
     const res = await admin(
       '/api/players',
-      json('POST', { firstName: 'A', lastName: 'B', birthDate: '0000-01-01' })
+      json('POST', { firstName: 'A', lastName: 'B', birthDate: '0000-01-01' }),
     );
     expect(res.status).toBe(400);
   });
@@ -456,30 +525,74 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     const { admin } = await setup();
     const res = await admin(
       '/api/players',
-      json('POST', { firstName: 'A', lastName: 'B', birthDate: '2005-06-15' })
+      json('POST', { firstName: 'A', lastName: 'B', birthDate: '2005-06-15' }),
     );
     expect(res.status).toBe(201);
   });
 });
 
 describe('Équipes — officiels par défaut', () => {
-  const REQ = { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } };
+  const REQ = {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  };
 
   it('POST/PUT /teams portent officialDefaults ; null supprime ; besoin invalide → 400', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
-    const cat = (await (await admin('/api/categories', json('POST', { name: 'Jeunes' }))).json()) as { category: { id: string } };
-    const created = await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'U13', officialDefaults: REQ }));
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Jeunes' }))
+    ).json()) as { category: { id: string } };
+    const created = await admin(
+      '/api/teams',
+      json('POST', {
+        categoryId: cat.category.id,
+        name: 'U13',
+        officialDefaults: REQ,
+      }),
+    );
     expect(created.status).toBe(201);
-    const team = ((await created.json()) as { team: { id: string; officialDefaults: unknown } }).team;
+    const team = (
+      (await created.json()) as {
+        team: { id: string; officialDefaults: unknown };
+      }
+    ).team;
     expect(team.officialDefaults).toEqual(REQ);
-    expect((await admin('/api/teams', json('POST', { categoryId: cat.category.id, name: 'X', officialDefaults: { arbitre: { count: 1, minLevel: null }, scoreur: { count: 0, minLevel: null } } }))).status).toBe(400);
-    const kept = await admin(`/api/teams/${team.id}`, json('PUT', { name: 'U13 A' }));
-    expect(((await kept.json()) as { team: { officialDefaults: unknown } }).team.officialDefaults).toEqual(REQ);
-    const cleared = await admin(`/api/teams/${team.id}`, json('PUT', { officialDefaults: null }));
-    expect(((await cleared.json()) as { team: { officialDefaults: unknown } }).team.officialDefaults).toBeNull();
-    const list = (await (await admin('/api/teams')).json()) as { teams: { officialDefaults: unknown }[] };
+    expect(
+      (
+        await admin(
+          '/api/teams',
+          json('POST', {
+            categoryId: cat.category.id,
+            name: 'X',
+            officialDefaults: {
+              arbitre: { count: 1, minLevel: null },
+              scoreur: { count: 0, minLevel: null },
+            },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    const kept = await admin(
+      `/api/teams/${team.id}`,
+      json('PUT', { name: 'U13 A' }),
+    );
+    expect(
+      ((await kept.json()) as { team: { officialDefaults: unknown } }).team
+        .officialDefaults,
+    ).toEqual(REQ);
+    const cleared = await admin(
+      `/api/teams/${team.id}`,
+      json('PUT', { officialDefaults: null }),
+    );
+    expect(
+      ((await cleared.json()) as { team: { officialDefaults: unknown } }).team
+        .officialDefaults,
+    ).toBeNull();
+    const list = (await (await admin('/api/teams')).json()) as {
+      teams: { officialDefaults: unknown }[];
+    };
     expect(list.teams[0].officialDefaults).toBeNull();
   });
 });

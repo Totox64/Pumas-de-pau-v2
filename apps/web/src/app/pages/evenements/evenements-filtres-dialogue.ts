@@ -1,11 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventTeamDto, EventType } from '@pumas/shared-contracts';
-import { MY_STATUS_LABELS, MY_STATUS_ORDER, STAFFING_FILTER_LABELS, STAFFING_FILTER_ORDER } from '../../shared/officiels/officiels-affichage';
-import type { MyStatus, StaffingFilter } from '../../shared/officiels/officiels-affichage';
+import {
+  MY_STATUS_LABELS,
+  MY_STATUS_ORDER,
+  STAFFING_FILTER_LABELS,
+  STAFFING_FILTER_ORDER,
+} from '../../shared/officiels/officiels-affichage';
+import type {
+  MyStatus,
+  StaffingFilter,
+} from '../../shared/officiels/officiels-affichage';
 
 export interface EvenementsFiltresData {
   readonly teams: readonly EventTeamDto[];
@@ -38,7 +50,8 @@ export interface EvenementsFiltresData {
 })
 export class EvenementsFiltresDialogue {
   protected readonly data = inject<EvenementsFiltresData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<EvenementsFiltresDialogue>>(MatDialogRef);
+  private readonly ref =
+    inject<MatDialogRef<EvenementsFiltresDialogue>>(MatDialogRef);
 
   protected readonly team = signal(this.data.team);
   protected readonly type = signal(this.data.type);

@@ -1,6 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -58,14 +62,19 @@ export class Teams implements OnInit {
   protected readonly form = this.formBuilder.group({
     categoryId: ['', [Validators.required]],
     name: ['', [Validators.required]],
-    officialDefaults: this.formBuilder.control<OfficialsRequirement | null>(null),
+    officialDefaults: this.formBuilder.control<OfficialsRequirement | null>(
+      null,
+    ),
   });
 
   protected readonly requirementSummary = requirementSummary;
   protected readonly hasDefaults = computed(() => this.defaults() !== null);
-  private readonly defaults = toSignal(this.form.controls.officialDefaults.valueChanges, {
-    initialValue: this.form.controls.officialDefaults.value,
-  });
+  private readonly defaults = toSignal(
+    this.form.controls.officialDefaults.valueChanges,
+    {
+      initialValue: this.form.controls.officialDefaults.value,
+    },
+  );
 
   /** Nom de catégorie d'une équipe, pour affichage (évite un lookup en template). */
   protected readonly categoryNameById = computed<Record<string, string>>(() => {
@@ -80,7 +89,8 @@ export class Teams implements OnInit {
     this.loading.set(true);
     this.referentiel.listCategories().subscribe({
       next: (categories) => this.categories.set(categories),
-      error: () => this.errorMessage.set('Impossible de charger les catégories.'),
+      error: () =>
+        this.errorMessage.set('Impossible de charger les catégories.'),
     });
     this.reload();
   }
@@ -110,7 +120,11 @@ export class Teams implements OnInit {
     const { categoryId, name, officialDefaults } = this.form.getRawValue();
     const editingId = this.editingId();
     const request = editingId
-      ? this.referentiel.updateTeam(editingId, { categoryId, name, officialDefaults })
+      ? this.referentiel.updateTeam(editingId, {
+          categoryId,
+          name,
+          officialDefaults,
+        })
       : this.referentiel.createTeam({ categoryId, name, officialDefaults });
 
     request.subscribe({

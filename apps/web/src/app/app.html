@@ -1,83 +1,222 @@
 <!-- App shell (DT-009/010, charte §E) : barre haute + menu latéral en compact. -->
 <mat-sidenav-container class="app-shell">
   @if (isCompact()) {
-    <mat-sidenav
-      id="app-shell-drawer"
-      class="app-shell__drawer"
-      mode="over"
-      [opened]="drawerOpened()"
-      (openedChange)="setDrawerOpened($event)"
-    >
-      <a routerLink="/" class="app-shell__drawer-brand" (click)="closeDrawer()">
-        <img
-          src="/theme/logo/pumas-lockup-dark.svg"
-          alt="Pumas de Pau"
-          class="app-shell__logo"
-        />
-      </a>
+  <mat-sidenav
+    id="app-shell-drawer"
+    class="app-shell__drawer"
+    mode="over"
+    [opened]="drawerOpened()"
+    (openedChange)="setDrawerOpened($event)"
+  >
+    <a routerLink="/" class="app-shell__drawer-brand" (click)="closeDrawer()">
+      <img
+        src="/theme/logo/pumas-lockup-dark.svg"
+        alt="Pumas de Pau"
+        class="app-shell__logo"
+      />
+    </a>
 
-      <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-        <a
-          mat-list-item
-          routerLink="/"
-          routerLinkActive="app-shell__nav-link--active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: true }"
-          (click)="closeDrawer()"
+    <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
+      <a
+        mat-list-item
+        routerLink="/"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeDrawer()"
+      >
+        Accueil
+      </a>
+      @if (isCoach()) {
+      <a
+        mat-list-item
+        routerLink="/espace-coach"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        (click)="closeDrawer()"
+      >
+        Espace coach
+      </a>
+      } @if (canSeeEvenements()) {
+      <a
+        mat-list-item
+        routerLink="/evenements"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-evenements"
+        (click)="closeDrawer()"
+      >
+        Événements
+      </a>
+      } @if (isBureauAdmin()) {
+      <a
+        mat-list-item
+        routerLink="/bureau-admin"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        (click)="closeDrawer()"
+      >
+        Bureau admin
+      </a>
+      } @if (canSeeComptes()) {
+      <a
+        mat-list-item
+        routerLink="/comptes"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-comptes"
+        (click)="closeDrawer()"
+      >
+        Comptes
+      </a>
+      }
+    </mat-nav-list>
+
+    <div class="app-shell__drawer-footer">
+      @if (auth.isAuthenticated()) {
+      <span class="app-shell__email" data-testid="account-email"
+        >{{ email() }}</span
+      >
+      <button
+        type="button"
+        class="app-shell__session-button"
+        data-testid="logout"
+        (click)="logout()"
+      >
+        Déconnexion
+      </button>
+      } @else {
+      <a
+        routerLink="/login"
+        class="app-shell__session-button"
+        (click)="closeDrawer()"
+      >
+        Connexion
+      </a>
+      }
+    </div>
+  </mat-sidenav>
+  }
+
+  <mat-sidenav-content>
+    <a class="app-shell__skip-link" href="#main-content">Aller au contenu</a>
+    <header class="app-shell__banner">
+      <mat-toolbar
+        class="app-shell__bar"
+        [class.app-shell__bar--compact]="isCompact()"
+      >
+        @if (isCompact()) {
+        <button
+          mat-icon-button
+          type="button"
+          class="app-shell__menu-button"
+          [attr.aria-expanded]="drawerOpened()"
+          aria-controls="app-shell-drawer"
+          aria-label="Afficher ou masquer le menu de navigation"
+          (click)="toggleDrawer()"
         >
-          Accueil
+          <mat-icon>menu</mat-icon>
+        </button>
+        <span class="app-shell__page-title" data-testid="page-title"
+          >{{ pageTitle() }}</span
+        >
+        } @else {
+        <a routerLink="/" class="app-shell__brand">
+          <img
+            src="/theme/logo/pumas-lockup-dark.svg"
+            alt="Pumas de Pau"
+            class="app-shell__logo"
+          />
         </a>
-        @if (isCoach()) {
+        <nav
+          class="app-shell__nav"
+          data-testid="session-nav"
+          aria-label="Navigation principale"
+        >
           <a
-            mat-list-item
+            routerLink="/"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: true }"
+            class="app-shell__nav-link"
+          >
+            Accueil
+          </a>
+          @if (isCoach()) {
+          <a
             routerLink="/espace-coach"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
-            (click)="closeDrawer()"
+            class="app-shell__nav-link"
           >
             Espace coach
           </a>
-        }
-        @if (canSeeEvenements()) {
+          } @if (canSeeEvenements()) {
           <a
-            mat-list-item
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
             data-testid="nav-evenements"
-            (click)="closeDrawer()"
           >
             Événements
           </a>
-        }
-        @if (isBureauAdmin()) {
+          } @if (isBureauAdmin()) {
           <a
-            mat-list-item
             routerLink="/bureau-admin"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
-            (click)="closeDrawer()"
+            class="app-shell__nav-link"
           >
             Bureau admin
           </a>
-        }
-        @if (canSeeComptes()) {
+          } @if (canSeeComptes()) {
           <a
-            mat-list-item
             routerLink="/comptes"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
             data-testid="nav-comptes"
-            (click)="closeDrawer()"
           >
             Comptes
           </a>
+          }
+        </nav>
         }
-      </mat-nav-list>
 
-      <div class="app-shell__drawer-footer">
-        @if (auth.isAuthenticated()) {
-          <span class="app-shell__email" data-testid="account-email">{{ email() }}</span>
+        <div class="app-shell__account">
+          @if (roleBadges().length > 0) { @if (isCompact() &&
+          roleBadges().length > 1) {
+          <!-- Barre étroite : le titre prime, les rôles se replient en une
+                   vignette chiffrée ; détail au tooltip (focusable au clavier
+                   via tabindex, survol souris, appui long tactile) et en
+                   aria-label pour les lecteurs d'écran. -->
+          <mat-icon
+            class="app-shell__badge-summary"
+            data-testid="role-badges-summary"
+            tabindex="0"
+            [matBadge]="roleBadges().length"
+            matBadgeSize="small"
+            [matTooltip]="roleSummary()"
+            aria-hidden="false"
+            [attr.aria-label]="'Rôles : ' + roleSummary()"
+          >
+            badge
+          </mat-icon>
+          } @else {
+          <ul
+            class="app-shell__badges"
+            data-testid="role-badges"
+            aria-label="Rôles"
+          >
+            @for (label of roleBadges(); track label) {
+            <li class="app-shell__badge">{{ label }}</li>
+            }
+          </ul>
+          } } @if (!isCompact()) { @if (auth.isAuthenticated()) {
+          <span class="app-shell__email" data-testid="account-email"
+            >{{ email() }}</span
+          >
           <button
             type="button"
             class="app-shell__session-button"
@@ -86,137 +225,9 @@
           >
             Déconnexion
           </button>
-        } @else {
-          <a routerLink="/login" class="app-shell__session-button" (click)="closeDrawer()">
-            Connexion
-          </a>
-        }
-      </div>
-    </mat-sidenav>
-  }
-
-  <mat-sidenav-content>
-    <a class="app-shell__skip-link" href="#main-content">Aller au contenu</a>
-    <header class="app-shell__banner">
-      <mat-toolbar class="app-shell__bar" [class.app-shell__bar--compact]="isCompact()">
-        @if (isCompact()) {
-          <button
-            mat-icon-button
-            type="button"
-            class="app-shell__menu-button"
-            [attr.aria-expanded]="drawerOpened()"
-            aria-controls="app-shell-drawer"
-            aria-label="Afficher ou masquer le menu de navigation"
-            (click)="toggleDrawer()"
-          >
-            <mat-icon>menu</mat-icon>
-          </button>
-          <span class="app-shell__page-title" data-testid="page-title">{{ pageTitle() }}</span>
-        } @else {
-          <a routerLink="/" class="app-shell__brand">
-            <img
-              src="/theme/logo/pumas-lockup-dark.svg"
-              alt="Pumas de Pau"
-              class="app-shell__logo"
-            />
-          </a>
-          <nav class="app-shell__nav" data-testid="session-nav" aria-label="Navigation principale">
-            <a
-              routerLink="/"
-              routerLinkActive="app-shell__nav-link--active"
-              ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: true }"
-              class="app-shell__nav-link"
-            >
-              Accueil
-            </a>
-            @if (isCoach()) {
-              <a
-                routerLink="/espace-coach"
-                routerLinkActive="app-shell__nav-link--active"
-                ariaCurrentWhenActive="page"
-                class="app-shell__nav-link"
-              >
-                Espace coach
-              </a>
-            }
-            @if (canSeeEvenements()) {
-              <a
-                routerLink="/evenements"
-                routerLinkActive="app-shell__nav-link--active"
-                ariaCurrentWhenActive="page"
-                class="app-shell__nav-link"
-                data-testid="nav-evenements"
-              >
-                Événements
-              </a>
-            }
-            @if (isBureauAdmin()) {
-              <a
-                routerLink="/bureau-admin"
-                routerLinkActive="app-shell__nav-link--active"
-                ariaCurrentWhenActive="page"
-                class="app-shell__nav-link"
-              >
-                Bureau admin
-              </a>
-            }
-            @if (canSeeComptes()) {
-              <a
-                routerLink="/comptes"
-                routerLinkActive="app-shell__nav-link--active"
-                ariaCurrentWhenActive="page"
-                class="app-shell__nav-link"
-                data-testid="nav-comptes"
-              >
-                Comptes
-              </a>
-            }
-          </nav>
-        }
-
-        <div class="app-shell__account">
-          @if (roleBadges().length > 0) {
-            @if (isCompact() && roleBadges().length > 1) {
-              <!-- Barre étroite : le titre prime, les rôles se replient en une
-                   vignette chiffrée ; détail au tooltip (focusable au clavier
-                   via tabindex, survol souris, appui long tactile) et en
-                   aria-label pour les lecteurs d'écran. -->
-              <mat-icon
-                class="app-shell__badge-summary"
-                data-testid="role-badges-summary"
-                tabindex="0"
-                [matBadge]="roleBadges().length"
-                matBadgeSize="small"
-                [matTooltip]="roleSummary()"
-                aria-hidden="false"
-                [attr.aria-label]="'Rôles : ' + roleSummary()"
-              >
-                badge
-              </mat-icon>
-            } @else {
-              <ul class="app-shell__badges" data-testid="role-badges" aria-label="Rôles">
-                @for (label of roleBadges(); track label) {
-                  <li class="app-shell__badge">{{ label }}</li>
-                }
-              </ul>
-            }
-          }
-          @if (!isCompact()) {
-            @if (auth.isAuthenticated()) {
-              <span class="app-shell__email" data-testid="account-email">{{ email() }}</span>
-              <button
-                type="button"
-                class="app-shell__session-button"
-                data-testid="logout"
-                (click)="logout()"
-              >
-                Déconnexion
-              </button>
-            } @else {
-              <a routerLink="/login" class="app-shell__session-button">Connexion</a>
-            }
-          }
+          } @else {
+          <a routerLink="/login" class="app-shell__session-button">Connexion</a>
+          } }
         </div>
       </mat-toolbar>
     </header>

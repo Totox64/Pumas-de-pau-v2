@@ -61,7 +61,7 @@ export class CategoryRepository {
     if (!existing) return null;
     await this.db
       .prepare(
-        `UPDATE categories SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+        `UPDATE categories SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
       )
       .bind(name, id)
       .run();

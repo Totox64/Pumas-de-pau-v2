@@ -11,14 +11,22 @@ import type { DiplomaCode } from './officiels';
  */
 
 /** Les cinq rôles attribuables par le bureau, indépendants, cumulables. */
-export const ROLES = ['joueur', 'coach', 'officiel', 'officiel-admin', 'bureau-admin'] as const;
+export const ROLES = [
+  'joueur',
+  'coach',
+  'officiel',
+  'officiel-admin',
+  'bureau-admin',
+] as const;
 
 /** Un des rôles attribuables. */
 export type Role = (typeof ROLES)[number];
 
 /** Garde de type : `value` est-il un rôle ? */
 export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' && (ROLES as readonly string[]).includes(value)
+  );
 }
 
 /**
@@ -136,4 +144,7 @@ export interface UpdateDiplomasRequest {
 /** `GET /users`, projeté selon l'appelant (`bureau-admin` : tout ; sinon les officiels). */
 export type UsersListResponse =
   | { readonly scope: 'all'; readonly accounts: readonly AccountDto[] }
-  | { readonly scope: 'officiels'; readonly accounts: readonly OfficialAccountDto[] };
+  | {
+      readonly scope: 'officiels';
+      readonly accounts: readonly OfficialAccountDto[];
+    };
