@@ -95,7 +95,8 @@ l'application ». Composant `Installation` :
   jamais un droit (DT-006).
 - Pas de prompt natif sur iOS (Safari ne l'expose pas) : guide manuel seul.
 - En `ng serve` (service worker désactivé), `beforeinstallprompt` n'arrive
-  jamais : seul le guide manuel est testable en local, comportement attendu.
+  généralement jamais : seul le guide manuel est testable en local,
+  comportement attendu.
 - Après un refus du prompt natif, l'événement est consommé : seul un
   rechargement de page peut le réobtenir (limite du standard, pas
   contournable côté app).
