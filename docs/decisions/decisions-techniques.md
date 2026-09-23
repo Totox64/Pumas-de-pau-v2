@@ -529,6 +529,20 @@ courant**, pas l'historique du raisonnement.
   `migrations/0005_evenements.sql` ; récurrence, statut annulé, convocations
   et vue joueur restent à venir.
 
+### [DT-036] Prettier : mise en forme du code (hors Markdown), pre-commit + gate CI
+- 2026-09-23 · actée · liens : DT-001, DT-025 · arbitrage humain
+- **Décision** : Prettier formate le code (TS/HTML/SCSS/YAML/JSON/MJS) au format
+  standard (`printWidth` 80, `singleQuote`). Appliqué en local par husky +
+  lint-staged (pre-commit) et vérifié par un gate CI `prettier --check` bloquant
+  (miroir du gate `terraform fmt`). Markdown exclu via `.prettierignore`.
+- **Pourquoi** : le formatage manuel dérivait (lisibilité) ; on veut une forme
+  uniforme et non négociable sans revue, comme pour l'infra.
+- **Écarté** : formatage manuel (dérive assumée jusqu'ici, abandonnée) ; ESLint
+  stylistique (`eslint-config-prettier` désactive plutôt les conflits) ; inclure
+  le Markdown (heurte le template décisions « 20 lignes » et les tables alignées).
+- **Impact** : reformatage one-shot de tout le code (commit dédié isolé) ; hook
+  pre-commit posé par `pnpm install` (`prepare`) ; `pnpm format` / `format:check`.
+
 ---
 
 ## Points ouverts / différés

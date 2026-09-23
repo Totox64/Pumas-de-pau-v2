@@ -1,11 +1,12 @@
 name: CI
 
-# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected, plus un gate de
-# FORME Terraform (`fmt -check`, offline).
+# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected, plus deux gates
+# de FORME offline : Prettier (`prettier --check`, code, DT-036) et Terraform
+# (`fmt -check`).
 # Doit rester exécutable SANS AUCUN secret (aucune étape de déploiement ici,
 # voir cd.yml). Frontière DT-003 : ce workflow ne réalise AUCUN apply infra ni
-# déploiement (wrangler) — uniquement build/lint/test et la vérif de formatage
-# Terraform (lecture seule, sans credentials). Le `fmt -check` vit ici (gate PR)
+# déploiement (wrangler) — uniquement build/lint/test et les vérifs de formatage
+# (lecture seule, sans credentials). Le `fmt -check` vit ici (gate PR)
 # plutôt que dans le chemin d'apply de _terraform.yml, pour qu'un drift de format
 # ne bloque pas une livraison staging (DT-025 : apply auto, chemin bloquant).
 
@@ -54,6 +55,23 @@ jobs:
 
       - name: Build (nx affected)
         run: pnpm exec nx affected -t build --parallel=3
+
+  # Gate de forme Prettier (offline, sans secret) : miroir applicatif du gate
+  # Terraform fmt. `--check` échoue si un fichier n'est pas au format Prettier
+  # (DT-036). Le hook pre-commit (lint-staged) formate en local ; ce job est le
+  # filet non contournable au niveau PR.
+  prettier-check:
+    name: Prettier --check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm (+ cache du store, install)
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Prettier --check
+        run: pnpm exec prettier --check .
 
   # Gate de forme Terraform (offline, sans secret) : le `fmt -check` vit ici (gate
   # PR) et non dans le chemin d'apply de _terraform.yml, pour qu'un drift de forme
