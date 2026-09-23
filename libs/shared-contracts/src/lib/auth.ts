@@ -16,7 +16,9 @@ export type Role = (typeof ROLES)[number];
 
 /** Garde de type : `value` est-il un rôle ? */
 export function isRole(value: unknown): value is Role {
-  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' && (ROLES as readonly string[]).includes(value)
+  );
 }
 
 /**

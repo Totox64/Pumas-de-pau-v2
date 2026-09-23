@@ -152,7 +152,7 @@ export function toPublicTeam(team: TeamDto): PublicTeamDto {
  */
 export function projectPlayerForRoles(
   player: PlayerDto,
-  roles: readonly Role[]
+  roles: readonly Role[],
 ): PlayerDto | NonPersonalPlayerDto {
   if (hasRole(roles, 'coach')) {
     return player;
@@ -163,7 +163,7 @@ export function projectPlayerForRoles(
 /** Projette un effectif joueur par joueur via {@link projectPlayerForRoles}. */
 export function projectEffectifForRoles(
   players: readonly PlayerDto[],
-  roles: readonly Role[]
+  roles: readonly Role[],
 ): PlayerDto[] | NonPersonalPlayerDto[] {
   if (hasRole(roles, 'coach')) {
     return [...players];
@@ -178,7 +178,7 @@ export function projectEffectifForRoles(
  */
 export function projectPublicEffectif(
   team: TeamDto,
-  players: readonly PlayerDto[]
+  players: readonly PlayerDto[],
 ): PublicEffectifDto {
   return { team: toPublicTeam(team), playerCount: players.length };
 }

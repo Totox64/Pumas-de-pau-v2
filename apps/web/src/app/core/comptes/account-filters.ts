@@ -1,11 +1,15 @@
 import type { AccountDto, Role } from '@pumas/shared-contracts';
 
 export type AccountFilter = 'tous' | Role | 'sans-role';
-export type SortKey = 'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
+export type SortKey =
+  'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
 export type SortDir = 'asc' | 'desc';
 
 function fold(s: string): string {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 export function matchesSearch(a: AccountDto, query: string): boolean {
@@ -16,13 +20,20 @@ export function matchesSearch(a: AccountDto, query: string): boolean {
 
 export function matchesFilter(a: AccountDto, filter: AccountFilter): boolean {
   switch (filter) {
-    case 'tous': return true;
-    case 'sans-role': return a.roles.length === 0;
-    default: return a.roles.includes(filter);
+    case 'tous':
+      return true;
+    case 'sans-role':
+      return a.roles.length === 0;
+    default:
+      return a.roles.includes(filter);
   }
 }
 
-export function sortAccounts(list: readonly AccountDto[], key: SortKey, dir: SortDir): AccountDto[] {
+export function sortAccounts(
+  list: readonly AccountDto[],
+  key: SortKey,
+  dir: SortDir,
+): AccountDto[] {
   const sign = dir === 'asc' ? 1 : -1;
   return [...list].sort((x, y) => {
     const vx = x[key];
@@ -30,7 +41,10 @@ export function sortAccounts(list: readonly AccountDto[], key: SortKey, dir: Sor
     if (vx === null && vy === null) return 0;
     if (vx === null) return 1;
     if (vy === null) return -1;
-    const cmp = typeof vx === 'number' && typeof vy === 'number' ? vx - vy : String(vx).localeCompare(String(vy), 'fr');
+    const cmp =
+      typeof vx === 'number' && typeof vy === 'number'
+        ? vx - vy
+        : String(vx).localeCompare(String(vy), 'fr');
     return cmp * sign || x.lastName.localeCompare(y.lastName, 'fr');
   });
 }

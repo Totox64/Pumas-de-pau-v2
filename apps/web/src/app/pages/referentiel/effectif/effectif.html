@@ -2,32 +2,31 @@
   <a routerLink="/referentiel/equipes">&larr; Équipes</a>
 
   @if (loading()) {
-    <p>Chargement…</p>
+  <p>Chargement…</p>
   } @else if (errorMessage()) {
-    <p class="referentiel-screen__error" role="alert">{{ errorMessage() }}</p>
+  <p class="referentiel-screen__error" role="alert">{{ errorMessage() }}</p>
   } @else if (effectif(); as data) {
-    <mat-card>
-      <mat-card-header>
-        <mat-card-title>Effectif — {{ data.team.name }}</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        @if (data.players.length === 0) {
-          <p>Aucun joueur rattaché à cette équipe pour le moment.</p>
-        } @else {
-          <mat-list>
-            @for (player of data.players; track player.id) {
-              <mat-list-item>
-                <span matListItemTitle>
-                  {{ player.firstName }} {{ player.lastName }}
-                  @if (player.isMinor) {
-                    <mat-chip class="referentiel-screen__minor-chip">Mineur</mat-chip>
-                  }
-                </span>
-              </mat-list-item>
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Effectif — {{ data.team.name }}</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      @if (data.players.length === 0) {
+      <p>Aucun joueur rattaché à cette équipe pour le moment.</p>
+      } @else {
+      <mat-list>
+        @for (player of data.players; track player.id) {
+        <mat-list-item>
+          <span matListItemTitle>
+            {{ player.firstName }} {{ player.lastName }} @if (player.isMinor) {
+            <mat-chip class="referentiel-screen__minor-chip">Mineur</mat-chip>
             }
-          </mat-list>
+          </span>
+        </mat-list-item>
         }
-      </mat-card-content>
-    </mat-card>
+      </mat-list>
+      }
+    </mat-card-content>
+  </mat-card>
   }
 </section>

@@ -1,20 +1,37 @@
 import { FakeKVNamespace } from '../testing/fake-bindings';
-import { createSession, destroySession, getSession, revokeUserSessions } from './session';
+import {
+  createSession,
+  destroySession,
+  getSession,
+  revokeUserSessions,
+} from './session';
 import type { UserRecord } from './users';
 
 const USER: UserRecord = {
-  id: 'u1', email: 'a@x.fr', firstName: 'A', lastName: 'B', birthDate: '1990-01-01',
-  licenceNumber: null, categoryId: null, roles: ['coach', 'joueur'], teamIds: [],
+  id: 'u1',
+  email: 'a@x.fr',
+  firstName: 'A',
+  lastName: 'B',
+  birthDate: '1990-01-01',
+  licenceNumber: null,
+  categoryId: null,
+  roles: ['coach', 'joueur'],
+  teamIds: [],
   password: { hash: 'h', salt: 's', iterations: 1 },
-  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 describe('sessions KV (rôles figés au login, révocation par utilisateur)', () => {
   it('fige la liste des rôles au login', async () => {
     const kv = new FakeKVNamespace();
     const sid = await createSession(kv as unknown as KVNamespace, USER);
-    await expect(getSession(kv as unknown as KVNamespace, sid)).resolves.toEqual({
-      userId: 'u1', email: 'a@x.fr', roles: ['coach', 'joueur'],
+    await expect(
+      getSession(kv as unknown as KVNamespace, sid),
+    ).resolves.toEqual({
+      userId: 'u1',
+      email: 'a@x.fr',
+      roles: ['coach', 'joueur'],
     });
   });
 

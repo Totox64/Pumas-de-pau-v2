@@ -34,7 +34,7 @@ export function isMinorAt(birthDate: string, now: Date = new Date()): boolean {
  */
 export function validBirthDate(
   value: unknown,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): string | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null;

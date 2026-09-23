@@ -8,6 +8,8 @@ import { Component } from '@angular/core';
  */
 @Component({
   selector: 'app-coach-space',
-  template: `<p>Espace coach : gestion d'équipe (accès réservé au rôle coach).</p>`,
+  template: `<p>
+    Espace coach : gestion d'équipe (accès réservé au rôle coach).
+  </p>`,
 })
 export class CoachSpace {}

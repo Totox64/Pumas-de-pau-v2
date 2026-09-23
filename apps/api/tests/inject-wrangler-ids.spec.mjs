@@ -96,7 +96,11 @@ describe('injectWranglerIds', () => {
   it('insère la valeur littéralement (pas d’interprétation des motifs $&/$$)', () => {
     // Défensif : même si un id contenait une séquence de remplacement JS, elle
     // doit atterrir telle quelle dans le toml (remplaceur fonction).
-    const out = injectWranglerIds(TOML, { env: 'dev', ...IDS, d1Id: 'a$&b$$c' });
+    const out = injectWranglerIds(TOML, {
+      env: 'dev',
+      ...IDS,
+      d1Id: 'a$&b$$c',
+    });
 
     expect(out).toContain('database_id = "a$&b$$c"');
   });

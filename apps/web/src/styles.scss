@@ -48,11 +48,15 @@ body {
 
 // Dialogue « comptes » (page bureau-admin) : angle de la charte
 // (`--radius-modal`), Material n'exposant pas ce rayon par défaut.
-.compte-dialog .mat-mdc-dialog-surface { border-radius: var(--radius-modal); }
+.compte-dialog .mat-mdc-dialog-surface {
+  border-radius: var(--radius-modal);
+}
 // Dialogue de filtres Événements (mobile, plein écran) : la surface remplit toute
 // la hauteur du volet `100dvh` (au lieu d'être centrée à la hauteur du contenu),
 // pour que la barre d'actions collée par le composant atteigne le bas de l'écran.
-.ev-filtres-dialog .mat-mdc-dialog-surface { height: 100%; }
+.ev-filtres-dialog .mat-mdc-dialog-surface {
+  height: 100%;
+}
 
 // Charte §E — bouton primaire = fond `--black`, texte blanc ; bascule
 // sélectionnée idem. Le rôle M3 `primary` dérivé du noir de charte (§I) sort en

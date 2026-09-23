@@ -10,7 +10,10 @@ export type { TeamScope } from './events';
  * (pas en session : un rattachement fait par le bureau prend effet
  * immédiatement, sans reconnexion).
  */
-export async function resolveTeamScope(db: D1Database, session: SessionData): Promise<TeamScope> {
+export async function resolveTeamScope(
+  db: D1Database,
+  session: SessionData,
+): Promise<TeamScope> {
   if (hasRole(session.roles, 'bureau-admin')) return 'all';
   const { results } = await db
     .prepare('SELECT team_id FROM user_teams WHERE user_id = ?')

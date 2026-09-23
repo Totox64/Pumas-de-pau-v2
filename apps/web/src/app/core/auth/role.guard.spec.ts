@@ -1,31 +1,54 @@
 import { TestBed } from '@angular/core/testing';
 import { UrlTree, provideRouter } from '@angular/router';
-import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import type {
+  ActivatedRouteSnapshot,
+  RouterStateSnapshot,
+} from '@angular/router';
 import type { Role, UserDto } from '@pumas/shared-contracts';
 import { firstValueFrom, of, type Observable } from 'rxjs';
 import { AuthService } from './auth.service';
 import { roleGuard } from './role.guard';
 
 const USER: UserDto = {
-  id: 'u1', email: 'x@pumas.fr', firstName: 'X', lastName: 'Y', birthDate: '1990-01-01',
-  roles: [], createdAt: '2026-01-01T00:00:00.000Z',
+  id: 'u1',
+  email: 'x@pumas.fr',
+  firstName: 'X',
+  lastName: 'Y',
+  birthDate: '1990-01-01',
+  roles: [],
+  createdAt: '2026-01-01T00:00:00.000Z',
 };
 
 class FakeAuthService {
   rolesValue: readonly Role[] = [];
   authenticated = false;
-  roles(): readonly Role[] { return this.rolesValue; }
-  isAuthenticated(): boolean { return this.authenticated; }
-  ensureHydrated(): Observable<UserDto | null> { return of(this.authenticated ? USER : null); }
+  roles(): readonly Role[] {
+    return this.rolesValue;
+  }
+  isAuthenticated(): boolean {
+    return this.authenticated;
+  }
+  ensureHydrated(): Observable<UserDto | null> {
+    return of(this.authenticated ? USER : null);
+  }
 }
 
-function runGuard(role: Role | readonly Role[], fake: FakeAuthService): Promise<boolean | UrlTree> {
+function runGuard(
+  role: Role | readonly Role[],
+  fake: FakeAuthService,
+): Promise<boolean | UrlTree> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), { provide: AuthService, useValue: fake as unknown as AuthService }],
+    providers: [
+      provideRouter([]),
+      { provide: AuthService, useValue: fake as unknown as AuthService },
+    ],
   });
   return TestBed.runInInjectionContext(() => {
-    const result = roleGuard(role)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot);
+    const result = roleGuard(role)(
+      {} as ActivatedRouteSnapshot,
+      {} as RouterStateSnapshot,
+    );
     return firstValueFrom(result as Observable<boolean | UrlTree>);
   });
 }
@@ -62,7 +85,16 @@ describe('roleGuard', () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
     fake.rolesValue = ['joueur'];
-    expect((await runGuard(['coach', 'bureau-admin'], fake) as UrlTree).toString()).toBe('/access-denied');
-    expect((await runGuard(['coach', 'bureau-admin'], new FakeAuthService()) as UrlTree).toString()).toBe('/login');
+    expect(
+      ((await runGuard(['coach', 'bureau-admin'], fake)) as UrlTree).toString(),
+    ).toBe('/access-denied');
+    expect(
+      (
+        (await runGuard(
+          ['coach', 'bureau-admin'],
+          new FakeAuthService(),
+        )) as UrlTree
+      ).toString(),
+    ).toBe('/login');
   });
 });

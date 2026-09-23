@@ -62,15 +62,30 @@ const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
   birthDate: '1990-01-01',
   createdAt: '2026-01-01T00:00:00.000Z',
 };
-const COACH: UserDto = { ...BASE, id: 'u1', email: 'coach@pumas.fr', roles: ['coach'] };
-const ADMIN: UserDto = { ...BASE, id: 'u2', email: 'admin@pumas.fr', roles: ['bureau-admin'] };
+const COACH: UserDto = {
+  ...BASE,
+  id: 'u1',
+  email: 'coach@pumas.fr',
+  roles: ['coach'],
+};
+const ADMIN: UserDto = {
+  ...BASE,
+  id: 'u2',
+  email: 'admin@pumas.fr',
+  roles: ['bureau-admin'],
+};
 const MULTI: UserDto = {
   ...BASE,
   id: 'u3',
   email: 'multi@pumas.fr',
   roles: ['joueur', 'bureau-admin', 'coach'],
 };
-const SANS_ROLE: UserDto = { ...BASE, id: 'u4', email: 'nouveau@pumas.fr', roles: [] };
+const SANS_ROLE: UserDto = {
+  ...BASE,
+  id: 'u4',
+  email: 'nouveau@pumas.fr',
+  roles: [],
+};
 
 interface ShellOptions {
   compact?: boolean;
@@ -79,7 +94,12 @@ interface ShellOptions {
   routes?: Parameters<typeof provideRouter>[0];
 }
 
-function configureShell({ compact = false, user = null, pageTitle = '', routes = [] }: ShellOptions = {}) {
+function configureShell({
+  compact = false,
+  user = null,
+  pageTitle = '',
+  routes = [],
+}: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
   auth.setUser(user);
@@ -89,7 +109,10 @@ function configureShell({ compact = false, user = null, pageTitle = '', routes =
       provideRouter(routes),
       { provide: BreakpointObserver, useValue: breakpoints },
       { provide: AuthService, useValue: auth as unknown as AuthService },
-      { provide: PageTitleStrategy, useValue: { pageTitle: signal(pageTitle) } },
+      {
+        provide: PageTitleStrategy,
+        useValue: { pageTitle: signal(pageTitle) },
+      },
     ],
   });
   return { breakpoints, auth };
@@ -103,17 +126,21 @@ async function render(): Promise<ComponentFixture<App>> {
   return fixture;
 }
 
-function q<T extends Element = HTMLElement>(fixture: ComponentFixture<App>, selector: string): T | null {
+function q<T extends Element = HTMLElement>(
+  fixture: ComponentFixture<App>,
+  selector: string,
+): T | null {
   return (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
 }
 
 function texts(fixture: ComponentFixture<App>, selector: string): string[] {
-  return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(selector)).map((el) =>
-    (el.textContent ?? '').trim(),
-  );
+  return Array.from(
+    (fixture.nativeElement as HTMLElement).querySelectorAll(selector),
+  ).map((el) => (el.textContent ?? '').trim());
 }
 
-const MENU_BUTTON = 'button[aria-label="Afficher ou masquer le menu de navigation"]';
+const MENU_BUTTON =
+  'button[aria-label="Afficher ou masquer le menu de navigation"]';
 
 @Component({ standalone: true, template: '' })
 class Stub {}
@@ -124,7 +151,10 @@ describe('App — configuration applicative', () => {
       imports: [App],
       providers: [
         ...appConfig.providers,
-        { provide: BreakpointObserver, useValue: new FakeBreakpointObserver(false) },
+        {
+          provide: BreakpointObserver,
+          useValue: new FakeBreakpointObserver(false),
+        },
       ],
     });
   });
@@ -135,7 +165,9 @@ describe('App — configuration applicative', () => {
   });
 
   it('branche PageTitleStrategy comme TitleStrategy du routeur (même instance)', () => {
-    expect(TestBed.inject(TitleStrategy)).toBe(TestBed.inject(PageTitleStrategy));
+    expect(TestBed.inject(TitleStrategy)).toBe(
+      TestBed.inject(PageTitleStrategy),
+    );
   });
 });
 
@@ -143,7 +175,10 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
   it('affiche le lockup du club, lié à l’accueil (charte §E)', async () => {
     configureShell({ compact: false });
     const fixture = await render();
-    const logo = q<HTMLImageElement>(fixture, 'mat-toolbar a[routerLink="/"] img.app-shell__logo');
+    const logo = q<HTMLImageElement>(
+      fixture,
+      'mat-toolbar a[routerLink="/"] img.app-shell__logo',
+    );
     expect(logo).toBeTruthy();
     expect(logo?.getAttribute('src')).toBe('/theme/logo/pumas-lockup-dark.svg');
     expect(logo?.getAttribute('alt')).toBe('Pumas de Pau');
@@ -152,8 +187,12 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
   it('rend la navigation en ligne, sans menu latéral ni hamburger', async () => {
     configureShell({ compact: false });
     const fixture = await render();
-    expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeTruthy();
-    expect(q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]')).toBeTruthy();
+    expect(
+      q(fixture, 'mat-toolbar nav[data-testid="session-nav"]'),
+    ).toBeTruthy();
+    expect(
+      q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]'),
+    ).toBeTruthy();
     expect(q(fixture, 'mat-sidenav')).toBeFalsy();
     expect(q(fixture, MENU_BUTTON)).toBeFalsy();
     expect(q(fixture, '[data-testid="page-title"]')).toBeFalsy();
@@ -186,7 +225,10 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
     await TestBed.inject(Router).navigate(['/comptes']);
     fixture.detectChanges();
 
-    const active = q(fixture, 'nav[data-testid="session-nav"] a[data-testid="nav-comptes"]');
+    const active = q(
+      fixture,
+      'nav[data-testid="session-nav"] a[data-testid="nav-comptes"]',
+    );
     expect(active?.getAttribute('aria-current')).toBe('page');
     const home = q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]');
     expect(home?.hasAttribute('aria-current')).toBe(false);
@@ -199,17 +241,25 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     const fixture = await render();
     expect(q(fixture, MENU_BUTTON)).toBeTruthy();
     expect(q(fixture, 'mat-sidenav')).toBeTruthy();
-    expect(q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]')).toBeTruthy();
-    expect(q(fixture, 'mat-toolbar nav[data-testid="session-nav"]')).toBeFalsy();
+    expect(
+      q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]'),
+    ).toBeTruthy();
+    expect(
+      q(fixture, 'mat-toolbar nav[data-testid="session-nav"]'),
+    ).toBeFalsy();
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
-    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe('false');
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-expanded')).toBe(
+      'false',
+    );
   });
 
   it('offre aussi le lien d’évitement en compact', async () => {
     configureShell({ compact: true });
     const fixture = await render();
     expect(
-      q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link')?.getAttribute('href'),
+      q<HTMLAnchorElement>(fixture, 'a.app-shell__skip-link')?.getAttribute(
+        'href',
+      ),
     ).toBe('#main-content');
     expect(q(fixture, 'main#main-content')).toBeTruthy();
   });
@@ -219,9 +269,14 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     const fixture = await render();
     const drawerId = q(fixture, 'mat-sidenav')?.getAttribute('id');
     expect(drawerId).toBeTruthy();
-    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-controls')).toBe(drawerId);
+    expect(q(fixture, MENU_BUTTON)?.getAttribute('aria-controls')).toBe(
+      drawerId,
+    );
     expect(
-      q(fixture, 'mat-sidenav mat-nav-list[data-testid="session-nav"]')?.getAttribute('aria-label'),
+      q(
+        fixture,
+        'mat-sidenav mat-nav-list[data-testid="session-nav"]',
+      )?.getAttribute('aria-label'),
     ).toBe('Navigation principale');
   });
 
@@ -237,7 +292,9 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
   it('affiche le titre de la page courante dans la barre', async () => {
     configureShell({ compact: true, pageTitle: 'Comptes' });
     const fixture = await render();
-    expect(q(fixture, 'mat-toolbar [data-testid="page-title"]')?.textContent?.trim()).toBe('Comptes');
+    expect(
+      q(fixture, 'mat-toolbar [data-testid="page-title"]')?.textContent?.trim(),
+    ).toBe('Comptes');
   });
 
   it('referme le menu après un clic sur un lien', async () => {
@@ -258,7 +315,9 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     fixture.detectChanges();
     expect(fixture.componentInstance['drawerOpened']()).toBe(true);
 
-    fixture.debugElement.query(By.css('mat-sidenav')).triggerEventHandler('openedChange', false);
+    fixture.debugElement
+      .query(By.css('mat-sidenav'))
+      .triggerEventHandler('openedChange', false);
     fixture.detectChanges();
     expect(fixture.componentInstance['drawerOpened']()).toBe(false);
   });
@@ -267,9 +326,12 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
     configureShell({ compact: true, user: COACH });
     const fixture = await render();
     expect(q(fixture, 'mat-toolbar [data-testid="account-email"]')).toBeFalsy();
-    expect(q(fixture, 'mat-sidenav [data-testid="account-email"]')?.textContent?.trim()).toBe(
-      'coach@pumas.fr',
-    );
+    expect(
+      q(
+        fixture,
+        'mat-sidenav [data-testid="account-email"]',
+      )?.textContent?.trim(),
+    ).toBe('coach@pumas.fr');
   });
 
   it('retire le menu et le remet à fermé quand le format passe à étendu', async () => {
@@ -294,104 +356,109 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
 describe.each([
   { label: 'étendu', compact: false },
   { label: 'compact', compact: true },
-])('App — navigation conditionnelle par rôles indépendants (format $label)', ({ compact }) => {
-  it('propose Connexion et aucune Déconnexion quand personne n’est connecté', async () => {
-    configureShell({ compact });
-    const fixture = await render();
-    expect(q(fixture, 'a[routerLink="/login"]')).toBeTruthy();
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Déconnexion');
-  });
+])(
+  'App — navigation conditionnelle par rôles indépendants (format $label)',
+  ({ compact }) => {
+    it('propose Connexion et aucune Déconnexion quand personne n’est connecté', async () => {
+      configureShell({ compact });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/login"]')).toBeTruthy();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Déconnexion',
+      );
+    });
 
-  it('propose Déconnexion et aucune Connexion une fois connecté', async () => {
-    configureShell({ compact, user: COACH });
-    const fixture = await render();
-    expect(q(fixture, 'a[routerLink="/login"]')).toBeFalsy();
-    expect(q(fixture, 'button[data-testid="logout"]')).toBeTruthy();
-  });
+    it('propose Déconnexion et aucune Connexion une fois connecté', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/login"]')).toBeFalsy();
+      expect(q(fixture, 'button[data-testid="logout"]')).toBeTruthy();
+    });
 
-  it('n’affiche ni « Espace coach » ni « Bureau admin » pour un visiteur', async () => {
-    configureShell({ compact });
-    const fixture = await render();
-    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
-    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
-  });
+    it('n’affiche ni « Espace coach » ni « Bureau admin » pour un visiteur', async () => {
+      configureShell({ compact });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
+      expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
+    });
 
-  it('affiche « Espace coach » mais pas « Bureau admin » pour un coach', async () => {
-    configureShell({ compact, user: COACH });
-    const fixture = await render();
-    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeTruthy();
-    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
-  });
+    it('affiche « Espace coach » mais pas « Bureau admin » pour un coach', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeTruthy();
+      expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
+    });
 
-  it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach', async () => {
-    configureShell({ compact, user: ADMIN });
-    const fixture = await render();
-    expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
-    expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
-  });
+    it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach', async () => {
+      configureShell({ compact, user: ADMIN });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
+      expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
+    });
 
-  it('n’affiche « Comptes » que pour un bureau-admin', async () => {
-    configureShell({ compact, user: COACH });
-    let fixture = await render();
-    expect(q(fixture, '[data-testid="nav-comptes"]')).toBeFalsy();
+    it('n’affiche « Comptes » que pour un bureau-admin', async () => {
+      configureShell({ compact, user: COACH });
+      let fixture = await render();
+      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeFalsy();
 
-    TestBed.resetTestingModule();
-    configureShell({ compact, user: ADMIN });
-    fixture = await render();
-    expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
-  });
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: ADMIN });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
+    });
 
-  it('affiche « Événements » pour un coach et pour un bureau-admin, pas pour un visiteur ni un compte sans rôle', async () => {
-    configureShell({ compact });
-    let fixture = await render();
-    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+    it('affiche « Événements » pour un coach et pour un bureau-admin, pas pour un visiteur ni un compte sans rôle', async () => {
+      configureShell({ compact });
+      let fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
 
-    TestBed.resetTestingModule();
-    configureShell({ compact, user: SANS_ROLE });
-    fixture = await render();
-    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: SANS_ROLE });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
 
-    TestBed.resetTestingModule();
-    configureShell({ compact, user: COACH });
-    fixture = await render();
-    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: COACH });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
 
-    TestBed.resetTestingModule();
-    configureShell({ compact, user: ADMIN });
-    fixture = await render();
-    expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
-  });
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: ADMIN });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+    });
 
-  it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
-    const { auth } = configureShell({ compact, user: COACH });
-    const fixture = await render();
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      const fixture = await render();
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi
+        .spyOn(router, 'navigateByUrl')
+        .mockResolvedValue(true);
 
-    q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
-    fixture.detectChanges();
+      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      fixture.detectChanges();
 
-    expect(auth.logout).toHaveBeenCalled();
-    expect(navigateSpy).toHaveBeenCalledWith('/');
-    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
-  });
+      expect(auth.logout).toHaveBeenCalled();
+      expect(navigateSpy).toHaveBeenCalledWith('/');
+      expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+    });
 
-  it('n’utilise aucune icône Material dans les liens de session', async () => {
-    configureShell({ compact, user: ADMIN });
-    const fixture = await render();
-    expect(q(fixture, '[data-testid="session-nav"] mat-icon')).toBeFalsy();
-  });
-});
+    it('n’utilise aucune icône Material dans les liens de session', async () => {
+      configureShell({ compact, user: ADMIN });
+      const fixture = await render();
+      expect(q(fixture, '[data-testid="session-nav"] mat-icon')).toBeFalsy();
+    });
+  },
+);
 
 describe('App — zone compte (badges de rôle, email)', () => {
   it('affiche un badge par rôle porté, dans l’ordre Bureau · Coach · Joueur', async () => {
     configureShell({ compact: false, user: MULTI });
     const fixture = await render();
-    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual([
-      'Bureau',
-      'Coach',
-      'Joueur',
-    ]);
+    expect(
+      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
+    ).toEqual(['Bureau', 'Coach', 'Joueur']);
   });
 
   it('n’affiche aucun badge pour un compte sans rôle', async () => {
@@ -403,7 +470,9 @@ describe('App — zone compte (badges de rôle, email)', () => {
   it('garde le badge nommé dans la barre au format compact quand un seul rôle est porté', async () => {
     configureShell({ compact: true, user: ADMIN });
     const fixture = await render();
-    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual(['Bureau']);
+    expect(
+      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
+    ).toEqual(['Bureau']);
     expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
   });
 
@@ -415,7 +484,10 @@ describe('App — zone compte (badges de rôle, email)', () => {
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
 
     // Une vignette unique portant le nombre de rôles.
-    const summary = q(fixture, 'mat-toolbar [data-testid="role-badges-summary"]');
+    const summary = q(
+      fixture,
+      'mat-toolbar [data-testid="role-badges-summary"]',
+    );
     expect(summary).toBeTruthy();
     const badge = fixture.debugElement
       .query(By.directive(MatBadge))
@@ -427,7 +499,9 @@ describe('App — zone compte (badges de rôle, email)', () => {
       .query(By.directive(MatTooltip))
       .injector.get(MatTooltip);
     expect(tooltip.message).toBe('Bureau · Coach · Joueur');
-    expect(summary?.getAttribute('aria-label')).toContain('Bureau · Coach · Joueur');
+    expect(summary?.getAttribute('aria-label')).toContain(
+      'Bureau · Coach · Joueur',
+    );
 
     // Focusable au clavier : le tooltip s'ouvre aussi au focus, pas seulement
     // au survol souris / appui long tactile.
@@ -438,19 +512,20 @@ describe('App — zone compte (badges de rôle, email)', () => {
     configureShell({ compact: false, user: MULTI });
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
-    expect(texts(fixture, 'mat-toolbar [data-testid="role-badges"] li')).toEqual([
-      'Bureau',
-      'Coach',
-      'Joueur',
-    ]);
+    expect(
+      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
+    ).toEqual(['Bureau', 'Coach', 'Joueur']);
   });
 
   it('affiche l’email dans la barre au format étendu', async () => {
     configureShell({ compact: false, user: ADMIN });
     const fixture = await render();
-    expect(q(fixture, 'mat-toolbar [data-testid="account-email"]')?.textContent?.trim()).toBe(
-      'admin@pumas.fr',
-    );
+    expect(
+      q(
+        fixture,
+        'mat-toolbar [data-testid="account-email"]',
+      )?.textContent?.trim(),
+    ).toBe('admin@pumas.fr');
   });
 
   it('n’affiche ni email ni badge pour un visiteur, mais le bouton Connexion dans la barre', async () => {

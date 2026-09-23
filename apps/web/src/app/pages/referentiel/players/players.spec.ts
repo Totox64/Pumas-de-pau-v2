@@ -137,7 +137,9 @@ describe('Players (écran CRUD bureau-admin — US-002)', () => {
     expect(req.request.body).toEqual({ teamId: 'team-1' });
     req.flush({ player: { ...PLAYER, teamId: 'team-1' } });
 
-    httpMock.expectOne('/api/players').flush({ players: [{ ...PLAYER, teamId: 'team-1' }] });
+    httpMock
+      .expectOne('/api/players')
+      .flush({ players: [{ ...PLAYER, teamId: 'team-1' }] });
     fixture.detectChanges();
 
     httpMock.verify();

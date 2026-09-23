@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       env:
-        description: "Environnement cible (dev|staging)."
+        description: 'Environnement cible (dev|staging).'
         type: string
         required: true
       ref:
@@ -29,10 +29,10 @@ on:
         description: "database_id D1 de l'env (binding DB)."
         value: ${{ jobs.apply.outputs.d1_id }}
       kv_sessions_id:
-        description: "id du namespace KV sessions (binding SESSIONS)."
+        description: 'id du namespace KV sessions (binding SESSIONS).'
         value: ${{ jobs.apply.outputs.kv_sessions_id }}
       kv_cache_id:
-        description: "id du namespace KV cache (binding CACHE)."
+        description: 'id du namespace KV cache (binding CACHE).'
         value: ${{ jobs.apply.outputs.kv_cache_id }}
 
 permissions:

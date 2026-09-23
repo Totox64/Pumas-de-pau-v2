@@ -175,10 +175,14 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
   it('une entrée `$club-font-faces` par graisse livrée : Archivo 400/500/600/700, Archivo Narrow 400/700 (charte §C)', () => {
     const content = readTheme('_typography.scss');
     for (const weight of [400, 500, 600, 700]) {
-      expect(content).toMatch(new RegExp(`archivo-latin-${weight}-normal\\.woff2`));
+      expect(content).toMatch(
+        new RegExp(`archivo-latin-${weight}-normal\\.woff2`),
+      );
     }
     for (const weight of [400, 700]) {
-      expect(content).toMatch(new RegExp(`archivo-narrow-latin-${weight}-normal\\.woff2`));
+      expect(content).toMatch(
+        new RegExp(`archivo-narrow-latin-${weight}-normal\\.woff2`),
+      );
     }
   });
 
@@ -196,10 +200,22 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
 
   it('les fichiers `.woff2` référencés existent réellement sur disque (`apps/web/public/theme/fonts/`)', () => {
     for (const weight of [400, 500, 600, 700]) {
-      expect(existsSync(join(fontsDir, 'archivo', `archivo-latin-${weight}-normal.woff2`))).toBe(true);
+      expect(
+        existsSync(
+          join(fontsDir, 'archivo', `archivo-latin-${weight}-normal.woff2`),
+        ),
+      ).toBe(true);
     }
     for (const weight of [400, 700]) {
-      expect(existsSync(join(fontsDir, 'archivo-narrow', `archivo-narrow-latin-${weight}-normal.woff2`))).toBe(true);
+      expect(
+        existsSync(
+          join(
+            fontsDir,
+            'archivo-narrow',
+            `archivo-narrow-latin-${weight}-normal.woff2`,
+          ),
+        ),
+      ).toBe(true);
     }
   });
 });

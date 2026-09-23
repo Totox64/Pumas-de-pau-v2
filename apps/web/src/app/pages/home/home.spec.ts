@@ -6,7 +6,16 @@ describe('Home', () => {
   it('affiche un texte de bienvenue par défaut (non connecté)', () => {
     TestBed.configureTestingModule({
       imports: [Home],
-      providers: [{ provide: AuthService, useValue: { isAuthenticated: () => false, roles: () => [], currentUser: () => null } }],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            isAuthenticated: () => false,
+            roles: () => [],
+            currentUser: () => null,
+          },
+        },
+      ],
     });
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
@@ -16,10 +25,27 @@ describe('Home', () => {
   });
 
   it('affiche le bandeau « attend ses accès » pour un connecté sans rôle', () => {
-    TestBed.configureTestingModule({ imports: [Home], providers: [{ provide: AuthService, useValue: {
-      isAuthenticated: () => true, roles: () => [],
-      currentUser: () => ({ id: 'u', email: 'l@x.fr', firstName: 'Lucas', lastName: 'Etchegaray', birthDate: '2011-11-28', roles: [], createdAt: '' }),
-    } }] });
+    TestBed.configureTestingModule({
+      imports: [Home],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            isAuthenticated: () => true,
+            roles: () => [],
+            currentUser: () => ({
+              id: 'u',
+              email: 'l@x.fr',
+              firstName: 'Lucas',
+              lastName: 'Etchegaray',
+              birthDate: '2011-11-28',
+              roles: [],
+              createdAt: '',
+            }),
+          },
+        },
+      ],
+    });
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';

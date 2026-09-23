@@ -2,60 +2,146 @@
 <header class="edit__head">
   <div>
     <p class="edit__kicker">Modifier le compte</p>
-    <h2 mat-dialog-title class="edit__title">{{ data.account.firstName }} {{ data.account.lastName }}</h2>
-    <p class="edit__meta">{{ data.isSelf ? 'Votre compte' : data.account.email + ' · email non modifiable' }}</p>
+    <h2 mat-dialog-title class="edit__title">
+      {{ data.account.firstName }} {{ data.account.lastName }}
+    </h2>
+    <p class="edit__meta">
+      {{ data.isSelf ? 'Votre compte' : data.account.email + ' · email non
+      modifiable' }}
+    </p>
   </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()"><mat-icon>close</mat-icon></button>
+  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()">
+    <mat-icon>close</mat-icon>
+  </button>
 </header>
 
 <mat-dialog-content>
   @if (banner(); as b) {
-    <div class="edit__banner" [class.edit__banner--info]="b.tone === 'info'" role="alert" data-testid="banner">
-      <strong>{{ b.title }}</strong><span>{{ b.text }}</span>
-      @if (b.reload) { <button mat-button type="button" (click)="reloadStale()">Fermer et recharger la liste</button> }
-    </div>
+  <div
+    class="edit__banner"
+    [class.edit__banner--info]="b.tone === 'info'"
+    role="alert"
+    data-testid="banner"
+  >
+    <strong>{{ b.title }}</strong><span>{{ b.text }}</span> @if (b.reload) {
+    <button mat-button type="button" (click)="reloadStale()">
+      Fermer et recharger la liste
+    </button>
+    }
+  </div>
   }
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="edit__form">
     <div class="edit__row">
-      <mat-form-field appearance="outline"><mat-label>Nom</mat-label><input matInput formControlName="lastName" />
-        @if (form.controls.lastName.hasError('required')) { <mat-error>Le nom est obligatoire.</mat-error> }</mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>Prénom</mat-label><input matInput formControlName="firstName" />
-        @if (form.controls.firstName.hasError('required')) { <mat-error>Le prénom est obligatoire.</mat-error> }</mat-form-field>
+      <mat-form-field appearance="outline"
+        ><mat-label>Nom</mat-label
+        ><input matInput formControlName="lastName" /> @if
+        (form.controls.lastName.hasError('required')) {
+        <mat-error>Le nom est obligatoire.</mat-error> }</mat-form-field
+      >
+      <mat-form-field appearance="outline"
+        ><mat-label>Prénom</mat-label
+        ><input matInput formControlName="firstName" /> @if
+        (form.controls.firstName.hasError('required')) {
+        <mat-error>Le prénom est obligatoire.</mat-error> }</mat-form-field
+      >
     </div>
     <div class="edit__row">
-      <mat-form-field appearance="outline"><mat-label>Date de naissance</mat-label><input matInput type="date" formControlName="birthDate" />
-        <mat-hint>@if (age() !== null) { {{ age() }} ans · calculé, non stocké }</mat-hint>
-        @if (form.controls.birthDate.hasError('required')) { <mat-error>La date de naissance est obligatoire.</mat-error> }
-        @else if (form.controls.birthDate.hasError('birthDate')) { <mat-error>Date invalide. Date réelle et non future.</mat-error> }</mat-form-field>
-      <mat-form-field appearance="outline"><mat-label>Numéro de licence</mat-label><input matInput type="number" inputmode="numeric" formControlName="licenceNumber" />
+      <mat-form-field appearance="outline"
+        ><mat-label>Date de naissance</mat-label
+        ><input matInput type="date" formControlName="birthDate" />
+        <mat-hint
+          >@if (age() !== null) { {{ age() }} ans · calculé, non stocké
+          }</mat-hint
+        >
+        @if (form.controls.birthDate.hasError('required')) {
+        <mat-error>La date de naissance est obligatoire.</mat-error> } @else if
+        (form.controls.birthDate.hasError('birthDate')) {
+        <mat-error>Date invalide. Date réelle et non future.</mat-error>
+        }</mat-form-field
+      >
+      <mat-form-field appearance="outline"
+        ><mat-label>Numéro de licence</mat-label
+        ><input
+          matInput
+          type="number"
+          inputmode="numeric"
+          formControlName="licenceNumber"
+        />
         <mat-hint>Entier, optionnel, unique</mat-hint>
-        @if (form.controls.licenceNumber.hasError('integer')) { <mat-error>Nombre entier attendu.</mat-error> }
-        @else if (form.controls.licenceNumber.hasError('server')) { <mat-error>{{ form.controls.licenceNumber.getError('server') }}</mat-error> }</mat-form-field>
+        @if (form.controls.licenceNumber.hasError('integer')) {
+        <mat-error>Nombre entier attendu.</mat-error> } @else if
+        (form.controls.licenceNumber.hasError('server')) {
+        <mat-error
+          >{{ form.controls.licenceNumber.getError('server') }}</mat-error
+        >
+        }</mat-form-field
+      >
     </div>
-    <mat-form-field appearance="outline"><mat-label>Catégorie</mat-label>
-      <mat-select formControlName="categoryId"><mat-option [value]="null">Aucune</mat-option>
-        @for (c of data.categories; track c.id) { <mat-option [value]="c.id">{{ c.name }}</mat-option> }</mat-select>
+    <mat-form-field appearance="outline"
+      ><mat-label>Catégorie</mat-label>
+      <mat-select formControlName="categoryId"
+        ><mat-option [value]="null">Aucune</mat-option> @for (c of
+        data.categories; track c.id) {
+        <mat-option [value]="c.id">{{ c.name }}</mat-option> }</mat-select
+      >
       <mat-hint>Référentiel · option « Aucune » disponible</mat-hint>
-      @if (form.controls.categoryId.hasError('server')) { <mat-error>{{ form.controls.categoryId.getError('server') }}</mat-error> }</mat-form-field>
-    <mat-form-field appearance="outline"><mat-label>Équipes</mat-label>
+      @if (form.controls.categoryId.hasError('server')) {
+      <mat-error>{{ form.controls.categoryId.getError('server') }}</mat-error>
+      }</mat-form-field
+    >
+    <mat-form-field appearance="outline"
+      ><mat-label>Équipes</mat-label>
       <mat-select formControlName="teamIds" multiple>
-        @for (t of data.teams; track t.id) { <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select>
-      <mat-hint>Liste simple, sans qualificatif de capacité</mat-hint></mat-form-field>
+        @for (t of data.teams; track t.id) {
+        <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select
+      >
+      <mat-hint
+        >Liste simple, sans qualificatif de capacité</mat-hint
+      ></mat-form-field
+    >
     <fieldset class="edit__roles" formGroupName="roles">
-      <legend>Rôles <span>— cumulables, indépendants, la liste peut être vide</span></legend>
+      <legend>
+        Rôles <span>— cumulables, indépendants, la liste peut être vide</span>
+      </legend>
       @for (r of roles; track r) {
-        <mat-checkbox [formControlName]="r"><strong>{{ r === 'bureau-admin' ? 'Bureau admin' : (r === 'coach' ? 'Coach' : 'Joueur') }}</strong>
-          <span class="edit__help">{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer votre propre rôle bureau admin. Demandez à un autre membre du bureau.' : roleHelp[r] }}</span></mat-checkbox>
+      <mat-checkbox [formControlName]="r"
+        ><strong
+          >{{ r === 'bureau-admin' ? 'Bureau admin' : (r === 'coach' ? 'Coach' :
+          'Joueur') }}</strong
+        >
+        <span class="edit__help"
+          >{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer
+          votre propre rôle bureau admin. Demandez à un autre membre du bureau.'
+          : roleHelp[r] }}</span
+        ></mat-checkbox
+      >
       }
-      <p class="edit__note">Un changement de rôles s’applique à la prochaine connexion du membre.</p>
+      <p class="edit__note">
+        Un changement de rôles s’applique à la prochaine connexion du membre.
+      </p>
     </fieldset>
   </form>
 </mat-dialog-content>
 
 <mat-dialog-actions class="edit__actions">
-  <button mat-button type="button" class="edit__delete" data-testid="delete" [disabled]="data.isSelf" (click)="askDelete()">Supprimer ce compte</button>
-  @if (data.isSelf) { <span class="edit__help">La suppression est désactivée sur votre propre compte.</span> }
+  <button
+    mat-button
+    type="button"
+    class="edit__delete"
+    data-testid="delete"
+    [disabled]="data.isSelf"
+    (click)="askDelete()"
+  >
+    Supprimer ce compte
+  </button>
+  @if (data.isSelf) {
+  <span class="edit__help"
+    >La suppression est désactivée sur votre propre compte.</span
+  >
+  }
   <span class="edit__spacer"></span>
   <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
-  <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">Enregistrer</button>
+  <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">
+    Enregistrer
+  </button>
 </mat-dialog-actions>

@@ -51,14 +51,14 @@ export class PlayerRepository {
     const id = crypto.randomUUID();
     await this.db
       .prepare(
-        'INSERT INTO players (id, first_name, last_name, birth_date, team_id) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO players (id, first_name, last_name, birth_date, team_id) VALUES (?, ?, ?, ?, ?)',
       )
       .bind(
         id,
         input.firstName,
         input.lastName,
         input.birthDate,
-        input.teamId ?? null
+        input.teamId ?? null,
       )
       .run();
     const created = await this.findById(id);
@@ -87,7 +87,7 @@ export class PlayerRepository {
   async listByTeam(teamId: string): Promise<PlayerDto[]> {
     const { results } = await this.db
       .prepare(
-        'SELECT * FROM players WHERE team_id = ? ORDER BY last_name, first_name'
+        'SELECT * FROM players WHERE team_id = ? ORDER BY last_name, first_name',
       )
       .bind(teamId)
       .all<PlayerRow>();
@@ -97,18 +97,17 @@ export class PlayerRepository {
   /** Met à jour un joueur (champs optionnels). Renvoie le DTO, ou `null`. */
   async update(
     id: string,
-    input: UpdatePlayerInput
+    input: UpdatePlayerInput,
   ): Promise<PlayerDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     const firstName = input.firstName ?? existing.firstName;
     const lastName = input.lastName ?? existing.lastName;
     const birthDate = input.birthDate ?? existing.birthDate;
-    const teamId =
-      input.teamId !== undefined ? input.teamId : existing.teamId;
+    const teamId = input.teamId !== undefined ? input.teamId : existing.teamId;
     await this.db
       .prepare(
-        `UPDATE players SET first_name = ?, last_name = ?, birth_date = ?, team_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+        `UPDATE players SET first_name = ?, last_name = ?, birth_date = ?, team_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
       )
       .bind(firstName, lastName, birthDate, teamId, id)
       .run();
@@ -122,13 +121,13 @@ export class PlayerRepository {
    */
   async assignTeam(
     id: string,
-    teamId: string | null
+    teamId: string | null,
   ): Promise<PlayerDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     await this.db
       .prepare(
-        `UPDATE players SET team_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+        `UPDATE players SET team_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
       )
       .bind(teamId, id)
       .run();

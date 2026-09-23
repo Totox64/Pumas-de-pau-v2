@@ -96,10 +96,7 @@ describe('projectPlayerForRoles — décision PO E5 (aucun nominatif public)', (
 
   it('aucun rôle : AUCUN champ personnel pour un mineur NI un majeur', () => {
     for (const p of [minor, adult]) {
-      const projected = projectPlayerForRoles(p, []) as Record<
-        string,
-        unknown
-      >;
+      const projected = projectPlayerForRoles(p, []) as Record<string, unknown>;
       for (const field of PLAYER_PERSONAL_FIELDS) {
         expect(projected).not.toHaveProperty(field);
       }

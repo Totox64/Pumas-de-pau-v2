@@ -1,5 +1,9 @@
 import {
-  EVENT_TYPES, checkEventTimes, isEventType, validLocalDate, validLocalDateTime,
+  EVENT_TYPES,
+  checkEventTimes,
+  isEventType,
+  validLocalDate,
+  validLocalDateTime,
 } from './evenements';
 import { REFERENTIEL_ERROR_CODES } from './referentiel';
 
@@ -45,18 +49,50 @@ describe('validLocalDateTime', () => {
 
 describe('checkEventTimes', () => {
   it('fin = début refusée, fin le lendemain acceptée', () => {
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T18:00', null)).toBe('END_NOT_AFTER_START');
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T17:00', null)).toBe('END_NOT_AFTER_START');
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-22T01:00', null)).toBeNull();
+    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T18:00', null)).toBe(
+      'END_NOT_AFTER_START',
+    );
+    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T17:00', null)).toBe(
+      'END_NOT_AFTER_START',
+    );
+    expect(
+      checkEventTimes('2026-09-21T18:00', '2026-09-22T01:00', null),
+    ).toBeNull();
   });
   it('rdv = début accepté, rdv après début refusé, rdv null accepté', () => {
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', '2026-09-21T18:00')).toBeNull();
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', '2026-09-21T17:40')).toBeNull();
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', '2026-09-21T18:01')).toBe('MEETING_AFTER_START');
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', null)).toBeNull();
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T18:00',
+      ),
+    ).toBeNull();
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T17:40',
+      ),
+    ).toBeNull();
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T18:01',
+      ),
+    ).toBe('MEETING_AFTER_START');
+    expect(
+      checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', null),
+    ).toBeNull();
   });
   it('signale la fin avant le rendez-vous', () => {
-    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T18:00', '2026-09-21T19:00')).toBe('END_NOT_AFTER_START');
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T18:00',
+        '2026-09-21T19:00',
+      ),
+    ).toBe('END_NOT_AFTER_START');
   });
 });
 

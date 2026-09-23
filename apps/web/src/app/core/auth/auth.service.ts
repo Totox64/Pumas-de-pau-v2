@@ -37,7 +37,9 @@ export class AuthService {
   readonly currentUser = this.userSignal.asReadonly();
 
   /** Rôles en vigueur (figés dans la session) ; `[]` hors session ou sans rôle. */
-  readonly roles = computed<readonly Role[]>(() => this.userSignal()?.roles ?? []);
+  readonly roles = computed<readonly Role[]>(
+    () => this.userSignal()?.roles ?? [],
+  );
 
   /** Vrai si une session est active. */
   readonly isAuthenticated = computed(() => this.userSignal() !== null);

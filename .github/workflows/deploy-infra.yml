@@ -12,14 +12,14 @@ on:
   workflow_dispatch:
     inputs:
       env:
-        description: "Environnement cible."
+        description: 'Environnement cible.'
         type: choice
         required: true
         options:
           - dev
           - staging
       mode:
-        description: "plan-only (produit/archive le plan) ou apply (init/plan/apply)."
+        description: 'plan-only (produit/archive le plan) ou apply (init/plan/apply).'
         type: choice
         required: true
         default: plan-only

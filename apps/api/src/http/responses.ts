@@ -18,7 +18,7 @@ export function error<Code extends string>(
   c: Context,
   status: ContentfulStatusCode,
   code: Code,
-  message: string
+  message: string,
 ): Response {
   const body: ErrorResponse<Code> = { error: { code, message } };
   return c.json(body, status);

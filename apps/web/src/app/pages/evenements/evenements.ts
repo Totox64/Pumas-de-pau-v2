@@ -1,5 +1,12 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -7,13 +14,33 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { hasRole, type EventDto, type EventType, type TeamDto } from '@pumas/shared-contracts';
+import {
+  hasRole,
+  type EventDto,
+  type EventType,
+  type TeamDto,
+} from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
-import { formatMonthName, groupByDay, monthBounds, monthOf, pastWindow, todayLocal, upcomingWindow } from './calendrier';
-import { EvenementDialogue, type EvenementDialogueData, type EvenementDialogueResult } from './evenement-dialogue';
-import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
+import {
+  formatMonthName,
+  groupByDay,
+  monthBounds,
+  monthOf,
+  pastWindow,
+  todayLocal,
+  upcomingWindow,
+} from './calendrier';
+import {
+  EvenementDialogue,
+  type EvenementDialogueData,
+  type EvenementDialogueResult,
+} from './evenement-dialogue';
+import {
+  EvenementsFiltresDialogue,
+  type EvenementsFiltresData,
+} from './evenements-filtres-dialogue';
 import { EvenementsListe } from './evenements-liste';
 import { EvenementsMois } from './evenements-mois';
 
@@ -26,11 +53,17 @@ function readStoredView(): View | null {
   try {
     const v = localStorage.getItem(VIEW_KEY);
     return v === 'liste' || v === 'mois' ? v : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 function storeView(view: View): void {
-  try { localStorage.setItem(VIEW_KEY, view); } catch { /* stockage indisponible : préférence non mémorisée */ }
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    /* stockage indisponible : préférence non mémorisée */
+  }
 }
 
 /**
@@ -42,7 +75,16 @@ function storeView(view: View): void {
  */
 @Component({
   selector: 'app-evenements',
-  imports: [MatButtonModule, MatButtonToggleModule, MatChipsModule, MatDialogModule, MatIconModule, MatSnackBarModule, EvenementsListe, EvenementsMois],
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatIconModule,
+    MatSnackBarModule,
+    EvenementsListe,
+    EvenementsMois,
+  ],
   templateUrl: './evenements.html',
   styleUrl: './evenements.scss',
 })
@@ -54,9 +96,13 @@ export class Evenements {
   private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly today = todayLocal();
-  protected readonly isBureauAdmin = computed(() => hasRole(this.auth.roles(), 'bureau-admin'));
+  protected readonly isBureauAdmin = computed(() =>
+    hasRole(this.auth.roles(), 'bureau-admin'),
+  );
   protected readonly isCompact = toSignal(
-    this.breakpoints.observe([Breakpoints.XSmall, Breakpoints.Small]).pipe(map((r) => r.matches)),
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
     { initialValue: false },
   );
 
@@ -69,7 +115,9 @@ export class Evenements {
 
   /** `null` tant que l'utilisateur n'a pas basculé et qu'aucune préférence n'est mémorisée. */
   private readonly chosenView = signal<View | null>(readStoredView());
-  protected readonly view = computed<View>(() => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'));
+  protected readonly view = computed<View>(
+    () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
+  );
   protected readonly periode = signal<Periode>('a-venir');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);
@@ -77,45 +125,84 @@ export class Evenements {
   protected readonly filterType = signal<EventType | null>(null);
 
   /** Un filtre équipe ou type est actif (≠ Toutes/Tous) : pastille sur le ⋮ mobile. */
-  protected readonly filtersActive = computed(() => this.filterTeam() !== null || this.filterType() !== null);
-  protected readonly noTeams = computed(() => this.teamsLoaded() && this.teams().length === 0);
-  protected readonly teamName = (id: string): string => this.teams().find((t) => t.id === id)?.name ?? id;
-  protected readonly myTeamsLabel = computed(() => this.teams().map((t) => t.name).join(', '));
+  protected readonly filtersActive = computed(
+    () => this.filterTeam() !== null || this.filterType() !== null,
+  );
+  protected readonly noTeams = computed(
+    () => this.teamsLoaded() && this.teams().length === 0,
+  );
+  protected readonly teamName = (id: string): string =>
+    this.teams().find((t) => t.id === id)?.name ?? id;
+  protected readonly myTeamsLabel = computed(() =>
+    this.teams()
+      .map((t) => t.name)
+      .join(', '),
+  );
 
   /** Fenêtre chargée : mois affiché, ou 12 mois à venir / passés en liste. */
   private readonly window = computed(() =>
-    this.view() === 'mois' ? monthBounds(this.month()) : this.periode() === 'a-venir' ? upcomingWindow(this.today) : pastWindow(this.today));
+    this.view() === 'mois'
+      ? monthBounds(this.month())
+      : this.periode() === 'a-venir'
+        ? upcomingWindow(this.today)
+        : pastWindow(this.today),
+  );
 
   protected readonly visible = computed(() => {
     const team = this.filterTeam();
     const type = this.filterType();
-    const list = this.events().filter((e) => (!team || e.teamId === team) && (!type || e.type === type));
+    const list = this.events().filter(
+      (e) => (!team || e.teamId === team) && (!type || e.type === type),
+    );
     // Vue Liste « Passé » : jours du plus récent au plus ancien, mais ordre
     // horaire croissant À L'INTÉRIEUR d'un jour. On inverse les GROUPES (pas la
     // liste plate, qui inverserait aussi l'intra-jour).
     return this.view() === 'liste' && this.periode() === 'passe'
-      ? groupByDay(list).slice().reverse().flatMap((g) => [...g.events])
+      ? groupByDay(list)
+          .slice()
+          .reverse()
+          .flatMap((g) => [...g.events])
       : list;
   });
   protected readonly counts = computed(() => {
     const list = this.visible();
-    return { total: list.length, matchs: list.filter((e) => e.type === 'match').length, entrainements: list.filter((e) => e.type === 'entrainement').length };
+    return {
+      total: list.length,
+      matchs: list.filter((e) => e.type === 'match').length,
+      entrainements: list.filter((e) => e.type === 'entrainement').length,
+    };
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
-  protected readonly emptyMonth = computed(() => this.view() === 'mois' && !this.loading() && !this.loadError() && this.visible().length === 0);
+  protected readonly emptyMonth = computed(
+    () =>
+      this.view() === 'mois' &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.visible().length === 0,
+  );
   /** Mois affiché non vide, mais le filtre équipe/type courant masque tous ses événements. */
-  protected readonly emptyMonthFiltered = computed(() => this.emptyMonth() && this.filtersActive() && this.events().length > 0);
+  protected readonly emptyMonthFiltered = computed(
+    () => this.emptyMonth() && this.filtersActive() && this.events().length > 0,
+  );
 
   constructor() {
     this.evenements.listTeams().subscribe({
-      next: (teams) => { this.teams.set(teams); this.teamsLoaded.set(true); },
-      error: () => { this.teamsError.set(true); this.teamsLoaded.set(true); },
+      next: (teams) => {
+        this.teams.set(teams);
+        this.teamsLoaded.set(true);
+      },
+      error: () => {
+        this.teamsError.set(true);
+        this.teamsLoaded.set(true);
+      },
     });
     // Recharge à chaque changement de fenêtre (vue, période, mois) dès que le périmètre est connu et non vide.
     effect(() => {
       const w = this.window();
       const ready = this.teamsLoaded() && this.teams().length > 0;
-      untracked(() => { if (ready) this.load(w); });
+      untracked(() => {
+        if (ready) this.load(w);
+      });
     });
   }
 
@@ -126,8 +213,16 @@ export class Evenements {
       // Une réponse d'une fenêtre entre-temps abandonnée (navigation rapide entre
       // mois/périodes) est ignorée : sans cette garde, une réponse tardive pourrait
       // écraser les données de la fenêtre courante (bug d'ordonnancement).
-      next: (events) => { if (this.isStaleWindow(w)) return; this.events.set(events); this.loading.set(false); },
-      error: () => { if (this.isStaleWindow(w)) return; this.loading.set(false); this.loadError.set(true); },
+      next: (events) => {
+        if (this.isStaleWindow(w)) return;
+        this.events.set(events);
+        this.loading.set(false);
+      },
+      error: () => {
+        if (this.isStaleWindow(w)) return;
+        this.loading.set(false);
+        this.loadError.set(true);
+      },
     });
   }
 
@@ -142,22 +237,47 @@ export class Evenements {
     storeView(view);
   }
 
-  protected setPeriode(p: Periode): void { this.periode.set(p); }
-  protected setMonth(m: string): void { this.month.set(m); this.selectedDay.set(null); }
-  protected goToday(): void { this.setMonth(monthOf(this.today)); }
-  protected setFilterTeam(id: string | null): void { this.filterTeam.set(id); }
-  protected setFilterType(t: EventType | null): void { this.filterType.set(t); }
-  protected clearFilters(): void { this.filterTeam.set(null); this.filterType.set(null); }
+  protected setPeriode(p: Periode): void {
+    this.periode.set(p);
+  }
+  protected setMonth(m: string): void {
+    this.month.set(m);
+    this.selectedDay.set(null);
+  }
+  protected goToday(): void {
+    this.setMonth(monthOf(this.today));
+  }
+  protected setFilterTeam(id: string | null): void {
+    this.filterTeam.set(id);
+  }
+  protected setFilterType(t: EventType | null): void {
+    this.filterType.set(t);
+  }
+  protected clearFilters(): void {
+    this.filterTeam.set(null);
+    this.filterType.set(null);
+  }
 
   /** Mobile : ouvre le dialogue de filtres (équipe/type) en plein écran, appliqué en direct. */
   protected openFilters(): void {
     const data: EvenementsFiltresData = {
-      teams: this.teams(), team: this.filterTeam(), type: this.filterType(),
-      onTeam: (id) => this.setFilterTeam(id), onType: (t) => this.setFilterType(t),
+      teams: this.teams(),
+      team: this.filterTeam(),
+      type: this.filterType(),
+      onTeam: (id) => this.setFilterTeam(id),
+      onType: (t) => this.setFilterType(t),
     };
-    this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(EvenementsFiltresDialogue, {
-      data, width: '100vw', maxWidth: '100vw', height: '100dvh', panelClass: 'ev-filtres-dialog', autoFocus: 'first-tabbable',
-    });
+    this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(
+      EvenementsFiltresDialogue,
+      {
+        data,
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100dvh',
+        panelClass: 'ev-filtres-dialog',
+        autoFocus: 'first-tabbable',
+      },
+    );
   }
 
   /** Desktop : sélectionne et ouvre la création pré-remplie ; compact : sélectionne seulement. */
@@ -168,19 +288,36 @@ export class Evenements {
 
   protected openCreate(initialDate?: string): void {
     if (this.noTeams()) return;
-    this.open({ mode: 'create', teams: this.teams(), initialDate, teamName: this.teamName });
+    this.open({
+      mode: 'create',
+      teams: this.teams(),
+      initialDate,
+      teamName: this.teamName,
+    });
   }
 
   protected openEdit(event: EventDto): void {
-    this.open({ mode: 'edit', event, teams: this.teams(), teamName: this.teamName });
+    this.open({
+      mode: 'edit',
+      event,
+      teams: this.teams(),
+      teamName: this.teamName,
+    });
   }
 
   private open(data: EvenementDialogueData): void {
     const compact = this.isCompact();
     this.dialog
-      .open<EvenementDialogue, EvenementDialogueData, EvenementDialogueResult>(EvenementDialogue, {
-        data, width: compact ? '100vw' : '640px', maxWidth: '100vw', height: compact ? '100dvh' : undefined, autoFocus: 'first-tabbable',
-      })
+      .open<EvenementDialogue, EvenementDialogueData, EvenementDialogueResult>(
+        EvenementDialogue,
+        {
+          data,
+          width: compact ? '100vw' : '640px',
+          maxWidth: '100vw',
+          height: compact ? '100dvh' : undefined,
+          autoFocus: 'first-tabbable',
+        },
+      )
       .afterClosed()
       .subscribe((result) => this.applyResult(result, data.event));
   }
@@ -192,14 +329,19 @@ export class Evenements {
     return day >= from && day <= to;
   }
 
-  private applyResult(result: EvenementDialogueResult | undefined, edited?: EventDto): void {
+  private applyResult(
+    result: EvenementDialogueResult | undefined,
+    edited?: EventDto,
+  ): void {
     if (!result) return;
-    const byStart = (a: EventDto, b: EventDto): number => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
+    const byStart = (a: EventDto, b: EventDto): number =>
+      a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id);
     // Fusion optimiste bornée à la fenêtre chargée : un événement créé/déplacé hors fenêtre
     // (ex. création au mois courant alors qu'un autre mois est affiché) fausserait le comptage
     // et resterait invisible ; on l'omet et le prochain rechargement de sa fenêtre le montrera.
     if (result.kind === 'created') {
-      if (this.inWindow(result.event)) this.events.update((list) => [...list, result.event].sort(byStart));
+      if (this.inWindow(result.event))
+        this.events.update((list) => [...list, result.event].sort(byStart));
     } else if (result.kind === 'updated') {
       const updated = result.event;
       this.events.update((list) => {

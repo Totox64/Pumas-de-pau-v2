@@ -8,13 +8,25 @@ import type { EventDto, EventType } from '@pumas/shared-contracts';
  * pour ne jamais subir le fuseau du navigateur ni l'heure d'été.
  */
 
-export const WEEKDAYS_LONG = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const;
+export const WEEKDAYS_LONG = [
+  'Lundi',
+  'Mardi',
+  'Mercredi',
+  'Jeudi',
+  'Vendredi',
+  'Samedi',
+  'Dimanche',
+] as const;
 export const WEEKDAYS_SHORT = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 function parts(date: string): { y: number; m: number; d: number } {
-  return { y: Number(date.slice(0, 4)), m: Number(date.slice(5, 7)), d: Number(date.slice(8, 10)) };
+  return {
+    y: Number(date.slice(0, 4)),
+    m: Number(date.slice(5, 7)),
+    d: Number(date.slice(8, 10)),
+  };
 }
 
 function toDate(utcMs: number): string {
@@ -49,7 +61,10 @@ export function addMonths(month: string, delta: number): string {
 
 export function addMinutes(dt: string, minutes: number): string {
   const { y, m, d } = parts(dt);
-  const x = new Date(Date.UTC(y, m - 1, d, Number(dt.slice(11, 13)), Number(dt.slice(14, 16))) + minutes * 60_000);
+  const x = new Date(
+    Date.UTC(y, m - 1, d, Number(dt.slice(11, 13)), Number(dt.slice(14, 16))) +
+      minutes * 60_000,
+  );
   return `${toDate(x.getTime())}T${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`;
 }
 
@@ -60,14 +75,17 @@ export function monthBounds(month: string): { from: string; to: string } {
 }
 
 /** Cases de la grille (lundi en tête, semaines complètes) : 28, 35 ou 42. */
-export function monthCells(month: string): readonly { date: string; inMonth: boolean }[] {
+export function monthCells(
+  month: string,
+): readonly { date: string; inMonth: boolean }[] {
   const { from, to } = monthBounds(month);
   const firstDow = (new Date(toUtc(from)).getUTCDay() + 6) % 7; // lundi = 0
   const lastDow = (new Date(toUtc(to)).getUTCDay() + 6) % 7;
   const start = addDays(from, -firstDow);
   const end = addDays(to, 6 - lastDow);
   const cells: { date: string; inMonth: boolean }[] = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) cells.push({ date: d, inMonth: monthOf(d) === month });
+  for (let d = start; d <= end; d = addDays(d, 1))
+    cells.push({ date: d, inMonth: monthOf(d) === month });
   return cells;
 }
 
@@ -85,7 +103,9 @@ export function pastWindow(today: string): { from: string; to: string } {
   return { from: shiftYears(today, -1), to: addDays(today, -1) };
 }
 
-export function groupByDay(events: readonly EventDto[]): readonly { date: string; events: readonly EventDto[] }[] {
+export function groupByDay(
+  events: readonly EventDto[],
+): readonly { date: string; events: readonly EventDto[] }[] {
   const groups: { date: string; events: EventDto[] }[] = [];
   for (const e of events) {
     const date = dateOf(e.startsAt);
@@ -104,29 +124,47 @@ export function typeLabelShort(type: EventType): string {
   return type === 'match' ? 'Match' : 'Entraîn.';
 }
 
-export function eventLabel(event: Pick<EventDto, 'type' | 'title'>, teamName: string): string {
+export function eventLabel(
+  event: Pick<EventDto, 'type' | 'title'>,
+  teamName: string,
+): string {
   return event.title ?? `${typeLabel(event.type)} ${teamName}`;
 }
 
-const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const capitalize = (s: string): string =>
+  s.charAt(0).toUpperCase() + s.slice(1);
 
 function fmt(date: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options }).format(new Date(toUtc(date)));
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'UTC',
+    ...options,
+  }).format(new Date(toUtc(date)));
 }
 
 /** « Lundi 21 septembre ». */
 export function formatDayLong(date: string): string {
-  return capitalize(fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }));
+  return capitalize(
+    fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }),
+  );
 }
 
 /** « Lun. 21 sept. ». */
 export function formatDayShort(date: string): string {
-  return capitalize(fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }));
+  return capitalize(
+    fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }),
+  );
 }
 
 /** « Samedi 26 septembre 2026 ». */
 export function formatDayFull(date: string): string {
-  return capitalize(fmt(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+  return capitalize(
+    fmt(date, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+  );
 }
 
 /** « septembre ». */
@@ -135,6 +173,9 @@ export function formatMonthName(month: string): string {
 }
 
 /** { name: « Septembre », year: « 2026 » }. */
-export function formatMonthTitle(month: string): { name: string; year: string } {
+export function formatMonthTitle(month: string): {
+  name: string;
+  year: string;
+} {
   return { name: capitalize(formatMonthName(month)), year: month.slice(0, 4) };
 }

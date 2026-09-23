@@ -24,7 +24,10 @@ import { fileURLToPath } from 'node:url';
  * @param {{ env: string, d1Id: string, kvSessionsId: string, kvCacheId: string }} ids
  * @returns {string} Le contenu avec les ids injectés.
  */
-export function injectWranglerIds(toml, { env, d1Id, kvSessionsId, kvCacheId }) {
+export function injectWranglerIds(
+  toml,
+  { env, d1Id, kvSessionsId, kvCacheId },
+) {
   const suffix = env.toUpperCase();
   const replacements = [
     [`REMPLIR_D1_${suffix}`, d1Id],

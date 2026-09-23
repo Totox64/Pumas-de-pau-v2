@@ -49,7 +49,8 @@ describe('Manifest PWA — icônes maskable/any (DT-009)', () => {
   it('ne combine jamais `maskable` et `any` sur la même image (anti-rognage)', () => {
     for (const icon of icons) {
       const purposes = purposesOf(icon);
-      const combinesBoth = purposes.includes('maskable') && purposes.includes('any');
+      const combinesBoth =
+        purposes.includes('maskable') && purposes.includes('any');
       expect(combinesBoth, `${icon.src} combine maskable+any`).toBe(false);
     }
   });
@@ -72,12 +73,17 @@ describe('Manifest PWA — icônes maskable/any (DT-009)', () => {
     // zone de sécurité ; on verrouille au moins que l'entrée `maskable` ne
     // pointe pas (ou ne recopie pas) l'icône plein-cadre `any` de même taille —
     // ce qui réintroduirait exactement le rognage corrigé.
-    const maskableIcons = icons.filter((i) => purposesOf(i).includes('maskable'));
+    const maskableIcons = icons.filter((i) =>
+      purposesOf(i).includes('maskable'),
+    );
     for (const maskable of maskableIcons) {
       const anyTwin = icons.find(
         (i) => i.sizes === maskable.sizes && purposesOf(i).includes('any'),
       );
-      expect(anyTwin, `aucune icône any en ${maskable.sizes} à comparer`).toBeDefined();
+      expect(
+        anyTwin,
+        `aucune icône any en ${maskable.sizes} à comparer`,
+      ).toBeDefined();
       if (!anyTwin) continue; // narrowing TS ; l'assertion ci-dessus a déjà fait échouer le test
       const maskableBytes = readFileSync(join(publicDir, maskable.src));
       const anyBytes = readFileSync(join(publicDir, anyTwin.src));

@@ -1,8 +1,4 @@
-import {
-  hashPassword,
-  verifyPassword,
-  PBKDF2_ITERATIONS,
-} from './password';
+import { hashPassword, verifyPassword, PBKDF2_ITERATIONS } from './password';
 
 describe('hachage de mot de passe (PBKDF2/WebCrypto — DT-012)', () => {
   it('dérive un hash + sel + itérations, sans jamais stocker le mot de passe en clair', async () => {
@@ -28,7 +24,7 @@ describe('hachage de mot de passe (PBKDF2/WebCrypto — DT-012)', () => {
     const stored = await hashPassword('correct horse battery staple');
 
     await expect(
-      verifyPassword('correct horse battery staple', stored)
+      verifyPassword('correct horse battery staple', stored),
     ).resolves.toBe(true);
   });
 

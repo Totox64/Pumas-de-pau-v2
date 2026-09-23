@@ -42,9 +42,7 @@ export const appRoutes: Route[] = [
     path: 'access-denied',
     title: 'Accès refusé',
     loadComponent: () =>
-      import('./pages/access-denied/access-denied').then(
-        (m) => m.AccessDenied,
-      ),
+      import('./pages/access-denied/access-denied').then((m) => m.AccessDenied),
   },
   {
     path: 'espace-coach',

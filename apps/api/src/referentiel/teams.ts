@@ -67,7 +67,7 @@ export class TeamRepository {
     const name = input.name ?? existing.name;
     await this.db
       .prepare(
-        `UPDATE teams SET category_id = ?, name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
+        `UPDATE teams SET category_id = ?, name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`,
       )
       .bind(categoryId, name, id)
       .run();
