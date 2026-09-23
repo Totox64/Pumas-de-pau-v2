@@ -1016,6 +1016,42 @@ describe('PUT /events/:id/officiels/reponse', () => {
 });
 
 describe('PUT / DELETE /events/:id/officiels/verrou', () => {
+  it('officiel-admin sur un entraînement (invisible pour lui) : 404 comme un id inexistant, pas d’oracle', async () => {
+    const h = harness();
+    const tr = await h.events.create({ ...INPUT, teamId: 't1' });
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    for (const init of [
+      json('PUT', { retained: { arbitre: [], scoreur: [] } }),
+      { method: 'DELETE' },
+    ]) {
+      for (const id of [tr.id, 'inexistant']) {
+        const res = await oa(`/api/events/${id}/officiels/verrou`, init);
+        expect(res.status).toBe(404);
+        expect(
+          ((await res.json()) as { error: { code: string } }).error.code,
+        ).toBe('EVENT_NOT_FOUND');
+      }
+    }
+    // Officiel-admin qui voit l'entraînement (coach de l'équipe) : pas d'oracle,
+    // l'erreur métier NOT_A_MATCH reste servie.
+    const both = await loginAs(
+      h,
+      'both@x.fr',
+      ['officiel-admin', 'coach'],
+      ['t1'],
+    );
+    for (const init of [
+      json('PUT', { retained: { arbitre: [], scoreur: [] } }),
+      { method: 'DELETE' },
+    ]) {
+      const res = await both(`/api/events/${tr.id}/officiels/verrou`, init);
+      expect(res.status).toBe(400);
+      expect(
+        ((await res.json()) as { error: { code: string } }).error.code,
+      ).toBe('NOT_A_MATCH');
+    }
+  });
+
   it('retient des présents éligibles (plus que le besoin autorisé), refuse un absent / silencieux / mauvais poste / non éligible, re-verrouillage 409, déverrouillage conserve les réponses', async () => {
     const h = harness();
     const m = await h.events.create({

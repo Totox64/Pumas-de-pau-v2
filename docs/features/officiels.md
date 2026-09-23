@@ -95,7 +95,8 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    (`DELETE .../verrou`, réponses conservées, retenus effacés).
 5. **Effectif** (`computeStaffing`) : `none` (aucun besoin), `insufficient`
    ou `complete` — comparé aux **présents éligibles** avant verrouillage, aux
-   **retenus** après.
+   **retenus** après (comptés tels que figés par le verrou, comme la liste
+   nominative, même si un diplôme a été retiré depuis).
 
 ## Périmètre d'accès (`resolveAccess`, `apps/api/src/evenements/scope.ts`)
 Résolu à **chaque requête**, jamais mis en session (les diplômes et
@@ -141,8 +142,8 @@ ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
 | `GET /events` | `EventListItemDto[]` : événement, `editable`, résumé officiels **non nominatif** (`MatchOfficialsSummaryDto`, `null` pour un entraînement) filtré par visibilité (`canSee`). |
 | `GET /events/:id/officiels` | Détail projeté par rôle (`MatchOfficialsDetailDto`) : `retained` nominatif seulement si verrouillé, `admin.candidates` (nominatif, diplômes, éligibilité, réponse) seulement pour `officiel-admin`. `404 EVENT_NOT_FOUND` si inexistant ou invisible ; `400 NOT_A_MATCH` sur un entraînement. |
 | `PUT /events/:id/officiels/reponse` | Réponse de l'appelant (`officiel` requis, sinon `403 FORBIDDEN`). Erreurs : `409 MATCH_LOCKED`, `409 MATCH_STARTED`, `403 NOT_ELIGIBLE`, `400 VALIDATION_ERROR`. |
-| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé. |
-| `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis) ; réponses conservées, `retained` effacé. |
+| `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé. |
+| `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé. |
 
 Codes d'erreur ajoutés à `EVENEMENTS_ERROR_CODES` : `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH` (voir

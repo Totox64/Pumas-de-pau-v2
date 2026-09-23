@@ -93,6 +93,12 @@ export function isEligiblePresent(
   );
 }
 
+/**
+ * Présents : encore éligibles sur leur poste. Retenus : la sélection figée par
+ * le verrou, comptée telle quelle (comme la liste nominative de `buildDetail`),
+ * même si un diplôme a été retiré depuis ; seul un compte qui n'est plus
+ * officiel en sort.
+ */
 export function countsFor(
   event: MatchEventDto,
   responses: readonly OfficialResponseRow[],
@@ -103,12 +109,26 @@ export function countsFor(
     scoreur: { present: 0, retained: 0 },
   };
   for (const r of responses) {
-    if (!isEligiblePresent(r, event, officials)) continue;
-    const post = r.post as OfficialPost;
-    counts[post].present += 1;
-    if (r.retained === 1) counts[post].retained += 1;
+    if (isRetained(r, event, officials))
+      counts[r.post as OfficialPost].retained += 1;
+    if (isEligiblePresent(r, event, officials))
+      counts[r.post as OfficialPost].present += 1;
   }
   return counts;
+}
+
+/** Retenu au verrou et toujours officiel du club : figé, sans relire l'éligibilité. */
+function isRetained(
+  row: OfficialResponseRow,
+  event: MatchEventDto,
+  officials: OfficialsIndex,
+): boolean {
+  return (
+    event.locked &&
+    row.retained === 1 &&
+    !!row.post &&
+    officials.has(row.user_id)
+  );
 }
 
 export function buildMine(
@@ -170,7 +190,7 @@ export function buildDetail(
   };
   if (event.locked) {
     const retainedOfficials = responses
-      .filter((r) => r.retained === 1 && r.post)
+      .filter((r) => isRetained(r, event, officials))
       .map((r) => ({
         post: r.post as OfficialPost,
         official: officials.get(r.user_id),

@@ -467,7 +467,9 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const responses = new OfficialResponseRepository(c.env.DB);
     const event = await events.findById(id);
-    if (!event)
+    // Inexistant OU invisible (entraînement hors périmètre éditable) → même
+    // 404, comme les routes de lecture (pas d'oracle d'existence).
+    if (!event || !canSee(access, event, undefined))
       return error(
         c,
         404,
@@ -544,7 +546,9 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const responses = new OfficialResponseRepository(c.env.DB);
     const event = await events.findById(id);
-    if (!event)
+    // Inexistant OU invisible (entraînement hors périmètre éditable) → même
+    // 404, comme les routes de lecture (pas d'oracle d'existence).
+    if (!event || !canSee(access, event, undefined))
       return error(
         c,
         404,

@@ -4,12 +4,14 @@
 --
 -- 1. `user_roles` recréée pour élargir le CHECK aux rôles `officiel` et
 --    `officiel-admin` (SQLite ne modifie pas un CHECK) : copie intégrale des
---    lignes, aucune perte.
+--    lignes, aucune perte. Aucune table ne référence `user_roles` : rien à
+--    différer côté clés étrangères (voir README, « Clés étrangères sous D1 »).
 -- 2. `user_diplomas` : diplômes d'un compte — donnée PERSONNELLE par jointure,
 --    jamais servie au public. `expires_at` réservé (péremption future), ni lu
 --    ni écrit par cette version.
 -- 3. `team_official_defaults` : besoin par défaut d'une équipe (1:1 ; ligne
---    absente = pas de défaut), copié dans le match à sa création.
+--    absente = pas de défaut), pré-rempli côté client dans le formulaire de
+--    création d'un match ; le serveur enregistre le besoin reçu, sans copie.
 -- 4. `match_officials` : besoin et verrou d'un match (1:1 avec `events` de
 --    type match, satellite acté par DT-034 révisée). Rétro-rempli à 0 × 0.
 -- 5. `event_official_responses` : réponse d'un officiel ; la PK (event, user)
@@ -17,8 +19,6 @@
 --    que verrouillé (posé/effacé avec `locked_at` par l'application).
 --
 -- Règle commune : `count = 0` ⇔ `min_level IS NULL` (CHECK).
-
-PRAGMA foreign_keys = OFF;
 
 CREATE TABLE user_roles_new (
   user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -30,8 +30,6 @@ DROP INDEX IF EXISTS idx_user_roles_role;
 DROP TABLE user_roles;
 ALTER TABLE user_roles_new RENAME TO user_roles;
 CREATE INDEX idx_user_roles_role ON user_roles (role);
-
-PRAGMA foreign_keys = ON;
 
 CREATE TABLE user_diplomas (
   user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,

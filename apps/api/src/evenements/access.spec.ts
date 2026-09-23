@@ -136,7 +136,7 @@ describe('canSee / isEditable', () => {
 });
 
 describe('countsFor / isEligiblePresent', () => {
-  it('ne compte que les présents encore éligibles sur leur poste ; retenus comptés à part', () => {
+  it('ne compte que les présents encore éligibles sur leur poste ; aucun retenu hors verrou', () => {
     const rows = [
       row('helene', 'arbitre', 'present', 1),
       row('jm', 'arbitre', 'present'),
@@ -147,9 +147,26 @@ describe('countsFor / isEligiblePresent', () => {
     expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 requis
     expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // plus officiel
     expect(countsFor(MATCH, rows, officials)).toEqual({
-      arbitre: { present: 2, retained: 1 },
+      arbitre: { present: 2, retained: 0 }, // `retained` n'a de sens que verrouillé
       scoreur: { present: 0, retained: 0 },
     });
+  });
+
+  it('verrouillé : les retenus comptent tels que figés (diplôme retiré depuis compris), comme la liste nominative', () => {
+    const locked = { ...MATCH, locked: true, lockedAt: 'x' };
+    const rows = [
+      row('helene', 'arbitre', 'present', 1),
+      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2 : plus éligible depuis le verrou
+      row('inconnu', 'arbitre', 'present', 1), // n'est plus officiel : hors liste
+    ];
+    const counts = countsFor(locked, rows, officials);
+    expect(counts).toEqual({
+      arbitre: { present: 1, retained: 1 },
+      scoreur: { present: 0, retained: 1 },
+    });
+    const detail = buildDetail(access({}), locked, rows, officials, NOW);
+    expect(detail.retained.arbitre).toHaveLength(counts.arbitre.retained);
+    expect(detail.retained.scoreur).toHaveLength(counts.scoreur.retained);
   });
 });
 
