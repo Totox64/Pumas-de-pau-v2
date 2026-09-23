@@ -211,9 +211,9 @@ describe('Installation — prompt natif (Android)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(q(fixture, '[data-testid="natif-refusee"]')?.textContent).toContain(
-      'Suivez le guide ci-dessous',
-    );
+    const aide = q(fixture, '[data-testid="natif-refusee"]');
+    expect(aide?.textContent).toContain('Suivez le guide ci-dessous');
+    expect(aide?.getAttribute('role')).toBeNull();
     expect(annonce).toHaveBeenCalledExactlyOnceWith(
       "Fenêtre d'installation fermée. Suivez le guide ci-dessous, ou rechargez la page pour réessayer.",
       'polite',
@@ -231,7 +231,7 @@ describe('Installation — prompt natif (Android)', () => {
 
 describe('Installation — double tap avant résolution', () => {
   it('ignore un second appel résolu « indisponible » pendant que le premier est en attente', async () => {
-    const { fixture, service } = await rendre({
+    const { fixture, service, annonce } = await rendre({
       plateforme: 'android',
       prompt: true,
     });
@@ -255,6 +255,7 @@ describe('Installation — double tap avant résolution', () => {
     expect(service.demanderInstallation).toHaveBeenCalledTimes(2);
     expect(bouton()).toBeTruthy();
     expect(q(fixture, '[data-testid^="natif-"]')).toBeNull();
+    expect(annonce).not.toHaveBeenCalled();
 
     resoudrePremier('acceptee');
     await fixture.whenStable();
@@ -262,6 +263,10 @@ describe('Installation — double tap avant résolution', () => {
 
     expect(q(fixture, '[data-testid="natif-acceptee"]')?.textContent).toContain(
       'Installation lancée',
+    );
+    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+      "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
+      'polite',
     );
   });
 });
