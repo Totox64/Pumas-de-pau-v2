@@ -219,7 +219,7 @@ describe('Installation — double tap avant résolution', () => {
       plateforme: 'android',
       prompt: true,
     });
-    let resoudrePremier: (resultat: ResultatInstallation) => void;
+    let resoudrePremier!: (resultat: ResultatInstallation) => void;
     service.demanderInstallation
       .mockImplementationOnce(
         () =>
@@ -237,14 +237,8 @@ describe('Installation — double tap avant résolution', () => {
     fixture.detectChanges();
 
     expect(service.demanderInstallation).toHaveBeenCalledTimes(2);
-    // Le second appel (« indisponible ») ne doit pas avoir écrasé `resultat` :
-    // le bouton natif ou un message de résultat doit rester cohérent, jamais
-    // les deux absents en même temps.
-    expect(
-      bouton() ??
-        q(fixture, '[data-testid="natif-acceptee"]') ??
-        q(fixture, '[data-testid="natif-refusee"]'),
-    ).toBeTruthy();
+    expect(bouton()).toBeTruthy();
+    expect(q(fixture, '[data-testid^="natif-"]')).toBeNull();
 
     resoudrePremier('acceptee');
     await fixture.whenStable();

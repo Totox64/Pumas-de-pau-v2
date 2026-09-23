@@ -209,9 +209,9 @@
 
   // Bouton « Installer » (DT-037, maquette écran 01) : contour or, icône
   // 18 px, ~110 px, non compressible ; fond or / encre au survol et sur la
-  // route /installation. Sélecteur composé (`&__session-button#{&}…`) pour
-  // primer sur `&__session-button` par spécificité, indépendamment de
-  // l'ordre des règles.
+  // route /installation. Sélecteurs composés (`#{&}` répété) pour primer sur
+  // `&__session-button` et `&__session-button:hover` par spécificité,
+  // indépendamment de l'ordre des règles (y compris survol + actif).
   &__session-button#{&}__install-button {
     position: relative;
     display: inline-flex;
@@ -237,7 +237,7 @@
     }
 
     &:hover,
-    &--active {
+    &#{&}--active {
       background: var(--pumas-gold);
       color: var(--ink);
     }
