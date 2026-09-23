@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatBadge } from '@angular/material/badge';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -12,6 +12,8 @@ import { App } from './app';
 import { appConfig } from './app.config';
 import { AuthService } from './core/auth/auth.service';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
+import { InstallationService } from './core/pwa/installation.service';
+import type { Plateforme } from './core/pwa/plateforme';
 
 /**
  * Double de `BreakpointObserver` : pilote le format compact (< 960 px) sans
@@ -54,6 +56,15 @@ class FakeAuthService {
   isAuthenticated(): boolean {
     return this.user !== null;
   }
+}
+
+/** Double d'`InstallationService` : plateforme et mode standalone pilotables. */
+class FakeInstallationService {
+  readonly plateforme = signal<Plateforme>('autre');
+  readonly estMobile = computed(() => this.plateforme() !== 'autre');
+  readonly estInstallee = signal(false);
+  readonly promptDisponible = signal(false);
+  readonly demanderInstallation = vi.fn().mockResolvedValue('indisponible');
 }
 
 const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
@@ -105,6 +116,8 @@ interface ShellOptions {
   user?: UserDto | null;
   pageTitle?: string;
   routes?: Parameters<typeof provideRouter>[0];
+  plateforme?: Plateforme;
+  installee?: boolean;
 }
 
 function configureShell({
@@ -112,10 +125,15 @@ function configureShell({
   user = null,
   pageTitle = '',
   routes = [],
+  plateforme = 'autre',
+  installee = false,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
   auth.setUser(user);
+  const installation = new FakeInstallationService();
+  installation.plateforme.set(plateforme);
+  installation.estInstallee.set(installee);
   TestBed.configureTestingModule({
     imports: [App],
     providers: [
@@ -123,12 +141,16 @@ function configureShell({
       { provide: BreakpointObserver, useValue: breakpoints },
       { provide: AuthService, useValue: auth as unknown as AuthService },
       {
+        provide: InstallationService,
+        useValue: installation as unknown as InstallationService,
+      },
+      {
         provide: PageTitleStrategy,
         useValue: { pageTitle: signal(pageTitle) },
       },
     ],
   });
-  return { breakpoints, auth };
+  return { breakpoints, auth, installation };
 }
 
 async function render(): Promise<ComponentFixture<App>> {
@@ -563,5 +585,83 @@ describe('App — zone compte (badges de rôle, email)', () => {
     expect(q(fixture, '[data-testid="account-email"]')).toBeFalsy();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
     expect(q(fixture, 'mat-toolbar a[routerLink="/login"]')).toBeTruthy();
+  });
+});
+
+const INSTALL_LINK = 'mat-toolbar a[data-testid="install-link"]';
+
+describe('App — bouton « Installer » (PWA, DT-037)', () => {
+  it('apparaît en compact sur iOS quand l’app n’est pas installée, avant les badges', async () => {
+    configureShell({ compact: true, plateforme: 'ios', user: MULTI });
+    const fixture = await render();
+    const link = q<HTMLAnchorElement>(fixture, INSTALL_LINK);
+    expect(link).toBeTruthy();
+    expect(link?.getAttribute('href')).toBe('/installation');
+    expect(link?.textContent).toContain('Installer');
+    expect(link?.getAttribute('aria-label')).toBe(
+      "Installer l'application sur ce téléphone",
+    );
+    expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'install_mobile',
+    );
+    const badges = q(fixture, '[data-testid="role-badges-summary"]');
+    expect(badges).toBeTruthy();
+    // Le lien précède la vignette dans le DOM (ordre : titre · Installer · badges).
+    const position = link && badges ? link.compareDocumentPosition(badges) : 0;
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('apparaît en compact sur Android', async () => {
+    configureShell({ compact: true, plateforme: 'android' });
+    const fixture = await render();
+    expect(q(fixture, INSTALL_LINK)).toBeTruthy();
+  });
+
+  it('est absent au format étendu, même sur mobile', async () => {
+    configureShell({ compact: false, plateforme: 'ios' });
+    const fixture = await render();
+    expect(q(fixture, INSTALL_LINK)).toBeFalsy();
+  });
+
+  it('est absent quand l’OS n’est pas reconnu (desktop étroit)', async () => {
+    configureShell({ compact: true, plateforme: 'autre' });
+    const fixture = await render();
+    expect(q(fixture, INSTALL_LINK)).toBeFalsy();
+  });
+
+  it('est absent quand l’app tourne déjà installée (standalone)', async () => {
+    configureShell({ compact: true, plateforme: 'android', installee: true });
+    const fixture = await render();
+    expect(q(fixture, INSTALL_LINK)).toBeFalsy();
+  });
+
+  it('apparaît par réaction quand la fenêtre passe en compact', async () => {
+    const { breakpoints } = configureShell({
+      compact: false,
+      plateforme: 'android',
+    });
+    const fixture = await render();
+    expect(q(fixture, INSTALL_LINK)).toBeFalsy();
+
+    breakpoints.setCompact(true);
+    fixture.detectChanges();
+
+    expect(q(fixture, INSTALL_LINK)).toBeTruthy();
+  });
+
+  it('avec le bouton, un rôle unique se replie en vignette chiffrée (titre préservé)', async () => {
+    configureShell({ compact: true, plateforme: 'android', user: COACH });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
+    const summary = q(fixture, '[data-testid="role-badges-summary"]');
+    expect(summary).toBeTruthy();
+    expect(summary?.getAttribute('aria-label')).toBe('Rôles : Coach');
+  });
+
+  it('sans le bouton (OS autre), un rôle unique garde son badge nommé', async () => {
+    configureShell({ compact: true, plateforme: 'autre', user: COACH });
+    const fixture = await render();
+    expect(q(fixture, '[data-testid="role-badges"]')).toBeTruthy();
+    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
   });
 });

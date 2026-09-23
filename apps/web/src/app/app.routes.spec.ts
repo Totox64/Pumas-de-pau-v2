@@ -376,3 +376,40 @@ describe('appRoutes — titre de page (barre compacte + onglet navigateur)', () 
     }
   });
 });
+
+describe('appRoutes — page d’installation PWA (publique)', () => {
+  it('déclare /installation sans garde, avec son titre', () => {
+    const route = appRoutes.find((r) => r.path === 'installation');
+    expect(route).toBeDefined();
+    expect(route?.canActivate).toBeUndefined();
+    expect(route?.title).toBe("Installer l'application");
+    expect(route?.loadComponent).toBeTypeOf('function');
+  });
+
+  it('un visiteur non connecté y accède sans redirection', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+      teardown: { destroyAfterEach: true },
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const authService = TestBed.inject(AuthService);
+    const router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create();
+
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/installation',
+      null,
+    );
+
+    expect(router.url).toBe('/installation');
+    httpMock.verify();
+  });
+});

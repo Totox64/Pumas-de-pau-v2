@@ -207,6 +207,42 @@
     }
   }
 
+  // Bouton « Installer » (DT-037, maquette écran 01) : contour or, icône
+  // 18 px, ~110 px, non compressible ; fond or / encre au survol et sur la
+  // route /installation. Sélecteurs composés (`#{&}` répété) pour primer sur
+  // `&__session-button` et `&__session-button:hover` par spécificité,
+  // indépendamment de l'ordre des règles (y compris survol + actif).
+  &__session-button#{&}__install-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 7px var(--space-3) 7px 9px;
+    border-color: var(--pumas-gold);
+    color: var(--pumas-gold);
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      line-height: 18px;
+    }
+
+    // Zone tactile 44 px sans grossir le rendu (34 px visuels).
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -5px 0;
+    }
+
+    &:hover,
+    &#{&}--active {
+      background: var(--pumas-gold);
+      color: var(--ink);
+    }
+  }
+
   // --- Menu latéral (compact) ---------------------------------------------
   &__drawer {
     --mat-sidenav-container-background-color: var(--black);
