@@ -3,7 +3,8 @@ import { roleGuard } from './core/auth/role.guard';
 
 /**
  * Routing de l'app shell (SOCLE-T02 + rôles indépendants + US002-FRONT).
- * Routes d'auth (`/login`, `/register`) publiques, routes protégées par
+ * Routes d'auth (`/login`, `/register`) et page `/installation` (guide PWA,
+ * DT-037) publiques, routes protégées par
  * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
  * exige `coach`, `/comptes` et `/bureau-admin` exigent `bureau-admin`,
  * `/evenements` exige `coach` **ou** `bureau-admin` (`roleGuard` avec une
@@ -43,6 +44,14 @@ export const appRoutes: Route[] = [
     title: 'Accès refusé',
     loadComponent: () =>
       import('./pages/access-denied/access-denied').then((m) => m.AccessDenied),
+  },
+  {
+    // Publique (DT-037) : un parent doit pouvoir installer l'app avant
+    // d'avoir un compte. Aucune donnée personnelle sur cette page.
+    path: 'installation',
+    title: "Installer l'application",
+    loadComponent: () =>
+      import('./pages/installation/installation').then((m) => m.Installation),
   },
   {
     path: 'espace-coach',

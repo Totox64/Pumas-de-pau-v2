@@ -309,13 +309,13 @@ courant**, pas l'historique du raisonnement.
   `maximumError` **1 Mo**. Tout relèvement ultérieur est justifié en revue et
   escaladé s'il traduit une dérive ; priorité aux mitigations (lazy-loading,
   imports Material standalone ciblés).
-- **Pourquoi** : bundle initial ~647 kB : couplage Material ↔ Forms non
+- **Pourquoi** : bundle initial ~653 kB : couplage Material ↔ Forms non
   tree-shakable (base historique), shell de navigation (toolbar/sidenav), et
   `MatTooltip` du repli de rôles compact qui tire le CDK Overlay (~82 kB) dans
   le bundle **initial** — coût assumé pour le détail des rôles au tactile.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
-- **Impact** : **dette assumée** ~82 kB imputables à l'Overlay, marge ~13 kB ;
+- **Impact** : **dette assumée** ~82 kB imputables à l'Overlay, marge ~7 kB ;
   vigilance accrue sur chaque évolution UI, Overlay désormais en bundle initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
@@ -542,6 +542,26 @@ courant**, pas l'historique du raisonnement.
   le Markdown (heurte le template décisions « 20 lignes » et les tables alignées).
 - **Impact** : reformatage one-shot de tout le code (commit dédié isolé) ; hook
   pre-commit posé par `pnpm install` (`prepare`) ; `pnpm format` / `format:check`.
+
+### [DT-037] Détection mobile et installation PWA côté client
+- 2026-09-23 · actée · liens : DT-006, DT-009, DT-014, DT-022, DT-030 · arbitrage humain
+- **Décision** : l'OS mobile est déduit côté client (User-Agent Android / iOS,
+  plus `MacIntel` tactile pour l'iPad en mode bureau) ; un service racine
+  (`apps/web/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
+  plateforme, mode standalone et disponibilité du prompt en signaux. Le bouton
+  « Installer » du shell n'apparaît qu'en format compact **et** sur Android/iOS
+  **et** hors mode standalone ; la page `/installation` est publique et guide
+  par illustrations SVG statiques (`apps/web/public/installation/`).
+- **Pourquoi** : public mobile et non technique (DT-009, DF-001) : il faut un
+  chemin d'installation guidé, avec le prompt natif quand le navigateur l'offre.
+- **Écarté** : `navigator.userAgentData` seul (absent sur iOS et Firefox) ;
+  breakpoint seul (un desktop étroit verrait le bouton) ; captures d'écran
+  réelles (dépendance au stakeholder, obsolescence des UI tierces).
+- **Impact** : détection heuristique assumée, UX seulement, jamais une décision
+  de droit (DT-006) ; illustrations hors bundle (DT-022), en cache SW (DT-014) ;
+  en compact, la présence du bouton replie les badges de rôle en vignette
+  chiffrée dès un rôle pour préserver le titre ; après un refus du prompt natif,
+  l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ---
 

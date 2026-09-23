@@ -14,6 +14,7 @@ import { map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { orderedRoleLabels } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
+import { InstallationService } from './core/pwa/installation.service';
 
 /**
  * Composant racine : app shell mobile-first (DT-009/010, charte §E).
@@ -54,6 +55,12 @@ export class App {
   private readonly pageTitleStrategy = inject(PageTitleStrategy);
   protected readonly auth = inject(AuthService);
 
+  /**
+   * Instancié ici (bootstrap) pour retenir `beforeinstallprompt` dès le
+   * démarrage (DT-037).
+   */
+  private readonly installation = inject(InstallationService);
+
   /** Rôles courants (indépendants, DT-032) — pilotent la nav. */
   protected readonly isCoach = computed(() =>
     hasRole(this.auth.roles(), 'coach'),
@@ -76,6 +83,17 @@ export class App {
     { initialValue: false },
   );
 
+  /**
+   * Bouton « Installer » (DT-037) : compact **et** Android/iOS **et** app non
+   * installée. Absent du DOM sinon (desktop étroit, mode standalone).
+   */
+  protected readonly showInstallButton = computed(
+    () =>
+      this.isCompact() &&
+      this.installation.estMobile() &&
+      !this.installation.estInstallee(),
+  );
+
   /** Titre de la route courante (barre compacte). */
   protected readonly pageTitle = this.pageTitleStrategy.pageTitle;
 
@@ -94,6 +112,16 @@ export class App {
    */
   protected readonly roleSummary = computed(() =>
     this.roleBadges().join(' · '),
+  );
+
+  /**
+   * Repli des badges en vignette chiffrée (barre compacte) : dès deux rôles,
+   * ou dès un rôle quand le bouton « Installer » occupe déjà la largeur.
+   */
+  protected readonly badgesReplies = computed(
+    () =>
+      this.isCompact() &&
+      (this.roleBadges().length > 1 || this.showInstallButton()),
   );
 
   /**
