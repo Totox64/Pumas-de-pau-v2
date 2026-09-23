@@ -67,7 +67,10 @@ describe('TeamRepository', () => {
 });
 
 describe('TeamRepository — officiels par défaut', () => {
-  const REQ = { arbitre: { count: 2, minLevel: 1 }, scoreur: { count: 1, minLevel: 1 } };
+  const REQ = {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  };
 
   it('crée sans défaut (null), avec défaut, lit et liste avec le défaut', async () => {
     const { teams } = repo();
@@ -76,16 +79,27 @@ describe('TeamRepository — officiels par défaut', () => {
     expect(sans.officialDefaults).toBeNull();
     expect(avec.officialDefaults).toEqual(REQ);
     expect((await teams.findById(avec.id))?.officialDefaults).toEqual(REQ);
-    expect((await teams.list()).map((t) => t.officialDefaults)).toEqual([REQ, null]);
+    expect((await teams.list()).map((t) => t.officialDefaults)).toEqual([
+      REQ,
+      null,
+    ]);
   });
 
   it('update : undefined conserve, objet remplace, null supprime', async () => {
     const { teams, db } = repo();
     const team = await teams.create('cat-1', 'U13', REQ);
-    expect((await teams.update(team.id, { name: 'U13 A' }))?.officialDefaults).toEqual(REQ);
+    expect(
+      (await teams.update(team.id, { name: 'U13 A' }))?.officialDefaults,
+    ).toEqual(REQ);
     const next = { ...REQ, scoreur: { count: 0, minLevel: null } };
-    expect((await teams.update(team.id, { officialDefaults: next }))?.officialDefaults).toEqual(next);
-    expect((await teams.update(team.id, { officialDefaults: null }))?.officialDefaults).toBeNull();
+    expect(
+      (await teams.update(team.id, { officialDefaults: next }))
+        ?.officialDefaults,
+    ).toEqual(next);
+    expect(
+      (await teams.update(team.id, { officialDefaults: null }))
+        ?.officialDefaults,
+    ).toBeNull();
     expect(db.teamOfficialDefaults).toHaveLength(0);
   });
 });

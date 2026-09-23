@@ -2,15 +2,47 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { EVENEMENTS_ERROR_CODES, OFFICIAL_POSTS } from '@pumas/shared-contracts';
-import type { EventListItemDto, MatchOfficialsDetailDto, MatchOfficialsSummaryDto, OfficialCandidateDto, OfficialPost } from '@pumas/shared-contracts';
+import {
+  EVENEMENTS_ERROR_CODES,
+  OFFICIAL_POSTS,
+} from '@pumas/shared-contracts';
+import type {
+  EventListItemDto,
+  MatchOfficialsDetailDto,
+  MatchOfficialsSummaryDto,
+  OfficialCandidateDto,
+  OfficialPost,
+} from '@pumas/shared-contracts';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { MY_STATUS_LABELS, POST_LABELS, diplomaShort, formatLockedAt, levelCode, myStatus, postLabel, staffingLabel } from '../../shared/officiels/officiels-affichage';
-import { dateOf, eventLabel, formatDayFull, timeOf, typeLabel } from './calendrier';
-import { EvenementDeleteDialog, type EvenementDeleteDialogData } from './evenement-delete-dialog';
+import {
+  MY_STATUS_LABELS,
+  POST_LABELS,
+  diplomaShort,
+  formatLockedAt,
+  levelCode,
+  myStatus,
+  postLabel,
+  staffingLabel,
+} from '../../shared/officiels/officiels-affichage';
+import {
+  dateOf,
+  eventLabel,
+  formatDayFull,
+  timeOf,
+  typeLabel,
+} from './calendrier';
+import {
+  EvenementDeleteDialog,
+  type EvenementDeleteDialogData,
+} from './evenement-delete-dialog';
 
 export interface EvenementConsultationData {
   readonly item: EventListItemDto;
@@ -34,13 +66,22 @@ export type EvenementConsultationResult =
  */
 @Component({
   selector: 'app-evenement-consultation-dialogue',
-  imports: [MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDialogModule, MatIconModule],
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCheckboxModule,
+    MatDialogModule,
+    MatIconModule,
+  ],
   templateUrl: './evenement-consultation-dialogue.html',
   styleUrl: './evenement-consultation-dialogue.scss',
 })
 export class EvenementConsultationDialogue {
   protected readonly data = inject<EvenementConsultationData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<EvenementConsultationDialogue, EvenementConsultationResult>>(MatDialogRef);
+  private readonly ref =
+    inject<
+      MatDialogRef<EvenementConsultationDialogue, EvenementConsultationResult>
+    >(MatDialogRef);
   private readonly dialog = inject(MatDialog);
   private readonly evenements = inject(EvenementsService);
 
@@ -51,7 +92,9 @@ export class EvenementConsultationDialogue {
   protected readonly typeLabel = typeLabel(this.event.type);
   protected readonly day = formatDayFull(dateOf(this.event.startsAt));
   protected readonly hours = `${timeOf(this.event.startsAt)} → ${timeOf(this.event.endsAt)}`;
-  protected readonly meeting = this.event.meetingAt ? `RDV ${timeOf(this.event.meetingAt)}` : null;
+  protected readonly meeting = this.event.meetingAt
+    ? `RDV ${timeOf(this.event.meetingAt)}`
+    : null;
   protected readonly posts = OFFICIAL_POSTS;
   protected readonly postLabels = POST_LABELS;
   protected readonly postLabel = postLabel;
@@ -63,39 +106,89 @@ export class EvenementConsultationDialogue {
   protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);
   protected readonly loading = signal(this.isMatch);
   protected readonly busy = signal(false);
-  protected readonly banner = signal<{ tone: 'state' | 'error'; title: string; text: string; code?: string } | null>(null);
+  protected readonly banner = signal<{
+    tone: 'state' | 'error';
+    title: string;
+    text: string;
+    code?: string;
+  } | null>(null);
   /** Poste choisi par l'officiel quand deux postes sont éligibles. */
   protected readonly post = signal<OfficialPost | null>(null);
   /** Sélection de l'admin avant verrouillage : ids par poste. */
-  protected readonly selection = signal<Record<OfficialPost, string[]>>({ arbitre: [], scoreur: [] });
+  protected readonly selection = signal<Record<OfficialPost, string[]>>({
+    arbitre: [],
+    scoreur: [],
+  });
   private changed = false;
 
-  protected readonly locked = computed(() => this.detail()?.locked ?? (this.event.type === 'match' && this.event.locked));
+  protected readonly locked = computed(
+    () =>
+      this.detail()?.locked ??
+      (this.event.type === 'match' && this.event.locked),
+  );
   protected readonly lockedAtLabel = computed(() => {
     const at = this.detail()?.lockedAt;
     if (!at) return null;
-    try { return formatLockedAt(at); } catch { return null; }
+    try {
+      return formatLockedAt(at);
+    } catch {
+      return null;
+    }
   });
-  protected readonly staffing = computed(() => { const d = this.detail(); return d ? staffingLabel(d) : null; });
+  protected readonly staffing = computed(() => {
+    const d = this.detail();
+    return d ? staffingLabel(d) : null;
+  });
   protected readonly mine = computed(() => this.detail()?.mine ?? null);
-  protected readonly myStatus = computed(() => { const d = this.detail(); return d ? myStatus(d) : null; });
-  protected readonly needsPostChoice = computed(() => (this.mine()?.eligiblePosts.length ?? 0) > 1);
-  protected readonly chosenPost = computed<OfficialPost | null>(() => this.post() ?? this.mine()?.eligiblePosts[0] ?? null);
-  protected readonly started = computed(() => !!this.mine() && !this.mine()!.canRespond && !this.locked() && this.mine()!.eligiblePosts.length > 0);
+  protected readonly myStatus = computed(() => {
+    const d = this.detail();
+    return d ? myStatus(d) : null;
+  });
+  protected readonly needsPostChoice = computed(
+    () => (this.mine()?.eligiblePosts.length ?? 0) > 1,
+  );
+  protected readonly chosenPost = computed<OfficialPost | null>(
+    () => this.post() ?? this.mine()?.eligiblePosts[0] ?? null,
+  );
+  protected readonly started = computed(
+    () =>
+      !!this.mine() &&
+      !this.mine()!.canRespond &&
+      !this.locked() &&
+      this.mine()!.eligiblePosts.length > 0,
+  );
   protected readonly admin = computed(() => this.detail()?.admin ?? null);
   /** Candidats d'un poste : éligibles ou ayant répondu sur ce poste, l'admin ne coche que les présents du poste. */
-  protected readonly candidatesOf = (post: OfficialPost): readonly OfficialCandidateDto[] =>
-    (this.admin()?.candidates ?? []).filter((c) => c.eligiblePosts.includes(post) || (c.response?.response === 'present' && c.response.post === post));
-  protected readonly retainable = (c: OfficialCandidateDto, post: OfficialPost): boolean =>
-    c.response?.response === 'present' && c.response.post === post && c.eligiblePosts.includes(post);
-  protected readonly presentElsewhere = (c: OfficialCandidateDto, post: OfficialPost): boolean =>
-    c.response?.response === 'present' && c.response.post !== post;
+  protected readonly candidatesOf = (
+    post: OfficialPost,
+  ): readonly OfficialCandidateDto[] =>
+    (this.admin()?.candidates ?? []).filter(
+      (c) =>
+        c.eligiblePosts.includes(post) ||
+        (c.response?.response === 'present' && c.response.post === post),
+    );
+  protected readonly retainable = (
+    c: OfficialCandidateDto,
+    post: OfficialPost,
+  ): boolean =>
+    c.response?.response === 'present' &&
+    c.response.post === post &&
+    c.eligiblePosts.includes(post);
+  protected readonly presentElsewhere = (
+    c: OfficialCandidateDto,
+    post: OfficialPost,
+  ): boolean => c.response?.response === 'present' && c.response.post !== post;
   protected readonly lockSummary = computed(() => {
     const d = this.detail();
     const sel = this.selection();
     if (!d) return '';
-    const parts = OFFICIAL_POSTS.map((p) => `${sel[p].length} ${postLabel(p, sel[p].length).toLowerCase()}`).join(' et ');
-    const covered = OFFICIAL_POSTS.every((p) => d.requirement[p].count === 0 || sel[p].length >= d.requirement[p].count);
+    const parts = OFFICIAL_POSTS.map(
+      (p) => `${sel[p].length} ${postLabel(p, sel[p].length).toLowerCase()}`,
+    ).join(' et ');
+    const covered = OFFICIAL_POSTS.every(
+      (p) =>
+        d.requirement[p].count === 0 || sel[p].length >= d.requirement[p].count,
+    );
     return `${parts} retenus · ${covered ? 'le match sera complet' : 'le match restera signalé insuffisant'}`;
   });
 
@@ -106,11 +199,21 @@ export class EvenementConsultationDialogue {
   private loadDetail(): void {
     this.loading.set(true);
     this.evenements.officials(this.event.id).subscribe({
-      next: (d) => { this.detail.set(d); this.loading.set(false); this.selection.set({ arbitre: [], scoreur: [] }); },
+      next: (d) => {
+        this.detail.set(d);
+        this.loading.set(false);
+        this.selection.set({ arbitre: [], scoreur: [] });
+      },
       error: (err: unknown) => {
         this.loading.set(false);
-        if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND) this.ref.close({ kind: 'stale' });
-        else this.banner.set({ tone: 'error', title: 'Chargement impossible', text: 'Le détail des officiels n’a pas pu être chargé.' });
+        if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND)
+          this.ref.close({ kind: 'stale' });
+        else
+          this.banner.set({
+            tone: 'error',
+            title: 'Chargement impossible',
+            text: 'Le détail des officiels n’a pas pu être chargé.',
+          });
       },
     });
   }
@@ -120,10 +223,20 @@ export class EvenementConsultationDialogue {
     if (response === 'present' && !post) return;
     this.busy.set(true);
     this.banner.set(null);
-    const body = response === 'present' ? { response: 'present' as const, post: post as OfficialPost } : { response: 'absent' as const };
+    const body =
+      response === 'present'
+        ? { response: 'present' as const, post: post as OfficialPost }
+        : { response: 'absent' as const };
     this.evenements.respond(this.event.id, body).subscribe({
-      next: (summary) => { this.busy.set(false); this.changed = true; this.mergeSummary(summary); },
-      error: (err: unknown) => { this.busy.set(false); this.handleError(apiErrorCode(err), 'response'); },
+      next: (summary) => {
+        this.busy.set(false);
+        this.changed = true;
+        this.mergeSummary(summary);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.handleError(apiErrorCode(err), 'response');
+      },
     });
   }
 
@@ -132,61 +245,131 @@ export class EvenementConsultationDialogue {
     if (d) this.detail.set({ ...d, ...summary });
   }
 
-  protected toggleRetain(post: OfficialPost, userId: string, checked: boolean): void {
-    this.selection.update((sel) => ({ ...sel, [post]: checked ? [...new Set([...sel[post], userId])] : sel[post].filter((id) => id !== userId) }));
+  protected toggleRetain(
+    post: OfficialPost,
+    userId: string,
+    checked: boolean,
+  ): void {
+    this.selection.update((sel) => ({
+      ...sel,
+      [post]: checked
+        ? [...new Set([...sel[post], userId])]
+        : sel[post].filter((id) => id !== userId),
+    }));
   }
 
   protected lock(): void {
     this.busy.set(true);
     this.banner.set(null);
-    this.evenements.lock(this.event.id, { retained: this.selection() }).subscribe({
-      next: (d) => { this.busy.set(false); this.changed = true; this.detail.set(d); },
-      error: (err: unknown) => { this.busy.set(false); this.handleError(apiErrorCode(err), 'lock'); },
-    });
+    this.evenements
+      .lock(this.event.id, { retained: this.selection() })
+      .subscribe({
+        next: (d) => {
+          this.busy.set(false);
+          this.changed = true;
+          this.detail.set(d);
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.handleError(apiErrorCode(err), 'lock');
+        },
+      });
   }
 
   protected unlock(): void {
     this.busy.set(true);
     this.banner.set(null);
     this.evenements.unlock(this.event.id).subscribe({
-      next: (d) => { this.busy.set(false); this.changed = true; this.detail.set(d); this.selection.set({ arbitre: [], scoreur: [] }); },
-      error: (err: unknown) => { this.busy.set(false); this.handleError(apiErrorCode(err), 'lock'); },
+      next: (d) => {
+        this.busy.set(false);
+        this.changed = true;
+        this.detail.set(d);
+        this.selection.set({ arbitre: [], scoreur: [] });
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.handleError(apiErrorCode(err), 'lock');
+      },
     });
   }
 
-  private handleError(code: string | undefined, action: 'response' | 'lock'): void {
+  private handleError(
+    code: string | undefined,
+    action: 'response' | 'lock',
+  ): void {
     switch (code) {
       case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
-        this.banner.set({ tone: 'state', title: 'La liste vient d’être arrêtée', text: action === 'response' ? 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.' : 'La liste était déjà verrouillée. La fenêtre a été rechargée.', code: 'MATCH_LOCKED · 409' });
+        this.banner.set({
+          tone: 'state',
+          title: 'La liste vient d’être arrêtée',
+          text:
+            action === 'response'
+              ? 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.'
+              : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
+          code: 'MATCH_LOCKED · 409',
+        });
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.MATCH_STARTED:
-        this.banner.set({ tone: 'state', title: 'Match commencé', text: 'Le match a commencé, votre réponse ne peut plus changer.', code: 'MATCH_STARTED · 409' });
+        this.banner.set({
+          tone: 'state',
+          title: 'Match commencé',
+          text: 'Le match a commencé, votre réponse ne peut plus changer.',
+          code: 'MATCH_STARTED · 409',
+        });
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.NOT_ELIGIBLE:
-        this.banner.set({ tone: 'error', title: 'Vous n’êtes plus éligible', text: 'Le besoin demande désormais un niveau supérieur au vôtre sur ce poste. Le match reste visible, votre réponse est conservée mais ne compte plus.', code: 'NOT_ELIGIBLE · 403' });
+        this.banner.set({
+          tone: 'error',
+          title: 'Vous n’êtes plus éligible',
+          text: 'Le besoin demande désormais un niveau supérieur au vôtre sur ce poste. Le match reste visible, votre réponse est conservée mais ne compte plus.',
+          code: 'NOT_ELIGIBLE · 403',
+        });
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
-        this.banner.set({ tone: 'error', title: 'Verrouillage refusé', text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.', code: 'VALIDATION_ERROR · 400' });
+        this.banner.set({
+          tone: 'error',
+          title: 'Verrouillage refusé',
+          text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
+          code: 'VALIDATION_ERROR · 400',
+        });
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
         this.ref.close({ kind: 'stale' });
         break;
       default:
-        this.banner.set({ tone: 'error', title: 'Action impossible', text: 'Réessayez dans un instant.' });
+        this.banner.set({
+          tone: 'error',
+          title: 'Action impossible',
+          text: 'Réessayez dans un instant.',
+        });
     }
   }
 
-  protected edit(): void { this.ref.close({ kind: 'edit' }); }
-
-  protected askDelete(): void {
-    const data: EvenementDeleteDialogData = { event: this.event, teamName: this.data.teamName };
-    this.dialog.open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(EvenementDeleteDialog, { data, maxWidth: '520px', autoFocus: 'first-tabbable' })
-      .afterClosed().subscribe((deleted) => { if (deleted) this.ref.close({ kind: 'deleted' }); });
+  protected edit(): void {
+    this.ref.close({ kind: 'edit' });
   }
 
-  protected close(): void { this.ref.close(this.changed ? { kind: 'changed' } : undefined); }
+  protected askDelete(): void {
+    const data: EvenementDeleteDialogData = {
+      event: this.event,
+      teamName: this.data.teamName,
+    };
+    this.dialog
+      .open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(
+        EvenementDeleteDialog,
+        { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
+      )
+      .afterClosed()
+      .subscribe((deleted) => {
+        if (deleted) this.ref.close({ kind: 'deleted' });
+      });
+  }
+
+  protected close(): void {
+    this.ref.close(this.changed ? { kind: 'changed' } : undefined);
+  }
 }

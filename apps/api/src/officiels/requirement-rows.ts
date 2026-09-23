@@ -20,6 +20,13 @@ export function toRequirement(row: RequirementColumns): OfficialsRequirement {
 }
 
 /** Paramètres de bind dans l'ordre des colonnes `(arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level)`. */
-export function requirementParams(req: OfficialsRequirement): [number, number | null, number, number | null] {
-  return [req.arbitre.count, req.arbitre.minLevel, req.scoreur.count, req.scoreur.minLevel];
+export function requirementParams(
+  req: OfficialsRequirement,
+): [number, number | null, number, number | null] {
+  return [
+    req.arbitre.count,
+    req.arbitre.minLevel,
+    req.scoreur.count,
+    req.scoreur.minLevel,
+  ];
 }

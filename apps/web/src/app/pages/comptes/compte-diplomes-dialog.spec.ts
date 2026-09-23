@@ -1,4 +1,7 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -10,13 +13,33 @@ function setup() {
   const close = vi.fn();
   TestBed.configureTestingModule({
     imports: [CompteDiplomesDialog],
-    providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAnimations(),
-      { provide: MAT_DIALOG_DATA, useValue: { account: { id: 'o1', firstName: 'Jean-Marc', lastName: 'Etchegaray', diplomas: ['AF1', 'SF1'] } } },
-      { provide: MatDialogRef, useValue: { close } }],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: {
+          account: {
+            id: 'o1',
+            firstName: 'Jean-Marc',
+            lastName: 'Etchegaray',
+            diplomas: ['AF1', 'SF1'],
+          },
+        },
+      },
+      { provide: MatDialogRef, useValue: { close } },
+    ],
   });
   const fixture = TestBed.createComponent(CompteDiplomesDialog);
   fixture.detectChanges();
-  return { fixture, c: fixture.componentInstance, http: TestBed.inject(HttpTestingController), close, el: fixture.nativeElement as HTMLElement };
+  return {
+    fixture,
+    c: fixture.componentInstance,
+    http: TestBed.inject(HttpTestingController),
+    close,
+    el: fixture.nativeElement as HTMLElement,
+  };
 }
 
 describe('CompteDiplomesDialog', () => {
@@ -38,11 +61,21 @@ describe('CompteDiplomesDialog', () => {
   it('USER_NOT_FOUND ferme en stale ; autre erreur affiche un message', () => {
     const { c, fixture, http, close, el } = setup();
     c['save']();
-    http.expectOne('/api/users/o1/diplomas').flush({ error: { code: 'USER_NOT_FOUND', message: '' } }, { status: 404, statusText: 'Not Found' });
+    http
+      .expectOne('/api/users/o1/diplomas')
+      .flush(
+        { error: { code: 'USER_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
     expect(close).toHaveBeenCalledWith({ stale: true });
     close.mockClear();
     c['save']();
-    http.expectOne('/api/users/o1/diplomas').flush({ error: { code: 'X', message: '' } }, { status: 500, statusText: 'Err' });
+    http
+      .expectOne('/api/users/o1/diplomas')
+      .flush(
+        { error: { code: 'X', message: '' } },
+        { status: 500, statusText: 'Err' },
+      );
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('échoué');
   });

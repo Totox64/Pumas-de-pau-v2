@@ -21,7 +21,15 @@ describe('role-label', () => {
   });
 
   it('ordonne les libellés Bureau · Admin officiels · Coach · Officiel · Joueur quel que soit l’ordre reçu', () => {
-    expect(orderedRoleLabels(['joueur', 'officiel', 'coach', 'officiel-admin', 'bureau-admin'])).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel', 'Joueur']);
+    expect(
+      orderedRoleLabels([
+        'joueur',
+        'officiel',
+        'coach',
+        'officiel-admin',
+        'bureau-admin',
+      ]),
+    ).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel', 'Joueur']);
   });
 
   it('ne renvoie que les rôles portés, et rien sans rôle', () => {

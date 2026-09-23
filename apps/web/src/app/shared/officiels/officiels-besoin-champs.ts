@@ -1,10 +1,23 @@
 import { Component, DestroyRef, forwardRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NG_VALUE_ACCESSOR, NonNullableFormBuilder, ReactiveFormsModule, type ControlValueAccessor } from '@angular/forms';
+import {
+  NG_VALUE_ACCESSOR,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  type ControlValueAccessor,
+} from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { EMPTY_REQUIREMENT, OFFICIALS_COUNT_MAX, OFFICIAL_POSTS, levelsForPost } from '@pumas/shared-contracts';
-import type { OfficialPost, OfficialsRequirement } from '@pumas/shared-contracts';
+import {
+  EMPTY_REQUIREMENT,
+  OFFICIALS_COUNT_MAX,
+  OFFICIAL_POSTS,
+  levelsForPost,
+} from '@pumas/shared-contracts';
+import type {
+  OfficialPost,
+  OfficialsRequirement,
+} from '@pumas/shared-contracts';
 import { POST_LABELS, levelCode } from './officiels-affichage';
 
 /**
@@ -20,7 +33,13 @@ import { POST_LABELS, levelCode } from './officiels-affichage';
   imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
   templateUrl: './officiels-besoin-champs.html',
   styleUrl: './officiels-besoin-champs.scss',
-  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => OfficielsBesoinChamps), multi: true }],
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => OfficielsBesoinChamps),
+      multi: true,
+    },
+  ],
 })
 export class OfficielsBesoinChamps implements ControlValueAccessor {
   private readonly fb = inject(NonNullableFormBuilder);
@@ -28,7 +47,10 @@ export class OfficielsBesoinChamps implements ControlValueAccessor {
 
   protected readonly posts = OFFICIAL_POSTS;
   protected readonly postLabels = POST_LABELS;
-  protected readonly counts = Array.from({ length: OFFICIALS_COUNT_MAX + 1 }, (_, i) => i);
+  protected readonly counts = Array.from(
+    { length: OFFICIALS_COUNT_MAX + 1 },
+    (_, i) => i,
+  );
   protected readonly levelCode = levelCode;
   protected readonly levelsFor = levelsForPost;
 
@@ -43,9 +65,13 @@ export class OfficielsBesoinChamps implements ControlValueAccessor {
   constructor() {
     for (const post of OFFICIAL_POSTS) {
       const line = this.form.controls[post];
-      line.controls.count.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((count) => this.syncLevel(post, count));
+      line.controls.count.valueChanges
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((count) => this.syncLevel(post, count));
     }
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.onChange(this.value()));
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.onChange(this.value()));
   }
 
   private line() {
@@ -62,7 +88,8 @@ export class OfficielsBesoinChamps implements ControlValueAccessor {
       level.setValue(null, { emitEvent: false });
       level.disable({ emitEvent: false });
     } else {
-      if (level.value === null) level.setValue(levelsForPost(post)[0], { emitEvent: false });
+      if (level.value === null)
+        level.setValue(levelsForPost(post)[0], { emitEvent: false });
       if (this.form.enabled) level.enable({ emitEvent: false });
     }
   }
@@ -70,27 +97,46 @@ export class OfficielsBesoinChamps implements ControlValueAccessor {
   private value(): OfficialsRequirement {
     const raw = this.form.getRawValue();
     return {
-      arbitre: { count: raw.arbitre.count, minLevel: raw.arbitre.count > 0 ? raw.arbitre.minLevel : null },
-      scoreur: { count: raw.scoreur.count, minLevel: raw.scoreur.count > 0 ? raw.scoreur.minLevel : null },
+      arbitre: {
+        count: raw.arbitre.count,
+        minLevel: raw.arbitre.count > 0 ? raw.arbitre.minLevel : null,
+      },
+      scoreur: {
+        count: raw.scoreur.count,
+        minLevel: raw.scoreur.count > 0 ? raw.scoreur.minLevel : null,
+      },
     };
   }
 
   writeValue(value: OfficialsRequirement | null): void {
     const v = value ?? EMPTY_REQUIREMENT;
-    this.form.setValue({ arbitre: { count: v.arbitre.count, minLevel: v.arbitre.minLevel }, scoreur: { count: v.scoreur.count, minLevel: v.scoreur.minLevel } }, { emitEvent: false });
+    this.form.setValue(
+      {
+        arbitre: { count: v.arbitre.count, minLevel: v.arbitre.minLevel },
+        scoreur: { count: v.scoreur.count, minLevel: v.scoreur.minLevel },
+      },
+      { emitEvent: false },
+    );
     for (const post of OFFICIAL_POSTS) this.syncLevel(post, v[post].count);
   }
 
-  registerOnChange(fn: (value: OfficialsRequirement) => void): void { this.onChange = fn; }
-  registerOnTouched(fn: () => void): void { this.onTouched = fn; }
+  registerOnChange(fn: (value: OfficialsRequirement) => void): void {
+    this.onChange = fn;
+  }
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
 
   setDisabledState(disabled: boolean): void {
     if (disabled) this.form.disable({ emitEvent: false });
     else {
       this.form.enable({ emitEvent: false });
-      for (const post of OFFICIAL_POSTS) this.syncLevel(post, this.form.controls[post].controls.count.value);
+      for (const post of OFFICIAL_POSTS)
+        this.syncLevel(post, this.form.controls[post].controls.count.value);
     }
   }
 
-  protected touched(): void { this.onTouched(); }
+  protected touched(): void {
+    this.onTouched();
+  }
 }

@@ -17,7 +17,10 @@ export const OFFICIAL_POSTS = ['arbitre', 'scoreur'] as const;
 export type OfficialPost = (typeof OFFICIAL_POSTS)[number];
 
 export function isOfficialPost(value: unknown): value is OfficialPost {
-  return typeof value === 'string' && (OFFICIAL_POSTS as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' &&
+    (OFFICIAL_POSTS as readonly string[]).includes(value)
+  );
 }
 
 export interface OfficialDiploma {
@@ -32,19 +35,54 @@ export interface OfficialDiploma {
 
 /** Liste codée, ordonnée pour l'affichage. */
 export const OFFICIAL_DIPLOMAS = [
-  { code: 'AF1', short: 'AF1', label: 'Arbitre fédéral 1', post: 'arbitre', level: 1 },
-  { code: 'AF2', short: 'AF2', label: 'Arbitre fédéral 2', post: 'arbitre', level: 2 },
-  { code: 'SF1', short: 'SF1', label: 'Scoreur fédéral 1', post: 'scoreur', level: 1 },
-  { code: 'SF2', short: 'SF2', label: 'Scoreur fédéral 2', post: 'scoreur', level: 2 },
-  { code: 'UC_REGLE', short: 'UC Règle', label: 'Prérequis aux diplômes d’arbitre, n’ouvre aucun poste', post: null, level: null },
+  {
+    code: 'AF1',
+    short: 'AF1',
+    label: 'Arbitre fédéral 1',
+    post: 'arbitre',
+    level: 1,
+  },
+  {
+    code: 'AF2',
+    short: 'AF2',
+    label: 'Arbitre fédéral 2',
+    post: 'arbitre',
+    level: 2,
+  },
+  {
+    code: 'SF1',
+    short: 'SF1',
+    label: 'Scoreur fédéral 1',
+    post: 'scoreur',
+    level: 1,
+  },
+  {
+    code: 'SF2',
+    short: 'SF2',
+    label: 'Scoreur fédéral 2',
+    post: 'scoreur',
+    level: 2,
+  },
+  {
+    code: 'UC_REGLE',
+    short: 'UC Règle',
+    label: 'Prérequis aux diplômes d’arbitre, n’ouvre aucun poste',
+    post: null,
+    level: null,
+  },
 ] as const satisfies readonly OfficialDiploma[];
 
 export type DiplomaCode = (typeof OFFICIAL_DIPLOMAS)[number]['code'];
 
-export const DIPLOMA_CODES: readonly DiplomaCode[] = OFFICIAL_DIPLOMAS.map((d) => d.code);
+export const DIPLOMA_CODES: readonly DiplomaCode[] = OFFICIAL_DIPLOMAS.map(
+  (d) => d.code,
+);
 
 export function isDiplomaCode(value: unknown): value is DiplomaCode {
-  return typeof value === 'string' && (DIPLOMA_CODES as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' &&
+    (DIPLOMA_CODES as readonly string[]).includes(value)
+  );
 }
 
 export function diplomaByCode(code: DiplomaCode): OfficialDiploma {
@@ -53,27 +91,51 @@ export function diplomaByCode(code: DiplomaCode): OfficialDiploma {
 
 /** Niveaux existants d'un poste, triés croissants (sélecteurs de niveau minimum). */
 export function levelsForPost(post: OfficialPost): readonly number[] {
-  return [...new Set(OFFICIAL_DIPLOMAS.filter((d) => d.post === post).map((d) => d.level as number))].sort((a, b) => a - b);
+  return [
+    ...new Set(
+      OFFICIAL_DIPLOMAS.filter((d) => d.post === post).map(
+        (d) => d.level as number,
+      ),
+    ),
+  ].sort((a, b) => a - b);
 }
 
-export function diplomaForLevel(post: OfficialPost, level: number): OfficialDiploma | null {
-  return OFFICIAL_DIPLOMAS.find((d) => d.post === post && d.level === level) ?? null;
+export function diplomaForLevel(
+  post: OfficialPost,
+  level: number,
+): OfficialDiploma | null {
+  return (
+    OFFICIAL_DIPLOMAS.find((d) => d.post === post && d.level === level) ?? null
+  );
 }
 
 /** Niveau max détenu pour un poste, `null` sans diplôme de ce poste. */
-export function heldLevel(diplomas: readonly DiplomaCode[], post: OfficialPost): number | null {
-  const levels = diplomas.map(diplomaByCode).filter((d) => d.post === post).map((d) => d.level as number);
+export function heldLevel(
+  diplomas: readonly DiplomaCode[],
+  post: OfficialPost,
+): number | null {
+  const levels = diplomas
+    .map(diplomaByCode)
+    .filter((d) => d.post === post)
+    .map((d) => d.level as number);
   return levels.length ? Math.max(...levels) : null;
 }
 
 export type HeldLevels = Readonly<Record<OfficialPost, number | null>>;
 
 export function heldLevels(diplomas: readonly DiplomaCode[]): HeldLevels {
-  return { arbitre: heldLevel(diplomas, 'arbitre'), scoreur: heldLevel(diplomas, 'scoreur') };
+  return {
+    arbitre: heldLevel(diplomas, 'arbitre'),
+    scoreur: heldLevel(diplomas, 'scoreur'),
+  };
 }
 
 /** Hiérarchie **dans** le poste : niveau détenu ≥ niveau minimum requis. */
-export function isEligible(diplomas: readonly DiplomaCode[], post: OfficialPost, minLevel: number): boolean {
+export function isEligible(
+  diplomas: readonly DiplomaCode[],
+  post: OfficialPost,
+  minLevel: number,
+): boolean {
   const held = heldLevel(diplomas, post);
   return held !== null && held >= minLevel;
 }
@@ -85,7 +147,9 @@ export interface PostRequirement {
   readonly minLevel: number | null;
 }
 
-export type OfficialsRequirement = Readonly<Record<OfficialPost, PostRequirement>>;
+export type OfficialsRequirement = Readonly<
+  Record<OfficialPost, PostRequirement>
+>;
 
 /** Borne défensive du nombre d'officiels par poste. */
 export const OFFICIALS_COUNT_MAX = 10;
@@ -104,28 +168,48 @@ export function parseRequirement(value: unknown): OfficialsRequirement | null {
     const line = v[post];
     if (typeof line !== 'object' || line === null) return null;
     const { count, minLevel } = line as Record<string, unknown>;
-    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > OFFICIALS_COUNT_MAX) return null;
+    if (
+      typeof count !== 'number' ||
+      !Number.isInteger(count) ||
+      count < 0 ||
+      count > OFFICIALS_COUNT_MAX
+    )
+      return null;
     if (count === 0) {
       if (minLevel !== null) return null;
       out[post] = { count: 0, minLevel: null };
       continue;
     }
-    if (typeof minLevel !== 'number' || !levelsForPost(post).includes(minLevel)) return null;
+    if (typeof minLevel !== 'number' || !levelsForPost(post).includes(minLevel))
+      return null;
     out[post] = { count, minLevel };
   }
   return out as OfficialsRequirement;
 }
 
-export function sameRequirement(a: OfficialsRequirement, b: OfficialsRequirement): boolean {
-  return OFFICIAL_POSTS.every((p) => a[p].count === b[p].count && a[p].minLevel === b[p].minLevel);
+export function sameRequirement(
+  a: OfficialsRequirement,
+  b: OfficialsRequirement,
+): boolean {
+  return OFFICIAL_POSTS.every(
+    (p) => a[p].count === b[p].count && a[p].minLevel === b[p].minLevel,
+  );
 }
 
 /** Postes à besoin > 0 où `levels[post]` atteint le niveau minimum. */
-export function eligiblePosts(levels: HeldLevels, requirement: OfficialsRequirement): OfficialPost[] {
+export function eligiblePosts(
+  levels: HeldLevels,
+  requirement: OfficialsRequirement,
+): OfficialPost[] {
   return OFFICIAL_POSTS.filter((post) => {
     const req = requirement[post];
     const held = levels[post];
-    return req.count > 0 && req.minLevel !== null && held !== null && held >= req.minLevel;
+    return (
+      req.count > 0 &&
+      req.minLevel !== null &&
+      held !== null &&
+      held >= req.minLevel
+    );
   });
 }
 
@@ -140,10 +224,17 @@ export interface PostCounts {
 export type OfficialsCounts = Readonly<Record<OfficialPost, PostCounts>>;
 
 /** `none` sans besoin ; sinon `complete` si chaque poste demandé est couvert par les présents (non verrouillé) ou les retenus (verrouillé). */
-export function computeStaffing(requirement: OfficialsRequirement, counts: OfficialsCounts, locked: boolean): Staffing {
+export function computeStaffing(
+  requirement: OfficialsRequirement,
+  counts: OfficialsCounts,
+  locked: boolean,
+): Staffing {
   const needed = OFFICIAL_POSTS.filter((p) => requirement[p].count > 0);
   if (needed.length === 0) return 'none';
-  const covered = needed.every((p) => (locked ? counts[p].retained : counts[p].present) >= requirement[p].count);
+  const covered = needed.every(
+    (p) =>
+      (locked ? counts[p].retained : counts[p].present) >= requirement[p].count,
+  );
   return covered ? 'complete' : 'insufficient';
 }
 
@@ -160,7 +251,8 @@ export function parseResponse(value: unknown): MyResponseDto | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
   if (v['response'] === 'absent') return { response: 'absent' };
-  if (v['response'] === 'present' && isOfficialPost(v['post'])) return { response: 'present', post: v['post'] };
+  if (v['response'] === 'present' && isOfficialPost(v['post']))
+    return { response: 'present', post: v['post'] };
   return null;
 }
 
@@ -200,8 +292,12 @@ export interface OfficialCandidateDto extends OfficialPersonDto {
 
 /** Détail projeté par rôle : `retained` vide tant que non verrouillé ; `admin` non `null` pour le seul `officiel-admin`. */
 export interface MatchOfficialsDetailDto extends MatchOfficialsSummaryDto {
-  readonly retained: Readonly<Record<OfficialPost, readonly OfficialPersonDto[]>>;
-  readonly admin: { readonly candidates: readonly OfficialCandidateDto[] } | null;
+  readonly retained: Readonly<
+    Record<OfficialPost, readonly OfficialPersonDto[]>
+  >;
+  readonly admin: {
+    readonly candidates: readonly OfficialCandidateDto[];
+  } | null;
 }
 
 export interface LockRequest {
@@ -215,7 +311,11 @@ export function parseLockRequest(value: unknown): LockRequest | null {
   const out: Partial<Record<OfficialPost, readonly string[]>> = {};
   for (const post of OFFICIAL_POSTS) {
     const ids = (retained as Record<string, unknown>)[post];
-    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && id.length > 0)) return null;
+    if (
+      !Array.isArray(ids) ||
+      !ids.every((id) => typeof id === 'string' && id.length > 0)
+    )
+      return null;
     out[post] = [...new Set(ids as string[])];
   }
   return { retained: out as Record<OfficialPost, readonly string[]> };

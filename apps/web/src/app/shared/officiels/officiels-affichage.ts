@@ -1,5 +1,14 @@
-import { OFFICIAL_POSTS, diplomaByCode, diplomaForLevel } from '@pumas/shared-contracts';
-import type { DiplomaCode, MatchOfficialsSummaryDto, OfficialPost, OfficialsRequirement } from '@pumas/shared-contracts';
+import {
+  OFFICIAL_POSTS,
+  diplomaByCode,
+  diplomaForLevel,
+} from '@pumas/shared-contracts';
+import type {
+  DiplomaCode,
+  MatchOfficialsSummaryDto,
+  OfficialPost,
+  OfficialsRequirement,
+} from '@pumas/shared-contracts';
 
 /**
  * Libellés **purs** du domaine officiels côté web (design pages-officiels) :
@@ -7,7 +16,9 @@ import type { DiplomaCode, MatchOfficialsSummaryDto, OfficialPost, OfficialsRequ
  * Aucune dépendance Angular : testable isolément, partagé par les pages
  * Événements, Comptes et Équipes.
  */
-export const POST_LABELS: Readonly<Record<OfficialPost, { singular: string; plural: string }>> = {
+export const POST_LABELS: Readonly<
+  Record<OfficialPost, { singular: string; plural: string }>
+> = {
   arbitre: { singular: 'Arbitre', plural: 'Arbitres' },
   scoreur: { singular: 'Scoreur', plural: 'Scoreurs' },
 };
@@ -27,17 +38,30 @@ export function levelCode(post: OfficialPost, level: number): string {
 
 /** « 2 AF1 · 1 SF2 » ; « — » sans besoin. */
 export function requirementSummary(req: OfficialsRequirement): string {
-  const parts = OFFICIAL_POSTS.filter((p) => req[p].count > 0).map((p) => `${req[p].count} ${levelCode(p, req[p].minLevel as number)}`);
+  const parts = OFFICIAL_POSTS.filter((p) => req[p].count > 0).map(
+    (p) => `${req[p].count} ${levelCode(p, req[p].minLevel as number)}`,
+  );
   return parts.length ? parts.join(' · ') : '—';
 }
 
-export type MyStatus = 'a-repondre' | 'present' | 'absent' | 'retenu' | 'non-retenu';
+export type MyStatus =
+  'a-repondre' | 'present' | 'absent' | 'retenu' | 'non-retenu';
 
 export const MY_STATUS_LABELS: Readonly<Record<MyStatus, string>> = {
-  'a-repondre': 'À répondre', present: 'Présent', absent: 'Absent', retenu: 'Retenu', 'non-retenu': 'Non retenu',
+  'a-repondre': 'À répondre',
+  present: 'Présent',
+  absent: 'Absent',
+  retenu: 'Retenu',
+  'non-retenu': 'Non retenu',
 };
 
-export const MY_STATUS_ORDER: readonly MyStatus[] = ['a-repondre', 'present', 'absent', 'retenu', 'non-retenu'];
+export const MY_STATUS_ORDER: readonly MyStatus[] = [
+  'a-repondre',
+  'present',
+  'absent',
+  'retenu',
+  'non-retenu',
+];
 
 /** Statut personnel de l'appelant ; `null` sans rôle officiel ou sans poste éligible ni réponse. */
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
@@ -49,20 +73,37 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   return 'present';
 }
 
-export type StaffingFilter = 'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
+export type StaffingFilter =
+  'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
 
-export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> = {
-  insuffisant: 'Insuffisant', complet: 'Complet', verrouille: 'Verrouillé', 'non-verrouille': 'Non verrouillé',
-};
+export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
+  {
+    insuffisant: 'Insuffisant',
+    complet: 'Complet',
+    verrouille: 'Verrouillé',
+    'non-verrouille': 'Non verrouillé',
+  };
 
-export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = ['insuffisant', 'complet', 'verrouille', 'non-verrouille'];
+export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = [
+  'insuffisant',
+  'complet',
+  'verrouille',
+  'non-verrouille',
+];
 
-export function matchesStaffing(s: MatchOfficialsSummaryDto, f: StaffingFilter): boolean {
+export function matchesStaffing(
+  s: MatchOfficialsSummaryDto,
+  f: StaffingFilter,
+): boolean {
   switch (f) {
-    case 'insuffisant': return s.staffing === 'insufficient';
-    case 'complet': return s.staffing === 'complete';
-    case 'verrouille': return s.locked;
-    case 'non-verrouille': return !s.locked;
+    case 'insuffisant':
+      return s.staffing === 'insufficient';
+    case 'complet':
+      return s.staffing === 'complete';
+    case 'verrouille':
+      return s.locked;
+    case 'non-verrouille':
+      return !s.locked;
   }
 }
 
@@ -80,13 +121,25 @@ export function officialsLine(s: MatchOfficialsSummaryDto): string {
   if (s.locked) {
     return `Liste arrêtée · ${posts.map((p) => `${s.counts[p].retained} ${postLabel(p, s.counts[p].retained).toLowerCase()}`).join(', ')}`;
   }
-  return posts.map((p) => `${s.counts[p].present}/${s.requirement[p].count} ${postLabel(p, s.requirement[p].count).toLowerCase()}`).join(' · ');
+  return posts
+    .map(
+      (p) =>
+        `${s.counts[p].present}/${s.requirement[p].count} ${postLabel(p, s.requirement[p].count).toLowerCase()}`,
+    )
+    .join(' · ');
 }
 
 /** « 22/09 à 18:42 » (heure locale du navigateur, `lockedAt` étant en UTC). */
 export function formatLockedAt(iso: string): string {
   const d = new Date(iso);
-  const day = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' }).format(d);
-  const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  const day = new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+  }).format(d);
+  const time = new Intl.DateTimeFormat('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(d);
   return `${day} à ${time}`;
 }
