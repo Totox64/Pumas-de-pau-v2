@@ -1,5 +1,372 @@
+// Page « Installer l'application » — maquette écrans 02 à 06. Mobile-first ;
+// à partir de 960 px, l'en-tête passe en ligne et les étapes en grille de 4
+// colonnes avec l'illustration au-dessus du texte (écran 06).
 .inst {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+  max-width: 1000px;
+  margin: 0 auto;
+
+  p {
+    margin: 0;
+  }
+
+  // --- En-tête -------------------------------------------------------------
+  &__entete {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  &__titre {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 600px;
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+  }
+
+  &__kicker {
+    font-family: var(--font-label);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pumas-gold-text);
+  }
+
+  &__intro {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--grey-700);
+  }
+
+  // Sélecteur d'OS : pleine largeur, 44 px de zone tactile. Les couleurs de
+  // l'état sélectionné (noir / blanc) viennent de styles.scss (DT-031).
+  &__os {
+    display: flex;
+    width: 100%;
+    --mat-button-toggle-height: 44px;
+
+    mat-button-toggle {
+      flex: 1;
+    }
+  }
+
+  // --- Encart natif Android (écrans 02/03) ---------------------------------
+  &__natif {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    border-radius: var(--radius-card);
+    background: var(--black);
+    color: var(--white);
+    font-size: 15px;
+    line-height: 1.55;
+
+    &--retour {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: var(--space-3);
+    }
+  }
+
+  &__natif-bouton {
+    // Variante « Or » en bouton plein : surcharge locale prévue par DT-031.
+    // Tokens M3 `--mat-button-filled-*` (les `--mdc-filled-button-*`
+    // équivalents sont obsolètes en Angular Material 22).
+    --mat-button-filled-container-color: var(--pumas-gold);
+    --mat-button-filled-label-text-color: var(--ink);
+    --mat-button-filled-container-height: 46px;
+    width: 100%;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  &__natif-check {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+    line-height: 28px;
+    text-align: center;
+    border: 1.5px solid var(--pumas-gold);
+    border-radius: 999px;
+    color: var(--pumas-gold);
+  }
+
+  // --- Encart d'information (Chrome / Safari) ------------------------------
+  &__info {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-4);
+    background: var(--white);
+    border: 1px solid var(--grey-200);
+    border-radius: var(--radius-card);
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--grey-700);
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    strong {
+      font-size: 15px;
+      color: var(--ink);
+    }
+  }
+
+  &__info-i {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--info);
+    color: var(--white);
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  // --- Étapes --------------------------------------------------------------
+  &__sous-titre {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  &__etapes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--white);
+    border: 1px solid var(--grey-200);
+    border-radius: var(--radius-card);
+  }
+
+  &__etape {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-areas:
+      'numero corps'
+      'numero image';
+    gap: var(--space-3);
+    padding: var(--space-6) var(--space-4);
+    border-top: 1px solid var(--grey-200);
+
+    &:first-child {
+      border-top: none;
+    }
+  }
+
+  &__numero {
+    grid-area: numero;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--black);
+    color: var(--pumas-gold);
+    font-family: var(--font-label);
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__etape-corps {
+    grid-area: corps;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  &__etape-titre {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  &__etape-texte {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--grey-700);
+  }
+
+  &__illustration {
+    grid-area: image;
+    display: block;
+    width: 160px;
+    height: auto;
+  }
+
+  // --- Note repliable (Android) --------------------------------------------
+  &__note {
+    background: var(--white);
+    border: 1px solid var(--grey-200);
+    border-radius: var(--radius-card);
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--grey-700);
+
+    summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-height: 48px;
+      padding: 0 var(--space-4);
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: calc(-1 * var(--space-1));
+      }
+    }
+
+    &[open] summary {
+      font-weight: 600;
+
+      mat-icon {
+        transform: rotate(180deg);
+      }
+    }
+
+    p {
+      padding: 0 var(--space-4) var(--space-4);
+    }
+  }
+
+  // --- Déjà installée (écran 05) -------------------------------------------
+  &__deja {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+    padding: var(--space-6);
+    background: var(--pumas-gold-pale);
+    border: 1px solid var(--pumas-gold-light);
+    border-radius: var(--radius-card);
+  }
+
+  &__deja-icone {
+    flex: none;
+    display: block;
+  }
+
+  &__deja-texte {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  &__deja-titre {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  // --- Pied ----------------------------------------------------------------
+  &__pied {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--grey-200);
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--grey-700);
+  }
+
+  &__lien {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--pumas-gold-text);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+  }
+
+  // --- Format étendu (écran 06) --------------------------------------------
+  @media (min-width: 960px) {
+    gap: var(--space-8);
+    padding: var(--space-8) 0;
+
+    &__entete {
+      flex-direction: row;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-8);
+    }
+
+    &__titre h1 {
+      font-size: 40px;
+      line-height: 1.1;
+    }
+
+    &__os {
+      width: auto;
+      flex: none;
+    }
+
+    &__etapes {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-6);
+      padding: var(--space-6);
+    }
+
+    &__etape {
+      grid-template-columns: 26px minmax(0, 1fr);
+      grid-template-areas:
+        'image image'
+        'numero corps';
+      padding: 0;
+      border-top: none;
+    }
+
+    &__illustration {
+      width: 100%;
+      max-width: 180px;
+    }
+
+    &__pied {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-6);
+      padding-top: var(--space-4);
+    }
+  }
 }

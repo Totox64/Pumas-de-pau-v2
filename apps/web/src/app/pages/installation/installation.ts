@@ -1,10 +1,64 @@
-import { Component } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
+import {
+  InstallationService,
+  type ResultatInstallation,
+} from '../../core/pwa/installation.service';
+import { ETAPES, ICONE_APP, type Os } from './installation.etapes';
 
-/** Page publique « Installer l'application » (DT-037). Complétée en Task 5. */
+/**
+ * Page publique « Installer l'application » (DT-037, maquette écrans 02 à
+ * 06) : guide de l'OS détecté (Android par défaut) avec sélecteur pour
+ * basculer, bouton « Installer maintenant » quand Chrome/Edge Android a émis
+ * `beforeinstallprompt`, encart « déjà installée » en mode standalone.
+ * Chunk lazy : les imports Material ci-dessous ne pèsent pas sur le bundle
+ * initial (DT-022).
+ */
 @Component({
   selector: 'app-installation',
-  imports: [],
+  imports: [MatButtonToggleModule, MatButton, MatIcon, RouterLink],
   templateUrl: './installation.html',
   styleUrl: './installation.scss',
 })
-export class Installation {}
+export class Installation {
+  private readonly installation = inject(InstallationService);
+
+  protected readonly iconeApp = ICONE_APP;
+  protected readonly estInstallee = this.installation.estInstallee;
+  protected readonly promptDisponible = this.installation.promptDisponible;
+
+  /** OS du guide affiché : suit la détection, modifiable par le sélecteur. */
+  protected readonly osChoisi = linkedSignal<Os>(() =>
+    this.installation.plateforme() === 'ios' ? 'ios' : 'android',
+  );
+
+  /** Issue du dernier `demanderInstallation()` ; `null` tant que rien n'est lancé. */
+  protected readonly resultat = signal<ResultatInstallation | null>(null);
+
+  protected readonly etapes = computed(() => ETAPES[this.osChoisi()]);
+
+  /** Encart natif : Android seulement, prompt retenu et pas encore consommé. */
+  protected readonly natifPropose = computed(
+    () =>
+      this.osChoisi() === 'android' &&
+      this.promptDisponible() &&
+      this.resultat() === null,
+  );
+
+  protected choisirOs(os: Os): void {
+    this.osChoisi.set(os);
+  }
+
+  protected async installer(): Promise<void> {
+    this.resultat.set(await this.installation.demanderInstallation());
+  }
+}
