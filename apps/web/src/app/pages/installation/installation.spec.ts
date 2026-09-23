@@ -213,6 +213,49 @@ describe('Installation — prompt natif (Android)', () => {
   });
 });
 
+describe('Installation — double tap avant résolution', () => {
+  it('ignore un second appel résolu « indisponible » pendant que le premier est en attente', async () => {
+    const { fixture, service } = await rendre({
+      plateforme: 'android',
+      prompt: true,
+    });
+    let resoudrePremier: (resultat: ResultatInstallation) => void;
+    service.demanderInstallation
+      .mockImplementationOnce(
+        () =>
+          new Promise<ResultatInstallation>((resolve) => {
+            resoudrePremier = resolve;
+          }),
+      )
+      .mockResolvedValueOnce('indisponible');
+
+    const bouton = () =>
+      q<HTMLButtonElement>(fixture, '[data-testid="installer-maintenant"]');
+    bouton()?.click();
+    bouton()?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service.demanderInstallation).toHaveBeenCalledTimes(2);
+    // Le second appel (« indisponible ») ne doit pas avoir écrasé `resultat` :
+    // le bouton natif ou un message de résultat doit rester cohérent, jamais
+    // les deux absents en même temps.
+    expect(
+      bouton() ??
+        q(fixture, '[data-testid="natif-acceptee"]') ??
+        q(fixture, '[data-testid="natif-refusee"]'),
+    ).toBeTruthy();
+
+    resoudrePremier('acceptee');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture, '[data-testid="natif-acceptee"]')?.textContent).toContain(
+      'Installation lancée',
+    );
+  });
+});
+
 describe('Installation — app déjà installée (standalone)', () => {
   it('remplace sélecteur et guides par l’encart « déjà installée » + retour accueil', async () => {
     const { fixture } = await rendre({

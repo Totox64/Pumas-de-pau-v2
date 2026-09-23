@@ -1,5 +1,7 @@
+import type { Plateforme } from '../../core/pwa/plateforme';
+
 /** Système visé par un guide d'installation. */
-export type Os = 'android' | 'ios';
+export type Os = Exclude<Plateforme, 'autre'>;
 
 export interface EtapeInstallation {
   readonly titre: string;

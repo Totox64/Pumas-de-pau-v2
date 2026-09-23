@@ -209,8 +209,10 @@
 
   // Bouton « Installer » (DT-037, maquette écran 01) : contour or, icône
   // 18 px, ~110 px, non compressible ; fond or / encre au survol et sur la
-  // route /installation. Déclaré après `&__session-button` pour primer.
-  &__install-button {
+  // route /installation. Sélecteur composé (`&__session-button#{&}…`) pour
+  // primer sur `&__session-button` par spécificité, indépendamment de
+  // l'ordre des règles.
+  &__session-button#{&}__install-button {
     position: relative;
     display: inline-flex;
     align-items: center;

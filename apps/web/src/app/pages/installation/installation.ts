@@ -59,6 +59,13 @@ export class Installation {
   }
 
   protected async installer(): Promise<void> {
-    this.resultat.set(await this.installation.demanderInstallation());
+    const resultat = await this.installation.demanderInstallation();
+    // Double tap avant résolution : le second appel n'a plus d'événement à
+    // consommer et renvoie 'indisponible' ; on l'ignore pour laisser l'issue
+    // du premier appel (en cours) décider de `resultat`.
+    if (resultat === 'indisponible') {
+      return;
+    }
+    this.resultat.set(resultat);
   }
 }

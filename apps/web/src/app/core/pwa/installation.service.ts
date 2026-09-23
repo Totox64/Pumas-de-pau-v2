@@ -40,10 +40,11 @@ interface FenetreInstallation {
  * - `promptDisponible` : un `beforeinstallprompt` est retenu ;
  * - `demanderInstallation()` : ouvre la boîte native et consomme l'événement.
  *
- * Instancié au bootstrap (injecté par le shell `App`) : Chrome n'émet
- * `beforeinstallprompt` qu'une fois le service worker enregistré
- * (`registerWhenStable:30000`), donc toujours après. En `ng serve` (SW
- * désactivé) l'événement n'arrive jamais : guide manuel seul, attendu.
+ * Instancié au bootstrap (injecté par le shell `App`, sans initialiseur
+ * asynchrone) : l'écoute de `beforeinstallprompt` démarre avant toute
+ * vérification d'installabilité, donc l'événement ne peut pas être manqué.
+ * En `ng serve` (SW désactivé, build non installable) il n'arrive
+ * généralement jamais : guide manuel seul, attendu.
  */
 @Injectable({ providedIn: 'root' })
 export class InstallationService {
