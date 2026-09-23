@@ -68,7 +68,8 @@ l'application ». Composant `Installation` :
   aucun résultat encore obtenu — affiche l'encart natif avec le bouton
   « Installer maintenant » (`installer()` → `demanderInstallation()`) ; sur
   acceptation, message de confirmation (`role="status"`) ; sur refus, message
-  d'aide invitant à suivre le guide ou recharger. Jamais affiché sur le guide
+  d'aide invitant à suivre le guide ou recharger ; un double tap est ignoré
+  (l'issue du premier appel fait foi). Jamais affiché sur le guide
   iOS (pas de `beforeinstallprompt` sur Safari).
 - Encart d'info contextuel (icône Material `info`) : « Utilisez Chrome » côté
   Android, « Utilisez Safari » côté iOS, pour orienter vers le navigateur au
