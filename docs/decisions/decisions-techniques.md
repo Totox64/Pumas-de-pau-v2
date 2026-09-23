@@ -543,6 +543,26 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : reformatage one-shot de tout le code (commit dédié isolé) ; hook
   pre-commit posé par `pnpm install` (`prepare`) ; `pnpm format` / `format:check`.
 
+### [DT-037] Détection mobile et installation PWA côté client
+- 2026-09-23 · actée · liens : DT-006, DT-009, DT-014, DT-022, DT-030
+- **Décision** : l'OS mobile est déduit côté client (User-Agent Android / iOS,
+  plus `MacIntel` tactile pour l'iPad en mode bureau) ; un service racine
+  (`apps/web/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
+  plateforme, mode standalone et disponibilité du prompt en signaux. Le bouton
+  « Installer » du shell n'apparaît qu'en format compact **et** sur Android/iOS
+  **et** hors mode standalone ; la page `/installation` est publique et guide
+  par illustrations SVG statiques (`apps/web/public/installation/`).
+- **Pourquoi** : public mobile et non technique (DT-009, DF-001) : il faut un
+  chemin d'installation guidé, avec le prompt natif quand le navigateur l'offre.
+- **Écarté** : `navigator.userAgentData` seul (absent sur iOS et Firefox) ;
+  breakpoint seul (un desktop étroit verrait le bouton) ; captures d'écran
+  réelles (dépendance au stakeholder, obsolescence des UI tierces).
+- **Impact** : détection heuristique assumée, UX seulement, jamais une décision
+  de droit (DT-006) ; illustrations hors bundle (DT-022), en cache SW (DT-014) ;
+  en compact, la présence du bouton replie les badges de rôle en vignette
+  chiffrée dès un rôle pour préserver le titre ; après un refus du prompt natif,
+  l'événement est consommé : seul un rechargement peut le réobtenir.
+
 ---
 
 ## Points ouverts / différés
