@@ -164,17 +164,21 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   format étendu (≥ 960 px), en menu latéral superposé au format compact.
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Coach ·
-  Joueur, un badge par rôle porté). **En compact, quand plusieurs rôles sont
-  portés**, les badges nommés se replient en une vignette Material chiffrée
-  (nombre de rôles) pour laisser la pleine largeur au titre de page ; le
-  détail des rôles reste accessible en tooltip (survol souris, focus clavier,
-  appui long tactile) et en `aria-label` — un seul rôle en compact ou le
-  format étendu affichent
-  toujours les badges nommés en ligne. Déconnexion/connexion depuis la barre
-  en étendu, depuis le pied du menu latéral en compact. Le titre de la page
-  courante (barre compacte + onglet navigateur « Titre · Pumas de Pau ») vient
-  de `core/navigation/page-title.strategy.ts` (`PageTitleStrategy`), qui lit
-  la propriété `title` de chaque route.
+  Joueur, un badge par rôle porté). En format compact, sur Android/iOS et tant
+  que l'app n'est pas installée, un bouton « Installer » (`showInstallButton`,
+  DT-037 — voir [`installation-pwa.md`](installation-pwa.md)) précède les
+  badges dans la barre. **En compact**, les badges nommés se replient en une
+  vignette Material chiffrée (nombre de rôles) pour laisser la place au titre
+  de page : dès **deux rôles** portés, ou dès **un seul rôle** quand le bouton
+  « Installer » est déjà affiché ; le détail des rôles reste accessible en
+  tooltip (survol souris, focus clavier, appui long tactile) et en
+  `aria-label` — un seul rôle en compact sans bouton « Installer », ou le
+  format étendu, affichent toujours les badges nommés en ligne.
+  Déconnexion/connexion depuis la barre en étendu, depuis le pied du menu
+  latéral en compact. Le titre de la page courante (barre compacte + onglet
+  navigateur « Titre · Pumas de Pau ») vient de
+  `core/navigation/page-title.strategy.ts` (`PageTitleStrategy`), qui lit la
+  propriété `title` de chaque route.
 - **Accessibilité du shell** : lien courant marqué `aria-current="page"`
   (`ariaCurrentWhenActive="page"`) dans la barre étendue comme dans le menu
   latéral ; hamburger relié au tiroir par `aria-expanded` +
@@ -260,9 +264,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/web/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
-  comptes et rôles, et [`evenements.md`](evenements.md) pour un exemple
-  d'écran ouvert à plusieurs rôles indépendants (`requireAnyRole`,
-  `roleGuard` en liste).
+  comptes et rôles, [`evenements.md`](evenements.md) pour un exemple d'écran
+  ouvert à plusieurs rôles indépendants (`requireAnyRole`, `roleGuard` en
+  liste), et [`installation-pwa.md`](installation-pwa.md) pour le bouton
+  « Installer » du shell et son effet sur le repli des badges de rôle.
 
 ## Dernière mise à jour
-2026-09-21
+2026-09-23
