@@ -66,12 +66,13 @@ l'application ». Composant `Installation` :
   (9 SVG au total).
 - `natifPropose` (computed) : Android **et** `promptDisponible()` **et**
   aucun résultat encore obtenu — affiche l'encart natif avec le bouton
-  « Installer maintenant » (`installer()` → `demanderInstallation()`) ; sur
-  acceptation, message de confirmation ; sur refus, message d'aide invitant à
-  suivre le guide ou recharger. Ces retours sont aussi annoncés aux lecteurs
-  d'écran via `LiveAnnouncer` (CDK), dont la région live préexiste dans le DOM ;
-  un double tap est ignoré (l'issue du premier appel fait foi). Jamais affiché sur le guide
-  iOS (pas de `beforeinstallprompt` sur Safari).
+  « Installer maintenant » (`installer()` → `demanderInstallation()`). Jamais
+  affiché sur le guide iOS (pas de `beforeinstallprompt` sur Safari).
+- Retour après la boîte native : message de confirmation sur acceptation,
+  message d'aide (suivre le guide ou recharger) sur refus. Ces retours sont
+  aussi annoncés aux lecteurs d'écran via `LiveAnnouncer` (CDK), dont la région
+  live préexiste dans le DOM. Un double tap est ignoré : l'issue du premier
+  appel fait foi.
 - Encart d'info contextuel (icône Material `info`) : « Utilisez Chrome » côté
   Android, « Utilisez Safari » côté iOS, pour orienter vers le navigateur au
   chemin le plus fiable.
