@@ -3,27 +3,58 @@
     <p class="dlg__kicker">Filtres</p>
     <h2 mat-dialog-title class="dlg__title">Équipe et type</h2>
   </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="close()"><mat-icon>close</mat-icon></button>
+  <button mat-icon-button type="button" aria-label="Fermer" (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
 </header>
 
 <mat-dialog-content>
   <div class="flt__group">
     <span class="flt__label">Équipe</span>
-    <mat-chip-listbox aria-label="Filtrer par équipe" [value]="team()" (change)="pickTeam($event.value ?? null)">
-      <mat-chip-option [value]="null" [selected]="team() === null">Toutes</mat-chip-option>
-      @for (t of data.teams; track t.id) { <mat-chip-option [value]="t.id" [selected]="team() === t.id">{{ t.name }}</mat-chip-option> }
+    <mat-chip-listbox
+      aria-label="Filtrer par équipe"
+      [value]="team()"
+      (change)="pickTeam($event.value ?? null)"
+    >
+      <mat-chip-option [value]="null" [selected]="team() === null"
+        >Toutes</mat-chip-option
+      >
+      @for (t of data.teams; track t.id) {
+      <mat-chip-option [value]="t.id" [selected]="team() === t.id"
+        >{{ t.name }}</mat-chip-option
+      >
+      }
     </mat-chip-listbox>
   </div>
   <div class="flt__group">
     <span class="flt__label">Type</span>
-    <mat-chip-listbox aria-label="Filtrer par type" [value]="type()" (change)="pickType($event.value ?? null)">
-      <mat-chip-option [value]="null" [selected]="type() === null">Tous</mat-chip-option>
-      <mat-chip-option value="match" [selected]="type() === 'match'">Match</mat-chip-option>
-      <mat-chip-option value="entrainement" [selected]="type() === 'entrainement'">Entraînement</mat-chip-option>
+    <mat-chip-listbox
+      aria-label="Filtrer par type"
+      [value]="type()"
+      (change)="pickType($event.value ?? null)"
+    >
+      <mat-chip-option [value]="null" [selected]="type() === null"
+        >Tous</mat-chip-option
+      >
+      <mat-chip-option value="match" [selected]="type() === 'match'"
+        >Match</mat-chip-option
+      >
+      <mat-chip-option
+        value="entrainement"
+        [selected]="type() === 'entrainement'"
+        >Entraînement</mat-chip-option
+      >
     </mat-chip-listbox>
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-flat-button type="button" data-testid="close-filters" (click)="close()">Fermer</button>
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="close-filters"
+    (click)="close()"
+  >
+    Fermer
+  </button>
 </mat-dialog-actions>

@@ -9,7 +9,13 @@ function makeRepo() {
 }
 
 async function seedAccount(repo: UserRepository, email: string) {
-  return repo.create({ email, password: PASSWORD, firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02' });
+  return repo.create({
+    email,
+    password: PASSWORD,
+    firstName: 'Sophie',
+    lastName: 'Bidegain',
+    birthDate: '1987-07-02',
+  });
 }
 
 describe('UserRepository (comptes, rôles cumulables)', () => {
@@ -25,18 +31,34 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
 
   it('remplace rôles, équipes et champs éditables d’un coup', async () => {
     const { repo, db } = makeRepo();
-    db.teams.push({ id: 't1', category_id: 'c1', name: '15U', created_at: '', updated_at: '' });
+    db.teams.push({
+      id: 't1',
+      category_id: 'c1',
+      name: '15U',
+      created_at: '',
+      updated_at: '',
+    });
     const user = await seedAccount(repo, 'a@x.fr');
     const updated = await repo.updateAccount(user.id, {
-      firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02',
-      licenceNumber: 98233, categoryId: null, teamIds: ['t1'], roles: ['coach', 'joueur'],
+      firstName: 'Sophie',
+      lastName: 'Bidegain',
+      birthDate: '1987-07-02',
+      licenceNumber: 98233,
+      categoryId: null,
+      teamIds: ['t1'],
+      roles: ['coach', 'joueur'],
     });
     expect(updated?.roles).toEqual(['coach', 'joueur']);
     expect(updated?.teamIds).toEqual(['t1']);
     expect(updated?.licenceNumber).toBe(98233);
     const again = await repo.updateAccount(user.id, {
-      firstName: 'Sophie', lastName: 'Bidegain', birthDate: '1987-07-02',
-      licenceNumber: null, categoryId: null, teamIds: [], roles: [],
+      firstName: 'Sophie',
+      lastName: 'Bidegain',
+      birthDate: '1987-07-02',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles: [],
     });
     expect(again?.roles).toEqual([]);
     expect(again?.teamIds).toEqual([]);
@@ -46,18 +68,41 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
     const { repo } = makeRepo();
     const a = await seedAccount(repo, 'a@x.fr');
     const b = await seedAccount(repo, 'b@x.fr');
-    const base = { firstName: 'S', lastName: 'B', birthDate: '1987-07-02', categoryId: null, teamIds: [], roles: [] };
+    const base = {
+      firstName: 'S',
+      lastName: 'B',
+      birthDate: '1987-07-02',
+      categoryId: null,
+      teamIds: [],
+      roles: [],
+    };
     await repo.updateAccount(a.id, { ...base, licenceNumber: 42 });
-    await expect(repo.updateAccount(b.id, { ...base, licenceNumber: 42 })).rejects.toBeInstanceOf(LicenceAlreadyUsedError);
+    await expect(
+      repo.updateAccount(b.id, { ...base, licenceNumber: 42 }),
+    ).rejects.toBeInstanceOf(LicenceAlreadyUsedError);
     expect(await repo.findByLicence(42, b.id)).toBe(a.id);
     expect(await repo.findByLicence(42, a.id)).toBeNull();
   });
 
   it('liste tous les comptes avec rôles et équipes agrégés, triés', async () => {
     const { repo } = makeRepo();
-    const z = await repo.create({ email: 'z@x.fr', password: PASSWORD, firstName: 'Z', lastName: 'Zed', birthDate: '1990-01-01' });
+    const z = await repo.create({
+      email: 'z@x.fr',
+      password: PASSWORD,
+      firstName: 'Z',
+      lastName: 'Zed',
+      birthDate: '1990-01-01',
+    });
     await seedAccount(repo, 'a@x.fr');
-    await repo.updateAccount(z.id, { firstName: 'Z', lastName: 'Zed', birthDate: '1990-01-01', licenceNumber: null, categoryId: null, teamIds: [], roles: ['bureau-admin'] });
+    await repo.updateAccount(z.id, {
+      firstName: 'Z',
+      lastName: 'Zed',
+      birthDate: '1990-01-01',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles: ['bureau-admin'],
+    });
     const all = await repo.list();
     expect(all.map((u) => u.lastName)).toEqual(['Bidegain', 'Zed']);
     expect(all[1].roles).toEqual(['bureau-admin']);
@@ -66,7 +111,15 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
   it('compte les bureau-admin et supprime un compte', async () => {
     const { repo } = makeRepo();
     const a = await seedAccount(repo, 'a@x.fr');
-    await repo.updateAccount(a.id, { firstName: 'S', lastName: 'B', birthDate: '1987-07-02', licenceNumber: null, categoryId: null, teamIds: [], roles: ['bureau-admin'] });
+    await repo.updateAccount(a.id, {
+      firstName: 'S',
+      lastName: 'B',
+      birthDate: '1987-07-02',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles: ['bureau-admin'],
+    });
     expect(await repo.countAdmins()).toBe(1);
     expect(await repo.delete(a.id)).toBe(true);
     expect(await repo.delete(a.id)).toBe(false);

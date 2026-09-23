@@ -18,7 +18,9 @@ export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
     return auth.ensureHydrated().pipe(
       map(() => {
         if (required.some((r) => hasRole(auth.roles(), r))) return true;
-        return router.createUrlTree(auth.isAuthenticated() ? ['/access-denied'] : ['/login']);
+        return router.createUrlTree(
+          auth.isAuthenticated() ? ['/access-denied'] : ['/login'],
+        );
       }),
     );
   };

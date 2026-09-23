@@ -12,17 +12,23 @@ export class ComptesService {
 
   list(): Observable<AccountDto[]> {
     return this.http
-      .get<{ accounts: AccountDto[] }>(`${this.baseUrl}/users`, { withCredentials: true })
+      .get<{ accounts: AccountDto[] }>(`${this.baseUrl}/users`, {
+        withCredentials: true,
+      })
       .pipe(map((r) => r.accounts));
   }
 
   update(id: string, body: UpdateAccountRequest): Observable<AccountDto> {
     return this.http
-      .put<{ account: AccountDto }>(`${this.baseUrl}/users/${id}`, body, { withCredentials: true })
+      .put<{ account: AccountDto }>(`${this.baseUrl}/users/${id}`, body, {
+        withCredentials: true,
+      })
       .pipe(map((r) => r.account));
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/users/${id}`, { withCredentials: true });
+    return this.http.delete<void>(`${this.baseUrl}/users/${id}`, {
+      withCredentials: true,
+    });
   }
 }

@@ -1,13 +1,40 @@
 import type { EventDto } from '@pumas/shared-contracts';
 import {
-  addDays, addMinutes, addMonths, dateOf, eventLabel, formatDayFull, formatDayLong, formatDayShort, formatMonthTitle,
-  groupByDay, monthBounds, monthCells, monthOf, pastWindow, timeOf, todayLocal, typeLabel, upcomingWindow,
+  addDays,
+  addMinutes,
+  addMonths,
+  dateOf,
+  eventLabel,
+  formatDayFull,
+  formatDayLong,
+  formatDayShort,
+  formatMonthTitle,
+  groupByDay,
+  monthBounds,
+  monthCells,
+  monthOf,
+  pastWindow,
+  timeOf,
+  todayLocal,
+  typeLabel,
+  upcomingWindow,
 } from './calendrier';
 
-const ev = (p: Partial<EventDto>): EventDto => ({
-  id: 'e', teamId: 't1', type: 'entrainement', title: null, startsAt: '2026-09-21T19:00', endsAt: '2026-09-21T20:30',
-  meetingAt: null, location: null, notes: null, createdAt: '', updatedAt: '', ...p,
-} as EventDto);
+const ev = (p: Partial<EventDto>): EventDto =>
+  ({
+    id: 'e',
+    teamId: 't1',
+    type: 'entrainement',
+    title: null,
+    startsAt: '2026-09-21T19:00',
+    endsAt: '2026-09-21T20:30',
+    meetingAt: null,
+    location: null,
+    notes: null,
+    createdAt: '',
+    updatedAt: '',
+    ...p,
+  }) as EventDto;
 
 describe('calendrier — arithmétique en texte', () => {
   it('dateOf / timeOf / monthOf découpent sans parser', () => {
@@ -35,8 +62,14 @@ describe('calendrier — arithmétique en texte', () => {
 
 describe('calendrier — mois', () => {
   it('monthBounds', () => {
-    expect(monthBounds('2026-09')).toEqual({ from: '2026-09-01', to: '2026-09-30' });
-    expect(monthBounds('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+    expect(monthBounds('2026-09')).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+    });
+    expect(monthBounds('2028-02')).toEqual({
+      from: '2028-02-01',
+      to: '2028-02-29',
+    });
   });
   it('monthCells : septembre 2026 commence un mardi → 35 cases du lundi 31/08 au dimanche 04/10', () => {
     const cells = monthCells('2026-09');
@@ -55,7 +88,9 @@ describe('calendrier — mois', () => {
     expect(monthCells('2027-02')).toHaveLength(28);
   });
   it('monthCells : le mois du passage à l’heure d’été n’a ni jour perdu ni doublé', () => {
-    const dates = monthCells('2026-03').filter((c) => c.inMonth).map((c) => c.date);
+    const dates = monthCells('2026-03')
+      .filter((c) => c.inMonth)
+      .map((c) => c.date);
     expect(dates).toHaveLength(31);
     expect(new Set(dates).size).toBe(31);
     expect(dates).toContain('2026-03-29');
@@ -64,29 +99,47 @@ describe('calendrier — mois', () => {
 
 describe('calendrier — fenêtres et groupement', () => {
   it('upcomingWindow / pastWindow', () => {
-    expect(upcomingWindow('2026-09-21')).toEqual({ from: '2026-09-21', to: '2027-09-21' });
-    expect(pastWindow('2026-09-21')).toEqual({ from: '2025-09-21', to: '2026-09-20' });
+    expect(upcomingWindow('2026-09-21')).toEqual({
+      from: '2026-09-21',
+      to: '2027-09-21',
+    });
+    expect(pastWindow('2026-09-21')).toEqual({
+      from: '2025-09-21',
+      to: '2026-09-20',
+    });
   });
   it('groupByDay conserve l’ordre et regroupe par date', () => {
     const a = ev({ id: 'a', startsAt: '2026-09-21T19:00' });
     const b = ev({ id: 'b', startsAt: '2026-09-23T18:00' });
     const c = ev({ id: 'c', startsAt: '2026-09-23T19:00' });
-    expect(groupByDay([a, b, c])).toEqual([{ date: '2026-09-21', events: [a] }, { date: '2026-09-23', events: [b, c] }]);
+    expect(groupByDay([a, b, c])).toEqual([
+      { date: '2026-09-21', events: [a] },
+      { date: '2026-09-23', events: [b, c] },
+    ]);
     expect(groupByDay([])).toEqual([]);
   });
 });
 
 describe('calendrier — libellés', () => {
   it('eventLabel : titre sinon type + équipe', () => {
-    expect(eventLabel({ type: 'entrainement', title: null }, 'U13')).toBe('Entraînement U13');
-    expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe('Match Séniors F');
-    expect(eventLabel({ type: 'match', title: 'Plateau U13 à Nay' }, 'U13')).toBe('Plateau U13 à Nay');
+    expect(eventLabel({ type: 'entrainement', title: null }, 'U13')).toBe(
+      'Entraînement U13',
+    );
+    expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
+      'Match Séniors F',
+    );
+    expect(
+      eventLabel({ type: 'match', title: 'Plateau U13 à Nay' }, 'U13'),
+    ).toBe('Plateau U13 à Nay');
     expect(typeLabel('entrainement')).toBe('Entraînement');
   });
   it('formats français, indépendants du fuseau', () => {
     expect(formatDayLong('2026-09-21')).toBe('Lundi 21 septembre');
     expect(formatDayShort('2026-09-21')).toBe('Lun. 21 sept.');
     expect(formatDayFull('2026-09-26')).toBe('Samedi 26 septembre 2026');
-    expect(formatMonthTitle('2026-09')).toEqual({ name: 'Septembre', year: '2026' });
+    expect(formatMonthTitle('2026-09')).toEqual({
+      name: 'Septembre',
+      year: '2026',
+    });
   });
 });

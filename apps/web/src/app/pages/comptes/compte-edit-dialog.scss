@@ -15,8 +15,14 @@
   text-transform: uppercase;
   color: var(--grey-400);
 }
-.edit__title { margin: var(--space-1) 0 0; }
-.edit__meta { margin: var(--space-1) 0 0; color: var(--grey-700); font: var(--mat-sys-body-small); }
+.edit__title {
+  margin: var(--space-1) 0 0;
+}
+.edit__meta {
+  margin: var(--space-1) 0 0;
+  color: var(--grey-700);
+  font: var(--mat-sys-body-small);
+}
 
 .edit__banner {
   display: flex;
@@ -27,15 +33,23 @@
   border-radius: var(--radius-card);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
-  &--info { border-left-color: var(--info); }
+  &--info {
+    border-left-color: var(--info);
+  }
 }
 
-.edit__form { display: flex; flex-direction: column; gap: var(--space-4); }
+.edit__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 .edit__row {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
-  @media (min-width: 600px) { grid-template-columns: 1fr 1fr; }
+  @media (min-width: 600px) {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .edit__roles {
@@ -46,16 +60,39 @@
   border: 1px solid var(--pumas-gold-light);
   border-radius: var(--radius-card);
   padding: var(--space-4);
-  legend { padding: 0 var(--space-1); color: var(--grey-700); span { color: var(--grey-400); font-weight: 400; } }
-  mat-checkbox { min-height: 44px; display: flex; align-items: center; }
+  legend {
+    padding: 0 var(--space-1);
+    color: var(--grey-700);
+    span {
+      color: var(--grey-400);
+      font-weight: 400;
+    }
+  }
+  mat-checkbox {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
 }
-.edit__help { display: block; color: var(--grey-400); font: var(--mat-sys-body-small); }
-.edit__note { margin: var(--space-2) 0 0; color: var(--grey-400); font: var(--mat-sys-body-small); }
+.edit__help {
+  display: block;
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+.edit__note {
+  margin: var(--space-2) 0 0;
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
 
 .edit__actions {
   background: var(--grey-50);
   padding: var(--space-4) var(--space-6);
   align-items: center;
 }
-.edit__spacer { flex: 1; }
-.edit__delete { color: var(--loss); }
+.edit__spacer {
+  flex: 1;
+}
+.edit__delete {
+  color: var(--loss);
+}

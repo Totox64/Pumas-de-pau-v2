@@ -107,7 +107,12 @@ describe('Categories (écran CRUD bureau-admin — US-002)', () => {
     fixture.componentInstance['remove'](CATEGORY);
 
     httpMock.expectOne('/api/categories/cat-1').flush(
-      { error: { code: 'CONFLICT', message: 'Catégorie référencée par des équipes.' } },
+      {
+        error: {
+          code: 'CONFLICT',
+          message: 'Catégorie référencée par des équipes.',
+        },
+      },
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();

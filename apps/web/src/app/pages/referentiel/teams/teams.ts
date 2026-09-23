@@ -1,5 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -67,7 +71,8 @@ export class Teams implements OnInit {
     this.loading.set(true);
     this.referentiel.listCategories().subscribe({
       next: (categories) => this.categories.set(categories),
-      error: () => this.errorMessage.set('Impossible de charger les catégories.'),
+      error: () =>
+        this.errorMessage.set('Impossible de charger les catégories.'),
     });
     this.reload();
   }

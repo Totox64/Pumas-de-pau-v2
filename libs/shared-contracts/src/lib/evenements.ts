@@ -17,7 +17,10 @@ export const EVENT_TYPES = ['match', 'entrainement'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export function isEventType(value: unknown): value is EventType {
-  return typeof value === 'string' && (EVENT_TYPES as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' &&
+    (EVENT_TYPES as readonly string[]).includes(value)
+  );
 }
 
 interface EventBase {
@@ -54,7 +57,11 @@ export type EventDto = MatchEventDto | TrainingEventDto;
  * (borne défensive : la table `events` a des colonnes `TEXT` non bornées). Titre
  * et lieu sont de courts libellés ; les notes accueillent du texte plus long.
  */
-export const EVENT_TEXT_MAX = { title: 200, location: 200, notes: 2000 } as const;
+export const EVENT_TEXT_MAX = {
+  title: 200,
+  location: 200,
+  notes: 2000,
+} as const;
 
 /**
  * Amplitude maximale (jours inclusifs) d'une fenêtre `GET /events`, borne
@@ -89,7 +96,11 @@ const LOCAL_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 function isCalendarDate(year: number, month: number, day: number): boolean {
   const d = new Date(Date.UTC(year, month - 1, day));
-  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
 }
 
 /** Valide une date `YYYY-MM-DD` réelle ; renvoie la valeur ou `null`. */
@@ -97,7 +108,9 @@ export function validLocalDate(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const m = LOCAL_DATE.exec(value);
   if (!m) return null;
-  return isCalendarDate(Number(m[1]), Number(m[2]), Number(m[3])) ? value : null;
+  return isCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]))
+    ? value
+    : null;
 }
 
 /** Valide un instant local `YYYY-MM-DDTHH:mm` réel ; renvoie la valeur ou `null`. */
@@ -108,7 +121,9 @@ export function validLocalDateTime(value: unknown): string | null {
   const hour = Number(m[4]);
   const minute = Number(m[5]);
   if (hour > 23 || minute > 59) return null;
-  return isCalendarDate(Number(m[1]), Number(m[2]), Number(m[3])) ? value : null;
+  return isCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]))
+    ? value
+    : null;
 }
 
 export type EventTimeError = 'END_NOT_AFTER_START' | 'MEETING_AFTER_START';
@@ -118,7 +133,11 @@ export type EventTimeError = 'END_NOT_AFTER_START' | 'MEETING_AFTER_START';
  * avant ou égal au début. Comparaison lexicographique : le format est à
  * largeur fixe. Suppose des valeurs déjà validées par `validLocalDateTime`.
  */
-export function checkEventTimes(startsAt: string, endsAt: string, meetingAt: string | null): EventTimeError | null {
+export function checkEventTimes(
+  startsAt: string,
+  endsAt: string,
+  meetingAt: string | null,
+): EventTimeError | null {
   if (endsAt <= startsAt) return 'END_NOT_AFTER_START';
   if (meetingAt !== null && meetingAt > startsAt) return 'MEETING_AFTER_START';
   return null;

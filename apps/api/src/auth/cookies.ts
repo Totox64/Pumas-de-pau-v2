@@ -19,7 +19,7 @@ export const SESSION_COOKIE = 'pumas_session';
 /** Pose le cookie de session signé pour l'identifiant `sessionId`. */
 export async function setSessionCookie(
   c: Context<AppEnv>,
-  sessionId: string
+  sessionId: string,
 ): Promise<void> {
   await setSignedCookie(c, SESSION_COOKIE, sessionId, c.env.SESSION_SECRET, {
     httpOnly: true,
@@ -35,7 +35,7 @@ export async function setSessionCookie(
  * ou `null` si le cookie est absent ou si sa signature est invalide/altérée.
  */
 export async function readSessionCookie(
-  c: Context<AppEnv>
+  c: Context<AppEnv>,
 ): Promise<string | null> {
   const value = await getSignedCookie(c, c.env.SESSION_SECRET, SESSION_COOKIE);
   // getSignedCookie renvoie `false` si la signature ne correspond pas,

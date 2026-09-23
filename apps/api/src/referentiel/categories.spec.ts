@@ -4,7 +4,10 @@ import { FakeD1Database } from '../testing/fake-bindings';
 /** Tests du repository `categories` via le fake D1 dédié (US002-BACK). */
 function repo() {
   const db = new FakeD1Database();
-  return { db, categories: new CategoryRepository(db as unknown as D1Database) };
+  return {
+    db,
+    categories: new CategoryRepository(db as unknown as D1Database),
+  };
 }
 
 describe('CategoryRepository', () => {

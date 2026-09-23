@@ -4,7 +4,10 @@ import { BureauAdminHub } from './bureau-admin-hub';
 
 describe('BureauAdminHub', () => {
   it('propose Référentiel et Comptes', () => {
-    TestBed.configureTestingModule({ imports: [BureauAdminHub], providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      imports: [BureauAdminHub],
+      providers: [provideRouter([])],
+    });
     const fixture = TestBed.createComponent(BureauAdminHub);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;

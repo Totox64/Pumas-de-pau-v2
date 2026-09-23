@@ -1,7 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventType, TeamDto } from '@pumas/shared-contracts';
 
@@ -28,7 +32,8 @@ export interface EvenementsFiltresData {
 })
 export class EvenementsFiltresDialogue {
   protected readonly data = inject<EvenementsFiltresData>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<EvenementsFiltresDialogue>>(MatDialogRef);
+  private readonly ref =
+    inject<MatDialogRef<EvenementsFiltresDialogue>>(MatDialogRef);
 
   protected readonly team = signal(this.data.team);
   protected readonly type = signal(this.data.type);

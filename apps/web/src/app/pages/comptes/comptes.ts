@@ -17,11 +17,20 @@ import { AuthService } from '../../core/auth/auth.service';
 import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
-  countSansRole, matchesFilter, matchesSearch, sortAccounts,
-  type AccountFilter, type SortDir, type SortKey,
+  countSansRole,
+  matchesFilter,
+  matchesSearch,
+  sortAccounts,
+  type AccountFilter,
+  type SortDir,
+  type SortKey,
 } from '../../core/comptes/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
-import { CompteEditDialog, type CompteEditDialogData, type CompteEditDialogResult } from './compte-edit-dialog';
+import {
+  CompteEditDialog,
+  type CompteEditDialogData,
+  type CompteEditDialogResult,
+} from './compte-edit-dialog';
 
 /**
  * Page **Comptes** (bureau-admin) : tous les comptes en lecture (tableau
@@ -31,8 +40,19 @@ import { CompteEditDialog, type CompteEditDialogData, type CompteEditDialogResul
  */
 @Component({
   selector: 'app-comptes',
-  imports: [DatePipe, NgTemplateOutlet, FormsModule, RouterLink, MatButtonModule, MatChipsModule, MatDialogModule,
-    MatFormFieldModule, MatIconModule, MatInputModule, MatSnackBarModule],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSnackBarModule,
+  ],
   templateUrl: './comptes.html',
   styleUrl: './comptes.scss',
 })
@@ -54,9 +74,15 @@ export class Comptes implements OnInit {
   protected readonly sortKey = signal<SortKey>('lastName');
   protected readonly sortDir = signal<SortDir>('asc');
 
-  protected readonly filters: readonly { value: AccountFilter; label: string }[] = [
-    { value: 'tous', label: 'Tous' }, { value: 'joueur', label: 'Joueur' }, { value: 'coach', label: 'Coach' },
-    { value: 'bureau-admin', label: 'Bureau' }, { value: 'sans-role', label: 'Sans rôle' },
+  protected readonly filters: readonly {
+    value: AccountFilter;
+    label: string;
+  }[] = [
+    { value: 'tous', label: 'Tous' },
+    { value: 'joueur', label: 'Joueur' },
+    { value: 'coach', label: 'Coach' },
+    { value: 'bureau-admin', label: 'Bureau' },
+    { value: 'sans-role', label: 'Sans rôle' },
   ];
 
   protected readonly isHandset = toSignal(
@@ -66,25 +92,37 @@ export class Comptes implements OnInit {
 
   protected readonly visible = computed(() =>
     sortAccounts(
-      this.accounts().filter((a) => matchesFilter(a, this.filter()) && matchesSearch(a, this.search())),
-      this.sortKey(), this.sortDir(),
+      this.accounts().filter(
+        (a) =>
+          matchesFilter(a, this.filter()) && matchesSearch(a, this.search()),
+      ),
+      this.sortKey(),
+      this.sortDir(),
     ),
   );
   protected readonly sansRole = computed(() => countSansRole(this.accounts()));
   protected readonly categoryName = computed<Record<string, string>>(() =>
-    Object.fromEntries(this.categories().map((c) => [c.id, c.name])));
+    Object.fromEntries(this.categories().map((c) => [c.id, c.name])),
+  );
   protected readonly teamName = computed<Record<string, string>>(() =>
-    Object.fromEntries(this.teams().map((t) => [t.id, t.name])));
+    Object.fromEntries(this.teams().map((t) => [t.id, t.name])),
+  );
 
   ngOnInit(): void {
     this.loadAccounts();
     this.referentiel.listCategories().subscribe({
       next: (c) => this.categories.set(c),
-      error: () => this.errorMessage.set('Impossible de charger les catégories du référentiel.'),
+      error: () =>
+        this.errorMessage.set(
+          'Impossible de charger les catégories du référentiel.',
+        ),
     });
     this.referentiel.listTeams().subscribe({
       next: (t) => this.teams.set(t),
-      error: () => this.errorMessage.set('Impossible de charger les équipes du référentiel.'),
+      error: () =>
+        this.errorMessage.set(
+          'Impossible de charger les équipes du référentiel.',
+        ),
     });
   }
 
@@ -93,8 +131,14 @@ export class Comptes implements OnInit {
    * supprimé entre-temps par un autre membre du bureau — `USER_NOT_FOUND`). */
   private loadAccounts(): void {
     this.comptes.list().subscribe({
-      next: (accounts) => { this.accounts.set(accounts); this.loading.set(false); },
-      error: () => { this.loading.set(false); this.errorMessage.set('Impossible de charger les comptes.'); },
+      next: (accounts) => {
+        this.accounts.set(accounts);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.errorMessage.set('Impossible de charger les comptes.');
+      },
     });
   }
 
@@ -118,26 +162,40 @@ export class Comptes implements OnInit {
 
   protected openEdit(account: AccountDto): void {
     const data: CompteEditDialogData = {
-      account, categories: this.categories(), teams: this.teams(), isSelf: this.isSelf(account),
+      account,
+      categories: this.categories(),
+      teams: this.teams(),
+      isSelf: this.isSelf(account),
     };
     const handset = this.isHandset();
     this.dialog
-      .open<CompteEditDialog, CompteEditDialogData, CompteEditDialogResult>(CompteEditDialog, {
-        data,
-        width: handset ? '100vw' : '560px',
-        maxWidth: '100vw',
-        height: handset ? '100dvh' : undefined,
-        panelClass: 'compte-dialog',
-        autoFocus: 'first-tabbable',
-      })
+      .open<CompteEditDialog, CompteEditDialogData, CompteEditDialogResult>(
+        CompteEditDialog,
+        {
+          data,
+          width: handset ? '100vw' : '560px',
+          maxWidth: '100vw',
+          height: handset ? '100dvh' : undefined,
+          panelClass: 'compte-dialog',
+          autoFocus: 'first-tabbable',
+        },
+      )
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
         if (result.kind === 'updated') {
-          this.accounts.update((list) => list.map((a) => (a.id === result.account.id ? result.account : a)));
+          this.accounts.update((list) =>
+            list.map((a) => (a.id === result.account.id ? result.account : a)),
+          );
         } else if (result.kind === 'deleted') {
-          this.accounts.update((list) => list.filter((a) => a.id !== account.id));
-          this.snackBar.open('Compte supprimé. Ses sessions ont été révoquées.', 'Fermer', { duration: 5000 });
+          this.accounts.update((list) =>
+            list.filter((a) => a.id !== account.id),
+          );
+          this.snackBar.open(
+            'Compte supprimé. Ses sessions ont été révoquées.',
+            'Fermer',
+            { duration: 5000 },
+          );
         } else {
           // 'stale' : le compte n'existe plus côté serveur (USER_NOT_FOUND).
           // La liste locale est périmée — on la recharge réellement au lieu

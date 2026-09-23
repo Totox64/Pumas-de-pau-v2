@@ -125,7 +125,12 @@ describe('AuthService', () => {
 
       const req = httpMock.expectOne('/api/auth/login');
       req.flush(
-        { error: { code: 'INVALID_CREDENTIALS', message: 'Identifiants invalides.' } },
+        {
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Identifiants invalides.',
+          },
+        },
         { status: 401, statusText: 'Unauthorized' },
       );
 

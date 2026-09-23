@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: "Numéro de la PR à déployer sur dev."
+        description: 'Numéro de la PR à déployer sur dev.'
         required: true
         type: string
 

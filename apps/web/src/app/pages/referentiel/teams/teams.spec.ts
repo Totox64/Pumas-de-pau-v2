@@ -77,13 +77,18 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
 
     const createReq = httpMock.expectOne('/api/teams');
     expect(createReq.request.method).toBe('POST');
-    expect(createReq.request.body).toEqual({ categoryId: 'cat-1', name: 'Équipe 2' });
+    expect(createReq.request.body).toEqual({
+      categoryId: 'cat-1',
+      name: 'Équipe 2',
+    });
     createReq.flush(
       { team: { ...TEAM, id: 'team-2', name: 'Équipe 2' } },
       { status: 201, statusText: 'Created' },
     );
 
-    httpMock.expectOne('/api/teams').flush({ teams: [{ ...TEAM, id: 'team-2', name: 'Équipe 2' }] });
+    httpMock
+      .expectOne('/api/teams')
+      .flush({ teams: [{ ...TEAM, id: 'team-2', name: 'Équipe 2' }] });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -135,10 +140,12 @@ describe('Teams (écran CRUD bureau-admin — US-002)', () => {
 
     fixture.componentInstance['remove'](TEAM);
 
-    httpMock.expectOne('/api/teams/team-1').flush(
-      { error: { code: 'TEAM_HAS_EVENTS', message: 'x' } },
-      { status: 409, statusText: 'Conflict' },
-    );
+    httpMock
+      .expectOne('/api/teams/team-1')
+      .flush(
+        { error: { code: 'TEAM_HAS_EVENTS', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';

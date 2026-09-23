@@ -3,7 +3,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import type { TeamDto } from '@pumas/shared-contracts';
-import { EvenementsFiltresDialogue, type EvenementsFiltresData } from './evenements-filtres-dialogue';
+import {
+  EvenementsFiltresDialogue,
+  type EvenementsFiltresData,
+} from './evenements-filtres-dialogue';
 
 const TEAMS: TeamDto[] = [
   { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
@@ -19,17 +22,36 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
     imports: [EvenementsFiltresDialogue],
     providers: [
       provideNoopAnimations(),
-      { provide: MAT_DIALOG_DATA, useValue: { teams: TEAMS, team: null, type: null, onTeam, onType, ...data } },
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: {
+          teams: TEAMS,
+          team: null,
+          type: null,
+          onTeam,
+          onType,
+          ...data,
+        },
+      },
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
   const fixture = TestBed.createComponent(EvenementsFiltresDialogue);
   fixture.detectChanges();
-  return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement, close, onTeam, onType };
+  return {
+    fixture,
+    c: fixture.componentInstance,
+    el: fixture.nativeElement as HTMLElement,
+    close,
+    onTeam,
+    onType,
+  };
 }
 
 const chip = (el: HTMLElement, label: string): HTMLElement =>
-  Array.from(el.querySelectorAll('mat-chip-option')).find((c) => c.textContent?.trim() === label) as HTMLElement;
+  Array.from(el.querySelectorAll('mat-chip-option')).find(
+    (c) => c.textContent?.trim() === label,
+  ) as HTMLElement;
 
 describe('EvenementsFiltresDialogue', () => {
   it('rend les chips équipe et type et reflète l’équipe/type courants', () => {
@@ -60,7 +82,9 @@ describe('EvenementsFiltresDialogue', () => {
 
   it('« Fermer » referme le dialogue', () => {
     const { el, close } = setup();
-    (el.querySelector('[data-testid="close-filters"]') as HTMLButtonElement).click();
+    (
+      el.querySelector('[data-testid="close-filters"]') as HTMLButtonElement
+    ).click();
     expect(close).toHaveBeenCalled();
   });
 });

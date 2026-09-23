@@ -70,43 +70,53 @@ $club-font-faces: (
     family: $club-font-family-name,
     weight: 400,
     style: normal,
-    src: url('/theme/fonts/archivo/archivo-latin-400-normal.woff2') format('woff2'),
+    src: url('/theme/fonts/archivo/archivo-latin-400-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $club-font-family-name,
     weight: 500,
     style: normal,
-    src: url('/theme/fonts/archivo/archivo-latin-500-normal.woff2') format('woff2'),
+    src: url('/theme/fonts/archivo/archivo-latin-500-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $club-font-family-name,
     weight: 600,
     style: normal,
-    src: url('/theme/fonts/archivo/archivo-latin-600-normal.woff2') format('woff2'),
+    src: url('/theme/fonts/archivo/archivo-latin-600-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $club-font-family-name,
     weight: 700,
     style: normal,
-    src: url('/theme/fonts/archivo/archivo-latin-700-normal.woff2') format('woff2'),
+    src: url('/theme/fonts/archivo/archivo-latin-700-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $club-label-font-family-name,
     weight: 400,
     style: normal,
-    src: url('/theme/fonts/archivo-narrow/archivo-narrow-latin-400-normal.woff2') format('woff2'),
+    src:
+      url('/theme/fonts/archivo-narrow/archivo-narrow-latin-400-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $club-label-font-family-name,
     weight: 700,
     style: normal,
-    src: url('/theme/fonts/archivo-narrow/archivo-narrow-latin-700-normal.woff2') format('woff2'),
+    src:
+      url('/theme/fonts/archivo-narrow/archivo-narrow-latin-700-normal.woff2')
+      format('woff2'),
   ),
   (
     family: $icon-font-family-name,
     weight: 400,
     style: normal,
-    src: url('/theme/fonts/material-icons/material-icons-classic-400-normal.woff2') format('woff2'),
+    src:
+      url('/theme/fonts/material-icons/material-icons-classic-400-normal.woff2')
+      format('woff2'),
   )
 );
 
@@ -142,7 +152,11 @@ $club-font-faces: (
 // exposée comme membre public du module `@use`.
 $typography-font-family: $system-font-stack;
 @if $club-font-family-name != null {
-  $typography-font-family: list.join($club-font-family-name, $system-font-stack, $separator: comma);
+  $typography-font-family: list.join(
+    $club-font-family-name,
+    $system-font-stack,
+    $separator: comma
+  );
 }
 
 // Pile de la police d'étiquette (charte §C, `--font-label`) — Archivo
@@ -151,4 +165,8 @@ $typography-font-family: $system-font-stack;
 // consommée par `mat.theme()` (Material reste sur `$typography-font-family`
 // / `--font-sans` uniquement — DT-031 : « typo Material sur --font-sans »).
 // Chargée via les `@font-face` Narrow de `$club-font-faces` (PARTIE B active).
-$club-label-font-family: list.join(($club-label-font-family-name, $club-font-family-name), $system-font-stack, $separator: comma);
+$club-label-font-family: list.join(
+  ($club-label-font-family-name, $club-font-family-name),
+  $system-font-stack,
+  $separator: comma
+);

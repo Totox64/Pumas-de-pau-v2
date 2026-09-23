@@ -25,7 +25,7 @@ describe('toPlayerDto — dérivation du statut mineur', () => {
   it('marque non-mineur un joueur majeur', () => {
     expect(
       toPlayerDto({ ...row, birth_date: '2000-01-01' }, new Date('2026-09-04'))
-        .isMinor
+        .isMinor,
     ).toBe(false);
   });
 });

@@ -1,6 +1,15 @@
 import { Component, computed, input, output } from '@angular/core';
 import type { EventDto } from '@pumas/shared-contracts';
-import { dateOf, eventLabel, formatDayLong, formatDayShort, groupByDay, timeOf, typeLabel, typeLabelShort } from './calendrier';
+import {
+  dateOf,
+  eventLabel,
+  formatDayLong,
+  formatDayShort,
+  groupByDay,
+  timeOf,
+  typeLabel,
+  typeLabelShort,
+} from './calendrier';
 
 /**
  * Liste chronologique groupée par jour (design écrans 02 / 05). Purement
@@ -32,7 +41,10 @@ export class EvenementsListe {
 
   /** « Lieu · RDV 18:40 », chaque partie seulement si renseignée. */
   protected details(e: EventDto): string {
-    const parts = [e.location, e.meetingAt ? `RDV ${timeOf(e.meetingAt)}` : null].filter((p): p is string => !!p);
+    const parts = [
+      e.location,
+      e.meetingAt ? `RDV ${timeOf(e.meetingAt)}` : null,
+    ].filter((p): p is string => !!p);
     return parts.join(' · ');
   }
 

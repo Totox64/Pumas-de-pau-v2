@@ -1,4 +1,5 @@
 import nx from '@nx/eslint-plugin';
+import eslintConfigPrettier from 'eslint-config-prettier';
 
 export default [
   ...nx.configs['flat/base'],
@@ -65,4 +66,7 @@ export default [
     // Override or add rules here
     rules: {},
   },
+  // Prettier gere la mise en forme (DT-036) : desactive les regles ESLint
+  // stylistiques qui entreraient en conflit. Doit rester en dernier.
+  eslintConfigPrettier,
 ];

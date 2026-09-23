@@ -122,8 +122,6 @@ describe('Login (écran connexion — US-001)', () => {
     const { fixture } = setup();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(
-      compiled.querySelector('a[routerLink="/register"]'),
-    ).toBeTruthy();
+    expect(compiled.querySelector('a[routerLink="/register"]')).toBeTruthy();
   });
 });

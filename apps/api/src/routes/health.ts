@@ -9,5 +9,5 @@ import type { AppEnv } from '../bindings';
  * binding : elle atteste uniquement que le runtime Hono est démarré.
  */
 export const healthRoute = new Hono<AppEnv>().get('/health', (c) =>
-  c.json({ status: 'ok' } as const)
+  c.json({ status: 'ok' } as const),
 );

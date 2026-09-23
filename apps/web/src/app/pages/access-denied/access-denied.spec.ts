@@ -13,8 +13,6 @@ describe('AccessDenied (page — rôles indépendants)', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Accès refusé');
-    expect(compiled.textContent).toContain(
-      "un rôle que vous n'avez pas",
-    );
+    expect(compiled.textContent).toContain("un rôle que vous n'avez pas");
   });
 });
