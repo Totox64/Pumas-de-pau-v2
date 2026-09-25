@@ -1,6 +1,10 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { MatBadge } from '@angular/material/badge';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -154,10 +158,21 @@ function configureShell({
   return { breakpoints, auth, installation };
 }
 
+/**
+ * Rend `App` et force le contenu de tout bloc `@defer` présent (menu de
+ * compte, `on idle`, DT-022) à son état `Complete` : déterministe en test,
+ * sans dépendre du déclenchement réel d'`requestIdleCallback`. Sans bloc
+ * `@defer` instancié (visiteur non connecté), `getDeferBlocks()` renvoie un
+ * tableau vide et cet appel est un no-op.
+ */
 async function render(): Promise<ComponentFixture<App>> {
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
+  fixture.detectChanges();
+  for (const block of await fixture.getDeferBlocks()) {
+    await block.render(DeferBlockState.Complete);
+  }
   fixture.detectChanges();
   return fixture;
 }

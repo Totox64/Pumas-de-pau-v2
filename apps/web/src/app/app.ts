@@ -1,17 +1,10 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import {
-  Component,
-  computed,
-  inject,
-  linkedSignal,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListItem, MatNavList } from '@angular/material/list';
-import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -22,6 +15,7 @@ import { AuthService } from './core/auth/auth.service';
 import { orderedRoleLabels } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
+import { AccountMenu } from './shared/account-menu/account-menu';
 
 /**
  * Composant racine : app shell mobile-first (DT-009/010, charte §E).
@@ -33,8 +27,11 @@ import { InstallationService } from './core/pwa/installation.service';
  * - **compact** (< 960 px) : hamburger + titre de page + badges dans la
  *   barre ; `mat-sidenav` superposé (`over`) portant les liens et, en pied,
  *   l'email et la déconnexion.
- * Dans les deux formats, l'email est un bouton `[matMenuTriggerFor]` qui
- * ouvre un menu de compte (« Mon compte ») donnant accès à `/notifications`.
+ * Dans les deux formats, l'email ouvre un menu de compte (« Mon compte »,
+ * accès à `/notifications`) : `app-account-menu` (`shared/account-menu`),
+ * chargé en lazy via `@defer (on idle)` dans `app.html` pour garder
+ * `MatMenu`/`MatMenuTrigger`/`MatMenuItem` hors du bundle initial (DT-022) ;
+ * le `@placeholder` affiche l'email en texte simple le temps du chargement.
  * Aucune page métier ici : le `router-outlet` accueille les écrans.
  */
 @Component({
@@ -53,9 +50,11 @@ import { InstallationService } from './core/pwa/installation.service';
     MatIconButton,
     MatBadge,
     MatTooltip,
-    MatMenu,
-    MatMenuItem,
-    MatMenuTrigger,
+    // Référencé uniquement à l'intérieur de blocs `@defer` (app.html) :
+    // Angular en fait un chunk chargé en lazy, séparé du bundle initial
+    // (DT-022) — `MatMenu`/`MatMenuTrigger`/`MatMenuItem` (utilisés par ce
+    // composant) n'apparaissent donc pas non plus dans le graphe initial.
+    AccountMenu,
   ],
   selector: 'app-root',
   templateUrl: './app.html',
@@ -127,9 +126,6 @@ export class App {
   protected readonly email = computed(
     () => this.auth.currentUser()?.email ?? null,
   );
-
-  /** Ouverture du menu de compte (pilote le chevron expand_more/less). */
-  protected readonly menuCompteOuvert = signal(false);
 
   /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>

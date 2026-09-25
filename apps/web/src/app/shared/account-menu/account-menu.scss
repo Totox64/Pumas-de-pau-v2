@@ -1,0 +1,121 @@
+// Bouton email + menu de compte du shell (maquette écran 01). Composant
+// différé (`@defer`, DT-022) : styles autonomes, tokens de charte globaux
+// (`_brand-tokens.scss`), pas de dépendance à `app.scss` (encapsulation Vue
+// distincte). Le `@placeholder` d'`app.html` reprend `.app-shell__email`
+// (app.scss) pour un rendu identique avant hydratation ; les valeurs ici
+// sont dupliquées à l'identique côté bouton hydraté.
+
+// Élément custom transparent : le bouton et le panneau (masqué par défaut,
+// styles Material) redeviennent des enfants directs du conteneur flex
+// parent (barre ou pied de drawer), comme l'ancien `<span>`/`<button>` nus.
+:host {
+  display: contents;
+}
+
+.account-menu {
+  &__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: transparent;
+    font-family: var(--font-sans);
+    color: var(--nav-item);
+    cursor: pointer;
+
+    mat-icon {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      line-height: 18px;
+    }
+
+    &:hover,
+    &[aria-expanded='true'] {
+      color: var(--white);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+
+    // Pied du drawer compact : zone tactile 44 px sans agrandir le texte.
+    &--drawer {
+      min-height: 44px;
+      padding: 0 var(--space-2);
+      margin: 0 calc(var(--space-2) * -1);
+    }
+  }
+
+  &__email {
+    font-size: 14px;
+    color: var(--nav-item);
+    max-width: 220px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__trigger--drawer &__email {
+    font-size: 13px;
+    color: var(--grey-400);
+    max-width: 100%;
+  }
+
+  // --- Panneau (tokens --mat-menu-*, aucun style Material par défaut) -----
+  &__panel {
+    --mat-menu-container-color: var(--black);
+    --mat-menu-container-shape: 4px;
+    --mat-menu-item-label-text-color: var(--nav-item);
+    --mat-menu-item-label-text-font: var(--font-sans);
+    --mat-menu-item-label-text-size: 15px;
+    --mat-menu-item-label-text-weight: 600;
+    --mat-menu-item-icon-color: var(--pumas-gold);
+    --mat-menu-item-icon-size: 20px;
+    --mat-menu-item-hover-state-layer-color: rgba(255, 255, 255, 0.08);
+    --mat-menu-item-focus-state-layer-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--grey-700);
+    border-top: 2px solid var(--pumas-gold);
+    box-shadow: var(--shadow-float);
+
+    .mat-mdc-menu-item {
+      min-height: 48px;
+
+      mat-icon {
+        font-size: 20px;
+        line-height: 20px;
+      }
+
+      &:hover,
+      &.cdk-program-focused,
+      &.cdk-keyboard-focused {
+        color: var(--white);
+        box-shadow: inset 2px 0 0 var(--pumas-gold);
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  // Sur-titre « Mon compte » : étiquette majuscules grise (charte §H).
+  &__panel-title {
+    display: block;
+    padding: var(--space-2) var(--space-4) var(--space-1);
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--grey-400);
+  }
+}

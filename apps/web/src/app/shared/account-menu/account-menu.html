@@ -1,0 +1,30 @@
+<button
+  type="button"
+  class="account-menu__trigger"
+  [class.account-menu__trigger--drawer]="isDrawer()"
+  [attr.data-testid]="triggerTestId()"
+  [matMenuTriggerFor]="menu"
+  (menuOpened)="menuOuvert.set(true)"
+>
+  <span class="account-menu__email" data-testid="account-email"
+    >{{ email() }}</span
+  >
+  <mat-icon>{{ menuOuvert() ? 'expand_less' : 'expand_more' }}</mat-icon>
+</button>
+
+<mat-menu
+  #menu="matMenu"
+  class="account-menu__panel"
+  (closed)="menuOuvert.set(false)"
+>
+  <span class="account-menu__panel-title">Mon compte</span>
+  <a
+    mat-menu-item
+    routerLink="/notifications"
+    data-testid="account-menu-notifications"
+    (click)="onNotificationsClick()"
+  >
+    <mat-icon>notifications</mat-icon>
+    <span>Notifications</span>
+  </a>
+</mat-menu>
