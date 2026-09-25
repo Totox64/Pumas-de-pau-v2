@@ -3,11 +3,12 @@
  * Fake D1 **unique** du Worker (dette DT-028 résorbée) : `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
  * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
- * `event_official_responses`. Pas un moteur SQL : reconnaissance par motif
- * des requêtes émises par les repositories. Contraintes simulées :
- * UNIQUE(email), UNIQUE(licence_number) partiel, cascade users →
- * user_roles / user_teams / user_diplomas / event_official_responses,
- * teams → team_official_defaults, events → match_officials /
+ * `event_official_responses` / `push_subscriptions`. Pas un moteur SQL :
+ * reconnaissance par motif des requêtes émises par les repositories.
+ * Contraintes simulées : UNIQUE(email), UNIQUE(licence_number) partiel,
+ * cascade users → user_roles / user_teams / user_diplomas /
+ * event_official_responses / push_subscriptions, teams →
+ * team_official_defaults, events → match_officials /
  * event_official_responses.
  */
 
@@ -96,6 +97,13 @@ export interface OfficialResponseRow {
   retained: number;
   updated_at: string;
 }
+export interface PushSubscriptionFakeRow {
+  endpoint: string;
+  user_id: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+}
 
 function now(): string {
   return new Date().toISOString();
@@ -113,6 +121,7 @@ export class FakeD1Database {
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
   readonly officialResponses: OfficialResponseRow[] = [];
+  readonly pushSubscriptions: PushSubscriptionFakeRow[] = [];
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
@@ -201,6 +210,10 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM match_officials WHERE event_id = ?')) {
       return (db.matchOfficials.find((r) => r.event_id === a[0]) ??
+        null) as T | null;
+    }
+    if (sql.startsWith('SELECT * FROM push_subscriptions WHERE endpoint = ?')) {
+      return (db.pushSubscriptions.find((r) => r.endpoint === a[0]) ??
         null) as T | null;
     }
     throw new Error(`FakeD1.first: requête non gérée: ${sql}`);
@@ -322,6 +335,14 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM event_official_responses')) {
       return { results: [...db.officialResponses] as T[] };
     }
+    if (sql.startsWith('SELECT * FROM push_subscriptions WHERE user_id IN')) {
+      const ids = a as string[];
+      return {
+        results: db.pushSubscriptions.filter((r) =>
+          ids.includes(r.user_id),
+        ) as T[],
+      };
+    }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
@@ -397,6 +418,7 @@ export class FakeStatement {
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
+      removeAll(db.pushSubscriptions, (r) => r.user_id === id);
       return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────
@@ -733,6 +755,45 @@ export class FakeStatement {
       sql.startsWith('DELETE FROM event_official_responses WHERE event_id = ?')
     ) {
       removeAll(db.officialResponses, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    // ── push_subscriptions ───────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO push_subscriptions')) {
+      const [endpoint, userId, p256dh, auth] = a as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      const row = db.pushSubscriptions.find((r) => r.endpoint === endpoint);
+      if (row) {
+        row.user_id = userId;
+        row.p256dh = p256dh;
+        row.auth = auth;
+      } else {
+        db.pushSubscriptions.push({
+          endpoint,
+          user_id: userId,
+          p256dh,
+          auth,
+          created_at: ts,
+        });
+      }
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?',
+      )
+    ) {
+      removeAll(
+        db.pushSubscriptions,
+        (r) => r.endpoint === a[0] && r.user_id === a[1],
+      );
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM push_subscriptions WHERE endpoint = ?')) {
+      removeAll(db.pushSubscriptions, (r) => r.endpoint === a[0]);
       return { success: true };
     }
     throw new Error(`FakeD1.run: requête non gérée: ${sql}`);
