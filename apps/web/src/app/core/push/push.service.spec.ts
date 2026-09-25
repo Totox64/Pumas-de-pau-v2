@@ -27,15 +27,38 @@ interface OptionsSwPushFake {
   subscriptionInitiale?: PushSubscription | null;
 }
 
+/**
+ * Reproduit le comportement réel de `SwPush` (`service-worker.mjs`,
+ * `requestSubscription`/`unsubscribe`) : c'est SwPush lui-même — pas
+ * l'abonnement natif — qui pousse la nouvelle valeur sur `subscription`
+ * (`subscriptionChanges.next(sub)` / `next(null)`). Un double qui ignorerait
+ * ça laisserait `etat()` désynchronisé de l'abonnement réel.
+ */
 function creerSwPushFake(options: OptionsSwPushFake = {}) {
+  const subscription = new BehaviorSubject<PushSubscription | null>(
+    options.subscriptionInitiale ?? null,
+  );
   return {
     isEnabled: options.isEnabled ?? true,
-    subscription: new BehaviorSubject<PushSubscription | null>(
-      options.subscriptionInitiale ?? null,
-    ),
+    subscription,
     requestSubscription: vi.fn(),
-    unsubscribe: vi.fn().mockResolvedValue(undefined),
+    unsubscribe: vi.fn().mockImplementation(async () => {
+      subscription.next(null);
+    }),
   };
+}
+
+type SwPushFake = ReturnType<typeof creerSwPushFake>;
+
+/** Fait réussir `requestSubscription` comme le ferait le vrai SwPush. */
+function simulerAbonnementReussi(
+  swPush: SwPushFake,
+  abonnement: PushSubscription,
+) {
+  swPush.requestSubscription.mockImplementation(async () => {
+    swPush.subscription.next(abonnement);
+    return abonnement;
+  });
 }
 
 interface OptionsInstallationFake {
@@ -125,7 +148,7 @@ describe('PushService — activer', () => {
 
   it('5. GET cle-publique → requestSubscription({serverPublicKey}) → PUT abonnement', async () => {
     const { service, http, swPush } = setup({}, {}, 'granted');
-    swPush.requestSubscription.mockResolvedValue(abonnementFactice);
+    simulerAbonnementReussi(swPush, abonnementFactice);
 
     const activation = service.activer();
 
@@ -156,6 +179,7 @@ describe('PushService — activer', () => {
     putReq.flush(null, { status: 204, statusText: 'No Content' });
 
     await activation;
+    expect(service.etat()).toBe('active');
   });
 
   it("6. requestSubscription rejette → AUCUN PUT, l'erreur remonte, etat → 'permission-refusee'", async () => {
@@ -180,9 +204,47 @@ describe('PushService — activer', () => {
     expect(service.etat()).toBe('permission-refusee');
   });
 
-  it('7. PUT échoue 401/500 → unsubscribe() sur l’abonnement créé (rollback), erreur remonte', async () => {
+  it.each([401, 500] as const)(
+    '7. PUT échoue (%d) → this.swPush.unsubscribe() (rollback), etat → desactive, erreur remonte',
+    async (status) => {
+      const { service, http, swPush } = setup({}, {}, 'granted');
+      simulerAbonnementReussi(swPush, abonnementFactice);
+
+      const activation = service.activer();
+
+      const getReq = http.expectOne({
+        method: 'GET',
+        url: '/api/push/cle-publique',
+      });
+      getReq.flush({ publicKey: 'clePublique123' });
+
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(service.etat()).toBe('active');
+
+      const putReq = http.expectOne({
+        method: 'PUT',
+        url: '/api/push/abonnement',
+      });
+      putReq.flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'oups' } },
+        { status, statusText: 'Erreur' },
+      );
+
+      await expect(activation).rejects.toMatchObject({ status });
+      // Le rollback passe par SwPush (seul émetteur de `subscriptionChanges`),
+      // jamais par l'abonnement natif directement.
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      expect(abonnementFactice.unsubscribe).not.toHaveBeenCalled();
+      expect(service.etat()).toBe('desactive');
+    },
+  );
+
+  it("PUT échoue et le rollback (swPush.unsubscribe) échoue aussi → l'erreur HTTP d'origine remonte quand même", async () => {
     const { service, http, swPush } = setup({}, {}, 'granted');
-    swPush.requestSubscription.mockResolvedValue(abonnementFactice);
+    simulerAbonnementReussi(swPush, abonnementFactice);
+    swPush.unsubscribe.mockRejectedValueOnce(new Error('rollback impossible'));
 
     const activation = service.activer();
 
@@ -204,8 +266,9 @@ describe('PushService — activer', () => {
       { status: 500, statusText: 'Internal Server Error' },
     );
 
-    await expect(activation).rejects.toBeTruthy();
-    expect(abonnementFactice.unsubscribe).toHaveBeenCalled();
+    // L'échec du rollback ne doit jamais masquer l'erreur HTTP d'origine.
+    await expect(activation).rejects.toMatchObject({ status: 500 });
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
 

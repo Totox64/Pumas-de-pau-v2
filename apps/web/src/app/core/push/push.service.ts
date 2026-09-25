@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import type {
   PushPublicKeyResponse,
   PushSubscriptionRequest,
+  PushTestRequest,
+  PushUnsubscribeRequest,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 import { InstallationService } from '../pwa/installation.service';
@@ -85,8 +87,17 @@ export class PushService {
         );
       } catch (cause) {
         // Serveur injoignable / session expirée : ne pas laisser un appareil
-        // abonné côté navigateur mais inconnu du serveur.
-        await abonnement.unsubscribe();
+        // abonné côté navigateur mais inconnu du serveur. Rollback via
+        // `swPush.unsubscribe()` (pas `abonnement.unsubscribe()`) : c'est
+        // lui qui pousse `null` sur `subscriptionChanges`/`subscription` et
+        // fait donc redescendre `etat` à 'desactive' (`abonnement.unsubscribe()`
+        // désinscrit le PushManager mais ne notifie pas SwPush).
+        try {
+          await this.swPush.unsubscribe();
+        } catch {
+          // Le rollback a échoué (déjà désabonné, SW inactif...) : on ne
+          // masque jamais l'erreur HTTP d'origine avec celle du rollback.
+        }
         throw cause;
       }
     } finally {
@@ -97,9 +108,10 @@ export class PushService {
   async desactiver(): Promise<void> {
     const abonnement = this.abonnement();
     if (!abonnement) return;
+    const corps: PushUnsubscribeRequest = { endpoint: abonnement.endpoint };
     await firstValueFrom(
       this.http.delete(`${this.baseUrl}/push/abonnement`, {
-        body: { endpoint: abonnement.endpoint },
+        body: corps,
         withCredentials: true,
       }),
     );
@@ -110,12 +122,11 @@ export class PushService {
   async envoyerTest(): Promise<void> {
     const abonnement = this.abonnement();
     if (!abonnement) return;
+    const corps: PushTestRequest = { endpoint: abonnement.endpoint };
     await firstValueFrom(
-      this.http.post(
-        `${this.baseUrl}/push/test`,
-        { endpoint: abonnement.endpoint },
-        { withCredentials: true },
-      ),
+      this.http.post(`${this.baseUrl}/push/test`, corps, {
+        withCredentials: true,
+      }),
     );
   }
 }
