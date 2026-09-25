@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../app';
+import type { AppEnv } from '../bindings';
+import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
+import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
+
+/**
+ * Harness dédié : cookie jar + ExecutionContext factice pour capturer les
+ * envois différés (`waitUntil`) et pouvoir les attendre dans les tests.
+ */
+async function harness() {
+  const app = createApp();
+  const vapid = await genererClesVapid();
+  const db = new FakeD1Database();
+  const env = {
+    DB: db,
+    SESSIONS: new FakeKVNamespace(),
+    SESSION_SECRET: 'test-secret-please-change',
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
+    VAPID_SUBJECT: 'mailto:test@example.com',
+  } as unknown as AppEnv['Bindings'];
+
+  const differes: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => differes.push(p),
+    passThroughOnException: () => undefined,
+  } as ExecutionContext;
+
+  let cookie = '';
+  async function request(path: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers);
+    if (cookie) headers.set('cookie', cookie);
+    const res = await app.request(path, { ...init, headers }, env, ctx);
+    const setCookie = res.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    return res;
+  }
+
+  async function connecter(email: string) {
+    await request(
+      '/api/auth/register',
+      json('POST', {
+        email,
+        password: 'password123',
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: '1987-07-02',
+      }),
+    );
+    await request(
+      '/api/auth/login',
+      json('POST', {
+        email,
+        password: 'password123',
+      }),
+    );
+  }
+
+  return {
+    request,
+    connecter,
+    db,
+    attendreDifferes: () => Promise.allSettled(differes),
+    deconnecterCookie: () => {
+      cookie = '';
+    },
+  };
+}
+
+function json(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+async function corpsAbonnement(endpoint = 'https://p.s/1') {
+  return { endpoint, ...(await genererClesAbonnement()) };
+}
+
+describe('routes push (spec §4)', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('exige une session sur les quatre routes (401)', async () => {
+    const h = await harness();
+    const corps = await corpsAbonnement();
+    const cas: [string, RequestInit][] = [
+      ['/api/push/cle-publique', {}],
+      ['/api/push/abonnement', json('PUT', corps)],
+      ['/api/push/abonnement', json('DELETE', { endpoint: corps.endpoint })],
+      ['/api/push/test', json('POST', { endpoint: corps.endpoint })],
+    ];
+    for (const [path, init] of cas) {
+      const res = await h.request(path, init);
+      expect(res.status, path).toBe(401);
+    }
+  });
+
+  it('GET cle-publique renvoie la clé VAPID publique de l’env', async () => {
+    const h = await harness();
+    await h.connecter('a@x.fr');
+    const res = await h.request('/api/push/cle-publique');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { publicKey: string };
+    expect(body.publicKey.length).toBeGreaterThan(10);
+  });
+
+  it('PUT abonnement : 204, upsert, réassignation entre comptes', async () => {
+    const h = await harness();
+    const corps = await corpsAbonnement();
+
+    await h.connecter('u1@x.fr');
+    expect(
+      (await h.request('/api/push/abonnement', json('PUT', corps))).status,
+    ).toBe(204);
+
+    h.deconnecterCookie();
+    await h.connecter('u2@x.fr');
+    await h.request('/api/push/abonnement', json('PUT', corps));
+
+    expect(h.db.pushSubscriptions).toHaveLength(1);
+    const u2 = h.db.users.find((u) => u.email === 'u2@x.fr');
+    expect(h.db.pushSubscriptions[0].user_id).toBe(u2?.id);
+  });
+
+  it('PUT abonnement invalide : 400 VALIDATION_ERROR, rien en base', async () => {
+    const h = await harness();
+    await h.connecter('a@x.fr');
+    const invalides = [
+      { endpoint: 'http://p.s/1', p256dh: 'k', auth: 'a' },
+      { endpoint: 'https://p.s/1', p256dh: '', auth: 'a' },
+      {},
+    ];
+    for (const corps of invalides) {
+      const res = await h.request('/api/push/abonnement', json('PUT', corps));
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    }
+    expect(h.db.pushSubscriptions).toHaveLength(0);
+  });
+
+  it('DELETE abonnement : borné au compte courant, idempotent (204)', async () => {
+    const h = await harness();
+    const corps = await corpsAbonnement();
+    await h.connecter('u1@x.fr');
+    await h.request('/api/push/abonnement', json('PUT', corps));
+
+    h.deconnecterCookie();
+    await h.connecter('u2@x.fr');
+    const resAutrui = await h.request(
+      '/api/push/abonnement',
+      json('DELETE', { endpoint: corps.endpoint }),
+    );
+    expect(resAutrui.status).toBe(204); // idempotent, sans fuite d'existence
+    expect(h.db.pushSubscriptions).toHaveLength(1);
+
+    h.deconnecterCookie();
+    await h.connecter('u1@x.fr');
+    await h.request(
+      '/api/push/abonnement',
+      json('DELETE', { endpoint: corps.endpoint }),
+    );
+    expect(h.db.pushSubscriptions).toHaveLength(0);
+  });
+
+  it('POST test : 202 et envoi au seul appareil visé', async () => {
+    const h = await harness();
+    await h.connecter('u1@x.fr');
+    const a = await corpsAbonnement('https://p.s/a');
+    const b = await corpsAbonnement('https://p.s/b');
+    await h.request('/api/push/abonnement', json('PUT', a));
+    await h.request('/api/push/abonnement', json('PUT', b));
+
+    const res = await h.request(
+      '/api/push/test',
+      json('POST', { endpoint: 'https://p.s/a' }),
+    );
+    expect(res.status).toBe(202);
+    await h.attendreDifferes();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://p.s/a');
+  });
+
+  it('POST test sur l’endpoint d’autrui ou inconnu : 404, aucun envoi', async () => {
+    const h = await harness();
+    const corps = await corpsAbonnement();
+    await h.connecter('u1@x.fr');
+    await h.request('/api/push/abonnement', json('PUT', corps));
+
+    h.deconnecterCookie();
+    await h.connecter('u2@x.fr');
+    const res = await h.request(
+      '/api/push/test',
+      json('POST', { endpoint: corps.endpoint }),
+    );
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: 'PUSH_SUBSCRIPTION_NOT_FOUND' },
+    });
+    await h.attendreDifferes();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

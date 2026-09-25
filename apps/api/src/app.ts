@@ -5,6 +5,7 @@ import { authRoute } from './routes/auth';
 import { usersRoute } from './routes/users';
 import { referentielRoute } from './routes/referentiel';
 import { eventsRoute } from './routes/events';
+import { pushRoute } from './routes/push';
 
 /**
  * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
@@ -15,10 +16,11 @@ import { eventsRoute } from './routes/events';
  * comme fabrique pour être instanciée proprement dans les tests.
  *
  * `basePath('/api')` (DT-024, US018-T02) : toutes les routes sont servies
- * sous `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`) — topologie
- * **same-origin**, le Worker répondant à `${app_hostname}/api/*` derrière la
- * même origine publique que le front (Cloudflare Pages). Aucun CORS, cookie
- * de session `SameSite=Lax` conservé (DT-021).
+ * sous `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
+ * `/api/push/*`) — topologie **same-origin**, le Worker répondant à
+ * `${app_hostname}/api/*` derrière la même origine publique que le front
+ * (Cloudflare Pages). Aucun CORS, cookie de session `SameSite=Lax` conservé
+ * (DT-021).
  */
 export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>().basePath('/api');
@@ -28,6 +30,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', usersRoute);
   app.route('/', referentielRoute);
   app.route('/', eventsRoute);
+  app.route('/', pushRoute);
 
   return app;
 }
