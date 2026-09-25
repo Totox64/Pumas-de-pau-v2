@@ -183,6 +183,50 @@
     text-overflow: ellipsis;
   }
 
+  // Déclencheur du menu de compte (maquette écran 01, cartouche
+  // « Déclencheur ») : bouton nu, même typo/couleur que l'email existant,
+  // chevron 18 px hors de la zone d'ellipse. Partagé par la barre étendue et
+  // le pied du drawer compact (celui-ci porte sa propre zone tactile 44 px).
+  &__email-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    max-width: 100%;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-card);
+    background: transparent;
+    font-family: var(--font-sans);
+    color: var(--nav-item);
+    cursor: pointer;
+
+    mat-icon {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+      line-height: 18px;
+    }
+
+    &:hover,
+    &[aria-expanded='true'] {
+      color: var(--white);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    &:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--space-1);
+    }
+  }
+
+  &__drawer-footer &__email-button {
+    min-height: 44px;
+    padding: 0 var(--space-2);
+    margin: 0 calc(var(--space-2) * -1);
+  }
+
   &__session-button {
     font-family: var(--font-sans);
     font-size: 13px;
@@ -241,6 +285,60 @@
       background: var(--pumas-gold);
       color: var(--ink);
     }
+  }
+
+  // --- Menu de compte (maquette écran 01, cartouche « Menu ») --------------
+  // Panneau détaché de la barre et du drawer : tokens `--mat-menu-*`
+  // surchargés pour la surface et les items, aucun style Material par
+  // défaut. `class` sur `<mat-menu>` (alias de `panelClass`) porte ces
+  // classes jusqu'au panneau réellement attaché au CDK Overlay.
+  &__account-menu {
+    --mat-menu-container-color: var(--black);
+    --mat-menu-container-shape: 4px;
+    --mat-menu-item-label-text-color: var(--nav-item);
+    --mat-menu-item-label-text-font: var(--font-sans);
+    --mat-menu-item-label-text-size: 15px;
+    --mat-menu-item-label-text-weight: 600;
+    --mat-menu-item-icon-color: var(--pumas-gold);
+    --mat-menu-item-icon-size: 20px;
+    --mat-menu-item-hover-state-layer-color: rgba(255, 255, 255, 0.08);
+    --mat-menu-item-focus-state-layer-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--grey-700);
+    border-top: 2px solid var(--pumas-gold);
+    box-shadow: var(--shadow-float);
+
+    .mat-mdc-menu-item {
+      min-height: 48px;
+
+      mat-icon {
+        font-size: 20px;
+        line-height: 20px;
+      }
+
+      &:hover,
+      &.cdk-program-focused,
+      &.cdk-keyboard-focused {
+        color: var(--white);
+        box-shadow: inset 2px 0 0 var(--pumas-gold);
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  // Sur-titre « Mon compte » : étiquette majuscules grise (charte §H).
+  &__account-menu-title {
+    display: block;
+    padding: var(--space-2) var(--space-4) var(--space-1);
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--grey-400);
   }
 
   // --- Menu latéral (compact) ---------------------------------------------

@@ -74,9 +74,20 @@
 
     <div class="app-shell__drawer-footer">
       @if (auth.isAuthenticated()) {
-      <span class="app-shell__email" data-testid="account-email"
-        >{{ email() }}</span
+      <button
+        type="button"
+        class="app-shell__email-button"
+        data-testid="account-menu-trigger-drawer"
+        [matMenuTriggerFor]="accountMenu"
+        (menuOpened)="menuCompteOuvert.set(true)"
       >
+        <span class="app-shell__email" data-testid="account-email"
+          >{{ email() }}</span
+        >
+        <mat-icon
+          >{{ menuCompteOuvert() ? 'expand_less' : 'expand_more' }}</mat-icon
+        >
+      </button>
       <button
         type="button"
         class="app-shell__session-button"
@@ -228,9 +239,21 @@
             }
           </ul>
           } } @if (!isCompact()) { @if (auth.isAuthenticated()) {
-          <span class="app-shell__email" data-testid="account-email"
-            >{{ email() }}</span
+          <button
+            type="button"
+            class="app-shell__email-button"
+            data-testid="account-menu-trigger"
+            [matMenuTriggerFor]="accountMenu"
+            (menuOpened)="menuCompteOuvert.set(true)"
           >
+            <span class="app-shell__email" data-testid="account-email"
+              >{{ email() }}</span
+            >
+            <mat-icon
+              >{{ menuCompteOuvert() ? 'expand_less' : 'expand_more'
+              }}</mat-icon
+            >
+          </button>
           <button
             type="button"
             class="app-shell__session-button"
@@ -250,4 +273,21 @@
       <router-outlet></router-outlet>
     </main>
   </mat-sidenav-content>
+
+  <mat-menu
+    #accountMenu="matMenu"
+    class="app-shell__account-menu"
+    (closed)="menuCompteOuvert.set(false)"
+  >
+    <span class="app-shell__account-menu-title">Mon compte</span>
+    <a
+      mat-menu-item
+      routerLink="/notifications"
+      data-testid="account-menu-notifications"
+      (click)="closeDrawer()"
+    >
+      <mat-icon>notifications</mat-icon>
+      <span>Notifications</span>
+    </a>
+  </mat-menu>
 </mat-sidenav-container>

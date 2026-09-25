@@ -1,10 +1,17 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListItem, MatNavList } from '@angular/material/list';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -26,6 +33,8 @@ import { InstallationService } from './core/pwa/installation.service';
  * - **compact** (< 960 px) : hamburger + titre de page + badges dans la
  *   barre ; `mat-sidenav` superposé (`over`) portant les liens et, en pied,
  *   l'email et la déconnexion.
+ * Dans les deux formats, l'email est un bouton `[matMenuTriggerFor]` qui
+ * ouvre un menu de compte (« Mon compte ») donnant accès à `/notifications`.
  * Aucune page métier ici : le `router-outlet` accueille les écrans.
  */
 @Component({
@@ -44,6 +53,9 @@ import { InstallationService } from './core/pwa/installation.service';
     MatIconButton,
     MatBadge,
     MatTooltip,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
   ],
   selector: 'app-root',
   templateUrl: './app.html',
@@ -115,6 +127,9 @@ export class App {
   protected readonly email = computed(
     () => this.auth.currentUser()?.email ?? null,
   );
+
+  /** Ouverture du menu de compte (pilote le chevron expand_more/less). */
+  protected readonly menuCompteOuvert = signal(false);
 
   /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>

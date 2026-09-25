@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatBadge } from '@angular/material/badge';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
@@ -663,5 +664,113 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeTruthy();
     expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+  });
+});
+
+describe('App — menu de compte sur l’email (accès Notifications)', () => {
+  it('en format étendu connecté, le bouton compte affiche l’email et un chevron, et ouvre le menu vers Notifications', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await render();
+
+    const trigger = q<HTMLButtonElement>(
+      fixture,
+      'mat-toolbar [data-testid="account-menu-trigger"]',
+    );
+    expect(trigger).toBeTruthy();
+    expect(
+      trigger
+        ?.querySelector('[data-testid="account-email"]')
+        ?.textContent?.trim(),
+    ).toBe('coach@pumas.fr');
+    expect(trigger?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'expand_more',
+    );
+
+    trigger?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const item = document.querySelector<HTMLAnchorElement>(
+      '[data-testid="account-menu-notifications"]',
+    );
+    expect(item).toBeTruthy();
+    expect(item?.getAttribute('routerLink')).toBe('/notifications');
+  });
+
+  it('en compact, le pied du drawer porte son propre déclencheur ; le clic sur Notifications referme le drawer', async () => {
+    configureShell({
+      compact: true,
+      user: COACH,
+      routes: [{ path: 'notifications', component: Stub }],
+    });
+    const fixture = await render();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+
+    const trigger = q<HTMLButtonElement>(
+      fixture,
+      'mat-sidenav [data-testid="account-menu-trigger-drawer"]',
+    );
+    expect(trigger).toBeTruthy();
+
+    trigger?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const item = document.querySelector<HTMLAnchorElement>(
+      '[data-testid="account-menu-notifications"]',
+    );
+    expect(item).toBeTruthy();
+
+    item?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+
+  it('sans utilisateur connecté, aucun déclencheur de menu de compte (lien Connexion inchangé)', async () => {
+    configureShell({ compact: false });
+    const fixtureEtendu = await render();
+    expect(
+      q(fixtureEtendu, '[data-testid="account-menu-trigger"]'),
+    ).toBeFalsy();
+    expect(q(fixtureEtendu, 'a[routerLink="/login"]')).toBeTruthy();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact: true });
+    const fixtureCompact = await render();
+    expect(
+      q(fixtureCompact, '[data-testid="account-menu-trigger-drawer"]'),
+    ).toBeFalsy();
+    expect(q(fixtureCompact, 'a[routerLink="/login"]')).toBeTruthy();
+  });
+
+  it('le chevron passe de expand_more à expand_less à l’ouverture du menu, et revient à la fermeture', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await render();
+    const icon = () =>
+      q(
+        fixture,
+        '[data-testid="account-menu-trigger"] mat-icon',
+      )?.textContent?.trim();
+    expect(icon()).toBe('expand_more');
+
+    const trigger = fixture.debugElement
+      .query(By.directive(MatMenuTrigger))
+      .injector.get(MatMenuTrigger);
+    trigger.openMenu();
+    fixture.detectChanges();
+    expect(icon()).toBe('expand_less');
+
+    trigger.closeMenu();
+    fixture.detectChanges();
+    expect(icon()).toBe('expand_more');
   });
 });
