@@ -155,6 +155,16 @@
     background: var(--pumas-gold);
     color: var(--ink);
     white-space: nowrap;
+
+    // Puce « +N » : rôles restants au tooltip, focusable au clavier.
+    &--overflow {
+      cursor: default;
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: var(--space-1);
+      }
+    }
   }
 
   // Vignette de repli (barre compacte, plusieurs rôles) : icône + pastille

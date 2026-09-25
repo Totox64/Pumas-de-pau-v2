@@ -92,6 +92,12 @@ const MULTI: UserDto = {
   email: 'multi@pumas.fr',
   roles: ['joueur', 'bureau-admin', 'coach'],
 };
+const DUO: UserDto = {
+  ...BASE,
+  id: 'u7',
+  email: 'duo@pumas.fr',
+  roles: ['coach', 'bureau-admin'],
+};
 const SANS_ROLE: UserDto = {
   ...BASE,
   id: 'u4',
@@ -504,12 +510,57 @@ describe.each([
 );
 
 describe('App — zone compte (badges de rôle, email)', () => {
-  it('affiche un badge par rôle porté, dans l’ordre Bureau · Coach · Joueur', async () => {
+  it('affiche un badge par rôle porté, dans l’ordre Bureau · Coach, jusqu’à deux rôles', async () => {
+    configureShell({ compact: false, user: DUO });
+    const fixture = await render();
+    expect(
+      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
+    ).toEqual(['Bureau', 'Coach']);
+    expect(q(fixture, '[data-testid="role-badges-overflow"]')).toBeFalsy();
+  });
+
+  it('au-delà de deux rôles, n’affiche que les deux premiers suivis d’une puce « +N » (reste en tooltip)', async () => {
     configureShell({ compact: false, user: MULTI });
     const fixture = await render();
     expect(
       texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
-    ).toEqual(['Bureau', 'Coach', 'Joueur']);
+    ).toEqual(['Bureau', 'Coach', '+1']);
+
+    const overflow = q(
+      fixture,
+      'mat-toolbar [data-testid="role-badges-overflow"]',
+    );
+    expect(overflow).toBeTruthy();
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="role-badges-overflow"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Joueur');
+    expect(overflow?.getAttribute('aria-label')).toBe('Autres rôles : Joueur');
+    expect(overflow?.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('la puce « +N » compte et liste tous les rôles restants', async () => {
+    configureShell({
+      compact: false,
+      user: {
+        ...MULTI,
+        roles: [
+          'joueur',
+          'officiel',
+          'bureau-admin',
+          'coach',
+          'officiel-admin',
+        ],
+      },
+    });
+    const fixture = await render();
+    expect(
+      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
+    ).toEqual(['Bureau', 'Admin officiels', '+3']);
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="role-badges-overflow"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Coach · Officiel · Joueur');
   });
 
   it('n’affiche aucun badge pour un compte sans rôle', async () => {
@@ -557,15 +608,6 @@ describe('App — zone compte (badges de rôle, email)', () => {
     // Focusable au clavier : le tooltip s'ouvre aussi au focus, pas seulement
     // au survol souris / appui long tactile.
     expect(summary?.getAttribute('tabindex')).toBe('0');
-  });
-
-  it('au format étendu, garde tous les badges nommés même avec plusieurs rôles', async () => {
-    configureShell({ compact: false, user: MULTI });
-    const fixture = await render();
-    expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
-    expect(
-      texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
-    ).toEqual(['Bureau', 'Coach', 'Joueur']);
   });
 
   it('affiche l’email dans la barre au format étendu', async () => {
