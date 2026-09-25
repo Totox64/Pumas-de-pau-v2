@@ -72,20 +72,25 @@ export class AuthService {
       );
   }
 
-  /** Déconnexion : efface l'état de session local, que l'appel réussisse ou non. */
+  /** Déconnexion : efface l'état de session local **si l'appel réussit**. Sur
+   * échec, le cookie et la session serveur peuvent survivre : l'UI ne doit
+   * pas se montrer déconnectée. */
   logout(): Observable<void> {
     return this.http
       .post<void>(`${this.baseUrl}/auth/logout`, null, {
         withCredentials: true,
       })
-      .pipe(
-        tap(() => {
-          this.userSignal.set(null);
-          // Session connue comme fermée : inutile de la re-vérifier au
-          // serveur, on court-circuite une future hydratation.
-          this.hydration$ = of(null);
-        }),
-      );
+      .pipe(tap(() => this.clearLocalSession()));
+  }
+
+  /** Efface l'état de session local sans appel serveur. Réservé aux cas où la
+   * session est **déjà révoquée côté serveur** (changement de ses propres
+   * rôles, DT-032) et où seul le reflet local reste à nettoyer. */
+  clearLocalSession(): void {
+    this.userSignal.set(null);
+    // Session connue comme fermée : inutile de la re-vérifier au serveur, on
+    // court-circuite une future hydratation.
+    this.hydration$ = of(null);
   }
 
   /**

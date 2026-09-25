@@ -119,6 +119,20 @@
         Un changement de rôles s’applique à la prochaine connexion du membre.
       </p>
     </fieldset>
+    <div role="status" class="edit__live">
+      @if (rolesChangedForSelf()) {
+      <div
+        class="edit__banner edit__banner--info edit__banner--inline"
+        data-testid="self-roles-warning"
+      >
+        <strong>Vous modifiez vos propres rôles</strong
+        ><span
+          >En enregistrant, vous serez déconnecté et renvoyé à la page de
+          connexion.</span
+        >
+      </div>
+      }
+    </div>
     <fieldset class="edit__roles" formGroupName="diplomas">
       <legend>
         Diplômes <span>— n'ouvrent un accès qu'avec le rôle Officiel</span>

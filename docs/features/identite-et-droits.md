@@ -130,7 +130,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   racine) : état de session réactif par **signal** (`currentUser`, `roles`
   dérivé — `[]` par défaut, `isAuthenticated`). Expose
   `register`/`login`/`logout`/`ensureHydrated`. Les appels HTTP utilisent
-  `withCredentials: true` pour transmettre le cookie de session.
+  `withCredentials: true` pour transmettre le cookie de session. `logout()`
+  n'efface l'état local qu'au succès du `POST /auth/logout` (sur échec, la
+  session serveur peut survivre) ; `clearLocalSession()` l'efface sans appel,
+  réservé à une session déjà révoquée côté serveur (ses propres rôles
+  changés, DT-032).
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
   lever en cas de `401`. C'est un **reflet UX**, jamais la source de vérité

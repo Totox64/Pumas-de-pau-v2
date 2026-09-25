@@ -10,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   hasRole,
   type AccountDto,
@@ -83,6 +83,7 @@ export class Comptes implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly router = inject(Router);
 
   protected readonly scope = signal<'all' | 'officiels'>('all');
   protected readonly accounts = signal<AccountDto[]>([]);
@@ -228,6 +229,8 @@ export class Comptes implements OnInit {
           this.accounts.update((list) =>
             list.map((a) => (a.id === result.account.id ? result.account : a)),
           );
+        } else if (result.kind === 'self-roles-updated') {
+          this.logoutAfterSelfRolesChange();
         } else if (result.kind === 'deleted') {
           this.accounts.update((list) =>
             list.filter((a) => a.id !== account.id),
@@ -244,6 +247,28 @@ export class Comptes implements OnInit {
           this.loadAccounts();
         }
       });
+  }
+
+  /** Le serveur a déjà révoqué la session (DT-032) : l'appel de déconnexion
+   * ne sert qu'à effacer le cookie. S'il échoue, le cookie restant pointe vers
+   * une session supprimée : on peut nettoyer l'état local sans risque, et on
+   * renvoie au login dans les deux cas. */
+  private logoutAfterSelfRolesChange(): void {
+    const toLogin = () => {
+      void this.router.navigateByUrl('/login');
+      this.snackBar.open(
+        'Vos rôles ont changé. Reconnectez-vous pour les appliquer.',
+        'Fermer',
+        { duration: 8000 },
+      );
+    };
+    this.auth.logout().subscribe({
+      next: toLogin,
+      error: () => {
+        this.auth.clearLocalSession();
+        toLogin();
+      },
+    });
   }
 
   /** Dialogue « Diplômes », partagé par les deux périmètres (bureau-admin et

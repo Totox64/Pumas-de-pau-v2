@@ -36,6 +36,14 @@
   &--info {
     border-left-color: var(--info);
   }
+  &--inline {
+    margin-bottom: 0;
+  }
+}
+// Zone live toujours présente (annoncée quand l'avertissement y apparaît) :
+// `display: contents` la retire de la grille, vide elle ne crée pas de gap.
+.edit__live {
+  display: contents;
 }
 
 .edit__form {

@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -31,6 +32,7 @@ import {
   type TeamDto,
   type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
+import { map, of, type Observable } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
@@ -49,6 +51,9 @@ export interface CompteEditDialogData {
 export type CompteEditDialogResult =
   | { readonly kind: 'updated'; readonly account: AccountDto }
   | { readonly kind: 'deleted' }
+  /** L'appelant a changé ses propres rôles : le serveur a révoqué sa session
+   * (DT-032), la page doit le déconnecter et le renvoyer au login. */
+  | { readonly kind: 'self-roles-updated' }
   /** Le compte visé n'existe plus côté serveur (`USER_NOT_FOUND`) : la page
    * doit recharger sa liste, sans quoi la ligne obsolète resterait affichée
    * jusqu'à un rechargement manuel. */
@@ -131,11 +136,6 @@ export class CompteEditDialog {
     text: string;
     reload?: boolean;
   } | null>(null);
-  /** Un changement de ses *propres* rôles révoque ses sessions (DT-032) : on
-   * l'avertit et on exige une seconde confirmation avant d'envoyer, pour ne pas
-   * le déconnecter par surprise. */
-  private readonly selfRoleChangeConfirmed = signal(false);
-
   protected readonly form = this.fb.group({
     firstName: [this.data.account.firstName, [Validators.required]],
     lastName: [this.data.account.lastName, [Validators.required]],
@@ -170,15 +170,22 @@ export class CompteEditDialog {
   });
 
   /** Vrai si l'appelant édite son propre compte et que le set de rôles change :
-   * `bureau-admin` étant verrouillé pour soi, seuls `joueur`/`coach` peuvent
-   * bouger, mais chacun révoque quand même ses sessions côté serveur. */
-  private rolesChangedForSelf(): boolean {
-    if (!this.data.isSelf) return false;
-    const raw = this.form.getRawValue();
-    return ROLES.some(
-      (r) => raw.roles[r] !== this.data.account.roles.includes(r),
-    );
-  }
+   * `bureau-admin` étant verrouillé pour soi, lui seul ne peut pas bouger, mais
+   * tout autre changement révoque ses sessions côté serveur (DT-032). Affiche
+   * l'avertissement dès la saisie, pour qu'il ne soit pas déconnecté par
+   * surprise à l'enregistrement. */
+  protected readonly rolesChangedForSelf = toSignal(
+    this.form.controls.roles.valueChanges.pipe(
+      map(() => {
+        if (!this.data.isSelf) return false;
+        const roles = this.form.controls.roles.getRawValue();
+        return ROLES.some(
+          (r) => roles[r] !== this.data.account.roles.includes(r),
+        );
+      }),
+    ),
+    { initialValue: false },
+  );
 
   protected age(): number | null {
     const v = this.form.controls.birthDate.value;
@@ -198,19 +205,21 @@ export class CompteEditDialog {
       this.form.markAllAsTouched();
       return;
     }
-    if (this.rolesChangedForSelf() && !this.selfRoleChangeConfirmed()) {
-      this.selfRoleChangeConfirmed.set(true);
-      this.banner.set({
-        tone: 'info',
-        title: 'Vous modifiez vos propres rôles',
-        text: 'Vous serez déconnecté immédiatement et devrez vous reconnecter pour que vos nouveaux rôles s’appliquent. Cliquez à nouveau sur « Enregistrer » pour confirmer.',
-      });
-      return;
-    }
     this.banner.set(null);
     this.saving.set(true);
+    if (this.rolesChangedForSelf()) {
+      this.saveSelfRoles();
+      return;
+    }
+    this.comptes.update(this.data.account.id, this.accountBody()).subscribe({
+      next: (account) => this.saveDiplomasIfChanged(account),
+      error: (err: unknown) => this.accountFailed(err),
+    });
+  }
+
+  private accountBody(): UpdateAccountRequest {
     const raw = this.form.getRawValue();
-    const body: UpdateAccountRequest = {
+    return {
       firstName: raw.firstName.trim(),
       lastName: raw.lastName.trim(),
       birthDate: raw.birthDate,
@@ -219,15 +228,43 @@ export class CompteEditDialog {
       teamIds: raw.teamIds,
       roles: ROLES.filter((r) => raw.roles[r]),
     };
-    this.comptes.update(this.data.account.id, body).subscribe({
-      next: (account) => this.saveDiplomasIfChanged(account),
-      error: (err: unknown) => {
+  }
+
+  private nextDiplomas(): DiplomaCode[] {
+    const raw = this.form.getRawValue();
+    return OFFICIAL_DIPLOMAS.map((d) => d.code).filter((c) => raw.diplomas[c]);
+  }
+
+  private accountFailed(err: unknown): void {
+    this.saving.set(false);
+    this.showError(apiErrorCode(err));
+  }
+
+  /** Le `PUT` de ses propres rôles révoque sa session courante (DT-032) : les
+   * diplômes partent donc **avant**, tant que la session est encore valide.
+   * Au succès, le dialogue ferme en demandant à la page de déconnecter. */
+  private saveSelfRoles(): void {
+    const id = this.data.account.id;
+    const next = this.nextDiplomas();
+    const diplomas$: Observable<unknown> = sameDiplomas(
+      next,
+      this.data.account.diplomas,
+    )
+      ? of(null)
+      : this.comptes.updateDiplomas(id, next);
+    diplomas$.subscribe({
+      next: () =>
+        this.comptes.update(id, this.accountBody()).subscribe({
+          next: () => this.ref.close({ kind: 'self-roles-updated' }),
+          error: (err: unknown) => this.accountFailed(err),
+        }),
+      error: () => {
         this.saving.set(false);
-        // L'envoi a échoué, le dialogue reste ouvert : on re-demande la
-        // confirmation si l'appelant retouche ses propres rôles, pour ne pas
-        // le déconnecter sans nouvel avertissement.
-        this.selfRoleChangeConfirmed.set(false);
-        this.showError(apiErrorCode(err));
+        this.banner.set({
+          tone: 'error',
+          title: 'Diplômes non enregistrés',
+          text: 'Rien n’a été enregistré. Réessayez.',
+        });
       },
     });
   }
@@ -236,10 +273,7 @@ export class CompteEditDialog {
    * chemin d'écriture des diplômes), envoyé **seulement si** les diplômes ont
    * changé, pour ne pas déclencher une écriture superflue à chaque édition. */
   private saveDiplomasIfChanged(account: AccountDto): void {
-    const raw = this.form.getRawValue();
-    const next = OFFICIAL_DIPLOMAS.map((d) => d.code).filter(
-      (c) => raw.diplomas[c],
-    );
+    const next = this.nextDiplomas();
     if (sameDiplomas(next, this.data.account.diplomas)) {
       this.saving.set(false);
       this.ref.close({ kind: 'updated', account });
