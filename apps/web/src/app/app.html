@@ -223,8 +223,20 @@
             data-testid="role-badges"
             aria-label="Rôles"
           >
-            @for (label of roleBadges(); track label) {
+            @for (label of visibleRoleBadges(); track label) {
             <li class="app-shell__badge">{{ label }}</li>
+            } @if (hiddenRoleBadges().length > 0) {
+            <!-- Au-delà des badges visibles : puce « +N », rôles restants au
+                 tooltip (focusable au clavier) et en aria-label. -->
+            <li
+              class="app-shell__badge app-shell__badge--overflow"
+              data-testid="role-badges-overflow"
+              tabindex="0"
+              [matTooltip]="hiddenRoleSummary()"
+              [attr.aria-label]="'Autres rôles : ' + hiddenRoleSummary()"
+            >
+              +{{ hiddenRoleBadges().length }}
+            </li>
             }
           </ul>
           } } @if (!isCompact()) { @if (auth.isAuthenticated()) {
