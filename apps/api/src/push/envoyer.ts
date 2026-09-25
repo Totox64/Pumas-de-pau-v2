@@ -24,6 +24,24 @@ export interface NotificationPush {
 
 const ICONE = '/icons/icon-192x192.png';
 
+/**
+ * TTL explicite (secondes) passé à `buildPushPayload` : la lib applique un
+ * défaut implicite de 60s si `options.ttl` est omis, insuffisant pour un
+ * appareil hors-ligne/en veille. 24h laisse le temps à l'appareil de se
+ * reconnecter avant que le push service abandonne l'envoi.
+ */
+const TTL_SECONDES = 24 * 60 * 60;
+
+/** Origine du push service seule (jamais le chemin, pseudo-identifiant de
+ * l'appareil — RGPD, spec §8) : sûre à logger. */
+function origineDuPushService(endpoint: string): string {
+  try {
+    return new URL(endpoint).origin;
+  } catch {
+    return '(endpoint invalide)';
+  }
+}
+
 /** Payload au format ngsw : affichage et clic gérés par ngsw-worker.js. */
 function payloadNgsw(notif: NotificationPush): string {
   return JSON.stringify({
@@ -77,7 +95,7 @@ async function envoyerA(
 ): Promise<void> {
   try {
     const requete = await buildPushPayload(
-      { data: payloadNgsw(notif) },
+      { data: payloadNgsw(notif), options: { ttl: TTL_SECONDES } },
       {
         endpoint: abonnement.endpoint,
         expirationTime: null,
@@ -95,10 +113,13 @@ async function envoyerA(
       await deleteSubscriptionByEndpoint(env.DB, abonnement.endpoint);
     } else if (!reponse.ok) {
       console.error(
-        `push: envoi refusé (${reponse.status}) pour ${abonnement.endpoint}`,
+        `push: envoi refusé (${reponse.status}) pour ${origineDuPushService(abonnement.endpoint)}`,
       );
     }
   } catch (cause) {
-    console.error(`push: envoi impossible vers ${abonnement.endpoint}`, cause);
+    console.error(
+      `push: envoi impossible vers ${origineDuPushService(abonnement.endpoint)}`,
+      cause,
+    );
   }
 }

@@ -65,6 +65,8 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
       const headers = new Headers(init.headers);
       expect(headers.get('authorization')).toMatch(/^vapid t=.+, k=.+$/i);
       expect(headers.get('content-encoding')).toBe('aes128gcm');
+      // TTL explicite 24h (spec §5) : ne pas dépendre du défaut 60s de la lib.
+      expect(headers.get('ttl')).toBe('86400');
       // Chiffré : le JSON ngsw ne doit PAS être lisible dans le corps.
       expect(new TextDecoder().decode(init.body as Uint8Array)).not.toContain(
         'notification',
@@ -167,22 +169,28 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     },
   );
 
-  it('5xx : loggé, abonnement conservé, pas d’exception', async () => {
-    await abonner('https://p.s/a', 'u1');
+  it('5xx : loggé (origine seule, jamais l’endpoint complet), abonnement conservé', async () => {
+    const endpoint = 'https://push.example.com/subscribe/appareil-secret-42';
+    await abonner(endpoint, 'u1');
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
     const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
 
     await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
 
     expect(fake.pushSubscriptions).toHaveLength(1);
-    expect(erreur).toHaveBeenCalled();
+    expect(erreur).toHaveBeenCalledTimes(1);
+    const texteLogge = erreur.mock.calls.flat().join(' ');
+    expect(texteLogge).toContain('https://push.example.com');
+    expect(texteLogge).not.toContain('/subscribe/appareil-secret-42');
   });
 
-  it('fetch rejeté (panne réseau) : continue avec les autres, conserve la ligne', async () => {
-    await abonner('https://p.s/a', 'u1');
-    await abonner('https://p.s/b', 'u1');
+  it('fetch rejeté (panne réseau) : continue avec les autres, conserve la ligne, log sans l’endpoint', async () => {
+    const endpointA = 'https://push.example.com/subscribe/appareil-a-secret';
+    const endpointB = 'https://p.s/b';
+    await abonner(endpointA, 'u1');
+    await abonner(endpointB, 'u1');
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.endsWith('/a')) throw new TypeError('network error');
+      if (url === endpointA) throw new TypeError('network error');
       return new Response(null, { status: 201 });
     });
     const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
@@ -192,5 +200,24 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fake.pushSubscriptions).toHaveLength(2);
     expect(erreur).toHaveBeenCalledTimes(1);
+    const texteLogge = erreur.mock.calls.flat().join(' ');
+    expect(texteLogge).toContain('https://push.example.com');
+    expect(texteLogge).not.toContain('/subscribe/appareil-a-secret');
+  });
+
+  it('VAPID_PRIVATE_KEY absente (env déployé mal configuré) : buildPushPayload lève, loggé, résout sans exception', async () => {
+    await abonner('https://push.example.com/subscribe/appareil-x', 'u1');
+    const envSansClePrivee = { ...env, VAPID_PRIVATE_KEY: '' } as Bindings;
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await expect(
+      envoyerPush(envSansClePrivee, ['u1'], notif),
+    ).resolves.toBeUndefined();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(erreur).toHaveBeenCalledTimes(1);
+    const texteLogge = erreur.mock.calls.flat().join(' ');
+    expect(texteLogge).toContain('https://push.example.com');
+    expect(texteLogge).not.toContain('/subscribe/appareil-x');
   });
 });
