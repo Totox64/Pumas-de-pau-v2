@@ -161,6 +161,34 @@ describe('AuthService', () => {
 
       httpMock.verify();
     });
+
+    it('garde la session locale si l’appel échoue (la session serveur peut survivre)', () => {
+      const { service, httpMock } = setup();
+      service['userSignal'].set(COACH_USER);
+
+      service.logout().subscribe({ error: () => undefined });
+      httpMock
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(service.currentUser()).toEqual(COACH_USER);
+      httpMock.verify();
+    });
+  });
+
+  describe('clearLocalSession()', () => {
+    it('efface l’état local sans appel serveur ni ré-hydratation', () => {
+      const { service, httpMock } = setup();
+      service['userSignal'].set(COACH_USER);
+
+      service.clearLocalSession();
+
+      expect(service.currentUser()).toBeNull();
+      let result: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (result = user));
+      expect(result).toBeNull();
+      httpMock.verify();
+    });
   });
 
   describe('ensureHydrated()', () => {

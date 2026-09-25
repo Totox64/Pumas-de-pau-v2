@@ -170,40 +170,102 @@ describe('CompteEditDialog', () => {
     );
   });
 
-  it('avertit avant de changer ses propres rôles (auto-déconnexion) et confirme au second enregistrement', () => {
-    const { fixture, http, el } = setup(true);
+  it('avertit dès qu’un de ses propres rôles change, entre Rôles et Diplômes', () => {
+    const { fixture, el } = setup(true);
+    const c = fixture.componentInstance;
+    expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
+    c['form'].controls.roles.controls.coach.setValue(false);
+    fixture.detectChanges();
+    const warning = el.querySelector('[data-testid="self-roles-warning"]');
+    expect(warning?.textContent).toContain('déconnecté');
+    const live = warning?.parentElement;
+    expect(live?.getAttribute('role')).toBe('status');
+    expect(
+      live?.previousElementSibling?.classList.contains('edit__roles'),
+    ).toBe(true);
+    expect(live?.nextElementSibling?.classList.contains('edit__roles')).toBe(
+      true,
+    );
+    // Retour au set de rôles initial : l'avertissement disparaît.
+    c['form'].controls.roles.controls.coach.setValue(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
+  });
+
+  it('enregistre ses propres rôles au premier clic et ferme en signalant la déconnexion', () => {
+    const { fixture, http, close } = setup(true);
     const c = fixture.componentInstance;
     c['form'].controls.roles.controls.coach.setValue(false);
     c['save']();
-    fixture.detectChanges();
-    // Premier clic : avertissement, aucune requête envoyée.
-    http.expectNone('/api/users/a');
-    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
-      'déconnecté',
-    );
-    // Second clic : confirmation, la requête part.
-    c['save']();
-    expect(http.expectOne('/api/users/a').request.body.roles).toEqual([
-      'joueur',
-    ]);
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body.roles).toEqual(['joueur']);
+    req.flush({ account: { ...ACCOUNT, roles: ['joueur'] } });
+    expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
   });
 
   it('n’avertit pas en changeant les rôles d’un autre compte : envoi direct', () => {
-    const { fixture, http } = setup(false);
+    const { fixture, http, el, close } = setup(false);
     const c = fixture.componentInstance;
     c['form'].controls.roles.controls.coach.setValue(false);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
     c['save']();
-    expect(http.expectOne('/api/users/a').request.body.roles).toEqual([
-      'joueur',
-    ]);
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body.roles).toEqual(['joueur']);
+    req.flush({ account: { ...ACCOUNT, roles: ['joueur'] } });
+    expect(close).toHaveBeenCalledWith({
+      kind: 'updated',
+      account: { ...ACCOUNT, roles: ['joueur'] },
+    });
   });
 
   it('ne prévient pas quand seuls des champs hors rôles changent sur son propre compte', () => {
-    const { fixture, http } = setup(true);
+    const { fixture, http, el, close } = setup(true);
     const c = fixture.componentInstance;
     c['form'].controls.licenceNumber.setValue(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
     c['save']();
-    expect(http.expectOne('/api/users/a').request.method).toBe('PUT');
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.method).toBe('PUT');
+    req.flush({ account: { ...ACCOUNT, licenceNumber: null } });
+    expect(close).toHaveBeenCalledWith({
+      kind: 'updated',
+      account: { ...ACCOUNT, licenceNumber: null },
+    });
+  });
+
+  it('enregistre ses diplômes avant ses propres rôles, dont le PUT révoque la session', () => {
+    const { fixture, http, close } = setup(true);
+    const c = fixture.componentInstance;
+    c['form'].controls.roles.controls.coach.setValue(false);
+    c['form'].controls.diplomas.controls.AF1.setValue(true);
+    c['save']();
+    http.expectNone('/api/users/a');
+    const dipl = http.expectOne('/api/users/a/diplomas');
+    expect(dipl.request.body).toEqual({ diplomas: ['AF1'] });
+    dipl.flush({ diplomas: ['AF1'] });
+    http
+      .expectOne('/api/users/a')
+      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: ['AF1'] } });
+    expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
+  });
+
+  it('n’envoie pas ses propres rôles si ses diplômes échouent', () => {
+    const { fixture, http, el, close } = setup(true);
+    const c = fixture.componentInstance;
+    c['form'].controls.roles.controls.coach.setValue(false);
+    c['form'].controls.diplomas.controls.AF1.setValue(true);
+    c['save']();
+    http
+      .expectOne('/api/users/a/diplomas')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    http.expectNone('/api/users/a');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Diplômes non enregistrés',
+    );
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('délègue la suppression au dialogue dédié et ferme sur succès', () => {
