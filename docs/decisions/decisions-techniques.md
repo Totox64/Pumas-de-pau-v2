@@ -101,15 +101,20 @@ courant**, pas l'historique du raisonnement.
   maison (hachage, sessions, protection des routes), à couvrir par les gates.
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée · liens : DF-001, DF-004 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
+  arbitrage humain
 - **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
   **côté API Worker** ; le front ne fait pas foi. Données personnelles de
   mineurs **jamais servies à un visiteur non authentifié (`public`)**.
+  **Exception encadrée Web Push (DT-038)** : contenu chiffré de bout en bout
+  (RFC 8291) avant transit ; le push service du navigateur, potentiellement
+  hors UE, ne voit qu'endpoint, IP et horodatage, jamais le contenu en clair.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
-  une responsabilité serveur transverse.
+  une responsabilité serveur transverse ; l'exception Web Push reste bornée à
+  ce canal, jamais un précédent pour d'autres données.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée · liens : DF-001, DT-009, DT-014 · arbitrage humain
@@ -588,6 +593,27 @@ courant**, pas l'historique du raisonnement.
   en compact, la présence du bouton replie les badges de rôle en vignette
   chiffrée dès un rôle pour préserver le titre ; après un refus du prompt natif,
   l'événement est consommé : seul un rechargement peut le réobtenir.
+
+### [DT-038] Socle Web Push
+- 2026-09-25 · actée · liens : DT-002, DT-006, DT-009, DT-013, DT-022 ·
+  arbitrage humain
+- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur,
+  1 dépendance transitive, auditée, compatible Worker). Clés VAPID par
+  environnement : privée en secret Worker, publique en `[env.*.vars]`. Envoi
+  best effort via `waitUntil`, sans retry (Queues écarté). Abonnements en D1
+  `push_subscriptions`, purgés en cascade à la suppression du compte et
+  automatiquement sur 404/410 du push service. Payload au format ngsw
+  (`ngsw-worker.js`), pas de service worker custom. TTL explicite 24h ; logs
+  sans l'endpoint complet (RGPD, DT-006).
+- **Pourquoi** : notifier sans coût ni dépendance hors free tier, dans les
+  frontières du Worker unique.
+- **Écarté** : Cloudflare Queues (plan payant, DT-002) ; service worker custom
+  (perd les acquis ngsw, DT-009) ; libs à dépendances Node non portables au
+  Worker.
+- **Impact** : limite free tier ~50 sous-requêtes/requête entrante (`waitUntil`
+  compris) = point d'escalade au premier émetteur broadcast ; piste connue
+  `push_outbox` + Cron Trigger, à trancher à cette arrivée, pas avant ; page
+  `/notifications` lazy, hors bundle initial (DT-022).
 
 ---
 

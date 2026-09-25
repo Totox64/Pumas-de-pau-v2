@@ -145,3 +145,17 @@ pas l'historique du raisonnement.
   match (l'admin choisit au verrouillage) ; retenir un silencieux ou un absent ; notifications.
 - **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
   des réponses réservé à l'admin ; péremption des diplômes hors périmètre (colonne réservée).
+
+### [DF-008] Notifications push opt-in
+- 2026-09-25 · actée · liens : DF-006, DF-007, DT-006, DT-038 · arbitrage humain
+- **Décision** : socle de notifications push livré sans émetteur métier (DF-007 reste
+  inchangé, aucun événement ne déclenche encore d'envoi). Opt-in explicite par appareil
+  depuis `/notifications` (menu de compte) ; désabonnement en un clic. Jamais de nominatif
+  de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
+  notification différées : seul un champ `type` transite, non filtré côté utilisateur.
+- **Pourquoi** : poser le canal (opt-in, désabonnement, garde-fou RGPD) avant tout premier
+  émetteur métier, pour que celui-ci hérite des règles plutôt que de les improviser.
+- **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
+  avoir plusieurs appareils) ; catégories filtrables dès le socle (YAGNI, aucun émetteur).
+- **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et
+  n'a pas de granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
