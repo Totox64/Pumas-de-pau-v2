@@ -112,12 +112,20 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    servi par le Cloudflare Tunnel existant et du site existant (voir l'avertissement
    collision ci-dessous).
 
-5. **Secret applicatif du Worker `SESSION_SECRET`** (hors Terraform, DT-003) : à
-   poser **par env** via `wrangler secret put SESSION_SECRET --env <dev|staging>`
-   au premier déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour
+5. **Secrets applicatifs du Worker `SESSION_SECRET` et `VAPID_PRIVATE_KEY`**
+   (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
+   `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour
    tout env déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
    Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
    relève pas de l'`apply`.
+   **Idem pour `VAPID_PRIVATE_KEY`** (socle Web Push) : générer **une paire par
+   env** avec `node apps/api/tools/generer-cles-vapid.mjs`, poser la clé privée
+   via `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` et reporter
+   la clé publique (non secrète) dans `VAPID_PUBLIC_KEY` du bloc
+   `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (placeholder
+   `REMPLIR_VAPID_PUBLIC_<ENV>`, remplacé à la main et commité : pas
+   d'injection CI). Jamais la clé privée dans `[env.*.vars]` (une var en clair
+   écraserait le secret à chaque déploiement).
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -145,7 +153,10 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 2. injection **locale et non commitée** des ids D1/KV dans `wrangler.toml`
    (`D1_ID=… KV_SESSIONS_ID=… KV_CACHE_ID=… node apps/api/tools/inject-wrangler-ids.mjs <e>`,
    ids repris des outputs Terraform — même mécanisme qu'en CI, ne pas committer)
-   + `wrangler secret put SESSION_SECRET --env <e>`.
+   + `wrangler secret put SESSION_SECRET --env <e>`
+   + paire VAPID de l'env (`node apps/api/tools/generer-cles-vapid.mjs`) :
+   `wrangler secret put VAPID_PRIVATE_KEY --env <e>`, clé publique dans
+   `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5).
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
 4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
 5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou

@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Bindings } from '../bindings';
+import { FakeD1Database } from '../testing/fake-bindings';
+import {
+  genererAbonnementDechiffrable,
+  genererClesAbonnement,
+  genererClesVapid,
+} from '../testing/push-keys';
+import { envoyerAuxAbonnements, envoyerPush } from './envoyer';
+import { listSubscriptionsOfUsers, upsertSubscription } from './subscriptions';
+
+describe('envoyerPush (best effort, chiffrement réel)', () => {
+  let fake: FakeD1Database;
+  let env: Bindings;
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(async () => {
+    fake = new FakeD1Database();
+    const vapid = await genererClesVapid();
+    env = {
+      DB: fake as unknown as D1Database,
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: 'mailto:test@example.com',
+    } as unknown as Bindings;
+    fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function abonner(endpoint: string, userId: string): Promise<void> {
+    const cles = await genererClesAbonnement();
+    await upsertSubscription(fake as unknown as D1Database, {
+      endpoint,
+      userId,
+      ...cles,
+    });
+  }
+
+  const notif = {
+    type: 'test',
+    titre: 'Titre',
+    corps: 'Corps',
+    url: '/notifications',
+  };
+
+  it('poste un corps chiffré et signé VAPID vers chaque abonnement', async () => {
+    await abonner('https://p.s/a', 'u1');
+    await abonner('https://p.s/b', 'u1');
+
+    await envoyerPush(env, ['u1'], notif);
+
+    // Envois parallèles : l'ordre des appels n'est pas garanti.
+    const appels = fetchMock.mock.calls as [string, RequestInit][];
+    expect(appels.map(([url]) => url).sort()).toEqual([
+      'https://p.s/a',
+      'https://p.s/b',
+    ]);
+    for (const [, init] of appels) {
+      expect(init.method?.toUpperCase()).toBe('POST');
+      const headers = new Headers(init.headers);
+      expect(headers.get('authorization')).toMatch(/^vapid t=.+, k=.+$/i);
+      expect(headers.get('content-encoding')).toBe('aes128gcm');
+      // Chiffré : le JSON ngsw ne doit PAS être lisible dans le corps.
+      expect(new TextDecoder().decode(init.body as Uint8Array)).not.toContain(
+        'notification',
+      );
+    }
+  });
+
+  it('le push service reçoit un payload ngsw déchiffrable (clic → url)', async () => {
+    const appareil = await genererAbonnementDechiffrable();
+    await upsertSubscription(fake as unknown as D1Database, {
+      endpoint: 'https://p.s/ngsw',
+      userId: 'u1',
+      p256dh: appareil.p256dh,
+      auth: appareil.auth,
+    });
+
+    await envoyerPush(env, ['u1'], notif);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const clair = await appareil.dechiffrer(init.body as Uint8Array);
+    expect(JSON.parse(clair)).toEqual({
+      notification: {
+        title: 'Titre',
+        body: 'Corps',
+        icon: '/icons/icon-192x192.png',
+        data: {
+          type: 'test',
+          onActionClick: {
+            default: {
+              operation: 'navigateLastFocusedOrOpen',
+              url: '/notifications',
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('sans url : pas d’action de clic dans le payload', async () => {
+    const appareil = await genererAbonnementDechiffrable();
+    await upsertSubscription(fake as unknown as D1Database, {
+      endpoint: 'https://p.s/ngsw',
+      userId: 'u1',
+      p256dh: appareil.p256dh,
+      auth: appareil.auth,
+    });
+
+    await envoyerPush(env, ['u1'], { type: 'test', titre: 'T', corps: 'C' });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const clair = JSON.parse(
+      await appareil.dechiffrer(init.body as Uint8Array),
+    );
+    expect(clair.notification.data).toEqual({ type: 'test' });
+  });
+
+  it('envoyerAuxAbonnements : n’émet que vers les abonnements fournis', async () => {
+    await abonner('https://p.s/cible', 'u1');
+    await abonner('https://p.s/autre', 'u1');
+    const [cible] = (
+      await listSubscriptionsOfUsers(fake as unknown as D1Database, ['u1'])
+    ).filter((r) => r.endpoint === 'https://p.s/cible');
+
+    await envoyerAuxAbonnements(env, [cible], notif);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://p.s/cible');
+  });
+
+  it('sans abonnement : aucune requête, résolution silencieuse', async () => {
+    await expect(envoyerPush(env, ['inconnu'], notif)).resolves.toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('userIds vide : aucune requête ni lecture D1', async () => {
+    const prepare = vi.spyOn(fake, 'prepare');
+
+    await expect(envoyerPush(env, [], notif)).resolves.toBeUndefined();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 410])(
+    '%i : purge l’abonnement mort, conserve les autres',
+    async (statut) => {
+      await abonner('https://p.s/mort', 'u1');
+      await abonner('https://p.s/vif', 'u1');
+      fetchMock.mockImplementation(async (url: string) =>
+        url.includes('mort')
+          ? new Response(null, { status: statut })
+          : new Response(null, { status: 201 }),
+      );
+
+      await envoyerPush(env, ['u1'], notif);
+
+      expect(fake.pushSubscriptions.map((r) => r.endpoint)).toEqual([
+        'https://p.s/vif',
+      ]);
+    },
+  );
+
+  it('5xx : loggé, abonnement conservé, pas d’exception', async () => {
+    await abonner('https://p.s/a', 'u1');
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
+
+    expect(fake.pushSubscriptions).toHaveLength(1);
+    expect(erreur).toHaveBeenCalled();
+  });
+
+  it('fetch rejeté (panne réseau) : continue avec les autres, conserve la ligne', async () => {
+    await abonner('https://p.s/a', 'u1');
+    await abonner('https://p.s/b', 'u1');
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith('/a')) throw new TypeError('network error');
+      return new Response(null, { status: 201 });
+    });
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fake.pushSubscriptions).toHaveLength(2);
+    expect(erreur).toHaveBeenCalledTimes(1);
+  });
+});

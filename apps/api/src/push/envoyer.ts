@@ -1,0 +1,104 @@
+import { buildPushPayload } from '@block65/webcrypto-web-push';
+import type { Bindings } from '../bindings';
+import {
+  deleteSubscriptionByEndpoint,
+  listSubscriptionsOfUsers,
+  type PushSubscriptionRow,
+} from './subscriptions';
+
+/**
+ * Service d'émission interne du socle push — le contrat des émetteurs.
+ * Best effort (spec §5) : appelé via `c.executionCtx.waitUntil(...)`, jamais
+ * bloquant, pas de retry. Chaque envoi = 1 fetch sortant : la limite free
+ * tier de ~50 sous-requêtes par requête entrante s'applique (point
+ * d'escalade acté, spec §5 — sans objet pour l'auto-test).
+ * Contenu chiffré de bout en bout (RFC 8291) ; règle DF : jamais de
+ * nominatif de mineur dans `titre`/`corps`.
+ */
+export interface NotificationPush {
+  readonly type: string;
+  readonly titre: string;
+  readonly corps: string;
+  readonly url?: string;
+}
+
+const ICONE = '/icons/icon-192x192.png';
+
+/** Payload au format ngsw : affichage et clic gérés par ngsw-worker.js. */
+function payloadNgsw(notif: NotificationPush): string {
+  return JSON.stringify({
+    notification: {
+      title: notif.titre,
+      body: notif.corps,
+      icon: ICONE,
+      data: {
+        type: notif.type,
+        ...(notif.url
+          ? {
+              onActionClick: {
+                default: {
+                  operation: 'navigateLastFocusedOrOpen',
+                  url: notif.url,
+                },
+              },
+            }
+          : {}),
+      },
+    },
+  });
+}
+
+/** Émet vers les appareils de `userIds` (résolus par l'appelant, spec §5). */
+export async function envoyerPush(
+  env: Bindings,
+  userIds: readonly string[],
+  notif: NotificationPush,
+): Promise<void> {
+  if (userIds.length === 0) return;
+  const abonnements = await listSubscriptionsOfUsers(env.DB, userIds);
+  await envoyerAuxAbonnements(env, abonnements, notif);
+}
+
+/** Variante bas niveau (auto-test : un seul appareil déjà résolu). */
+export async function envoyerAuxAbonnements(
+  env: Bindings,
+  abonnements: readonly PushSubscriptionRow[],
+  notif: NotificationPush,
+): Promise<void> {
+  await Promise.allSettled(
+    abonnements.map((abonnement) => envoyerA(env, abonnement, notif)),
+  );
+}
+
+async function envoyerA(
+  env: Bindings,
+  abonnement: PushSubscriptionRow,
+  notif: NotificationPush,
+): Promise<void> {
+  try {
+    const requete = await buildPushPayload(
+      { data: payloadNgsw(notif) },
+      {
+        endpoint: abonnement.endpoint,
+        expirationTime: null,
+        keys: { p256dh: abonnement.p256dh, auth: abonnement.auth },
+      },
+      {
+        subject: env.VAPID_SUBJECT,
+        publicKey: env.VAPID_PUBLIC_KEY,
+        privateKey: env.VAPID_PRIVATE_KEY,
+      },
+    );
+    const reponse = await fetch(abonnement.endpoint, requete);
+    if (reponse.status === 404 || reponse.status === 410) {
+      // Abonnement expiré ou révoqué : purge silencieuse (spec §5).
+      await deleteSubscriptionByEndpoint(env.DB, abonnement.endpoint);
+    } else if (!reponse.ok) {
+      console.error(
+        `push: envoi refusé (${reponse.status}) pour ${abonnement.endpoint}`,
+      );
+    }
+  } catch (cause) {
+    console.error(`push: envoi impossible vers ${abonnement.endpoint}`, cause);
+  }
+}
