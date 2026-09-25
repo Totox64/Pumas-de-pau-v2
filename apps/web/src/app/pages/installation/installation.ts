@@ -9,7 +9,7 @@ import {
 import { MatButton } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   InstallationService,
   type ResultatInstallation,
@@ -32,6 +32,9 @@ const MESSAGES_RETOUR = {
  * 06) : guide de l'OS détecté (Android par défaut) avec sélecteur pour
  * basculer, bouton « Installer maintenant » quand Chrome/Edge Android a émis
  * `beforeinstallprompt`, encart « déjà installée » en mode standalone.
+ * `?os=ios`/`?os=android` (lien profond depuis /notifications) présélectionne
+ * le guide, sans changer ce comportement quand le paramètre est absent ou
+ * inconnu.
  * Chunk lazy : les imports Material ci-dessous ne pèsent pas sur le bundle
  * initial (DT-022).
  */
@@ -44,6 +47,7 @@ const MESSAGES_RETOUR = {
 export class Installation {
   private readonly installation = inject(InstallationService);
   private readonly annonceur = inject(LiveAnnouncer);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly iconeApp = ICONE_APP;
   protected readonly messagesRetour = MESSAGES_RETOUR;
@@ -67,6 +71,17 @@ export class Installation {
       this.promptDisponible() &&
       this.resultat() === null,
   );
+
+  constructor() {
+    // Présélection par lien profond (ex. page /notifications sur iOS) ;
+    // prioritaire sur la détection, sans figer le sélecteur manuel. Lu une
+    // seule fois au montage (le `linkedSignal` d'`osChoisi` ne recalcule que
+    // si `plateforme()` change ensuite, ce qui ne peut pas silencieusement
+    // écraser ce choix : `plateforme` est figée à la détection initiale par
+    // `InstallationService`, jamais réémise après coup).
+    const os = this.route.snapshot.queryParamMap.get('os');
+    if (os === 'ios' || os === 'android') this.osChoisi.set(os);
+  }
 
   protected choisirOs(os: Os): void {
     this.osChoisi.set(os);
