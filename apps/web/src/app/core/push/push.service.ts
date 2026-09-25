@@ -1,0 +1,127 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { SwPush } from '@angular/service-worker';
+import { firstValueFrom } from 'rxjs';
+import type {
+  PushPublicKeyResponse,
+  PushSubscriptionRequest,
+} from '@pumas/shared-contracts';
+import { API_BASE_URL } from '../auth/api-base-url';
+import { InstallationService } from '../pwa/installation.service';
+
+/** États exclusifs de la page /notifications (spec §7, maquette 02-04). */
+export type EtatPush =
+  | 'non-supporte'
+  | 'ios-non-installee'
+  | 'permission-refusee'
+  | 'desactive'
+  | 'active';
+
+/**
+ * Enrobe `SwPush` (ngsw — aucun service worker custom, spec §2) et l'API
+ * `/api/push/*`. L'état est un reflet UX ; la vérité de l'abonnement est
+ * `PushManager` côté navigateur + la table `push_subscriptions` côté serveur.
+ */
+@Injectable({ providedIn: 'root' })
+export class PushService {
+  private readonly swPush = inject(SwPush);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly installation = inject(InstallationService);
+
+  /** `Notification.permission`, relue à la demande (retour d'onglet). */
+  private readonly permission = signal<NotificationPermission | 'absente'>(
+    lirePermission(),
+  );
+
+  /** Abonnement courant du navigateur ; flux vide quand le SW est inactif. */
+  private readonly abonnement = this.swPush.isEnabled
+    ? toSignal(this.swPush.subscription, { initialValue: null })
+    : signal<PushSubscription | null>(null).asReadonly();
+
+  readonly etat = computed<EtatPush>(() => {
+    if (
+      this.installation.plateforme() === 'ios' &&
+      !this.installation.estInstallee()
+    ) {
+      // Avant 'non-supporte' : Safari iOS hors PWA n'expose pas l'API.
+      return 'ios-non-installee';
+    }
+    if (!this.swPush.isEnabled || this.permission() === 'absente') {
+      return 'non-supporte';
+    }
+    if (this.permission() === 'denied') return 'permission-refusee';
+    return this.abonnement() ? 'active' : 'desactive';
+  });
+
+  rafraichirPermission(): void {
+    this.permission.set(lirePermission());
+  }
+
+  /** Permission → abonnement navigateur → enregistrement serveur. */
+  async activer(): Promise<void> {
+    try {
+      const { publicKey } = await firstValueFrom(
+        this.http.get<PushPublicKeyResponse>(
+          `${this.baseUrl}/push/cle-publique`,
+          { withCredentials: true },
+        ),
+      );
+      const abonnement = await this.swPush.requestSubscription({
+        serverPublicKey: publicKey,
+      });
+      const json = abonnement.toJSON();
+      const corps: PushSubscriptionRequest = {
+        endpoint: json.endpoint as string,
+        p256dh: json.keys?.['p256dh'] as string,
+        auth: json.keys?.['auth'] as string,
+      };
+      try {
+        await firstValueFrom(
+          this.http.put(`${this.baseUrl}/push/abonnement`, corps, {
+            withCredentials: true,
+          }),
+        );
+      } catch (cause) {
+        // Serveur injoignable / session expirée : ne pas laisser un appareil
+        // abonné côté navigateur mais inconnu du serveur.
+        await abonnement.unsubscribe();
+        throw cause;
+      }
+    } finally {
+      this.rafraichirPermission();
+    }
+  }
+
+  async desactiver(): Promise<void> {
+    const abonnement = this.abonnement();
+    if (!abonnement) return;
+    await firstValueFrom(
+      this.http.delete(`${this.baseUrl}/push/abonnement`, {
+        body: { endpoint: abonnement.endpoint },
+        withCredentials: true,
+      }),
+    );
+    await this.swPush.unsubscribe();
+  }
+
+  /** 202 = accepté (best effort) ; un 404 signale un abonnement perdu. */
+  async envoyerTest(): Promise<void> {
+    const abonnement = this.abonnement();
+    if (!abonnement) return;
+    await firstValueFrom(
+      this.http.post(
+        `${this.baseUrl}/push/test`,
+        { endpoint: abonnement.endpoint },
+        { withCredentials: true },
+      ),
+    );
+  }
+}
+
+function lirePermission(): NotificationPermission | 'absente' {
+  return typeof Notification === 'undefined'
+    ? 'absente'
+    : Notification.permission;
+}
