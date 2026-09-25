@@ -177,6 +177,23 @@ async function render(): Promise<ComponentFixture<App>> {
   return fixture;
 }
 
+/**
+ * Variante de `render()` qui force les blocs `@defer` du menu de compte à
+ * rester à l'état `@placeholder` (au lieu de `Complete`) : vérifie le rendu
+ * affiché le temps du chargement (`on idle`, DT-022).
+ */
+async function renderWithPlaceholder(): Promise<ComponentFixture<App>> {
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  for (const block of await fixture.getDeferBlocks()) {
+    await block.render(DeferBlockState.Placeholder);
+  }
+  fixture.detectChanges();
+  return fixture;
+}
+
 function q<T extends Element = HTMLElement>(
   fixture: ComponentFixture<App>,
   selector: string,
@@ -787,5 +804,16 @@ describe('App — menu de compte sur l’email (accès Notifications)', () => {
     trigger.closeMenu();
     fixture.detectChanges();
     expect(icon()).toBe('expand_more');
+  });
+
+  it('à l’état @placeholder (avant hydratation), affiche l’email en texte simple, sans déclencheur', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await renderWithPlaceholder();
+
+    const placeholder = q(fixture, 'mat-toolbar [data-testid="account-email"]');
+    expect(placeholder?.tagName).toBe('SPAN');
+    expect(placeholder?.textContent?.trim()).toBe('coach@pumas.fr');
+    expect(placeholder?.querySelector('mat-icon')).toBeFalsy();
+    expect(q(fixture, '[data-testid="account-menu-trigger"]')).toBeFalsy();
   });
 });

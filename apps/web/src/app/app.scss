@@ -250,7 +250,8 @@
 
   // Le bouton email + le panneau « Mon compte » (maquette écran 01) vivent
   // désormais dans `shared/account-menu/` (`app-account-menu`, chargé en
-  // lazy via `@defer` ci-dessous, DT-022) : leurs styles y sont autonomes.
+  // lazy via `@defer` dans `app.html`, DT-022) : leurs styles y sont
+  // autonomes (`account-menu.scss`), pas ici.
 
   // --- Menu latéral (compact) ---------------------------------------------
   &__drawer {

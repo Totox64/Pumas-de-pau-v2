@@ -305,20 +305,24 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
-### [DT-022] Budget de bundle front : `maximumWarning` 660 kB
-- 2026-08-17 · actée (relevée 2026-09-20) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : `maximumWarning` **660 kB**,
-  `maximumError` **1 Mo**. Tout relèvement ultérieur est justifié en revue et
-  escaladé s'il traduit une dérive ; priorité aux mitigations (lazy-loading,
-  imports Material standalone ciblés).
-- **Pourquoi** : bundle initial ~653 kB : couplage Material ↔ Forms non
-  tree-shakable (base historique), shell de navigation (toolbar/sidenav), et
-  `MatTooltip` du repli de rôles compact qui tire le CDK Overlay (~82 kB) dans
-  le bundle **initial** — coût assumé pour le détail des rôles au tactile.
+### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
+- 2026-08-17 · actée (révisée 2026-09-25) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
+  `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
+  en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
+  (lazy-loading, imports Material standalone ciblés).
+- **Pourquoi** : bundle initial ~653 kB (couplage Material ↔ Forms non
+  tree-shakable, shell, `MatTooltip`/Overlay — historique) + menu de compte
+  du shell : `MatMenu` différé en chunk lazy via `@defer (on idle)` (première
+  vue différable de l'app) plutôt qu'importé en dur ; le runtime `@defer`
+  (déclencheur, gabarit `@placeholder`) reste nécessairement dans l'initial
+  et dépasse légèrement l'ancien seuil malgré cette mitigation.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
+  importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
-- **Impact** : **dette assumée** ~82 kB imputables à l'Overlay, marge ~7 kB ;
-  vigilance accrue sur chaque évolution UI, Overlay désormais en bundle initial.
+- **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
+  incompressible du runtime `@defer` ; bundle initial ~666 kB, marge ~4 kB ;
+  vigilance accrue sur chaque nouveau `@defer` ou import Material initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9

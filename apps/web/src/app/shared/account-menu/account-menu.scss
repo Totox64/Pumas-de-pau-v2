@@ -1,14 +1,15 @@
 // Bouton email + menu de compte du shell (maquette écran 01). Composant
 // différé (`@defer`, DT-022) : styles autonomes, tokens de charte globaux
-// (`_brand-tokens.scss`), pas de dépendance à `app.scss` (encapsulation Vue
-// distincte). Le `@placeholder` d'`app.html` reprend `.app-shell__email`
-// (app.scss) pour un rendu identique avant hydratation ; les valeurs ici
-// sont dupliquées à l'identique côté bouton hydraté.
-
-// Élément custom transparent : le bouton et le panneau (masqué par défaut,
-// styles Material) redeviennent des enfants directs du conteneur flex
-// parent (barre ou pied de drawer), comme l'ancien `<span>`/`<button>` nus.
-:host {
+// (`_brand-tokens.scss`), pas de dépendance à `app.scss` (composant à part).
+// Le `@placeholder` d'`app.html` reprend `.app-shell__email` (app.scss)
+// pour un rendu identique avant hydratation ; les valeurs ici sont
+// dupliquées à l'identique côté bouton hydraté.
+//
+// `ViewEncapsulation.None` (voir account-menu.ts) : le sélecteur `:host`
+// n'est traité (transformé, scopé) que sous encapsulation `Emulated` — en
+// `None` il serait émis tel quel, invalide hors Shadow DOM réel. On cible
+// donc directement le nom de balise du composant.
+app-account-menu {
   display: contents;
 }
 
@@ -19,7 +20,9 @@
     gap: 4px;
     flex: none;
     max-width: 100%;
-    padding: 0;
+    // Maquette écran 01 (barre étendue) : 6/6/6/10 px, chevron collé au
+    // bord droit hors de la zone d'ellipse.
+    padding: 6px 6px 6px 10px;
     border: none;
     border-radius: var(--radius-card);
     background: transparent;
@@ -70,6 +73,9 @@
   }
 
   // --- Panneau (tokens --mat-menu-*, aucun style Material par défaut) -----
+  // Atteint réellement le `<div class="mat-mdc-menu-panel">` du CDK Overlay
+  // grâce à `ViewEncapsulation.None` (account-menu.ts) : sans ça, ces règles
+  // ne s'appliquaient jamais (panneau hors de la vue de ce composant).
   &__panel {
     --mat-menu-container-color: var(--black);
     --mat-menu-container-shape: 4px;

@@ -15,9 +15,10 @@
 <mat-menu
   #menu="matMenu"
   class="account-menu__panel"
+  aria-label="Mon compte"
   (closed)="menuOuvert.set(false)"
 >
-  <span class="account-menu__panel-title">Mon compte</span>
+  <span class="account-menu__panel-title" aria-hidden="true">Mon compte</span>
   <a
     mat-menu-item
     routerLink="/notifications"
