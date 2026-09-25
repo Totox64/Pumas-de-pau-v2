@@ -2,10 +2,12 @@ import { Hono } from 'hono';
 import {
   PUSH_ERROR_CODES,
   estAbonnementPushValide,
-  estEndpointPushValide,
+  estRequeteEndpointPush,
+  type PushPublicKeyResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
+import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
 import { envoyerAuxAbonnements, type NotificationPush } from '../push/envoyer';
 import {
@@ -29,12 +31,13 @@ const NOTIFICATION_TEST: NotificationPush = {
   url: '/notifications',
 };
 
-pushRoute.get('/push/cle-publique', requireAuth, (c) =>
-  c.json({ publicKey: c.env.VAPID_PUBLIC_KEY }),
-);
+pushRoute.get('/push/cle-publique', requireAuth, (c) => {
+  const body: PushPublicKeyResponse = { publicKey: c.env.VAPID_PUBLIC_KEY };
+  return c.json(body);
+});
 
 pushRoute.put('/push/abonnement', requireAuth, async (c) => {
-  const corps = await c.req.json().catch(() => null);
+  const corps = await readJson(c);
   if (!estAbonnementPushValide(corps)) {
     return error(
       c,
@@ -53,10 +56,8 @@ pushRoute.put('/push/abonnement', requireAuth, async (c) => {
 });
 
 pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
-  const corps = (await c.req.json().catch(() => null)) as {
-    endpoint?: unknown;
-  } | null;
-  if (!corps || !estEndpointPushValide(corps.endpoint)) {
+  const corps = await readJson(c);
+  if (!estRequeteEndpointPush(corps)) {
     return error(
       c,
       400,
@@ -74,10 +75,8 @@ pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
 });
 
 pushRoute.post('/push/test', requireAuth, async (c) => {
-  const corps = (await c.req.json().catch(() => null)) as {
-    endpoint?: unknown;
-  } | null;
-  if (!corps || !estEndpointPushValide(corps.endpoint)) {
+  const corps = await readJson(c);
+  if (!estRequeteEndpointPush(corps)) {
     return error(
       c,
       400,

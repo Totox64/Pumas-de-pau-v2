@@ -61,6 +61,7 @@ async function harness() {
     request,
     connecter,
     db,
+    vapidPublicKey: vapid.publicKey,
     attendreDifferes: () => Promise.allSettled(differes),
     deconnecterCookie: () => {
       cookie = '';
@@ -109,7 +110,7 @@ describe('routes push (spec §4)', () => {
     const res = await h.request('/api/push/cle-publique');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { publicKey: string };
-    expect(body.publicKey.length).toBeGreaterThan(10);
+    expect(body.publicKey).toBe(h.vapidPublicKey);
   });
 
   it('PUT abonnement : 204, upsert, réassignation entre comptes', async () => {
@@ -148,6 +149,22 @@ describe('routes push (spec §4)', () => {
     expect(h.db.pushSubscriptions).toHaveLength(0);
   });
 
+  it('DELETE abonnement invalide : 400 VALIDATION_ERROR', async () => {
+    const h = await harness();
+    await h.connecter('a@x.fr');
+    const invalides = [{ endpoint: 'http://p.s/1' }, {}];
+    for (const corps of invalides) {
+      const res = await h.request(
+        '/api/push/abonnement',
+        json('DELETE', corps),
+      );
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    }
+  });
+
   it('DELETE abonnement : borné au compte courant, idempotent (204)', async () => {
     const h = await harness();
     const corps = await corpsAbonnement();
@@ -172,6 +189,36 @@ describe('routes push (spec §4)', () => {
     expect(h.db.pushSubscriptions).toHaveLength(0);
   });
 
+  it('POST test invalide : 400 VALIDATION_ERROR, aucun envoi', async () => {
+    const h = await harness();
+    await h.connecter('a@x.fr');
+    const invalides = [{ endpoint: 'http://p.s/1' }, {}];
+    for (const corps of invalides) {
+      const res = await h.request('/api/push/test', json('POST', corps));
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: 'VALIDATION_ERROR' },
+      });
+    }
+    await h.attendreDifferes();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('POST test sur un endpoint inconnu : 404, aucun envoi', async () => {
+    const h = await harness();
+    await h.connecter('u1@x.fr');
+    const res = await h.request(
+      '/api/push/test',
+      json('POST', { endpoint: 'https://p.s/jamais-abonne' }),
+    );
+    expect(res.status).toBe(404);
+    await expect(res.json()).resolves.toMatchObject({
+      error: { code: 'PUSH_SUBSCRIPTION_NOT_FOUND' },
+    });
+    await h.attendreDifferes();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('POST test : 202 et envoi au seul appareil visé', async () => {
     const h = await harness();
     await h.connecter('u1@x.fr');
@@ -191,7 +238,7 @@ describe('routes push (spec §4)', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://p.s/a');
   });
 
-  it('POST test sur l’endpoint d’autrui ou inconnu : 404, aucun envoi', async () => {
+  it('POST test sur l’endpoint d’autrui : 404, aucun envoi', async () => {
     const h = await harness();
     const corps = await corpsAbonnement();
     await h.connecter('u1@x.fr');

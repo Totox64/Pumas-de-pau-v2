@@ -40,7 +40,18 @@ export function estEndpointPushValide(value: unknown): value is string {
   }
 }
 
-/** Garde de validation d'entrée (endpoint https + clés non vides). */
+/**
+ * base64url strict, **sans padding** (RFC 4648 §5) : c'est le format que
+ * produisent `PushSubscription.getKey()` côté navigateur et notre propre
+ * helper de test (`testing/push-keys.ts`), qui rognent systématiquement le
+ * `=` de fin. Alphabet standard `A-Za-z0-9_-` uniquement — `+`/`/` (base64
+ * classique) et les espaces sont donc rejetés.
+ */
+function estBase64Url(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+/** Garde de validation d'entrée (endpoint https + clés base64url non vides). */
 export function estAbonnementPushValide(
   body: unknown,
 ): body is PushSubscriptionRequest {
@@ -48,9 +59,19 @@ export function estAbonnementPushValide(
   const b = body as Record<string, unknown>;
   return (
     estEndpointPushValide(b['endpoint']) &&
-    typeof b['p256dh'] === 'string' &&
-    b['p256dh'].length > 0 &&
-    typeof b['auth'] === 'string' &&
-    b['auth'].length > 0
+    estBase64Url(b['p256dh']) &&
+    estBase64Url(b['auth'])
   );
+}
+
+/**
+ * Garde partagée DELETE `/abonnement` et POST `/test` : même forme
+ * `{ endpoint }` (`PushUnsubscribeRequest`/`PushTestRequest`).
+ */
+export function estRequeteEndpointPush(
+  body: unknown,
+): body is PushUnsubscribeRequest {
+  if (typeof body !== 'object' || body === null) return false;
+  const b = body as Record<string, unknown>;
+  return estEndpointPushValide(b['endpoint']);
 }
