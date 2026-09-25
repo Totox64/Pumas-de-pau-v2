@@ -71,6 +71,7 @@ const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
   firstName: 'X',
   lastName: 'Y',
   birthDate: '1990-01-01',
+  diplomas: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 const COACH: UserDto = {
@@ -96,6 +97,18 @@ const SANS_ROLE: UserDto = {
   id: 'u4',
   email: 'nouveau@pumas.fr',
   roles: [],
+};
+const OFFICIEL: UserDto = {
+  ...BASE,
+  id: 'u5',
+  email: 'officiel@pumas.fr',
+  roles: ['officiel'],
+};
+const OFFICIEL_ADMIN: UserDto = {
+  ...BASE,
+  id: 'u6',
+  email: 'oa@pumas.fr',
+  roles: ['officiel-admin'],
 };
 
 interface ShellOptions {
@@ -418,7 +431,7 @@ describe.each([
       expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
     });
 
-    it('n’affiche « Comptes » que pour un bureau-admin', async () => {
+    it('n’affiche « Comptes » que pour un bureau-admin ou un officiel-admin, sans « Bureau admin » pour ce dernier', async () => {
       configureShell({ compact, user: COACH });
       let fixture = await render();
       expect(q(fixture, '[data-testid="nav-comptes"]')).toBeFalsy();
@@ -427,9 +440,15 @@ describe.each([
       configureShell({ compact, user: ADMIN });
       fixture = await render();
       expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIEL_ADMIN });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
+      expect(fixture.nativeElement.textContent).not.toContain('Bureau admin');
     });
 
-    it('affiche « Événements » pour un coach et pour un bureau-admin, pas pour un visiteur ni un compte sans rôle', async () => {
+    it('affiche « Événements » pour un coach, un bureau-admin, un officiel et un officiel-admin, pas pour un visiteur ni un compte sans rôle', async () => {
       configureShell({ compact });
       let fixture = await render();
       expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
@@ -446,6 +465,16 @@ describe.each([
 
       TestBed.resetTestingModule();
       configureShell({ compact, user: ADMIN });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIEL });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIEL_ADMIN });
       fixture = await render();
       expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
     });

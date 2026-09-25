@@ -16,7 +16,7 @@ par **THEME-T02**, sans changer cette architecture.
 | `_typography.scss` | Pile de police effective + pipeline `@font-face` auto-hébergé (RGPD DT-006). Vide/inactif tant que la charte n'est pas fournie. |
 | `_tokens.scss` | Densité, nom du thème, schéma clair/sombre. |
 | `_theme.scss` | **Point d'injection unique** dans `mat.theme()` (Angular Material). Compose les 3 fichiers ci-dessus. `styles.scss` n'`@use` que ce module. |
-| `theme.spec.ts` | Garde-fous structurels (TDD) : placeholders présents, aucune couleur hex en dur, aucun CDN de police tiers, refactor de `styles.scss` effectif. |
+| `theme.spec.ts` | Garde-fous structurels (TDD) : placeholders présents, aucune couleur hex en dur, aucun CDN de police tiers, toute custom property de marque utilisée par l’app existe dans le thème, refactor de `styles.scss` effectif. |
 
 ## Règle dure (anti-rework, DT-031)
 

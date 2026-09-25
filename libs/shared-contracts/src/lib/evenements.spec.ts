@@ -1,4 +1,5 @@
 import {
+  EVENEMENTS_ERROR_CODES,
   EVENT_TYPES,
   checkEventTimes,
   isEventType,
@@ -99,5 +100,16 @@ describe('checkEventTimes', () => {
 describe('REFERENTIEL_ERROR_CODES', () => {
   it('expose TEAM_HAS_EVENTS', () => {
     expect(REFERENTIEL_ERROR_CODES.TEAM_HAS_EVENTS).toBe('TEAM_HAS_EVENTS');
+  });
+});
+
+describe('codes d’erreur officiels', () => {
+  it('expose MATCH_LOCKED, MATCH_STARTED, NOT_ELIGIBLE, NOT_A_MATCH', () => {
+    expect(EVENEMENTS_ERROR_CODES).toMatchObject({
+      MATCH_LOCKED: 'MATCH_LOCKED',
+      MATCH_STARTED: 'MATCH_STARTED',
+      NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+      NOT_A_MATCH: 'NOT_A_MATCH',
+    });
   });
 });

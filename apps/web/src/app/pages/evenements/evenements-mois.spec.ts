@@ -1,10 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { EventDto } from '@pumas/shared-contracts';
+import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import { EvenementsMois } from './evenements-mois';
+import { typeLabelShort } from './calendrier';
 
-const ev = (p: Partial<EventDto>): EventDto =>
-  ({
+const item = (
+  p: Partial<EventDto>,
+  extra: Partial<EventListItemDto> = {},
+): EventListItemDto => ({
+  event: {
     id: 'e',
     teamId: 't1',
     type: 'entrainement',
@@ -17,29 +23,33 @@ const ev = (p: Partial<EventDto>): EventDto =>
     createdAt: '',
     updatedAt: '',
     ...p,
-  }) as EventDto;
+  } as EventDto,
+  editable: true,
+  officials: null,
+  ...extra,
+});
 const EVENTS = [
-  ev({ id: 'a' }),
-  ev({
+  item({ id: 'a' }),
+  item({
     id: 'b',
     teamId: 't2',
     startsAt: '2026-09-02T19:00',
     endsAt: '2026-09-02T20:30',
   }),
-  ev({
+  item({
     id: 'c',
     type: 'match',
     startsAt: '2026-09-26T13:00',
     endsAt: '2026-09-26T15:00',
   }),
-  ev({ id: 'out', startsAt: '2026-08-31T10:00', endsAt: '2026-08-31T11:00' }),
+  item({ id: 'out', startsAt: '2026-08-31T10:00', endsAt: '2026-08-31T11:00' }),
 ];
 
 @Component({
   imports: [EvenementsMois],
   template: `<app-evenements-mois
     [month]="month()"
-    [events]="events"
+    [events]="events()"
     today="2026-09-21"
     [teamName]="teamName"
     [selectedDay]="selected()"
@@ -51,11 +61,11 @@ const EVENTS = [
 })
 class Host {
   month = signal('2026-09');
-  events = EVENTS;
+  events = signal<readonly EventListItemDto[]>(EVENTS);
   selected = signal<string | null>('2026-09-26');
   compact = signal(false);
   teamName = (id: string) => ({ t1: 'U13', t2: 'U15' })[id] ?? id;
-  picked: EventDto | null = null;
+  picked: EventListItemDto | null = null;
   day: string | null = null;
 }
 
@@ -69,6 +79,13 @@ function setup(compact = false) {
     el: fixture.nativeElement as HTMLElement,
     host: fixture.componentInstance,
   };
+}
+
+function setupWith(items: EventListItemDto[], compact = false) {
+  const { fixture, el, host } = setup(compact);
+  host.events.set(items);
+  fixture.detectChanges();
+  return { fixture, el, host };
 }
 
 describe('EvenementsMois — desktop', () => {
@@ -131,7 +148,7 @@ describe('EvenementsMois — desktop', () => {
         '[data-date="2026-09-26"] [data-testid="pill"]',
       ) as HTMLElement
     ).click();
-    expect(host.picked?.id).toBe('c');
+    expect(host.picked?.event.id).toBe('c');
     expect(host.day).toBeNull();
     (el.querySelector('[data-date="2026-09-10"]') as HTMLElement).click();
     expect(host.day).toBe('2026-09-10');
@@ -167,6 +184,318 @@ describe('EvenementsMois — compact', () => {
     expect(detail?.textContent).toContain('Samedi 26 septembre');
     expect(detail?.textContent).toContain('Match U13');
     (detail?.querySelector('[data-testid="card"]') as HTMLElement).click();
-    expect(host.picked?.id).toBe('c');
+    expect(host.picked?.event.id).toBe('c');
+  });
+
+  it('compact : jusqu’à 3 événements, un point chacun (« à répondre » en premier), sans indicateur', () => {
+    const { el } = setupWith(
+      [
+        at('a', 10, 'entrainement'),
+        at('b', 12, 'entrainement'),
+        at('c', 14, 'match', A_REPONDRE),
+      ],
+      true,
+    );
+    const cell = el.querySelector('[data-date="2026-09-26"]');
+    const dots = Array.from(
+      cell?.querySelectorAll('[data-testid="dot"]') ?? [],
+    );
+    expect(dots.map((d) => d.getAttribute('data-status'))).toEqual([
+      'a-repondre',
+      null,
+      null,
+    ]);
+    expect(cell?.querySelector('[data-testid="more"]')).toBeNull();
+  });
+
+  it('compact : au-delà de 3 événements, 2 points (« à répondre » puis ordre d’entrée) + « +N » ; le détail du jour liste tout', () => {
+    const { el } = setupWith(
+      [
+        at('a', 10, 'entrainement'),
+        at('b', 12, 'match'),
+        at('c', 14, 'match'),
+        at('d', 16, 'match'),
+        at('e', 18, 'match', A_REPONDRE),
+      ],
+      true,
+    );
+    const cell = el.querySelector('[data-date="2026-09-26"]');
+    const dots = Array.from(
+      cell?.querySelectorAll('[data-testid="dot"]') ?? [],
+    );
+    // e (à répondre) puis a (premier dans l'ordre d'entrée, entraînement).
+    expect(
+      dots.map((d) => [
+        d.getAttribute('data-status'),
+        d.getAttribute('data-type'),
+      ]),
+    ).toEqual([
+      ['a-repondre', 'match'],
+      [null, 'entrainement'],
+    ]);
+    expect(
+      cell?.querySelector('[data-testid="more"]')?.textContent?.trim(),
+    ).toBe('+3');
+    expect(
+      el.querySelectorAll('[data-testid="day-detail"] [data-testid="card"]'),
+    ).toHaveLength(5);
+  });
+});
+
+const SUMMARY = {
+  requirement: {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  },
+  locked: false,
+  lockedAt: null,
+  staffing: 'insufficient' as const,
+  counts: {
+    arbitre: { present: 1, retained: 0 },
+    scoreur: { present: 0, retained: 0 },
+  },
+  mine: null,
+};
+
+const A_REPONDRE: Partial<EventListItemDto> = {
+  officials: {
+    ...SUMMARY,
+    mine: {
+      eligiblePosts: ['arbitre'],
+      response: null,
+      retained: false,
+      canRespond: true,
+    },
+  },
+};
+const hh = (h: number): string => String(h).padStart(2, '0');
+function at(
+  id: string,
+  h: number,
+  type: 'match' | 'entrainement',
+  extra: Partial<EventListItemDto> = {},
+): EventListItemDto {
+  return item(
+    {
+      id,
+      type,
+      startsAt: `2026-09-26T${hh(h)}:00`,
+      endsAt: `2026-09-26T${hh(h + 1)}:00`,
+    },
+    extra,
+  );
+}
+
+describe('EvenementsMois — officiels', () => {
+  it('puce de match : une seule icône, lock prioritaire sur warning ; aucune si complet ou sans besoin', () => {
+    const { el } = setupWith([
+      item(
+        {
+          id: 'a',
+          type: 'match',
+          startsAt: '2026-09-26T13:00',
+          endsAt: '2026-09-26T15:00',
+        },
+        { officials: SUMMARY },
+      ),
+      item(
+        {
+          id: 'b',
+          type: 'match',
+          startsAt: '2026-09-26T16:00',
+          endsAt: '2026-09-26T18:00',
+        },
+        { officials: { ...SUMMARY, locked: true, lockedAt: 'x' } },
+      ),
+      item(
+        {
+          id: 'c',
+          type: 'match',
+          startsAt: '2026-09-27T11:00',
+          endsAt: '2026-09-27T13:00',
+        },
+        { officials: { ...SUMMARY, staffing: 'none' } },
+      ),
+    ]);
+    const pills = el
+      .querySelector('[data-date="2026-09-26"]')!
+      .querySelectorAll('[data-testid="pill"]');
+    expect(pills[0].querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'warning',
+    );
+    expect(pills[1].querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'lock',
+    );
+    expect(pills[1].querySelectorAll('mat-icon')).toHaveLength(1);
+    expect(
+      el.querySelector(
+        '[data-date="2026-09-27"] [data-testid="pill"] mat-icon',
+      ),
+    ).toBeNull();
+  });
+
+  it('puce de match : l’icône du statut personnel prime sur lock/warning', () => {
+    const mine = (response: 'present' | 'absent' | null, retained = false) => ({
+      eligiblePosts: ['arbitre' as const],
+      response: response ? { response, post: 'arbitre' as const } : null,
+      retained,
+      canRespond: true,
+    });
+    const { el } = setupWith([
+      item(
+        {
+          id: 'a',
+          type: 'match',
+          startsAt: '2026-09-26T13:00',
+          endsAt: '2026-09-26T15:00',
+        },
+        { officials: { ...SUMMARY, mine: mine(null) } },
+      ),
+      item(
+        {
+          id: 'b',
+          type: 'match',
+          startsAt: '2026-09-26T16:00',
+          endsAt: '2026-09-26T18:00',
+        },
+        { officials: { ...SUMMARY, mine: mine('present') } },
+      ),
+      item(
+        {
+          id: 'c',
+          type: 'match',
+          startsAt: '2026-09-27T11:00',
+          endsAt: '2026-09-27T13:00',
+        },
+        { officials: { ...SUMMARY, mine: mine('absent') } },
+      ),
+      item(
+        {
+          id: 'd',
+          type: 'match',
+          startsAt: '2026-09-28T11:00',
+          endsAt: '2026-09-28T13:00',
+        },
+        {
+          officials: {
+            ...SUMMARY,
+            locked: true,
+            lockedAt: 'x',
+            mine: mine('present', true),
+          },
+        },
+      ),
+    ]);
+    const icons = Array.from(el.querySelectorAll('[data-testid="pill"]')).map(
+      (p) => p.querySelector('mat-icon')?.textContent?.trim(),
+    );
+    expect(icons).toEqual(['help', 'check_circle', 'cancel', 'verified']);
+  });
+
+  it('compact : la carte du jour porte la pastille de statut partagée (comme la liste et la consultation), sans autre icône', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'a',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+          },
+        ),
+      ],
+      true,
+    );
+    const card = el.querySelector('[data-testid="card"]');
+    const chip = card?.querySelector('[data-testid="status"]');
+    expect(chip?.tagName.toLowerCase()).toBe('app-statut-officiel');
+    expect(chip?.textContent).toContain('À répondre');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(card?.querySelectorAll('mat-icon')).toHaveLength(1);
+  });
+
+  it('compact : la carte d’un match verrouillé sans statut personnel garde l’icône lock et le badge de type', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'a',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          { officials: { ...SUMMARY, locked: true, lockedAt: 'x' } },
+        ),
+      ],
+      true,
+    );
+    const card = el.querySelector('[data-testid="card"]');
+    expect(card?.querySelector('mat-icon')?.textContent?.trim()).toBe('lock');
+    expect(card?.querySelector('[data-testid="status"]')).toBeNull();
+    expect(card?.querySelector('.mois__badge')?.textContent?.trim()).toBe(
+      typeLabelShort('match'),
+    );
+  });
+
+  it('compact : le point prend le statut personnel de l’officiel', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'a',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: { response: 'present', post: 'arbitre' },
+                retained: false,
+                canRespond: true,
+              },
+            },
+          },
+        ),
+      ],
+      true,
+    );
+    expect(
+      el
+        .querySelector('[data-date="2026-09-26"] [data-testid="dot"]')
+        ?.getAttribute('data-status'),
+    ).toBe('present');
+  });
+});
+
+describe('EvenementsMois — style de la grille compacte', () => {
+  it('jour courant sélectionné (fond or pâle) : numéro comme les autres jours sélectionnés, pas en blanc', () => {
+    const scss = readFileSync(join(__dirname, 'evenements-mois.scss'), 'utf-8');
+    expect(scss).toMatch(
+      /\.mois--compact &--today\.mois__cell--selected \.mois__num \{\s*color: var\(--grey-700\);/,
+    );
+  });
+
+  it('jour courant non sélectionné (fond noir) seulement : points sans statut en or, liseré clair des points de statut', () => {
+    const scss = readFileSync(join(__dirname, 'evenements-mois.scss'), 'utf-8');
+    expect(scss).toMatch(
+      /\.mois__cell--today:not\(\.mois__cell--selected\) &:not\(\[data-status\]\) \{\s*background: var\(--pumas-gold\);/,
+    );
+    expect(scss).toMatch(
+      /\.mois__cell--today:not\(\.mois__cell--selected\) &\[data-status\] \{\s*box-shadow: 0 0 0 1px var\(--white\);/,
+    );
   });
 });

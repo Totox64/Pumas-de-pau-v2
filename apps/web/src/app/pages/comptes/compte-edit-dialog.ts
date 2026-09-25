@@ -20,15 +20,18 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
   AUTH_ERROR_CODES,
+  OFFICIAL_DIPLOMAS,
   ROLES,
   ageAt,
   validBirthDate,
   type AccountDto,
   type CategoryDto,
+  type DiplomaCode,
   type Role,
   type TeamDto,
   type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
+import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
@@ -68,6 +71,14 @@ function integerOrNull(
     : { integer: true };
 }
 
+/** Même ensemble de diplômes, ordre indifférent. */
+function sameDiplomas(
+  a: readonly DiplomaCode[],
+  b: readonly DiplomaCode[],
+): boolean {
+  return a.length === b.length && a.every((c) => b.includes(c));
+}
+
 /**
  * Dialogue d'édition d'un compte (design écran 03) : panneau 560 px sur
  * desktop, plein écran sur mobile. Un seul `PUT /users/:id` (remplacement
@@ -101,10 +112,16 @@ export class CompteEditDialog {
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly roles = ROLES;
+  protected readonly diplomas = OFFICIAL_DIPLOMAS;
+  protected readonly roleLabel = roleLabel;
   protected readonly roleHelp: Record<Role, string> = {
     joueur:
       'Prépare convocations et présence. Aucun accès supplémentaire aujourd’hui.',
     coach: 'Espace coach et effectifs nominatifs.',
+    officiel:
+      'Voit les matchs où ses diplômes le rendent éligible et y répond présent ou absent.',
+    'officiel-admin':
+      'Voit tous les matchs, gère les diplômes des officiels, verrouille les officiels retenus.',
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
@@ -135,11 +152,21 @@ export class CompteEditDialog {
     roles: this.fb.group({
       joueur: this.data.account.roles.includes('joueur'),
       coach: this.data.account.roles.includes('coach'),
+      officiel: this.data.account.roles.includes('officiel'),
+      'officiel-admin': this.data.account.roles.includes('officiel-admin'),
       'bureau-admin': this.fb.control({
         value: this.data.account.roles.includes('bureau-admin'),
         disabled: this.data.isSelf,
       }),
     }),
+    diplomas: this.fb.group(
+      Object.fromEntries(
+        OFFICIAL_DIPLOMAS.map((d) => [
+          d.code,
+          this.data.account.diplomas.includes(d.code),
+        ]),
+      ) as Record<DiplomaCode, boolean>,
+    ),
   });
 
   /** Vrai si l'appelant édite son propre compte et que le set de rôles change :
@@ -193,10 +220,7 @@ export class CompteEditDialog {
       roles: ROLES.filter((r) => raw.roles[r]),
     };
     this.comptes.update(this.data.account.id, body).subscribe({
-      next: (account) => {
-        this.saving.set(false);
-        this.ref.close({ kind: 'updated', account });
-      },
+      next: (account) => this.saveDiplomasIfChanged(account),
       error: (err: unknown) => {
         this.saving.set(false);
         // L'envoi a échoué, le dialogue reste ouvert : on re-demande la
@@ -204,6 +228,35 @@ export class CompteEditDialog {
         // le déconnecter sans nouvel avertissement.
         this.selfRoleChangeConfirmed.set(false);
         this.showError(apiErrorCode(err));
+      },
+    });
+  }
+
+  /** Second appel, distinct de `update()` (`PUT /users/:id/diplomas` — seul
+   * chemin d'écriture des diplômes), envoyé **seulement si** les diplômes ont
+   * changé, pour ne pas déclencher une écriture superflue à chaque édition. */
+  private saveDiplomasIfChanged(account: AccountDto): void {
+    const raw = this.form.getRawValue();
+    const next = OFFICIAL_DIPLOMAS.map((d) => d.code).filter(
+      (c) => raw.diplomas[c],
+    );
+    if (sameDiplomas(next, this.data.account.diplomas)) {
+      this.saving.set(false);
+      this.ref.close({ kind: 'updated', account });
+      return;
+    }
+    this.comptes.updateDiplomas(account.id, next).subscribe({
+      next: (diplomas) => {
+        this.saving.set(false);
+        this.ref.close({ kind: 'updated', account: { ...account, diplomas } });
+      },
+      error: () => {
+        this.saving.set(false);
+        this.banner.set({
+          tone: 'error',
+          title: 'Diplômes non enregistrés',
+          text: 'Le compte est enregistré, mais pas ses diplômes. Réessayez.',
+        });
       },
     });
   }

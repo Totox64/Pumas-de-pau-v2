@@ -1,3 +1,5 @@
+@use '../../shared/officiels/statut-couleurs';
+
 .mois {
   background: var(--white);
   border: 1px solid var(--grey-200);
@@ -129,6 +131,12 @@
     background: var(--pumas-gold-pale);
     box-shadow: inset 0 0 0 1.5px var(--pumas-gold);
   }
+  // Jour courant sélectionné : le fond or pâle remplace le noir, le numéro
+  // reprend la couleur des autres jours sélectionnés (le blanc y serait
+  // illisible).
+  .mois--compact &--today.mois__cell--selected .mois__num {
+    color: var(--grey-700);
+  }
 }
 .mois__num {
   font-size: 13px;
@@ -154,24 +162,66 @@
     border-color: var(--black);
     font-weight: 600;
   }
+  &[data-status] {
+    border-color: var(--pumas-gold);
+  }
   &:focus-visible {
     outline: var(--focus-ring);
   }
 }
+// Glyphe carré de taille fixe (pas `inline` : `.mat-icon-inline` hérite
+// hauteur/largeur de la puce et rognait l'icône dans son `overflow: hidden`).
+.mois__state {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+// Points de 7 px (maquette pages-officiels) : couleur de statut lisible, et
+// écart `--space-1` (4 px) pour que les liserés de la cellule du jour ne se touchent pas.
 .mois__dots {
   display: flex;
-  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+// « +N » : événements du jour sans point (détail dans la carte du jour).
+.mois__more {
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 7px;
+  color: var(--grey-700);
+  .mois__cell--today:not(.mois__cell--selected) & {
+    color: var(--white);
+  }
 }
 .mois__dot {
-  width: 4px;
-  height: 4px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: var(--pumas-gold);
   &--match {
     background: var(--black);
   }
-  .mois__cell--today & {
+  // Fond noir du jour courant (non sélectionné) : points sans statut en or
+  // pour rester visibles ; sélectionné, le fond or pâle garde les couleurs
+  // normales. Les points de statut gardent leur couleur (liseré plus bas).
+  .mois__cell--today:not(.mois__cell--selected) &:not([data-status]) {
     background: var(--pumas-gold);
+  }
+  // Statut personnel : mêmes couleurs que la pastille `app-statut-officiel`.
+  @each $status, $c in statut-couleurs.$couleurs {
+    &[data-status='#{$status}'] {
+      background: statut-couleurs.get($status, point);
+    }
+  }
+  // Cellule du jour (fond noir en compact) : liseré blanc pour que les points
+  // sombres (« retenu » noir, « absent » rouge) restent visibles.
+  .mois__cell--today:not(.mois__cell--selected) &[data-status] {
+    box-shadow: 0 0 0 1px var(--white);
   }
 }
 .mois__detail {
@@ -217,6 +267,7 @@
 }
 .mois__card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);

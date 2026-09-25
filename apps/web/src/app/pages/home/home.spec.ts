@@ -40,6 +40,7 @@ describe('Home', () => {
               lastName: 'Etchegaray',
               birthDate: '2011-11-28',
               roles: [],
+              diplomas: [],
               createdAt: '',
             }),
           },

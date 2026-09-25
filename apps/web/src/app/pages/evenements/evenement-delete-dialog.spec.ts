@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import type { EventDto } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, type EventDto } from '@pumas/shared-contracts';
 import { EvenementDeleteDialog } from './evenement-delete-dialog';
 
 const EVENT: EventDto = {
@@ -22,6 +22,9 @@ const EVENT: EventDto = {
   notes: null,
   createdAt: '',
   updatedAt: '',
+  officials: EMPTY_REQUIREMENT,
+  locked: false,
+  lockedAt: null,
 };
 
 function setup() {

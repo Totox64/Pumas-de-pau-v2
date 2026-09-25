@@ -59,7 +59,7 @@ pas l'historique du raisonnement.
 - **Impact** : le stakeholder a tranché « tout en MVP » → DF-003.
 
 ### [DF-003] MVP élargi à la gestion sportive (officiels + entité matchs)
-- 2026-08-10 · actée (révisée 2026-09-21) · liens : DF-001, DF-002, DT-034 · arbitrage humain
+- 2026-08-10 · actée (révisée 2026-09-22) · liens : DF-001, DF-002, DT-034 · arbitrage humain
 - **Décision** : les deux chantiers officiels (liste + validité ; affectation aux
   matchs) entrent au **MVP**. Le chantier calendriers inter-catégories est
   scindé : l'**entité Matchs** entre au MVP, réalisée par les **événements de
@@ -72,11 +72,12 @@ pas l'historique du raisonnement.
 - **Écarté** : faire entrer les calendriers inter-catégories en entier (visibilité
   transverse et export non requis par les officiels, YAGNI) ; garder les
   officiels hors MVP (DF-002).
-- **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste
-  prioritaire, la composante C est livrable mais non bloquante pour la démo ;
-  périmètre candidat à un découpage en deux incréments ; l'écran Événements
-  (coach ou bureau-admin, périmètre par équipes rattachées) est livré, les
-  champs propres aux matchs (adversaire, score) restent à venir.
+- **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste prioritaire, la
+  composante C est livrable mais non bloquante pour la démo ; périmètre candidat à un découpage
+  en deux incréments ; l'écran Événements (coach ou bureau-admin, périmètre par équipes
+  rattachées) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
+  match, réponse, verrouillage — DF-007) ; la péremption des diplômes et les champs adversaire
+  / score restent à venir.
 
 ### [DF-004] Droits RGPD au MVP : exercice des droits par process manuel
 - 2026-08-16 · actée · liens : DF-001, DT-006
@@ -125,3 +126,22 @@ pas l'historique du raisonnement.
   et complémentaire ; un `bureau-admin` sans rôle `coach` ne voit pas le
   nominatif **de l'effectif joueur** — l'identité des *comptes* (page comptes)
   est un jeu distinct, inhérent à l'administration des comptes, et reste visible.
+
+### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
+- 2026-09-22 · actée · liens : DF-001, DF-003, DF-006, DT-032, DT-034, DT-035 · arbitrage humain
+- **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (AF1, AF2, SF1, SF2, UC
+  Règle) ; un niveau N couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC
+  Règle n'ouvre aucun poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum ×
+  nombre), copié du défaut de l'équipe à la création. Un officiel voit les matchs où il est éligible
+  ou a répondu, et répond Présent sur **un seul** poste ou Absent, jusqu'au verrouillage et avant le
+  début du match. L'`officiel-admin` voit tous les matchs, gère les diplômes des officiels depuis
+  `/comptes`, et verrouille par match des présents encore éligibles, plus ou moins que le besoin ;
+  déverrouillage possible, réponses conservées. Un match verrouillé fige besoin, type et
+  suppression. Effectif insuffisant signalé quand un poste n'est pas couvert (présents avant verrou,
+  retenus après).
+- **Pourquoi** : le club doit pourvoir chaque match en officiels diplômés et tracer qui officie,
+  sans exposer les réponses hors de l'admin.
+- **Écarté** : référentiel de diplômes géré en base (YAGNI) ; plusieurs niveaux par poste sur un
+  match (l'admin choisit au verrouillage) ; retenir un silencieux ou un absent ; notifications.
+- **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
+  des réponses réservé à l'admin ; péremption des diplômes hors périmètre (colonne réservée).

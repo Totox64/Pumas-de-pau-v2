@@ -5,6 +5,7 @@ import {
   projectEffectifForRoles,
   projectPublicEffectif,
   stripPersonalFields,
+  toPublicTeam,
   type PlayerDto,
   type TeamDto,
 } from './referentiel';
@@ -139,6 +140,10 @@ describe('projectPublicEffectif — agrégat non-nominatif (décision PO E5)', (
     id: 't1',
     categoryId: 'c1',
     name: 'U18',
+    officialDefaults: {
+      arbitre: { count: 2, minLevel: 1 },
+      scoreur: { count: 0, minLevel: null },
+    },
     createdAt: 'now',
     updatedAt: 'now',
   };
@@ -157,5 +162,9 @@ describe('projectPublicEffectif — agrégat non-nominatif (décision PO E5)', (
     expect(serialized).not.toContain('Sam');
     expect(serialized).not.toContain('birthDate');
     expect(result).not.toHaveProperty('players');
+  });
+
+  it('toPublicTeam omet officialDefaults (besoin interne, jamais public)', () => {
+    expect('officialDefaults' in toPublicTeam(team)).toBe(false);
   });
 });

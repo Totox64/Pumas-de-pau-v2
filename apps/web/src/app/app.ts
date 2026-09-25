@@ -70,9 +70,24 @@ export class App {
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
-  /** Écran Événements : ouvert à `coach` ou `bureau-admin`. */
+  protected readonly isOfficiel = computed(() =>
+    hasRole(this.auth.roles(), 'officiel'),
+  );
+  protected readonly isOfficielAdmin = computed(() =>
+    hasRole(this.auth.roles(), 'officiel-admin'),
+  );
+
+  /** Écran Événements : coach, bureau-admin, officiel ou officiel-admin. */
   protected readonly canSeeEvenements = computed(
-    () => this.isCoach() || this.isBureauAdmin(),
+    () =>
+      this.isCoach() ||
+      this.isBureauAdmin() ||
+      this.isOfficiel() ||
+      this.isOfficielAdmin(),
+  );
+  /** Page Comptes : bureau-admin (tout) ou officiel-admin (diplômes des officiels). */
+  protected readonly canSeeComptes = computed(
+    () => this.isBureauAdmin() || this.isOfficielAdmin(),
   );
 
   /** `true` sous 960 px (`XSmall` + `Small`) : hamburger + menu latéral. */
@@ -101,7 +116,7 @@ export class App {
     () => this.auth.currentUser()?.email ?? null,
   );
 
-  /** Libellés des rôles portés, ordre d'affichage Bureau · Coach · Joueur. */
+  /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>
     orderedRoleLabels(this.auth.roles()),
   );

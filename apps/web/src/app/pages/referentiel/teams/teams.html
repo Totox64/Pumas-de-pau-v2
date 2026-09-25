@@ -33,6 +33,43 @@
           }
         </mat-form-field>
 
+        <section
+          class="referentiel-screen__defaults"
+          aria-labelledby="defaults-title"
+        >
+          <div class="referentiel-screen__defaults-head">
+            <h3 id="defaults-title" class="referentiel-screen__defaults-title">
+              Officiels par défaut
+            </h3>
+            @if (hasDefaults()) {
+            <button
+              mat-button
+              type="button"
+              data-testid="clear-defaults"
+              (click)="clearDefaults()"
+            >
+              Supprimer le défaut
+            </button>
+            } @else {
+            <button
+              mat-stroked-button
+              type="button"
+              data-testid="add-defaults"
+              (click)="addDefaults()"
+            >
+              Définir des officiels par défaut
+            </button>
+            }
+          </div>
+          @if (hasDefaults()) {
+          <app-officiels-besoin-champs formControlName="officialDefaults" />
+          }
+          <p class="referentiel-screen__hint">
+            Le défaut n'est copié qu'à la création d'un match. Le modifier ne
+            touche aucun match existant.
+          </p>
+        </section>
+
         @if (errorMessage()) {
         <p class="referentiel-screen__error" role="alert">
           {{ errorMessage() }}
@@ -69,6 +106,10 @@
         <mat-list-item>
           <span matListItemTitle>{{ team.name }}</span>
           <span matListItemLine>{{ categoryNameById()[team.categoryId] }}</span>
+          <span matListItemLine data-testid="team-defaults">
+            Officiels par défaut : {{ team.officialDefaults ?
+            requirementSummary(team.officialDefaults) : '—' }}
+          </span>
           <div matListItemMeta class="referentiel-screen__actions">
             <a
               mat-icon-button

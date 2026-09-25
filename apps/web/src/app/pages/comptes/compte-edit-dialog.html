@@ -106,8 +106,7 @@
       @for (r of roles; track r) {
       <mat-checkbox [formControlName]="r"
         ><strong
-          >{{ r === 'bureau-admin' ? 'Bureau admin' : (r === 'coach' ? 'Coach' :
-          'Joueur') }}</strong
+          >{{ r === 'bureau-admin' ? 'Bureau admin' : roleLabel(r) }}</strong
         >
         <span class="edit__help"
           >{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer
@@ -119,6 +118,17 @@
       <p class="edit__note">
         Un changement de rôles s’applique à la prochaine connexion du membre.
       </p>
+    </fieldset>
+    <fieldset class="edit__roles" formGroupName="diplomas">
+      <legend>
+        Diplômes <span>— n'ouvrent un accès qu'avec le rôle Officiel</span>
+      </legend>
+      @for (d of diplomas; track d.code) {
+      <mat-checkbox [formControlName]="d.code"
+        ><strong>{{ d.short }}</strong
+        ><span class="edit__help">{{ d.label }}</span></mat-checkbox
+      >
+      }
     </fieldset>
   </form>
 </mat-dialog-content>

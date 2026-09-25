@@ -103,15 +103,16 @@ export function pastWindow(today: string): { from: string; to: string } {
   return { from: shiftYears(today, -1), to: addDays(today, -1) };
 }
 
-export function groupByDay(
-  events: readonly EventDto[],
-): readonly { date: string; events: readonly EventDto[] }[] {
-  const groups: { date: string; events: EventDto[] }[] = [];
-  for (const e of events) {
-    const date = dateOf(e.startsAt);
+export function groupByDay<T>(
+  items: readonly T[],
+  dateOfItem: (item: T) => string,
+): readonly { date: string; events: readonly T[] }[] {
+  const groups: { date: string; events: T[] }[] = [];
+  for (const item of items) {
+    const date = dateOfItem(item);
     const last = groups[groups.length - 1];
-    if (last && last.date === date) last.events.push(e);
-    else groups.push({ date, events: [e] });
+    if (last && last.date === date) last.events.push(item);
+    else groups.push({ date, events: [item] });
   }
   return groups;
 }

@@ -9,14 +9,30 @@ import {
 } from './evenements-filtres-dialogue';
 
 const TEAMS: TeamDto[] = [
-  { id: 't1', categoryId: 'c1', name: 'U13', createdAt: '', updatedAt: '' },
-  { id: 't2', categoryId: 'c1', name: 'U15', createdAt: '', updatedAt: '' },
+  {
+    id: 't1',
+    categoryId: 'c1',
+    name: 'U13',
+    officialDefaults: null,
+    createdAt: '',
+    updatedAt: '',
+  },
+  {
+    id: 't2',
+    categoryId: 'c1',
+    name: 'U15',
+    officialDefaults: null,
+    createdAt: '',
+    updatedAt: '',
+  },
 ];
 
 function setup(data: Partial<EvenementsFiltresData> = {}) {
   const close = vi.fn();
   const onTeam = vi.fn();
   const onType = vi.fn();
+  const onStatus = vi.fn();
+  const onStaffing = vi.fn();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [EvenementsFiltresDialogue],
@@ -30,6 +46,14 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
           type: null,
           onTeam,
           onType,
+          status: null,
+          staffing: null,
+          onStatus,
+          onStaffing,
+          showStatus: false,
+          showStaffing: false,
+          showTeam: true,
+          showType: true,
           ...data,
         },
       },
@@ -45,6 +69,8 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
     close,
     onTeam,
     onType,
+    onStatus,
+    onStaffing,
   };
 }
 
@@ -80,11 +106,59 @@ describe('EvenementsFiltresDialogue', () => {
     expect(c['type']()).toBe('entrainement');
   });
 
+  it('showTeam faux (desktop) : ni chips Équipe ni Type, titre « Statut et effectif »', () => {
+    const { el } = setup({
+      showStatus: true,
+      showStaffing: true,
+      showTeam: false,
+      showType: false,
+    });
+    expect(el.querySelector('[aria-label="Filtrer par équipe"]')).toBeNull();
+    expect(el.querySelector('[aria-label="Filtrer par type"]')).toBeNull();
+    expect(
+      el.querySelector('[aria-label="Filtrer par statut"]'),
+    ).not.toBeNull();
+    expect(el.querySelector('h2')?.textContent).toContain('Statut et effectif');
+  });
+
   it('« Fermer » referme le dialogue', () => {
     const { el, close } = setup();
     (
       el.querySelector('[data-testid="close-filters"]') as HTMLButtonElement
     ).click();
     expect(close).toHaveBeenCalled();
+  });
+
+  it('affiche les groupes Mon statut et Effectif seulement si demandés, masque Type si showType est faux, et remonte onStatus / onStaffing en direct', () => {
+    const hidden = setup({
+      showStatus: false,
+      showStaffing: false,
+      showType: true,
+    });
+    expect(
+      hidden.el.querySelector('[aria-label="Filtrer par statut"]'),
+    ).toBeNull();
+    expect(
+      hidden.el.querySelector('[aria-label="Filtrer par effectif"]'),
+    ).toBeNull();
+    expect(
+      hidden.el.querySelector('[aria-label="Filtrer par type"]'),
+    ).not.toBeNull();
+
+    const noType = setup({ showType: false });
+    expect(
+      noType.el.querySelector('[aria-label="Filtrer par type"]'),
+    ).toBeNull();
+
+    const { c, onStatus, onStaffing } = setup({
+      showStatus: true,
+      showStaffing: true,
+    });
+    c['pickStatus']('present');
+    expect(onStatus).toHaveBeenCalledWith('present');
+    expect(c['status']()).toBe('present');
+    c['pickStaffing']('verrouille');
+    expect(onStaffing).toHaveBeenCalledWith('verrouille');
+    expect(c['staffing']()).toBe('verrouille');
   });
 });

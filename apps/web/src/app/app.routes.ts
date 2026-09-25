@@ -6,8 +6,9 @@ import { roleGuard } from './core/auth/role.guard';
  * Routes d'auth (`/login`, `/register`) et page `/installation` (guide PWA,
  * DT-037) publiques, routes protégées par
  * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
- * exige `coach`, `/comptes` et `/bureau-admin` exigent `bureau-admin`,
- * `/evenements` exige `coach` **ou** `bureau-admin` (`roleGuard` avec une
+ * exige `coach`, `/bureau-admin` exige `bureau-admin`, `/comptes` exige
+ * `bureau-admin` **ou** `officiel-admin`, `/evenements` exige `coach`,
+ * `bureau-admin`, `officiel` **ou** `officiel-admin` (`roleGuard` avec une
  * liste, alignée sur `requireAnyRole` côté API), et les routes métier du
  * **référentiel** (US-002, écrans bureau-admin) sous `/referentiel/*` :
  * - `/referentiel` : hub de navigation (catégories/équipes/joueurs).
@@ -61,11 +62,14 @@ export const appRoutes: Route[] = [
       import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
   },
   {
-    // Ouverte à `coach` OU `bureau-admin` (rôles indépendants, un seul
-    // suffit), alignée sur `requireAnyRole` côté API.
+    // Ouverte à `coach`, `bureau-admin`, `officiel` OU `officiel-admin`
+    // (rôles indépendants, un seul suffit), alignée sur `requireAnyRole`
+    // côté API.
     path: 'evenements',
     title: 'Événements',
-    canActivate: [roleGuard(['coach', 'bureau-admin'])],
+    canActivate: [
+      roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin']),
+    ],
     loadComponent: () =>
       import('./pages/evenements/evenements').then((m) => m.Evenements),
   },
@@ -79,9 +83,11 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    // Ouverte à `bureau-admin` (tout) OU `officiel-admin` (diplômes des
+    // officiels), alignée sur `requireAnyRole` côté API.
     path: 'comptes',
     title: 'Comptes',
-    canActivate: [roleGuard('bureau-admin')],
+    canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])],
     loadComponent: () =>
       import('./pages/comptes/comptes').then((m) => m.Comptes),
   },

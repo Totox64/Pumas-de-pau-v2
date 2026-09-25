@@ -9,7 +9,11 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import type { AccountDto, UserDto } from '@pumas/shared-contracts';
+import type {
+  AccountDto,
+  OfficialAccountDto,
+  UserDto,
+} from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { Comptes } from './comptes';
 
@@ -20,6 +24,7 @@ const ME: UserDto = {
   lastName: 'Laborde',
   birthDate: '1979-05-19',
   roles: ['bureau-admin'],
+  diplomas: [],
   createdAt: '',
 };
 const A = (p: Partial<AccountDto>): AccountDto => ({
@@ -33,6 +38,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   categoryId: 'c1',
   teamIds: ['t1'],
   roles: ['joueur'],
+  diplomas: [],
   createdAt: '',
   updatedAt: '',
   ...p,
@@ -58,6 +64,7 @@ const ACCOUNTS = [
     categoryId: null,
     teamIds: [],
     roles: [],
+    diplomas: ['AF1', 'UC_REGLE'],
   }),
 ];
 
@@ -89,7 +96,7 @@ function setup(dialogOpen = vi.fn()) {
   const fixture = TestBed.createComponent(Comptes);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
+  http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS });
   http.expectOne('/api/categories').flush({
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
   });
@@ -99,11 +106,59 @@ function setup(dialogOpen = vi.fn()) {
         id: 't1',
         categoryId: 'c1',
         name: 'Séniors M',
+        officialDefaults: null,
         createdAt: '',
         updatedAt: '',
       },
     ],
   });
+  fixture.detectChanges();
+  return { fixture, http, el: fixture.nativeElement as HTMLElement };
+}
+
+const OFFICIALS: OfficialAccountDto[] = [
+  {
+    id: 'o1',
+    email: 'h.bidart@x.fr',
+    firstName: 'Hélène',
+    lastName: 'Bidart',
+    diplomas: ['AF2', 'UC_REGLE'],
+  },
+  {
+    id: 'o2',
+    email: 't@x.fr',
+    firstName: 'Thomas',
+    lastName: 'Sallenave',
+    diplomas: [],
+  },
+];
+
+function setupOfficiels(dialogOpen = vi.fn()) {
+  TestBed.configureTestingModule({
+    imports: [Comptes],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideNoopAnimations(),
+      provideRouter([]),
+      {
+        provide: AuthService,
+        useValue: {
+          currentUser: () => null,
+          roles: () => ['officiel-admin'],
+          isAuthenticated: () => true,
+        },
+      },
+    ],
+  });
+  TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
+  const fixture = TestBed.createComponent(Comptes);
+  const http = TestBed.inject(HttpTestingController);
+  fixture.detectChanges();
+  http
+    .expectOne('/api/users')
+    .flush({ scope: 'officiels', accounts: OFFICIALS });
+  http.verify();
   fixture.detectChanges();
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
 }
@@ -189,8 +244,59 @@ describe('Comptes (page bureau-admin)', () => {
     // Le compte 'a' n'existe plus côté serveur : une nouvelle liste sans lui.
     http
       .expectOne('/api/users')
-      .flush({ accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
+      .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
+  });
+
+  it('affiche la colonne Diplômes (chips) et « Aucun diplôme »', () => {
+    const { el } = setup();
+    const rows = Array.from(el.querySelectorAll('[data-testid="account-row"]'));
+    const sallaberry = rows.find((r) => r.textContent?.includes('Sallaberry'));
+    expect(sallaberry?.textContent).toContain('AF1');
+    expect(sallaberry?.textContent).toContain('UC Règle');
+    const aguirre = rows.find(
+      (r) =>
+        r.textContent?.includes('Aguirre') &&
+        !r.textContent?.includes('Modifié'),
+    );
+    expect(aguirre?.textContent).toContain('Aucun diplôme');
+  });
+});
+
+describe('Comptes — périmètre officiel-admin', () => {
+  it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
+    const { el } = setupOfficiels();
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
+      '2 comptes portant le rôle officiel',
+    );
+    const headers = Array.from(el.querySelectorAll('thead th')).map((th) =>
+      th.textContent?.trim(),
+    );
+    expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
+    expect(el.textContent).toContain('Aucun diplôme');
+    expect(el.textContent).not.toContain('Naissance');
+    expect(el.querySelector('.comptes__breadcrumb')).toBeNull();
+    expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
+  });
+
+  it('« Diplômes » ouvre CompteDiplomesDialog et fusionne le résultat', () => {
+    const dialogOpen = vi
+      .fn()
+      .mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
+    const { el, fixture } = setupOfficiels(dialogOpen);
+    (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(dialogOpen).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          account: expect.objectContaining({ id: 'o1' }),
+        }),
+      }),
+    );
+    expect(
+      el.querySelector('[data-testid="account-row"]')?.textContent,
+    ).toContain('AF1');
   });
 });

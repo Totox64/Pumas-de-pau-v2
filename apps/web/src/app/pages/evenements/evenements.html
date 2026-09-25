@@ -27,7 +27,7 @@
         <mat-button-toggle value="mois">Mois</mat-button-toggle>
         <mat-button-toggle value="liste">Liste</mat-button-toggle>
       </mat-button-toggle-group>
-      @if (!isCompact()) {
+      @if (!isCompact()) { @if (canEdit()) {
       <button
         mat-flat-button
         type="button"
@@ -37,17 +37,21 @@
       >
         <mat-icon>add</mat-icon>Nouvel événement
       </button>
-      } @else if (!noTeams()) {
+      } } @if (showFiltersButton()) { @if (isOfficiel()) {
+      <span class="ev__counter" data-testid="status-counter"
+        >À répondre · {{ statusCounter() }}</span
+      >
+      }
       <button
         mat-icon-button
         type="button"
         class="ev__kebab"
         data-testid="filters"
-        [attr.aria-label]="filtersActive() ? 'Filtres (actifs)' : 'Filtres'"
+        [attr.aria-label]="menuFiltersActive() ? 'Filtres (actifs)' : 'Filtres'"
         (click)="openFilters()"
       >
         <mat-icon>more_vert</mat-icon>
-        @if (filtersActive()) {
+        @if (menuFiltersActive()) {
         <span
           class="ev__kebab-dot"
           data-testid="filters-active"
@@ -76,6 +80,15 @@
       créer et suivre des événements.' }}
     </p>
   </div>
+  } @else if (noDiplomas()) {
+  <div class="ev__state" data-testid="no-diplomas">
+    <span class="ev__kicker">Officiel sans diplôme</span>
+    <h2 class="ev__state-title">Aucun match ne vous attend</h2>
+    <p>
+      Vos diplômes ne sont pas encore enregistrés. Contactez l'admin officiels
+      pour être éligible aux matchs.
+    </p>
+  </div>
   } @else {
   <div class="ev__filters" role="group" aria-label="Filtres">
     <span class="ev__filter-label">Équipe</span>
@@ -93,6 +106,7 @@
       >
       }
     </mat-chip-listbox>
+    @if (showType()) {
     <span class="ev__filter-sep"></span>
     <span class="ev__filter-label">Type</span>
     <mat-chip-listbox
@@ -112,6 +126,7 @@
         >Entraînement</mat-chip-option
       >
     </mat-chip-listbox>
+    }
   </div>
 
   @if (loadError()) {
@@ -137,7 +152,7 @@
     [selectedDay]="selectedDay()"
     [compact]="isCompact()"
     (monthChange)="setMonth($event)"
-    (select)="openEdit($event)"
+    (select)="openConsult($event)"
     (dayClick)="onDayClick($event)"
   />
   @if (emptyMonth()) { @if (emptyMonthFiltered()) {
@@ -194,13 +209,13 @@
     [today]="today"
     [teamName]="teamName"
     [compact]="isCompact()"
-    (select)="openEdit($event)"
+    (select)="openConsult($event)"
   />
   <p class="ev__legend">
     Fenêtre « À venir » : aujourd'hui → +12 mois · clic sur une ligne pour
-    modifier · un coach ne voit que ses équipes
+    consulter · un coach ne voit que ses équipes
   </p>
-  } } @if (isCompact() && !noTeams()) {
+  } } @if (isCompact() && !noTeams() && canEdit()) {
   <div class="ev__fab">
     <button
       mat-flat-button

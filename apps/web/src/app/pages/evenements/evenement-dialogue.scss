@@ -76,6 +76,23 @@
     text-align: center;
   }
 }
+.dlg__officials {
+  box-shadow: none;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-input);
+}
+.dlg__locked {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--grey-50);
+  border-radius: var(--radius-card);
+  color: var(--grey-700);
+}
+.dlg__hint {
+  margin: var(--space-2) 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
+}
 .dlg__banner {
   display: flex;
   flex-direction: column;

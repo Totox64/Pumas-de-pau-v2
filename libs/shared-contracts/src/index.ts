@@ -4,3 +4,4 @@ export * from './lib/auth';
 export * from './lib/birth-date';
 export * from './lib/referentiel';
 export * from './lib/evenements';
+export * from './lib/officiels';

@@ -27,6 +27,7 @@ const COACH: UserDto = {
   lastName: 'Y',
   birthDate: '1990-01-01',
   roles: ['coach'],
+  diplomas: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -37,6 +38,7 @@ const ADMIN: UserDto = {
   lastName: 'Y',
   birthDate: '1990-01-01',
   roles: ['bureau-admin'],
+  diplomas: [],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -167,7 +169,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
-  it('(e) /evenements est ouvert à un coach seul et à un bureau-admin seul, fermé à un joueur seul', async () => {
+  it('(e) /evenements est ouvert à un coach, un bureau-admin, un officiel et un officiel-admin, chacun seul, fermé à un joueur seul', async () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(
       harness,
@@ -199,6 +201,48 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       '/evenements',
       ADMIN,
     );
+    expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/evenements', {
+      ...COACH,
+      id: 'u10',
+      roles: ['officiel'],
+    });
+    expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/evenements', {
+      ...COACH,
+      id: 'u11',
+      roles: ['officiel-admin'],
+    });
     expect(router.url).toBe('/evenements');
     httpMock.expectOne('/api/events/teams').flush({ teams: [] });
 

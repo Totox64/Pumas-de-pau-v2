@@ -2,10 +2,16 @@ import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
   hasRole,
+  isDiplomaCode,
   isRole,
   validBirthDate,
 } from '@pumas/shared-contracts';
-import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
+import type {
+  DiplomaCode,
+  Role,
+  UpdateAccountRequest,
+  UsersListResponse,
+} from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
@@ -13,18 +19,20 @@ import {
   LicenceAlreadyUsedError,
   UserRepository,
   toAccountDto,
+  toOfficialAccountDto,
 } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
-import { requireRole } from '../middleware/auth';
+import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Page comptes (réservée `bureau-admin`) : liste, remplacement complet des
- * champs éditables, suppression. Garde-fous **serveur** : (a) l'appelant ne
- * peut ni se retirer `bureau-admin` ni se supprimer ; (b) jamais zéro
- * `bureau-admin`. Le contrôle (b) précède l'écriture (volumétrie DT-005 :
- * la course entre deux admins simultanés est acceptée).
+ * Page comptes : `bureau-admin` (tout) ou `officiel-admin` (comptes
+ * `officiel`, diplômes seulement). Liste, remplacement complet des champs
+ * éditables, suppression. Garde-fous **serveur** : (a) l'appelant ne peut ni
+ * se retirer `bureau-admin` ni se supprimer ; (b) jamais zéro `bureau-admin`.
+ * Le contrôle (b) précède l'écriture (volumétrie DT-005 : la course entre
+ * deux admins simultanés est acceptée).
  */
 function nonEmpty(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -36,6 +44,13 @@ function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
   const set = new Set(a);
   return b.every((r) => set.has(r));
+}
+
+function parseDiplomas(body: unknown): DiplomaCode[] | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const list = (body as Record<string, unknown>)['diplomas'];
+  if (!Array.isArray(list) || !list.every(isDiplomaCode)) return null;
+  return [...new Set(list as DiplomaCode[])];
 }
 
 function parseUpdate(body: unknown): UpdateAccountRequest | null {
@@ -74,11 +89,28 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
 }
 
 export const usersRoute = new Hono<AppEnv>()
-  .get('/users', requireRole('bureau-admin'), async (c) => {
-    const users = new UserRepository(c.env.DB);
-    const accounts = (await users.list()).map((u) => toAccountDto(u));
-    return c.json({ accounts }, 200);
-  })
+  .get(
+    '/users',
+    requireAnyRole('bureau-admin', 'officiel-admin'),
+    async (c) => {
+      const users = new UserRepository(c.env.DB);
+      // Un officiel-admin sans bureau-admin ne voit que les officiels, projetés
+      // sans donnée superflue (RGPD) : filtrage SERVEUR, jamais côté client.
+      const body: UsersListResponse = hasRole(
+        c.get('session').roles,
+        'bureau-admin',
+      )
+        ? {
+            scope: 'all',
+            accounts: (await users.list()).map((u) => toAccountDto(u)),
+          }
+        : {
+            scope: 'officiels',
+            accounts: (await users.listOfficials()).map(toOfficialAccountDto),
+          };
+      return c.json(body, 200);
+    },
+  )
   .put('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const users = new UserRepository(c.env.DB);
@@ -175,6 +207,47 @@ export const usersRoute = new Hono<AppEnv>()
       throw err;
     }
   })
+  .put(
+    '/users/:id/diplomas',
+    requireAnyRole('bureau-admin', 'officiel-admin'),
+    async (c) => {
+      const id = c.req.param('id');
+      const users = new UserRepository(c.env.DB);
+      const existing = await users.findById(id);
+      // Hors bureau-admin, une cible qui n'est pas officiel est indistinguable d'un
+      // compte inexistant (pas d'oracle d'existence sur les autres comptes).
+      if (
+        !existing ||
+        (!hasRole(c.get('session').roles, 'bureau-admin') &&
+          !hasRole(existing.roles, 'officiel'))
+      ) {
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      }
+      const diplomas = parseDiplomas(await readJson(c));
+      if (!diplomas)
+        return error(
+          c,
+          400,
+          AUTH_ERROR_CODES.VALIDATION_ERROR,
+          'Diplômes invalides.',
+        );
+      // Pas de révocation de session : l'éligibilité est lue à chaque requête.
+      const saved = await users.replaceDiplomas(id, diplomas);
+      if (!saved)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      return c.json({ diplomas: saved }, 200);
+    },
+  )
   .delete('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const session = c.get('session');

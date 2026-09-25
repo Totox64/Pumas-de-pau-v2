@@ -72,11 +72,13 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée · liens : DT-002, DT-005, DT-006, DF-001, DT-034
+- 2026-08-09 · actée (révisée 2026-09-22) · liens : DT-002, DT-005, DT-006, DF-001, DT-034
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
-  (catégories/équipes/joueurs), **événements** (matchs/entraînements),
-  convocations, présence, sélection et contenu éditable de la vitrine ; **KV**
-  pour sessions/jetons, cache, config ; **R2** pour médias et assets lourds.
+  (catégories/équipes/joueurs), **événements** (matchs/entraînements), officiels
+  (`user_diplomas`, `team_official_defaults`, `match_officials`,
+  `event_official_responses`), convocations, présence, sélection et contenu éditable de la
+  vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
+  lourds.
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
 - **Écarté** : BaaS externe (tout-Cloudflare, UE) ; KV comme store principal
@@ -464,24 +466,25 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
-- **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`,
-  `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` = appartenance,
-  sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un compte
-  en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004).
-  API : `GET/PUT/DELETE /users`, remplacement
-  complet par `PUT`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
-  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et
-  la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
-- **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique
-  ne le représentait pas et donnait au bureau des accès coach implicites.
-- **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ;
-  colonnes JSON (garde-fous hors SQL) ; un endpoint par champ.
-- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux
-  admins acceptée, volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) et
-  diplômes hors périmètre ; `coach` est le seul seuil du nominatif (DF-006). Rôles
-  figés au login (DT-005) : un changement de rôles révoque les sessions du compte
-  pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
+- 2026-09-06 · actée (révisée 2026-09-22) · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
+- **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
+  `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
+  appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
+  compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
+  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` ouverte à `officiel-admin` :
+  liste restreinte aux comptes `officiel` (nom, prénom, email, diplômes), écriture limitée à `PUT
+  /users/:id/diplomas`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
+  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et la suppression
+  révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
+- **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
+  représentait pas et donnait au bureau des accès coach implicites.
+- **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
+  (garde-fous hors SQL) ; un endpoint par champ.
+- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée, volumétrie
+  DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`, chemin d'écriture unique
+  `PUT /users/:id/diplomas`, sans révocation de session (éligibilité lue à chaque requête) ; `coach` est le
+  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005) : un changement de rôles révoque les
+  sessions du compte pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
 
 ---
 
@@ -509,25 +512,44 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032 · arbitrage humain
-- **Décision** : une table `events` unique (équipe, `type` match/entraînement,
-  début, fin, rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en
-  union discriminée sur `type`, futurs champs match par migration + membre
-  d'union. Dates en **heure locale sans fuseau** (`YYYY-MM-DDTHH:mm`),
-  comparables en texte. Accès `coach` **ou** `bureau-admin` (`requireAnyRole`,
-  `roleGuard` en liste) ; périmètre coach = équipes `user_teams` lues **à
-  chaque requête** ; lecture par fenêtre `from`/`to` obligatoire ; suppression
-  d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
-- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement
-  d'heure) ; aucun champ propre aux matchs n'existe encore (YAGNI) ; un
-  rattachement fait par le bureau doit prendre effet sans reconnexion ; budget
-  de bundle DT-022.
-- **Écarté** : tables satellites par type ou colonne JSON (rien à y mettre) ;
-  UTC (conversions et pièges DST) ; équipes en session (figées au login) ;
-  bibliothèque calendrier (poids, thème à surcharger).
-- **Impact** : `evenements/` (api + web), `routes/events.ts`,
-  `migrations/0005_evenements.sql` ; récurrence, statut annulé, convocations
-  et vue joueur restent à venir.
+- 2026-09-21 · actée (révisée 2026-09-22) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032 · arbitrage humain
+- **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
+  rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en union discriminée sur `type`, champs
+  scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
+  autre entité (officiels) dans un **satellite 1:1** (`match_officials`). Dates en **heure locale
+  sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
+  `officiel` ou `officiel-admin` (`requireAnyRole`) ; périmètres résolus à chaque requête par
+  `resolveAccess` et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
+  visibles par éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; lecture par
+  fenêtre `from`/`to` obligatoire ; suppression d'équipe avec événements refusée (`409
+  TEAM_HAS_EVENTS`) ; grille mois maison.
+- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure) ; aucun
+  champ propre aux matchs n'existe encore (YAGNI) ; un rattachement fait par le bureau doit prendre
+  effet sans reconnexion ; budget de bundle DT-022.
+- **Écarté** : tables satellites par **type** d'événement (rien à y mettre) ou colonne JSON ; UTC
+  (conversions et pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier
+  (poids, thème à surcharger).
+- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
+  récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
+
+### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
+- 2026-09-22 · actée · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034 · arbitrage humain
+- **Décision** : contrat `officiels.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
+  effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
+  élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
+  `match_officials` (besoin + `locked_at`), `event_official_responses` (PK match + compte = un seul
+  poste ; `retained` posé/effacé avec le verrou). `resolveAccess` résout à chaque requête équipes
+  éditables, niveaux détenus et admin ; `access.ts` (fonctions pures) décide visibilité, comptages
+  et projection nominative. `GET /events` renvoie des items (`event`, `editable`, résumé non
+  nominatif) ; `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤`
+  maintenant Europe/Paris (`nowLocal`).
+- **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
+  nominatives : un point unique de projection côté API.
+- **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
+  hors SQL, cf. DT-032) ; éligibilité en session (diplômes changent sans reconnexion).
+- **Impact** : fake D1 étendu par requêtes exactes ; `resolveTeamScope` vide hors
+  `coach`/`bureau-admin` ; volumétrie club (réponses et officiels chargés en mémoire par requête) ;
+  enveloppe d'erreur sans détail (verrou refusé = message générique).
 
 ### [DT-036] Prettier : mise en forme du code (hors Markdown), pre-commit + gate CI
 - 2026-09-23 · actée · liens : DT-001, DT-025 · arbitrage humain

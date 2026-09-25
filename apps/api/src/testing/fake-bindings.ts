@@ -2,9 +2,13 @@
  * Doubles de test **en mémoire** des bindings Cloudflare (D1 / KV) — DT-016.
  * Fake D1 **unique** du Worker (dette DT-028 résorbée) : `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
- * `events`. Pas un moteur SQL : reconnaissance par motif des requêtes émises
- * par les repositories. Contraintes simulées : UNIQUE(email),
- * UNIQUE(licence_number) partiel, cascade users → user_roles / user_teams.
+ * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
+ * `event_official_responses`. Pas un moteur SQL : reconnaissance par motif
+ * des requêtes émises par les repositories. Contraintes simulées :
+ * UNIQUE(email), UNIQUE(licence_number) partiel, cascade users →
+ * user_roles / user_teams / user_diplomas / event_official_responses,
+ * teams → team_official_defaults, events → match_officials /
+ * event_official_responses.
  */
 
 export interface UserRow {
@@ -65,6 +69,33 @@ export interface EventRow {
   created_at: string;
   updated_at: string;
 }
+interface UserDiplomaRow {
+  user_id: string;
+  diploma: string;
+}
+export interface OfficialDefaultsRow {
+  team_id: string;
+  arbitres_count: number;
+  arbitres_min_level: number | null;
+  scoreurs_count: number;
+  scoreurs_min_level: number | null;
+}
+export interface MatchOfficialsRow {
+  event_id: string;
+  arbitres_count: number;
+  arbitres_min_level: number | null;
+  scoreurs_count: number;
+  scoreurs_min_level: number | null;
+  locked_at: string | null;
+}
+export interface OfficialResponseRow {
+  event_id: string;
+  user_id: string;
+  post: string | null;
+  response: string;
+  retained: number;
+  updated_at: string;
+}
 
 function now(): string {
   return new Date().toISOString();
@@ -78,6 +109,10 @@ export class FakeD1Database {
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
+  readonly userDiplomas: UserDiplomaRow[] = [];
+  readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
+  readonly matchOfficials: MatchOfficialsRow[] = [];
+  readonly officialResponses: OfficialResponseRow[] = [];
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
@@ -158,6 +193,16 @@ export class FakeStatement {
     if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
       return { n: db.events.filter((r) => r.team_id === a[0]).length } as T;
     }
+    if (
+      sql.startsWith('SELECT * FROM team_official_defaults WHERE team_id = ?')
+    ) {
+      return (db.teamOfficialDefaults.find((r) => r.team_id === a[0]) ??
+        null) as T | null;
+    }
+    if (sql.startsWith('SELECT * FROM match_officials WHERE event_id = ?')) {
+      return (db.matchOfficials.find((r) => r.event_id === a[0]) ??
+        null) as T | null;
+    }
     throw new Error(`FakeD1.first: requête non gérée: ${sql}`);
   }
 
@@ -237,6 +282,46 @@ export class FakeStatement {
         );
       return { results: rows as T[] };
     }
+    if (
+      sql.startsWith(
+        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+      )
+    ) {
+      const rows = db.userDiplomas
+        .filter((r) => r.user_id === a[0])
+        .map((r) => ({ diploma: r.diploma }))
+        .sort((x, y) => x.diploma.localeCompare(y.diploma));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, diploma FROM user_diplomas ORDER BY diploma',
+      )
+    ) {
+      return {
+        results: [...db.userDiplomas].sort((x, y) =>
+          x.diploma.localeCompare(y.diploma),
+        ) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM team_official_defaults')) {
+      return { results: [...db.teamOfficialDefaults] as T[] };
+    }
+    if (sql.startsWith('SELECT * FROM match_officials')) {
+      return { results: [...db.matchOfficials] as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT * FROM event_official_responses WHERE event_id = ?',
+      )
+    ) {
+      return {
+        results: db.officialResponses.filter((r) => r.event_id === a[0]) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM event_official_responses')) {
+      return { results: [...db.officialResponses] as T[] };
+    }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
@@ -310,6 +395,8 @@ export class FakeStatement {
       removeAll(db.users, (r) => r.id === id);
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
+      removeAll(db.userDiplomas, (r) => r.user_id === id);
+      removeAll(db.officialResponses, (r) => r.user_id === id);
       return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────
@@ -379,6 +466,7 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM teams WHERE id = ?')) {
       removeAll(db.teams, (r) => r.id === a[0]);
+      removeAll(db.teamOfficialDefaults, (r) => r.team_id === a[0]);
       return { success: true };
     }
     if (sql.startsWith('INSERT INTO players')) {
@@ -507,6 +595,144 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM events WHERE id = ?')) {
       removeAll(db.events, (r) => r.id === a[0]);
+      removeAll(db.matchOfficials, (r) => r.event_id === a[0]);
+      removeAll(db.officialResponses, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    // ── officiels ─────────────────────────────────────────────────────────
+    if (sql.startsWith('DELETE FROM user_diplomas WHERE user_id = ?')) {
+      removeAll(db.userDiplomas, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO user_diplomas')) {
+      const [userId, diploma] = a as [string, string];
+      if (
+        !db.userDiplomas.some(
+          (r) => r.user_id === userId && r.diploma === diploma,
+        )
+      )
+        db.userDiplomas.push({ user_id: userId, diploma });
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO team_official_defaults')) {
+      const [teamId, ac, al, sc, sl] = a as [
+        string,
+        number,
+        number | null,
+        number,
+        number | null,
+      ];
+      const row = db.teamOfficialDefaults.find((r) => r.team_id === teamId);
+      if (row) {
+        row.arbitres_count = ac;
+        row.arbitres_min_level = al;
+        row.scoreurs_count = sc;
+        row.scoreurs_min_level = sl;
+      } else
+        db.teamOfficialDefaults.push({
+          team_id: teamId,
+          arbitres_count: ac,
+          arbitres_min_level: al,
+          scoreurs_count: sc,
+          scoreurs_min_level: sl,
+        });
+      return { success: true };
+    }
+    if (
+      sql.startsWith('DELETE FROM team_official_defaults WHERE team_id = ?')
+    ) {
+      removeAll(db.teamOfficialDefaults, (r) => r.team_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO match_officials')) {
+      const [eventId, ac, al, sc, sl] = a as [
+        string,
+        number,
+        number | null,
+        number,
+        number | null,
+      ];
+      const row = db.matchOfficials.find((r) => r.event_id === eventId);
+      if (row) {
+        row.arbitres_count = ac;
+        row.arbitres_min_level = al;
+        row.scoreurs_count = sc;
+        row.scoreurs_min_level = sl;
+      } else
+        db.matchOfficials.push({
+          event_id: eventId,
+          arbitres_count: ac,
+          arbitres_min_level: al,
+          scoreurs_count: sc,
+          scoreurs_min_level: sl,
+          locked_at: null,
+        });
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM match_officials WHERE event_id = ?')) {
+      removeAll(db.matchOfficials, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE match_officials SET locked_at = strftime')) {
+      const row = db.matchOfficials.find((r) => r.event_id === a[0]);
+      if (row) row.locked_at = ts;
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE match_officials SET locked_at = NULL')) {
+      const row = db.matchOfficials.find((r) => r.event_id === a[0]);
+      if (row) row.locked_at = null;
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO event_official_responses')) {
+      const [eventId, userId, post, response] = a as [
+        string,
+        string,
+        string | null,
+        string,
+      ];
+      const row = db.officialResponses.find(
+        (r) => r.event_id === eventId && r.user_id === userId,
+      );
+      if (row) {
+        row.post = post;
+        row.response = response;
+        row.retained = 0;
+        row.updated_at = ts;
+      } else
+        db.officialResponses.push({
+          event_id: eventId,
+          user_id: userId,
+          post,
+          response,
+          retained: 0,
+          updated_at: ts,
+        });
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'UPDATE event_official_responses SET retained = 1 WHERE event_id = ? AND user_id = ?',
+      )
+    ) {
+      const row = db.officialResponses.find(
+        (r) => r.event_id === a[0] && r.user_id === a[1],
+      );
+      if (row) row.retained = 1;
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'UPDATE event_official_responses SET retained = 0 WHERE event_id = ?',
+      )
+    ) {
+      for (const r of db.officialResponses)
+        if (r.event_id === a[0]) r.retained = 0;
+      return { success: true };
+    }
+    if (
+      sql.startsWith('DELETE FROM event_official_responses WHERE event_id = ?')
+    ) {
+      removeAll(db.officialResponses, (r) => r.event_id === a[0]);
       return { success: true };
     }
     throw new Error(`FakeD1.run: requête non gérée: ${sql}`);

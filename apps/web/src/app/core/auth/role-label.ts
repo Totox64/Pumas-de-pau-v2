@@ -4,6 +4,8 @@ import type { Role } from '@pumas/shared-contracts';
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   joueur: 'Joueur',
   coach: 'Coach',
+  officiel: 'Officiel',
+  'officiel-admin': 'Admin officiels',
   'bureau-admin': 'Bureau',
 };
 
@@ -13,7 +15,9 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
  */
 export const ROLE_DISPLAY_ORDER: readonly Role[] = [
   'bureau-admin',
+  'officiel-admin',
   'coach',
+  'officiel',
   'joueur',
 ];
 

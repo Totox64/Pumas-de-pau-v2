@@ -1,0 +1,295 @@
+import type { MatchEventDto, TrainingEventDto } from '@pumas/shared-contracts';
+import {
+  buildDetail,
+  buildSummary,
+  canSee,
+  countsFor,
+  indexOfficials,
+  isEditable,
+  isEligiblePresent,
+} from './access';
+import type { OfficialResponseRow } from './official-responses';
+import type { CallerAccess } from './scope';
+
+const REQ = {
+  arbitre: { count: 2, minLevel: 1 },
+  scoreur: { count: 1, minLevel: 2 },
+};
+const MATCH: MatchEventDto = {
+  id: 'e1',
+  teamId: 't1',
+  type: 'match',
+  title: null,
+  startsAt: '2026-09-26T13:00',
+  endsAt: '2026-09-26T15:00',
+  meetingAt: null,
+  location: null,
+  notes: null,
+  officials: REQ,
+  locked: false,
+  lockedAt: null,
+  createdAt: '',
+  updatedAt: '',
+};
+const TRAINING: TrainingEventDto = {
+  ...MATCH,
+  id: 'e2',
+  type: 'entrainement',
+} as TrainingEventDto;
+const NOW = '2026-09-20T10:00';
+const officials = indexOfficials([
+  { id: 'helene', firstName: 'Hélène', lastName: 'Bidart', diplomas: ['AF2'] },
+  {
+    id: 'jm',
+    firstName: 'Jean-Marc',
+    lastName: 'Etchegaray',
+    diplomas: ['AF1', 'SF1'],
+  },
+  { id: 'claire', firstName: 'Claire', lastName: 'Moreau', diplomas: ['SF2'] },
+  {
+    id: 'thomas',
+    firstName: 'Thomas',
+    lastName: 'Sallenave',
+    diplomas: ['SF1'],
+  },
+]);
+const row = (
+  user_id: string,
+  post: string | null,
+  response: string,
+  retained = 0,
+): OfficialResponseRow => ({
+  event_id: 'e1',
+  user_id,
+  post,
+  response,
+  retained,
+  updated_at: '',
+});
+const access = (p: Partial<CallerAccess>): CallerAccess => ({
+  userId: 'jm',
+  teamScope: new Set(),
+  officialsAdmin: false,
+  official: null,
+  ...p,
+});
+
+describe('canSee / isEditable', () => {
+  it('coach : ses équipes, entraînements compris, éditables', () => {
+    const a = access({ teamScope: new Set(['t1']) });
+    expect(canSee(a, MATCH, undefined)).toBe(true);
+    expect(canSee(a, TRAINING, undefined)).toBe(true);
+    expect(isEditable(a, MATCH)).toBe(true);
+    expect(
+      canSee(access({ teamScope: new Set(['t9']) }), MATCH, undefined),
+    ).toBe(false);
+  });
+  it('admin officiels : tous les matchs, jamais les entraînements, non éditables', () => {
+    const a = access({ officialsAdmin: true });
+    expect(canSee(a, MATCH, undefined)).toBe(true);
+    expect(canSee(a, TRAINING, undefined)).toBe(false);
+    expect(isEditable(a, MATCH)).toBe(false);
+  });
+  it('officiel : matchs où il est éligible OU a répondu ; niveau insuffisant sans réponse → invisible', () => {
+    expect(
+      canSee(
+        access({ official: { arbitre: 1, scoreur: null } }),
+        MATCH,
+        undefined,
+      ),
+    ).toBe(true);
+    expect(
+      canSee(
+        access({ official: { arbitre: null, scoreur: 1 } }),
+        MATCH,
+        undefined,
+      ),
+    ).toBe(false);
+    expect(
+      canSee(
+        access({ official: { arbitre: null, scoreur: 1 } }),
+        MATCH,
+        row('jm', 'scoreur', 'present'),
+      ),
+    ).toBe(true);
+    expect(
+      canSee(
+        access({ official: { arbitre: 2, scoreur: 2 } }),
+        TRAINING,
+        undefined,
+      ),
+    ).toBe(false);
+    expect(
+      canSee(
+        access({ official: { arbitre: 2, scoreur: 2 } }),
+        {
+          ...MATCH,
+          officials: {
+            arbitre: { count: 0, minLevel: null },
+            scoreur: { count: 0, minLevel: null },
+          },
+        },
+        undefined,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('countsFor / isEligiblePresent', () => {
+  it('ne compte que les présents encore éligibles sur leur poste ; aucun retenu hors verrou', () => {
+    const rows = [
+      row('helene', 'arbitre', 'present', 1),
+      row('jm', 'arbitre', 'present'),
+      row('thomas', 'scoreur', 'present'),
+      row('claire', null, 'absent'),
+      row('inconnu', 'arbitre', 'present'),
+    ];
+    expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 requis
+    expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // plus officiel
+    expect(countsFor(MATCH, rows, officials)).toEqual({
+      arbitre: { present: 2, retained: 0 }, // `retained` n'a de sens que verrouillé
+      scoreur: { present: 0, retained: 0 },
+    });
+  });
+
+  it('verrouillé : les retenus comptent tels que figés (diplôme retiré depuis compris), comme la liste nominative', () => {
+    const locked = { ...MATCH, locked: true, lockedAt: 'x' };
+    const rows = [
+      row('helene', 'arbitre', 'present', 1),
+      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2 : plus éligible depuis le verrou
+      row('inconnu', 'arbitre', 'present', 1), // n'est plus officiel : hors liste
+    ];
+    const counts = countsFor(locked, rows, officials);
+    expect(counts).toEqual({
+      arbitre: { present: 1, retained: 1 },
+      scoreur: { present: 0, retained: 1 },
+    });
+    const detail = buildDetail(access({}), locked, rows, officials, NOW);
+    expect(detail.retained.arbitre).toHaveLength(counts.arbitre.retained);
+    expect(detail.retained.scoreur).toHaveLength(counts.scoreur.retained);
+  });
+});
+
+describe('buildSummary', () => {
+  it('résumé non nominatif avec mine pour un officiel, mine null sinon', () => {
+    const rows = [
+      row('helene', 'arbitre', 'present'),
+      row('jm', 'arbitre', 'present'),
+    ];
+    const s = buildSummary(
+      access({ official: { arbitre: 1, scoreur: 1 } }),
+      MATCH,
+      rows,
+      officials,
+      NOW,
+    );
+    expect(s).toEqual({
+      requirement: REQ,
+      locked: false,
+      lockedAt: null,
+      staffing: 'insufficient',
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
+      },
+      mine: {
+        eligiblePosts: ['arbitre'],
+        response: { response: 'present', post: 'arbitre' },
+        retained: false,
+        canRespond: true,
+      },
+    });
+    expect(
+      buildSummary(
+        access({ officialsAdmin: true }),
+        MATCH,
+        rows,
+        officials,
+        NOW,
+      ).mine,
+    ).toBeNull();
+  });
+  it('canRespond faux si verrouillé, commencé, ou aucun poste éligible', () => {
+    const me = access({ official: { arbitre: 1, scoreur: 1 } });
+    expect(
+      buildSummary(
+        me,
+        { ...MATCH, locked: true, lockedAt: 'x' },
+        [],
+        officials,
+        NOW,
+      ).mine?.canRespond,
+    ).toBe(false);
+    expect(
+      buildSummary(me, MATCH, [], officials, '2026-09-26T13:00').mine
+        ?.canRespond,
+    ).toBe(false);
+    expect(
+      buildSummary(
+        access({ official: { arbitre: null, scoreur: 1 } }),
+        MATCH,
+        [],
+        officials,
+        NOW,
+      ).mine?.canRespond,
+    ).toBe(false);
+  });
+});
+
+describe('buildDetail', () => {
+  const rows = [
+    row('helene', 'arbitre', 'present', 1),
+    row('jm', 'arbitre', 'present'),
+    row('claire', 'scoreur', 'present', 1),
+  ];
+  it('retenus vides tant que non verrouillé ; nominatifs, triés, une fois verrouillé ; admin null hors officiel-admin', () => {
+    const d = buildDetail(
+      access({ official: { arbitre: 1, scoreur: 1 } }),
+      MATCH,
+      rows,
+      officials,
+      NOW,
+    );
+    expect(d.retained).toEqual({ arbitre: [], scoreur: [] });
+    expect(d.admin).toBeNull();
+    const locked = buildDetail(
+      access({ teamScope: new Set(['t1']) }),
+      { ...MATCH, locked: true, lockedAt: '2026-09-22T16:42:00.000Z' },
+      rows,
+      officials,
+      NOW,
+    );
+    expect(locked.retained.arbitre.map((p) => p.lastName)).toEqual(['Bidart']);
+    expect(locked.retained.scoreur).toEqual([
+      { userId: 'claire', firstName: 'Claire', lastName: 'Moreau' },
+    ]);
+  });
+  it('admin : candidats éligibles ou ayant répondu, triés nom puis prénom, avec diplômes, réponse, retenu', () => {
+    const d = buildDetail(
+      access({ officialsAdmin: true }),
+      MATCH,
+      [...rows, row('thomas', null, 'absent')],
+      officials,
+      NOW,
+    );
+    expect(d.admin?.candidates.map((c) => c.lastName)).toEqual([
+      'Bidart',
+      'Etchegaray',
+      'Moreau',
+      'Sallenave',
+    ]);
+    expect(d.admin?.candidates[1]).toEqual({
+      userId: 'jm',
+      firstName: 'Jean-Marc',
+      lastName: 'Etchegaray',
+      diplomas: ['AF1', 'SF1'],
+      eligiblePosts: ['arbitre'],
+      response: { response: 'present', post: 'arbitre' },
+      retained: false,
+    });
+    expect(d.admin?.candidates[3]).toMatchObject({
+      eligiblePosts: [],
+      response: { response: 'absent' },
+    });
+  });
+});

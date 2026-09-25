@@ -15,7 +15,7 @@
     <mat-form-field appearance="outline" subscriptSizing="dynamic"
       ><mat-label>Équipe</mat-label>
       <mat-select formControlName="teamId" required>
-        @for (t of data.teams; track t.id) {
+        @for (t of editableTeams; track t.id) {
         <mat-option [value]="t.id">{{ t.name }}</mat-option> }
       </mat-select>
       @if (form.controls.teamId.hasError('required')) {
@@ -114,6 +114,40 @@
         [attr.maxlength]="textMax.notes"
       ></textarea>
     </mat-form-field>
+    @if (type() === 'match') {
+    <mat-expansion-panel
+      class="dlg__span dlg__officials"
+      data-testid="officials-panel"
+      [expanded]="expanded()"
+      (opened)="expanded.set(true); markOfficialsTouched()"
+      (closed)="expanded.set(false)"
+      [disabled]="locked"
+    >
+      <mat-expansion-panel-header>
+        <mat-panel-title>Officiels</mat-panel-title>
+        <mat-panel-description data-testid="officials-summary"
+          >{{ officialsSummary() }}</mat-panel-description
+        >
+      </mat-expansion-panel-header>
+      @if (locked) {
+      <p class="dlg__locked" data-testid="officials-locked">
+        La liste des officiels est verrouillée. Déverrouillez-la pour changer le
+        besoin, le type ou supprimer le match. Horaires, lieu et notes restent
+        modifiables.
+      </p>
+      } @else {
+      <app-officiels-besoin-champs
+        formControlName="officials"
+        (focusin)="markOfficialsTouched()"
+      />
+      @if (data.mode === 'create') {
+      <p class="dlg__hint">
+        Le changement d'équipe reprend son défaut tant que la section n'a pas
+        été ouverte et modifiée.
+      </p>
+      } }
+    </mat-expansion-panel>
+    }
   </form>
   @if (banner(); as b) {
   <div class="dlg__banner" role="alert" data-testid="server-banner">
@@ -140,6 +174,7 @@
     type="button"
     class="dlg__delete"
     data-testid="delete"
+    [disabled]="locked"
     (click)="askDelete()"
   >
     Supprimer

@@ -530,3 +530,69 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     expect(res.status).toBe(201);
   });
 });
+
+describe('Équipes — officiels par défaut', () => {
+  const REQ = {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  };
+
+  it('POST/PUT /teams portent officialDefaults ; null supprime ; besoin invalide → 400', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Jeunes' }))
+    ).json()) as { category: { id: string } };
+    const created = await admin(
+      '/api/teams',
+      json('POST', {
+        categoryId: cat.category.id,
+        name: 'U13',
+        officialDefaults: REQ,
+      }),
+    );
+    expect(created.status).toBe(201);
+    const team = (
+      (await created.json()) as {
+        team: { id: string; officialDefaults: unknown };
+      }
+    ).team;
+    expect(team.officialDefaults).toEqual(REQ);
+    expect(
+      (
+        await admin(
+          '/api/teams',
+          json('POST', {
+            categoryId: cat.category.id,
+            name: 'X',
+            officialDefaults: {
+              arbitre: { count: 1, minLevel: null },
+              scoreur: { count: 0, minLevel: null },
+            },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    const kept = await admin(
+      `/api/teams/${team.id}`,
+      json('PUT', { name: 'U13 A' }),
+    );
+    expect(
+      ((await kept.json()) as { team: { officialDefaults: unknown } }).team
+        .officialDefaults,
+    ).toEqual(REQ);
+    const cleared = await admin(
+      `/api/teams/${team.id}`,
+      json('PUT', { officialDefaults: null }),
+    );
+    expect(
+      ((await cleared.json()) as { team: { officialDefaults: unknown } }).team
+        .officialDefaults,
+    ).toBeNull();
+    const list = (await (await admin('/api/teams')).json()) as {
+      teams: { officialDefaults: unknown }[];
+    };
+    expect(list.teams[0].officialDefaults).toBeNull();
+  });
+});

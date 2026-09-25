@@ -48,7 +48,9 @@
 }
 .liste__row {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr) 132px 124px;
+  // Dernière piste à 188 px : tient la pastille de statut la plus large
+  // (« Présent · Scoreur ») sans déborder sur la colonne équipe.
+  grid-template-columns: 116px minmax(0, 1fr) 132px 188px;
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-4);
@@ -89,6 +91,21 @@
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
+.liste__officials {
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+.liste__state {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--pumas-gold);
+  vertical-align: -3px;
+  margin-right: 4px;
+  &[data-icon='lock'] {
+    color: var(--ink);
+  }
+}
 .liste__team {
   justify-self: start;
   padding: 4px 10px;
@@ -116,6 +133,9 @@
     border-color: var(--black);
   }
 }
+.liste__status {
+  justify-self: end;
+}
 .liste__cards {
   gap: var(--space-2);
 }
@@ -138,6 +158,7 @@
 }
 .liste__card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);

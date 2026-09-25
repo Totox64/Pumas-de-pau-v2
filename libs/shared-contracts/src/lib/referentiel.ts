@@ -41,6 +41,7 @@
 
 import { hasRole } from './auth';
 import type { Role } from './auth';
+import type { OfficialsRequirement } from './officiels';
 
 /**
  * Champs considérés comme **données personnelles** d'un joueur (classification
@@ -70,6 +71,8 @@ export interface TeamDto {
   readonly id: string;
   readonly categoryId: string;
   readonly name: string;
+  /** Besoin en officiels copié dans un match à sa création ; `null` = pas de défaut. */
+  readonly officialDefaults: OfficialsRequirement | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -212,12 +215,16 @@ export interface CategoryInput {
 export interface CreateTeamInput {
   readonly categoryId: string;
   readonly name: string;
+  /** `null` = supprimer, absent = inchangé. */
+  readonly officialDefaults?: OfficialsRequirement | null;
 }
 
 /** Mise à jour d'une équipe (champs optionnels). */
 export interface UpdateTeamInput {
   readonly categoryId?: string;
   readonly name?: string;
+  /** `null` = supprimer, absent = inchangé. */
+  readonly officialDefaults?: OfficialsRequirement | null;
 }
 
 /** Création d'un joueur (rattachement d'équipe optionnel dès la création). */

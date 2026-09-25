@@ -112,11 +112,12 @@ describe('calendrier — fenêtres et groupement', () => {
     const a = ev({ id: 'a', startsAt: '2026-09-21T19:00' });
     const b = ev({ id: 'b', startsAt: '2026-09-23T18:00' });
     const c = ev({ id: 'c', startsAt: '2026-09-23T19:00' });
-    expect(groupByDay([a, b, c])).toEqual([
+    const byStart = (e: EventDto) => dateOf(e.startsAt);
+    expect(groupByDay([a, b, c], byStart)).toEqual([
       { date: '2026-09-21', events: [a] },
       { date: '2026-09-23', events: [b, c] },
     ]);
-    expect(groupByDay([])).toEqual([]);
+    expect(groupByDay([], byStart)).toEqual([]);
   });
 });
 

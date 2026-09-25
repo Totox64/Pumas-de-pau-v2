@@ -135,6 +135,15 @@
     color: var(--pumas-gold-text);
     border: 1px solid var(--pumas-gold-light);
   }
+  &--officiel {
+    background: var(--pumas-gold-pale);
+    color: var(--pumas-gold-text);
+    border: 1px solid var(--pumas-gold-light);
+  }
+  &--officiel-admin {
+    background: var(--pumas-gold);
+    color: var(--ink);
+  }
 }
 .comptes__no-role {
   font-style: italic;
