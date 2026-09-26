@@ -327,7 +327,7 @@ courant**, pas l'historique du raisonnement.
   importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
 - **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
-  incompressible du runtime `@defer` ; bundle initial ~667 kB, marge ~3 kB ;
+  incompressible du runtime `@defer` ; bundle initial ~669 kB, marge < 1 kB ;
   vigilance accrue sur chaque nouveau `@defer` ou import Material initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
