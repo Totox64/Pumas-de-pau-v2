@@ -180,9 +180,10 @@ localisations différentes. Dépassement → `429 PUSH_TEST_RATE_LIMITED`, messa
 front « Patientez quelques secondes avant un nouvel essai. » (pas de
 resynchronisation, contrairement au `404`). L'écriture de cet horodatage est
 elle-même dans son propre `try/catch` : un échec KV (ex. plus d'une écriture
-par seconde sur la même clé) est loggé (`console.error`, sans endpoint) mais
-ne fait jamais échouer la réponse `202` ni l'envoi — l'horodatage est un
-garde-fou best effort, pas une condition d'envoi.
+par seconde sur la même clé) est loggé (`console.error`, sans endpoint) et
+refuse par défaut (`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) — un échec
+d'écriture sur cette clé signifie qu'un autre test vient tout juste d'y être
+horodaté.
 
 ### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
 ```

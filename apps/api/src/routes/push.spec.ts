@@ -391,7 +391,7 @@ describe('routes push (spec §4)', () => {
       );
     });
 
-    it('écriture KV refusée (> 1 écriture/s sur la clé) : 202 quand même, envoi fait, erreur loggée', async () => {
+    it('écriture KV refusée (> 1 écriture/s sur la clé) : refus par défaut (429), aucun envoi, erreur loggée', async () => {
       const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
       const h = await abonneEtConnecte('u1@x.fr', endpoint);
       vi.spyOn(h.cache, 'put').mockRejectedValueOnce(
@@ -402,10 +402,14 @@ describe('routes push (spec §4)', () => {
         .mockImplementation(() => undefined);
 
       const res = await tester(h, endpoint);
+      const corps = await res.json();
 
-      expect(res.status).toBe(202);
+      expect(res.status).toBe(429);
+      expect(corps).toMatchObject({
+        error: { code: PUSH_ERROR_CODES.TEST_RATE_LIMITED },
+      });
       await h.attendreDifferes();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith(
         expect.stringContaining('push-test'),
         expect.any(Error),
