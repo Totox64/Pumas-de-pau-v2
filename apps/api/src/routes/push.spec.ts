@@ -29,10 +29,14 @@ async function harness() {
   } as unknown as AppEnv['Bindings'];
 
   const differes: Promise<unknown>[] = [];
+  // Seuls `waitUntil`/`passThroughOnException` servent aux routes testées ;
+  // double partiel converti via `unknown`, comme les bindings ci-dessus.
   const ctx = {
-    waitUntil: (p: Promise<unknown>) => differes.push(p),
+    waitUntil: (p: Promise<unknown>) => {
+      differes.push(p);
+    },
     passThroughOnException: () => undefined,
-  } as ExecutionContext;
+  } as unknown as ExecutionContext;
 
   let cookie = '';
   async function request(path: string, init: RequestInit = {}) {
