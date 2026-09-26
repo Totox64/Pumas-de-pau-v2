@@ -130,13 +130,21 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
   équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
   `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
-  est désactivée sur son propre compte. Si l'appelant modifie ses propres
-  rôles (`bureau-admin` étant verrouillé pour soi), un premier clic sur
-  « Enregistrer » n'envoie rien : un bandeau l'avertit qu'il sera déconnecté
-  immédiatement (tout changement de rôles révoque les sessions, DT-032) et
-  qu'il devra se reconnecter ; un second clic confirme et envoie la requête.
-  C'est une confirmation front (UX) ; le garde-fou serveur (révocation) est
-  inchangé. La suppression ouvre `CompteDeleteDialog`, qui exige de
+  est désactivée sur son propre compte. Si l'appelant modifie un de ses
+  propres rôles (`bureau-admin` étant verrouillé pour soi), un encadré
+  « Vous modifiez vos propres rôles » s'affiche entre les blocs Rôles et
+  Diplômes dès la case cochée/décochée (disparaît si le set de rôles revient
+  à l'initial) ; « Enregistrer » envoie directement, sans confirmation
+  supplémentaire. À l'enregistrement, si ses diplômes ont aussi changé, ils
+  sont envoyés **avant** le `PUT /users/:id`, qui révoque sa propre session
+  (DT-032) : si l'envoi des diplômes échoue, rien n'est envoyé (bandeau
+  « Diplômes non enregistrés — Rien n'a été enregistré »). Au succès, le
+  dialogue ferme avec `{ kind: 'self-roles-updated' }` ; la page appelle
+  `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
+  sans risque puisque la session serveur est déjà révoquée —, renvoie à
+  `/login` et affiche un snackbar « Vos
+  rôles ont changé. Reconnectez-vous pour les appliquer. ». La suppression
+  ouvre `CompteDeleteDialog`, qui exige de
   **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
   bouton supprimer est également désactivé sur son propre compte. En
   `scope: 'officiels'` (`officiel-admin` sans `bureau-admin`), la liste est
@@ -212,8 +220,8 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   compte concerné, cocher/décocher un rôle, enregistrer — le compte visé
   perd immédiatement ses sessions actives si ses rôles changent, et reçoit
   ses nouveaux rôles à sa prochaine connexion. Sur son propre compte, un
-  premier « Enregistrer » se contente d'avertir de la déconnexion à venir ;
-  le second clic confirme et envoie la requête.
+  encadré avertit dès la case cochée/décochée, et l'enregistrement le
+  déconnecte immédiatement et le renvoie à `/login`.
 - **Supprimer un compte** (réservé `bureau-admin`) : dialogue d'édition →
   « Supprimer » → saisir `SUPPRIMER` → confirmer. Indisponible sur son
   propre compte.
@@ -267,4 +275,4 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-09-22
+2026-09-25

@@ -145,14 +145,18 @@ en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
 navigation publique (`app.ts` / `app.html` / `app.scss`) :
 - **Étendu (≥ 960 px)** : plaque `--black`, lockup SVG à gauche, liens de
   navigation en ligne 14 px `--nav-item`, lien actif blanc souligné
-  `2px solid --pumas-gold` ; à droite, badges de rôle (`--font-label` 12 px
-  capitales, or sur `--ink`), email tronqué, bouton « Déconnexion »/« Connexion »
-  en contour clair `--nav-item`.
+  `2px solid --pumas-gold` ; à droite, badges de rôle nommés (`--font-label`
+  12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
+  DT-032 (Bureau · Admin officiels · Coach · Officiel · Joueur) ; au-delà,
+  une puce « +N » de même style pilule or suit, détail des rôles restants
+  (« Coach · Officiel · Joueur ») en tooltip `MatTooltip` (focus clavier
+  inclus) et en `aria-label` ; puis email tronqué, bouton
+  « Déconnexion »/« Connexion » en contour clair `--nav-item`.
 - **Compact (56 px)** : hamburger, titre de la page courante en
   `--font-label` 17 px capitales or ; **rôles** — un seul rôle : badge nommé
   inchangé ; **plusieurs rôles** : repliés en une vignette Material chiffrée
   (icône `badge` + `MatBadge` au nombre de rôles, or sur `--ink`) pour laisser
-  la pleine largeur au titre, détail (« Bureau · Coach · Joueur », ordre
+  la pleine largeur au titre, détail (« Bureau · Coach » ou davantage, ordre
   DT-032) en tooltip `MatTooltip` (survol souris, focus clavier, appui long
   tactile) et en `aria-label` ;
   aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
@@ -267,4 +271,4 @@ construit exclusivement sur les tokens ci-dessus.
   `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-09-20.
+**Dernière mise à jour** : 2026-09-25.

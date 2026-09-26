@@ -130,7 +130,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   racine) : état de session réactif par **signal** (`currentUser`, `roles`
   dérivé — `[]` par défaut, `isAuthenticated`). Expose
   `register`/`login`/`logout`/`ensureHydrated`. Les appels HTTP utilisent
-  `withCredentials: true` pour transmettre le cookie de session.
+  `withCredentials: true` pour transmettre le cookie de session. `logout()`
+  n'efface l'état local qu'au succès du `POST /auth/logout` (sur échec, la
+  session serveur peut survivre) ; `clearLocalSession()` l'efface sans appel,
+  réservé à une session déjà révoquée côté serveur (ses propres rôles
+  changés, DT-032).
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
   lever en cas de `401`. C'est un **reflet UX**, jamais la source de vérité
@@ -168,17 +172,25 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   « Comptes »), pilotées par `AuthService`/`hasRole` — en liens en ligne au
   format étendu (≥ 960 px), en menu latéral superposé au format compact.
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
-  `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Coach ·
-  Joueur, un badge par rôle porté). En format compact, sur Android/iOS et tant
-  que l'app n'est pas installée, un bouton « Installer » (`showInstallButton`,
-  DT-037 — voir [`installation-pwa.md`](installation-pwa.md)) précède les
-  badges dans la barre. **En compact**, les badges nommés se replient en une
-  vignette Material chiffrée (nombre de rôles) pour laisser la place au titre
-  de page : dès **deux rôles** portés, ou dès **un seul rôle** quand le bouton
+  `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Admin
+  officiels · Coach · Officiel · Joueur). Les badges nommés en ligne sont
+  limités aux deux premiers de cet ordre (`visibleRoleBadges`,
+  `MAX_VISIBLE_ROLE_BADGES = 2`) ; au-delà de deux rôles portés, une puce
+  « +N » (même style pilule or, `app-shell__badge--overflow`,
+  `data-testid="role-badges-overflow"`) suit les deux badges visibles, N
+  étant le nombre de rôles restants (`hiddenRoleBadges`) — ceux-ci restent
+  accessibles en tooltip `MatTooltip` (focusable au clavier via
+  `tabindex="0"`) et en `aria-label` (« Autres rôles : … »). En format
+  compact, sur Android/iOS et tant que l'app n'est pas installée, un bouton
+  « Installer » (`showInstallButton`, DT-037 — voir
+  [`installation-pwa.md`](installation-pwa.md)) précède les badges dans la
+  barre. **En compact**, les badges nommés se replient en une vignette
+  Material chiffrée (nombre de rôles) pour laisser la place au titre de
+  page : dès **deux rôles** portés, ou dès **un seul rôle** quand le bouton
   « Installer » est déjà affiché ; le détail des rôles reste accessible en
   tooltip (survol souris, focus clavier, appui long tactile) et en
-  `aria-label` — un seul rôle en compact sans bouton « Installer », ou le
-  format étendu, affichent toujours les badges nommés en ligne.
+  `aria-label` — un seul rôle en compact sans bouton « Installer » affiche
+  toujours son badge nommé seul.
   Déconnexion/connexion depuis la barre en étendu, depuis le pied du menu
   latéral en compact. Le titre de la page courante (barre compacte + onglet
   navigateur « Titre · Pumas de Pau ») vient de
@@ -278,4 +290,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-09-23
+2026-09-25

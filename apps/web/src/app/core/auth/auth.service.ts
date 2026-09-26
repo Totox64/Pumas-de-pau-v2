@@ -76,7 +76,9 @@ export class AuthService {
   /**
    * Déconnexion : désabonne d'abord cet appareil des notifications push
    * (DF-008, appareil partagé — session encore valide pour le DELETE, best
-   * effort, jamais bloquant), puis ferme la session et efface l'état local.
+   * effort, jamais bloquant), puis ferme la session et efface l'état local
+   * **si l'appel réussit**. Sur échec, le cookie et la session serveur
+   * peuvent survivre : l'UI ne doit pas se montrer déconnectée.
    */
   logout(): Observable<void> {
     return defer(() => this.desabonnerCetAppareil()).pipe(
@@ -85,13 +87,18 @@ export class AuthService {
           withCredentials: true,
         }),
       ),
-      tap(() => {
-        this.userSignal.set(null);
-        // Session connue comme fermée : inutile de la re-vérifier au
-        // serveur, on court-circuite une future hydratation.
-        this.hydration$ = of(null);
-      }),
+      tap(() => this.clearLocalSession()),
     );
+  }
+
+  /** Efface l'état de session local sans appel serveur. Réservé aux cas où la
+   * session est **déjà révoquée côté serveur** (changement de ses propres
+   * rôles, DT-032) et où seul le reflet local reste à nettoyer. */
+  clearLocalSession(): void {
+    this.userSignal.set(null);
+    // Session connue comme fermée : inutile de la re-vérifier au serveur, on
+    // court-circuite une future hydratation.
+    this.hydration$ = of(null);
   }
 
   /**

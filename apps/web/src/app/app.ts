@@ -17,6 +17,9 @@ import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import { AccountMenu } from './shared/account-menu/account-menu';
 
+/** Nombre maximal de badges de rôle nommés affichés en ligne. */
+const MAX_VISIBLE_ROLE_BADGES = 2;
+
 /**
  * Composant racine : app shell mobile-first (DT-009/010, charte §E).
  *
@@ -130,6 +133,24 @@ export class App {
   /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>
     orderedRoleLabels(this.auth.roles()),
+  );
+
+  /**
+   * Badges nommés affichés en ligne : les `MAX_VISIBLE_ROLE_BADGES` premiers,
+   * les suivants passent derrière la puce « +N » (`hiddenRoleBadges`).
+   */
+  protected readonly visibleRoleBadges = computed(() =>
+    this.roleBadges().slice(0, MAX_VISIBLE_ROLE_BADGES),
+  );
+
+  /** Rôles au-delà des badges visibles : compte de la puce « +N ». */
+  protected readonly hiddenRoleBadges = computed(() =>
+    this.roleBadges().slice(MAX_VISIBLE_ROLE_BADGES),
+  );
+
+  /** Détail des rôles de la puce « +N » (tooltip + `aria-label`). */
+  protected readonly hiddenRoleSummary = computed(() =>
+    this.hiddenRoleBadges().join(' · '),
   );
 
   /**

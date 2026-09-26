@@ -6,8 +6,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   AccountDto,
@@ -82,6 +82,8 @@ function setup(dialogOpen = vi.fn()) {
           currentUser: () => ME,
           roles: () => ME.roles,
           isAuthenticated: () => true,
+          logout: vi.fn().mockReturnValue(of(undefined)),
+          clearLocalSession: vi.fn(),
         },
       },
     ],
@@ -247,6 +249,39 @@ describe('Comptes (page bureau-admin)', () => {
       .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
+  });
+
+  it('déconnecte et renvoie au login après un changement de ses propres rôles', () => {
+    const open = vi.fn().mockReturnValue({
+      afterClosed: () => of({ kind: 'self-roles-updated' }),
+    });
+    const { fixture } = setup(open);
+    const auth = TestBed.inject(AuthService) as unknown as {
+      logout: ReturnType<typeof vi.fn>;
+    };
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    fixture.componentInstance['openEdit'](ACCOUNTS[1]);
+    expect(auth.logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('nettoie la session locale et renvoie au login même si la déconnexion échoue', () => {
+    const open = vi.fn().mockReturnValue({
+      afterClosed: () => of({ kind: 'self-roles-updated' }),
+    });
+    const { fixture } = setup(open);
+    const auth = TestBed.inject(AuthService) as unknown as {
+      logout: ReturnType<typeof vi.fn>;
+      clearLocalSession: ReturnType<typeof vi.fn>;
+    };
+    auth.logout.mockReturnValue(throwError(() => new Error('réseau')));
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
+    fixture.componentInstance['openEdit'](ACCOUNTS[1]);
+    expect(auth.clearLocalSession).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/login');
   });
 
   it('affiche la colonne Diplômes (chips) et « Aucun diplôme »', () => {
