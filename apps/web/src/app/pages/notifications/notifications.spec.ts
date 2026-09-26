@@ -5,6 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { PUSH_ERROR_CODES } from '@pumas/shared-contracts';
+import { ICONE_APP } from '../../core/pwa/guide-installation';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
 import { PushService, type EtatPush } from '../../core/push/push.service';
@@ -113,6 +115,12 @@ describe('Notifications — état ios-non-installee', () => {
     expect(lien?.textContent).toContain("Installer l'application");
     expect(lien?.getAttribute('href')).toBe('/installation?os=ios');
   });
+
+  it('affiche l’icône partagée de l’app (chemin absolu)', async () => {
+    const { fixture } = await rendre({ etat: 'ios-non-installee' });
+    const icone = q<HTMLImageElement>(fixture, '[data-testid="etat-ios"] img');
+    expect(icone?.getAttribute('src')).toBe(ICONE_APP);
+  });
 });
 
 describe('Notifications — état permission-refusee', () => {
@@ -217,6 +225,22 @@ describe('Notifications — état desactive', () => {
       "L'activation n'a pas abouti. Vérifiez votre connexion et réessayez.",
     );
   });
+
+  it('activer() rejeté alors que l’état est passé à permission-refusee : aucun message d’erreur', async () => {
+    const { fixture, push } = await rendre({ etat: 'desactive' });
+    push.activer.mockImplementation(async () => {
+      // Refus au prompt navigateur : l'état bascule avant le rejet.
+      push.etat.set('permission-refusee');
+      throw new Error('permission refusée');
+    });
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(q(fixture, '[data-testid="etat-permission-refusee"]')).toBeTruthy();
+    expect(q(fixture, '[data-testid="message-erreur"]')).toBeFalsy();
+  });
 });
 
 describe('Notifications — état active', () => {
@@ -268,7 +292,9 @@ describe('Notifications — état active', () => {
 
   it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par desactiver()', async () => {
     const { fixture, push } = await rendre({ etat: 'active' });
-    push.envoyerTest.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+    push.envoyerTest.mockRejectedValue(
+      erreurApi(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
+    );
     push.desactiver.mockImplementation(async () => {
       push.etat.set('desactive');
     });
@@ -285,4 +311,103 @@ describe('Notifications — état active', () => {
     );
     expect(q(fixture, '[data-testid="etat-desactive"]')).toBeTruthy();
   });
+
+  it('un 404 sans le code PUSH_SUBSCRIPTION_NOT_FOUND reste un échec d’envoi générique', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    push.envoyerTest.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(push.desactiver).not.toHaveBeenCalled();
+    expect(q(fixture, '[data-testid="message-erreur"]')?.textContent).toContain(
+      "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez.",
+    );
+  });
+
+  it('un test refusé pour cadence (429 PUSH_TEST_RATE_LIMITED) invite à patienter', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    push.envoyerTest.mockRejectedValue(
+      erreurApi(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
+    );
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(push.desactiver).not.toHaveBeenCalled();
+    expect(q(fixture, '[data-testid="message-test"]')).toBeFalsy();
+    const message = q(fixture, '[data-testid="message-erreur"]');
+    expect(message?.getAttribute('role')).toBe('alert');
+    expect(message?.textContent).toContain(
+      'Patientez quelques secondes avant un nouvel essai.',
+    );
+  });
+
+  it('Désactiver : appelle desactiver() une fois et efface le message de test', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(q(fixture, '[data-testid="message-test"]')).toBeTruthy();
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(push.desactiver).toHaveBeenCalledOnce();
+    expect(q(fixture, '[data-testid="message-test"]')).toBeFalsy();
+  });
+
+  it('Désactiver en échec : message role="alert" « La désactivation n’a pas abouti… »', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    push.desactiver.mockRejectedValue(new Error('réseau indisponible'));
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const message = q(fixture, '[data-testid="message-erreur"]');
+    expect(message?.getAttribute('role')).toBe('alert');
+    expect(message?.textContent).toContain(
+      "La désactivation n'a pas abouti. Vérifiez votre connexion et réessayez.",
+    );
+  });
+
+  it('Désactiver occupé : bouton désactivé, aria-busy, un second tap ne relance rien', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    let resoudre!: () => void;
+    push.desactiver.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resoudre = resolve;
+        }),
+    );
+    const bouton = () =>
+      q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]');
+
+    bouton()?.click();
+    fixture.detectChanges();
+
+    expect(bouton()?.disabled).toBe(true);
+    expect(bouton()?.getAttribute('aria-busy')).toBe('true');
+    expect(bouton()?.textContent).toContain('Désactivation…');
+    bouton()?.click();
+    expect(push.desactiver).toHaveBeenCalledOnce();
+
+    resoudre();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(bouton()?.disabled).toBe(false);
+    expect(bouton()?.getAttribute('aria-busy')).toBeNull();
+  });
 });
+
+/** Erreur HTTP portant l'enveloppe d'erreur partagée de l'API (DT-027). */
+function erreurApi(status: number, code: string): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status,
+    error: { error: { code, message: 'x' } },
+  });
+}

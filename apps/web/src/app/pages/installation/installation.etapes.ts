@@ -1,7 +1,4 @@
-import type { Plateforme } from '../../core/pwa/plateforme';
-
-/** Système visé par un guide d'installation. */
-export type Os = Exclude<Plateforme, 'autre'>;
+import type { Os } from '../../core/pwa/guide-installation';
 
 export interface EtapeInstallation {
   readonly titre: string;
@@ -12,9 +9,6 @@ export interface EtapeInstallation {
 }
 
 const DOSSIER = '/installation/';
-
-/** Icône de l'app (encart « déjà installée »). */
-export const ICONE_APP = `${DOSSIER}pumas-icone.svg`;
 
 /**
  * Contenu des guides (maquette « Pages Installation », écran 07). Le texte

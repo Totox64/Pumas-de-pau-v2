@@ -14,7 +14,8 @@ import {
   InstallationService,
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
-import { ETAPES, ICONE_APP, type Os } from './installation.etapes';
+import { estOs, ICONE_APP, type Os } from '../../core/pwa/guide-installation';
+import { ETAPES } from './installation.etapes';
 
 /**
  * Retour affiché puis annoncé après la boîte native. Annoncé via
@@ -80,7 +81,7 @@ export class Installation {
     // écraser ce choix : `plateforme` est figée à la détection initiale par
     // `InstallationService`, jamais réémise après coup).
     const os = this.route.snapshot.queryParamMap.get('os');
-    if (os === 'ios' || os === 'android') this.osChoisi.set(os);
+    if (estOs(os)) this.osChoisi.set(os);
   }
 
   protected choisirOs(os: Os): void {

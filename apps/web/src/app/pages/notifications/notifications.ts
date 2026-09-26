@@ -1,11 +1,13 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { PUSH_ERROR_CODES } from '@pumas/shared-contracts';
 import { fromEvent } from 'rxjs';
+import { apiErrorCode } from '../../core/http/api-error';
+import { ICONE_APP, type Os } from '../../core/pwa/guide-installation';
 import { InstallationService } from '../../core/pwa/installation.service';
 import { PushService } from '../../core/push/push.service';
 
@@ -31,7 +33,11 @@ export class Notifications {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly etat = this.push.etat;
+  protected readonly iconeApp = ICONE_APP;
+  /** Lien profond vers le guide iOS de /installation (`?os=`). */
+  protected readonly paramsGuideIos: { readonly os: Os } = { os: 'ios' };
   protected readonly activationEnCours = signal(false);
+  protected readonly desactivationEnCours = signal(false);
   protected readonly erreur = signal<string | null>(null);
   protected readonly testEnvoye = signal(false);
   protected readonly testBloque = signal(false);
@@ -71,13 +77,20 @@ export class Notifications {
   }
 
   protected async desactiver(): Promise<void> {
+    // Garde en plus du `disabled` : un second tap ne relance pas de DELETE.
+    if (this.desactivationEnCours()) return;
     this.erreur.set(null);
     this.testEnvoye.set(false);
-    await this.push.desactiver().catch(() => {
+    this.desactivationEnCours.set(true);
+    try {
+      await this.push.desactiver();
+    } catch {
       this.erreur.set(
         "La désactivation n'a pas abouti. Vérifiez votre connexion et réessayez.",
       );
-    });
+    } finally {
+      this.desactivationEnCours.set(false);
+    }
   }
 
   protected async envoyerTest(): Promise<void> {
@@ -93,12 +106,15 @@ export class Notifications {
       );
     } catch (cause) {
       this.testEnvoye.set(false);
-      if (cause instanceof HttpErrorResponse && cause.status === 404) {
+      const code = apiErrorCode(cause);
+      if (code === PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND) {
         // Abonnement purgé côté serveur : resynchroniser le navigateur.
         await this.push.desactiver().catch(() => undefined);
         this.erreur.set(
           "Cet appareil n'était plus inscrit. Réactivez les notifications.",
         );
+      } else if (code === PUSH_ERROR_CODES.TEST_RATE_LIMITED) {
+        this.erreur.set('Patientez quelques secondes avant un nouvel essai.');
       } else {
         this.erreur.set(
           "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez.",

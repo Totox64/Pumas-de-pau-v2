@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ETAPES, ICONE_APP } from './installation.etapes';
+import { ETAPES } from './installation.etapes';
 
 /**
  * Garde-fou statique (même esprit que `pwa-manifest.spec.ts`) : chaque
@@ -31,9 +31,5 @@ describe('Étapes d’installation — contenu et illustrations', () => {
         `${etape.image} manquante`,
       ).toBe(true);
     }
-  });
-
-  it('l’icône de l’app existe sur disque', () => {
-    expect(existsSync(join(publicDir, ICONE_APP))).toBe(true);
   });
 });

@@ -66,9 +66,11 @@
         type="button"
         class="notif__bouton notif__bouton--contour"
         data-testid="bouton-desactiver"
+        [disabled]="desactivationEnCours()"
+        [attr.aria-busy]="desactivationEnCours() || null"
         (click)="desactiver()"
       >
-        Désactiver
+        {{ desactivationEnCours() ? 'Désactivation…' : 'Désactiver' }}
       </button>
     </div>
     @if (erreur()) {
@@ -92,7 +94,7 @@
   } @case ('ios-non-installee') {
   <div class="notif__ios" data-testid="etat-ios">
     <img
-      src="installation/pumas-icone.svg"
+      [src]="iconeApp"
       alt=""
       class="notif__ios-icone"
       width="40"
@@ -107,7 +109,7 @@
       >
       <a
         routerLink="/installation"
-        [queryParams]="{ os: 'ios' }"
+        [queryParams]="paramsGuideIos"
         class="notif__lien"
         data-testid="lien-installation"
         >Installer l'application</a
