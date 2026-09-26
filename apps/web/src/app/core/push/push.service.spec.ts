@@ -14,9 +14,9 @@ import { PushService } from './push.service';
 
 /** Abonnement factice conforme au brief (endpoint + toJSON + unsubscribe). */
 const abonnementFactice = {
-  endpoint: 'https://p.s/1',
+  endpoint: 'https://fcm.googleapis.com/fcm/send/1',
   toJSON: () => ({
-    endpoint: 'https://p.s/1',
+    endpoint: 'https://fcm.googleapis.com/fcm/send/1',
     keys: { p256dh: 'BPk', auth: 'aBc' },
   }),
   unsubscribe: vi.fn().mockResolvedValue(true),
@@ -172,7 +172,7 @@ describe('PushService — activer', () => {
     });
     expect(putReq.request.withCredentials).toBe(true);
     expect(putReq.request.body).toEqual({
-      endpoint: 'https://p.s/1',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
       p256dh: 'BPk',
       auth: 'aBc',
     });
@@ -292,7 +292,9 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
       url: '/api/push/abonnement',
     });
     expect(deleteReq.request.withCredentials).toBe(true);
-    expect(deleteReq.request.body).toEqual({ endpoint: 'https://p.s/1' });
+    expect(deleteReq.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
     deleteReq.flush(null, { status: 204, statusText: 'No Content' });
 
     await desactivation;
@@ -313,7 +315,9 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
       url: '/api/push/test',
     });
     expect(postReq.request.withCredentials).toBe(true);
-    expect(postReq.request.body).toEqual({ endpoint: 'https://p.s/1' });
+    expect(postReq.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
     postReq.flush(null, { status: 202, statusText: 'Accepted' });
 
     await envoi;

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import {
   PUSH_ERROR_CODES,
-  estAbonnementPushValide,
-  estRequeteEndpointPush,
+  isValidPushSubscription,
+  isPushEndpointRequest,
   type PushPublicKeyResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -38,7 +38,7 @@ pushRoute.get('/push/cle-publique', requireAuth, (c) => {
 
 pushRoute.put('/push/abonnement', requireAuth, async (c) => {
   const corps = await readJson(c);
-  if (!estAbonnementPushValide(corps)) {
+  if (!isValidPushSubscription(corps)) {
     return error(
       c,
       400,
@@ -57,7 +57,7 @@ pushRoute.put('/push/abonnement', requireAuth, async (c) => {
 
 pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
   const corps = await readJson(c);
-  if (!estRequeteEndpointPush(corps)) {
+  if (!isPushEndpointRequest(corps)) {
     return error(
       c,
       400,
@@ -76,7 +76,7 @@ pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
 
 pushRoute.post('/push/test', requireAuth, async (c) => {
   const corps = await readJson(c);
-  if (!estRequeteEndpointPush(corps)) {
+  if (!isPushEndpointRequest(corps)) {
     return error(
       c,
       400,

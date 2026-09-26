@@ -22,45 +22,89 @@ const sub = (endpoint: string, userId: string) => ({
 describe('push/subscriptions (repository D1)', () => {
   it('upsert : crée puis réassigne un endpoint à un autre compte', async () => {
     const { d1 } = db();
-    await upsertSubscription(d1, sub('https://p.s/1', 'u1'));
-    await upsertSubscription(d1, sub('https://p.s/1', 'u2'));
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/1', 'u1'),
+    );
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/1', 'u2'),
+    );
 
-    const row = await getSubscription(d1, 'https://p.s/1');
+    const row = await getSubscription(
+      d1,
+      'https://fcm.googleapis.com/fcm/send/1',
+    );
     expect(row?.user_id).toBe('u2');
     await expect(listSubscriptionsOfUsers(d1, ['u1'])).resolves.toEqual([]);
   });
 
   it('liste les abonnements de plusieurs utilisateurs (multi-appareils)', async () => {
     const { d1 } = db();
-    await upsertSubscription(d1, sub('https://p.s/a', 'u1'));
-    await upsertSubscription(d1, sub('https://p.s/b', 'u1'));
-    await upsertSubscription(d1, sub('https://p.s/c', 'u2'));
-    await upsertSubscription(d1, sub('https://p.s/d', 'u3'));
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/a', 'u1'),
+    );
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/b', 'u1'),
+    );
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/c', 'u2'),
+    );
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/d', 'u3'),
+    );
 
     const rows = await listSubscriptionsOfUsers(d1, ['u1', 'u2']);
     expect(rows.map((r) => r.endpoint).sort()).toEqual([
-      'https://p.s/a',
-      'https://p.s/b',
-      'https://p.s/c',
+      'https://fcm.googleapis.com/fcm/send/a',
+      'https://fcm.googleapis.com/fcm/send/b',
+      'https://fcm.googleapis.com/fcm/send/c',
     ]);
   });
 
   it('deleteSubscriptionOfUser ne supprime pas l’abonnement d’un autre compte', async () => {
     const { d1 } = db();
-    await upsertSubscription(d1, sub('https://p.s/1', 'u1'));
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/1', 'u1'),
+    );
 
-    await deleteSubscriptionOfUser(d1, 'https://p.s/1', 'u2');
-    expect(await getSubscription(d1, 'https://p.s/1')).not.toBeNull();
+    await deleteSubscriptionOfUser(
+      d1,
+      'https://fcm.googleapis.com/fcm/send/1',
+      'u2',
+    );
+    expect(
+      await getSubscription(d1, 'https://fcm.googleapis.com/fcm/send/1'),
+    ).not.toBeNull();
 
-    await deleteSubscriptionOfUser(d1, 'https://p.s/1', 'u1');
-    expect(await getSubscription(d1, 'https://p.s/1')).toBeNull();
+    await deleteSubscriptionOfUser(
+      d1,
+      'https://fcm.googleapis.com/fcm/send/1',
+      'u1',
+    );
+    expect(
+      await getSubscription(d1, 'https://fcm.googleapis.com/fcm/send/1'),
+    ).toBeNull();
   });
 
   it('deleteSubscriptionByEndpoint purge sans condition de compte (410)', async () => {
     const { d1 } = db();
-    await upsertSubscription(d1, sub('https://p.s/1', 'u1'));
-    await deleteSubscriptionByEndpoint(d1, 'https://p.s/1');
-    expect(await getSubscription(d1, 'https://p.s/1')).toBeNull();
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/1', 'u1'),
+    );
+    await deleteSubscriptionByEndpoint(
+      d1,
+      'https://fcm.googleapis.com/fcm/send/1',
+    );
+    expect(
+      await getSubscription(d1, 'https://fcm.googleapis.com/fcm/send/1'),
+    ).toBeNull();
   });
 
   it('la suppression d’un utilisateur purge ses abonnements (cascade)', async () => {
@@ -80,7 +124,10 @@ describe('push/subscriptions (repository D1)', () => {
       created_at: 'now',
       updated_at: 'now',
     });
-    await upsertSubscription(d1, sub('https://p.s/1', 'u1'));
+    await upsertSubscription(
+      d1,
+      sub('https://fcm.googleapis.com/fcm/send/1', 'u1'),
+    );
 
     await fake.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
 

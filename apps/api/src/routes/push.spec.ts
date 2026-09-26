@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PUSH_AUTH_LENGTH, PUSH_P256DH_LENGTH } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
@@ -77,7 +78,9 @@ function json(method: string, body: unknown): RequestInit {
   };
 }
 
-async function corpsAbonnement(endpoint = 'https://p.s/1') {
+async function corpsAbonnement(
+  endpoint = 'https://fcm.googleapis.com/fcm/send/1',
+) {
   return { endpoint, ...(await genererClesAbonnement()) };
 }
 
@@ -102,6 +105,12 @@ describe('routes push (spec §4)', () => {
       const res = await h.request(path, init);
       expect(res.status, path).toBe(401);
     }
+  });
+
+  it('les clés de test ont les tailles exactes d’un vrai navigateur', async () => {
+    const cles = await genererClesAbonnement();
+    expect(cles.p256dh).toHaveLength(PUSH_P256DH_LENGTH);
+    expect(cles.auth).toHaveLength(PUSH_AUTH_LENGTH);
   });
 
   it('GET cle-publique renvoie la clé VAPID publique de l’env', async () => {
@@ -134,9 +143,22 @@ describe('routes push (spec §4)', () => {
   it('PUT abonnement invalide : 400 VALIDATION_ERROR, rien en base', async () => {
     const h = await harness();
     await h.connecter('a@x.fr');
+    const cles = await genererClesAbonnement();
     const invalides = [
-      { endpoint: 'http://p.s/1', p256dh: 'k', auth: 'a' },
-      { endpoint: 'https://p.s/1', p256dh: '', auth: 'a' },
+      { endpoint: 'http://fcm.googleapis.com/fcm/send/1', ...cles },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+        ...cles,
+        p256dh: '',
+      },
+      // Hôte hors liste blanche des push services (anti-SSRF).
+      { endpoint: 'https://interne.example/1', ...cles },
+      // Clé de taille inexacte (65 octets attendus pour p256dh).
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+        ...cles,
+        p256dh: cles.p256dh.slice(1),
+      },
       {},
     ];
     for (const corps of invalides) {
@@ -152,7 +174,10 @@ describe('routes push (spec §4)', () => {
   it('DELETE abonnement invalide : 400 VALIDATION_ERROR', async () => {
     const h = await harness();
     await h.connecter('a@x.fr');
-    const invalides = [{ endpoint: 'http://p.s/1' }, {}];
+    const invalides = [
+      { endpoint: 'http://fcm.googleapis.com/fcm/send/1' },
+      {},
+    ];
     for (const corps of invalides) {
       const res = await h.request(
         '/api/push/abonnement',
@@ -192,7 +217,10 @@ describe('routes push (spec §4)', () => {
   it('POST test invalide : 400 VALIDATION_ERROR, aucun envoi', async () => {
     const h = await harness();
     await h.connecter('a@x.fr');
-    const invalides = [{ endpoint: 'http://p.s/1' }, {}];
+    const invalides = [
+      { endpoint: 'http://fcm.googleapis.com/fcm/send/1' },
+      {},
+    ];
     for (const corps of invalides) {
       const res = await h.request('/api/push/test', json('POST', corps));
       expect(res.status).toBe(400);
@@ -209,7 +237,9 @@ describe('routes push (spec §4)', () => {
     await h.connecter('u1@x.fr');
     const res = await h.request(
       '/api/push/test',
-      json('POST', { endpoint: 'https://p.s/jamais-abonne' }),
+      json('POST', {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/jamais-abonne',
+      }),
     );
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toMatchObject({
@@ -222,20 +252,22 @@ describe('routes push (spec §4)', () => {
   it('POST test : 202 et envoi au seul appareil visé', async () => {
     const h = await harness();
     await h.connecter('u1@x.fr');
-    const a = await corpsAbonnement('https://p.s/a');
-    const b = await corpsAbonnement('https://p.s/b');
+    const a = await corpsAbonnement('https://fcm.googleapis.com/fcm/send/a');
+    const b = await corpsAbonnement('https://fcm.googleapis.com/fcm/send/b');
     await h.request('/api/push/abonnement', json('PUT', a));
     await h.request('/api/push/abonnement', json('PUT', b));
 
     const res = await h.request(
       '/api/push/test',
-      json('POST', { endpoint: 'https://p.s/a' }),
+      json('POST', { endpoint: 'https://fcm.googleapis.com/fcm/send/a' }),
     );
     expect(res.status).toBe(202);
     await h.attendreDifferes();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://p.s/a');
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://fcm.googleapis.com/fcm/send/a',
+    );
   });
 
   it('POST test sur l’endpoint d’autrui : 404, aucun envoi', async () => {

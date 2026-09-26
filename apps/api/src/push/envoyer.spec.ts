@@ -49,16 +49,16 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
   };
 
   it('poste un corps chiffré et signé VAPID vers chaque abonnement', async () => {
-    await abonner('https://p.s/a', 'u1');
-    await abonner('https://p.s/b', 'u1');
+    await abonner('https://fcm.googleapis.com/fcm/send/a', 'u1');
+    await abonner('https://fcm.googleapis.com/fcm/send/b', 'u1');
 
     await envoyerPush(env, ['u1'], notif);
 
     // Envois parallèles : l'ordre des appels n'est pas garanti.
     const appels = fetchMock.mock.calls as [string, RequestInit][];
     expect(appels.map(([url]) => url).sort()).toEqual([
-      'https://p.s/a',
-      'https://p.s/b',
+      'https://fcm.googleapis.com/fcm/send/a',
+      'https://fcm.googleapis.com/fcm/send/b',
     ]);
     for (const [, init] of appels) {
       expect(init.method?.toUpperCase()).toBe('POST');
@@ -77,7 +77,7 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
   it('le push service reçoit un payload ngsw déchiffrable (clic → url)', async () => {
     const appareil = await genererAbonnementDechiffrable();
     await upsertSubscription(fake as unknown as D1Database, {
-      endpoint: 'https://p.s/ngsw',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
       userId: 'u1',
       p256dh: appareil.p256dh,
       auth: appareil.auth,
@@ -108,7 +108,7 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
   it('sans url : pas d’action de clic dans le payload', async () => {
     const appareil = await genererAbonnementDechiffrable();
     await upsertSubscription(fake as unknown as D1Database, {
-      endpoint: 'https://p.s/ngsw',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
       userId: 'u1',
       p256dh: appareil.p256dh,
       auth: appareil.auth,
@@ -124,16 +124,18 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
   });
 
   it('envoyerAuxAbonnements : n’émet que vers les abonnements fournis', async () => {
-    await abonner('https://p.s/cible', 'u1');
-    await abonner('https://p.s/autre', 'u1');
+    await abonner('https://fcm.googleapis.com/fcm/send/cible', 'u1');
+    await abonner('https://fcm.googleapis.com/fcm/send/autre', 'u1');
     const [cible] = (
       await listSubscriptionsOfUsers(fake as unknown as D1Database, ['u1'])
-    ).filter((r) => r.endpoint === 'https://p.s/cible');
+    ).filter((r) => r.endpoint === 'https://fcm.googleapis.com/fcm/send/cible');
 
     await envoyerAuxAbonnements(env, [cible], notif);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://p.s/cible');
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://fcm.googleapis.com/fcm/send/cible',
+    );
   });
 
   it('sans abonnement : aucune requête, résolution silencieuse', async () => {
@@ -153,8 +155,8 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
   it.each([404, 410])(
     '%i : purge l’abonnement mort, conserve les autres',
     async (statut) => {
-      await abonner('https://p.s/mort', 'u1');
-      await abonner('https://p.s/vif', 'u1');
+      await abonner('https://fcm.googleapis.com/fcm/send/mort', 'u1');
+      await abonner('https://fcm.googleapis.com/fcm/send/vif', 'u1');
       fetchMock.mockImplementation(async (url: string) =>
         url.includes('mort')
           ? new Response(null, { status: statut })
@@ -164,13 +166,13 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
       await envoyerPush(env, ['u1'], notif);
 
       expect(fake.pushSubscriptions.map((r) => r.endpoint)).toEqual([
-        'https://p.s/vif',
+        'https://fcm.googleapis.com/fcm/send/vif',
       ]);
     },
   );
 
   it('5xx : loggé (origine seule, jamais l’endpoint complet), abonnement conservé', async () => {
-    const endpoint = 'https://push.example.com/subscribe/appareil-secret-42';
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-secret-42';
     await abonner(endpoint, 'u1');
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
     const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
@@ -180,13 +182,13 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     expect(fake.pushSubscriptions).toHaveLength(1);
     expect(erreur).toHaveBeenCalledTimes(1);
     const texteLogge = erreur.mock.calls.flat().join(' ');
-    expect(texteLogge).toContain('https://push.example.com');
-    expect(texteLogge).not.toContain('/subscribe/appareil-secret-42');
+    expect(texteLogge).toContain('https://fcm.googleapis.com');
+    expect(texteLogge).not.toContain('/fcm/send/appareil-secret-42');
   });
 
   it('fetch rejeté (panne réseau) : continue avec les autres, conserve la ligne, log sans l’endpoint', async () => {
-    const endpointA = 'https://push.example.com/subscribe/appareil-a-secret';
-    const endpointB = 'https://p.s/b';
+    const endpointA = 'https://fcm.googleapis.com/fcm/send/appareil-a-secret';
+    const endpointB = 'https://fcm.googleapis.com/fcm/send/b';
     await abonner(endpointA, 'u1');
     await abonner(endpointB, 'u1');
     fetchMock.mockImplementation(async (url: string) => {
@@ -201,12 +203,12 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     expect(fake.pushSubscriptions).toHaveLength(2);
     expect(erreur).toHaveBeenCalledTimes(1);
     const texteLogge = erreur.mock.calls.flat().join(' ');
-    expect(texteLogge).toContain('https://push.example.com');
-    expect(texteLogge).not.toContain('/subscribe/appareil-a-secret');
+    expect(texteLogge).toContain('https://fcm.googleapis.com');
+    expect(texteLogge).not.toContain('/fcm/send/appareil-a-secret');
   });
 
   it('VAPID_PRIVATE_KEY absente (env déployé mal configuré) : buildPushPayload lève, loggé, résout sans exception', async () => {
-    await abonner('https://push.example.com/subscribe/appareil-x', 'u1');
+    await abonner('https://fcm.googleapis.com/fcm/send/appareil-x', 'u1');
     const envSansClePrivee = { ...env, VAPID_PRIVATE_KEY: '' } as Bindings;
     const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
 
@@ -217,7 +219,7 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(erreur).toHaveBeenCalledTimes(1);
     const texteLogge = erreur.mock.calls.flat().join(' ');
-    expect(texteLogge).toContain('https://push.example.com');
-    expect(texteLogge).not.toContain('/subscribe/appareil-x');
+    expect(texteLogge).toContain('https://fcm.googleapis.com');
+    expect(texteLogge).not.toContain('/fcm/send/appareil-x');
   });
 });
