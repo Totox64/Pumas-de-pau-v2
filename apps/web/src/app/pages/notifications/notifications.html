@@ -56,11 +56,15 @@
       >
         M'envoyer une notification de test
       </button>
-      @if (testEnvoye()) {
-      <p class="notif__test-ok" role="status" data-testid="message-test">
-        Notification envoyée. Elle peut mettre quelques secondes à arriver.
-      </p>
-      }
+      <!-- Région live toujours présente : le message y est inséré, donc
+           annoncé une seule fois et de façon fiable. -->
+      <div role="status" class="notif__live" data-testid="region-message-test">
+        @if (testEnvoye()) {
+        <p class="notif__test-ok" data-testid="message-test">
+          Notification envoyée. Elle peut mettre quelques secondes à arriver.
+        </p>
+        }
+      </div>
       <button
         mat-stroked-button
         type="button"

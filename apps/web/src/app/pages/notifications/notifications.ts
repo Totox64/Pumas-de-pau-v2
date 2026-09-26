@@ -1,4 +1,3 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
@@ -29,7 +28,6 @@ const DUREE_ANTI_RAFALE_MS = 5000;
 export class Notifications {
   protected readonly push = inject(PushService);
   private readonly installation = inject(InstallationService);
-  private readonly annonceur = inject(LiveAnnouncer);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly etat = this.push.etat;
@@ -77,7 +75,8 @@ export class Notifications {
   }
 
   protected async desactiver(): Promise<void> {
-    // Garde en plus du `disabled` : un second tap ne relance pas de DELETE.
+    // Garde en plus du `disabled` : un second événement arrivé avant la
+    // détection de changements ne relance pas de DELETE.
     if (this.desactivationEnCours()) return;
     this.erreur.set(null);
     this.testEnvoye.set(false);
@@ -99,11 +98,8 @@ export class Notifications {
     setTimeout(() => this.testBloque.set(false), DUREE_ANTI_RAFALE_MS);
     try {
       await this.push.envoyerTest();
+      // Annoncé par la région role="status" du message (une seule fois).
       this.testEnvoye.set(true);
-      void this.annonceur.announce(
-        'Notification envoyée. Elle peut mettre quelques secondes à arriver.',
-        'polite',
-      );
     } catch (cause) {
       this.testEnvoye.set(false);
       const code = apiErrorCode(cause);

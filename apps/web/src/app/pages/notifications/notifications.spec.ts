@@ -257,11 +257,17 @@ describe('Notifications — état active', () => {
   });
 
   it('après un test accepté : message role="status", bouton désactivé puis réactivé après 5 s', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push, annonce } = await rendre({ etat: 'active' });
     // Fake timers posés seulement après le rendu initial : un setTimeout en
     // attente dans la zone Angular bloquerait `whenStable()` indéfiniment.
     vi.useFakeTimers();
     try {
+      // Région live présente AVANT l'envoi (une région insérée avec son
+      // contenu n'est pas annoncée de façon fiable par les lecteurs d'écran).
+      const region = q(fixture, '[data-testid="region-message-test"]');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.textContent?.trim()).toBe('');
+
       q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
       // Flush le micro-tâche de `push.envoyerTest()` (vraie Promise) sans
       // faire avancer d'horloge.
@@ -270,10 +276,13 @@ describe('Notifications — état active', () => {
 
       expect(push.envoyerTest).toHaveBeenCalledOnce();
       const message = q(fixture, '[data-testid="message-test"]');
-      expect(message?.getAttribute('role')).toBe('status');
+      expect(message?.closest('[role="status"]')).toBe(region);
       expect(message?.textContent).toContain(
         'Notification envoyée. Elle peut mettre quelques secondes à arriver.',
       );
+      // Annoncé une seule fois, par la région role="status" : pas de doublon
+      // via LiveAnnouncer.
+      expect(annonce).not.toHaveBeenCalled();
       const bouton = () =>
         q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
       expect(bouton()?.disabled).toBe(true);
@@ -393,7 +402,10 @@ describe('Notifications — état active', () => {
     expect(bouton()?.disabled).toBe(true);
     expect(bouton()?.getAttribute('aria-busy')).toBe('true');
     expect(bouton()?.textContent).toContain('Désactivation…');
-    bouton()?.click();
+    // Un clic sur un bouton `disabled` ne déclenche rien : la garde de
+    // réentrance de `desactiver()` est donc exercée par un appel direct
+    // (second événement arrivé avant la détection de changements).
+    void fixture.componentInstance['desactiver']();
     expect(push.desactiver).toHaveBeenCalledOnce();
 
     resoudre();

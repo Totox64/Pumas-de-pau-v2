@@ -121,6 +121,11 @@
     color: var(--loss);
   }
 
+  // Région live sans boîte : pas d'écart de `gap` quand elle est vide.
+  &__live {
+    display: contents;
+  }
+
   &__test-ok {
     font-size: 13px;
     line-height: 1.5;
