@@ -121,9 +121,14 @@
     color: var(--loss);
   }
 
-  // Région live sans boîte : pas d'écart de `gap` quand elle est vide.
+  // Région live toujours montée : une vraie boîte (`display: contents` est
+  // retiré de l'arbre d'accessibilité par certaines versions de
+  // WebKit/Safari, notamment iOS). Vide, sa marge négative annule le `gap`
+  // du parent qu'elle aurait sinon ajouté en plus : aucun écart visuel.
   &__live {
-    display: contents;
+    &:empty {
+      margin-bottom: calc(-1 * var(--space-3));
+    }
   }
 
   &__test-ok {

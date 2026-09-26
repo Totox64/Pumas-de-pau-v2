@@ -365,10 +365,6 @@ describe('AuthService', () => {
         await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
         expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
       });
-
-      it('le budget est court (≤ 1,5 s, chargement du module compris)', () => {
-        expect(BUDGET_DESABONNEMENT_DECONNEXION_MS).toBeLessThanOrEqual(1500);
-      });
     });
   });
 

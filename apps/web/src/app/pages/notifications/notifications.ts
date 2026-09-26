@@ -94,6 +94,10 @@ export class Notifications {
 
   protected async envoyerTest(): Promise<void> {
     this.erreur.set(null);
+    // Retiré avant le nouvel envoi : la région role="status" reste montée
+    // (annonce fiable), mais un second succès doit y réinsérer le message
+    // pour être re-annoncé, pas seulement le laisser en place inchangé.
+    this.testEnvoye.set(false);
     this.testBloque.set(true);
     setTimeout(() => this.testBloque.set(false), DUREE_ANTI_RAFALE_MS);
     try {

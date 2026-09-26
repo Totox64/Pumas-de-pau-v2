@@ -299,6 +299,45 @@ describe('Notifications — état active', () => {
     }
   });
 
+  it('un second test réussi ré-annonce le message (retiré puis réinséré dans la région)', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      const bouton = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
+      const message = () => q(fixture, '[data-testid="message-test"]');
+
+      bouton()?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(message()).toBeTruthy();
+
+      // Anti-rafale écoulée (5 s) : le bouton redevient cliquable.
+      await vi.advanceTimersByTimeAsync(5000);
+      fixture.detectChanges();
+
+      let resoudre!: () => void;
+      push.envoyerTest.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resoudre = resolve;
+          }),
+      );
+      bouton()?.click();
+      fixture.detectChanges();
+      // Retiré dès le nouvel envoi, avant même la réponse : sinon un second
+      // succès resterait muet pour un lecteur d'écran (message déjà présent).
+      expect(message()).toBeFalsy();
+
+      resoudre();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(message()).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par desactiver()', async () => {
     const { fixture, push } = await rendre({ etat: 'active' });
     push.envoyerTest.mockRejectedValue(
