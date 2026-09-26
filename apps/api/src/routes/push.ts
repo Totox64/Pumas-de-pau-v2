@@ -114,9 +114,16 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
       'Patientez quelques secondes avant un nouvel essai.',
     );
   }
-  await c.env.CACHE.put(cle, String(maintenant), {
-    expirationTtl: KV_TTL_MIN_SECONDES,
-  });
+  try {
+    await c.env.CACHE.put(cle, String(maintenant), {
+      expirationTtl: KV_TTL_MIN_SECONDES,
+    });
+  } catch (cause) {
+    // KV refuse plus d'une écriture par seconde sur une même clé : la limite
+    // est best effort (DT-038), un échec d'horodatage ne transforme pas le
+    // 202 en 500. Rien d'identifiant dans le log (clé = id de compte seul).
+    console.error('push-test: horodatage KV non écrit', cause);
+  }
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
   c.executionCtx.waitUntil(

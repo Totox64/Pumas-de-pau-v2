@@ -22,9 +22,10 @@ export interface PushSubscriptionRow {
 /**
  * Enregistre (ou réassigne) un abonnement. Un endpoint **nouveau pour ce
  * compte** (création ou réassignation depuis un autre compte) évince d'abord
- * les plus anciens abonnements du compte au-delà du plafond ; la
- * réassignation remet `created_at` à neuf (l'appareil est neuf pour ce
- * compte). Évictions + upsert en un seul `batch` (transaction D1).
+ * les plus anciens abonnements du compte au-delà du plafond (suppression
+ * bornée à ce compte) ; la réassignation remet `created_at` à neuf
+ * (l'appareil est neuf pour ce compte). Évictions + upsert en un seul
+ * `batch` (transaction D1).
  */
 export async function upsertSubscription(
   db: D1Database,
@@ -42,10 +43,14 @@ export async function upsertSubscription(
       .all<{ endpoint: string }>();
     const enTrop = results.length - (MAX_ABONNEMENTS_PAR_COMPTE - 1);
     for (const { endpoint } of results.slice(0, Math.max(0, enTrop))) {
+      // Bornée au compte : un endpoint réassigné à un autre compte entre la
+      // lecture et le batch (PUT concurrent) n'est jamais supprimé.
       evictions.push(
         db
-          .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?')
-          .bind(endpoint),
+          .prepare(
+            'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?',
+          )
+          .bind(endpoint, sub.userId),
       );
     }
   }

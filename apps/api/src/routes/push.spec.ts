@@ -302,7 +302,10 @@ describe('routes push (spec §4)', () => {
   });
 
   describe('POST test — limite par compte (KV CACHE)', () => {
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
 
     async function abonneEtConnecte(email: string, endpoint: string) {
       const h = await harness();
@@ -375,6 +378,8 @@ describe('routes push (spec §4)', () => {
       const put = vi.spyOn(h.cache, 'put');
 
       await tester(h, endpoint);
+      // Envoi différé attendu : sinon il fuit sur le `fetch` du test suivant.
+      await h.attendreDifferes();
 
       const u1 = h.db.users.find((u) => u.email === 'u1@x.fr');
       expect(put).toHaveBeenCalledWith(
@@ -384,6 +389,28 @@ describe('routes push (spec §4)', () => {
           expirationTtl: 60,
         },
       );
+    });
+
+    it('écriture KV refusée (> 1 écriture/s sur la clé) : 202 quand même, envoi fait, erreur loggée', async () => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+      const h = await abonneEtConnecte('u1@x.fr', endpoint);
+      vi.spyOn(h.cache, 'put').mockRejectedValueOnce(
+        new Error('KV PUT failed: 429 Too Many Requests'),
+      );
+      const log = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      const res = await tester(h, endpoint);
+
+      expect(res.status).toBe(202);
+      await h.attendreDifferes();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('push-test'),
+        expect.any(Error),
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain(endpoint);
     });
 
     it('un test refusé (404) ne consomme pas le créneau', async () => {

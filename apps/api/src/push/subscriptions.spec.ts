@@ -225,6 +225,27 @@ describe('push/subscriptions — plafond par compte', () => {
     expect(deUtilisateur(fake, 'u2')).toContain(ep('u2-0'));
   });
 
+  it('éviction bornée au compte : un endpoint réassigné entre-temps à un autre compte n’est pas supprimé', async () => {
+    const { d1, fake } = db();
+    await remplir(d1, fake, 'u1', 4);
+    // Course : entre la lecture des endpoints de u1 et le batch, un PUT
+    // concurrent réassigne le plus ancien (u1-4) au compte u2.
+    const batchOriginal = fake.batch.bind(fake);
+    vi.spyOn(fake, 'batch').mockImplementationOnce(async (statements) => {
+      const cible = fake.pushSubscriptions.find(
+        (r) => r.endpoint === ep('u1-4'),
+      );
+      if (!cible) throw new Error('abonnement « u1-4 » absent');
+      cible.user_id = 'u2';
+      return batchOriginal(statements);
+    });
+
+    await upsertSubscription(d1, sub(ep('nouveau'), 'u1'));
+
+    expect(deUtilisateur(fake, 'u2')).toEqual([ep('u1-4')]);
+    expect(deUtilisateur(fake, 'u1')).toContain(ep('nouveau'));
+  });
+
   it('réassignation : l’endpoint venu d’un autre compte compte pour le nouveau, avec une date remise à neuf', async () => {
     const { d1, fake } = db();
     await upsertSubscription(d1, sub(ep('partage'), 'u1'));
