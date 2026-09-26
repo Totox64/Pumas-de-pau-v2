@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { catchError, map, of, shareReplay, tap } from 'rxjs';
+import { catchError, defer, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import type {
   AuthResponse,
   LoginRequest,
@@ -30,6 +30,7 @@ import { API_BASE_URL } from './api-base-url';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+  private readonly injector = inject(Injector);
 
   private readonly userSignal = signal<UserDto | null>(null);
 
@@ -72,20 +73,42 @@ export class AuthService {
       );
   }
 
-  /** Déconnexion : efface l'état de session local, que l'appel réussisse ou non. */
+  /**
+   * Déconnexion : désabonne d'abord cet appareil des notifications push
+   * (DF-008, appareil partagé — session encore valide pour le DELETE, best
+   * effort, jamais bloquant), puis ferme la session et efface l'état local.
+   */
   logout(): Observable<void> {
-    return this.http
-      .post<void>(`${this.baseUrl}/auth/logout`, null, {
-        withCredentials: true,
-      })
-      .pipe(
-        tap(() => {
-          this.userSignal.set(null);
-          // Session connue comme fermée : inutile de la re-vérifier au
-          // serveur, on court-circuite une future hydratation.
-          this.hydration$ = of(null);
+    return defer(() => this.desabonnerCetAppareil()).pipe(
+      switchMap(() =>
+        this.http.post<void>(`${this.baseUrl}/auth/logout`, null, {
+          withCredentials: true,
         }),
-      );
+      ),
+      tap(() => {
+        this.userSignal.set(null);
+        // Session connue comme fermée : inutile de la re-vérifier au
+        // serveur, on court-circuite une future hydratation.
+        this.hydration$ = of(null);
+      }),
+    );
+  }
+
+  /**
+   * `PushService` chargé et résolu à la demande : `import()` dynamique pour
+   * le garder dans le chunk lazy de /notifications, hors du bundle initial
+   * (DT-022) ; résolu par l'`Injector` plutôt qu'en champ pour ne pas
+   * abonner `SwPush` au démarrage ni l'exiger partout où `AuthService` est
+   * injecté. `PushService` ne dépend pas d'`AuthService` : aucun cycle.
+   */
+  private async desabonnerCetAppareil(): Promise<void> {
+    try {
+      const { PushService } = await import('../push/push.service');
+      await this.injector.get(PushService).desabonnerALaDeconnexion();
+    } catch {
+      // Chunk injoignable, `SwPush` non fourni (tests, SW absent) :
+      // déconnexion normale.
+    }
   }
 
   /**

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SwPush } from '@angular/service-worker';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import type {
   PushPublicKeyResponse,
   PushSubscriptionRequest,
@@ -11,6 +11,12 @@ import type {
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 import { InstallationService } from '../pwa/installation.service';
+
+/**
+ * Délai maximal de chaque étape du désabonnement à la déconnexion (lecture
+ * de l'abonnement, DELETE) : la déconnexion ne doit jamais rester bloquée.
+ */
+export const DELAI_DESABONNEMENT_MS = 3000;
 
 /** États exclusifs de la page /notifications (spec §7, maquette 02-04). */
 export type EtatPush =
@@ -116,6 +122,45 @@ export class PushService {
       }),
     );
     await this.swPush.unsubscribe();
+  }
+
+  /**
+   * Déconnexion (DF-008, appareil partagé) : retire l'abonnement de ce
+   * navigateur côté serveur tant que la session est valide, puis côté
+   * navigateur (même si le DELETE a échoué). Lit l'abonnement réel via
+   * `SwPush.subscription` (le reflet `etat` peut ne pas encore l'avoir reçu).
+   * Best effort : ne rejette jamais, chaque étape est bornée dans le temps.
+   */
+  async desabonnerALaDeconnexion(): Promise<void> {
+    if (!this.swPush.isEnabled) return;
+    let abonnement: PushSubscription | null;
+    try {
+      abonnement = await firstValueFrom(
+        this.swPush.subscription.pipe(timeout(DELAI_DESABONNEMENT_MS)),
+      );
+    } catch {
+      return; // Service worker pas prêt : rien à désabonner de façon sûre.
+    }
+    if (!abonnement) return;
+    const corps: PushUnsubscribeRequest = { endpoint: abonnement.endpoint };
+    try {
+      await firstValueFrom(
+        this.http
+          .delete(`${this.baseUrl}/push/abonnement`, {
+            body: corps,
+            withCredentials: true,
+          })
+          .pipe(timeout(DELAI_DESABONNEMENT_MS)),
+      );
+    } catch {
+      // Serveur injoignable : l'abonnement orphelin sera purgé au premier
+      // envoi (404/410 du push service une fois le navigateur désabonné).
+    }
+    try {
+      await this.swPush.unsubscribe();
+    } catch {
+      // Déjà désabonné ou SW indisponible : la déconnexion continue.
+    }
   }
 
   /** 202 = accepté (best effort) ; un 404 signale un abonnement perdu. */

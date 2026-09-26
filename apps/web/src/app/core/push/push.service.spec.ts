@@ -6,11 +6,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import type { Plateforme } from '../pwa/plateforme';
-import { PushService } from './push.service';
+import { DELAI_DESABONNEMENT_MS, PushService } from './push.service';
 
 /** Abonnement factice conforme au brief (endpoint + toJSON + unsubscribe). */
 const abonnementFactice = {
@@ -331,5 +331,136 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
     service.rafraichirPermission();
 
     expect(service.etat()).toBe('permission-refusee');
+  });
+});
+
+describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('abonnement présent : DELETE { endpoint } puis swPush.unsubscribe()', async () => {
+    const { service, http, swPush } = setup({
+      subscriptionInitiale: abonnementFactice,
+    });
+
+    const desabonnement = service.desabonnerALaDeconnexion();
+    await Promise.resolve();
+
+    const req = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(desabonnement).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('lit l’abonnement réel du navigateur, même sur un service tout juste créé', async () => {
+    // SwPush émet l'abonnement de façon asynchrone (getSubscription()) :
+    // on ne se fie pas au reflet `etat`, encore à null à la construction.
+    const { service, http, swPush } = setup();
+    // Comme le vrai SwPush : rien n'est émis avant `getSubscription()`.
+    const flux = new Subject<PushSubscription | null>();
+    (swPush as { subscription: unknown }).subscription = flux;
+    const desabonnement = service.desabonnerALaDeconnexion();
+    flux.next(abonnementFactice);
+    await Promise.resolve();
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await desabonnement;
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('DELETE en échec : désabonne quand même le navigateur, ne rejette pas', async () => {
+    const { service, http, swPush } = setup({
+      subscriptionInitiale: abonnementFactice,
+    });
+
+    const desabonnement = service.desabonnerALaDeconnexion();
+    await Promise.resolve();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    await expect(desabonnement).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('swPush.unsubscribe() en échec : ne rejette pas', async () => {
+    const { service, http, swPush } = setup({
+      subscriptionInitiale: abonnementFactice,
+    });
+    swPush.unsubscribe.mockRejectedValue(new Error('SW indisponible'));
+
+    const desabonnement = service.desabonnerALaDeconnexion();
+    await Promise.resolve();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(desabonnement).resolves.toBeUndefined();
+  });
+
+  it('aucun abonnement : ni DELETE ni unsubscribe', async () => {
+    const { service, http, swPush } = setup();
+
+    await expect(service.desabonnerALaDeconnexion()).resolves.toBeUndefined();
+
+    http.expectNone('/api/push/abonnement');
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('service worker inactif : résout sans rien faire', async () => {
+    const { service, http, swPush } = setup({ isEnabled: false });
+
+    await expect(service.desabonnerALaDeconnexion()).resolves.toBeUndefined();
+
+    http.expectNone('/api/push/abonnement');
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('abonnement jamais émis (SW pas encore prêt) : abandonne après le délai, sans bloquer', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup();
+    // Un SwPush dont le flux n'émet jamais (enregistrement du SW en attente).
+    (swPush as { subscription: unknown }).subscription = NEVER;
+
+    const desabonnement = service.desabonnerALaDeconnexion();
+    await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+
+    await expect(desabonnement).resolves.toBeUndefined();
+    http.expectNone('/api/push/abonnement');
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('DELETE sans réponse : abandonne après le délai et désabonne quand même le navigateur', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({
+      subscriptionInitiale: abonnementFactice,
+    });
+
+    const desabonnement = service.desabonnerALaDeconnexion();
+    await vi.advanceTimersByTimeAsync(0);
+    const req = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+
+    await expect(desabonnement).resolves.toBeUndefined();
+    expect(req.cancelled).toBe(true);
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
