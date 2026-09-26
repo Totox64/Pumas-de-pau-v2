@@ -90,11 +90,20 @@
         type="button"
         class="app-shell__session-button"
         data-testid="logout"
+        [disabled]="loggingOut()"
+        [attr.aria-busy]="loggingOut() || null"
         (click)="logout()"
       >
         Déconnexion
       </button>
-      } @else {
+      @if (logoutError(); as message) {
+      <span
+        class="app-shell__logout-error"
+        role="alert"
+        data-testid="logout-error"
+        >{{ message }}</span
+      >
+      } } @else {
       <a
         routerLink="/login"
         class="app-shell__session-button"
@@ -265,11 +274,20 @@
             type="button"
             class="app-shell__session-button"
             data-testid="logout"
+            [disabled]="loggingOut()"
+            [attr.aria-busy]="loggingOut() || null"
             (click)="logout()"
           >
             Déconnexion
           </button>
-          } @else {
+          @if (logoutError(); as message) {
+          <span
+            class="app-shell__logout-error"
+            role="alert"
+            data-testid="logout-error"
+            >{{ message }}</span
+          >
+          } } @else {
           <a routerLink="/login" class="app-shell__session-button">Connexion</a>
           } }
         </div>

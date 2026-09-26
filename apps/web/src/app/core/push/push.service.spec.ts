@@ -464,3 +464,38 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PushService — desabonnerLocalement (session déjà révoquée)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('swPush.unsubscribe() seul, sans appel serveur', async () => {
+    const { service, http, swPush } = setup({
+      subscriptionInitiale: abonnementFactice,
+    });
+
+    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+
+    expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('swPush.unsubscribe() en échec (non abonné, SW indisponible) : ne rejette pas', async () => {
+    const { service, swPush } = setup();
+    swPush.unsubscribe.mockRejectedValue(
+      new Error('Not subscribed to push notifications.'),
+    );
+
+    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+  });
+
+  it('service worker inactif : ne fait rien', async () => {
+    const { service, swPush } = setup({ isEnabled: false });
+
+    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+});

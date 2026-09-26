@@ -13,8 +13,10 @@ import { API_BASE_URL } from '../auth/api-base-url';
 import { InstallationService } from '../pwa/installation.service';
 
 /**
- * Délai maximal de chaque étape du désabonnement à la déconnexion (lecture
- * de l'abonnement, DELETE) : la déconnexion ne doit jamais rester bloquée.
+ * Délai maximal de la lecture de l'abonnement et du DELETE dans
+ * {@link PushService.desabonnerALaDeconnexion} : garantit que ce
+ * désabonnement se termine toujours, même poursuivi en arrière-plan une fois
+ * dépassé le budget d'attente de la déconnexion (`AuthService`).
  */
 export const DELAI_DESABONNEMENT_MS = 3000;
 
@@ -129,7 +131,11 @@ export class PushService {
    * navigateur côté serveur tant que la session est valide, puis côté
    * navigateur (même si le DELETE a échoué). Lit l'abonnement réel via
    * `SwPush.subscription` (le reflet `etat` peut ne pas encore l'avoir reçu).
-   * Best effort : ne rejette jamais, chaque étape est bornée dans le temps.
+   * Best effort, ne rejette jamais. La lecture de l'abonnement et le DELETE
+   * sont chacun bornés par {@link DELAI_DESABONNEMENT_MS} ; le
+   * `swPush.unsubscribe()` final (local au navigateur) ne l'est pas. Le
+   * temps d'attente de la déconnexion est borné par l'appelant
+   * (`BUDGET_DESABONNEMENT_DECONNEXION_MS` d'`AuthService`).
    */
   async desabonnerALaDeconnexion(): Promise<void> {
     if (!this.swPush.isEnabled) return;
@@ -160,6 +166,21 @@ export class PushService {
       await this.swPush.unsubscribe();
     } catch {
       // Déjà désabonné ou SW indisponible : la déconnexion continue.
+    }
+  }
+
+  /**
+   * Désabonnement **local** de ce navigateur, sans appel serveur : pour une
+   * session déjà révoquée côté serveur (le DELETE répondrait 401). La ligne
+   * D1 orpheline est purgée au premier envoi (404/410 du push service).
+   * Best effort, ne rejette jamais.
+   */
+  async desabonnerLocalement(): Promise<void> {
+    if (!this.swPush.isEnabled) return;
+    try {
+      await this.swPush.unsubscribe();
+    } catch {
+      // Pas abonné ou SW indisponible : rien à désabonner.
     }
   }
 

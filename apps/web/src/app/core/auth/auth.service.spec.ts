@@ -7,10 +7,14 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SwPush } from '@angular/service-worker';
 import type { UserDto } from '@pumas/shared-contracts';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
-import { AuthService } from './auth.service';
+import { DELAI_DESABONNEMENT_MS } from '../push/push.service';
+import {
+  AuthService,
+  BUDGET_DESABONNEMENT_DECONNEXION_MS,
+} from './auth.service';
 
 const COACH_USER: UserDto = {
   id: 'u1',
@@ -147,61 +151,62 @@ describe('AuthService', () => {
     });
   });
 
-  describe('logout()', () => {
-    // `logout()` charge `PushService` par `import()` dynamique : module
-    // préchargé une fois pour que ce chargement tienne dans un `tick()`.
-    beforeAll(async () => {
-      await import('../push/push.service');
-    });
+  // `logout()`/`clearLocalSession()` chargent `PushService` par `import()`
+  // dynamique : module préchargé une fois pour que ce chargement tienne dans
+  // un `tick()`.
+  beforeAll(async () => {
+    await import('../push/push.service');
+  });
 
-    /** Laisse passer les micro-tâches (désabonnement asynchrone préalable). */
-    const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+  /** Laisse passer les micro-tâches (désabonnement asynchrone préalable). */
+  const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-    const abonnement = {
-      endpoint: 'https://fcm.googleapis.com/fcm/send/cet-appareil',
-    } as PushSubscription;
+  const abonnement = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/cet-appareil',
+  } as PushSubscription;
 
-    /** Vrai `PushService` sur un `SwPush` factice (état du navigateur). */
-    function setupDeconnexion(
-      options: {
-        isEnabled?: boolean;
-        abonnement?: PushSubscription | null;
-      } = {},
-    ) {
-      const ordre: string[] = [];
-      const swPush = {
-        isEnabled: options.isEnabled ?? true,
-        subscription: new BehaviorSubject<PushSubscription | null>(
-          options.abonnement ?? null,
-        ),
-        unsubscribe: vi.fn(async () => {
-          ordre.push('unsubscribe');
-        }),
-      };
-      TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: SwPush, useValue: swPush },
-          {
-            provide: InstallationService,
-            useValue: {
-              plateforme: signal('autre'),
-              estInstallee: signal(false),
-            },
+  /** Vrai `PushService` sur un `SwPush` factice (état du navigateur). */
+  function setupDeconnexion(
+    options: {
+      isEnabled?: boolean;
+      abonnement?: PushSubscription | null;
+    } = {},
+  ) {
+    const ordre: string[] = [];
+    const swPush = {
+      isEnabled: options.isEnabled ?? true,
+      subscription: new BehaviorSubject<PushSubscription | null>(
+        options.abonnement ?? null,
+      ),
+      unsubscribe: vi.fn(async () => {
+        ordre.push('unsubscribe');
+      }),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SwPush, useValue: swPush },
+        {
+          provide: InstallationService,
+          useValue: {
+            plateforme: signal('autre'),
+            estInstallee: signal(false),
           },
-        ],
-      });
-      const service = TestBed.inject(AuthService);
-      service['userSignal'].set(COACH_USER);
-      return {
-        service,
-        httpMock: TestBed.inject(HttpTestingController),
-        swPush,
-        ordre,
-      };
-    }
+        },
+      ],
+    });
+    const service = TestBed.inject(AuthService);
+    service['userSignal'].set(COACH_USER);
+    return {
+      service,
+      httpMock: TestBed.inject(HttpTestingController),
+      swPush,
+      ordre,
+    };
+  }
 
+  describe('logout()', () => {
     it('POST /auth/logout et efface la session locale', async () => {
       const { service, httpMock } = setupDeconnexion();
 
@@ -247,7 +252,11 @@ describe('AuthService', () => {
       ordre.push('logout');
       deconnexion.flush(null, { status: 204, statusText: 'No Content' });
 
+      await tick();
+
+      // L'état local est effacé sans second désabonnement (déjà fait).
       expect(ordre).toEqual(['delete', 'unsubscribe', 'logout']);
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
       expect(service.currentUser()).toBeNull();
       httpMock.verify();
     });
@@ -311,6 +320,56 @@ describe('AuthService', () => {
       expect(service.currentUser()).toEqual(COACH_USER);
       httpMock.verify();
     });
+    describe('attente du désabonnement bornée par un budget global', () => {
+      afterEach(() => vi.useRealTimers());
+
+      it('abonnement jamais lu (SW pas prêt) : /auth/logout part au bout du budget', async () => {
+        vi.useFakeTimers();
+        const { service, httpMock, swPush } = setupDeconnexion();
+        (swPush as { subscription: unknown }).subscription = NEVER;
+
+        service.logout().subscribe();
+        await vi.advanceTimersByTimeAsync(
+          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
+        );
+        httpMock.expectNone('/api/auth/logout');
+
+        await vi.advanceTimersByTimeAsync(1);
+        httpMock
+          .expectOne('/api/auth/logout')
+          .flush(null, { status: 204, statusText: 'No Content' });
+        expect(service.currentUser()).toBeNull();
+      });
+
+      it('DELETE sans réponse : /auth/logout part au bout du budget, le navigateur est désabonné ensuite', async () => {
+        vi.useFakeTimers();
+        const { service, httpMock, swPush } = setupDeconnexion({
+          abonnement,
+        });
+
+        service.logout().subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        httpMock.expectOne({ method: 'DELETE', url: '/api/push/abonnement' });
+        await vi.advanceTimersByTimeAsync(
+          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
+        );
+        httpMock.expectNone('/api/auth/logout');
+
+        await vi.advanceTimersByTimeAsync(1);
+        httpMock
+          .expectOne('/api/auth/logout')
+          .flush(null, { status: 204, statusText: 'No Content' });
+        expect(service.currentUser()).toBeNull();
+
+        // Hors du chemin de la déconnexion, le désabonnement va à son terme.
+        await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+        expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      });
+
+      it('le budget est court (≤ 1,5 s, chargement du module compris)', () => {
+        expect(BUDGET_DESABONNEMENT_DECONNEXION_MS).toBeLessThanOrEqual(1500);
+      });
+    });
   });
 
   describe('clearLocalSession()', () => {
@@ -325,6 +384,30 @@ describe('AuthService', () => {
       service.ensureHydrated().subscribe((user) => (result = user));
       expect(result).toBeNull();
       httpMock.verify();
+    });
+
+    it('désabonne localement cet appareil (DF-008), sans DELETE : la session serveur est déjà révoquée', async () => {
+      const { service, httpMock, swPush } = setupDeconnexion({ abonnement });
+
+      service.clearLocalSession();
+      // Effacement immédiat, sans attendre le désabonnement.
+      expect(service.currentUser()).toBeNull();
+      await tick();
+
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      httpMock.expectNone('/api/push/abonnement');
+      httpMock.verify();
+    });
+
+    it('désabonnement local en échec : sans effet sur l’effacement', async () => {
+      const { service, swPush } = setupDeconnexion({ abonnement });
+      swPush.unsubscribe.mockRejectedValue(new Error('SW indisponible'));
+
+      expect(() => service.clearLocalSession()).not.toThrow();
+      await tick();
+
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      expect(service.currentUser()).toBeNull();
     });
   });
 

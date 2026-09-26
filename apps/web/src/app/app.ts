@@ -1,5 +1,11 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
@@ -194,11 +200,29 @@ export class App {
     this.drawerOpened.set(false);
   }
 
+  /** Déconnexion en cours : bouton occupé, second clic sans effet. */
+  protected readonly loggingOut = signal(false);
+
+  /** Échec de la dernière déconnexion (la session peut survivre). */
+  protected readonly logoutError = signal<string | null>(null);
+
   /** Déconnexion : efface la session, referme le menu, ramène à l'accueil. */
   protected logout(): void {
-    this.auth.logout().subscribe(() => {
-      this.closeDrawer();
-      void this.router.navigateByUrl('/');
+    if (this.loggingOut()) return;
+    this.loggingOut.set(true);
+    this.logoutError.set(null);
+    this.auth.logout().subscribe({
+      next: () => {
+        this.loggingOut.set(false);
+        this.closeDrawer();
+        void this.router.navigateByUrl('/');
+      },
+      error: () => {
+        this.loggingOut.set(false);
+        this.logoutError.set(
+          "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
+        );
+      },
     });
   }
 }

@@ -10,7 +10,7 @@ import { MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
-import { BehaviorSubject, map, of } from 'rxjs';
+import { BehaviorSubject, Subject, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserDto } from '@pumas/shared-contracts';
 import { App } from './app';
@@ -532,6 +532,59 @@ describe.each([
       expect(auth.logout).toHaveBeenCalled();
       expect(navigateSpy).toHaveBeenCalledWith('/');
       expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+    });
+
+    it('déconnexion en cours : bouton occupé (disabled + aria-busy), un second clic ne relance rien', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      const enCours = new Subject<void>();
+      auth.logout.mockReturnValue(enCours);
+      const fixture = await render();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const bouton = () =>
+        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]');
+
+      bouton()?.click();
+      fixture.detectChanges();
+
+      expect(bouton()?.disabled).toBe(true);
+      expect(bouton()?.getAttribute('aria-busy')).toBe('true');
+      // Même si le clic passait (bouton re-rendu), la méthode est gardée.
+      fixture.componentInstance['logout']();
+      expect(auth.logout).toHaveBeenCalledTimes(1);
+
+      enCours.next();
+      enCours.complete();
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+      expect(bouton()?.getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('déconnexion en échec : message d’erreur, bouton de nouveau actif, pas de navigation', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      auth.logout.mockReturnValue(throwError(() => new Error('réseau')));
+      const fixture = await render();
+      const navigateSpy = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      fixture.detectChanges();
+
+      const erreur = q(fixture, '[data-testid="logout-error"]');
+      expect(erreur?.getAttribute('role')).toBe('alert');
+      expect(erreur?.textContent?.trim()).toBe(
+        "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
+      );
+      expect(
+        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.disabled,
+      ).toBe(false);
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      // Nouvel essai réussi : le message disparaît.
+      auth.logout.mockReturnValue(of(undefined));
+      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      fixture.detectChanges();
+      expect(q(fixture, '[data-testid="logout-error"]')).toBeFalsy();
     });
 
     it('n’utilise aucune icône Material dans les liens de session', async () => {

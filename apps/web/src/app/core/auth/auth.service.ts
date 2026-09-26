@@ -1,7 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { catchError, defer, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  timeout,
+} from 'rxjs';
 import type {
   AuthResponse,
   LoginRequest,
@@ -9,7 +18,14 @@ import type {
   Role,
   UserDto,
 } from '@pumas/shared-contracts';
+import type { PushService } from '../push/push.service';
 import { API_BASE_URL } from './api-base-url';
+
+/**
+ * Attente maximale du désabonnement push à la déconnexion, chargement du
+ * module compris : au-delà, la déconnexion part sans attendre (DF-008).
+ */
+export const BUDGET_DESABONNEMENT_DECONNEXION_MS = 1500;
 
 /**
  * État de session + consommation de l'API d'auth (US001-BACK) : inscription,
@@ -76,25 +92,42 @@ export class AuthService {
   /**
    * Déconnexion : désabonne d'abord cet appareil des notifications push
    * (DF-008, appareil partagé — session encore valide pour le DELETE, best
-   * effort, jamais bloquant), puis ferme la session et efface l'état local
-   * **si l'appel réussit**. Sur échec, le cookie et la session serveur
-   * peuvent survivre : l'UI ne doit pas se montrer déconnectée.
+   * effort), en n'attendant pas plus de
+   * {@link BUDGET_DESABONNEMENT_DECONNEXION_MS} ; puis ferme la session et
+   * efface l'état local **si l'appel réussit**. Sur échec, le cookie et la
+   * session serveur peuvent survivre : l'UI ne doit pas se montrer
+   * déconnectée.
    */
   logout(): Observable<void> {
-    return defer(() => this.desabonnerCetAppareil()).pipe(
+    return defer(() =>
+      this.avecPushService((push) => push.desabonnerALaDeconnexion()),
+    ).pipe(
+      // Budget dépassé : la déconnexion part, le désabonnement (borné de son
+      // côté) se poursuit en arrière-plan.
+      timeout({
+        first: BUDGET_DESABONNEMENT_DECONNEXION_MS,
+        with: () => of(undefined),
+      }),
       switchMap(() =>
         this.http.post<void>(`${this.baseUrl}/auth/logout`, null, {
           withCredentials: true,
         }),
       ),
-      tap(() => this.clearLocalSession()),
+      tap(() => this.effacerEtatLocal()),
     );
   }
 
   /** Efface l'état de session local sans appel serveur. Réservé aux cas où la
    * session est **déjà révoquée côté serveur** (changement de ses propres
-   * rôles, DT-032) et où seul le reflet local reste à nettoyer. */
+   * rôles, DT-032) et où seul le reflet local reste à nettoyer. Désabonne
+   * aussi cet appareil des notifications push (DF-008), localement seulement
+   * (un DELETE répondrait 401), sans l'attendre. */
   clearLocalSession(): void {
+    this.effacerEtatLocal();
+    void this.avecPushService((push) => push.desabonnerLocalement());
+  }
+
+  private effacerEtatLocal(): void {
     this.userSignal.set(null);
     // Session connue comme fermée : inutile de la re-vérifier au serveur, on
     // court-circuite une future hydratation.
@@ -107,14 +140,17 @@ export class AuthService {
    * (DT-022) ; résolu par l'`Injector` plutôt qu'en champ pour ne pas
    * abonner `SwPush` au démarrage ni l'exiger partout où `AuthService` est
    * injecté. `PushService` ne dépend pas d'`AuthService` : aucun cycle.
+   * Ne rejette jamais.
    */
-  private async desabonnerCetAppareil(): Promise<void> {
+  private async avecPushService(
+    action: (push: PushService) => Promise<void>,
+  ): Promise<void> {
     try {
-      const { PushService } = await import('../push/push.service');
-      await this.injector.get(PushService).desabonnerALaDeconnexion();
+      const module = await import('../push/push.service');
+      await action(this.injector.get(module.PushService));
     } catch {
-      // Chunk injoignable, `SwPush` non fourni (tests, SW absent) :
-      // déconnexion normale.
+      // Chunk injoignable, `SwPush` non fourni (tests, SW absent) : la
+      // session se ferme normalement.
     }
   }
 
