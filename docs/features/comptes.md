@@ -143,7 +143,9 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
   `/login` et affiche un snackbar « Vos
-  rôles ont changé. Reconnectez-vous pour les appliquer. ». La suppression
+  rôles ont changé. Reconnectez-vous pour les appliquer. ». Les deux chemins
+  désabonnent aussi l'appareil des notifications push (best effort, DF-008 —
+  détail dans [`notifications-push.md`](notifications-push.md)). La suppression
   ouvre `CompteDeleteDialog`, qui exige de
   **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
   bouton supprimer est également désactivé sur son propre compte. En
@@ -275,4 +277,4 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-09-25
+2026-09-26

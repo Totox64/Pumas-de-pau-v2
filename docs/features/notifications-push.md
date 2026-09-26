@@ -64,7 +64,7 @@ serveur (§ Purge).
 géré par le composant `Notifications`) car la permission peut avoir changé
 dans les réglages du navigateur pendant que l'onglet était caché.
 
-### Désabonnement à la déconnexion (`AuthService.logout()`, `PushService.desabonnerALaDeconnexion()`)
+### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.desabonnerALaDeconnexion()`/`desabonnerLocalement()`)
 Sur un appareil partagé, le compte suivant ne doit pas hériter des
 notifications du précédent (DF-008). `logout()` désabonne donc **d'abord**
 cet appareil, tant que la session est encore valide pour le `DELETE`, puis
@@ -81,6 +81,29 @@ créer aucune dépendance statique d'`AuthService` vers `PushService` (pas de
 cycle, `PushService` ne dépend pas d'`AuthService`). Si le `DELETE` échoue,
 l'abonnement orphelin sera purgé au premier envoi (`404`/`410` du push
 service une fois le navigateur effectivement désabonné).
+
+Toute cette étape push (chargement du module compris) est bornée par un
+**budget global** `BUDGET_DESABONNEMENT_DECONNEXION_MS` (1,5 s, `rxjs
+timeout`, exporté par `auth.service.ts`) : au-delà, `POST /auth/logout` part
+quand même, et le désabonnement se poursuit en arrière-plan (borné par ses
+propres délais de 3 s). L'état local n'est effacé qu'**après** la réponse du
+serveur (jamais avant, jamais en cas d'échec — voir
+[`identite-et-droits.md`](identite-et-droits.md)), donc le bouton
+« Déconnexion » du shell (barre étendue et tiroir) est **occupé** le temps de
+l'appel (`disabled` + `aria-busy`, garde contre un second clic) ; un échec
+affiche une alerte (`role="alert"`) « La déconnexion n'a pas abouti. Vérifiez
+votre connexion et réessayez. », effacée au nouvel essai réussi, sans
+navigation.
+
+Une déconnexion **forcée** (session déjà révoquée côté serveur, ex. l'appelant
+vient de modifier ses propres rôles — voir [`comptes.md`](comptes.md), DT-032)
+n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
+puis lance `PushService.desabonnerLocalement()` **sans l'attendre** — un
+`SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
+rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
+est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
+premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
+aurait échoué.
 
 ### Page `/notifications` (`apps/web/src/app/pages/notifications/`)
 Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
@@ -102,7 +125,15 @@ réactiver. Un test trop rapproché (réponse `429 PUSH_TEST_RATE_LIMITED`,
 § Limite serveur de l'auto-test) affiche « Patientez quelques secondes avant
 un nouvel essai. », sans resynchronisation. Le bouton « Désactiver » se
 désactive et affiche « Désactivation… » (`aria-busy`) pendant l'appel, en
-plus d'une garde applicative contre un second tap.
+plus d'une garde applicative contre un second tap (exercée par un appel
+direct dans les tests : l'attribut `disabled` n'est posé qu'à la détection de
+changements suivante, un second événement pouvant survenir avant). Le
+résultat du test (succès comme erreur) est annoncé aux technologies
+d'assistance par une **unique** zone `role="status"` (`.notif__live`),
+**toujours présente dans le DOM** — vide au repos — plutôt qu'insérée à la
+volée ou doublée par `LiveAnnouncer` (CDK) : une région insérée avec son
+contenu n'est pas annoncée de façon fiable, et les deux mécanismes ensemble
+annonçaient le message deux fois.
 
 ### Menu de compte (`apps/web/src/app/shared/account-menu/`)
 `AccountMenu` (composant partagé, deux variantes `toolbar`/`drawer` selon le
@@ -147,7 +178,11 @@ KV), best effort — KV est à cohérence éventuelle entre points de présence,
 limite peut donc être franchie de justesse sur un accès concurrent depuis des
 localisations différentes. Dépassement → `429 PUSH_TEST_RATE_LIMITED`, message
 front « Patientez quelques secondes avant un nouvel essai. » (pas de
-resynchronisation, contrairement au `404`).
+resynchronisation, contrairement au `404`). L'écriture de cet horodatage est
+elle-même dans son propre `try/catch` : un échec KV (ex. plus d'une écriture
+par seconde sur la même clé) est loggé (`console.error`, sans endpoint) mais
+ne fait jamais échouer la réponse `202` ni l'envoi — l'horodatage est un
+garde-fou best effort, pas une condition d'envoi.
 
 ### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
 ```
@@ -209,11 +244,14 @@ navigateurs), plafonnés à **10** (`MAX_ABONNEMENTS_PAR_COMPTE`,
 `apps/api/src/push/subscriptions.ts`) : au-delà, `upsertSubscription` évince
 d'abord le(s) plus ancien(s) abonnement(s) du compte (par `created_at`
 croissant) avant d'insérer le nouveau, évictions et upsert dans un même
-`batch` D1 (transaction). Un endpoint réassigné à un autre compte écrase la
-ligne (upsert) et remet `created_at` à neuf (l'appareil repart à zéro pour ce
-compte, donc en fin de file d'éviction). La suppression d'un compte purge ses
-abonnements en cascade. Index sur `user_id` (lecture par
-`listSubscriptionsOfUsers`).
+`batch` D1 (transaction). Chaque éviction est **bornée au compte**
+(`DELETE … WHERE endpoint = ? AND user_id = ?`, comme le désabonnement
+volontaire) : un endpoint réassigné à un autre compte entre la lecture et le
+`batch` (upsert concurrent) n'est jamais supprimé par erreur. Un endpoint
+réassigné à un autre compte écrase la ligne (upsert) et remet `created_at` à
+neuf (l'appareil repart à zéro pour ce compte, donc en fin de file
+d'éviction). La suppression d'un compte purge ses abonnements en cascade.
+Index sur `user_id` (lecture par `listSubscriptionsOfUsers`).
 
 ### Configuration — clés VAPID par environnement
 Trois bindings Worker (`apps/api/src/bindings.ts`) : `VAPID_PUBLIC_KEY`,
@@ -320,14 +358,19 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
   `infra/terraform/README.md`.
 - Front : `apps/web/src/app/core/push/push.service.ts`
-  (`desabonnerALaDeconnexion`), `apps/web/src/app/core/auth/auth.service.ts`
-  (`logout()` désabonne l'appareil), `apps/web/src/app/core/auth/auth.guard.ts`
+  (`desabonnerALaDeconnexion`, `desabonnerLocalement`),
+  `apps/web/src/app/core/auth/auth.service.ts` (`logout()` désabonne
+  l'appareil sous budget `BUDGET_DESABONNEMENT_DECONNEXION_MS`,
+  `clearLocalSession()` désabonne localement — voir aussi
+  [`identite-et-droits.md`](identite-et-droits.md) et
+  [`comptes.md`](comptes.md)), `apps/web/src/app/core/auth/auth.guard.ts`
   (garde « connecté »), `apps/web/src/app/core/http/api-error.ts` (extraction
   du code d'erreur API), `apps/web/src/app/core/pwa/guide-installation.ts`
   (icône de l'app, type `Os`, partagés avec `/installation`),
   `apps/web/src/app/pages/notifications/` (`notifications.ts`, `.html`,
   `.scss`), `apps/web/src/app/shared/account-menu/` (`account-menu.ts`,
-  `.html`, `.scss`), `apps/web/src/app/app.html`/`app.ts` (menu différé),
+  `.html`, `.scss`), `apps/web/src/app/app.html`/`app.ts`/`app.scss` (menu
+  différé, bouton « Déconnexion » occupé `loggingOut`/`logoutError`),
   `apps/web/src/app/app.routes.ts` (route `/notifications`),
   `apps/web/src/app/pages/installation/installation.ts` (présélection
   `?os=`).
