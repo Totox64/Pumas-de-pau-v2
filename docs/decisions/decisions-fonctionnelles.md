@@ -150,11 +150,15 @@ pas l'historique du raisonnement.
 - 2026-09-25 · actée · liens : DF-006, DF-007, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push livré sans émetteur métier (DF-007 reste
   inchangé, aucun événement ne déclenche encore d'envoi). Opt-in explicite par appareil
-  depuis `/notifications` (menu de compte) ; désabonnement en un clic. Jamais de nominatif
-  de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
-  notification différées : seul un champ `type` transite, non filtré côté utilisateur.
+  depuis `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion
+  désabonne aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de
+  nominatif de mineur dans le titre ou le corps d'une notification (prolonge DF-006).
+  Catégories de notification différées : seul un champ `type` transite, non filtré côté
+  utilisateur.
 - **Pourquoi** : poser le canal (opt-in, désabonnement, garde-fou RGPD) avant tout premier
-  émetteur métier, pour que celui-ci hérite des règles plutôt que de les improviser.
+  émetteur métier, pour que celui-ci hérite des règles plutôt que de les improviser ; sur
+  un appareil partagé, le compte suivant ne doit pas recevoir les notifications du
+  précédent.
 - **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
   avoir plusieurs appareils) ; catégories filtrables dès le socle (YAGNI, aucun émetteur).
 - **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et

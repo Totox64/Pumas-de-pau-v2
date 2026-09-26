@@ -72,12 +72,12 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée (révisée 2026-09-22) · liens : DT-002, DT-005, DT-006, DF-001, DT-034
+- 2026-08-09 · actée (révisée 2026-09-26) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
   (catégories/équipes/joueurs), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
-  `event_official_responses`), convocations, présence, sélection et contenu éditable de la
-  vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
+  `event_official_responses`), abonnements push (`push_subscriptions`),
+  convocations, présence, sélection et contenu éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
   lourds.
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
@@ -311,22 +311,23 @@ courant**, pas l'historique du raisonnement.
   en œuvre.
 
 ### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
-- 2026-08-17 · actée (révisée 2026-09-25) · liens : DT-010 · arbitrage humain
+- 2026-08-17 · actée (révisée 2026-09-26) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
   en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
-  (lazy-loading, imports Material standalone ciblés).
+  (lazy-loading, imports Material standalone ciblés). Un composant lazy qui
+  stylise un overlay Material peut passer en `ViewEncapsulation.None` avec un
+  préfixe BEM unique, pour garder son CSS hors de l'initial (menu de compte).
 - **Pourquoi** : bundle initial ~653 kB (couplage Material ↔ Forms non
   tree-shakable, shell, `MatTooltip`/Overlay — historique) + menu de compte
-  du shell : `MatMenu` différé en chunk lazy via `@defer (on idle)` (première
-  vue différable de l'app) plutôt qu'importé en dur ; le runtime `@defer`
-  (déclencheur, gabarit `@placeholder`) reste nécessairement dans l'initial
-  et dépasse légèrement l'ancien seuil malgré cette mitigation.
+  du shell, `MatMenu` différé en chunk lazy via `@defer (on idle)` ; le runtime
+  `@defer` (déclencheur, `@placeholder`) reste nécessairement dans l'initial et
+  dépasse légèrement l'ancien seuil malgré cette mitigation.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
   importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
 - **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
-  incompressible du runtime `@defer` ; bundle initial ~666 kB, marge ~4 kB ;
+  incompressible du runtime `@defer` ; bundle initial ~667 kB, marge ~3 kB ;
   vigilance accrue sur chaque nouveau `@defer` ou import Material initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
@@ -595,25 +596,25 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée · liens : DT-002, DT-006, DT-009, DT-013, DT-022 ·
-  arbitrage humain
-- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur,
-  1 dépendance transitive, auditée, compatible Worker). Clés VAPID par
-  environnement : privée en secret Worker, publique en `[env.*.vars]`. Envoi
-  best effort via `waitUntil`, sans retry (Queues écarté). Abonnements en D1
-  `push_subscriptions`, purgés en cascade à la suppression du compte et
-  automatiquement sur 404/410 du push service. Payload au format ngsw
-  (`ngsw-worker.js`), pas de service worker custom. TTL explicite 24h ; logs
-  sans l'endpoint complet (RGPD, DT-006).
-- **Pourquoi** : notifier sans coût ni dépendance hors free tier, dans les
-  frontières du Worker unique.
-- **Écarté** : Cloudflare Queues (plan payant, DT-002) ; service worker custom
-  (perd les acquis ngsw, DT-009) ; libs à dépendances Node non portables au
-  Worker.
-- **Impact** : limite free tier ~50 sous-requêtes/requête entrante (`waitUntil`
-  compris) = point d'escalade au premier émetteur broadcast ; piste connue
-  `push_outbox` + Cron Trigger, à trancher à cette arrivée, pas avant ; page
-  `/notifications` lazy, hors bundle initial (DT-022).
+- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
+  clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
+  ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
+  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100 paramètres au
+  plus. D1 `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien
+  évincé), purge en cascade et sur 404/410. Anti-SSRF : endpoint limité à FCM,
+  Mozilla, WNS et Apple (sous-domaine sur frontière de point), 2048 caractères au
+  plus, clés aux tailles exactes, aucune redirection suivie (3xx = échec).
+  Auto-test : 1 envoi par compte toutes les 10 s (KV `CACHE`, TTL 60 s). Logs sans
+  endpoint complet (DT-006).
+- **Pourquoi** : notifier sans coût ni dépendance hors free tier, dans le Worker
+  unique, sans en faire un relais de requêtes vers des hôtes arbitraires.
+- **Écarté** : Cloudflare Queues (plan payant, DT-002) ; service worker custom (perd
+  ngsw, DT-009) ; libs à dépendances Node ; limite de l'auto-test en KV `SESSIONS`
+  (réservé aux sessions) ou en D1 (une écriture par test).
+- **Impact** : ~50 sous-requêtes par requête entrante = point d'escalade au premier
+  émetteur broadcast (piste `push_outbox` + Cron Trigger) ; nouveau push service =
+  liste à étendre ; limite KV best effort ; `/notifications` lazy (DT-022).
 
 ---
 

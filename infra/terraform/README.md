@@ -114,8 +114,9 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 
 5. **Secrets applicatifs du Worker `SESSION_SECRET` et `VAPID_PRIVATE_KEY`**
    (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
-   `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour
-   tout env déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
+   `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier
+   déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour tout env
+   déployé (le `[vars]` de `wrangler.toml` ne sert qu'au dev local).
    Rappelé ici car c'est un prérequis de fait au login en ligne, même s'il ne
    relève pas de l'`apply`.
    **Idem pour `VAPID_PRIVATE_KEY`** (socle Web Push) : générer **une paire par
