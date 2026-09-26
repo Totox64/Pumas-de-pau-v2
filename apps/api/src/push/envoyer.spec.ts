@@ -222,4 +222,51 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     expect(texteLogge).toContain('https://fcm.googleapis.com');
     expect(texteLogge).not.toContain('/fcm/send/appareil-x');
   });
+
+  it('ne suit jamais une redirection : fetch en `redirect: manual`', async () => {
+    await abonner('https://fcm.googleapis.com/fcm/send/a', 'u1');
+
+    await envoyerPush(env, ['u1'], notif);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.redirect).toBe('manual');
+  });
+
+  it.each([301, 302, 307, 308])(
+    '%i : redirection = échec loggé (origine seule), abonnement conservé',
+    async (statut) => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-redirige';
+      await abonner(endpoint, 'u1');
+      fetchMock.mockResolvedValue(
+        new Response(null, {
+          status: statut,
+          headers: { location: 'https://interne.example/admin' },
+        }),
+      );
+      const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+      await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fake.pushSubscriptions).toHaveLength(1);
+      expect(erreur).toHaveBeenCalledTimes(1);
+      const texteLogge = erreur.mock.calls.flat().join(' ');
+      expect(texteLogge).toContain('redirection');
+      expect(texteLogge).toContain('https://fcm.googleapis.com');
+      expect(texteLogge).not.toContain('appareil-redirige');
+      expect(texteLogge).not.toContain('interne.example');
+    },
+  );
+
+  it('lecture D1 en échec : ne rejette jamais, loggé sans endpoint, aucun envoi', async () => {
+    vi.spyOn(fake, 'prepare').mockImplementation(() => {
+      throw new Error('D1_ERROR: base indisponible');
+    });
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(erreur).toHaveBeenCalledTimes(1);
+  });
 });

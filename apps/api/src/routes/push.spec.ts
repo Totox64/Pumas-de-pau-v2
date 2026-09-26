@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PUSH_AUTH_LENGTH, PUSH_P256DH_LENGTH } from '@pumas/shared-contracts';
+import {
+  PUSH_AUTH_LENGTH,
+  PUSH_ERROR_CODES,
+  PUSH_P256DH_LENGTH,
+} from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
@@ -13,9 +17,11 @@ async function harness() {
   const app = createApp();
   const vapid = await genererClesVapid();
   const db = new FakeD1Database();
+  const cache = new FakeKVNamespace();
   const env = {
     DB: db,
     SESSIONS: new FakeKVNamespace(),
+    CACHE: cache,
     SESSION_SECRET: 'test-secret-please-change',
     VAPID_PUBLIC_KEY: vapid.publicKey,
     VAPID_PRIVATE_KEY: vapid.privateKey,
@@ -62,6 +68,7 @@ async function harness() {
     request,
     connecter,
     db,
+    cache,
     vapidPublicKey: vapid.publicKey,
     attendreDifferes: () => Promise.allSettled(differes),
     deconnecterCookie: () => {
@@ -288,5 +295,101 @@ describe('routes push (spec §4)', () => {
     });
     await h.attendreDifferes();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('POST test — limite par compte (KV CACHE)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    async function abonneEtConnecte(email: string, endpoint: string) {
+      const h = await harness();
+      await h.connecter(email);
+      await h.request(
+        '/api/push/abonnement',
+        json('PUT', await corpsAbonnement(endpoint)),
+      );
+      return h;
+    }
+
+    const tester = (h: Awaited<ReturnType<typeof harness>>, endpoint: string) =>
+      h.request('/api/push/test', json('POST', { endpoint }));
+
+    it('un 2e test moins de 10 s après : 429 PUSH_TEST_RATE_LIMITED, un seul envoi', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+      const h = await abonneEtConnecte('u1@x.fr', endpoint);
+
+      expect((await tester(h, endpoint)).status).toBe(202);
+      vi.advanceTimersByTime(9_999);
+      const res = await tester(h, endpoint);
+
+      expect(res.status).toBe(429);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: PUSH_ERROR_CODES.TEST_RATE_LIMITED },
+      });
+      await h.attendreDifferes();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('10 s après le dernier test : de nouveau accepté (202)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+      const h = await abonneEtConnecte('u1@x.fr', endpoint);
+
+      expect((await tester(h, endpoint)).status).toBe(202);
+      vi.advanceTimersByTime(10_000);
+      expect((await tester(h, endpoint)).status).toBe(202);
+      await h.attendreDifferes();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('la limite est propre à chaque compte', async () => {
+      const h = await abonneEtConnecte(
+        'u1@x.fr',
+        'https://fcm.googleapis.com/fcm/send/a',
+      );
+      expect(
+        (await tester(h, 'https://fcm.googleapis.com/fcm/send/a')).status,
+      ).toBe(202);
+
+      h.deconnecterCookie();
+      await h.connecter('u2@x.fr');
+      await h.request(
+        '/api/push/abonnement',
+        json(
+          'PUT',
+          await corpsAbonnement('https://fcm.googleapis.com/fcm/send/b'),
+        ),
+      );
+      expect(
+        (await tester(h, 'https://fcm.googleapis.com/fcm/send/b')).status,
+      ).toBe(202);
+    });
+
+    it('horodatage stocké par compte avec le TTL minimal de KV (60 s)', async () => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+      const h = await abonneEtConnecte('u1@x.fr', endpoint);
+      const put = vi.spyOn(h.cache, 'put');
+
+      await tester(h, endpoint);
+
+      const u1 = h.db.users.find((u) => u.email === 'u1@x.fr');
+      expect(put).toHaveBeenCalledWith(
+        `push-test:${u1?.id}`,
+        expect.any(String),
+        {
+          expirationTtl: 60,
+        },
+      );
+    });
+
+    it('un test refusé (404) ne consomme pas le créneau', async () => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+      const h = await abonneEtConnecte('u1@x.fr', endpoint);
+
+      expect(
+        (await tester(h, 'https://fcm.googleapis.com/fcm/send/inconnu')).status,
+      ).toBe(404);
+      expect((await tester(h, endpoint)).status).toBe(202);
+    });
   });
 });

@@ -31,6 +31,16 @@ const NOTIFICATION_TEST: NotificationPush = {
   url: '/notifications',
 };
 
+/**
+ * Limite de l'auto-test, par compte : un envoi au plus toutes les 10 s.
+ * Horodatage du dernier envoi en KV `CACHE` (état éphémère, hors sessions),
+ * sous le TTL minimal accepté par KV (60 s) ; best effort (KV est à
+ * cohérence éventuelle entre points de présence).
+ */
+const INTERVALLE_MIN_TEST_MS = 10_000;
+const KV_TTL_MIN_SECONDES = 60;
+const cleDernierTest = (userId: string) => `push-test:${userId}`;
+
 pushRoute.get('/push/cle-publique', requireAuth, (c) => {
   const body: PushPublicKeyResponse = { publicKey: c.env.VAPID_PUBLIC_KEY };
   return c.json(body);
@@ -93,6 +103,20 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
       'Abonnement inconnu pour ce compte.',
     );
   }
+  const cle = cleDernierTest(abonnement.user_id);
+  const dernier = Number(await c.env.CACHE.get(cle));
+  const maintenant = Date.now();
+  if (dernier && maintenant - dernier < INTERVALLE_MIN_TEST_MS) {
+    return error(
+      c,
+      429,
+      PUSH_ERROR_CODES.TEST_RATE_LIMITED,
+      'Patientez quelques secondes avant un nouvel essai.',
+    );
+  }
+  await c.env.CACHE.put(cle, String(maintenant), {
+    expirationTtl: KV_TTL_MIN_SECONDES,
+  });
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
   c.executionCtx.waitUntil(

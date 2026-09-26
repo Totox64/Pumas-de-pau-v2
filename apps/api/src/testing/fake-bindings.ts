@@ -335,6 +335,18 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM event_official_responses')) {
       return { results: [...db.officialResponses] as T[] };
     }
+    if (
+      sql.startsWith(
+        'SELECT endpoint FROM push_subscriptions WHERE user_id = ? ORDER BY created_at ASC',
+      )
+    ) {
+      return {
+        results: db.pushSubscriptions
+          .filter((r) => r.user_id === a[0])
+          .sort((x, y) => x.created_at.localeCompare(y.created_at))
+          .map((r) => ({ endpoint: r.endpoint })) as T[],
+      };
+    }
     if (sql.startsWith('SELECT * FROM push_subscriptions WHERE user_id IN')) {
       const ids = a as string[];
       return {
@@ -767,6 +779,8 @@ export class FakeStatement {
       ];
       const row = db.pushSubscriptions.find((r) => r.endpoint === endpoint);
       if (row) {
+        // Réassignation à un autre compte : `created_at` remis à neuf.
+        if (row.user_id !== userId) row.created_at = ts;
         row.user_id = userId;
         row.p256dh = p256dh;
         row.auth = auth;

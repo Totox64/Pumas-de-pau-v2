@@ -66,14 +66,23 @@ function payloadNgsw(notif: NotificationPush): string {
   });
 }
 
-/** Émet vers les appareils de `userIds` (résolus par l'appelant, spec §5). */
+/**
+ * Émet vers les appareils de `userIds` (résolus par l'appelant, spec §5).
+ * Ne rejette jamais (contrat `waitUntil`) : un échec de lecture D1 est loggé.
+ */
 export async function envoyerPush(
   env: Bindings,
   userIds: readonly string[],
   notif: NotificationPush,
 ): Promise<void> {
   if (userIds.length === 0) return;
-  const abonnements = await listSubscriptionsOfUsers(env.DB, userIds);
+  let abonnements: PushSubscriptionRow[];
+  try {
+    abonnements = await listSubscriptionsOfUsers(env.DB, userIds);
+  } catch (cause) {
+    console.error('push: lecture des abonnements impossible', cause);
+    return;
+  }
   await envoyerAuxAbonnements(env, abonnements, notif);
 }
 
@@ -107,10 +116,19 @@ async function envoyerA(
         privateKey: env.VAPID_PRIVATE_KEY,
       },
     );
-    const reponse = await fetch(abonnement.endpoint, requete);
+    // Jamais de redirection suivie (anti-SSRF : l'hôte validé à l'entrée
+    // est le seul contacté) ; un 3xx est un échec, abonnement conservé.
+    const reponse = await fetch(abonnement.endpoint, {
+      ...requete,
+      redirect: 'manual',
+    });
     if (reponse.status === 404 || reponse.status === 410) {
       // Abonnement expiré ou révoqué : purge silencieuse (spec §5).
       await deleteSubscriptionByEndpoint(env.DB, abonnement.endpoint);
+    } else if (reponse.status >= 300 && reponse.status < 400) {
+      console.error(
+        `push: redirection refusée (${reponse.status}) pour ${origineDuPushService(abonnement.endpoint)}`,
+      );
     } else if (!reponse.ok) {
       console.error(
         `push: envoi refusé (${reponse.status}) pour ${origineDuPushService(abonnement.endpoint)}`,
