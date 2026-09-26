@@ -628,6 +628,16 @@ describe('GET /events/teams — officiels', () => {
 });
 
 describe('GET /events — union des périmètres', () => {
+  // Fixtures datées : horloge figée avant m1 (2026-09-26T13:00) pour que
+  // `canRespond` (qui compare à l'heure réelle) reste stable dans le temps.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-24T10:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function seedEvents(h: ReturnType<typeof harness>) {
     const m1 = await h.events.create({
       ...INPUT,
