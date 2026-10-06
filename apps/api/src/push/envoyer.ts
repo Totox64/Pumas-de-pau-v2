@@ -24,6 +24,11 @@ export interface NotificationPush {
 
 const ICONE = '/icons/icon-192x192.png';
 
+/** Icône de la barre d'état Android : silhouette blanche sur fond
+ * transparent (seule l'opacité est lue), sans quoi Chrome affiche une cloche
+ * générique. */
+const BADGE = '/icons/badge-96x96.png';
+
 /**
  * TTL explicite (secondes) passé à `buildPushPayload` : la lib applique un
  * défaut implicite de 60s si `options.ttl` est omis, insuffisant pour un
@@ -49,6 +54,7 @@ function payloadNgsw(notif: NotificationPush): string {
       title: notif.titre,
       body: notif.corps,
       icon: ICONE,
+      badge: BADGE,
       data: {
         type: notif.type,
         ...(notif.url

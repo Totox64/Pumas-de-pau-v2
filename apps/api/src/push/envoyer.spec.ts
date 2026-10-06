@@ -92,6 +92,7 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
         title: 'Titre',
         body: 'Corps',
         icon: '/icons/icon-192x192.png',
+        badge: '/icons/badge-96x96.png',
         data: {
           type: 'test',
           onActionClick: {

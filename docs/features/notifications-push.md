@@ -219,9 +219,12 @@ DF-008) :
   pseudo-identifiant d'appareil (RGPD, DT-006).
 - Contenu (`NotificationPush { type, titre, corps, url? }`) chiffré de bout
   en bout (RFC 8291) avant transit ; payload au format `ngsw`
-  (`notification.title/body/icon/data`, avec `onActionClick` si `url` est
-  fourni) — affichage et clic gérés entièrement par `ngsw-worker.js`, aucun
-  service worker custom.
+  (`notification.title/body/icon/badge/data`, avec `onActionClick` si `url`
+  est fourni) — affichage et clic gérés entièrement par `ngsw-worker.js`,
+  aucun service worker custom. `icon` est le logo couleur du corps de la
+  notification ; `badge` (`/icons/badge-96x96.png`, blason blanc sur fond
+  transparent) est l'icône de la barre d'état Android, qui n'en lit que
+  l'opacité.
 - **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
   sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
   premier émetteur broadcast (tous les comptes, par ex.) devra être arbitré
@@ -380,4 +383,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-non-installee` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-06
