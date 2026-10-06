@@ -86,10 +86,10 @@ bucket_name = "pumas-media"
 [env.dev]
 name = "pumas-api-dev"
 
-# VAPID_PUBLIC_KEY : placeholder remplace A LA MAIN par la cle publique de la
-# paire generee pour dev (pas d'injection CI, contrairement aux ids D1/KV).
+# VAPID_PUBLIC_KEY : cle publique de la paire generee pour dev, posee a la
+# main (pas d'injection CI, contrairement aux ids D1/KV).
 [env.dev.vars]
-VAPID_PUBLIC_KEY = "REMPLIR_VAPID_PUBLIC_DEV"
+VAPID_PUBLIC_KEY = "BIexwt8rHHw5mLkPOlZUObi2huOZL3WCkVb3DdKpOipVSjSgiUyw6_5q1JpVKMDzM5YIMsK12nnJCQD3Y1wW8pU"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 
 [[env.dev.d1_databases]]
@@ -119,10 +119,10 @@ bucket_name = "pumas-media-dev"
 [env.staging]
 name = "pumas-api-staging"
 
-# VAPID_PUBLIC_KEY : placeholder remplace A LA MAIN par la cle publique de la
-# paire generee pour staging (pas d'injection CI, contrairement aux ids D1/KV).
+# VAPID_PUBLIC_KEY : cle publique de la paire generee pour staging, posee a la
+# main (pas d'injection CI, contrairement aux ids D1/KV).
 [env.staging.vars]
-VAPID_PUBLIC_KEY = "REMPLIR_VAPID_PUBLIC_STAGING"
+VAPID_PUBLIC_KEY = "BDy9MmvK-w_tlwYk9qw6cQqLmBu4YGfONiQOzwON9mdU_UM7uAsjQ7TvXC9OpDC8S_WUV2NVxUvG-IgaqOtiQos"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 
 [[env.staging.d1_databases]]

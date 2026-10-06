@@ -123,10 +123,10 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    env** avec `node apps/api/tools/generer-cles-vapid.mjs`, poser la clé privée
    via `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` et reporter
    la clé publique (non secrète) dans `VAPID_PUBLIC_KEY` du bloc
-   `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (placeholder
-   `REMPLIR_VAPID_PUBLIC_<ENV>`, remplacé à la main et commité : pas
-   d'injection CI). Jamais la clé privée dans `[env.*.vars]` (une var en clair
-   écraserait le secret à chaque déploiement).
+   `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (posée à la main et
+   commitée : pas d'injection CI). Une rotation de la paire invalide les
+   abonnements existants de l'env. Jamais la clé privée dans `[env.*.vars]`
+   (une var en clair écraserait le secret à chaque déploiement).
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
