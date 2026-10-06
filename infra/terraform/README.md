@@ -125,7 +125,12 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    la clé publique (non secrète) dans `VAPID_PUBLIC_KEY` du bloc
    `[env.<dev|staging>.vars]` de `apps/api/wrangler.toml` (posée à la main et
    commitée : pas d'injection CI). Une rotation de la paire invalide les
-   abonnements existants de l'env. Jamais la clé privée dans `[env.*.vars]`
+   abonnements existants de l'env : les vider aussitôt avec
+   `pnpm exec wrangler d1 execute pumas-db-<env> --env <env> --remote
+   --config apps/api/wrangler.toml --command "DELETE FROM push_subscriptions"`,
+   après injection locale non commitée des ids de l'env (§Ordre d'apply,
+   étape 2) ; le `403` qui suit une rotation n'est jamais purgé
+   automatiquement. Jamais la clé privée dans `[env.*.vars]`
    (une var en clair écraserait le secret à chaque déploiement).
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis

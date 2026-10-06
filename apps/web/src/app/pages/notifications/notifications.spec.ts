@@ -9,7 +9,11 @@ import { PUSH_ERROR_CODES } from '@pumas/shared-contracts';
 import { ICONE_APP } from '../../core/pwa/guide-installation';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
-import { PushService, type EtatPush } from '../../core/push/push.service';
+import {
+  AbonnementSansReponseError,
+  PushService,
+  type EtatPush,
+} from '../../core/push/push.service';
 import { Notifications } from './notifications';
 
 /** Double de `PushService` : état et actions pilotables par test. */
@@ -224,6 +228,24 @@ describe('Notifications — état desactive', () => {
     expect(message?.textContent).toContain(
       "L'activation n'a pas abouti. Vérifiez votre connexion et réessayez.",
     );
+  });
+
+  it('navigateur sans réponse à l’abonnement : message dédié invitant à changer de navigateur', async () => {
+    const { fixture, push } = await rendre({ etat: 'desactive' });
+    push.activer.mockRejectedValue(new AbonnementSansReponseError());
+
+    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const message = q(fixture, '[data-testid="message-erreur"]');
+    expect(message?.getAttribute('role')).toBe('alert');
+    expect(message?.textContent).toContain(
+      "Ce navigateur n'a pas répondu à la demande d'abonnement.",
+    );
+    expect(
+      q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.disabled,
+    ).toBe(false);
   });
 
   it('activer() rejeté alors que l’état est passé à permission-refusee : aucun message d’erreur', async () => {

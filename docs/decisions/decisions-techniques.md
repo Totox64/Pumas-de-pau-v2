@@ -600,21 +600,21 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
-  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100 paramètres au
-  plus. D1 `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien
-  évincé), purge en cascade et sur 404/410. Anti-SSRF : endpoint limité à FCM,
-  Mozilla, WNS et Apple (sous-domaine sur frontière de point), 2048 caractères au
-  plus, clés aux tailles exactes, aucune redirection suivie (3xx = échec).
-  Auto-test : 1 envoi par compte toutes les 10 s (KV `CACHE`, TTL 60 s). Logs sans
-  endpoint complet (DT-006).
-- **Pourquoi** : notifier sans coût ni dépendance hors free tier, dans le Worker
-  unique, sans en faire un relais de requêtes vers des hôtes arbitraires.
+  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100. D1
+  `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
+  purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
+  manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
+  sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
+  redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`). Logs sans
+  endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
+- **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Cloudflare Queues (plan payant, DT-002) ; service worker custom (perd
   ngsw, DT-009) ; libs à dépendances Node ; limite de l'auto-test en KV `SESSIONS`
-  (réservé aux sessions) ou en D1 (une écriture par test).
+  (sessions) ou D1 ; purge sur 403 (clé privée mal posée = table vidée).
 - **Impact** : ~50 sous-requêtes par requête entrante = point d'escalade au premier
   émetteur broadcast (piste `push_outbox` + Cron Trigger) ; nouveau push service =
-  liste à étendre ; limite KV best effort ; `/notifications` lazy (DT-022).
+  liste à étendre ; `/notifications` lazy (DT-022) ; après rotation, appareils muets
+  jusqu'à leur auto-test (resynchronisation automatique non faite).
 
 ---
 

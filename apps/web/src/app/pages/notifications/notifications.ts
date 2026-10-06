@@ -8,7 +8,10 @@ import { fromEvent } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ICONE_APP, type Os } from '../../core/pwa/guide-installation';
 import { InstallationService } from '../../core/pwa/installation.service';
-import { PushService } from '../../core/push/push.service';
+import {
+  AbonnementSansReponseError,
+  PushService,
+} from '../../core/push/push.service';
 
 const DUREE_ANTI_RAFALE_MS = 5000;
 
@@ -62,9 +65,15 @@ export class Notifications {
     this.activationEnCours.set(true);
     try {
       await this.push.activer();
-    } catch {
-      // Permission refusée au prompt → l'état bascule tout seul ; sinon :
-      if (this.push.etat() !== 'permission-refusee') {
+    } catch (cause) {
+      if (cause instanceof AbonnementSansReponseError) {
+        this.erreur.set(
+          "Ce navigateur n'a pas répondu à la demande d'abonnement. " +
+            'Réessayez, ou utilisez un autre navigateur (Chrome, Firefox, Edge).',
+        );
+      } else if (this.push.etat() !== 'permission-refusee') {
+        // Défense : permission révoquée pendant la tentative, l'état
+        // `permission-refusee` affiche déjà son guide ; sinon :
         this.erreur.set(
           "L'activation n'a pas abouti. Vérifiez votre connexion et réessayez.",
         );

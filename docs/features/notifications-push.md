@@ -49,14 +49,26 @@ exclusives, dans cet ordre de priorité :
 - `permission-refusee` : `Notification.permission === 'denied'` ;
 - `desactive` / `active` : selon la présence d'un abonnement navigateur.
 
-`activer()` enchaîne : `GET /push/cle-publique` → `SwPush.requestSubscription`
-(prompt navigateur) → `PUT /push/abonnement`. Si l'appel serveur échoue après
-un abonnement navigateur réussi, rollback via `SwPush.unsubscribe()` (pas
-`abonnement.unsubscribe()`, qui ne notifie pas `SwPush` et laisserait `etat`
-bloqué sur `active`) pour ne jamais laisser un appareil abonné côté
-navigateur mais inconnu du serveur ; l'erreur d'origine est toujours
-re-levée. `desactiver()` fait l'inverse (`DELETE /push/abonnement` puis
-`SwPush.unsubscribe()`). `envoyerTest()` poste `POST /push/test` avec
+`activer()` enchaîne : permission navigateur
+(`Notification.requestPermission()`, sautée si déjà `granted` ; un refus ou
+un prompt fermé sans choix fait sortir `activer()` sans erreur ni appel
+serveur, `etat` reflétant seul le résultat) → `GET /push/cle-publique` →
+création de l'abonnement navigateur (`SwPush.requestSubscription`), bornée à
+`DELAI_ABONNEMENT_MS` (15 s) : certains navigateurs (observé sur Opera
+desktop) ne répondent jamais à cette étape, ni succès ni erreur. Au-delà du
+délai, rejet `AbonnementSansReponseError` ; si l'abonnement finit par arriver
+après coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser
+l'appareil abonné côté navigateur sans être connu du serveur — sauf s'il est
+déjà enregistré par une activation réussie depuis, ou si une activation est en
+cours : le navigateur partage un seul abonnement entre les demandes, et
+l'activation en cours l'enregistre ou l'annule elle-même. Une fois
+l'abonnement obtenu dans le délai : `PUT /push/abonnement`. Tout autre échec
+de l'activation (clé publique, PUT, session expirée) déclenche un rollback via
+`SwPush.unsubscribe()` (pas `abonnement.unsubscribe()`, qui ne notifie pas
+`SwPush` et laisserait `etat` bloqué sur `active`) pour ne jamais laisser un
+appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
+est toujours re-levée. `desactiver()` fait l'inverse (`DELETE /push/abonnement`
+puis `SwPush.unsubscribe()`). `envoyerTest()` poste `POST /push/test` avec
 l'endpoint courant ; un `404` signale au front un abonnement déjà purgé côté
 serveur (§ Purge).
 
@@ -118,6 +130,15 @@ encart affiché à la fois, piloté par `push.etat` :
 | `non-supporte` | Encart informatif : navigateur non compatible. |
 | `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
 | `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
+
+Le message d'erreur affiché en état `desactive` dépend de la cause : si le
+navigateur n'a pas répondu à la création de l'abonnement dans
+`DELAI_ABONNEMENT_MS` (`AbonnementSansReponseError`), « Ce navigateur n'a pas
+répondu à la demande d'abonnement. Réessayez, ou utilisez un autre navigateur
+(Chrome, Firefox, Edge). » ; pour toute autre cause, « L'activation n'a pas
+abouti. Vérifiez votre connexion et réessayez. ». Un refus de permission
+(bascule vers `permission-refusee`) ou un prompt fermé sans choix (reste
+`desactive`) n'affiche aucun message.
 
 Un test purgé côté serveur (réponse `404 PUSH_SUBSCRIPTION_NOT_FOUND`) fait
 resynchroniser le front : `desactiver()` local puis message invitant à
@@ -272,7 +293,14 @@ Provisionnement d'une paire par environnement :
 3. Reporter la clé publique (non secrète) dans `[env.<dev|staging>.vars]` de
    `apps/api/wrangler.toml`.
 4. Changer la paire d'un environnement invalide tous ses abonnements déjà
-   enregistrés (les navigateurs devront se réabonner).
+   enregistrés : les vider dans la foulée (commande et prérequis dans
+   `infra/terraform/README.md`). Le service d'émission ne les purge pas
+   seul : le push service répond
+   `403` à une clé qui ne correspond plus, et `403` n'est jamais une purge
+   (une clé privée mal posée viderait sinon toute la table au premier
+   envoi). Les appareils ne le savent pas : chacun reste affiché `active`
+   et ne reçoit plus rien jusqu'à son prochain auto-test, qui répond
+   « n'était plus inscrit » et désabonne le navigateur, réabonnable ensuite.
 
 Le `[vars]` top-level de `wrangler.toml` porte une paire de dev local
 (`wrangler dev`/miniflare) déjà valide. `infra/terraform/README.md` détaille
@@ -329,6 +357,11 @@ DT-003, au même titre que `SESSION_SECRET`).
   navigateur majeur utilisant un push service hors `PUSH_SERVICE_HOSTS`
   verrait ses abonnements systématiquement rejetés à l'enregistrement, tant
   que la liste n'est pas étendue.
+- **Création d'abonnement sans réponse sur certains navigateurs** (observé
+  sur Opera desktop) : bornée à `DELAI_ABONNEMENT_MS` (15 s), au-delà
+  l'utilisateur voit un message dédié l'invitant à réessayer ou changer de
+  navigateur ; pas de diagnostic plus fin possible, le navigateur ne renvoyant
+  lui-même ni succès ni erreur.
 
 ## Références
 - Décisions fonctionnelles :
@@ -362,7 +395,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
   `infra/terraform/README.md`.
 - Front : `apps/web/src/app/core/push/push.service.ts`
-  (`desabonnerALaDeconnexion`, `desabonnerLocalement`),
+  (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
+  `desabonnerLocalement`),
   `apps/web/src/app/core/auth/auth.service.ts` (`logout()` désabonne
   l'appareil sous budget `BUDGET_DESABONNEMENT_DECONNEXION_MS`,
   `clearLocalSession()` désabonne localement — voir aussi

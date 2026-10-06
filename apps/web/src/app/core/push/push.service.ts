@@ -20,6 +20,21 @@ import { InstallationService } from '../pwa/installation.service';
  */
 export const DELAI_DESABONNEMENT_MS = 3000;
 
+/**
+ * Délai maximal de la création de l'abonnement par le navigateur
+ * (`pushManager.subscribe`), une fois la permission accordée : certains
+ * navigateurs ne répondent jamais (ni succès ni erreur).
+ */
+export const DELAI_ABONNEMENT_MS = 15000;
+
+/** Le navigateur n'a pas créé l'abonnement dans {@link DELAI_ABONNEMENT_MS}. */
+export class AbonnementSansReponseError extends Error {
+  constructor() {
+    super("Le navigateur n'a pas répondu à la demande d'abonnement push.");
+    this.name = 'AbonnementSansReponseError';
+  }
+}
+
 /** États exclusifs de la page /notifications (spec §7, maquette 02-04). */
 export type EtatPush =
   | 'non-supporte'
@@ -65,12 +80,39 @@ export class PushService {
     return this.abonnement() ? 'active' : 'desactive';
   });
 
+  /** Une activation est en cours : elle seule décide de l'abonnement. Un
+   * seul `activer()` à la fois (la page le garantit par son propre état). */
+  private activationEnCours = false;
+
+  /** Endpoint enregistré côté serveur par la dernière activation réussie. */
+  private endpointEnregistre: string | null = null;
+
   rafraichirPermission(): void {
     this.permission.set(lirePermission());
   }
 
-  /** Permission → abonnement navigateur → enregistrement serveur. */
+  /**
+   * Permission → abonnement navigateur → enregistrement serveur. Prompt
+   * refusé ou fermé sans choix : résout sans rien faire (`etat` reflète un
+   * refus, aucune erreur à afficher).
+   */
   async activer(): Promise<void> {
+    try {
+      // Prompt d'abord et hors délai : l'utilisateur répond à son rythme ;
+      // seul l'abonnement qui suit est borné par DELAI_ABONNEMENT_MS.
+      if (Notification.permission !== 'granted') {
+        const choix = await Notification.requestPermission();
+        if (choix !== 'granted') return;
+      }
+      this.activationEnCours = true;
+      await this.abonnerEtEnregistrer();
+    } finally {
+      this.activationEnCours = false;
+      this.rafraichirPermission();
+    }
+  }
+
+  private async abonnerEtEnregistrer(): Promise<void> {
     try {
       const { publicKey } = await firstValueFrom(
         this.http.get<PushPublicKeyResponse>(
@@ -78,38 +120,75 @@ export class PushService {
           { withCredentials: true },
         ),
       );
-      const abonnement = await this.swPush.requestSubscription({
-        serverPublicKey: publicKey,
-      });
+      const abonnement = await this.abonnerDansLeDelai(publicKey);
       const json = abonnement.toJSON();
       const corps: PushSubscriptionRequest = {
         endpoint: json.endpoint as string,
         p256dh: json.keys?.['p256dh'] as string,
         auth: json.keys?.['auth'] as string,
       };
-      try {
-        await firstValueFrom(
-          this.http.put(`${this.baseUrl}/push/abonnement`, corps, {
-            withCredentials: true,
-          }),
-        );
-      } catch (cause) {
-        // Serveur injoignable / session expirée : ne pas laisser un appareil
-        // abonné côté navigateur mais inconnu du serveur. Rollback via
-        // `swPush.unsubscribe()` (pas `abonnement.unsubscribe()`) : c'est
-        // lui qui pousse `null` sur `subscriptionChanges`/`subscription` et
-        // fait donc redescendre `etat` à 'desactive' (`abonnement.unsubscribe()`
-        // désinscrit le PushManager mais ne notifie pas SwPush).
+      await firstValueFrom(
+        this.http.put(`${this.baseUrl}/push/abonnement`, corps, {
+          withCredentials: true,
+        }),
+      );
+      this.endpointEnregistre = abonnement.endpoint;
+    } catch (cause) {
+      // Échec avant ou après l'abonnement navigateur (clé publique, PUT,
+      // session expirée) : ne pas laisser un appareil abonné côté navigateur
+      // mais inconnu du serveur, y compris un abonnement tardif d'une
+      // tentative précédente laissé à celle-ci. Le délai dépassé est traité
+      // à part (`abonnerDansLeDelai`). Rollback via `swPush.unsubscribe()`
+      // (pas `abonnement.unsubscribe()`) : c'est lui qui pousse `null` sur
+      // `subscriptionChanges`/`subscription` et fait donc redescendre `etat`
+      // à 'desactive' (`abonnement.unsubscribe()` désinscrit le PushManager
+      // mais ne notifie pas SwPush).
+      if (!(cause instanceof AbonnementSansReponseError)) {
         try {
           await this.swPush.unsubscribe();
         } catch {
-          // Le rollback a échoué (déjà désabonné, SW inactif...) : on ne
-          // masque jamais l'erreur HTTP d'origine avec celle du rollback.
+          // Le rollback a échoué (pas abonné, SW inactif...) : on ne masque
+          // jamais l'erreur d'origine avec celle du rollback.
         }
-        throw cause;
       }
+      throw cause;
+    }
+  }
+
+  /**
+   * `swPush.requestSubscription` borné par {@link DELAI_ABONNEMENT_MS}. Un
+   * abonnement arrivé après le délai est annulé dès sa création (l'appareil
+   * ne reste pas abonné côté navigateur sans être connu du serveur), sauf
+   * s'il est déjà enregistré ou si une activation est en cours : le
+   * navigateur partageant un seul abonnement, elle l'enregistre ou l'annule.
+   */
+  private async abonnerDansLeDelai(
+    serverPublicKey: string,
+  ): Promise<PushSubscription> {
+    const demande = this.swPush.requestSubscription({ serverPublicKey });
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const delaiDepasse = new Promise<never>((_, rejeter) => {
+      minuteur = setTimeout(
+        () => rejeter(new AbonnementSansReponseError()),
+        DELAI_ABONNEMENT_MS,
+      );
+    });
+    try {
+      return await Promise.race([demande, delaiDepasse]);
+    } catch (cause) {
+      if (cause instanceof AbonnementSansReponseError) {
+        demande
+          .then((tardif) =>
+            this.activationEnCours ||
+            tardif.endpoint === this.endpointEnregistre
+              ? undefined
+              : this.swPush.unsubscribe(),
+          )
+          .catch(() => undefined);
+      }
+      throw cause;
     } finally {
-      this.rafraichirPermission();
+      clearTimeout(minuteur);
     }
   }
 
@@ -123,6 +202,7 @@ export class PushService {
         withCredentials: true,
       }),
     );
+    this.endpointEnregistre = null;
     await this.swPush.unsubscribe();
   }
 
@@ -162,6 +242,7 @@ export class PushService {
       // Serveur injoignable : l'abonnement orphelin sera purgé au premier
       // envoi (404/410 du push service une fois le navigateur désabonné).
     }
+    this.endpointEnregistre = null;
     try {
       await this.swPush.unsubscribe();
     } catch {
@@ -177,6 +258,7 @@ export class PushService {
    */
   async desabonnerLocalement(): Promise<void> {
     if (!this.swPush.isEnabled) return;
+    this.endpointEnregistre = null;
     try {
       await this.swPush.unsubscribe();
     } catch {

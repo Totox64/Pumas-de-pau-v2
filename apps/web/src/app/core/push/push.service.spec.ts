@@ -10,7 +10,12 @@ import { BehaviorSubject, NEVER, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import type { Plateforme } from '../pwa/plateforme';
-import { DELAI_DESABONNEMENT_MS, PushService } from './push.service';
+import {
+  AbonnementSansReponseError,
+  DELAI_ABONNEMENT_MS,
+  DELAI_DESABONNEMENT_MS,
+  PushService,
+} from './push.service';
 
 /** Abonnement factice conforme au brief (endpoint + toJSON + unsubscribe). */
 const abonnementFactice = {
@@ -59,6 +64,14 @@ function simulerAbonnementReussi(
     swPush.subscription.next(abonnement);
     return abonnement;
   });
+}
+
+/**
+ * Laisse s'enchaîner toutes les promesses en attente (GET → abonnement →
+ * PUT) sans dépendre du nombre exact de micro-tâches de l'implémentation.
+ */
+function viderTachesEnAttente(): Promise<void> {
+  return new Promise((resoudre) => setTimeout(resoudre, 0));
 }
 
 interface OptionsInstallationFake {
@@ -142,6 +155,7 @@ describe('PushService — état', () => {
 
 describe('PushService — activer', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
@@ -159,8 +173,7 @@ describe('PushService — activer', () => {
     expect(getReq.request.withCredentials).toBe(true);
     getReq.flush({ publicKey: 'clePublique123' });
 
-    await Promise.resolve();
-    await Promise.resolve();
+    await viderTachesEnAttente();
 
     expect(swPush.requestSubscription).toHaveBeenCalledWith({
       serverPublicKey: 'clePublique123',
@@ -218,8 +231,7 @@ describe('PushService — activer', () => {
       });
       getReq.flush({ publicKey: 'clePublique123' });
 
-      await Promise.resolve();
-      await Promise.resolve();
+      await viderTachesEnAttente();
 
       expect(service.etat()).toBe('active');
 
@@ -254,8 +266,7 @@ describe('PushService — activer', () => {
     });
     getReq.flush({ publicKey: 'clePublique123' });
 
-    await Promise.resolve();
-    await Promise.resolve();
+    await viderTachesEnAttente();
 
     const putReq = http.expectOne({
       method: 'PUT',
@@ -269,6 +280,251 @@ describe('PushService — activer', () => {
     // L'échec du rollback ne doit jamais masquer l'erreur HTTP d'origine.
     await expect(activation).rejects.toMatchObject({ status: 500 });
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('permission "default" puis prompt accepté : prompt → GET → abonnement → PUT, etat → active', async () => {
+    const { service, http, swPush, notif } = setup({}, {}, 'default');
+    const requestPermission = vi.fn(async () => {
+      if (notif) notif.permission = 'granted';
+      return 'granted' as NotificationPermission;
+    });
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, { requestPermission }),
+    );
+    simulerAbonnementReussi(swPush, abonnementFactice);
+
+    const activation = service.activer();
+    await viderTachesEnAttente();
+    expect(requestPermission).toHaveBeenCalledOnce();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await viderTachesEnAttente();
+    expect(swPush.requestSubscription).toHaveBeenCalledWith({
+      serverPublicKey: 'clePublique123',
+    });
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await activation;
+    expect(service.etat()).toBe('active');
+  });
+
+  it('permission "default" puis prompt fermé sans choix : résout sans appel, etat reste desactive', async () => {
+    const { service, http, swPush, notif } = setup({}, {}, 'default');
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, {
+        requestPermission: vi.fn(
+          async () => 'default' as NotificationPermission,
+        ),
+      }),
+    );
+
+    await service.activer();
+
+    http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    expect(service.etat()).toBe('desactive');
+  });
+
+  it('permission "default" : le prompt passe avant tout appel ; refus → résout sans appel, etat → permission-refusee', async () => {
+    const { service, http, swPush, notif } = setup({}, {}, 'default');
+    const requestPermission = vi.fn(async () => {
+      if (notif) notif.permission = 'denied';
+      return 'denied' as NotificationPermission;
+    });
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, { requestPermission }),
+    );
+
+    await service.activer();
+
+    expect(requestPermission).toHaveBeenCalledOnce();
+    http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    expect(service.etat()).toBe('permission-refusee');
+  });
+
+  it('navigateur sans réponse à l’abonnement : rejette en AbonnementSansReponseError après le délai, sans PUT', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    swPush.requestSubscription.mockReturnValue(new Promise(() => undefined));
+
+    const activation = service.activer();
+    const resultat = expect(activation).rejects.toBeInstanceOf(
+      AbonnementSansReponseError,
+    );
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+
+    await resultat;
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+  });
+
+  it('abonnement arrivé après le délai : annulé côté navigateur (swPush.unsubscribe)', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resoudre: (abonnement: PushSubscription) => void = () => undefined;
+    swPush.requestSubscription.mockReturnValue(
+      new Promise<PushSubscription>((r) => (resoudre = r)),
+    );
+
+    const activation = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await activation;
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+    resoudre(abonnementFactice);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('abonnement tardif d’une tentative dépassée : n’annule pas une nouvelle tentative réussie entre-temps', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValueOnce(
+      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+    );
+
+    const premiere = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await premiere;
+
+    simulerAbonnementReussi(swPush, abonnementFactice);
+    const seconde = service.activer();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await seconde;
+
+    resoudrePremiere(abonnementFactice);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    expect(service.etat()).toBe('active');
+  });
+
+  it('abonnement tardif alors que la tentative suivante a échoué avant l’abonnement : annulé', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValueOnce(
+      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+    );
+
+    const premiere = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await premiere;
+
+    const seconde = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    await seconde;
+    swPush.unsubscribe.mockClear();
+
+    resoudrePremiere(abonnementFactice);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('abonnement tardif pendant une nouvelle activation : laissé à celle-ci, qui l’enregistre', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValueOnce(
+      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+    );
+
+    const premiere = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await premiere;
+
+    simulerAbonnementReussi(swPush, abonnementFactice);
+    const seconde = service.activer();
+    resoudrePremiere(abonnementFactice);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await seconde;
+
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+    expect(service.etat()).toBe('active');
+  });
+
+  it('abonnement tardif après réactivation réussie puis désactivation : annulé', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValueOnce(
+      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+    );
+
+    const premiere = service.activer().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await premiere;
+
+    simulerAbonnementReussi(swPush, abonnementFactice);
+    const seconde = service.activer();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await seconde;
+
+    const desactivation = service.desactiver();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await desactivation;
+    swPush.unsubscribe.mockClear();
+
+    resoudrePremiere(abonnementFactice);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
   });
 });
 
