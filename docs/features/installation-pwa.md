@@ -56,7 +56,11 @@ Route publique (`app.routes.ts`), lazy-loadée, titre « Installer
 l'application ». Composant `Installation` :
 - `osChoisi` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
   sinon), modifiable par un sélecteur (`mat-button-toggle-group`, options
-  Android / iPhone-iPad).
+  Android / iPhone-iPad). À la construction, une présélection par lien
+  profond `?os=ios`/`?os=android` (garde `estOs`, voir ci-dessous) prend le
+  pas une seule fois sur la détection ; un paramètre absent ou inconnu laisse
+  la détection décider normalement. Utilisé par l'état `ios-non-installee`
+  de `/notifications` (lien direct vers le guide iOS).
 - `etapes` (computed) : lit `ETAPES[osChoisi()]` dans `installation.etapes.ts`
   — 4 étapes par OS (titre, texte autoporteur, illustration SVG statique sous
   `apps/web/public/installation/`, `alt` descriptif), servies hors bundle
@@ -82,6 +86,14 @@ l'application ». Composant `Installation` :
   sélecteur, encarts et guide par un message + icône de l'app
   (`pumas-icone.svg`) + lien retour accueil.
 
+### Type et constantes partagés (`apps/web/src/app/core/pwa/guide-installation.ts`)
+Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `estOs`
+(valeur de `?os=` reconnue) et la constante `ICONE_APP` (chemin de l'icône de
+l'app) vivent dans `core/pwa/`, hors de `installation.etapes.ts` : ils sont
+consommés à la fois par `/installation` et par l'état `ios-non-installee` de
+`/notifications` (icône + lien profond `?os=ios`), qui n'a pas besoin du
+contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
+
 ## Comment l'utiliser
 - **Depuis le shell** : en format compact, sur Android/iOS, tant que l'app
   n'est pas installée, le bouton « Installer » de la barre mène directement à
@@ -91,6 +103,10 @@ l'application ». Composant `Installation` :
 - **Ajouter/mettre à jour une étape de guide** : éditer `ETAPES` dans
   `installation.etapes.ts` (titre, texte, `image`, `alt`) et déposer le SVG
   correspondant dans `apps/web/public/installation/`.
+- **Lien profond vers un guide** : `/installation?os=ios` ou `?os=android`
+  présélectionne le guide correspondant (priorité sur la détection de
+  plateforme) ; toute autre valeur, ou l'absence du paramètre, laisse la
+  détection décider.
 
 ## Périmètre & limites connues
 - Détection de plateforme heuristique, **UX seulement** : ne conditionne
@@ -115,6 +131,8 @@ l'application ». Composant `Installation` :
   (icônes Material).
 - Code : `apps/web/src/app/core/pwa/plateforme.ts`,
   `apps/web/src/app/core/pwa/installation.service.ts`,
+  `apps/web/src/app/core/pwa/guide-installation.ts` (type `Os`, `estOs`,
+  `ICONE_APP`, partagés avec `/notifications`),
   `apps/web/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
   `installation.etapes.ts`), `apps/web/public/installation/*.svg`,
   `apps/web/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
@@ -123,4 +141,4 @@ l'application ». Composant `Installation` :
   l'intégration complète du shell de navigation.
 
 ## Dernière mise à jour
-2026-09-23
+2026-09-26

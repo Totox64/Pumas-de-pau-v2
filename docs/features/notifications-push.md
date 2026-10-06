@@ -1,0 +1,443 @@
+# Notifications push (socle Web Push)
+
+## Résumé
+Un socle Web Push opt-in par appareil : un compte connecté active ou
+désactive les notifications de son navigateur depuis `/notifications` et un
+service interne (`envoyerPush`) permet à de futurs émetteurs métier d'y
+envoyer du contenu — sans qu'aucun émetteur ne soit encore branché.
+
+## Pourquoi
+Poser le canal (opt-in, désabonnement, garde-fou RGPD) avant tout premier
+émetteur métier, pour que celui-ci hérite des règles plutôt que de les
+improviser
+([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
+S'appuie sur l'exception encadrée à l'autorisation-tout-côté-serveur
+([DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur) :
+le contenu est chiffré de bout en bout avant transit, seul l'endpoint/IP/
+horodatage sont visibles du push service, potentiellement hors UE) et sur le
+choix d'implémentation
+([DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)).
+Le budget de bundle front
+([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb))
+conditionne deux choix de chargement différé décrits ci-dessous.
+
+## Comment ça marche
+
+### Vue d'ensemble du flux
+1. Le compte connecté ouvre le menu « Mon compte » (email du shell) → entrée
+   « Notifications » → page `/notifications`.
+2. La page demande la permission navigateur puis crée un abonnement
+   `PushSubscription` (ngsw), qu'elle enregistre côté serveur.
+3. Un futur émetteur métier résout les `userId` concernés puis appelle
+   `envoyerPush(env, userIds, notif)`, qui va chercher leurs abonnements en
+   base et pousse best effort à chacun.
+4. Le navigateur affiche la notification via `ngsw-worker.js` (pas de
+   service worker custom) au clic sur laquelle il route vers `notif.url`.
+
+### Front : détection d'état et abonnement (`apps/web/src/app/core/push/push.service.ts`)
+`PushService` (racine) enrobe `SwPush` (Angular ngsw) et l'API `/api/push/*`.
+Il expose un signal `etat: EtatPush`, calculé (jamais stocké) à partir de
+`Notification.permission`, de `SwPush.isEnabled`, de l'abonnement courant du
+navigateur (`SwPush.subscription`) et de l'état d'installation PWA
+(`InstallationService`, voir
+[`installation-pwa.md`](installation-pwa.md)) — cinq valeurs mutuellement
+exclusives, dans cet ordre de priorité :
+- `ios-non-installee` : iOS hors mode standalone (Safari n'expose pas l'API
+  Push hors PWA installée) ;
+- `non-supporte` : `SwPush` désactivé (service worker inactif) ou
+  `Notification` absent du `window` ;
+- `permission-refusee` : `Notification.permission === 'denied'` ;
+- `desactive` / `active` : selon la présence d'un abonnement navigateur.
+
+`activer()` enchaîne : permission navigateur
+(`Notification.requestPermission()`, sautée si déjà `granted` ; un refus ou
+un prompt fermé sans choix fait sortir `activer()` sans erreur ni appel
+serveur, `etat` reflétant seul le résultat) → `GET /push/cle-publique` →
+création de l'abonnement navigateur (`SwPush.requestSubscription`), bornée à
+`DELAI_ABONNEMENT_MS` (15 s) : certains navigateurs (observé sur Opera
+desktop) ne répondent jamais à cette étape, ni succès ni erreur. Au-delà du
+délai, rejet `AbonnementSansReponseError` ; si l'abonnement finit par arriver
+après coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser
+l'appareil abonné côté navigateur sans être connu du serveur — sauf s'il est
+déjà enregistré par une activation réussie depuis, ou si une activation est en
+cours : le navigateur partage un seul abonnement entre les demandes, et
+l'activation en cours l'enregistre ou l'annule elle-même. Une fois
+l'abonnement obtenu dans le délai : `PUT /push/abonnement`. Tout autre échec
+de l'activation (clé publique, PUT, session expirée) déclenche un rollback via
+`SwPush.unsubscribe()` (pas `abonnement.unsubscribe()`, qui ne notifie pas
+`SwPush` et laisserait `etat` bloqué sur `active`) pour ne jamais laisser un
+appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
+est toujours re-levée. `desactiver()` fait l'inverse (`DELETE /push/abonnement`
+puis `SwPush.unsubscribe()`). `envoyerTest()` poste `POST /push/test` avec
+l'endpoint courant ; un `404` signale au front un abonnement déjà purgé côté
+serveur (§ Purge).
+
+`rafraichirPermission()` est relu à chaque retour d'onglet (`visibilitychange`,
+géré par le composant `Notifications`) car la permission peut avoir changé
+dans les réglages du navigateur pendant que l'onglet était caché.
+
+### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.desabonnerALaDeconnexion()`/`desabonnerLocalement()`)
+Sur un appareil partagé, le compte suivant ne doit pas hériter des
+notifications du précédent (DF-008). `logout()` désabonne donc **d'abord**
+cet appareil, tant que la session est encore valide pour le `DELETE`, puis
+ferme la session : lit l'abonnement réel via `SwPush.subscription` (le signal
+`etat` peut ne pas encore l'avoir reçu), appelle
+`DELETE /push/abonnement { endpoint }`, puis `SwPush.unsubscribe()` — chaque
+étape bornée à 3 s (`DELAI_DESABONNEMENT_MS`) et **best effort** : une absence
+d'abonnement, un serveur injoignable ou un service worker non prêt ne bloque
+jamais la déconnexion (chaque étape est dans son propre `try/catch`, aucune
+n'est rejouée). `PushService` est chargé par `import()` dynamique depuis
+`AuthService` (résolu via `Injector`, jamais en champ) pour rester dans le
+chunk lazy de `/notifications`, hors du bundle initial (DT-022), et pour ne
+créer aucune dépendance statique d'`AuthService` vers `PushService` (pas de
+cycle, `PushService` ne dépend pas d'`AuthService`). Si le `DELETE` échoue,
+l'abonnement orphelin sera purgé au premier envoi (`404`/`410` du push
+service une fois le navigateur effectivement désabonné).
+
+Toute cette étape push (chargement du module compris) est bornée par un
+**budget global** `BUDGET_DESABONNEMENT_DECONNEXION_MS` (1,5 s, `rxjs
+timeout`, exporté par `auth.service.ts`) : au-delà, `POST /auth/logout` part
+quand même, et le désabonnement se poursuit en arrière-plan (borné par ses
+propres délais de 3 s). L'état local n'est effacé qu'**après** la réponse du
+serveur (jamais avant, jamais en cas d'échec — voir
+[`identite-et-droits.md`](identite-et-droits.md)), donc le bouton
+« Déconnexion » du shell (barre étendue et tiroir) est **occupé** le temps de
+l'appel (`disabled` + `aria-busy`, garde contre un second clic) ; un échec
+affiche une alerte (`role="alert"`) « La déconnexion n'a pas abouti. Vérifiez
+votre connexion et réessayez. », effacée au nouvel essai réussi, sans
+navigation.
+
+Une déconnexion **forcée** (session déjà révoquée côté serveur, ex. l'appelant
+vient de modifier ses propres rôles — voir [`comptes.md`](comptes.md), DT-032)
+n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
+puis lance `PushService.desabonnerLocalement()` **sans l'attendre** — un
+`SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
+rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
+est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
+premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
+aurait échoué.
+
+### Page `/notifications` (`apps/web/src/app/pages/notifications/`)
+Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
+(`apps/web/src/app/core/auth/auth.guard.ts`, nouvelle garde « connecté, aucun
+rôle requis » — un compte sans rôle peut régler ses notifications). Un seul
+encart affiché à la fois, piloté par `push.etat` :
+
+| État | Contenu |
+|------|---------|
+| `desactive` | Bouton « Activer les notifications », message d'erreur éventuel. |
+| `active` | Bouton « M'envoyer une notification de test » (grisé pendant l'envoi, puis jusqu'à 10 s après une réponse acceptée ou `429`, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
+| `non-supporte` | Encart informatif : navigateur non compatible. |
+| `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
+| `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
+
+Le message d'erreur affiché en état `desactive` dépend de la cause : si le
+navigateur n'a pas répondu à la création de l'abonnement dans
+`DELAI_ABONNEMENT_MS` (`AbonnementSansReponseError`), « Ce navigateur n'a pas
+répondu à la demande d'abonnement. Réessayez, ou utilisez un autre navigateur
+(Chrome, Firefox, Edge). » ; pour toute autre cause, « L'activation n'a pas
+abouti. Vérifiez votre connexion et réessayez. ». Un refus de permission
+(bascule vers `permission-refusee`) ou un prompt fermé sans choix (reste
+`desactive`) n'affiche aucun message.
+
+Un test purgé côté serveur (réponse `404 PUSH_SUBSCRIPTION_NOT_FOUND`) fait
+resynchroniser le front : `desactiver()` local puis message invitant à
+réactiver. Un test trop rapproché (réponse `429 PUSH_TEST_RATE_LIMITED`,
+§ Limite serveur de l'auto-test) affiche « Patientez quelques secondes avant
+un nouvel essai. », sans resynchronisation. Le bouton « Désactiver » se
+désactive et affiche « Désactivation… » (`aria-busy`) pendant l'appel, en
+plus d'une garde applicative contre un second tap (exercée par un appel
+direct dans les tests : l'attribut `disabled` n'est posé qu'à la détection de
+changements suivante, un second événement pouvant survenir avant). Le
+résultat du test (succès comme erreur) est annoncé aux technologies
+d'assistance par une **unique** zone `role="status"` (`.notif__live`),
+**toujours présente dans le DOM** — vide au repos — plutôt qu'insérée à la
+volée ou doublée par `LiveAnnouncer` (CDK) : une région insérée avec son
+contenu n'est pas annoncée de façon fiable, et les deux mécanismes ensemble
+annonçaient le message deux fois.
+
+### Menu de compte (`apps/web/src/app/shared/account-menu/`)
+`AccountMenu` (composant partagé, deux variantes `toolbar`/`drawer` selon le
+format du shell) remplace l'affichage brut de l'email par un bouton ouvrant
+un menu Material « Mon compte » → « Notifications » (`routerLink`).
+Référencé uniquement à l'intérieur d'un bloc `@defer (on idle)` dans
+`app.html`/`app.ts`, pour garder `MatMenu`/`MatMenuTrigger`/`MatMenuItem`
+hors du bundle initial (DT-022) ; le `@placeholder` affiche l'email en texte
+simple le temps du chargement du chunk différé.
+
+### API : quatre routes (`apps/api/src/routes/push.ts`)
+Toutes sous `requireAuth` (l'abonnement est un réglage du compte connecté,
+borné à ses propres appareils) :
+
+| Endpoint | Effet |
+|----------|-------|
+| `GET /push/cle-publique` | Renvoie `{ publicKey: VAPID_PUBLIC_KEY }` de l'environnement courant. |
+| `PUT /push/abonnement` | Upsert de l'abonnement (`endpoint`, `p256dh`, `auth`) pour le compte courant ; réassigne un `endpoint` déjà connu (navigateur partagé : le dernier compte qui active gagne l'appareil), et plafonne le compte à 10 appareils (§ Données). `204`. `400 VALIDATION_ERROR` si le corps est invalide. |
+| `DELETE /push/abonnement` | Supprime l'abonnement `{ endpoint }`, borné au compte courant (idempotent, `204` même si rien à supprimer). `400 VALIDATION_ERROR` si le corps est invalide. |
+| `POST /push/test` | Envoie une notification de test (« Notifications activées ») à l'appareil `{ endpoint }` de l'appelant, au plus une fois toutes les 10 s (`PUSH_TEST_MIN_INTERVAL_MS`) par compte (§ Limite serveur de l'auto-test). `202` (best effort, accepté ≠ garanti), envoyé via `waitUntil` hors du chemin de réponse. `404 PUSH_SUBSCRIPTION_NOT_FOUND` si l'endpoint est inconnu ou appartient à un autre compte (pas d'oracle d'existence). `429 PUSH_TEST_RATE_LIMITED` si l'intervalle n'est pas écoulé. `400 VALIDATION_ERROR` si le corps est invalide. |
+
+Toutes les routes exigent une session (`401` sinon). Validation d'entrée
+partagée (`libs/shared-contracts/src/lib/push.ts`, gardes `isValidPushEndpoint`,
+`isValidPushSubscription`, `isPushEndpointRequest`, nommées en anglais comme le
+reste du contrat) :
+- `endpoint` : URL `https`, port par défaut, sans identifiants dans l'URL,
+  d'au plus 2048 caractères (`PUSH_ENDPOINT_MAX_LENGTH`), et dont l'hôte
+  figure dans la liste blanche `PUSH_SERVICE_HOSTS` (FCM, Mozilla autopush,
+  WNS, Apple — anti-SSRF : le Worker ne `fetch` que ces push services) ;
+  correspondance stricte (égalité exacte pour un hôte nommé, ou suffixe sur
+  frontière de point pour un motif `*.`).
+- `p256dh`/`auth` : base64url strict sans padding, de longueur **exacte**
+  (87 caractères pour `p256dh`, 22 pour `auth` — tailles imposées par le
+  format produit par `PushSubscription.getKey()`), plus une longueur
+  approximative ou un alphabet incorrect sont désormais rejetés (avant :
+  seule la non-vacuité était vérifiée).
+
+### Limite serveur de l'auto-test
+`POST /push/test` est plafonné à un envoi par compte toutes les 10 s
+(`PUSH_TEST_MIN_INTERVAL_MS`, contrat partagé avec le front) : horodatage du
+dernier envoi en KV `CACHE` (TTL d'au moins 60 s, le minimum accepté par KV,
+et jamais inférieur à l'intervalle), best effort — KV est à cohérence
+éventuelle entre points de présence, la limite peut donc être franchie de
+justesse sur un accès concurrent depuis des localisations différentes.
+Dépassement → `429 PUSH_TEST_RATE_LIMITED`, message front « Patientez quelques
+secondes avant un nouvel essai. » (pas de resynchronisation, contrairement au
+`404`). Côté page, après un envoi accepté ou un `429`, le bouton de test
+reste grisé jusqu'à 10 s après la réponse : l'horodatage serveur précédant la
+réponse, il ne se débloque jamais avant que l'API accepte un nouvel envoi
+depuis cet écran ; après tout autre échec (réseau, 5xx), rien n'a en
+principe été horodaté et le bouton se débloque aussitôt (une réponse perdue
+après acceptation est rattrapée par le `429` du clic suivant). La lecture
+comme l'écriture de cet horodatage ont chacune leur `try/catch` : un échec KV
+est loggé (`console.error`, sans endpoint) et refuse par défaut
+(`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) ; il en va de même d'une valeur
+lue que la route n'écrit jamais (non numérique, vide ou non positive) — un
+échec d'écriture sur cette clé (plus d'une écriture par seconde) signifie
+qu'un autre test vient tout juste d'y être horodaté.
+
+### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
+```
+envoyerPush(env: Bindings, userIds: readonly string[], notif: NotificationPush): Promise<void>
+```
+C'est **le seul point d'entrée à utiliser par un futur émetteur métier**
+(besoin en officiels, verrouillage, etc. — aucun n'est branché à ce jour,
+DF-008) :
+- `userIds` sont **résolus par l'appelant** (le service ne fait aucune
+  requête de portée/périmètre) ; liste vide → aucun envoi.
+- Charge tous les abonnements des `userIds` (`listSubscriptionsOfUsers`, un
+  compte peut porter plusieurs appareils), lus par lots d'au plus 100
+  identifiants liés (`D1_MAX_PARAMETRES_LIES`, limite de la plateforme D1),
+  puis pousse à chacun via `Promise.allSettled` (un échec par appareil
+  n'affecte pas les autres).
+- **Ne rejette jamais** : un échec de lecture D1 (ex. base indisponible) est
+  loggé (`console.error`) et l'appel se termine normalement, jamais rejeté —
+  contrat attendu par un appelant `waitUntil` (une exception non gérée dans
+  `waitUntil` n'a aucun endroit où atterrir).
+- Best effort, sans retry : à appeler via `c.executionCtx.waitUntil(...)`,
+  jamais sur le chemin de réponse HTTP.
+- TTL explicite 24 h (`options.ttl`, `buildPushPayload`) — la lib
+  `@block65/webcrypto-web-push` applique par défaut 60 s si omis,
+  insuffisant pour un appareil hors-ligne/en veille.
+- Aucune redirection suivie (`fetch(..., { redirect: 'manual' })`) : seul
+  l'hôte validé à l'entrée (liste blanche, § API) est jamais contacté ; une
+  réponse `3xx` est traitée comme un échec (loggée), l'abonnement est
+  conservé (une redirection n'est pas une preuve que l'appareil est mort).
+- Endpoint revalidé contre la liste blanche avant chaque envoi
+  (`isValidPushEndpoint`) : second garde anti-SSRF au cas où un futur writer
+  contournerait la validation du `PUT` ; un endpoint hors liste n'est jamais
+  contacté (loggé, ligne conservée).
+- Purge automatique d'un abonnement mort : réponse `404`/`410` du push
+  service → `deleteSubscriptionByEndpoint`. Jamais sur `403` (clé VAPID
+  refusée, cas d'une rotation ou d'une clé privée mal posée) : loggé,
+  abonnement conservé (§ Configuration, point 4).
+- Logs d'échec (`console.error`) sans jamais l'endpoint complet — seule son
+  origine (`new URL(endpoint).origin`), un endpoint entier étant un
+  pseudo-identifiant d'appareil (RGPD, DT-006) ; une erreur d'envoi est
+  réduite à son nom et son message, endpoint masqué s'il y figure.
+- Contenu (`NotificationPush { type, titre, corps, url? }`) chiffré de bout
+  en bout (RFC 8291) avant transit ; payload au format `ngsw`
+  (`notification.title/body/icon/badge/data`, avec `onActionClick` si `url`
+  est fourni) — affichage et clic gérés entièrement par `ngsw-worker.js`,
+  aucun service worker custom. `icon` est le logo couleur du corps de la
+  notification ; `badge` (`/icons/badge-96x96.png`, blason blanc sur fond
+  transparent) est l'icône de la barre d'état Android, qui n'en lit que
+  l'opacité.
+- **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
+  sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
+  premier émetteur broadcast (tous les comptes, par ex.) devra être arbitré
+  à cette arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038), pas
+  avant.
+- `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
+  la brique interne utilisée aussi par la route `POST /push/test`.
+
+### Règle de contenu (DF-006/DF-008)
+Jamais de nominatif de mineur dans `titre`/`corps` d'une `NotificationPush` —
+prolonge la règle déjà actée pour l'affichage public
+([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
+non vérifiée mécaniquement (pas d'émetteur existant à ce jour pour le
+tester) : à respecter par construction dans chaque futur émetteur.
+
+### Données (`migrations/0007_push.sql`)
+Table unique `push_subscriptions` : `endpoint` (clé primaire, l'URL du push
+service), `user_id` (`REFERENCES users(id) ON DELETE CASCADE`), `p256dh`,
+`auth`, `created_at`. Un utilisateur porte N abonnements (N appareils/
+navigateurs), plafonnés à **10** (`MAX_ABONNEMENTS_PAR_COMPTE`,
+`apps/api/src/push/subscriptions.ts`) : au-delà, `upsertSubscription` évince
+d'abord le(s) plus ancien(s) abonnement(s) du compte (par `created_at`
+croissant) avant d'insérer le nouveau, évictions et upsert dans un même
+`batch` D1 (transaction). Chaque éviction est **bornée au compte**
+(`DELETE … WHERE endpoint = ? AND user_id = ?`, comme le désabonnement
+volontaire) : un endpoint réassigné à un autre compte entre la lecture et le
+`batch` (upsert concurrent) n'est jamais supprimé par erreur. Un endpoint
+réassigné à un autre compte écrase la ligne (upsert) et remet `created_at` à
+neuf (l'appareil repart à zéro pour ce compte, donc en fin de file
+d'éviction). Le comptage étant lu hors du `batch`, deux `PUT` concurrents
+d'endpoints nouveaux pour un même compte peuvent dépasser le plafond d'un
+appareil, résorbé au `PUT` suivant (borne anti-abus souple). La suppression
+d'un compte purge ses abonnements en cascade.
+Index sur `user_id` (lecture par `listSubscriptionsOfUsers`).
+
+### Configuration — clés VAPID par environnement
+Trois bindings Worker (`apps/api/src/bindings.ts`) : `VAPID_PUBLIC_KEY`,
+`VAPID_SUBJECT` (contact `mailto:`, non secrets, `[env.*.vars]`) et
+`VAPID_PRIVATE_KEY` (secret Worker, même régime que `SESSION_SECRET`).
+Provisionnement d'une paire par environnement :
+1. Générer une paire : `node apps/api/tools/generer-cles-vapid.mjs` (WebCrypto
+   natif Node ≥ 20, aucune dépendance) → affiche `VAPID_PUBLIC_KEY=…` et
+   `VAPID_PRIVATE_KEY=…`.
+2. Poser la clé privée comme secret Worker de l'env :
+   `wrangler secret put VAPID_PRIVATE_KEY --env <dev|staging>` — jamais dans
+   `[env.*.vars]` (une var en clair homonyme écraserait le secret à chaque
+   déploiement).
+3. Reporter la clé publique (non secrète) dans `[env.<dev|staging>.vars]` de
+   `apps/api/wrangler.toml`.
+4. Changer la paire d'un environnement invalide tous ses abonnements déjà
+   enregistrés : les vider dans la foulée (commande et prérequis dans
+   `infra/terraform/README.md`). Le service d'émission ne les purge pas
+   seul : le push service répond
+   `403` à une clé qui ne correspond plus, et `403` n'est jamais une purge
+   (une clé privée mal posée viderait sinon toute la table au premier
+   envoi). Les appareils ne le savent pas : chacun reste affiché `active`
+   et ne reçoit plus rien jusqu'à son prochain auto-test, qui répond
+   « n'était plus inscrit » et désabonne le navigateur, réabonnable ensuite.
+
+Le `[vars]` top-level de `wrangler.toml` porte une paire de dev local
+(`wrangler dev`/miniflare) déjà valide. `infra/terraform/README.md` détaille
+la même procédure dans le bootstrap d'un environnement (hors Terraform,
+DT-003, au même titre que `SESSION_SECRET`).
+
+## Comment l'utiliser
+- **Activer les notifications** (compte connecté, tout rôle) : menu de
+  compte (email du shell) → « Notifications » → « Activer les
+  notifications » → accepter la demande du navigateur.
+- **Tester** : sur `/notifications` en état « Activées sur cet appareil » →
+  « M'envoyer une notification de test ».
+- **Désactiver** : sur `/notifications` en état « Activées » → « Désactiver ».
+- **Se déconnecter** : le menu de compte désabonne automatiquement
+  l'appareil avant de fermer la session (best effort, aucune action requise).
+- **Sur iPhone/iPad** : installer l'app d'abord (`/installation?os=ios`,
+  lien direct proposé par l'état `ios-non-installee`), l'ouvrir depuis son
+  icône, puis revenir sur `/notifications`.
+- **Émettre depuis un futur module métier** : résoudre les `userId`
+  concernés, construire un `NotificationPush { type, titre, corps, url? }`
+  sans nominatif de mineur, puis
+  `c.executionCtx.waitUntil(envoyerPush(c.env, userIds, notif))`.
+
+## Périmètre & limites connues
+- **Aucun émetteur métier branché** : le socle est posé seul (opt-in, test,
+  désabonnement) ; `envoyerPush` n'est encore appelé que par
+  `POST /push/test` (DF-008).
+- **Pas de catégories de notification filtrables** : seul un champ `type`
+  transite dans le payload, non exposé à l'utilisateur (différé, DF-008).
+- **Limite free tier ~50 sous-requêtes/requête entrante** (Cloudflare
+  Worker, `waitUntil` compris) : un émetteur broadcast à grande échelle
+  devra être arbitré à son arrivée (DT-038).
+- **Pas de retry** : un échec d'envoi (réseau, push service en erreur autre
+  que 404/410) est seulement loggé, jamais rejoué.
+- **Vérification uniquement manuelle sur un environnement déployé** : en
+  `ng serve`, le service worker est désactivé, donc `SwPush.isEnabled` est
+  `false` et l'état retombe sur `non-supporte` — seul un déploiement
+  (staging ou build servi en HTTPS) permet de tester le prompt de permission
+  et la réception réelle.
+- **iOS hors mode standalone n'expose pas l'API Push** (limite Safari, pas
+  contournable côté app) : d'où l'état dédié `ios-non-installee`.
+- **Un navigateur partagé change de propriétaire à l'activation** : l'upsert
+  par `endpoint` réassigne l'abonnement au dernier compte qui active sur cet
+  appareil, sans notification à l'ancien titulaire ; la déconnexion limite ce
+  risque en désabonnant l'appareil au préalable (best effort, pas garanti si
+  le `DELETE` échoue). Corollaire accepté : un compte authentifié qui
+  connaîtrait l'`endpoint` d'un autre appareil (URL longue et non devinable,
+  jamais exposée ni loggée) pourrait se l'attribuer avec ses propres clés ;
+  l'appareil visé cesserait alors silencieusement de recevoir ses
+  notifications, sans pouvoir en recevoir de l'attaquant.
+- **Éviction silencieuse au-delà de 10 appareils par compte** : aucune
+  notification au titulaire de l'appareil évincé, qui cesse de recevoir sans
+  préavis.
+- **Limite de l'auto-test best effort** : reposant sur KV (cohérence
+  éventuelle entre points de présence), un contournement ponctuel de justesse
+  reste possible depuis des requêtes concurrentes.
+- **Liste blanche des push services figée dans le code** : un nouveau
+  navigateur majeur utilisant un push service hors `PUSH_SERVICE_HOSTS`
+  verrait ses abonnements systématiquement rejetés à l'enregistrement, tant
+  que la liste n'est pas étendue.
+- **Création d'abonnement sans réponse sur certains navigateurs** (observé
+  sur Opera desktop) : bornée à `DELAI_ABONNEMENT_MS` (15 s), au-delà
+  l'utilisateur voit un message dédié l'invitant à réessayer ou changer de
+  navigateur ; pas de diagnostic plus fin possible, le navigateur ne renvoyant
+  lui-même ni succès ni erreur.
+
+## Références
+- Décisions fonctionnelles :
+  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
+  (opt-in, désabonnement, garde-fou nominatif, socle sans émetteur),
+  [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
+  (règle de contenu prolongée),
+  [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
+  (premier émetteur métier candidat, non branché).
+- Décisions techniques :
+  [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
+  (choix d'implémentation, TTL, purge, limite free tier),
+  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
+  (exception Web Push encadrée),
+  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb)
+  (page `/notifications` lazy, menu de compte différé),
+  [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
+  (`push_subscriptions` en D1, auto-test en KV `CACHE`),
+  [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)
+  (Worker, limite free tier), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
+  (service worker ngsw, pas de SW custom).
+- Contrat partagé : `libs/shared-contracts/src/lib/push.ts` (DTO, validation
+  — gardes `isValidPushEndpoint`/`isValidPushSubscription`/
+  `isPushEndpointRequest`, liste blanche `PUSH_SERVICE_HOSTS`, tailles
+  exactes des clés, intervalle de l'auto-test `PUSH_TEST_MIN_INTERVAL_MS`,
+  codes d'erreur).
+- Back : `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
+  `CACHE`), `apps/api/src/push/subscriptions.ts` (repository D1, plafond de
+  10 appareils, éviction du plus ancien), `apps/api/src/push/envoyer.ts`
+  (`envoyerPush`, `envoyerAuxAbonnements`, redirections refusées),
+  `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,
+  `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
+  `infra/terraform/README.md`.
+- Front : `apps/web/src/app/core/push/push.service.ts`
+  (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
+  `desabonnerLocalement`),
+  `apps/web/src/app/core/auth/auth.service.ts` (`logout()` désabonne
+  l'appareil sous budget `BUDGET_DESABONNEMENT_DECONNEXION_MS`,
+  `clearLocalSession()` désabonne localement — voir aussi
+  [`identite-et-droits.md`](identite-et-droits.md) et
+  [`comptes.md`](comptes.md)), `apps/web/src/app/core/auth/auth.guard.ts`
+  (garde « connecté »), `apps/web/src/app/core/http/api-error.ts` (extraction
+  du code d'erreur API), `apps/web/src/app/core/pwa/guide-installation.ts`
+  (icône de l'app, type `Os`, partagés avec `/installation`),
+  `apps/web/src/app/pages/notifications/` (`notifications.ts`, `.html`,
+  `.scss`), `apps/web/src/app/shared/account-menu/` (`account-menu.ts`,
+  `.html`, `.scss`), `apps/web/src/app/app.html`/`app.ts`/`app.scss` (menu
+  différé, bouton « Déconnexion » occupé `loggingOut`/`logoutError`),
+  `apps/web/src/app/app.routes.ts` (route `/notifications`),
+  `apps/web/src/app/pages/installation/installation.ts` (présélection
+  `?os=`).
+- Voir aussi [`installation-pwa.md`](installation-pwa.md) (état
+  d'installation PWA, détection de plateforme, réutilisés par l'état
+  `ios-non-installee` et le guide de déblocage).
+
+## Dernière mise à jour
+2026-10-06

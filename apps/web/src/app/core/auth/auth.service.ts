@@ -1,7 +1,16 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { catchError, map, of, shareReplay, tap } from 'rxjs';
+import {
+  catchError,
+  defer,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  timeout,
+} from 'rxjs';
 import type {
   AuthResponse,
   LoginRequest,
@@ -9,7 +18,14 @@ import type {
   Role,
   UserDto,
 } from '@pumas/shared-contracts';
+import type { PushService } from '../push/push.service';
 import { API_BASE_URL } from './api-base-url';
+
+/**
+ * Attente maximale du désabonnement push à la déconnexion, chargement du
+ * module compris : au-delà, la déconnexion part sans attendre (DF-008).
+ */
+export const BUDGET_DESABONNEMENT_DECONNEXION_MS = 1500;
 
 /**
  * État de session + consommation de l'API d'auth (US001-BACK) : inscription,
@@ -30,6 +46,7 @@ import { API_BASE_URL } from './api-base-url';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
+  private readonly injector = inject(Injector);
 
   private readonly userSignal = signal<UserDto | null>(null);
 
@@ -72,25 +89,69 @@ export class AuthService {
       );
   }
 
-  /** Déconnexion : efface l'état de session local **si l'appel réussit**. Sur
-   * échec, le cookie et la session serveur peuvent survivre : l'UI ne doit
-   * pas se montrer déconnectée. */
+  /**
+   * Déconnexion : désabonne d'abord cet appareil des notifications push
+   * (DF-008, appareil partagé — session encore valide pour le DELETE, best
+   * effort), en n'attendant pas plus de
+   * {@link BUDGET_DESABONNEMENT_DECONNEXION_MS} ; puis ferme la session et
+   * efface l'état local **si l'appel réussit**. Sur échec, le cookie et la
+   * session serveur peuvent survivre : l'UI ne doit pas se montrer
+   * déconnectée.
+   */
   logout(): Observable<void> {
-    return this.http
-      .post<void>(`${this.baseUrl}/auth/logout`, null, {
-        withCredentials: true,
-      })
-      .pipe(tap(() => this.clearLocalSession()));
+    return defer(() =>
+      this.avecPushService((push) => push.desabonnerALaDeconnexion()),
+    ).pipe(
+      // Budget dépassé : la déconnexion part, le désabonnement (borné de son
+      // côté) se poursuit en arrière-plan.
+      timeout({
+        first: BUDGET_DESABONNEMENT_DECONNEXION_MS,
+        with: () => of(undefined),
+      }),
+      switchMap(() =>
+        this.http.post<void>(`${this.baseUrl}/auth/logout`, null, {
+          withCredentials: true,
+        }),
+      ),
+      tap(() => this.effacerEtatLocal()),
+    );
   }
 
   /** Efface l'état de session local sans appel serveur. Réservé aux cas où la
    * session est **déjà révoquée côté serveur** (changement de ses propres
-   * rôles, DT-032) et où seul le reflet local reste à nettoyer. */
+   * rôles, DT-032) et où seul le reflet local reste à nettoyer. Désabonne
+   * aussi cet appareil des notifications push (DF-008), localement seulement
+   * (un DELETE répondrait 401), sans l'attendre. */
   clearLocalSession(): void {
+    this.effacerEtatLocal();
+    void this.avecPushService((push) => push.desabonnerLocalement());
+  }
+
+  private effacerEtatLocal(): void {
     this.userSignal.set(null);
     // Session connue comme fermée : inutile de la re-vérifier au serveur, on
     // court-circuite une future hydratation.
     this.hydration$ = of(null);
+  }
+
+  /**
+   * `PushService` chargé et résolu à la demande : `import()` dynamique pour
+   * le garder dans le chunk lazy de /notifications, hors du bundle initial
+   * (DT-022) ; résolu par l'`Injector` plutôt qu'en champ pour ne pas
+   * abonner `SwPush` au démarrage ni l'exiger partout où `AuthService` est
+   * injecté. `PushService` ne dépend pas d'`AuthService` : aucun cycle.
+   * Ne rejette jamais.
+   */
+  private async avecPushService(
+    action: (push: PushService) => Promise<void>,
+  ): Promise<void> {
+    try {
+      const module = await import('../push/push.service');
+      await action(this.injector.get(module.PushService));
+    } catch {
+      // Chunk injoignable, `SwPush` non fourni (tests, SW absent) : la
+      // session se ferme normalement.
+    }
   }
 
   /**

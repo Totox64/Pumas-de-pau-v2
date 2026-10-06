@@ -1,11 +1,16 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { MatBadge } from '@angular/material/badge';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Router, TitleStrategy, provideRouter } from '@angular/router';
-import { BehaviorSubject, map, of } from 'rxjs';
+import { BehaviorSubject, Subject, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserDto } from '@pumas/shared-contracts';
 import { App } from './app';
@@ -159,10 +164,38 @@ function configureShell({
   return { breakpoints, auth, installation };
 }
 
+/**
+ * Rend `App` et force le contenu de tout bloc `@defer` présent (menu de
+ * compte, `on idle`, DT-022) à son état `Complete` : déterministe en test,
+ * sans dépendre du déclenchement réel d'`requestIdleCallback`. Sans bloc
+ * `@defer` instancié (visiteur non connecté), `getDeferBlocks()` renvoie un
+ * tableau vide et cet appel est un no-op.
+ */
 async function render(): Promise<ComponentFixture<App>> {
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
+  fixture.detectChanges();
+  for (const block of await fixture.getDeferBlocks()) {
+    await block.render(DeferBlockState.Complete);
+  }
+  fixture.detectChanges();
+  return fixture;
+}
+
+/**
+ * Variante de `render()` qui force les blocs `@defer` du menu de compte à
+ * rester à l'état `@placeholder` (au lieu de `Complete`) : vérifie le rendu
+ * affiché le temps du chargement (`on idle`, DT-022).
+ */
+async function renderWithPlaceholder(): Promise<ComponentFixture<App>> {
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  for (const block of await fixture.getDeferBlocks()) {
+    await block.render(DeferBlockState.Placeholder);
+  }
   fixture.detectChanges();
   return fixture;
 }
@@ -501,6 +534,59 @@ describe.each([
       expect(fixture.componentInstance['drawerOpened']()).toBe(false);
     });
 
+    it('déconnexion en cours : bouton occupé (disabled + aria-busy), un second clic ne relance rien', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      const enCours = new Subject<void>();
+      auth.logout.mockReturnValue(enCours);
+      const fixture = await render();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const bouton = () =>
+        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]');
+
+      bouton()?.click();
+      fixture.detectChanges();
+
+      expect(bouton()?.disabled).toBe(true);
+      expect(bouton()?.getAttribute('aria-busy')).toBe('true');
+      // Même si le clic passait (bouton re-rendu), la méthode est gardée.
+      fixture.componentInstance['logout']();
+      expect(auth.logout).toHaveBeenCalledTimes(1);
+
+      enCours.next();
+      enCours.complete();
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+      expect(bouton()?.getAttribute('aria-busy')).toBeNull();
+    });
+
+    it('déconnexion en échec : message d’erreur, bouton de nouveau actif, pas de navigation', async () => {
+      const { auth } = configureShell({ compact, user: COACH });
+      auth.logout.mockReturnValue(throwError(() => new Error('réseau')));
+      const fixture = await render();
+      const navigateSpy = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      fixture.detectChanges();
+
+      const erreur = q(fixture, '[data-testid="logout-error"]');
+      expect(erreur?.getAttribute('role')).toBe('alert');
+      expect(erreur?.textContent?.trim()).toBe(
+        "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
+      );
+      expect(
+        q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.disabled,
+      ).toBe(false);
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      // Nouvel essai réussi : le message disparaît.
+      auth.logout.mockReturnValue(of(undefined));
+      q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
+      fixture.detectChanges();
+      expect(q(fixture, '[data-testid="logout-error"]')).toBeFalsy();
+    });
+
     it('n’utilise aucune icône Material dans les liens de session', async () => {
       configureShell({ compact, user: ADMIN });
       const fixture = await render();
@@ -705,5 +791,124 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeTruthy();
     expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
+  });
+});
+
+describe('App — menu de compte sur l’email (accès Notifications)', () => {
+  it('en format étendu connecté, le bouton compte affiche l’email et un chevron, et ouvre le menu vers Notifications', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await render();
+
+    const trigger = q<HTMLButtonElement>(
+      fixture,
+      'mat-toolbar [data-testid="account-menu-trigger"]',
+    );
+    expect(trigger).toBeTruthy();
+    expect(
+      trigger
+        ?.querySelector('[data-testid="account-email"]')
+        ?.textContent?.trim(),
+    ).toBe('coach@pumas.fr');
+    expect(trigger?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'expand_more',
+    );
+
+    trigger?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const item = document.querySelector<HTMLAnchorElement>(
+      '[data-testid="account-menu-notifications"]',
+    );
+    expect(item).toBeTruthy();
+    expect(item?.getAttribute('routerLink')).toBe('/notifications');
+  });
+
+  it('en compact, le pied du drawer porte son propre déclencheur ; le clic sur Notifications referme le drawer', async () => {
+    configureShell({
+      compact: true,
+      user: COACH,
+      routes: [{ path: 'notifications', component: Stub }],
+    });
+    const fixture = await render();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    q<HTMLButtonElement>(fixture, MENU_BUTTON)?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance['drawerOpened']()).toBe(true);
+
+    const trigger = q<HTMLButtonElement>(
+      fixture,
+      'mat-sidenav [data-testid="account-menu-trigger-drawer"]',
+    );
+    expect(trigger).toBeTruthy();
+
+    trigger?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const item = document.querySelector<HTMLAnchorElement>(
+      '[data-testid="account-menu-notifications"]',
+    );
+    expect(item).toBeTruthy();
+
+    item?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['drawerOpened']()).toBe(false);
+  });
+
+  it('sans utilisateur connecté, aucun déclencheur de menu de compte (lien Connexion inchangé)', async () => {
+    configureShell({ compact: false });
+    const fixtureEtendu = await render();
+    expect(
+      q(fixtureEtendu, '[data-testid="account-menu-trigger"]'),
+    ).toBeFalsy();
+    expect(q(fixtureEtendu, 'a[routerLink="/login"]')).toBeTruthy();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact: true });
+    const fixtureCompact = await render();
+    expect(
+      q(fixtureCompact, '[data-testid="account-menu-trigger-drawer"]'),
+    ).toBeFalsy();
+    expect(q(fixtureCompact, 'a[routerLink="/login"]')).toBeTruthy();
+  });
+
+  it('le chevron passe de expand_more à expand_less à l’ouverture du menu, et revient à la fermeture', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await render();
+    const icon = () =>
+      q(
+        fixture,
+        '[data-testid="account-menu-trigger"] mat-icon',
+      )?.textContent?.trim();
+    expect(icon()).toBe('expand_more');
+
+    const trigger = fixture.debugElement
+      .query(By.directive(MatMenuTrigger))
+      .injector.get(MatMenuTrigger);
+    trigger.openMenu();
+    fixture.detectChanges();
+    expect(icon()).toBe('expand_less');
+
+    trigger.closeMenu();
+    fixture.detectChanges();
+    expect(icon()).toBe('expand_more');
+  });
+
+  it('à l’état @placeholder (avant hydratation), affiche l’email en texte simple, sans déclencheur', async () => {
+    configureShell({ compact: false, user: COACH });
+    const fixture = await renderWithPlaceholder();
+
+    const placeholder = q(fixture, 'mat-toolbar [data-testid="account-email"]');
+    expect(placeholder?.tagName).toBe('SPAN');
+    expect(placeholder?.textContent?.trim()).toBe('coach@pumas.fr');
+    expect(placeholder?.querySelector('mat-icon')).toBeFalsy();
+    expect(q(fixture, '[data-testid="account-menu-trigger"]')).toBeFalsy();
   });
 });

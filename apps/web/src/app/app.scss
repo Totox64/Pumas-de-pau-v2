@@ -184,6 +184,11 @@
     }
   }
 
+  // Rendu du `@placeholder` du menu de compte (`app-account-menu`, différé
+  // par `@defer`, DT-022) avant hydratation : identique au bouton une fois
+  // chargé (styles dupliqués dans `shared/account-menu/account-menu.scss`,
+  // composant à l'encapsulation Vue distincte), pour qu'aucun saut visuel ne
+  // se produise à la bascule placeholder → composant.
   &__email {
     font-size: 14px;
     color: var(--nav-item);
@@ -211,10 +216,24 @@
       color: var(--ink);
     }
 
+    // Déconnexion en cours (aria-busy) : sans effet de survol.
+    &:disabled {
+      background: transparent;
+      color: var(--nav-item);
+      opacity: 0.6;
+      cursor: progress;
+    }
+
     &:focus-visible {
       outline: var(--focus-ring);
       outline-offset: var(--space-1);
     }
+  }
+
+  &__logout-error {
+    max-width: 220px;
+    font-size: 12px;
+    color: var(--nav-item);
   }
 
   // Bouton « Installer » (DT-037, maquette écran 01) : contour or, icône
@@ -252,6 +271,11 @@
       color: var(--ink);
     }
   }
+
+  // Le bouton email + le panneau « Mon compte » (maquette écran 01) vivent
+  // désormais dans `shared/account-menu/` (`app-account-menu`, chargé en
+  // lazy via `@defer` dans `app.html`, DT-022) : leurs styles y sont
+  // autonomes (`account-menu.scss`), pas ici.
 
   // --- Menu latéral (compact) ---------------------------------------------
   &__drawer {

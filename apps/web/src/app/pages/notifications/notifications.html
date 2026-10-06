@@ -1,0 +1,166 @@
+<!-- Page « Notifications » (/notifications) : maquette écrans 02 (désactivé),
+     03 (activé) et 04 (états bloquants). Un seul encart à la fois, piloté par
+     `push.etat`. -->
+<section class="notif">
+  <header class="notif__entete">
+    <p class="notif__kicker">Cet appareil</p>
+    <h1>Notifications</h1>
+    <p class="notif__intro">
+      Recevez les informations du club directement sur ce téléphone ou cet
+      ordinateur, même quand l'application est fermée.
+    </p>
+  </header>
+
+  @switch (etat()) { @case ('desactive') {
+  <div class="notif__encart" data-testid="etat-desactive">
+    <div class="notif__statut">
+      <span class="notif__pastille" aria-hidden="true"></span>
+      <span class="notif__statut-texte">Désactivées sur cet appareil</span>
+    </div>
+    <button
+      mat-flat-button
+      type="button"
+      class="notif__bouton"
+      data-testid="bouton-activer"
+      [disabled]="activationEnCours()"
+      [attr.aria-busy]="activationEnCours() || null"
+      (click)="activer()"
+    >
+      @if (!activationEnCours()) {
+      <mat-icon>notifications</mat-icon>
+      } {{ activationEnCours() ? 'Activation…' : 'Activer les notifications' }}
+    </button>
+    <p class="notif__aide">Votre navigateur vous demandera l'autorisation.</p>
+    @if (erreur()) {
+    <p class="notif__erreur" role="alert" data-testid="message-erreur">
+      {{ erreur() }}
+    </p>
+    }
+  </div>
+  } @case ('active') {
+  <div class="notif__encart" data-testid="etat-active">
+    <div class="notif__statut">
+      <span class="notif__pastille notif__pastille--ok" aria-hidden="true">
+        <mat-icon>check</mat-icon>
+      </span>
+      <span class="notif__statut-texte">Activées sur cet appareil</span>
+    </div>
+    <div class="notif__actions">
+      <button
+        mat-flat-button
+        type="button"
+        class="notif__bouton"
+        data-testid="bouton-test"
+        [disabled]="testBloque()"
+        (click)="envoyerTest()"
+      >
+        M'envoyer une notification de test
+      </button>
+      <!-- Région live toujours présente : le message y est inséré, donc
+           annoncé une seule fois et de façon fiable. -->
+      <div role="status" class="notif__live" data-testid="region-message-test">
+        @if (testEnvoye()) {
+        <p class="notif__test-ok" data-testid="message-test">
+          Notification envoyée. Elle peut mettre quelques secondes à arriver.
+        </p>
+        }
+      </div>
+      <button
+        mat-stroked-button
+        type="button"
+        class="notif__bouton notif__bouton--contour"
+        data-testid="bouton-desactiver"
+        [disabled]="desactivationEnCours()"
+        [attr.aria-busy]="desactivationEnCours() || null"
+        (click)="desactiver()"
+      >
+        {{ desactivationEnCours() ? 'Désactivation…' : 'Désactiver' }}
+      </button>
+    </div>
+    @if (erreur()) {
+    <p class="notif__erreur" role="alert" data-testid="message-erreur">
+      {{ erreur() }}
+    </p>
+    }
+  </div>
+  } @case ('non-supporte') {
+  <div class="notif__info" data-testid="etat-non-supporte">
+    <mat-icon class="notif__info-icone" aria-hidden="true">info</mat-icon>
+    <div>
+      <strong>Indisponibles sur ce navigateur</strong>
+      <span
+        >Ce navigateur ne permet pas de recevoir les notifications du club.
+        Ouvrez le site dans une version récente de Chrome, Firefox, Edge ou
+        Safari.</span
+      >
+    </div>
+  </div>
+  } @case ('ios-non-installee') {
+  <div class="notif__ios" data-testid="etat-ios">
+    <img
+      [src]="iconeApp"
+      alt=""
+      class="notif__ios-icone"
+      width="40"
+      height="40"
+    />
+    <div class="notif__ios-texte">
+      <strong>Installez d'abord l'application</strong>
+      <span
+        >Sur iPhone et iPad, les notifications ne fonctionnent qu'avec
+        l'application ajoutée à l'écran d'accueil. Ouvrez-la ensuite depuis son
+        icône et revenez sur cette page.</span
+      >
+      <a
+        routerLink="/installation"
+        [queryParams]="paramsGuideIos"
+        class="notif__lien"
+        data-testid="lien-installation"
+        >Installer l'application</a
+      >
+    </div>
+  </div>
+  } @case ('permission-refusee') {
+  <div class="notif__bloquee" data-testid="etat-permission-refusee">
+    <div class="notif__bloquee-entete">
+      <mat-icon aria-hidden="true">notifications_off</mat-icon>
+      <strong>Bloquées dans votre navigateur</strong>
+    </div>
+    <p>
+      Vous avez refusé les notifications pour ce site. Seuls les réglages du
+      navigateur permettent de revenir sur ce choix.
+    </p>
+    @switch (guidePlateforme()) { @case ('android') {
+    <div class="notif__guide">
+      <span class="notif__guide-kicker">Chrome, Android</span>
+      <p>
+        Touchez l'icône à gauche de l'adresse, puis Autorisations ›
+        Notifications › Autoriser.
+      </p>
+    </div>
+    } @case ('ios-installee') {
+    <div class="notif__guide">
+      <span class="notif__guide-kicker">iPhone, app installée</span>
+      <p>
+        Réglages › Notifications › Pumas de Pau › Autoriser les notifications.
+      </p>
+    </div>
+    } @case ('ordinateur') {
+    <div class="notif__guide">
+      <span class="notif__guide-kicker">Ordinateur</span>
+      <p>
+        Cliquez sur l'icône à gauche de l'adresse et autorisez les
+        notifications.
+      </p>
+    </div>
+    } }
+  </div>
+  } }
+
+  <footer class="notif__pied">
+    <p>
+      Le réglage est propre à chaque appareil : activez-le sur chacun de ceux
+      que vous utilisez.
+    </p>
+  </footer>
+</section>

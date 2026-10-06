@@ -72,12 +72,12 @@ courant**, pas l'historique du raisonnement.
   précisent la frontière.
 
 ### [DT-004] Persistance : tout Cloudflare (D1, KV, R2)
-- 2026-08-09 · actée (révisée 2026-09-22) · liens : DT-002, DT-005, DT-006, DF-001, DT-034
+- 2026-08-09 · actée (révisée 2026-09-26) · liens : DT-002, DT-005, DT-006, DF-001, DT-034, DT-038
 - **Décision** : **D1** (location hint Europe) pour comptes/rôles, référentiel
   (catégories/équipes/joueurs), **événements** (matchs/entraînements), officiels
   (`user_diplomas`, `team_official_defaults`, `match_officials`,
-  `event_official_responses`), convocations, présence, sélection et contenu éditable de la
-  vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
+  `event_official_responses`), abonnements push (`push_subscriptions`),
+  convocations, présence, sélection et contenu éditable de la vitrine ; **KV** pour sessions/jetons, cache, config ; **R2** pour médias et assets
   lourds.
 - **Pourquoi** : la gestion d'équipe exige du relationnel multi-utilisateurs ; la
   vitrine du contenu et des médias ; le tout en free tier et en UE.
@@ -101,15 +101,20 @@ courant**, pas l'historique du raisonnement.
   maison (hachage, sessions, protection des routes), à couvrir par les gates.
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée · liens : DF-001, DF-004 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
+  arbitrage humain
 - **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
   **côté API Worker** ; le front ne fait pas foi. Données personnelles de
   mineurs **jamais servies à un visiteur non authentifié (`public`)**.
+  **Exception encadrée Web Push (DT-038)** : contenu chiffré de bout en bout
+  (RFC 8291) avant transit ; le push service du navigateur, potentiellement
+  hors UE, ne voit qu'endpoint, IP et horodatage, jamais le contenu en clair.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
-  une responsabilité serveur transverse.
+  une responsabilité serveur transverse ; l'exception Web Push reste bornée à
+  ce canal, jamais un précédent pour d'autres données.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée · liens : DF-001, DT-009, DT-014 · arbitrage humain
@@ -305,20 +310,25 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
-### [DT-022] Budget de bundle front : `maximumWarning` 660 kB
-- 2026-08-17 · actée (relevée 2026-09-20) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : `maximumWarning` **660 kB**,
-  `maximumError` **1 Mo**. Tout relèvement ultérieur est justifié en revue et
-  escaladé s'il traduit une dérive ; priorité aux mitigations (lazy-loading,
-  imports Material standalone ciblés).
-- **Pourquoi** : bundle initial ~653 kB : couplage Material ↔ Forms non
-  tree-shakable (base historique), shell de navigation (toolbar/sidenav), et
-  `MatTooltip` du repli de rôles compact qui tire le CDK Overlay (~82 kB) dans
-  le bundle **initial** — coût assumé pour le détail des rôles au tactile.
+### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
+- 2026-08-17 · actée (révisée 2026-09-26) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
+  `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
+  en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
+  (lazy-loading, imports Material standalone ciblés). Un composant lazy qui
+  stylise un overlay Material peut passer en `ViewEncapsulation.None` avec un
+  préfixe BEM unique, pour garder son CSS hors de l'initial (menu de compte).
+- **Pourquoi** : bundle initial ~653 kB (couplage Material ↔ Forms non
+  tree-shakable, shell, `MatTooltip`/Overlay — historique) + menu de compte
+  du shell, `MatMenu` différé en chunk lazy via `@defer (on idle)` ; le runtime
+  `@defer` (déclencheur, `@placeholder`) reste nécessairement dans l'initial et
+  dépasse légèrement l'ancien seuil malgré cette mitigation.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
+  importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
-- **Impact** : **dette assumée** ~82 kB imputables à l'Overlay, marge ~7 kB ;
-  vigilance accrue sur chaque évolution UI, Overlay désormais en bundle initial.
+- **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
+  incompressible du runtime `@defer` ; bundle initial ~669 kB, marge < 1 kB ;
+  vigilance accrue sur chaque nouveau `@defer` ou import Material initial.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
@@ -584,6 +594,27 @@ courant**, pas l'historique du raisonnement.
   en compact, la présence du bouton replie les badges de rôle en vignette
   chiffrée dès un rôle pour préserver le titre ; après un refus du prompt natif,
   l'événement est consommé : seul un rechargement peut le réobtenir.
+
+### [DT-038] Socle Web Push
+- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
+  clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
+  ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
+  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100. D1
+  `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
+  purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
+  manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
+  sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
+  redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`). Logs sans
+  endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
+- **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
+- **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
+  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
+  posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
+  partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
+- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
+  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
+  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ---
 

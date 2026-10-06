@@ -1,10 +1,13 @@
 import { Route } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
 import { roleGuard } from './core/auth/role.guard';
 
 /**
  * Routing de l'app shell (SOCLE-T02 + rôles indépendants + US002-FRONT).
  * Routes d'auth (`/login`, `/register`) et page `/installation` (guide PWA,
- * DT-037) publiques, routes protégées par
+ * DT-037) publiques, `/notifications` (réglage Web Push par appareil, spec
+ * 2026-09-25) réservée aux connectés via `authGuard` (aucun rôle requis),
+ * routes protégées par
  * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
  * exige `coach`, `/bureau-admin` exige `bureau-admin`, `/comptes` exige
  * `bureau-admin` **ou** `officiel-admin`, `/evenements` exige `coach`,
@@ -53,6 +56,17 @@ export const appRoutes: Route[] = [
     title: "Installer l'application",
     loadComponent: () =>
       import('./pages/installation/installation').then((m) => m.Installation),
+  },
+  {
+    // Réservée aux connectés (authGuard) : réglage par appareil du compte,
+    // accessible via le menu de compte du shell (spec 2026-09-25).
+    path: 'notifications',
+    title: 'Notifications',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/notifications/notifications').then(
+        (m) => m.Notifications,
+      ),
   },
   {
     path: 'espace-coach',

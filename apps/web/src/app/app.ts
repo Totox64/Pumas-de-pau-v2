@@ -1,5 +1,11 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatBadge } from '@angular/material/badge';
 import { MatIconButton } from '@angular/material/button';
@@ -15,6 +21,7 @@ import { AuthService } from './core/auth/auth.service';
 import { orderedRoleLabels } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
+import { AccountMenu } from './shared/account-menu/account-menu';
 
 /** Nombre maximal de badges de rôle nommés affichés en ligne. */
 const MAX_VISIBLE_ROLE_BADGES = 2;
@@ -29,6 +36,11 @@ const MAX_VISIBLE_ROLE_BADGES = 2;
  * - **compact** (< 960 px) : hamburger + titre de page + badges dans la
  *   barre ; `mat-sidenav` superposé (`over`) portant les liens et, en pied,
  *   l'email et la déconnexion.
+ * Dans les deux formats, l'email ouvre un menu de compte (« Mon compte »,
+ * accès à `/notifications`) : `app-account-menu` (`shared/account-menu`),
+ * chargé en lazy via `@defer (on idle)` dans `app.html` pour garder
+ * `MatMenu`/`MatMenuTrigger`/`MatMenuItem` hors du bundle initial (DT-022) ;
+ * le `@placeholder` affiche l'email en texte simple le temps du chargement.
  * Aucune page métier ici : le `router-outlet` accueille les écrans.
  */
 @Component({
@@ -47,6 +59,11 @@ const MAX_VISIBLE_ROLE_BADGES = 2;
     MatIconButton,
     MatBadge,
     MatTooltip,
+    // Référencé uniquement à l'intérieur de blocs `@defer` (app.html) :
+    // Angular en fait un chunk chargé en lazy, séparé du bundle initial
+    // (DT-022) — `MatMenu`/`MatMenuTrigger`/`MatMenuItem` (utilisés par ce
+    // composant) n'apparaissent donc pas non plus dans le graphe initial.
+    AccountMenu,
   ],
   selector: 'app-root',
   templateUrl: './app.html',
@@ -183,11 +200,29 @@ export class App {
     this.drawerOpened.set(false);
   }
 
+  /** Déconnexion en cours : bouton occupé, second clic sans effet. */
+  protected readonly loggingOut = signal(false);
+
+  /** Échec de la dernière déconnexion (la session peut survivre). */
+  protected readonly logoutError = signal<string | null>(null);
+
   /** Déconnexion : efface la session, referme le menu, ramène à l'accueil. */
   protected logout(): void {
-    this.auth.logout().subscribe(() => {
-      this.closeDrawer();
-      void this.router.navigateByUrl('/');
+    if (this.loggingOut()) return;
+    this.loggingOut.set(true);
+    this.logoutError.set(null);
+    this.auth.logout().subscribe({
+      next: () => {
+        this.loggingOut.set(false);
+        this.closeDrawer();
+        void this.router.navigateByUrl('/');
+      },
+      error: () => {
+        this.loggingOut.set(false);
+        this.logoutError.set(
+          "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
+        );
+      },
     });
   }
 }

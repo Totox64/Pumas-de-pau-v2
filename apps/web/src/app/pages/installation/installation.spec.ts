@@ -2,7 +2,11 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { vi } from 'vitest';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import {
@@ -26,12 +30,14 @@ interface Options {
   plateforme?: Plateforme;
   installee?: boolean;
   prompt?: boolean;
+  queryParams?: Record<string, string>;
 }
 
 async function rendre({
   plateforme = 'autre',
   installee = false,
   prompt = false,
+  queryParams = {},
 }: Options = {}) {
   const service = new FakeInstallationService();
   service.plateforme.set(plateforme);
@@ -45,6 +51,12 @@ async function rendre({
       {
         provide: InstallationService,
         useValue: service as unknown as InstallationService,
+      },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
       },
     ],
   });
@@ -268,6 +280,40 @@ describe('Installation — double tap avant résolution', () => {
       "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
       'polite',
     );
+  });
+});
+
+describe('Installation — présélection par ?os=', () => {
+  it('?os=ios l’emporte sur la détection (plateforme android)', async () => {
+    const { fixture } = await rendre({
+      plateforme: 'android',
+      queryParams: { os: 'ios' },
+    });
+    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
+    expect(q(fixture, '[data-testid="info"]')?.textContent).toContain(
+      'Utilisez Safari',
+    );
+  });
+
+  it('?os=android l’emporte sur la détection (plateforme ios)', async () => {
+    const { fixture } = await rendre({
+      plateforme: 'ios',
+      queryParams: { os: 'android' },
+    });
+    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+  });
+
+  it('un ?os= inconnu laisse la détection décider', async () => {
+    const { fixture } = await rendre({
+      plateforme: 'android',
+      queryParams: { os: 'inconnu' },
+    });
+    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+  });
+
+  it('sans ?os=, la détection décide (comportement inchangé)', async () => {
+    const { fixture } = await rendre({ plateforme: 'ios' });
+    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
   });
 });
 

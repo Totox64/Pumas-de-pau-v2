@@ -74,18 +74,36 @@
 
     <div class="app-shell__drawer-footer">
       @if (auth.isAuthenticated()) {
+      <!-- Menu de compte différé (DT-022) : MatMenu hors du bundle initial. -->
+      @defer (on idle) {
+      <app-account-menu
+        variant="drawer"
+        [email]="email()"
+        (navigated)="closeDrawer()"
+      />
+      } @placeholder {
       <span class="app-shell__email" data-testid="account-email"
         >{{ email() }}</span
       >
+      }
       <button
         type="button"
         class="app-shell__session-button"
         data-testid="logout"
+        [disabled]="loggingOut()"
+        [attr.aria-busy]="loggingOut() || null"
         (click)="logout()"
       >
         Déconnexion
       </button>
-      } @else {
+      @if (logoutError(); as message) {
+      <span
+        class="app-shell__logout-error"
+        role="alert"
+        data-testid="logout-error"
+        >{{ message }}</span
+      >
+      } } @else {
       <a
         routerLink="/login"
         class="app-shell__session-button"
@@ -240,18 +258,36 @@
             }
           </ul>
           } } @if (!isCompact()) { @if (auth.isAuthenticated()) {
+          <!-- Menu de compte différé (DT-022) : MatMenu hors du bundle initial. -->
+          @defer (on idle) {
+          <app-account-menu
+            variant="toolbar"
+            [email]="email()"
+            (navigated)="closeDrawer()"
+          />
+          } @placeholder {
           <span class="app-shell__email" data-testid="account-email"
             >{{ email() }}</span
           >
+          }
           <button
             type="button"
             class="app-shell__session-button"
             data-testid="logout"
+            [disabled]="loggingOut()"
+            [attr.aria-busy]="loggingOut() || null"
             (click)="logout()"
           >
             Déconnexion
           </button>
-          } @else {
+          @if (logoutError(); as message) {
+          <span
+            class="app-shell__logout-error"
+            role="alert"
+            data-testid="logout-error"
+            >{{ message }}</span
+          >
+          } } @else {
           <a routerLink="/login" class="app-shell__session-button">Connexion</a>
           } }
         </div>
