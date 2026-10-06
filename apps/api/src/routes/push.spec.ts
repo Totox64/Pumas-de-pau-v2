@@ -449,6 +449,29 @@ describe('routes push (spec §4)', () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain(endpoint);
     });
 
+    it.each(['pas-un-nombre', '', '   ', '0', 'Infinity', '-Infinity'])(
+      'horodatage KV illisible (%j) : refus par défaut (429), aucun envoi, loggé',
+      async (valeur) => {
+        const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
+        const h = await abonneEtConnecte('u1@x.fr', endpoint);
+        vi.spyOn(h.cache, 'get').mockResolvedValueOnce(valeur);
+        const log = vi
+          .spyOn(console, 'error')
+          .mockImplementation(() => undefined);
+
+        const res = await tester(h, endpoint);
+
+        expect(res.status).toBe(429);
+        await expect(res.json()).resolves.toMatchObject({
+          error: { code: PUSH_ERROR_CODES.TEST_RATE_LIMITED },
+        });
+        await h.attendreDifferes();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('push-test'));
+        expect(JSON.stringify(log.mock.calls)).not.toContain(endpoint);
+      },
+    );
+
     it('un test refusé (404) ne consomme pas le créneau', async () => {
       const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
       const h = await abonneEtConnecte('u1@x.fr', endpoint);

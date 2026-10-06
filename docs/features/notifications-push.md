@@ -206,12 +206,13 @@ reste grisé jusqu'à 10 s après la réponse : l'horodatage serveur précédant
 réponse, il ne se débloque jamais avant que l'API accepte un nouvel envoi
 depuis cet écran ; après tout autre échec (réseau, 5xx), rien n'a en
 principe été horodaté et le bouton se débloque aussitôt (une réponse perdue
-après acceptation est rattrapée par le `429` du clic suivant). La lecture comme l'écriture de
-cet horodatage ont chacune leur `try/catch` : un échec KV est loggé
-(`console.error`, sans endpoint) et refuse par défaut
-(`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) — un échec d'écriture sur cette
-clé (plus d'une écriture par seconde) signifie qu'un autre test vient tout
-juste d'y être horodaté.
+après acceptation est rattrapée par le `429` du clic suivant). La lecture
+comme l'écriture de cet horodatage ont chacune leur `try/catch` : un échec KV
+est loggé (`console.error`, sans endpoint) et refuse par défaut
+(`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) ; il en va de même d'une valeur
+lue que la route n'écrit jamais (non numérique, vide ou non positive) — un
+échec d'écriture sur cette clé (plus d'une écriture par seconde) signifie
+qu'un autre test vient tout juste d'y être horodaté.
 
 ### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
 ```

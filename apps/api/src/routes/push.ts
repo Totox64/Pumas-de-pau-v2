@@ -117,9 +117,9 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
     );
   }
   const cle = cleDernierTest(abonnement.user_id);
-  let dernier: number;
+  let brut: string | null;
   try {
-    dernier = Number(await c.env.CACHE.get(cle));
+    brut = await c.env.CACHE.get(cle);
   } catch (cause) {
     // Horodatage illisible : refus par défaut (429), comme un échec
     // d'écriture ci-dessous, plutôt qu'un 500 ou un envoi non limité.
@@ -127,8 +127,17 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
     return refusCadence(c);
   }
   const maintenant = Date.now();
-  if (dernier && maintenant - dernier < PUSH_TEST_MIN_INTERVAL_MS) {
-    return refusCadence(c);
+  if (brut !== null) {
+    const dernier = Number(brut);
+    if (!Number.isFinite(dernier) || dernier <= 0) {
+      // Valeur que cette route n'écrit jamais (`String(Date.now())`) : refus
+      // par défaut aussi, résorbé à l'expiration de la clé.
+      console.error('push-test: horodatage KV invalide');
+      return refusCadence(c);
+    }
+    if (maintenant - dernier < PUSH_TEST_MIN_INTERVAL_MS) {
+      return refusCadence(c);
+    }
   }
   try {
     await c.env.CACHE.put(cle, String(maintenant), {
