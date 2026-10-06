@@ -5,7 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { PUSH_ERROR_CODES } from '@pumas/shared-contracts';
+import {
+  PUSH_ERROR_CODES,
+  PUSH_TEST_MIN_INTERVAL_MS,
+} from '@pumas/shared-contracts';
 import { ICONE_APP } from '../../core/pwa/guide-installation';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
@@ -278,7 +281,7 @@ describe('Notifications — état active', () => {
     ).toContain('Désactiver');
   });
 
-  it('après un test accepté : message role="status", bouton désactivé puis réactivé après 5 s', async () => {
+  it('après un test accepté : message role="status", bouton désactivé tant que l’intervalle serveur (PUSH_TEST_MIN_INTERVAL_MS) n’est pas écoulé', async () => {
     const { fixture, push, annonce } = await rendre({ etat: 'active' });
     // Fake timers posés seulement après le rendu initial : un setTimeout en
     // attente dans la zone Angular bloquerait `whenStable()` indéfiniment.
@@ -309,13 +312,61 @@ describe('Notifications — état active', () => {
         q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
       expect(bouton()?.disabled).toBe(true);
 
-      await vi.advanceTimersByTimeAsync(4999);
+      await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
       fixture.detectChanges();
       expect(bouton()?.disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
       expect(bouton()?.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('le blocage de l’intervalle court à partir de la réponse serveur, pas du clic', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      let repondre!: () => void;
+      push.envoyerTest.mockImplementation(
+        () => new Promise<void>((resolve) => (repondre = resolve)),
+      );
+      const bouton = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
+
+      bouton()?.click();
+      // Requête lente : l'horodatage serveur tombe après le clic.
+      await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(true);
+
+      repondre();
+      await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('double clic avant le rafraîchissement du bouton : un seul envoi', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      const bouton = q<HTMLButtonElement>(
+        fixture,
+        '[data-testid="bouton-test"]',
+      );
+      bouton?.click();
+      bouton?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(push.envoyerTest).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
@@ -334,8 +385,8 @@ describe('Notifications — état active', () => {
       fixture.detectChanges();
       expect(message()).toBeTruthy();
 
-      // Anti-rafale écoulée (5 s) : le bouton redevient cliquable.
-      await vi.advanceTimersByTimeAsync(5000);
+      // Intervalle serveur écoulé : le bouton redevient cliquable.
+      await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS);
       fixture.detectChanges();
 
       let resoudre!: () => void;

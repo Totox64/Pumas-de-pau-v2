@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   PUSH_ERROR_CODES,
+  PUSH_TEST_MIN_INTERVAL_MS,
   isValidPushSubscription,
   isPushEndpointRequest,
   type PushPublicKeyResponse,
@@ -32,13 +33,18 @@ const NOTIFICATION_TEST: NotificationPush = {
 };
 
 /**
- * Limite de l'auto-test, par compte : un envoi au plus toutes les 10 s.
- * Horodatage du dernier envoi en KV `CACHE` (état éphémère, hors sessions),
- * sous le TTL minimal accepté par KV (60 s) ; best effort (KV est à
- * cohérence éventuelle entre points de présence).
+ * Limite de l'auto-test, par compte : un envoi au plus toutes les
+ * `PUSH_TEST_MIN_INTERVAL_MS` (contrat partagé avec le front). Horodatage
+ * du dernier envoi en KV `CACHE` (état éphémère, hors sessions), TTL d'au
+ * moins 60 s (minimum KV) ; best effort (KV est à cohérence éventuelle entre
+ * points de présence).
  */
-const INTERVALLE_MIN_TEST_MS = 10_000;
 const KV_TTL_MIN_SECONDES = 60;
+/** TTL de l'horodatage : jamais plus court que l'intervalle qu'il garde. */
+const TTL_DERNIER_TEST_SECONDES = Math.max(
+  KV_TTL_MIN_SECONDES,
+  Math.ceil(PUSH_TEST_MIN_INTERVAL_MS / 1000),
+);
 const cleDernierTest = (userId: string) => `push-test:${userId}`;
 
 pushRoute.get('/push/cle-publique', requireAuth, (c) => {
@@ -106,7 +112,7 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
   const cle = cleDernierTest(abonnement.user_id);
   const dernier = Number(await c.env.CACHE.get(cle));
   const maintenant = Date.now();
-  if (dernier && maintenant - dernier < INTERVALLE_MIN_TEST_MS) {
+  if (dernier && maintenant - dernier < PUSH_TEST_MIN_INTERVAL_MS) {
     return error(
       c,
       429,
@@ -116,7 +122,7 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
   }
   try {
     await c.env.CACHE.put(cle, String(maintenant), {
-      expirationTtl: KV_TTL_MIN_SECONDES,
+      expirationTtl: TTL_DERNIER_TEST_SECONDES,
     });
   } catch (cause) {
     // KV refuse plus d'une écriture par seconde sur une même clé : un échec

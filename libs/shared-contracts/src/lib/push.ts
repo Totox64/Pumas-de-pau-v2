@@ -42,6 +42,13 @@ export const PUSH_P256DH_LENGTH = 87;
 export const PUSH_AUTH_LENGTH = 22;
 
 /**
+ * Intervalle minimal entre deux auto-tests (`POST /push/test`) d'un même
+ * compte : imposé par l'API (429 en deçà), repris par le front pour ne pas
+ * proposer un envoi que le serveur refuserait.
+ */
+export const PUSH_TEST_MIN_INTERVAL_MS = 10_000;
+
+/**
  * Push services autorisés (anti-SSRF : le Worker ne `fetch` que ces hôtes).
  * `*.` = n'importe quel sous-domaine, jamais le domaine parent lui-même ;
  * les autres entrées sont des hôtes exacts. Chrome/Edge (FCM), Firefox

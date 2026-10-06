@@ -126,7 +126,7 @@ encart affiché à la fois, piloté par `push.etat` :
 | État | Contenu |
 |------|---------|
 | `desactive` | Bouton « Activer les notifications », message d'erreur éventuel. |
-| `active` | Bouton « M'envoyer une notification de test » (anti-rafale 5 s), bouton « Désactiver ». |
+| `active` | Bouton « M'envoyer une notification de test » (grisé de l'envoi jusqu'à 10 s après la réponse, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
 | `non-supporte` | Encart informatif : navigateur non compatible. |
 | `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
 | `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
@@ -174,7 +174,7 @@ borné à ses propres appareils) :
 | `GET /push/cle-publique` | Renvoie `{ publicKey: VAPID_PUBLIC_KEY }` de l'environnement courant. |
 | `PUT /push/abonnement` | Upsert de l'abonnement (`endpoint`, `p256dh`, `auth`) pour le compte courant ; réassigne un `endpoint` déjà connu (navigateur partagé : le dernier compte qui active gagne l'appareil), et plafonne le compte à 10 appareils (§ Données). `204`. `400 VALIDATION_ERROR` si le corps est invalide. |
 | `DELETE /push/abonnement` | Supprime l'abonnement `{ endpoint }`, borné au compte courant (idempotent, `204` même si rien à supprimer). `400 VALIDATION_ERROR` si le corps est invalide. |
-| `POST /push/test` | Envoie une notification de test (« Notifications activées ») à l'appareil `{ endpoint }` de l'appelant, au plus une fois toutes les 10 s par compte (§ Limite serveur de l'auto-test). `202` (best effort, accepté ≠ garanti), envoyé via `waitUntil` hors du chemin de réponse. `404 PUSH_SUBSCRIPTION_NOT_FOUND` si l'endpoint est inconnu ou appartient à un autre compte (pas d'oracle d'existence). `429 PUSH_TEST_RATE_LIMITED` si l'intervalle n'est pas écoulé. `400 VALIDATION_ERROR` si le corps est invalide. |
+| `POST /push/test` | Envoie une notification de test (« Notifications activées ») à l'appareil `{ endpoint }` de l'appelant, au plus une fois toutes les 10 s (`PUSH_TEST_MIN_INTERVAL_MS`) par compte (§ Limite serveur de l'auto-test). `202` (best effort, accepté ≠ garanti), envoyé via `waitUntil` hors du chemin de réponse. `404 PUSH_SUBSCRIPTION_NOT_FOUND` si l'endpoint est inconnu ou appartient à un autre compte (pas d'oracle d'existence). `429 PUSH_TEST_RATE_LIMITED` si l'intervalle n'est pas écoulé. `400 VALIDATION_ERROR` si le corps est invalide. |
 
 Toutes les routes exigent une session (`401` sinon). Validation d'entrée
 partagée (`libs/shared-contracts/src/lib/push.ts`, gardes `isValidPushEndpoint`,
@@ -193,13 +193,17 @@ reste du contrat) :
   seule la non-vacuité était vérifiée).
 
 ### Limite serveur de l'auto-test
-`POST /push/test` est plafonné à un envoi par compte toutes les 10 s :
-horodatage du dernier envoi en KV `CACHE` (TTL 60 s, le minimum accepté par
-KV), best effort — KV est à cohérence éventuelle entre points de présence, la
-limite peut donc être franchie de justesse sur un accès concurrent depuis des
-localisations différentes. Dépassement → `429 PUSH_TEST_RATE_LIMITED`, message
-front « Patientez quelques secondes avant un nouvel essai. » (pas de
-resynchronisation, contrairement au `404`). L'écriture de cet horodatage est
+`POST /push/test` est plafonné à un envoi par compte toutes les 10 s
+(`PUSH_TEST_MIN_INTERVAL_MS`, contrat partagé avec le front) : horodatage du
+dernier envoi en KV `CACHE` (TTL d'au moins 60 s, le minimum accepté par KV,
+et jamais inférieur à l'intervalle), best effort — KV est à cohérence
+éventuelle entre points de présence, la limite peut donc être franchie de
+justesse sur un accès concurrent depuis des localisations différentes.
+Dépassement → `429 PUSH_TEST_RATE_LIMITED`, message front « Patientez quelques
+secondes avant un nouvel essai. » (pas de resynchronisation, contrairement au
+`404`). Côté page, le bouton de test reste grisé jusqu'à 10 s après la
+réponse : l'horodatage serveur précédant la réponse, il ne se débloque jamais
+avant que l'API accepte un nouvel envoi depuis cet écran. L'écriture de cet horodatage est
 elle-même dans son propre `try/catch` : un échec KV (ex. plus d'une écriture
 par seconde sur la même clé) est loggé (`console.error`, sans endpoint) et
 refuse par défaut (`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) — un échec
@@ -386,7 +390,8 @@ DT-003, au même titre que `SESSION_SECRET`).
 - Contrat partagé : `libs/shared-contracts/src/lib/push.ts` (DTO, validation
   — gardes `isValidPushEndpoint`/`isValidPushSubscription`/
   `isPushEndpointRequest`, liste blanche `PUSH_SERVICE_HOSTS`, tailles
-  exactes des clés, codes d'erreur).
+  exactes des clés, intervalle de l'auto-test `PUSH_TEST_MIN_INTERVAL_MS`,
+  codes d'erreur).
 - Back : `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
   `CACHE`), `apps/api/src/push/subscriptions.ts` (repository D1, plafond de
   10 appareils, éviction du plus ancien), `apps/api/src/push/envoyer.ts`

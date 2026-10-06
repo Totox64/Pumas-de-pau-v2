@@ -3,7 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { PUSH_ERROR_CODES } from '@pumas/shared-contracts';
+import {
+  PUSH_ERROR_CODES,
+  PUSH_TEST_MIN_INTERVAL_MS,
+} from '@pumas/shared-contracts';
 import { fromEvent } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ICONE_APP, type Os } from '../../core/pwa/guide-installation';
@@ -12,8 +15,6 @@ import {
   AbonnementSansReponseError,
   PushService,
 } from '../../core/push/push.service';
-
-const DUREE_ANTI_RAFALE_MS = 5000;
 
 /**
  * Page « Notifications » (/notifications, spec §7, maquette écrans 02-04) :
@@ -102,13 +103,15 @@ export class Notifications {
   }
 
   protected async envoyerTest(): Promise<void> {
+    // Garde en plus du `disabled` : un double clic arrivé avant la détection
+    // de changements ne relance pas d'envoi (le second serait refusé en 429).
+    if (this.testBloque()) return;
     this.erreur.set(null);
     // Retiré avant le nouvel envoi : la région role="status" reste montée
     // (annonce fiable), mais un second succès doit y réinsérer le message
     // pour être re-annoncé, pas seulement le laisser en place inchangé.
     this.testEnvoye.set(false);
     this.testBloque.set(true);
-    setTimeout(() => this.testBloque.set(false), DUREE_ANTI_RAFALE_MS);
     try {
       await this.push.envoyerTest();
       // Annoncé par la région role="status" du message (une seule fois).
@@ -129,6 +132,11 @@ export class Notifications {
           "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez.",
         );
       }
+    } finally {
+      // Intervalle compté depuis la réponse : l'horodatage serveur la
+      // précède toujours, le bouton ne se débloque donc jamais avant que
+      // l'API accepte un nouvel envoi depuis cet écran.
+      setTimeout(() => this.testBloque.set(false), PUSH_TEST_MIN_INTERVAL_MS);
     }
   }
 }

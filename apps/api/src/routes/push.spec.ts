@@ -3,6 +3,7 @@ import {
   PUSH_AUTH_LENGTH,
   PUSH_ERROR_CODES,
   PUSH_P256DH_LENGTH,
+  PUSH_TEST_MIN_INTERVAL_MS,
 } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
@@ -326,7 +327,7 @@ describe('routes push (spec §4)', () => {
       const h = await abonneEtConnecte('u1@x.fr', endpoint);
 
       expect((await tester(h, endpoint)).status).toBe(202);
-      vi.advanceTimersByTime(9_999);
+      vi.advanceTimersByTime(PUSH_TEST_MIN_INTERVAL_MS - 1);
       const res = await tester(h, endpoint);
 
       expect(res.status).toBe(429);
@@ -343,7 +344,7 @@ describe('routes push (spec §4)', () => {
       const h = await abonneEtConnecte('u1@x.fr', endpoint);
 
       expect((await tester(h, endpoint)).status).toBe(202);
-      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(PUSH_TEST_MIN_INTERVAL_MS);
       expect((await tester(h, endpoint)).status).toBe(202);
       await h.attendreDifferes();
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -372,7 +373,7 @@ describe('routes push (spec §4)', () => {
       ).toBe(202);
     });
 
-    it('horodatage stocké par compte avec le TTL minimal de KV (60 s)', async () => {
+    it('horodatage stocké par compte, TTL ≥ minimum KV (60 s) et ≥ intervalle de l’auto-test', async () => {
       const endpoint = 'https://fcm.googleapis.com/fcm/send/a';
       const h = await abonneEtConnecte('u1@x.fr', endpoint);
       const put = vi.spyOn(h.cache, 'put');
@@ -385,9 +386,15 @@ describe('routes push (spec §4)', () => {
       expect(put).toHaveBeenCalledWith(
         `push-test:${u1?.id}`,
         expect.any(String),
-        {
-          expirationTtl: 60,
-        },
+        expect.anything(),
+      );
+      // Une clé expirée avant la fin de l'intervalle affaiblirait la limite.
+      const { expirationTtl } = put.mock.calls[0][2] as {
+        expirationTtl: number;
+      };
+      expect(expirationTtl).toBeGreaterThanOrEqual(60);
+      expect(expirationTtl * 1000).toBeGreaterThanOrEqual(
+        PUSH_TEST_MIN_INTERVAL_MS,
       );
     });
 
