@@ -608,13 +608,13 @@ courant**, pas l'historique du raisonnement.
   redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`). Logs sans
   endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
-- **Écarté** : Cloudflare Queues (plan payant, DT-002) ; service worker custom (perd
-  ngsw, DT-009) ; libs à dépendances Node ; limite de l'auto-test en KV `SESSIONS`
-  (sessions) ou D1 ; purge sur 403 (clé privée mal posée = table vidée).
-- **Impact** : ~50 sous-requêtes par requête entrante = point d'escalade au premier
-  émetteur broadcast (piste `push_outbox` + Cron Trigger) ; nouveau push service =
-  liste à étendre ; `/notifications` lazy (DT-022) ; après rotation, appareils muets
-  jusqu'à leur auto-test (resynchronisation automatique non faite).
+- **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
+  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
+  posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
+  partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
+- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
+  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
+  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ---
 

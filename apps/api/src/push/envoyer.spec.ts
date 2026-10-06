@@ -172,20 +172,26 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     },
   );
 
-  it('5xx : loggé (origine seule, jamais l’endpoint complet), abonnement conservé', async () => {
-    const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-secret-42';
-    await abonner(endpoint, 'u1');
-    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
-    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+  // 403 = clé VAPID refusée (paire tournée, clé privée mal posée) : jamais
+  // une purge, sinon une erreur de configuration viderait toute la table
+  // au premier envoi (DT-038).
+  it.each([403, 500])(
+    '%i : loggé (origine seule, jamais l’endpoint complet), abonnement conservé',
+    async (statut) => {
+      const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-secret-42';
+      await abonner(endpoint, 'u1');
+      fetchMock.mockResolvedValue(new Response(null, { status: statut }));
+      const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
 
-    await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
+      await expect(envoyerPush(env, ['u1'], notif)).resolves.toBeUndefined();
 
-    expect(fake.pushSubscriptions).toHaveLength(1);
-    expect(erreur).toHaveBeenCalledTimes(1);
-    const texteLogge = erreur.mock.calls.flat().join(' ');
-    expect(texteLogge).toContain('https://fcm.googleapis.com');
-    expect(texteLogge).not.toContain('/fcm/send/appareil-secret-42');
-  });
+      expect(fake.pushSubscriptions).toHaveLength(1);
+      expect(erreur).toHaveBeenCalledTimes(1);
+      const texteLogge = erreur.mock.calls.flat().join(' ');
+      expect(texteLogge).toContain('https://fcm.googleapis.com');
+      expect(texteLogge).not.toContain('/fcm/send/appareil-secret-42');
+    },
+  );
 
   it('fetch rejeté (panne réseau) : continue avec les autres, conserve la ligne, log sans l’endpoint', async () => {
     const endpointA = 'https://fcm.googleapis.com/fcm/send/appareil-a-secret';
@@ -206,6 +212,38 @@ describe('envoyerPush (best effort, chiffrement réel)', () => {
     const texteLogge = erreur.mock.calls.flat().join(' ');
     expect(texteLogge).toContain('https://fcm.googleapis.com');
     expect(texteLogge).not.toContain('/fcm/send/appareil-a-secret');
+  });
+
+  it('erreur dont le message embarque l’endpoint complet : logguée sans cet endpoint', async () => {
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/appareil-secret-77';
+    await abonner(endpoint, 'u1');
+    fetchMock.mockRejectedValue(new TypeError(`fetch failed: ${endpoint}`));
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await envoyerPush(env, ['u1'], notif);
+
+    const texteLogge = erreur.mock.calls
+      .flat()
+      .map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : String(x)))
+      .join(' ');
+    expect(texteLogge).toContain('fetch failed');
+    expect(texteLogge).not.toContain('/fcm/send/appareil-secret-77');
+  });
+
+  it('endpoint stocké hors liste blanche : jamais contacté, loggé, abonnement conservé', async () => {
+    // Un futur writer qui contournerait la validation du PUT : second garde
+    // anti-SSRF à l'émission.
+    await abonner('https://interne.example/push/x', 'u1');
+    const erreur = vi.spyOn(console, 'error').mockReturnValue(undefined);
+
+    await envoyerPush(env, ['u1'], notif);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fake.pushSubscriptions).toHaveLength(1);
+    expect(erreur).toHaveBeenCalledTimes(1);
+    const texteLogge = erreur.mock.calls.flat().join(' ');
+    expect(texteLogge).toContain('https://interne.example');
+    expect(texteLogge).not.toContain('/push/x');
   });
 
   it('VAPID_PRIVATE_KEY absente (env déployé mal configuré) : buildPushPayload lève, loggé, résout sans exception', async () => {

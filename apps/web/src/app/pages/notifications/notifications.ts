@@ -112,6 +112,10 @@ export class Notifications {
     // pour être re-annoncé, pas seulement le laisser en place inchangé.
     this.testEnvoye.set(false);
     this.testBloque.set(true);
+    // Le serveur n'horodate qu'un envoi accepté ; un 429 signale un
+    // horodatage récent. Tout autre échec (réseau, 5xx, 404) n'en pose pas,
+    // sauf réponse perdue après acceptation : le 429 suivant le rattrape.
+    let horodateParLeServeur = true;
     try {
       await this.push.envoyerTest();
       // Annoncé par la région role="status" du message (une seule fois).
@@ -119,6 +123,7 @@ export class Notifications {
     } catch (cause) {
       this.testEnvoye.set(false);
       const code = apiErrorCode(cause);
+      horodateParLeServeur = code === PUSH_ERROR_CODES.TEST_RATE_LIMITED;
       if (code === PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND) {
         // Abonnement purgé côté serveur : resynchroniser le navigateur.
         await this.push.desactiver().catch(() => undefined);
@@ -133,10 +138,15 @@ export class Notifications {
         );
       }
     } finally {
-      // Intervalle compté depuis la réponse : l'horodatage serveur la
-      // précède toujours, le bouton ne se débloque donc jamais avant que
-      // l'API accepte un nouvel envoi depuis cet écran.
-      setTimeout(() => this.testBloque.set(false), PUSH_TEST_MIN_INTERVAL_MS);
+      if (horodateParLeServeur) {
+        // Intervalle compté depuis la réponse : l'horodatage serveur la
+        // précède toujours, le bouton ne se débloque donc jamais avant que
+        // l'API accepte un nouvel envoi depuis cet écran.
+        setTimeout(() => this.testBloque.set(false), PUSH_TEST_MIN_INTERVAL_MS);
+      } else {
+        // Rien d'horodaté : un nouvel essai serait accepté tout de suite.
+        this.testBloque.set(false);
+      }
     }
   }
 }

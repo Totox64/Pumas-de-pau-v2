@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   PUSH_ERROR_CODES,
   PUSH_TEST_MIN_INTERVAL_MS,
@@ -46,6 +46,13 @@ const TTL_DERNIER_TEST_SECONDES = Math.max(
   Math.ceil(PUSH_TEST_MIN_INTERVAL_MS / 1000),
 );
 const cleDernierTest = (userId: string) => `push-test:${userId}`;
+const refusCadence = (c: Context<AppEnv>) =>
+  error(
+    c,
+    429,
+    PUSH_ERROR_CODES.TEST_RATE_LIMITED,
+    'Patientez quelques secondes avant un nouvel essai.',
+  );
 
 pushRoute.get('/push/cle-publique', requireAuth, (c) => {
   const body: PushPublicKeyResponse = { publicKey: c.env.VAPID_PUBLIC_KEY };
@@ -110,15 +117,18 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
     );
   }
   const cle = cleDernierTest(abonnement.user_id);
-  const dernier = Number(await c.env.CACHE.get(cle));
+  let dernier: number;
+  try {
+    dernier = Number(await c.env.CACHE.get(cle));
+  } catch (cause) {
+    // Horodatage illisible : refus par défaut (429), comme un échec
+    // d'écriture ci-dessous, plutôt qu'un 500 ou un envoi non limité.
+    console.error('push-test: horodatage KV illisible', cause);
+    return refusCadence(c);
+  }
   const maintenant = Date.now();
   if (dernier && maintenant - dernier < PUSH_TEST_MIN_INTERVAL_MS) {
-    return error(
-      c,
-      429,
-      PUSH_ERROR_CODES.TEST_RATE_LIMITED,
-      'Patientez quelques secondes avant un nouvel essai.',
-    );
+    return refusCadence(c);
   }
   try {
     await c.env.CACHE.put(cle, String(maintenant), {
@@ -131,12 +141,7 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
     // risquer de dépasser la cadence sur un accès concurrent. Rien
     // d'identifiant dans le log (clé = id de compte seul).
     console.error('push-test: horodatage KV non écrit', cause);
-    return error(
-      c,
-      429,
-      PUSH_ERROR_CODES.TEST_RATE_LIMITED,
-      'Patientez quelques secondes avant un nouvel essai.',
-    );
+    return refusCadence(c);
   }
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).

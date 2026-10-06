@@ -25,7 +25,10 @@ export interface PushSubscriptionRow {
  * les plus anciens abonnements du compte au-delà du plafond (suppression
  * bornée à ce compte) ; la réassignation remet `created_at` à neuf
  * (l'appareil est neuf pour ce compte). Évictions + upsert en un seul
- * `batch` (transaction D1).
+ * `batch` (transaction D1). Le comptage est lu hors du `batch` : deux PUT
+ * concurrents d'endpoints nouveaux pour un même compte peuvent dépasser
+ * le plafond d'un appareil, résorbé au PUT suivant (borne anti-abus souple,
+ * pas un contrôle de sécurité).
  */
 export async function upsertSubscription(
   db: D1Database,

@@ -126,7 +126,7 @@ encart affiché à la fois, piloté par `push.etat` :
 | État | Contenu |
 |------|---------|
 | `desactive` | Bouton « Activer les notifications », message d'erreur éventuel. |
-| `active` | Bouton « M'envoyer une notification de test » (grisé de l'envoi jusqu'à 10 s après la réponse, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
+| `active` | Bouton « M'envoyer une notification de test » (grisé pendant l'envoi, puis jusqu'à 10 s après une réponse acceptée ou `429`, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
 | `non-supporte` | Encart informatif : navigateur non compatible. |
 | `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
 | `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
@@ -201,14 +201,17 @@ et jamais inférieur à l'intervalle), best effort — KV est à cohérence
 justesse sur un accès concurrent depuis des localisations différentes.
 Dépassement → `429 PUSH_TEST_RATE_LIMITED`, message front « Patientez quelques
 secondes avant un nouvel essai. » (pas de resynchronisation, contrairement au
-`404`). Côté page, le bouton de test reste grisé jusqu'à 10 s après la
-réponse : l'horodatage serveur précédant la réponse, il ne se débloque jamais
-avant que l'API accepte un nouvel envoi depuis cet écran. L'écriture de cet horodatage est
-elle-même dans son propre `try/catch` : un échec KV (ex. plus d'une écriture
-par seconde sur la même clé) est loggé (`console.error`, sans endpoint) et
-refuse par défaut (`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) — un échec
-d'écriture sur cette clé signifie qu'un autre test vient tout juste d'y être
-horodaté.
+`404`). Côté page, après un envoi accepté ou un `429`, le bouton de test
+reste grisé jusqu'à 10 s après la réponse : l'horodatage serveur précédant la
+réponse, il ne se débloque jamais avant que l'API accepte un nouvel envoi
+depuis cet écran ; après tout autre échec (réseau, 5xx), rien n'a en
+principe été horodaté et le bouton se débloque aussitôt (une réponse perdue
+après acceptation est rattrapée par le `429` du clic suivant). La lecture comme l'écriture de
+cet horodatage ont chacune leur `try/catch` : un échec KV est loggé
+(`console.error`, sans endpoint) et refuse par défaut
+(`429 PUSH_TEST_RATE_LIMITED`, aucun envoi) — un échec d'écriture sur cette
+clé (plus d'une écriture par seconde) signifie qu'un autre test vient tout
+juste d'y être horodaté.
 
 ### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
 ```
@@ -237,11 +240,18 @@ DF-008) :
   l'hôte validé à l'entrée (liste blanche, § API) est jamais contacté ; une
   réponse `3xx` est traitée comme un échec (loggée), l'abonnement est
   conservé (une redirection n'est pas une preuve que l'appareil est mort).
+- Endpoint revalidé contre la liste blanche avant chaque envoi
+  (`isValidPushEndpoint`) : second garde anti-SSRF au cas où un futur writer
+  contournerait la validation du `PUT` ; un endpoint hors liste n'est jamais
+  contacté (loggé, ligne conservée).
 - Purge automatique d'un abonnement mort : réponse `404`/`410` du push
-  service → `deleteSubscriptionByEndpoint`.
+  service → `deleteSubscriptionByEndpoint`. Jamais sur `403` (clé VAPID
+  refusée, cas d'une rotation ou d'une clé privée mal posée) : loggé,
+  abonnement conservé (§ Configuration, point 4).
 - Logs d'échec (`console.error`) sans jamais l'endpoint complet — seule son
   origine (`new URL(endpoint).origin`), un endpoint entier étant un
-  pseudo-identifiant d'appareil (RGPD, DT-006).
+  pseudo-identifiant d'appareil (RGPD, DT-006) ; une erreur d'envoi est
+  réduite à son nom et son message, endpoint masqué s'il y figure.
 - Contenu (`NotificationPush { type, titre, corps, url? }`) chiffré de bout
   en bout (RFC 8291) avant transit ; payload au format `ngsw`
   (`notification.title/body/icon/badge/data`, avec `onActionClick` si `url`
@@ -279,7 +289,10 @@ volontaire) : un endpoint réassigné à un autre compte entre la lecture et le
 `batch` (upsert concurrent) n'est jamais supprimé par erreur. Un endpoint
 réassigné à un autre compte écrase la ligne (upsert) et remet `created_at` à
 neuf (l'appareil repart à zéro pour ce compte, donc en fin de file
-d'éviction). La suppression d'un compte purge ses abonnements en cascade.
+d'éviction). Le comptage étant lu hors du `batch`, deux `PUT` concurrents
+d'endpoints nouveaux pour un même compte peuvent dépasser le plafond d'un
+appareil, résorbé au `PUT` suivant (borne anti-abus souple). La suppression
+d'un compte purge ses abonnements en cascade.
 Index sur `user_id` (lecture par `listSubscriptionsOfUsers`).
 
 ### Configuration — clés VAPID par environnement
@@ -350,7 +363,11 @@ DT-003, au même titre que `SESSION_SECRET`).
   par `endpoint` réassigne l'abonnement au dernier compte qui active sur cet
   appareil, sans notification à l'ancien titulaire ; la déconnexion limite ce
   risque en désabonnant l'appareil au préalable (best effort, pas garanti si
-  le `DELETE` échoue).
+  le `DELETE` échoue). Corollaire accepté : un compte authentifié qui
+  connaîtrait l'`endpoint` d'un autre appareil (URL longue et non devinable,
+  jamais exposée ni loggée) pourrait se l'attribuer avec ses propres clés ;
+  l'appareil visé cesserait alors silencieusement de recevoir ses
+  notifications, sans pouvoir en recevoir de l'attaquant.
 - **Éviction silencieuse au-delà de 10 appareils par compte** : aucune
   notification au titulaire de l'appareil évincé, qui cesse de recevoir sans
   préavis.

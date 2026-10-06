@@ -354,6 +354,40 @@ describe('Notifications — état active', () => {
     }
   });
 
+  it('échec sans horodatage serveur (réseau, 5xx) : bouton débloqué aussitôt ; 429 : bloqué tout l’intervalle', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      const bouton = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
+
+      push.envoyerTest.mockRejectedValueOnce(new Error('réseau indisponible'));
+      bouton()?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+
+      push.envoyerTest.mockRejectedValueOnce(erreurApi(500, 'INTERNAL_ERROR'));
+      bouton()?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+
+      push.envoyerTest.mockRejectedValueOnce(
+        erreurApi(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
+      );
+      bouton()?.click();
+      await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      fixture.detectChanges();
+      expect(bouton()?.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('double clic avant le rafraîchissement du bouton : un seul envoi', async () => {
     const { fixture, push } = await rendre({ etat: 'active' });
     vi.useFakeTimers();

@@ -1,4 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
+import { isValidPushEndpoint } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import {
   deleteSubscriptionByEndpoint,
@@ -45,6 +46,14 @@ function origineDuPushService(endpoint: string): string {
   } catch {
     return '(endpoint invalide)';
   }
+}
+
+/** Erreur réduite à son nom et son message, endpoint complet masqué (une
+ * erreur fetch peut embarquer l'URL, pseudo-identifiant de l'appareil). */
+function erreurSansEndpoint(cause: unknown, endpoint: string): string {
+  const texte =
+    cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+  return texte.split(endpoint).join(origineDuPushService(endpoint));
 }
 
 /** Payload au format ngsw : affichage et clic gérés par ngsw-worker.js. */
@@ -108,6 +117,14 @@ async function envoyerA(
   abonnement: PushSubscriptionRow,
   notif: NotificationPush,
 ): Promise<void> {
+  // Second garde anti-SSRF : seuls des PUT validés écrivent en D1, mais un
+  // futur writer qui contournerait la validation ne doit rien faire sortir.
+  if (!isValidPushEndpoint(abonnement.endpoint)) {
+    console.error(
+      `push: endpoint hors liste blanche ignoré (${origineDuPushService(abonnement.endpoint)})`,
+    );
+    return;
+  }
   try {
     const requete = await buildPushPayload(
       { data: payloadNgsw(notif), options: { ttl: TTL_SECONDES } },
@@ -143,7 +160,7 @@ async function envoyerA(
   } catch (cause) {
     console.error(
       `push: envoi impossible vers ${origineDuPushService(abonnement.endpoint)}`,
-      cause,
+      erreurSansEndpoint(cause, abonnement.endpoint),
     );
   }
 }
