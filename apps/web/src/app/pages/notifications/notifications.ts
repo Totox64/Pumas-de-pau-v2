@@ -43,6 +43,8 @@ export class Notifications {
   protected readonly erreur = signal<string | null>(null);
   protected readonly testEnvoye = signal(false);
   protected readonly testBloque = signal(false);
+  /** Minuteur de déblocage du bouton de test, annulé si la page est quittée. */
+  private minuteurDeblocage: ReturnType<typeof setTimeout> | undefined;
 
   /** Bloc plateforme du guide « permission refusée » (un seul affiché). */
   protected readonly guidePlateforme = computed<
@@ -59,6 +61,7 @@ export class Notifications {
     fromEvent(document, 'visibilitychange')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.push.rafraichirPermission());
+    this.destroyRef.onDestroy(() => clearTimeout(this.minuteurDeblocage));
   }
 
   protected async activer(): Promise<void> {
@@ -138,11 +141,16 @@ export class Notifications {
         );
       }
     } finally {
-      if (horodateParLeServeur) {
+      if (this.destroyRef.destroyed) {
+        // Page quittée pendant l'envoi : rien à débloquer.
+      } else if (horodateParLeServeur) {
         // Intervalle compté depuis la réponse : l'horodatage serveur la
         // précède toujours, le bouton ne se débloque donc jamais avant que
         // l'API accepte un nouvel envoi depuis cet écran.
-        setTimeout(() => this.testBloque.set(false), PUSH_TEST_MIN_INTERVAL_MS);
+        this.minuteurDeblocage = setTimeout(
+          () => this.testBloque.set(false),
+          PUSH_TEST_MIN_INTERVAL_MS,
+        );
       } else {
         // Rien d'horodaté : un nouvel essai serait accepté tout de suite.
         this.testBloque.set(false);

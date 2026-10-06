@@ -388,6 +388,43 @@ describe('Notifications — état active', () => {
     }
   });
 
+  it('page quittée avant la fin de l’intervalle : le minuteur de déblocage est annulé', async () => {
+    const { fixture } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('page quittée pendant l’envoi : aucun minuteur armé à l’arrivée de la réponse', async () => {
+    const { fixture, push } = await rendre({ etat: 'active' });
+    vi.useFakeTimers();
+    try {
+      let repondre!: () => void;
+      push.envoyerTest.mockImplementation(
+        () => new Promise<void>((resolve) => (repondre = resolve)),
+      );
+      q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      fixture.destroy();
+      repondre();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('double clic avant le rafraîchissement du bouton : un seul envoi', async () => {
     const { fixture, push } = await rendre({ etat: 'active' });
     vi.useFakeTimers();
