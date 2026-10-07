@@ -616,6 +616,41 @@ courant**, pas l'historique du raisonnement.
   `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
   (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
+### [DT-039] Retour à la page demandée après connexion
+- 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
+- **Décision** : pour un non-connecté, `authGuard` et `roleGuard` redirigent vers
+  `/login?retour=<URL demandée>` (query comprise), sauf pour `/` : simple `/login`
+  (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
+  `RETURN_QUERY_PARAM` (`safe-return-path.ts`). Après connexion, la page Login
+  navigue vers cette URL si `safeReturnPath` la juge interne et sûre (un seul `/`
+  initial, y compris une fois décodée, pas de caractère de contrôle, hors `/login`
+  et `/register`), sinon vers `/`. Le connecté sans le rôle va sur `/access-denied`,
+  sans `retour`.
+- **Pourquoi** : les liens profonds (notifications push, DF-009) doivent survivre à une
+  session expirée.
+- **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture
+  depuis une notification) ; aucune validation (open-redirect et boucle sur `/login`).
+- **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ;
+  les déconnexions volontaires ou forcées ne posent pas de `retour`.
+
+### [DT-040] Langue du code : anglais, migration au fichier touché
+- 2026-10-07 · actée · liens : DT-013, DT-039 · arbitrage humain
+- **Décision** : le code est écrit en anglais : identifiants, noms de fichiers et de
+  dossiers, commentaires. Tout fichier de code créé ou modifié passe **entièrement** en
+  anglais dans le même changement. Restent en français : textes affichés et docs
+  (`docs/`) ; routes front et chemins d'API, paramètres d'URL ; données et formats
+  d'échange (clés KV, `type` de notification push, schéma D1 et noms de migrations, clés
+  JSON du contrat) ; messages de log et d'erreur des doublures de test ; titres de tests.
+- **Pourquoi** : une seule langue pour le code, sans PR de renommage global ni blocs de
+  commentaires bilingues.
+- **Écarté** : nouveau code seulement (le français ne disparaît jamais des fichiers
+  existants) ; PR de renommage global (diff massif, conflits avec les chantiers en cours).
+- **Impact** : un dossier passe en anglais dès qu'un de ses fichiers est renommé ;
+  déplacer un fichier, mettre à jour un chemin d'import ou l'usage d'un export renommé ne
+  fait pas basculer le fichier concerné (un identifiant importé d'un fichier non touché
+  garde son nom) ; changer une valeur exceptée reste un changement de schéma ou de
+  contrat, versionné et volontaire ; règle tenue en revue, sans outillage.
+
 ---
 
 ## Points ouverts / différés

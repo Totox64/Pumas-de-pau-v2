@@ -64,8 +64,12 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 
 - **Parcours de compte en deux temps** (DT-005) : auto-inscription libre avec
   identité obligatoire, puis attribution des rôles par un `bureau-admin`
-  depuis la page comptes. Il n'y a pas d'auto-élévation de privilège : un
-  nouveau compte démarre toujours **sans rôle**.
+  depuis la page comptes. L'inscription prévient les `bureau-admin` par
+  notification push (best effort, une par fenêtre de 10 min, payload anonyme,
+  envoyée hors du chemin de réponse via `runInBackground` : `201`/`400`/`409`
+  inchangés — DF-009, détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas
+  d'auto-élévation de privilège : un nouveau compte démarre toujours
+  **sans rôle**.
 - **`register` ne connecte pas automatiquement** : l'API ne pose pas de cookie
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
 - **Les rôles sont figés dans la session au login**, pas relus en base à
@@ -149,8 +153,17 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
   Hydrate paresseusement la session (couvre un deep-link direct) puis
   redirige :
-  - non connecté (`public`) → `/login` ;
+  - non connecté (`public`) → `/login?retour=<URL demandée>` (simple `/login`
+    pour `/`) ;
   - connecté mais aucun rôle requis présent → `/access-denied`.
+- `apps/web/src/app/core/auth/safe-return-path.ts` (`safeReturnPath`) :
+  valide le paramètre `retour` (anti redirection ouverte et anti-boucle, UX
+  seulement, DT-006). Refusés : `//` et `/\` en tête, bruts ou décodés, schémas, caractères de
+  contrôle, `/login` et `/register` (y compris suivis de `#`, `;` ou sous
+  forme encodée), encodage malformé ; le repli est `/`. Le même module exporte `RETURN_QUERY_PARAM`
+  (`'retour'`) et `loginRedirect`, qui construisent la redirection
+  `/login?retour=` partagée par `authGuard` et `roleGuard` (simple `/login`
+  pour `/`).
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -159,7 +172,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - **Écrans** (Material, mobile-first, DT-009/DT-010) dans
   `apps/web/src/app/pages/` :
   - `login/` : formulaire réactif (email + mot de passe), message d'erreur
-    générique en cas d'échec, redirection vers `/` en cas de succès.
+    générique en cas d'échec ; en cas de succès, navigation vers
+    `safeReturnPath(retour)` (`core/auth/safe-return-path.ts`) : la page
+    demandée avant la connexion si `retour` est un chemin interne sûr, `/`
+    sinon (DT-039).
   - `register/` : formulaire réactif avec identité obligatoire (prénom, nom,
     date de naissance) en plus d'email/mot de passe, validation alignée sur
     le back, **pas de redirection automatique** après succès — message de
@@ -220,9 +236,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 
 - **S'inscrire** : `POST /auth/register` (ou écran `/register`) avec identité
   complète → compte créé **sans rôle**, puis se connecter séparément via
-  `/login`. Le bureau attribue ensuite les rôles depuis `/comptes`.
+  `/login`. Le bureau est informé de l'inscription (notification push) et
+  attribue ensuite les rôles depuis `/comptes`.
 - **Se connecter / se déconnecter** : `POST /auth/login` /
-  `POST /auth/logout` (ou écrans `/login`, bouton déconnexion du shell).
+  `POST /auth/logout` (ou écrans `/login`, bouton déconnexion du shell). Un
+  utilisateur renvoyé vers `/login` par une garde revient, après connexion, sur
+  la page demandée (ex. un `bureau-admin` à la session expirée qui clique sur
+  la notification « nouveau compte » retrouve `/comptes?filtre=sans-role`).
 - **Consulter son profil courant** : `GET /auth/me` (ou
   `AuthService.currentUser` / `.roles()` côté front une fois hydraté).
 - **Protéger une nouvelle route API** : appliquer le middleware
@@ -270,7 +290,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (mobile-first), [DT-010](../decisions/decisions-techniques.md#dt-010-angular-material-par-défaut)
   (Angular Material), [DT-012](../decisions/decisions-techniques.md#dt-012-hachage-des-mots-de-passe--pbkdf2-via-webcrypto)
   (PBKDF2), [DT-013](../decisions/decisions-techniques.md#dt-013-structure-du-monorepo-et-frontières-de-modules)
-  (frontière `shared-contracts`), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
+  (frontière `shared-contracts`),
+  [DT-039](../decisions/decisions-techniques.md#dt-039-retour-à-la-page-demandée-après-connexion)
+  (retour après connexion),
+  [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
@@ -278,8 +301,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
-  `role.guard.ts`, `role-label.ts`), `apps/web/src/app/pages/` (`login/`,
-  `register/`, `access-denied/`, `coach-space/`, `bureau-admin-hub/`),
+  `auth.guard.ts`, `role.guard.ts`, `safe-return-path.ts`, `role-label.ts`),
+  `apps/web/src/app/pages/` (`login/`, `register/`, `access-denied/`,
+  `coach-space/`, `bureau-admin-hub/`),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/main.ts`,
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/web/src/app/core/navigation/page-title.strategy.ts`.
@@ -292,4 +316,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-07

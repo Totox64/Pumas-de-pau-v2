@@ -6,7 +6,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
+import { accountsUrl } from '@pumas/shared-contracts';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type {
@@ -15,7 +21,7 @@ import type {
   UserDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { Comptes } from './comptes';
+import { Accounts } from './accounts';
 
 const ME: UserDto = {
   id: 'me',
@@ -68,14 +74,20 @@ const ACCOUNTS = [
   }),
 ];
 
-function setup(dialogOpen = vi.fn()) {
+function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
   TestBed.configureTestingModule({
-    imports: [Comptes],
+    imports: [Accounts],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
+      },
       {
         provide: AuthService,
         useValue: {
@@ -88,14 +100,14 @@ function setup(dialogOpen = vi.fn()) {
       },
     ],
   });
-  // `Comptes` importe `MatDialogModule` (fourni au niveau du module, pas
-  // `providedIn: 'root'`) : un standalone component qui importe ce module
-  // obtient sa PROPRE instance de `MatDialog` dans un injecteur enfant, que
-  // `providers: [{ provide: MatDialog, useValue }]` de `configureTestingModule`
-  // ne peut pas atteindre. `overrideProvider` patche la définition en amont
-  // et s'applique donc aussi à cet injecteur enfant.
+  // `Accounts` imports `MatDialogModule` (provided at module level, not
+  // `providedIn: 'root'`): a standalone component that imports this module
+  // gets its OWN `MatDialog` instance in a child injector, which
+  // `providers: [{ provide: MatDialog, useValue }]` of `configureTestingModule`
+  // cannot reach. `overrideProvider` patches the definition upstream and thus
+  // also applies to that child injector.
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Comptes);
+  const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS });
@@ -135,14 +147,23 @@ const OFFICIALS: OfficialAccountDto[] = [
   },
 ];
 
-function setupOfficiels(dialogOpen = vi.fn()) {
+function setupOfficials(
+  dialogOpen = vi.fn(),
+  queryParams: Record<string, string> = {},
+) {
   TestBed.configureTestingModule({
-    imports: [Comptes],
+    imports: [Accounts],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
+      },
       {
         provide: AuthService,
         useValue: {
@@ -154,7 +175,7 @@ function setupOfficiels(dialogOpen = vi.fn()) {
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Comptes);
+  const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http
@@ -243,7 +264,7 @@ describe('Comptes (page bureau-admin)', () => {
       .mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
     const { fixture, http, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
-    // Le compte 'a' n'existe plus côté serveur : une nouvelle liste sans lui.
+    // Account 'a' no longer exists on the server: a new list without it.
     http
       .expectOne('/api/users')
       .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
@@ -301,7 +322,7 @@ describe('Comptes (page bureau-admin)', () => {
 
 describe('Comptes — périmètre officiel-admin', () => {
   it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
-    const { el } = setupOfficiels();
+    const { el } = setupOfficials();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 comptes portant le rôle officiel',
     );
@@ -311,7 +332,7 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
     expect(el.textContent).toContain('Aucun diplôme');
     expect(el.textContent).not.toContain('Naissance');
-    expect(el.querySelector('.comptes__breadcrumb')).toBeNull();
+    expect(el.querySelector('.accounts__breadcrumb')).toBeNull();
     expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
   });
 
@@ -319,7 +340,7 @@ describe('Comptes — périmètre officiel-admin', () => {
     const dialogOpen = vi
       .fn()
       .mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
-    const { el, fixture } = setupOfficiels(dialogOpen);
+    const { el, fixture } = setupOfficials(dialogOpen);
     (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(dialogOpen).toHaveBeenCalledWith(
@@ -333,5 +354,71 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(
       el.querySelector('[data-testid="account-row"]')?.textContent,
     ).toContain('AF1');
+  });
+});
+
+describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)', () => {
+  it('?filtre=sans-role présélectionne le chip « Sans rôle » et filtre la liste', () => {
+    const { el } = setup(vi.fn(), { filtre: 'sans-role' });
+
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Sans rôle');
+    expect(el.textContent).toContain('Sallaberry');
+    expect(el.textContent).not.toContain('Aguirre');
+  });
+
+  it('le lien de notification accountsUrl("sans-role") présélectionne « Sans rôle »', () => {
+    const params = new URL(accountsUrl('sans-role'), 'http://x').searchParams;
+    const { el } = setup(vi.fn(), Object.fromEntries(params));
+
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Sans rôle');
+  });
+
+  it("en scope all, affiche exactement les 7 chips, dans l'ordre", () => {
+    const { el } = setup();
+
+    const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
+      c.textContent?.trim(),
+    );
+    expect(labels).toEqual([
+      'Tous',
+      'Joueur',
+      'Coach',
+      'Officiel',
+      'Admin officiels',
+      'Bureau',
+      'Sans rôle',
+    ]);
+  });
+
+  it('valeur inconnue → « Tous », sans message', () => {
+    const { el } = setup(vi.fn(), { filtre: 'inconnu' });
+
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Tous');
+    expect(el.textContent).toContain('Aguirre');
+    expect(el.textContent).toContain('Sallaberry');
+  });
+
+  it('absent → « Tous » (comportement inchangé)', () => {
+    const { el } = setup();
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Tous');
+  });
+
+  it('en périmètre officiel-admin (scope officiels), le paramètre est ignoré sans erreur', () => {
+    const { el } = setupOfficials(vi.fn(), { filtre: 'sans-role' });
+
+    expect(el.querySelector('mat-chip-option')).toBeNull();
+    expect(el.textContent).toContain(OFFICIALS[0].lastName);
   });
 });

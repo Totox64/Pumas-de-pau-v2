@@ -3,14 +3,17 @@
 ## Résumé
 Un socle Web Push opt-in par appareil : un compte connecté active ou
 désactive les notifications de son navigateur depuis `/notifications` et un
-service interne (`envoyerPush`) permet à de futurs émetteurs métier d'y
-envoyer du contenu — sans qu'aucun émetteur ne soit encore branché.
+service interne (`envoyerPush`) permet aux émetteurs métier d'y envoyer du
+contenu ; le premier émetteur prévient les `bureau-admin` de chaque nouvelle
+inscription.
 
 ## Pourquoi
-Poser le canal (opt-in, désabonnement, garde-fou RGPD) avant tout premier
-émetteur métier, pour que celui-ci hérite des règles plutôt que de les
-improviser
+Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
+métier héritent des règles plutôt que de les improviser
 ([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
+Le premier émetteur répond au besoin du bureau d'être alerté qu'un compte
+attend ses rôles
+([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)).
 S'appuie sur l'exception encadrée à l'autorisation-tout-côté-serveur
 ([DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur) :
 le contenu est chiffré de bout en bout avant transit, seul l'endpoint/IP/
@@ -28,9 +31,9 @@ conditionne deux choix de chargement différé décrits ci-dessous.
    « Notifications » → page `/notifications`.
 2. La page demande la permission navigateur puis crée un abonnement
    `PushSubscription` (ngsw), qu'elle enregistre côté serveur.
-3. Un futur émetteur métier résout les `userId` concernés puis appelle
+3. Un émetteur métier résout les `userId` concernés puis appelle
    `envoyerPush(env, userIds, notif)`, qui va chercher leurs abonnements en
-   base et pousse best effort à chacun.
+   base et pousse best effort à chacun (exemple : § Premier émetteur).
 4. Le navigateur affiche la notification via `ngsw-worker.js` (pas de
    service worker custom) au clic sur laquelle il route vers `notif.url`.
 
@@ -214,13 +217,20 @@ lue que la route n'écrit jamais (non numérique, vide ou non positive) — un
 échec d'écriture sur cette clé (plus d'une écriture par seconde) signifie
 qu'un autre test vient tout juste d'y être horodaté.
 
-### Service d'émission — le contrat pour les futurs émetteurs (`apps/api/src/push/envoyer.ts`)
+### Fenêtre anti-rafale KV partagée (`apps/api/src/push/kv-window.ts`)
+`reserveKvSlot(cache, key, intervalMs, logLabel)` est le mécanisme commun à
+l'auto-test (`POST /push/test`) et à l'émetteur nouveau compte : il renvoie
+`true` et horodate la clé si l'envoi est permis, `false` sinon, sans jamais
+rejeter. Fenêtre approximative (lecture puis écriture non atomiques, KV à
+cohérence éventuelle) ; refus par défaut sur échec de lecture, valeur illisible
+ou échec d'écriture ; TTL jamais inférieur à l'intervalle ni à 60 s ; les logs
+ne contiennent jamais la clé (elle peut porter un identifiant de compte).
+
+### Service d'émission — le contrat pour les émetteurs (`apps/api/src/push/envoyer.ts`)
 ```
 envoyerPush(env: Bindings, userIds: readonly string[], notif: NotificationPush): Promise<void>
 ```
-C'est **le seul point d'entrée à utiliser par un futur émetteur métier**
-(besoin en officiels, verrouillage, etc. — aucun n'est branché à ce jour,
-DF-008) :
+C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) :
 - `userIds` sont **résolus par l'appelant** (le service ne fait aucune
   requête de portée/périmètre) ; liste vide → aucun envoi.
 - Charge tous les abonnements des `userIds` (`listSubscriptionsOfUsers`, un
@@ -232,8 +242,8 @@ DF-008) :
   loggé (`console.error`) et l'appel se termine normalement, jamais rejeté —
   contrat attendu par un appelant `waitUntil` (une exception non gérée dans
   `waitUntil` n'a aucun endroit où atterrir).
-- Best effort, sans retry : à appeler via `c.executionCtx.waitUntil(...)`,
-  jamais sur le chemin de réponse HTTP.
+- Best effort, sans retry : à appeler via `runInBackground(c, ...)`
+  (`waitUntil`), jamais sur le chemin de réponse HTTP.
 - TTL explicite 24 h (`options.ttl`, `buildPushPayload`) — la lib
   `@block65/webcrypto-web-push` applique par défaut 60 s si omis,
   insuffisant pour un appareil hors-ligne/en veille.
@@ -242,7 +252,7 @@ DF-008) :
   réponse `3xx` est traitée comme un échec (loggée), l'abonnement est
   conservé (une redirection n'est pas une preuve que l'appareil est mort).
 - Endpoint revalidé contre la liste blanche avant chaque envoi
-  (`isValidPushEndpoint`) : second garde anti-SSRF au cas où un futur writer
+  (`isValidPushEndpoint`) : second garde anti-SSRF au cas où un autre writer
   contournerait la validation du `PUT` ; un endpoint hors liste n'est jamais
   contacté (loggé, ligne conservée).
 - Purge automatique d'un abonnement mort : réponse `404`/`410` du push
@@ -263,18 +273,49 @@ DF-008) :
   l'opacité.
 - **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
   sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
-  premier émetteur broadcast (tous les comptes, par ex.) devra être arbitré
-  à cette arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038), pas
-  avant.
+  émetteur broadcast (tous les comptes, par ex.) devra être arbitré à son
+  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Le premier
+  émetteur ne cible que les `bureau-admin`, un petit groupe.
 - `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
   la brique interne utilisée aussi par la route `POST /push/test`.
+
+### Premier émetteur : nouveau compte (`apps/api/src/auth/new-account-notification.ts`)
+`notifyBoardOfNewAccount(env)` prévient les `bureau-admin` qu'un compte
+vient de s'inscrire (DF-009). `POST /auth/register` l'appelle via
+`runInBackground` (`apps/api/src/http/background-task.ts`) après la création
+du compte ; la réponse (`201`/`400`/`409`) ne dépend jamais de l'envoi.
+`runInBackground` passe par `waitUntil` quand un `ExecutionContext` existe,
+sinon lance la tâche sans l'attendre : une inscription réussie ne renvoie
+jamais `500` faute de contexte. L'auto-test (`POST /push/test`) l'utilise
+aussi.
+- **Destinataires** : tous les comptes `bureau-admin`
+  (`UserRepository.idsWithRole`) ; ils reçoivent la notification sur leurs
+  appareils abonnés, via `envoyerPush`.
+- **Payload fixe et anonyme** : type `nouveau-compte`, titre « Nouveau compte
+  à activer », corps « Un nouveau compte attend ses rôles. Attribuez-lui ses
+  accès depuis la page Comptes. » (constante `NEW_ACCOUNT_NOTIFICATION`),
+  `url` construite par `accountsUrl('sans-role')` de `@pumas/shared-contracts`
+  (`/comptes?filtre=sans-role` : le clic ouvre la page Comptes sur le chip
+  « Sans rôle », voir [`comptes.md`](comptes.md) ; un `bureau-admin` à la
+  session expirée se reconnecte puis revient sur cette même URL, voir
+  [`identite-et-droits.md`](identite-et-droits.md)). Aucune donnée de
+  l'inscrit n'y figure.
+- **Fenêtre anti-rafale de 10 min** : une seule notification par fenêtre,
+  quel que soit le nombre d'inscriptions (`NEW_ACCOUNT_MIN_INTERVAL_MS`).
+  L'horodatage du dernier envoi est en KV `CACHE`, clé
+  `NEW_ACCOUNT_LAST_SENT_KEY` (`push-nouveau-compte:dernier-envoi`), réservé
+  par `reserveKvSlot` (voir § Fenêtre anti-rafale KV partagée) et seulement
+  s'il existe au moins un destinataire (un bureau encore vide n'ouvre pas de fenêtre).
+- **Dégradation** : KV en échec ou valeur lue illisible → pas d'envoi,
+  loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
+  que `envoyerPush`).
 
 ### Règle de contenu (DF-006/DF-008)
 Jamais de nominatif de mineur dans `titre`/`corps` d'une `NotificationPush` —
 prolonge la règle déjà actée pour l'affichage public
 ([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
-non vérifiée mécaniquement (pas d'émetteur existant à ce jour pour le
-tester) : à respecter par construction dans chaque futur émetteur.
+non vérifiée mécaniquement : à respecter par construction dans chaque
+émetteur (le payload du premier est fixe et anonyme).
 
 ### Données (`migrations/0007_push.sql`)
 Table unique `push_subscriptions` : `endpoint` (clé primaire, l'URL du push
@@ -337,15 +378,20 @@ DT-003, au même titre que `SESSION_SECRET`).
 - **Sur iPhone/iPad** : installer l'app d'abord (`/installation?os=ios`,
   lien direct proposé par l'état `ios-non-installee`), l'ouvrir depuis son
   icône, puis revenir sur `/notifications`.
-- **Émettre depuis un futur module métier** : résoudre les `userId`
+- **Recevoir l'alerte « nouveau compte »** : être `bureau-admin` et avoir
+  activé les notifications sur au moins un appareil ; aucune autre action.
+- **Émettre depuis un module métier** : résoudre les `userId`
   concernés, construire un `NotificationPush { type, titre, corps, url? }`
   sans nominatif de mineur, puis
-  `c.executionCtx.waitUntil(envoyerPush(c.env, userIds, notif))`.
+  `runInBackground(c, envoyerPush(c.env, userIds, notif))`.
 
 ## Périmètre & limites connues
-- **Aucun émetteur métier branché** : le socle est posé seul (opt-in, test,
-  désabonnement) ; `envoyerPush` n'est encore appelé que par
-  `POST /push/test` (DF-008).
+- **Un seul émetteur métier** : « nouveau compte » vers les `bureau-admin`
+  (DF-009) ; `envoyerPush` est aussi appelé par `POST /push/test`.
+- **Alerte « nouveau compte » best effort** : au plus une notification par
+  fenêtre de 10 min (KV à cohérence éventuelle, donc une fenêtre franchie de
+  justesse reste possible) ; un `bureau-admin` sans appareil abonné n'est pas
+  prévenu, et un échec KV supprime l'envoi sans retry.
 - **Pas de catégories de notification filtrables** : seul un champ `type`
   transite dans le payload, non exposé à l'utilisateur (différé, DF-008).
 - **Limite free tier ~50 sous-requêtes/requête entrante** (Cloudflare
@@ -388,11 +434,13 @@ DT-003, au même titre que `SESSION_SECRET`).
 ## Références
 - Décisions fonctionnelles :
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
-  (opt-in, désabonnement, garde-fou nominatif, socle sans émetteur),
+  (opt-in, désabonnement, garde-fou nominatif),
+  [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
+  (notification du bureau à l'inscription, premier émetteur),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
   (règle de contenu prolongée),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
-  (premier émetteur métier candidat, non branché).
+  (émetteur métier candidat, non branché).
 - Décisions techniques :
   [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
   (choix d'implémentation, TTL, purge, limite free tier),
@@ -404,13 +452,22 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),
   [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)
   (Worker, limite free tier), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
-  (service worker ngsw, pas de SW custom).
+  (service worker ngsw, pas de SW custom),
+  [DT-040](../decisions/decisions-techniques.md#dt-040-langue-du-code--anglais-migration-au-fichier-touché)
+  (code en anglais, migration au fichier touché).
 - Contrat partagé : `libs/shared-contracts/src/lib/push.ts` (DTO, validation
   — gardes `isValidPushEndpoint`/`isValidPushSubscription`/
   `isPushEndpointRequest`, liste blanche `PUSH_SERVICE_HOSTS`, tailles
   exactes des clés, intervalle de l'auto-test `PUSH_TEST_MIN_INTERVAL_MS`,
   codes d'erreur).
-- Back : `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
+- Contrat partagé (URL de la notification) :
+  `libs/shared-contracts/src/lib/accounts.ts` (`accountsUrl`).
+- Back : `apps/api/src/auth/new-account-notification.ts` (premier
+  émetteur), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
+  anti-rafale KV), `apps/api/src/http/background-task.ts`
+  (`runInBackground`), `apps/api/src/routes/auth.ts` (appel via
+  `runInBackground`), `apps/api/src/auth/users.ts` (`idsWithRole`),
+  `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
   `CACHE`), `apps/api/src/push/subscriptions.ts` (repository D1, plafond de
   10 appareils, éviction du plus ancien), `apps/api/src/push/envoyer.ts`
   (`envoyerPush`, `envoyerAuxAbonnements`, redirections refusées),
@@ -440,4 +497,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-non-installee` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-10-06
+2026-10-07

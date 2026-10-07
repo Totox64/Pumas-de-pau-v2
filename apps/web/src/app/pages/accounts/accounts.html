@@ -1,20 +1,20 @@
-<!-- apps/web/src/app/pages/comptes/comptes.html -->
-<section class="comptes">
-  <header class="comptes__header">
+<!-- apps/web/src/app/pages/accounts/accounts.html -->
+<section class="accounts">
+  <header class="accounts__header">
     <div>
       @if (scope() === 'all') {
-      <nav class="comptes__breadcrumb">
+      <nav class="accounts__breadcrumb">
         <a routerLink="/bureau-admin">Bureau admin</a><span>/</span
         ><span>Comptes</span>
       </nav>
-      <h1 class="comptes__title">Comptes</h1>
-      <p class="comptes__summary" data-testid="summary">
-        {{ accounts().length }} comptes · <strong>{{ sansRole() }}</strong> sans
-        rôle
+      <h1 class="accounts__title">Comptes</h1>
+      <p class="accounts__summary" data-testid="summary">
+        {{ accounts().length }} comptes ·
+        <strong>{{ withoutRole() }}</strong> sans rôle
       </p>
       } @else {
-      <h1 class="comptes__title">Comptes</h1>
-      <p class="comptes__summary" data-testid="summary">
+      <h1 class="accounts__title">Comptes</h1>
+      <p class="accounts__summary" data-testid="summary">
         {{ officials().length }} comptes portant le rôle officiel · vous gérez
         leurs diplômes
       </p>
@@ -23,7 +23,7 @@
     <mat-form-field
       appearance="outline"
       subscriptSizing="dynamic"
-      class="comptes__search"
+      class="accounts__search"
     >
       <mat-icon matPrefix>search</mat-icon>
       <input
@@ -39,7 +39,7 @@
 
   @if (scope() === 'all') {
   <mat-chip-listbox
-    class="comptes__filters"
+    class="accounts__filters"
     aria-label="Filtrer par rôle"
     [value]="filter()"
     (change)="setFilter($event.value ?? 'tous')"
@@ -51,19 +51,19 @@
     }
   </mat-chip-listbox>
   } @if (errorMessage()) {
-  <p class="comptes__error" role="alert">{{ errorMessage() }}</p>
+  <p class="accounts__error" role="alert">{{ errorMessage() }}</p>
   } @else if (loading()) {
   <p>Chargement…</p>
   } @else if (scope() === 'officiels') { @if (visibleOfficials().length === 0) {
-  <p class="comptes__empty">Aucun compte ne correspond.</p>
+  <p class="accounts__empty">Aucun compte ne correspond.</p>
   } @else if (isHandset()) {
-  <ul class="comptes__cards">
+  <ul class="accounts__cards">
     @for (o of visibleOfficials(); track o.id) {
-    <li class="comptes__card" data-testid="account-row">
-      <div class="comptes__card-head">
+    <li class="accounts__card" data-testid="account-row">
+      <div class="accounts__card-head">
         <div>
-          <div class="comptes__name">{{ o.lastName }} {{ o.firstName }}</div>
-          <div class="comptes__email">{{ o.email }}</div>
+          <div class="accounts__name">{{ o.lastName }} {{ o.firstName }}</div>
+          <div class="accounts__email">{{ o.email }}</div>
         </div>
         <button
           mat-stroked-button
@@ -74,15 +74,15 @@
           Diplômes
         </button>
       </div>
-      <dl class="comptes__card-grid">
+      <dl class="accounts__card-grid">
         <div>
           <dt>Diplômes</dt>
           <dd>
             @if (o.diplomas.length === 0) {
-            <span class="comptes__no-role">Aucun diplôme</span> } @else {
-            <span class="comptes__chips"
+            <span class="accounts__no-role">Aucun diplôme</span> } @else {
+            <span class="accounts__chips"
               >@for (d of o.diplomas; track d) {
-              <span class="comptes__chip">{{ diplomaShort(d) }}</span> }</span
+              <span class="accounts__chip">{{ diplomaShort(d) }}</span> }</span
             >
             }
           </dd>
@@ -92,14 +92,14 @@
     }
   </ul>
   } @else {
-  <div class="comptes__table-wrap">
-    <table class="comptes__table">
+  <div class="accounts__table-wrap">
+    <table class="accounts__table">
       <thead>
         <tr>
           <th>
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               [attr.aria-sort]="ariaSort('lastName')"
               (click)="setSort('lastName')"
             >
@@ -109,34 +109,34 @@
           <th>
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               (click)="setSort('firstName')"
             >
               Prénom
             </button>
           </th>
           <th>Diplômes</th>
-          <th class="comptes__actions">Actions</th>
+          <th class="accounts__actions">Actions</th>
         </tr>
       </thead>
       <tbody>
         @for (o of visibleOfficials(); track o.id) {
         <tr data-testid="account-row">
-          <td><div class="comptes__name">{{ o.lastName }}</div></td>
+          <td><div class="accounts__name">{{ o.lastName }}</div></td>
           <td>
             <div>{{ o.firstName }}</div>
-            <div class="comptes__email">{{ o.email }}</div>
+            <div class="accounts__email">{{ o.email }}</div>
           </td>
           <td>
             @if (o.diplomas.length === 0) {
-            <span class="comptes__no-role">Aucun diplôme</span> } @else {
-            <span class="comptes__chips"
+            <span class="accounts__no-role">Aucun diplôme</span> } @else {
+            <span class="accounts__chips"
               >@for (d of o.diplomas; track d) {
-              <span class="comptes__chip">{{ diplomaShort(d) }}</span> }</span
+              <span class="accounts__chip">{{ diplomaShort(d) }}</span> }</span
             >
             }
           </td>
-          <td class="comptes__actions">
+          <td class="accounts__actions">
             <button
               mat-stroked-button
               type="button"
@@ -151,26 +151,26 @@
       </tbody>
     </table>
   </div>
-  <p class="comptes__legend">
+  <p class="accounts__legend">
     Tri par en-tête cliquable · pas de pagination · liseré noir = votre compte ·
     ni naissance, ni licence, ni équipes, ni rôles : filtrage serveur
   </p>
   } } @else if (visible().length === 0) {
-  <p class="comptes__empty">Aucun compte ne correspond.</p>
+  <p class="accounts__empty">Aucun compte ne correspond.</p>
   } @else if (isHandset()) {
-  <ul class="comptes__cards">
+  <ul class="accounts__cards">
     @for (a of visible(); track a.id) {
     <li
-      class="comptes__card"
+      class="accounts__card"
       data-testid="account-row"
       [attr.data-self]="isSelf(a)"
-      [class.comptes__card--self]="isSelf(a)"
+      [class.accounts__card--self]="isSelf(a)"
     >
-      <div class="comptes__card-head">
+      <div class="accounts__card-head">
         <div>
-          <div class="comptes__name">{{ a.lastName }} {{ a.firstName }}</div>
-          <div class="comptes__email">{{ a.email }}</div>
-          @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
+          <div class="accounts__name">{{ a.lastName }} {{ a.firstName }}</div>
+          <div class="accounts__email">{{ a.email }}</div>
+          @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
         </div>
         <button mat-flat-button type="button" (click)="openEdit(a)">
           Modifier
@@ -179,7 +179,7 @@
       <ng-container
         *ngTemplateOutlet="roles; context: { $implicit: a }"
       ></ng-container>
-      <dl class="comptes__card-grid">
+      <dl class="accounts__card-grid">
         <div>
           <dt>Naissance</dt>
           <dd>{{ a.birthDate | date: 'dd/MM/yyyy' }} · {{ a.age }} ans</dd>
@@ -209,14 +209,14 @@
     }
   </ul>
   } @else {
-  <div class="comptes__table-wrap">
-    <table class="comptes__table">
+  <div class="accounts__table-wrap">
+    <table class="accounts__table">
       <thead>
         <tr>
           <th>
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               [attr.aria-sort]="ariaSort('lastName')"
               (click)="setSort('lastName')"
             >
@@ -226,7 +226,7 @@
           <th>
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               (click)="setSort('firstName')"
             >
               Prénom
@@ -235,25 +235,25 @@
           <th>
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               (click)="setSort('birthDate')"
             >
               Naissance
             </button>
           </th>
-          <th class="comptes__num">
+          <th class="accounts__num">
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               (click)="setSort('age')"
             >
               Âge
             </button>
           </th>
-          <th class="comptes__num">
+          <th class="accounts__num">
             <button
               type="button"
-              class="comptes__sort"
+              class="accounts__sort"
               (click)="setSort('licenceNumber')"
             >
               Licence
@@ -263,7 +263,7 @@
           <th>Équipes</th>
           <th>Rôles</th>
           <th>Diplômes</th>
-          <th class="comptes__actions">Actions</th>
+          <th class="accounts__actions">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -271,25 +271,25 @@
         <tr
           data-testid="account-row"
           [attr.data-self]="isSelf(a)"
-          [class.comptes__row--self]="isSelf(a)"
+          [class.accounts__row--self]="isSelf(a)"
         >
           <td>
-            <div class="comptes__name">{{ a.lastName }}</div>
-            @if (isSelf(a)) { <span class="comptes__tag">Vous</span> }
+            <div class="accounts__name">{{ a.lastName }}</div>
+            @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
           </td>
           <td>
             <div>{{ a.firstName }}</div>
-            <div class="comptes__email">{{ a.email }}</div>
+            <div class="accounts__email">{{ a.email }}</div>
           </td>
           <td>{{ a.birthDate | date: 'dd/MM/yyyy' }}</td>
-          <td class="comptes__num">{{ a.age }}</td>
-          <td class="comptes__num">{{ a.licenceNumber ?? '—' }}</td>
+          <td class="accounts__num">{{ a.age }}</td>
+          <td class="accounts__num">{{ a.licenceNumber ?? '—' }}</td>
           <td>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</td>
           <td>
             @if (a.teamIds.length === 0) { — } @else {
-            <span class="comptes__chips"
+            <span class="accounts__chips"
               >@for (t of a.teamIds; track t) {
-              <span class="comptes__chip">{{ resolveTeamName(t) }}</span>
+              <span class="accounts__chip">{{ resolveTeamName(t) }}</span>
               }</span
             >
             }
@@ -304,7 +304,7 @@
               *ngTemplateOutlet="diplomas; context: { $implicit: a }"
             ></ng-container>
           </td>
-          <td class="comptes__actions">
+          <td class="accounts__actions">
             <button
               mat-icon-button
               type="button"
@@ -319,7 +319,7 @@
       </tbody>
     </table>
   </div>
-  <p class="comptes__legend">
+  <p class="accounts__legend">
     Tri par en-tête cliquable · pas de pagination · liseré noir = votre compte
   </p>
   }
@@ -327,11 +327,11 @@
 
 <ng-template #roles let-a>
   @if (a.roles.length === 0) {
-  <span class="comptes__no-role">Aucun rôle</span>
+  <span class="accounts__no-role">Aucun rôle</span>
   } @else {
-  <span class="comptes__chips">
+  <span class="accounts__chips">
     @for (r of a.roles; track r) {
-    <span class="comptes__role" [class]="'comptes__role comptes__role--' + r"
+    <span class="accounts__role" [class]="'accounts__role accounts__role--' + r"
       >{{ roleLabel(r) }}</span
     >
     }
@@ -341,11 +341,11 @@
 
 <ng-template #diplomas let-a>
   @if (a.diplomas.length === 0) {
-  <span class="comptes__no-role">Aucun diplôme</span>
+  <span class="accounts__no-role">Aucun diplôme</span>
   } @else {
-  <span class="comptes__chips">
+  <span class="accounts__chips">
     @for (d of a.diplomas; track d) {
-    <span class="comptes__chip">{{ diplomaShort(d) }}</span> }
+    <span class="accounts__chip">{{ diplomaShort(d) }}</span> }
   </span>
   }
 </ng-template>

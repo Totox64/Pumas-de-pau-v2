@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 
-/** Accueil. Un connecté **sans rôle** voit le bandeau « attend ses accès » (design écran 08). */
+/** Home page. A logged-in user **without a role** sees the "waiting for access" banner (design screen 08). */
 @Component({
   selector: 'app-home',
   template: `
@@ -12,8 +12,9 @@ import { AuthService } from '../../core/auth/auth.service';
         <div class="home__banner" role="status">
           <strong>Votre compte attend ses accès</strong>
           <p>
-            Un membre du bureau doit vous attribuer un rôle. En attendant, vous
-            avez accès aux informations publiques du club et à votre profil.
+            Le bureau est informé de votre inscription et doit vous attribuer un
+            rôle. En attendant, vous avez accès aux informations publiques du
+            club et à votre profil.
           </p>
         </div>
       </section>

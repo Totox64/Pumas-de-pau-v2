@@ -41,7 +41,13 @@ Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
 compte fraîchement inscrit démarre **sans rôle** : connecté, il ne voit rien
 de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
-bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`).
+bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`)
+expliquant que « Le bureau est informé de votre inscription et doit vous
+attribuer un rôle. En attendant, vous avez accès aux informations publiques
+du club et à votre profil. » : l'inscription déclenche une notification push
+aux `bureau-admin`
+([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
+[`notifications-push.md`](notifications-push.md)).
 La restriction DF-006 porte sur le **nominatif de l'effectif joueur** (fiche
 joueur) : l'**identité de compte** (prénom, nom, date de naissance, âge)
 affichée par la page comptes est un jeu de données distinct, inhérent à
@@ -110,15 +116,16 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   passer si `hasRole(auth.roles(), role)`, sinon redirige vers `/login` (non
   connecté) ou `/access-denied` (connecté sans le rôle). `AuthService.roles`
   est un signal calculé sur `currentUser()?.roles`.
-- `core/comptes/comptes.service.ts` (`ComptesService`) : `list()` (projeté
+- `core/accounts/comptes.service.ts` (`ComptesService`) : `list()` (projeté
   serveur selon l'appelant, `UsersListResponse`), `update(id, body)`,
   `remove(id)`, `updateDiplomas(id, diplomas)` sur `GET/PUT/DELETE /users`,
   `PUT /users/:id/diplomas`.
-- `core/comptes/account-filters.ts` : fonctions pures et testables sans DOM —
+- `core/accounts/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
-  email), `matchesFilter` (par rôle ou `sans-role`), `sortAccounts` (tri par
-  colonne avec repli sur le nom), `countSansRole`.
-- `pages/comptes/` : la page `Comptes` (route `/comptes`,
+  email), `matchesFilter` (par rôle ou `sans-role`, sur le type
+  `AccountFilter` du contrat partagé), `sortAccounts` (tri par
+  colonne avec repli sur le nom), `countWithoutRole`.
+- `pages/accounts/` : la page `Accounts` (route `/comptes`,
   `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
   `scope` renvoyé par `GET /users` pour adapter son affichage. En `scope:
   'all'` (`bureau-admin`), tableau en desktop et **cartes** en mobile
@@ -126,7 +133,20 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
   second clic sur la même colonne) ; un bandeau de synthèse affiche le nombre
   de comptes et de comptes sans rôle ; chaque ligne/carte signale
-  visuellement le compte courant (« Vous »). L'édition ouvre
+  visuellement le compte courant (« Vous »). Le paramètre d'URL
+  `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
+  chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
+  valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
+  (`libs/shared-contracts/src/lib/accounts.ts`, qui porte aussi
+  `AccountFilter`, `ACCOUNT_FILTERS` et `accountsUrl(filter)`), une valeur
+  absente ou inconnue donnant « Tous » ; ignoré en périmètre
+  `officiel-admin`, sans synchronisation ultérieure URL ↔ chips. Les chips
+  sont dérivés de `ACCOUNT_FILTERS` avec une table de libellés exhaustive
+  basée sur `ROLE_LABELS`. Le paramètre `?filtre=` est la cible de la notification
+  « nouveau compte » (`accountsUrl('sans-role')`, soit
+  `/comptes?filtre=sans-role`, DF-009), y compris après une reconnexion
+  (retour à la page demandée, voir
+  [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
   `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
   équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
   `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
@@ -157,7 +177,9 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   Référentiel et Comptes (pas de fetch).
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
-  côté back.
+  côté back ; le message de succès est « Inscription réussie ! Le bureau est
+  informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
+  connecter. ».
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
 - Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`
@@ -229,7 +251,11 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
   avec `firstName`, `lastName`, `birthDate` en plus d'email/mot de passe ; le
-  compte est créé sans rôle.
+  compte est créé sans rôle et le bureau en est informé par notification
+  push (DF-009).
+- **Retrouver les comptes à activer** : `/comptes?filtre=sans-role` (cible de
+  la notification) ouvre la page sur le chip « Sans rôle » ; si la session a
+  expiré, la connexion ramène sur cette même URL.
 
 ## Périmètre & limites connues
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
@@ -258,9 +284,14 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
+  [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte),
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),
-  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur).
+  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur),
+  [DT-040](../decisions/decisions-techniques.md#dt-040-langue-du-code--anglais-migration-au-fichier-touché)
+  (dossiers et page en anglais ; la route `/comptes` et les paramètres d'URL
+  restent en français).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
+  `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
   `libs/shared-contracts/src/lib/birth-date.ts`,
   `libs/shared-contracts/src/lib/officiels.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,
@@ -268,8 +299,8 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
   `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
-  `apps/web/src/app/core/comptes/` (`comptes.service.ts`,
-  `account-filters.ts`), `apps/web/src/app/pages/comptes/` (`comptes.ts`,
+  `apps/web/src/app/core/accounts/` (`comptes.service.ts`,
+  `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-delete-dialog.ts`,
   `compte-diplomes-dialog.ts`), `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
@@ -277,4 +308,4 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-07

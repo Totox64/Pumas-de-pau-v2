@@ -138,6 +138,30 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
     expect(dto.age).toBe(39);
     expect(dto).not.toHaveProperty('password');
   });
+
+  it('idsWithRole renvoie les comptes portant exactement ce rôle', async () => {
+    const { repo, db } = makeRepo();
+    const admin = await seedAccount(repo, 'admin@x.fr');
+    const admin2 = await seedAccount(repo, 'admin2@x.fr');
+    const officialAdmin = await seedAccount(repo, 'oa@x.fr');
+    await seedAccount(repo, 'sans-role@x.fr');
+    db.userRoles.push(
+      { user_id: admin.id, role: 'bureau-admin' },
+      { user_id: admin.id, role: 'coach' },
+      { user_id: admin2.id, role: 'bureau-admin' },
+      { user_id: officialAdmin.id, role: 'officiel-admin' },
+    );
+
+    const ids = await repo.idsWithRole('bureau-admin');
+
+    expect([...ids].sort()).toEqual([admin.id, admin2.id].sort());
+  });
+
+  it('idsWithRole renvoie une liste vide quand personne ne porte le rôle', async () => {
+    const { repo } = makeRepo();
+    await seedAccount(repo, 'sans-role@x.fr');
+    await expect(repo.idsWithRole('bureau-admin')).resolves.toEqual([]);
+  });
 });
 
 describe('UserRepository — diplômes', () => {

@@ -1,10 +1,9 @@
 import type {
   AccountDto,
+  AccountFilter,
   OfficialAccountDto,
-  Role,
 } from '@pumas/shared-contracts';
 
-export type AccountFilter = 'tous' | Role | 'sans-role';
 export type SortKey =
   'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
 export type SortDir = 'asc' | 'desc';
@@ -53,13 +52,13 @@ export function sortAccounts(
   });
 }
 
-export function countSansRole(list: readonly AccountDto[]): number {
+export function countWithoutRole(list: readonly AccountDto[]): number {
   return list.filter((a) => a.roles.length === 0).length;
 }
 
 export type OfficialSortKey = 'lastName' | 'firstName';
 
-/** Recherche du périmètre officiel-admin (`OfficialAccountDto`, sans naissance ni licence). */
+/** Search within the official-admin scope (`OfficialAccountDto`, without birth date or licence). */
 export function matchesOfficialSearch(
   a: OfficialAccountDto,
   query: string,

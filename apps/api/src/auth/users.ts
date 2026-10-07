@@ -10,10 +10,9 @@ import type {
 import type { StoredPassword } from './password';
 
 /**
- * Accès aux tables `users` / `user_roles` / `user_teams` (D1). Encapsule tout
- * le SQL des comptes. Les rôles sont une **liste** (vide autorisée) ; les
- * garde-fous métier (dernier admin, auto-rétrogradation) sont appliqués par
- * la route, pas ici.
+ * Access to the `users` / `user_roles` / `user_teams` tables (D1). Encapsulates
+ * all the account SQL. Roles are a **list** (empty allowed); the business
+ * safeguards (last admin, self-demotion) are applied by the route, not here.
  */
 export interface UserRecord {
   readonly id: string;
@@ -83,7 +82,7 @@ function toRecord(
   };
 }
 
-/** Profil courant ; `rolesOverride` = rôles figés dans la session (`/auth/me`). */
+/** Current profile; `rolesOverride` = roles frozen in the session (`/auth/me`). */
 export function toUserDto(
   user: UserRecord,
   rolesOverride?: readonly Role[],
@@ -100,7 +99,7 @@ export function toUserDto(
   };
 }
 
-/** Ligne de la page comptes (âge calculé à la lecture). */
+/** Row of the accounts page (age computed at read time). */
 export function toAccountDto(
   user: UserRecord,
   now: Date = new Date(),
@@ -122,7 +121,7 @@ export function toAccountDto(
   };
 }
 
-/** Ligne de la page comptes vue par un `officiel-admin` (ni naissance, ni licence, ni équipes, ni rôles). */
+/** Row of the accounts page as seen by an `officiel-admin` (no birth date, licence, teams or roles). */
 export function toOfficialAccountDto(user: UserRecord): OfficialAccountDto {
   return {
     id: user.id,
@@ -152,7 +151,7 @@ const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 export class UserRepository {
   constructor(private readonly db: D1Database) {}
 
-  /** Crée un compte **sans rôle** (DT-005 révisée). Email normalisé. */
+  /** Creates an account **without a role** (DT-005 revised). Email normalised. */
   async create(input: CreateUserInput): Promise<UserRecord> {
     const id = crypto.randomUUID();
     const email = input.email.trim().toLowerCase();
@@ -203,7 +202,7 @@ export class UserRepository {
     return row ? this.hydrate(row) : null;
   }
 
-  /** Tous les comptes, triés nom puis prénom, rôles/équipes/diplômes agrégés (4 requêtes). */
+  /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */
   async list(): Promise<UserRecord[]> {
     const [
       { results: rows },
@@ -250,7 +249,7 @@ export class UserRepository {
     );
   }
 
-  /** Id du compte portant `licence`, hors `excludeId`, ou `null`. */
+  /** Id of the account holding `licence`, excluding `excludeId`, or `null`. */
   async findByLicence(
     licence: number,
     excludeId: string,
@@ -262,7 +261,7 @@ export class UserRepository {
     return row?.id ?? null;
   }
 
-  /** Nombre de comptes portant `bureau-admin` (garde-fou dernier admin). */
+  /** Number of accounts holding `bureau-admin` (last-admin safeguard). */
   async countAdmins(): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')
@@ -271,10 +270,20 @@ export class UserRepository {
     return row?.n ?? 0;
   }
 
+  /** Ids of the accounts carrying exactly `role` (push emitters: recipients
+   * resolved by the caller, DF-008). Order not guaranteed. */
+  async idsWithRole(role: Role): Promise<string[]> {
+    const { results } = await this.db
+      .prepare('SELECT user_id FROM user_roles WHERE role = ?')
+      .bind(role)
+      .all<{ user_id: string }>();
+    return results.map((r) => r.user_id);
+  }
+
   /**
-   * Remplace tous les champs éditables. Écriture en `batch` D1 (atomique) :
-   * ligne `users`, puis resynchronisation complète de `user_roles` et
-   * `user_teams`. Lève {@link LicenceAlreadyUsedError} sur conflit.
+   * Replaces every editable field. Written as a D1 `batch` (atomic): the
+   * `users` row, then a full resync of `user_roles` and `user_teams`. Throws
+   * {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
@@ -324,7 +333,7 @@ export class UserRepository {
     return this.findById(id);
   }
 
-  /** Supprime un compte (cascade SQL sur les liaisons). */
+  /** Deletes an account (SQL cascade on the link tables). */
   async delete(id: string): Promise<boolean> {
     const existing = await this.findById(id);
     if (!existing) return false;
@@ -332,7 +341,7 @@ export class UserRepository {
     return true;
   }
 
-  /** Diplômes d'un compte, triés par code (lus à chaque requête — jamais en session). */
+  /** Diplomas of an account, sorted by code (read on every request, never from the session). */
   async diplomasOf(userId: string): Promise<DiplomaCode[]> {
     const { results } = await this.db
       .prepare(
@@ -343,7 +352,7 @@ export class UserRepository {
     return results.map((r) => r.diploma).filter(isDiplomaCode);
   }
 
-  /** Remplace les diplômes (batch : vidage + insertions). `null` si le compte n'existe pas. */
+  /** Replaces the diplomas (batch: clear + inserts). `null` if the account does not exist. */
   async replaceDiplomas(
     userId: string,
     codes: readonly DiplomaCode[],
@@ -363,7 +372,7 @@ export class UserRepository {
     return this.diplomasOf(userId);
   }
 
-  /** Comptes portant le rôle `officiel` (périmètre de l'officiel-admin, candidats d'un match). */
+  /** Accounts holding the `officiel` role (officiel-admin scope, candidates for a match). */
   async listOfficials(): Promise<UserRecord[]> {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
   }

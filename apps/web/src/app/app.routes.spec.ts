@@ -13,11 +13,10 @@ import { appRoutes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
 
 /**
- * Test d'INTÉGRATION navigation (rôles indépendants) : vérifie de bout en
- * bout que les routes protégées par `roleGuard` respectent les critères
- * d'acceptation (backlog US-001 révisé), par opposition aux tests unitaires
- * du guard (`role.guard.spec.ts`) qui isolent la logique de décision avec un
- * double d'`AuthService`.
+ * Navigation INTEGRATION test (independent roles): verifies end to end that
+ * the routes protected by `roleGuard` meet the acceptance criteria (revised
+ * US-001 backlog), as opposed to the guard's unit tests (`role.guard.spec.ts`)
+ * which isolate the decision logic with an `AuthService` double.
  */
 
 const COACH: UserDto = {
@@ -43,16 +42,15 @@ const ADMIN: UserDto = {
 };
 
 /**
- * Hydrate `AuthService` avec la session donnée (ou l'absence de session)
- * **avant** de déclencher la navigation, puis navigue.
+ * Hydrates `AuthService` with the given session (or the absence of a session)
+ * **before** triggering the navigation, then navigates.
  *
- * `ensureHydrated()` est idempotent (observable mis en cache) : en la
- * résolvant explicitement ici, en dehors du pipeline de navigation, le
- * `roleGuard` invoqué pendant `harness.navigateByUrl()` récupère l'état
- * déjà résolu et ne ré-émet **aucune** requête HTTP — ce qui évite toute
- * dépendance à l'ordonnancement interne (micro-tâches) du pipeline de
- * navigation de `RouterTestingHarness` pour satisfaire un `expectOne` au bon
- * moment.
+ * `ensureHydrated()` is idempotent (cached observable): by resolving it
+ * explicitly here, outside the navigation pipeline, the `roleGuard` invoked
+ * during `harness.navigateByUrl()` picks up the already-resolved state and
+ * emits **no** HTTP request — which avoids any dependency on the internal
+ * scheduling (microtasks) of the `RouterTestingHarness` navigation pipeline
+ * to satisfy an `expectOne` at the right moment.
  */
 async function navigateWithSession(
   harness: RouterTestingHarness,
@@ -110,7 +108,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       null,
     );
 
-    expect(router.url).toBe('/login');
+    expect(router.url).toBe('/login?retour=%2Fespace-coach');
   });
 
   it("(b) un coach est bloqué sur l'espace bureau-admin", async () => {
@@ -360,7 +358,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         null,
       );
 
-      expect(router.url).toBe('/login');
+      expect(router.url).toBe('/login?retour=%2Freferentiel%2Fjoueurs');
     });
   });
 });

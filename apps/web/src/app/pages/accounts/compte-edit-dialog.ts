@@ -34,7 +34,7 @@ import {
 } from '@pumas/shared-contracts';
 import { map, of, type Observable } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/comptes/comptes.service';
+import { ComptesService } from '../../core/accounts/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
   CompteDeleteDialog,

@@ -3,13 +3,16 @@ import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
+import { runInBackground } from '../http/background-task';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
 import {
   EmailAlreadyUsedError,
   UserRepository,
   toUserDto,
+  type UserRecord,
 } from '../auth/users';
+import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { createSession, destroySession } from '../auth/session';
 import {
   clearSessionCookie,
@@ -19,21 +22,22 @@ import {
 import { requireAuth } from '../middleware/auth';
 
 /**
- * Endpoints d'authentification (US001-BACK) : inscription, connexion,
- * déconnexion, profil courant. Auth **maison** (DT-005 révisée) :
- * auto-inscription **avec identité** (`firstName`/`lastName`/`birthDate`),
- * compte créé **sans rôle** — attribution des rôles ensuite par le
- * `bureau-admin` (cf. `routes/users.ts`).
+ * Authentication endpoints (US001-BACK): registration, login, logout,
+ * current profile. **In-house** auth (DT-005 revised): self-registration
+ * **with identity** (`firstName`/`lastName`/`birthDate`), account created
+ * **without a role**, roles then assigned by the `bureau-admin` (see
+ * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
+ * (DF-009, `auth/new-account-notification.ts`).
  *
- * Sécurité : mots de passe hachés **PBKDF2** (DT-012), sessions **cookie signé +
- * KV** (DT-004/005), messages d'erreur **génériques** (pas d'énumération de
- * comptes), rôles **figés au login** dans la session (reflet à la prochaine
- * session — critère US-001).
+ * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
+ * sessions (DT-004/005), **generic** error messages (no account
+ * enumeration), roles **frozen at login** in the session (reflected at the
+ * next session, US-001 criterion).
  */
 const MIN_PASSWORD_LENGTH = 8;
 
-/** Hash factice utilisé pour égaliser le temps de réponse quand l'email est
- * inconnu (limite l'oracle temporel d'énumération de comptes). */
+/** Dummy hash used to equalise the response time when the email is unknown
+ * (limits the timing oracle for account enumeration). */
 const DUMMY_PASSWORD: StoredPassword = {
   hash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
@@ -51,7 +55,7 @@ interface RegisterBody extends Credentials {
   birthDate: string;
 }
 
-/** Valide et normalise un corps `{ email, password }`. */
+/** Validates and normalises an `{ email, password }` body. */
 function parseCredentials(body: unknown): Credentials | null {
   if (typeof body !== 'object' || body === null) return null;
   const { email, password } = body as Record<string, unknown>;
@@ -61,14 +65,14 @@ function parseCredentials(body: unknown): Credentials | null {
   return { email: trimmed, password };
 }
 
-/** Renvoie une chaîne non vide (trim) ou `null`. */
+/** Returns a non-empty (trimmed) string or `null`. */
 function nonEmpty(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const t = value.trim();
   return t.length > 0 ? t : null;
 }
 
-/** Valide `{ email, password, firstName, lastName, birthDate }`. */
+/** Validates `{ email, password, firstName, lastName, birthDate }`. */
 function parseRegister(body: unknown): RegisterBody | null {
   const creds = parseCredentials(body);
   if (!creds) return null;
@@ -101,15 +105,15 @@ export const authRoute = new Hono<AppEnv>()
     }
 
     const users = new UserRepository(c.env.DB);
+    let user: UserRecord;
     try {
-      const user = await users.create({
+      user = await users.create({
         email: input.email,
         password: await hashPassword(input.password),
         firstName: input.firstName,
         lastName: input.lastName,
         birthDate: input.birthDate,
       });
-      return c.json({ user: toUserDto(user) }, 201);
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError) {
         return error(
@@ -121,6 +125,11 @@ export const authRoute = new Hono<AppEnv>()
       }
       throw err;
     }
+    // Notify the bureau-admins (DF-009): best effort, outside the response
+    // path and outside the creation `try` (only creation is interpreted
+    // there), never affects the 201 (the emitter never rejects).
+    runInBackground(c, notifyBoardOfNewAccount(c.env));
+    return c.json({ user: toUserDto(user) }, 201);
   })
   .post('/auth/login', async (c) => {
     const creds = parseCredentials(await readJson(c));
@@ -136,8 +145,8 @@ export const authRoute = new Hono<AppEnv>()
     const users = new UserRepository(c.env.DB);
     const user = await users.findByEmail(creds.email);
 
-    // Toujours dériver un hash (même sans compte) pour un temps de réponse
-    // homogène → pas d'oracle d'énumération de comptes.
+    // Always derive a hash (even without an account) for a uniform response
+    // time, so there is no account-enumeration oracle.
     const valid = await verifyPassword(
       creds.password,
       user?.password ?? DUMMY_PASSWORD,
@@ -166,7 +175,7 @@ export const authRoute = new Hono<AppEnv>()
     const users = new UserRepository(c.env.DB);
     const user = await users.findById(session.userId);
     if (!user) {
-      // Session valide mais compte disparu : session orpheline → 401.
+      // Valid session but the account is gone: orphaned session, 401.
       const sessionId = await readSessionCookie(c);
       if (sessionId) await destroySession(c.env.SESSIONS, sessionId);
       clearSessionCookie(c);
@@ -177,8 +186,8 @@ export const authRoute = new Hono<AppEnv>()
         'Session expirée.',
       );
     }
-    // Les rôles exposés sont ceux **en vigueur** (figés dans la session), pas
-    // forcément les rôles courants en base — cohérent avec « reflet à la
-    // prochaine session » (critère US-001).
+    // The exposed roles are the ones **in force** (frozen in the session), not
+    // necessarily the current roles in the DB, consistent with "reflected at
+    // the next session" (US-001 criterion).
     return c.json({ user: toUserDto(user, session.roles) }, 200);
   });

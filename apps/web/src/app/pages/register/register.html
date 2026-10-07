@@ -7,8 +7,8 @@
     <mat-card-content>
       @if (succeeded()) {
       <p class="register__success" role="status">
-        Inscription réussie ! Votre compte est créé sans rôle : un membre du
-        bureau vous attribuera vos accès. Vous pouvez vous connecter.
+        Inscription réussie ! Le bureau est informé de votre inscription et vous
+        attribuera vos accès. Vous pouvez vous connecter.
       </p>
       } @else {
       <mat-card-subtitle class="register__subtitle">
@@ -98,7 +98,7 @@
           }
         </mat-form-field>
 
-        <p class="register__rgpd">
+        <p class="register__gdpr">
           Nom, prénom et date de naissance servent à vous rattacher à une
           catégorie et à une équipe. Ils ne sont visibles que par le bureau et
           les coachs.

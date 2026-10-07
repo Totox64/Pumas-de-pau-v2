@@ -10,30 +10,33 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  ACCOUNT_FILTERS,
+  ACCOUNT_FILTER_QUERY_PARAM,
   hasRole,
+  isAccountFilter,
   type AccountDto,
+  type AccountFilter,
   type CategoryDto,
   type OfficialAccountDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/comptes/comptes.service';
+import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
+import { ComptesService } from '../../core/accounts/comptes.service';
 import {
-  countSansRole,
+  countWithoutRole,
   matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
   sortOfficials,
-  type AccountFilter,
   type OfficialSortKey,
   type SortDir,
   type SortKey,
-} from '../../core/comptes/account-filters';
+} from '../../core/accounts/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officiels/officiels-affichage';
 import {
@@ -48,18 +51,30 @@ import {
 } from './compte-diplomes-dialog';
 
 /**
- * Page **Comptes**, ouverte à deux périmètres reflétés depuis `GET /users`
- * (`UsersListResponse.scope`, filtrage RGPD côté serveur, DT-006) :
- * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
- *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
- *   filtres par rôle ; édition et suppression par **dialogue de ligne** ; une
- *   colonne Diplômes après Rôles.
- * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
- *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
- *   (design écran 07).
+ * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
+ * without a label. Roles come from `ROLE_LABELS` (single source); only "Tous"
+ * and "Sans rôle" are specific to this page.
+ */
+const FILTER_LABELS: Record<AccountFilter, string> = {
+  ...ROLE_LABELS,
+  tous: 'Tous',
+  'sans-role': 'Sans rôle',
+};
+
+/**
+ * **Accounts** page, open at two scopes reflected from `GET /users`
+ * (`UsersListResponse.scope`, GDPR filtering on the server side, DT-006):
+ * - `bureau-admin` (`scope: 'all'`): all accounts listed (desktop table,
+ *   mobile cards, design screens 02/06), header sorting, search, role
+ *   filters (preselectable via `?filtre=`, e.g. `sans-role` from the "new
+ *   account" notification); edit and delete through a **row dialog**; a
+ *   Diplômes column after Rôles.
+ * - `officiel-admin` (`scope: 'officiels'`): list reduced to the official
+ *   accounts, without birth date or licence; the only action is the Diplômes
+ *   dialog (design screen 07).
  */
 @Component({
-  selector: 'app-comptes',
+  selector: 'app-accounts',
   imports: [
     DatePipe,
     NgTemplateOutlet,
@@ -73,17 +88,18 @@ import {
     MatInputModule,
     MatSnackBarModule,
   ],
-  templateUrl: './comptes.html',
-  styleUrl: './comptes.scss',
+  templateUrl: './accounts.html',
+  styleUrl: './accounts.scss',
 })
-export class Comptes implements OnInit {
-  private readonly comptes = inject(ComptesService);
-  private readonly referentiel = inject(ReferentielService);
+export class Accounts implements OnInit {
+  private readonly accountsService = inject(ComptesService);
+  private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly scope = signal<'all' | 'officiels'>('all');
   protected readonly accounts = signal<AccountDto[]>([]);
@@ -100,15 +116,10 @@ export class Comptes implements OnInit {
   protected readonly filters: readonly {
     value: AccountFilter;
     label: string;
-  }[] = [
-    { value: 'tous', label: 'Tous' },
-    { value: 'joueur', label: 'Joueur' },
-    { value: 'coach', label: 'Coach' },
-    { value: 'officiel', label: 'Officiel' },
-    { value: 'officiel-admin', label: 'Admin officiels' },
-    { value: 'bureau-admin', label: 'Bureau' },
-    { value: 'sans-role', label: 'Sans rôle' },
-  ];
+  }[] = ACCOUNT_FILTERS.map((value) => ({
+    value,
+    label: FILTER_LABELS[value],
+  }));
 
   protected readonly isHandset = toSignal(
     this.breakpoints.observe(Breakpoints.Handset).pipe(map((r) => r.matches)),
@@ -134,7 +145,9 @@ export class Comptes implements OnInit {
       this.sortDir(),
     ),
   );
-  protected readonly sansRole = computed(() => countSansRole(this.accounts()));
+  protected readonly withoutRole = computed(() =>
+    countWithoutRole(this.accounts()),
+  );
   protected readonly categoryName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.categories().map((c) => [c.id, c.name])),
   );
@@ -143,19 +156,25 @@ export class Comptes implements OnInit {
   );
 
   ngOnInit(): void {
+    // `?filtre=` (click on the "new account" notification, DF-009): read
+    // once at load, unknown value ignored; no URL <-> chips sync afterwards.
+    const filterParam = this.route.snapshot.queryParamMap.get(
+      ACCOUNT_FILTER_QUERY_PARAM,
+    );
+    if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
-    // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel
-    // (catégories/équipes) : la liste réduite (`scope: 'officiels'`) n'en a
-    // de toute façon pas besoin.
+    // An officiel-admin without the bureau-admin role has no access to the
+    // referential (categories/teams): the reduced list (`scope: 'officiels'`)
+    // does not need it anyway.
     if (hasRole(this.auth.roles(), 'bureau-admin')) {
-      this.referentiel.listCategories().subscribe({
+      this.referentialService.listCategories().subscribe({
         next: (c) => this.categories.set(c),
         error: () =>
           this.errorMessage.set(
             'Impossible de charger les catégories du référentiel.',
           ),
       });
-      this.referentiel.listTeams().subscribe({
+      this.referentialService.listTeams().subscribe({
         next: (t) => this.teams.set(t),
         error: () =>
           this.errorMessage.set(
@@ -165,12 +184,12 @@ export class Comptes implements OnInit {
     }
   }
 
-  /** `GET /users`, projeté par le serveur selon l'appelant (`scope`) :
-   * chargement initial (`ngOnInit`) et rechargement forcé quand un dialogue
-   * signale que la liste locale est périmée (compte supprimé entre-temps par
-   * un autre membre — `USER_NOT_FOUND`). */
+  /** `GET /users`, projected by the server according to the caller (`scope`):
+   * initial load (`ngOnInit`) and forced reload when a dialog reports that
+   * the local list is stale (account deleted in the meantime by another
+   * member — `USER_NOT_FOUND`). */
   private loadAccounts(): void {
-    this.comptes.list().subscribe({
+    this.accountsService.list().subscribe({
       next: (res) => {
         this.scope.set(res.scope);
         if (res.scope === 'all') this.accounts.set([...res.accounts]);
@@ -192,7 +211,7 @@ export class Comptes implements OnInit {
     this.filter.set(filter);
   }
 
-  /** Clic sur un en-tête : même clé → inverse le sens, sinon tri ascendant. */
+  /** Click on a header: same key → reverse the direction, otherwise ascending sort. */
   protected setSort(key: SortKey): void {
     if (this.sortKey() === key) {
       this.sortDir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -241,18 +260,18 @@ export class Comptes implements OnInit {
             { duration: 5000 },
           );
         } else {
-          // 'stale' : le compte n'existe plus côté serveur (USER_NOT_FOUND).
-          // La liste locale est périmée — on la recharge réellement au lieu
-          // de se contenter de fermer le dialogue.
+          // 'stale': the account no longer exists on the server
+          // (USER_NOT_FOUND). The local list is stale — we actually reload it
+          // instead of just closing the dialog.
           this.loadAccounts();
         }
       });
   }
 
-  /** Le serveur a déjà révoqué la session (DT-032) : l'appel de déconnexion
-   * ne sert qu'à effacer le cookie. S'il échoue, le cookie restant pointe vers
-   * une session supprimée : on peut nettoyer l'état local sans risque, et on
-   * renvoie au login dans les deux cas. */
+  /** The server has already revoked the session (DT-032): the logout call
+   * only serves to clear the cookie. If it fails, the remaining cookie points
+   * to a deleted session: the local state can safely be cleaned up, and the
+   * user is sent back to login in both cases. */
   private logoutAfterSelfRolesChange(): void {
     const toLogin = () => {
       void this.router.navigateByUrl('/login');
@@ -271,9 +290,9 @@ export class Comptes implements OnInit {
     });
   }
 
-  /** Dialogue « Diplômes », partagé par les deux périmètres (bureau-admin et
-   * officiel-admin) : seul `openEdit` (bureau-admin) donne accès aux autres
-   * champs, ce bouton-ci ne touche jamais qu'aux diplômes. */
+  /** "Diplômes" dialog, shared by both scopes (bureau-admin and
+   * officiel-admin): only `openEdit` (bureau-admin) gives access to the other
+   * fields, this button only ever touches the diplomas. */
   protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
     this.dialog
       .open<
@@ -307,12 +326,12 @@ export class Comptes implements OnInit {
   }
 
   /**
-   * Nom d'une équipe, ou son id brut si le référentiel local ne la connaît
-   * plus (rattachement obsolète). Isolé en méthode TS (plutôt qu'un `??`
-   * inline dans le template) : le vérificateur de type des templates
-   * Angular considère `Record<string, string>[key]` toujours défini
-   * (TS sans `noUncheckedIndexedAccess`) et signalerait `??` comme mort code
-   * (NG8102) si on l'écrivait directement dans `comptes.html`.
+   * Name of a team, or its raw id if the local referential no longer knows it
+   * (obsolete attachment). Isolated as a TS method (rather than an inline `??`
+   * in the template): the Angular template type checker considers
+   * `Record<string, string>[key]` always defined (TS without
+   * `noUncheckedIndexedAccess`) and would flag `??` as dead code (NG8102) if
+   * it were written directly in `accounts.html`.
    */
   protected resolveTeamName(id: string): string {
     return this.teamName()[id] ?? id;

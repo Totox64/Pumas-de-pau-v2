@@ -1,6 +1,11 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserDto } from '@pumas/shared-contracts';
@@ -18,7 +23,10 @@ const COACH: UserDto = {
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-function setup(authOverrides: Partial<AuthService> = {}) {
+function setup(
+  authOverrides: Partial<AuthService> = {},
+  query: Record<string, string> = {},
+) {
   const fakeAuth = {
     login: vi.fn().mockReturnValue(of(COACH)),
     ...authOverrides,
@@ -30,6 +38,10 @@ function setup(authOverrides: Partial<AuthService> = {}) {
       provideRouter([]),
       provideNoopAnimations(),
       { provide: AuthService, useValue: fakeAuth },
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
+      },
     ],
   });
 
@@ -91,6 +103,39 @@ describe('Login (écran connexion — US-001)', () => {
       password: 'motdepasse123',
     });
     expect(navigateSpy).toHaveBeenCalledWith('/');
+  });
+
+  function submitValid(fixture: ComponentFixture<Login>): void {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const emailInput = compiled.querySelector(
+      'input[type="email"]',
+    ) as HTMLInputElement;
+    const passwordInput = compiled.querySelector(
+      'input[type="password"]',
+    ) as HTMLInputElement;
+    emailInput.value = 'coach@pumas.fr';
+    emailInput.dispatchEvent(new Event('input'));
+    passwordInput.value = 'motdepasse123';
+    passwordInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (compiled.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit'),
+    );
+    fixture.detectChanges();
+  }
+
+  it.each([
+    ['/comptes?filtre=sans-role', '/comptes?filtre=sans-role'],
+    ['//evil.com', '/'],
+    ['/login', '/'],
+    ['https://evil.com', '/'],
+  ])('avec retour=%s, navigue vers %s après connexion', (retour, expected) => {
+    const { fixture, router } = setup({}, { retour });
+    const navigateSpy = vi
+      .spyOn(router, 'navigateByUrl')
+      .mockResolvedValue(true);
+    submitValid(fixture);
+    expect(navigateSpy).toHaveBeenCalledWith(expected);
   });
 
   it('affiche un message d’erreur générique quand la connexion échoue (401)', () => {

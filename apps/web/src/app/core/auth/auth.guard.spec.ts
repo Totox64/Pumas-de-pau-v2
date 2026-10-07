@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { UrlTree, provideRouter } from '@angular/router';
+import { Router, UrlTree, provideRouter } from '@angular/router';
 import type {
   ActivatedRouteSnapshot,
   RouterStateSnapshot,
@@ -30,7 +30,10 @@ class FakeAuthService {
   }
 }
 
-function runGuard(fake: FakeAuthService): Promise<boolean | UrlTree> {
+function runGuard(
+  fake: FakeAuthService,
+  url = '/',
+): Promise<boolean | UrlTree> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -41,7 +44,7 @@ function runGuard(fake: FakeAuthService): Promise<boolean | UrlTree> {
   return TestBed.runInInjectionContext(() => {
     const result = authGuard(
       {} as ActivatedRouteSnapshot,
-      {} as RouterStateSnapshot,
+      { url } as RouterStateSnapshot,
     );
     return firstValueFrom(result as Observable<boolean | UrlTree>);
   });
@@ -55,7 +58,24 @@ describe('authGuard', () => {
   });
 
   it('redirige un visiteur vers /login', async () => {
-    const result = await runGuard(new FakeAuthService());
-    expect((result as UrlTree).toString()).toBe('/login');
+    const result = await runGuard(new FakeAuthService(), '/profil');
+    expect((result as UrlTree).toString()).toBe('/login?retour=%2Fprofil');
+  });
+
+  it('sur « / », redirige vers /login sans retour', async () => {
+    const result = (await runGuard(new FakeAuthService(), '/')) as UrlTree;
+    expect(result.queryParams).toEqual({});
+    expect(result.toString()).toBe('/login');
+  });
+
+  it('retient l’URL demandée, query comprise, dans retour', async () => {
+    const result = (await runGuard(
+      new FakeAuthService(),
+      '/profil?onglet=2',
+    )) as UrlTree;
+    expect(result.queryParams).toEqual({ retour: '/profil?onglet=2' });
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe(
+      '/login?retour=%2Fprofil%3Fonglet%3D2',
+    );
   });
 });

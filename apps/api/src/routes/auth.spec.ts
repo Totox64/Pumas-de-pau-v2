@@ -3,17 +3,28 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 
 /**
- * Tests d'intégration des endpoints d'auth via `app.request()` (DT-016), avec
- * bindings D1/KV mockés. Un **cookie jar** minimal rejoue les cookies entre
- * requêtes pour simuler un navigateur (session cookie signé).
+ * Integration tests of the auth endpoints through `app.request()` (DT-016),
+ * with mocked D1/KV bindings. A minimal **cookie jar** replays the cookies
+ * between requests to simulate a browser (signed session cookie).
  */
 function harness() {
   const app = createApp();
   const env = {
     DB: new FakeD1Database(),
     SESSIONS: new FakeKVNamespace(),
+    CACHE: new FakeKVNamespace(),
     SESSION_SECRET: 'test-secret-please-change',
   } as unknown as AppEnv['Bindings'];
+
+  // `register` schedules the board notification via `waitUntil` (DF-009):
+  // fake ExecutionContext to capture the deferred tasks.
+  const deferredTasks: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => {
+      deferredTasks.push(p);
+    },
+    passThroughOnException: () => undefined,
+  } as unknown as ExecutionContext;
 
   let cookie = '';
 
@@ -23,14 +34,18 @@ function harness() {
   ): Promise<Response> {
     const headers = new Headers(init.headers);
     if (cookie) headers.set('cookie', cookie);
-    const res = await app.request(path, { ...init, headers }, env);
+    const res = await app.request(path, { ...init, headers }, env, ctx);
     const setCookie = res.headers.get('set-cookie');
     if (setCookie) cookie = setCookie.split(';')[0];
     return res;
   }
 
   return {
+    env,
+    ctx,
     request,
+    deferred: () => deferredTasks,
+    awaitDeferred: () => Promise.allSettled(deferredTasks),
     clearClientCookie: () => {
       cookie = '';
     },
@@ -230,5 +245,52 @@ describe('POST /auth/logout', () => {
 
     const res = await h.request('/api/auth/me');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /auth/register — notification du bureau (DF-009)', () => {
+  it('programme la notification hors du chemin de réponse, 201 inchangé', async () => {
+    const h = harness();
+
+    const res = await register(h, 'newbie@example.com');
+
+    expect(res.status).toBe(201);
+    expect(h.deferred()).toHaveLength(1);
+    // No bureau-admin in this database: the task ends without error.
+    await expect(h.awaitDeferred()).resolves.toEqual([
+      { status: 'fulfilled', value: undefined },
+    ]);
+  });
+
+  it('ne programme rien quand l’inscription est refusée (409 email déjà pris, 400 corps invalide)', async () => {
+    const h = harness();
+    await register(h, 'newbie@example.com');
+    const countBefore = h.deferred().length;
+
+    expect((await register(h, 'newbie@example.com')).status).toBe(409);
+    expect(
+      (await h.request('/api/auth/register', json({ email: 'x' }))).status,
+    ).toBe(400);
+
+    expect(h.deferred()).toHaveLength(countBefore);
+  });
+
+  it('sans ExecutionContext : 201 quand même, pas de 500 après création', async () => {
+    const h = harness();
+
+    // No 4th argument: Hono's `executionCtx` getter throws.
+    const res = await createApp().request(
+      '/api/auth/register',
+      json({
+        email: 'sans-ctx@example.com',
+        password: 'password123',
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: '1987-07-02',
+      }),
+      h.env,
+    );
+
+    expect(res.status).toBe(201);
   });
 });
