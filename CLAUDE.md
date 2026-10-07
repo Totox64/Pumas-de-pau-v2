@@ -76,8 +76,10 @@ Un gate `⛔ BLOQUÉ` non levé interdit le merge.
 
 - **Le code est toujours écrit en anglais** : identifiants (variables,
   fonctions, classes, types), noms de fichiers et commentaires. Tout fichier
-  de code touché passe entièrement en anglais ; exceptions (textes UI, docs,
-  URL, données, logs, titres de tests) : [DT-040](docs/decisions/decisions-techniques.md).
+  de code touché passe entièrement en anglais (un simple déplacement ou une
+  mise à jour d'import ne compte pas) ; exceptions (textes UI, docs, URL et
+  chemins d'API, données, schéma D1 et contrat JSON, logs, titres de tests) :
+  [DT-040](docs/decisions/decisions-techniques.md).
 - **Conformité à `docs/decisions/`** (voir plus haut) ; édition **en place**
   des décisions et de la doc, jamais de sections « amendement ».
 - **Routage des reviewers = sortie du script**, pas ton jugement.
