@@ -212,7 +212,7 @@ l'officiel en priorité (`MY_STATUS_ICONS`, `officiels-affichage.ts` :
 `verified`, non retenu `remove_circle`), sinon le verrou (`lock`), sinon
 l'effectif insuffisant (`warning`).
 
-Page Comptes (`apps/web/src/app/pages/comptes/`) : un `officiel-admin` sans
+Page Comptes (`apps/web/src/app/pages/accounts/`) : un `officiel-admin` sans
 `bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
 sans les actions d'édition complète ; seule action disponible,
 `compte-diplomes-dialog.ts` (`PUT /users/:id/diplomas`). Le dialogue
@@ -308,7 +308,7 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts`,
   `apps/web/src/app/pages/evenements/evenement-dialogue.ts` (pré-remplissage
-  du besoin), `apps/web/src/app/pages/comptes/` (`comptes.ts`,
+  du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
   `apps/web/src/app/pages/referentiel/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,

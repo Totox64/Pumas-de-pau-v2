@@ -116,16 +116,16 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   passer si `hasRole(auth.roles(), role)`, sinon redirige vers `/login` (non
   connecté) ou `/access-denied` (connecté sans le rôle). `AuthService.roles`
   est un signal calculé sur `currentUser()?.roles`.
-- `core/comptes/comptes.service.ts` (`ComptesService`) : `list()` (projeté
+- `core/accounts/comptes.service.ts` (`ComptesService`) : `list()` (projeté
   serveur selon l'appelant, `UsersListResponse`), `update(id, body)`,
   `remove(id)`, `updateDiplomas(id, diplomas)` sur `GET/PUT/DELETE /users`,
   `PUT /users/:id/diplomas`.
-- `core/comptes/account-filters.ts` : fonctions pures et testables sans DOM —
+- `core/accounts/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
   email), `matchesFilter` (par rôle ou `sans-role`, sur le type
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
-  colonne avec repli sur le nom), `countSansRole`.
-- `pages/comptes/` : la page `Comptes` (route `/comptes`,
+  colonne avec repli sur le nom), `countWithoutRole`.
+- `pages/accounts/` : la page `Accounts` (route `/comptes`,
   `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
   `scope` renvoyé par `GET /users` pour adapter son affichage. En `scope:
   'all'` (`bureau-admin`), tableau en desktop et **cartes** en mobile
@@ -286,7 +286,10 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte),
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),
-  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur).
+  [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur),
+  [DT-040](../decisions/decisions-techniques.md#dt-040-langue-du-code--anglais-migration-au-fichier-touché)
+  (dossiers et page en anglais ; la route `/comptes` et les paramètres d'URL
+  restent en français).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
   `libs/shared-contracts/src/lib/birth-date.ts`,
@@ -296,8 +299,8 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
   `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
-  `apps/web/src/app/core/comptes/` (`comptes.service.ts`,
-  `account-filters.ts`), `apps/web/src/app/pages/comptes/` (`comptes.ts`,
+  `apps/web/src/app/core/accounts/` (`comptes.service.ts`,
+  `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-delete-dialog.ts`,
   `compte-diplomes-dialog.ts`), `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.

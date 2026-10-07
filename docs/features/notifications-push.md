@@ -452,7 +452,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),
   [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)
   (Worker, limite free tier), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
-  (service worker ngsw, pas de SW custom).
+  (service worker ngsw, pas de SW custom),
+  [DT-040](../decisions/decisions-techniques.md#dt-040-langue-du-code--anglais-migration-au-fichier-touché)
+  (code en anglais, migration au fichier touché).
 - Contrat partagé : `libs/shared-contracts/src/lib/push.ts` (DTO, validation
   — gardes `isValidPushEndpoint`/`isValidPushSubscription`/
   `isPushEndpointRequest`, liste blanche `PUSH_SERVICE_HOSTS`, tailles
