@@ -10,18 +10,20 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
-import { safeReturnPath } from '../../core/auth/safe-return-path';
+import {
+  RETURN_QUERY_PARAM,
+  safeReturnPath,
+} from '../../core/auth/safe-return-path';
 
 /**
- * Écran de connexion (US-001). Formulaire réactif Material, mobile-first.
+ * Login screen (US-001). Material reactive form, mobile-first.
  *
- * En cas de succès, redirige vers la page demandée (`?retour=`, chemin
- * interne sûr uniquement, voir `safeReturnPath`) ou à défaut vers l'accueil
- * (`/`) — l'état de session est mis à jour par `AuthService.login` (signal
- * `currentUser`), consommé ensuite par le shell
- * et les gardes de route. En cas d'échec, affiche un message
- * **générique** (pas de détail sur la cause exacte : compte inexistant vs mot
- * de passe erroné — alignement avec la protection anti-énumération du back).
+ * On success, navigates to the requested page (`?retour=`, safe internal
+ * path only, see `safeReturnPath`) or else to the home page (`/`). The
+ * session state is updated by `AuthService.login` (`currentUser` signal),
+ * then consumed by the shell and the route guards. On failure, shows a
+ * **generic** message (no detail on the exact cause: unknown account vs
+ * wrong password, in line with the back end's anti-enumeration protection).
  */
 @Component({
   selector: 'app-login',
@@ -64,7 +66,9 @@ export class Login {
       next: () => {
         this.submitting.set(false);
         void this.router.navigateByUrl(
-          safeReturnPath(this.route.snapshot.queryParamMap.get('retour')),
+          safeReturnPath(
+            this.route.snapshot.queryParamMap.get(RETURN_QUERY_PARAM),
+          ),
         );
       },
       error: () => {

@@ -28,6 +28,24 @@ describe('runInBackground', () => {
     expect(done).toBe(true);
   });
 
+  it('contexte présent + tâche rejetée : waitUntil reçoit une promesse qui se résout, erreur journalisée', async () => {
+    const errorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const waitUntil = vi.fn();
+
+    runInBackground(
+      context(() => ({ waitUntil })),
+      Promise.reject(new Error('boom')),
+    );
+
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][0]).toBe('tâche différée en échec');
+    errorSpy.mockRestore();
+  });
+
   it('sans contexte : ne lève pas et la tâche s’exécute', async () => {
     let done = false;
     const task = Promise.resolve().then(() => {

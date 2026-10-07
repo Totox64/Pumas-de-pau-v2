@@ -10,6 +10,7 @@ import {
   EmailAlreadyUsedError,
   UserRepository,
   toUserDto,
+  type UserRecord,
 } from '../auth/users';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { createSession, destroySession } from '../auth/session';
@@ -21,17 +22,17 @@ import {
 import { requireAuth } from '../middleware/auth';
 
 /**
- * Endpoints d'authentification (US001-BACK) : inscription, connexion,
- * déconnexion, profil courant. Auth **maison** (DT-005 révisée) :
- * auto-inscription **avec identité** (`firstName`/`lastName`/`birthDate`),
- * compte créé **sans rôle** — attribution des rôles ensuite par le
- * `bureau-admin` (cf. `routes/users.ts`). Registration notifies the
- * `bureau-admin`s by push (DF-009, `auth/new-account-notification.ts`).
+ * Authentication endpoints (US001-BACK): registration, login, logout,
+ * current profile. **In-house** auth (DT-005 revised): self-registration
+ * **with identity** (`firstName`/`lastName`/`birthDate`), account created
+ * **without a role**, roles then assigned by the `bureau-admin` (see
+ * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
+ * (DF-009, `auth/new-account-notification.ts`).
  *
- * Sécurité : mots de passe hachés **PBKDF2** (DT-012), sessions **cookie signé +
- * KV** (DT-004/005), messages d'erreur **génériques** (pas d'énumération de
- * comptes), rôles **figés au login** dans la session (reflet à la prochaine
- * session — critère US-001).
+ * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
+ * sessions (DT-004/005), **generic** error messages (no account
+ * enumeration), roles **frozen at login** in the session (reflected at the
+ * next session, US-001 criterion).
  */
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -104,7 +105,7 @@ export const authRoute = new Hono<AppEnv>()
     }
 
     const users = new UserRepository(c.env.DB);
-    let user;
+    let user: UserRecord;
     try {
       user = await users.create({
         email: input.email,

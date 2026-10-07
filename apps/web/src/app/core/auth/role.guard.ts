@@ -8,13 +8,14 @@ import {
 import { hasRole, type Role } from '@pumas/shared-contracts';
 import { map, type Observable } from 'rxjs';
 import { AuthService } from './auth.service';
+import { loginRedirect } from './safe-return-path';
 
 /**
- * Garde de route par **rôle requis** (rôles indépendants, pas de hiérarchie),
- * alignée sur `requireRole` / `requireAnyRole` côté API. Avec une liste, **un
- * seul** des rôles suffit. UX de redirection uniquement (DT-006) :
- * non connecté → `/login?retour=<URL demandée>` (sans `retour` pour `/`, déjà
- * la valeur par défaut), connecté sans le rôle → `/access-denied`.
+ * Route guard on a **required role** (independent roles, no hierarchy),
+ * aligned with `requireRole` / `requireAnyRole` on the API side. With a list,
+ * **any one** of the roles is enough. Redirection UX only (DT-006): not
+ * logged in → `/login?retour=<requested URL>` (without `retour` for `/`,
+ * already the default value), logged in without the role → `/access-denied`.
  */
 export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
   const required: readonly Role[] = Array.isArray(role) ? role : [role as Role];
@@ -29,10 +30,7 @@ export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
         if (required.some((r) => hasRole(auth.roles(), r))) return true;
         return auth.isAuthenticated()
           ? router.createUrlTree(['/access-denied'])
-          : router.createUrlTree(
-              ['/login'],
-              state.url === '/' ? {} : { queryParams: { retour: state.url } },
-            );
+          : loginRedirect(router, state.url);
       }),
     );
   };

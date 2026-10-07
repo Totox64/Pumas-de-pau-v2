@@ -62,16 +62,16 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
 };
 
 /**
- * Page **Comptes**, ouverte à deux périmètres reflétés depuis `GET /users`
- * (`UsersListResponse.scope`, filtrage RGPD côté serveur, DT-006) :
- * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
- *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
- *   role filters (preselectable via `?filtre=`, e.g. `sans-role` from the
- *   "new account" notification); edit and delete through a **row dialog**; a
+ * **Accounts** page, open at two scopes reflected from `GET /users`
+ * (`UsersListResponse.scope`, GDPR filtering on the server side, DT-006):
+ * - `bureau-admin` (`scope: 'all'`): all accounts read-only (desktop table,
+ *   mobile cards, design screens 02/06), header sorting, search, role
+ *   filters (preselectable via `?filtre=`, e.g. `sans-role` from the "new
+ *   account" notification); edit and delete through a **row dialog**; a
  *   Diplômes column after Rôles.
- * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
- *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
- *   (design écran 07).
+ * - `officiel-admin` (`scope: 'officiels'`): list reduced to the official
+ *   accounts, without birth date or licence; the only action is the Diplômes
+ *   dialog (design screen 07).
  */
 @Component({
   selector: 'app-comptes',

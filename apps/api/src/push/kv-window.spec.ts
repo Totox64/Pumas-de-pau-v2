@@ -57,7 +57,7 @@ describe('reserveKvSlot', () => {
     });
   });
 
-  it.each(['abc', '', '-5', '0'])(
+  it.each(['abc', '', '  ', '-5', '0'])(
     'refuse la valeur illisible %j avec un log',
     async (value) => {
       await kv.put(KEY, value);

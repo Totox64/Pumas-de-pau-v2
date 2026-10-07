@@ -2,13 +2,13 @@ import { inject } from '@angular/core';
 import { Router, type CanActivateFn, type UrlTree } from '@angular/router';
 import { map, type Observable } from 'rxjs';
 import { AuthService } from './auth.service';
+import { loginRedirect } from './safe-return-path';
 
 /**
- * Garde « connecté » (aucun rôle requis — l'auto-inscription crée des
- * comptes sans rôle, DT-005), alignée sur `requireAuth` côté API. UX de
- * redirection uniquement (DT-006) : non connecté →
- * `/login?retour=<URL demandée>` (sans `retour` pour `/`, déjà la valeur par
- * défaut).
+ * "Logged in" guard (no role required: self-registration creates role-less
+ * accounts, DT-005), aligned with `requireAuth` on the API side. Redirection
+ * UX only (DT-006): when not logged in → `/login?retour=<requested URL>`
+ * (without `retour` for `/`, already the default value).
  */
 export const authGuard: CanActivateFn = (
   _route,
@@ -20,12 +20,7 @@ export const authGuard: CanActivateFn = (
     .ensureHydrated()
     .pipe(
       map(() =>
-        auth.isAuthenticated()
-          ? true
-          : router.createUrlTree(
-              ['/login'],
-              state.url === '/' ? {} : { queryParams: { retour: state.url } },
-            ),
+        auth.isAuthenticated() ? true : loginRedirect(router, state.url),
       ),
     );
 };

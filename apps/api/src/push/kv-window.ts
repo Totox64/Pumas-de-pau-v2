@@ -33,7 +33,7 @@ export async function reserveKvSlot(
   }
   if (raw !== null) {
     const last = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(last) || last <= 0) {
+    if (!Number.isFinite(last) || last <= 0) {
       console.error(`${logLabel}: horodatage KV invalide`);
       return false;
     }

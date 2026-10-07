@@ -12,9 +12,9 @@ import { UserRepository } from './users';
  * - **Fixed, anonymous** content: no field of the new account enters the
  *   payload (DF-008, never any identifying data of a minor — upheld by
  *   construction), nor the KV key, nor the logs.
- * - Called via `c.executionCtx.waitUntil(...)` by `routes/auth.ts`:
- *   **never rejects** (an unhandled exception inside `waitUntil` has
- *   nowhere to land), best effort, no retry (DT-038).
+ * - Scheduled via `runInBackground` (`http/background-task.ts`) by
+ *   `routes/auth.ts`: **never rejects** (an unhandled exception inside
+ *   `waitUntil` has nowhere to land), best effort, no retry (DT-038).
  * - Anti-burst window: `register` is public, a burst of registrations must
  *   not become a burst of pushes. About one send per
  *   {@link NEW_ACCOUNT_MIN_INTERVAL_MS}, timestamped in the `CACHE` KV (same

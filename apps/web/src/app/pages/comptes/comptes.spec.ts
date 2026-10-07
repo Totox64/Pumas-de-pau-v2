@@ -12,6 +12,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
+import { accountsUrl } from '@pumas/shared-contracts';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type {
@@ -366,6 +367,16 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
     expect(el.textContent).toContain('Sallaberry');
     expect(el.textContent).not.toContain('Aguirre');
+  });
+
+  it('le lien de notification accountsUrl("sans-role") présélectionne « Sans rôle »', () => {
+    const params = new URL(accountsUrl('sans-role'), 'http://x').searchParams;
+    const { el } = setup(vi.fn(), Object.fromEntries(params));
+
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
   it("en scope all, affiche exactement les 7 chips, dans l'ordre", () => {
