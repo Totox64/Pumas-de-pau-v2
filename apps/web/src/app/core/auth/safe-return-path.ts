@@ -15,15 +15,15 @@ export function loginRedirect(router: Router, url: string): UrlTree {
   );
 }
 
-// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+// eslint-disable-next-line no-control-regex -- control characters (C0, DEL, C1, U+2028/U+2029) are exactly what is refused
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 /**
  * Validates the `retour` query param used to come back to the requested page
  * after login. Anti open-redirect and anti-loop: returns `value` only when it
  * is a safe internal path, `'/'` otherwise. A safe path starts with a single
  * `/` (no `//`, no `/\`, on the raw and the decoded value), has no control
- * character, and does not target `/login` or `/register` (which would loop),
+ * character (C0, DEL, C1, U+2028/U+2029), and does not target `/login` or `/register` (which would loop),
  * checked on the decoded path with `?`, `/`, `#` and `;` as boundaries. A
  * malformed encoding is refused. The Angular router never leaves the origin,
  * but anything that is not an internal path is refused anyway (defense in

@@ -7,12 +7,15 @@ import {
 } from './safe-return-path';
 
 describe('safeReturnPath', () => {
-  it.each(['/comptes?filtre=sans-role', '/profil', '/', '/a%20b'])(
-    'accepte le chemin interne %s',
-    (value) => {
-      expect(safeReturnPath(value)).toBe(value);
-    },
-  );
+  it.each([
+    '/comptes?filtre=sans-role',
+    '/profil',
+    '/',
+    '/a%20b',
+    '/%C3%A9quipe',
+  ])('accepte le chemin interne %s', (value) => {
+    expect(safeReturnPath(value)).toBe(value);
+  });
 
   it.each([
     null,
@@ -37,6 +40,13 @@ describe('safeReturnPath', () => {
     'comptes',
     '/comptes\n',
     '/a\tb',
+    '/x%C2%80',
+    '/x%C2%85',
+    '/x%C2%9F',
+    '/x%E2%80%A8',
+    '/x%E2%80%A9',
+    '/x\u0085',
+    '/x\u2028',
   ])('refuse %j et renvoie /', (value) => {
     expect(safeReturnPath(value)).toBe('/');
   });
