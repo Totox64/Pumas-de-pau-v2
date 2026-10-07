@@ -103,18 +103,15 @@ export const authRoute = new Hono<AppEnv>()
     }
 
     const users = new UserRepository(c.env.DB);
+    let user;
     try {
-      const user = await users.create({
+      user = await users.create({
         email: input.email,
         password: await hashPassword(input.password),
         firstName: input.firstName,
         lastName: input.lastName,
         birthDate: input.birthDate,
       });
-      // Prévenir les bureau-admin (DF-009) : best effort, hors du chemin de
-      // réponse, jamais d'effet sur le 201 (l'émetteur ne rejette jamais).
-      c.executionCtx.waitUntil(notifierBureauNouveauCompte(c.env));
-      return c.json({ user: toUserDto(user) }, 201);
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError) {
         return error(
@@ -126,6 +123,11 @@ export const authRoute = new Hono<AppEnv>()
       }
       throw err;
     }
+    // Prévenir les bureau-admin (DF-009) : best effort, hors du chemin de
+    // réponse et hors du `try` de création (seule la création y est
+    // interprétée), jamais d'effet sur le 201 (l'émetteur ne rejette jamais).
+    c.executionCtx.waitUntil(notifierBureauNouveauCompte(c.env));
+    return c.json({ user: toUserDto(user) }, 201);
   })
   .post('/auth/login', async (c) => {
     const creds = parseCredentials(await readJson(c));
