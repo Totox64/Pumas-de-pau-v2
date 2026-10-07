@@ -74,6 +74,8 @@ Un gate `⛔ BLOQUÉ` non levé interdit le merge.
 
 ## Règles non négociables
 
+- **Le code est toujours écrit en anglais** : identifiants (variables,
+  fonctions, classes, types), noms de fichiers et commentaires.
 - **Conformité à `docs/decisions/`** (voir plus haut) ; édition **en place**
   des décisions et de la doc, jamais de sections « amendement ».
 - **Routage des reviewers = sortie du script**, pas ton jugement.
