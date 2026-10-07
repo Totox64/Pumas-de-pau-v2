@@ -12,8 +12,19 @@ function harness() {
   const env = {
     DB: new FakeD1Database(),
     SESSIONS: new FakeKVNamespace(),
+    CACHE: new FakeKVNamespace(),
     SESSION_SECRET: 'test-secret-please-change',
   } as unknown as AppEnv['Bindings'];
+
+  // `register` programme la notification du bureau via `waitUntil` (DF-009) :
+  // ExecutionContext factice pour capturer les tâches différées.
+  const differes: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => {
+      differes.push(p);
+    },
+    passThroughOnException: () => undefined,
+  } as unknown as ExecutionContext;
 
   let cookie = '';
 
@@ -23,7 +34,7 @@ function harness() {
   ): Promise<Response> {
     const headers = new Headers(init.headers);
     if (cookie) headers.set('cookie', cookie);
-    const res = await app.request(path, { ...init, headers }, env);
+    const res = await app.request(path, { ...init, headers }, env, ctx);
     const setCookie = res.headers.get('set-cookie');
     if (setCookie) cookie = setCookie.split(';')[0];
     return res;
@@ -31,6 +42,8 @@ function harness() {
 
   return {
     request,
+    differes: () => differes,
+    attendreDifferes: () => Promise.allSettled(differes),
     clearClientCookie: () => {
       cookie = '';
     },
@@ -230,5 +243,33 @@ describe('POST /auth/logout', () => {
 
     const res = await h.request('/api/auth/me');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /auth/register — notification du bureau (DF-009)', () => {
+  it('programme la notification hors du chemin de réponse, 201 inchangé', async () => {
+    const h = harness();
+
+    const res = await register(h, 'newbie@example.com');
+
+    expect(res.status).toBe(201);
+    expect(h.differes()).toHaveLength(1);
+    // Aucun bureau-admin dans cette base : la tâche se termine sans erreur.
+    await expect(h.attendreDifferes()).resolves.toEqual([
+      { status: 'fulfilled', value: undefined },
+    ]);
+  });
+
+  it('ne programme rien quand l’inscription est refusée (409 email déjà pris, 400 corps invalide)', async () => {
+    const h = harness();
+    await register(h, 'newbie@example.com');
+    const avant = h.differes().length;
+
+    expect((await register(h, 'newbie@example.com')).status).toBe(409);
+    expect(
+      (await h.request('/api/auth/register', json({ email: 'x' }))).status,
+    ).toBe(400);
+
+    expect(h.differes()).toHaveLength(avant);
   });
 });

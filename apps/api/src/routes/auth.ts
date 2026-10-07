@@ -10,6 +10,7 @@ import {
   UserRepository,
   toUserDto,
 } from '../auth/users';
+import { notifierBureauNouveauCompte } from '../auth/nouveau-compte-notification';
 import { createSession, destroySession } from '../auth/session';
 import {
   clearSessionCookie,
@@ -23,7 +24,8 @@ import { requireAuth } from '../middleware/auth';
  * déconnexion, profil courant. Auth **maison** (DT-005 révisée) :
  * auto-inscription **avec identité** (`firstName`/`lastName`/`birthDate`),
  * compte créé **sans rôle** — attribution des rôles ensuite par le
- * `bureau-admin` (cf. `routes/users.ts`).
+ * `bureau-admin` (cf. `routes/users.ts`). L'inscription prévient les
+ * `bureau-admin` par push (DF-009, `auth/nouveau-compte-notification.ts`).
  *
  * Sécurité : mots de passe hachés **PBKDF2** (DT-012), sessions **cookie signé +
  * KV** (DT-004/005), messages d'erreur **génériques** (pas d'énumération de
@@ -109,6 +111,9 @@ export const authRoute = new Hono<AppEnv>()
         lastName: input.lastName,
         birthDate: input.birthDate,
       });
+      // Prévenir les bureau-admin (DF-009) : best effort, hors du chemin de
+      // réponse, jamais d'effet sur le 201 (l'émetteur ne rejette jamais).
+      c.executionCtx.waitUntil(notifierBureauNouveauCompte(c.env));
       return c.json({ user: toUserDto(user) }, 201);
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError) {
