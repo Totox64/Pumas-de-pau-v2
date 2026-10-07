@@ -58,8 +58,14 @@ describe('authGuard', () => {
   });
 
   it('redirige un visiteur vers /login', async () => {
-    const result = await runGuard(new FakeAuthService());
-    expect((result as UrlTree).toString()).toBe('/login?retour=%2F');
+    const result = await runGuard(new FakeAuthService(), '/profil');
+    expect((result as UrlTree).toString()).toBe('/login?retour=%2Fprofil');
+  });
+
+  it('sur « / », redirige vers /login sans retour', async () => {
+    const result = (await runGuard(new FakeAuthService(), '/')) as UrlTree;
+    expect(result.queryParams).toEqual({});
+    expect(result.toString()).toBe('/login');
   });
 
   it('retient l’URL demandée, query comprise, dans retour', async () => {

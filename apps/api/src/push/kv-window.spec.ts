@@ -93,18 +93,27 @@ describe('reserveKvSlot', () => {
     );
   });
 
-  it('ne met jamais la clé dans les logs', async () => {
-    await kv.put(KEY, 'abc');
+  it.each([
+    [
+      'illisible',
+      () => vi.spyOn(kv, 'get').mockRejectedValue(new Error('kv down')),
+    ],
+    ['invalide', () => kv.put(KEY, 'abc')],
+    [
+      'non écrit',
+      () => vi.spyOn(kv, 'put').mockRejectedValue(new Error('429')),
+    ],
+  ])('ne met jamais la clé dans les logs (%s)', async (label, arrange) => {
+    await arrange();
     await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL);
-    vi.spyOn(kv, 'get').mockRejectedValue(new Error('x'));
-    await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL);
-    vi.restoreAllMocks();
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(kv, 'put').mockRejectedValue(new Error('x'));
-    await reserveKvSlot(asKv(kv), 'autre-cle', TEN_MINUTES, LOG_LABEL);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(String(errorSpy.mock.calls[0][0])).toContain(label);
     for (const call of errorSpy.mock.calls) {
-      expect(call[0]).not.toContain('autre-cle');
-      expect(call[0]).not.toContain(KEY);
+      const logged = call
+        .map((arg) => `${JSON.stringify(arg)} ${String(arg)}`)
+        .join(' ');
+      expect(logged).not.toContain('compte-42');
+      expect(logged).not.toContain(KEY);
     }
   });
 });

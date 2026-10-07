@@ -57,8 +57,18 @@ function runGuard(
 
 describe('roleGuard', () => {
   it('redirige un visiteur vers /login', async () => {
-    const result = await runGuard('coach', new FakeAuthService());
-    expect((result as UrlTree).toString()).toBe('/login?retour=%2F');
+    const result = await runGuard('coach', new FakeAuthService(), '/coach/x');
+    expect((result as UrlTree).toString()).toBe('/login?retour=%2Fcoach%2Fx');
+  });
+
+  it('sur « / », redirige un visiteur vers /login sans retour', async () => {
+    const result = (await runGuard(
+      'coach',
+      new FakeAuthService(),
+      '/',
+    )) as UrlTree;
+    expect(result.queryParams).toEqual({});
+    expect(result.toString()).toBe('/login');
   });
 
   it('redirige un visiteur vers /login en retenant l’URL demandée (retour)', async () => {
@@ -109,8 +119,9 @@ describe('roleGuard', () => {
         (await runGuard(
           ['coach', 'bureau-admin'],
           new FakeAuthService(),
+          '/coach/x',
         )) as UrlTree
       ).toString(),
-    ).toBe('/login?retour=%2F');
+    ).toBe('/login?retour=%2Fcoach%2Fx');
   });
 });

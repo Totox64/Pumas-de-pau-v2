@@ -15,10 +15,11 @@ import { safeReturnPath } from '../../core/auth/safe-return-path';
 /**
  * Écran de connexion (US-001). Formulaire réactif Material, mobile-first.
  *
- * En cas de succès, redirige vers la page demandée (`?retour=`, chemin interne sûr
- * uniquement, voir `safeReturnPath`) ou à défaut vers l'accueil (`/`) — l'état de session est mis
- * à jour par `AuthService.login` (signal `currentUser`), consommé ensuite par
- * le shell et les gardes de route. En cas d'échec, affiche un message
+ * En cas de succès, redirige vers la page demandée (`?retour=`, chemin
+ * interne sûr uniquement, voir `safeReturnPath`) ou à défaut vers l'accueil
+ * (`/`) — l'état de session est mis à jour par `AuthService.login` (signal
+ * `currentUser`), consommé ensuite par le shell
+ * et les gardes de route. En cas d'échec, affiche un message
  * **générique** (pas de détail sur la cause exacte : compte inexistant vs mot
  * de passe erroné — alignement avec la protection anti-énumération du back).
  */

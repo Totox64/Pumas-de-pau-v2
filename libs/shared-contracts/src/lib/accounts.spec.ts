@@ -39,7 +39,9 @@ describe('accountsUrl', () => {
     expect(accountsUrl('bureau-admin')).toBe('/comptes?filtre=bureau-admin');
   });
 
-  it('utilise le nom de paramètre partagé', () => {
-    expect(ACCOUNT_FILTER_QUERY_PARAM).toBe('filtre');
+  it('construit le lien avec le nom de paramètre partagé', () => {
+    expect(accountsUrl('sans-role')).toContain(
+      `${ACCOUNT_FILTER_QUERY_PARAM}=sans-role`,
+    );
   });
 });

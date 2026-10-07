@@ -13,7 +13,8 @@ import { AuthService } from './auth.service';
  * Garde de route par **rôle requis** (rôles indépendants, pas de hiérarchie),
  * alignée sur `requireRole` / `requireAnyRole` côté API. Avec une liste, **un
  * seul** des rôles suffit. UX de redirection uniquement (DT-006) :
- * non connecté → `/login?retour=<URL demandée>`, connecté sans le rôle → `/access-denied`.
+ * non connecté → `/login?retour=<URL demandée>` (sans `retour` pour `/`, déjà
+ * la valeur par défaut), connecté sans le rôle → `/access-denied`.
  */
 export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
   const required: readonly Role[] = Array.isArray(role) ? role : [role as Role];
@@ -28,9 +29,10 @@ export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
         if (required.some((r) => hasRole(auth.roles(), r))) return true;
         return auth.isAuthenticated()
           ? router.createUrlTree(['/access-denied'])
-          : router.createUrlTree(['/login'], {
-              queryParams: { retour: state.url },
-            });
+          : router.createUrlTree(
+              ['/login'],
+              state.url === '/' ? {} : { queryParams: { retour: state.url } },
+            );
       }),
     );
   };
