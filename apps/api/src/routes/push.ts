@@ -9,6 +9,7 @@ import {
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
+import { programmerEnArrierePlan } from '../http/taches';
 import { requireAuth } from '../middleware/auth';
 import { envoyerAuxAbonnements, type NotificationPush } from '../push/envoyer';
 import { reserverCreneauKv } from '../push/fenetre-kv';
@@ -120,7 +121,8 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
   if (!permis) return refusCadence(c);
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
-  c.executionCtx.waitUntil(
+  programmerEnArrierePlan(
+    c,
     envoyerAuxAbonnements(c.env, [abonnement], NOTIFICATION_TEST),
   );
   return c.body(null, 202);

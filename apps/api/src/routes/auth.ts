@@ -3,6 +3,7 @@ import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
+import { programmerEnArrierePlan } from '../http/taches';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
 import {
@@ -126,7 +127,7 @@ export const authRoute = new Hono<AppEnv>()
     // Prévenir les bureau-admin (DF-009) : best effort, hors du chemin de
     // réponse et hors du `try` de création (seule la création y est
     // interprétée), jamais d'effet sur le 201 (l'émetteur ne rejette jamais).
-    c.executionCtx.waitUntil(notifierBureauNouveauCompte(c.env));
+    programmerEnArrierePlan(c, notifierBureauNouveauCompte(c.env));
     return c.json({ user: toUserDto(user) }, 201);
   })
   .post('/auth/login', async (c) => {

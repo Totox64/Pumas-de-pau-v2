@@ -275,30 +275,22 @@ describe('POST /auth/register — notification du bureau (DF-009)', () => {
     expect(h.differes()).toHaveLength(avant);
   });
 
-  it('sans ExecutionContext : le compte créé n’est pas perdu (connexion possible)', async () => {
+  it('sans ExecutionContext : 201 quand même, pas de 500 après création', async () => {
     const h = harness();
-    const env = h.env;
-    const corps = {
-      email: 'sans-ctx@example.com',
-      password: 'password123',
-      firstName: 'Sophie',
-      lastName: 'Bidegain',
-      birthDate: '1987-07-02',
-    };
-    const app = createApp();
 
-    // Pas de 4e argument : le getter `executionCtx` de Hono lève dans le
-    // handler. Cette erreur d'infrastructure ne peut pas être « avalée » (pas
-    // de contexte = pas de waitUntil) : on n'asserte donc pas le statut de
-    // cette réponse, seulement que le compte a bien été créé avant.
-    await Promise.resolve(app.request('/api/auth/register', json(corps), env));
-
-    const res = await app.request(
-      '/api/auth/login',
-      json({ email: corps.email, password: corps.password }),
-      env,
-      h.ctx,
+    // Pas de 4e argument : le getter `executionCtx` de Hono lève.
+    const res = await createApp().request(
+      '/api/auth/register',
+      json({
+        email: 'sans-ctx@example.com',
+        password: 'password123',
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: '1987-07-02',
+      }),
+      h.env,
     );
-    expect(res.status).toBe(200);
+
+    expect(res.status).toBe(201);
   });
 });
