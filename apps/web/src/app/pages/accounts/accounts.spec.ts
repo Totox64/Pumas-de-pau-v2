@@ -147,7 +147,7 @@ const OFFICIALS: OfficialAccountDto[] = [
   },
 ];
 
-function setupOfficiels(
+function setupOfficials(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
 ) {
@@ -322,7 +322,7 @@ describe('Comptes (page bureau-admin)', () => {
 
 describe('Comptes — périmètre officiel-admin', () => {
   it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
-    const { el } = setupOfficiels();
+    const { el } = setupOfficials();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 comptes portant le rôle officiel',
     );
@@ -340,7 +340,7 @@ describe('Comptes — périmètre officiel-admin', () => {
     const dialogOpen = vi
       .fn()
       .mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
-    const { el, fixture } = setupOfficiels(dialogOpen);
+    const { el, fixture } = setupOfficials(dialogOpen);
     (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(dialogOpen).toHaveBeenCalledWith(
@@ -416,7 +416,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
   });
 
   it('en périmètre officiel-admin (scope officiels), le paramètre est ignoré sans erreur', () => {
-    const { el } = setupOfficiels(vi.fn(), { filtre: 'sans-role' });
+    const { el } = setupOfficials(vi.fn(), { filtre: 'sans-role' });
 
     expect(el.querySelector('mat-chip-option')).toBeNull();
     expect(el.textContent).toContain(OFFICIALS[0].lastName);
