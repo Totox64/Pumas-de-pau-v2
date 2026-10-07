@@ -21,6 +21,7 @@ export function isAccountFilter(value: unknown): value is AccountFilter {
     (ACCOUNT_FILTERS as readonly string[]).includes(value)
   );
 }
+
 export type SortKey =
   'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
 export type SortDir = 'asc' | 'desc';

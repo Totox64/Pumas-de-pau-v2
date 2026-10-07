@@ -14,9 +14,12 @@ import { UserRepository } from './users';
  *   **ne rejette jamais** (une exception non gérée dans `waitUntil` n'a
  *   aucun endroit où atterrir), best effort, sans retry (DT-038).
  * - Fenêtre anti-rafale : `register` est public, une rafale d'inscriptions
- *   ne doit pas devenir une rafale de pushs. Au plus un envoi par
+ *   ne doit pas devenir une rafale de pushs. Environ un envoi par
  *   {@link NOUVEAU_COMPTE_MIN_INTERVAL_MS}, horodaté en KV `CACHE` (même
- *   mécanisme que l'auto-test de `routes/push.ts`). Les destinataires sont
+ *   mécanisme que l'auto-test de `routes/push.ts`). Fenêtre approximative :
+ *   lecture puis écriture KV non atomiques, KV éventuellement cohérent
+ *   (~60 s entre points de présence) ; deux inscriptions quasi simultanées
+ *   peuvent donc produire deux pushs, c'est accepté. Les destinataires sont
  *   résolus **avant** la fenêtre : sans aucun `bureau-admin`, rien n'est
  *   consommé.
  */

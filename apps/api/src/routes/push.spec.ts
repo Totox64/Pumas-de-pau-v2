@@ -566,6 +566,7 @@ describe('routes push (spec §4)', () => {
         'admin@x.fr',
         'https://fcm.googleapis.com/fcm/send/admin',
       );
+      await h.attendreDifferes();
       promouvoir(h, 'admin@x.fr');
       fetchMock.mockClear();
 

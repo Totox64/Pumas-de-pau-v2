@@ -150,16 +150,15 @@ pas l'historique du raisonnement.
 - 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont le seul émetteur métier est la
   notification du bureau à l'inscription (DF-009) ; DF-007 reste inchangé, aucun
-  événement ne déclenche d'envoi. Opt-in explicite par appareil
-  depuis `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion
-  désabonne aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de
-  nominatif de mineur dans le titre ou le corps d'une notification (prolonge DF-006).
-  Catégories de notification différées : seul un champ `type` transite, non filtré côté
-  utilisateur.
-- **Pourquoi** : poser le canal (opt-in, désabonnement, garde-fou RGPD)
-  indépendamment des émetteurs métier, pour que chacun hérite des règles plutôt que de les
-  improviser ; sur un
-  appareil partagé, le compte suivant ne doit pas recevoir les notifications du précédent.
+  événement officiel (DF-007) ne déclenche d'envoi. Opt-in explicite par appareil depuis
+  `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion désabonne
+  aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de nominatif
+  de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
+  notification différées : seul un champ `type` transite, non filtré côté utilisateur.
+- **Pourquoi** : poser le canal (opt-in, désabonnement, garde-fou RGPD) indépendamment des
+  émetteurs métier, pour que chacun hérite des règles plutôt que de les improviser ; sur
+  un appareil partagé, le compte suivant ne doit pas recevoir les notifications du
+  précédent.
 - **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
   avoir plusieurs appareils) ; catégories filtrables (YAGNI, un seul émetteur).
 - **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et
@@ -175,8 +174,8 @@ pas l'historique du raisonnement.
   « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
   d'accueil).
 - **Pourquoi** : un compte sans rôle est invisible du bureau tant que personne n'ouvre
-  la page comptes ; l'inscription étant publique, la fenêtre borne l'exposition à six
-  pushs par heure.
+  la page comptes ; l'inscription étant publique, la fenêtre limite l'exposition à
+  environ six pushs par heure (best effort).
 - **Écarté** : nominatif si majeur (deux variantes, calcul d'âge à l'envoi) ; ouvrir
   directement le compte concerné (dialogue vide s'il est déjà traité) ; aucune fenêtre
   (rafale d'inscriptions = rafale de pushs) ; « a été prévenu » (réception non

@@ -67,8 +67,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   depuis la page comptes. L'inscription prévient les `bureau-admin` par
   notification push (best effort, une par fenêtre de 10 min, payload anonyme,
   envoyée hors du chemin de réponse : `201`/`400`/`409` inchangés — DF-009,
-  détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas d'auto-élévation de privilège : un
-  nouveau compte démarre toujours **sans rôle**.
+  détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas
+  d'auto-élévation de privilège : un nouveau compte démarre toujours
+  **sans rôle**.
 - **`register` ne connecte pas automatiquement** : l'API ne pose pas de cookie
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
 - **Les rôles sont figés dans la session au login**, pas relus en base à

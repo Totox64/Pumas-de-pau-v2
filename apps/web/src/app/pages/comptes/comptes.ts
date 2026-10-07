@@ -24,8 +24,8 @@ import { roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
   countSansRole,
-  matchesFilter,
   isAccountFilter,
+  matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
@@ -54,8 +54,8 @@ import {
  * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
  *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
  *   filtres par rôle (présélectionnables par `?filtre=`, ex. `sans-role`
- *   depuis la notification « nouveau compte ») ; édition et suppression par **dialogue de ligne** ; une
- *   colonne Diplômes après Rôles.
+ *   depuis la notification « nouveau compte ») ; édition et suppression par
+ *   **dialogue de ligne** ; une colonne Diplômes après Rôles.
  * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
  *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
  *   (design écran 07).
