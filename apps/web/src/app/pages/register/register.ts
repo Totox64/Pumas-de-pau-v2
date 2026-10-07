@@ -15,14 +15,14 @@ import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
 
 /**
- * Longueur minimale du mot de passe — validation **UX uniquement**. L'autorité
- * réelle reste le serveur (`MIN_PASSWORD_LENGTH` dans
- * `apps/api/src/routes/auth.ts`, non exporté par `shared-contracts` à ce
- * stade). Dupliquée ici en attendant un éventuel export du contrat.
+ * Minimum password length — **UX validation only**. The real authority remains
+ * the server (`MIN_PASSWORD_LENGTH` in `apps/api/src/routes/auth.ts`, not
+ * exported by `shared-contracts` at this stage). Duplicated here pending a
+ * possible export from the contract.
  */
 const MIN_PASSWORD_LENGTH = 8;
 
-/** Validateur UX aligné sur `validBirthDate` du contrat (le back fait foi). */
+/** UX validator aligned with the contract's `validBirthDate` (the back end is authoritative). */
 export function birthDateValidator(
   control: AbstractControl<string>,
 ): ValidationErrors | null {
@@ -32,13 +32,13 @@ export function birthDateValidator(
 }
 
 /**
- * Écran d'inscription (identité obligatoire, DT-005/DF-001 révisées).
- * Formulaire réactif Material, mobile-first.
+ * Registration screen (identity required, DT-005/DF-001 revised).
+ * Material reactive form, mobile-first.
  *
- * Conforme au contrat back réel : l'inscription crée un **compte sans rôle**
- * et **ne connecte pas** automatiquement (pas de cookie posé par
- * `POST /auth/register`). En cas de succès, affiche un message et un lien
- * vers `/login` — pas de redirection automatique ni de second appel `login`.
+ * Matches the actual back-end contract: registration creates a **role-less
+ * account** and does **not** log in automatically (`POST /auth/register` sets
+ * no cookie). On success, shows a message and a link to `/login` — no
+ * automatic redirect and no second `login` call.
  */
 @Component({
   selector: 'app-register',
@@ -105,7 +105,7 @@ export class Register {
       });
   }
 
-  /** Message d'erreur affiché, dérivé du code d'erreur serveur quand connu. */
+  /** Displayed error message, derived from the server error code when known. */
   private messageFor(err: unknown): string {
     const code = apiErrorCode(err);
     if (code === AUTH_ERROR_CODES.EMAIL_ALREADY_USED) {

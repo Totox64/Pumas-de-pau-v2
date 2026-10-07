@@ -21,7 +21,7 @@ import type {
   UserDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { Comptes } from './comptes';
+import { Accounts } from './accounts';
 
 const ME: UserDto = {
   id: 'me',
@@ -76,7 +76,7 @@ const ACCOUNTS = [
 
 function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
   TestBed.configureTestingModule({
-    imports: [Comptes],
+    imports: [Accounts],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -100,14 +100,14 @@ function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
       },
     ],
   });
-  // `Comptes` importe `MatDialogModule` (fourni au niveau du module, pas
-  // `providedIn: 'root'`) : un standalone component qui importe ce module
-  // obtient sa PROPRE instance de `MatDialog` dans un injecteur enfant, que
-  // `providers: [{ provide: MatDialog, useValue }]` de `configureTestingModule`
-  // ne peut pas atteindre. `overrideProvider` patche la définition en amont
-  // et s'applique donc aussi à cet injecteur enfant.
+  // `Accounts` imports `MatDialogModule` (provided at module level, not
+  // `providedIn: 'root'`): a standalone component that imports this module
+  // gets its OWN `MatDialog` instance in a child injector, which
+  // `providers: [{ provide: MatDialog, useValue }]` of `configureTestingModule`
+  // cannot reach. `overrideProvider` patches the definition upstream and thus
+  // also applies to that child injector.
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Comptes);
+  const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS });
@@ -152,7 +152,7 @@ function setupOfficiels(
   queryParams: Record<string, string> = {},
 ) {
   TestBed.configureTestingModule({
-    imports: [Comptes],
+    imports: [Accounts],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -175,7 +175,7 @@ function setupOfficiels(
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Comptes);
+  const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http
@@ -264,7 +264,7 @@ describe('Comptes (page bureau-admin)', () => {
       .mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
     const { fixture, http, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
-    // Le compte 'a' n'existe plus côté serveur : une nouvelle liste sans lui.
+    // Account 'a' no longer exists on the server: a new list without it.
     http
       .expectOne('/api/users')
       .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
@@ -332,7 +332,7 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
     expect(el.textContent).toContain('Aucun diplôme');
     expect(el.textContent).not.toContain('Naissance');
-    expect(el.querySelector('.comptes__breadcrumb')).toBeNull();
+    expect(el.querySelector('.accounts__breadcrumb')).toBeNull();
     expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
   });
 

@@ -9,7 +9,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AUTH_ERROR_CODES, type AccountDto } from '@pumas/shared-contracts';
-import { ComptesService } from '../../core/comptes/comptes.service';
+import { ComptesService } from '../../core/accounts/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
 
 export interface CompteDeleteDialogData {

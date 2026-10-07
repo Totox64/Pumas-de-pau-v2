@@ -103,7 +103,7 @@ export const appRoutes: Route[] = [
     title: 'Comptes',
     canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])],
     loadComponent: () =>
-      import('./pages/comptes/comptes').then((m) => m.Comptes),
+      import('./pages/accounts/accounts').then((m) => m.Accounts),
   },
   {
     path: 'referentiel',

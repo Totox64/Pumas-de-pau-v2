@@ -1,53 +1,53 @@
-.comptes {
+.accounts {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   max-width: 1180px;
   margin: 0 auto;
 }
-.comptes__header {
+.accounts__header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-6);
 }
-.comptes__breadcrumb {
+.accounts__breadcrumb {
   display: flex;
   gap: var(--space-2);
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
 }
-.comptes__title {
+.accounts__title {
   margin: 0;
   font: var(--mat-sys-headline-medium);
   letter-spacing: -0.025em;
 }
-.comptes__summary {
+.accounts__summary {
   margin: 0;
   color: var(--grey-700);
 }
-.comptes__search {
+.accounts__search {
   min-width: 260px;
 }
-.comptes__filters {
+.accounts__filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.comptes__table-wrap {
+.accounts__table-wrap {
   overflow-x: auto;
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
 }
-.comptes__table {
+.accounts__table {
   width: 100%;
   min-width: 1130px;
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
 }
-.comptes__table th {
+.accounts__table th {
   text-align: left;
   padding: var(--space-3) var(--space-4);
   background: var(--grey-50);
@@ -59,12 +59,12 @@
   text-transform: uppercase;
   color: var(--grey-700);
 }
-.comptes__table td {
+.accounts__table td {
   padding: var(--space-4);
   border-bottom: 1px solid var(--grey-50);
   vertical-align: middle;
 }
-.comptes__sort {
+.accounts__sort {
   all: unset;
   cursor: pointer;
   font: inherit;
@@ -74,21 +74,21 @@
     outline-offset: 2px;
   }
 }
-.comptes__num {
+.accounts__num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.comptes__actions {
+.accounts__actions {
   text-align: right;
 }
-.comptes__name {
+.accounts__name {
   font-weight: 600;
 }
-.comptes__email {
+.accounts__email {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
 }
-.comptes__tag {
+.accounts__tag {
   display: inline-block;
   margin-top: var(--space-1);
   font-family: var(--font-label);
@@ -98,15 +98,15 @@
   text-transform: uppercase;
   color: var(--pumas-gold-text);
 }
-.comptes__row--self {
+.accounts__row--self {
   box-shadow: inset 3px 0 0 var(--black);
 }
-.comptes__chips {
+.accounts__chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-.comptes__chip {
+.accounts__chip {
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--grey-50);
@@ -114,7 +114,7 @@
   color: var(--grey-700);
   font-size: 12.5px;
 }
-.comptes__role {
+.accounts__role {
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--font-label);
@@ -145,21 +145,21 @@
     color: var(--ink);
   }
 }
-.comptes__no-role {
+.accounts__no-role {
   font-style: italic;
   color: var(--grey-400);
   font-size: 12.5px;
 }
-.comptes__legend,
-.comptes__empty {
+.accounts__legend,
+.accounts__empty {
   color: var(--grey-400);
   font: var(--mat-sys-body-small);
 }
-.comptes__error {
+.accounts__error {
   color: var(--mat-sys-error);
 }
-// Mobile (écran 06)
-.comptes__cards {
+// Mobile (screen 06)
+.accounts__cards {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -167,7 +167,7 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-.comptes__card {
+.accounts__card {
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
@@ -179,7 +179,7 @@
     box-shadow: inset 3px 0 0 var(--black);
   }
 }
-.comptes__card-head {
+.accounts__card-head {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
@@ -188,7 +188,7 @@
     min-height: 44px;
   }
 }
-.comptes__card-grid {
+.accounts__card-grid {
   margin: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;

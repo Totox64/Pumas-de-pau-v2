@@ -1,6 +1,6 @@
 import type { AccountDto, OfficialAccountDto } from '@pumas/shared-contracts';
 import {
-  countSansRole,
+  countWithoutRole,
   matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
@@ -73,7 +73,7 @@ describe('account-filters', () => {
     expect(list[0].id).toBe('1');
   });
   it('compte les comptes sans rôle', () => {
-    expect(countSansRole([base, accented, none])).toBe(1);
+    expect(countWithoutRole([base, accented, none])).toBe(1);
   });
 });
 

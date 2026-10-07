@@ -38,7 +38,7 @@ function setup(authOverrides: Partial<AuthService> = {}) {
   return { fixture, fakeAuth };
 }
 
-/** Renseigne les champs du formulaire via le DOM (`input` + événement natif). */
+/** Fills in the form fields through the DOM (`input` + native event). */
 function fillForm(
   compiled: HTMLElement,
   values: {

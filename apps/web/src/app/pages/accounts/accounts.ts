@@ -25,9 +25,9 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/comptes/comptes.service';
+import { ComptesService } from '../../core/accounts/comptes.service';
 import {
-  countSansRole,
+  countWithoutRole,
   matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
@@ -36,7 +36,7 @@ import {
   type OfficialSortKey,
   type SortDir,
   type SortKey,
-} from '../../core/comptes/account-filters';
+} from '../../core/accounts/account-filters';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officiels/officiels-affichage';
 import {
@@ -74,7 +74,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  *   dialog (design screen 07).
  */
 @Component({
-  selector: 'app-comptes',
+  selector: 'app-accounts',
   imports: [
     DatePipe,
     NgTemplateOutlet,
@@ -88,12 +88,12 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
     MatInputModule,
     MatSnackBarModule,
   ],
-  templateUrl: './comptes.html',
-  styleUrl: './comptes.scss',
+  templateUrl: './accounts.html',
+  styleUrl: './accounts.scss',
 })
-export class Comptes implements OnInit {
-  private readonly comptes = inject(ComptesService);
-  private readonly referentiel = inject(ReferentielService);
+export class Accounts implements OnInit {
+  private readonly accountsService = inject(ComptesService);
+  private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -145,7 +145,9 @@ export class Comptes implements OnInit {
       this.sortDir(),
     ),
   );
-  protected readonly sansRole = computed(() => countSansRole(this.accounts()));
+  protected readonly withoutRole = computed(() =>
+    countWithoutRole(this.accounts()),
+  );
   protected readonly categoryName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.categories().map((c) => [c.id, c.name])),
   );
@@ -161,18 +163,18 @@ export class Comptes implements OnInit {
     );
     if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
-    // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel
-    // (catégories/équipes) : la liste réduite (`scope: 'officiels'`) n'en a
-    // de toute façon pas besoin.
+    // An officiel-admin without the bureau-admin role has no access to the
+    // referential (categories/teams): the reduced list (`scope: 'officiels'`)
+    // does not need it anyway.
     if (hasRole(this.auth.roles(), 'bureau-admin')) {
-      this.referentiel.listCategories().subscribe({
+      this.referentialService.listCategories().subscribe({
         next: (c) => this.categories.set(c),
         error: () =>
           this.errorMessage.set(
             'Impossible de charger les catégories du référentiel.',
           ),
       });
-      this.referentiel.listTeams().subscribe({
+      this.referentialService.listTeams().subscribe({
         next: (t) => this.teams.set(t),
         error: () =>
           this.errorMessage.set(
@@ -182,12 +184,12 @@ export class Comptes implements OnInit {
     }
   }
 
-  /** `GET /users`, projeté par le serveur selon l'appelant (`scope`) :
-   * chargement initial (`ngOnInit`) et rechargement forcé quand un dialogue
-   * signale que la liste locale est périmée (compte supprimé entre-temps par
-   * un autre membre — `USER_NOT_FOUND`). */
+  /** `GET /users`, projected by the server according to the caller (`scope`):
+   * initial load (`ngOnInit`) and forced reload when a dialog reports that
+   * the local list is stale (account deleted in the meantime by another
+   * member — `USER_NOT_FOUND`). */
   private loadAccounts(): void {
-    this.comptes.list().subscribe({
+    this.accountsService.list().subscribe({
       next: (res) => {
         this.scope.set(res.scope);
         if (res.scope === 'all') this.accounts.set([...res.accounts]);
@@ -209,7 +211,7 @@ export class Comptes implements OnInit {
     this.filter.set(filter);
   }
 
-  /** Clic sur un en-tête : même clé → inverse le sens, sinon tri ascendant. */
+  /** Click on a header: same key → reverse the direction, otherwise ascending sort. */
   protected setSort(key: SortKey): void {
     if (this.sortKey() === key) {
       this.sortDir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -258,18 +260,18 @@ export class Comptes implements OnInit {
             { duration: 5000 },
           );
         } else {
-          // 'stale' : le compte n'existe plus côté serveur (USER_NOT_FOUND).
-          // La liste locale est périmée — on la recharge réellement au lieu
-          // de se contenter de fermer le dialogue.
+          // 'stale': the account no longer exists on the server
+          // (USER_NOT_FOUND). The local list is stale — we actually reload it
+          // instead of just closing the dialog.
           this.loadAccounts();
         }
       });
   }
 
-  /** Le serveur a déjà révoqué la session (DT-032) : l'appel de déconnexion
-   * ne sert qu'à effacer le cookie. S'il échoue, le cookie restant pointe vers
-   * une session supprimée : on peut nettoyer l'état local sans risque, et on
-   * renvoie au login dans les deux cas. */
+  /** The server has already revoked the session (DT-032): the logout call
+   * only serves to clear the cookie. If it fails, the remaining cookie points
+   * to a deleted session: the local state can safely be cleaned up, and the
+   * user is sent back to login in both cases. */
   private logoutAfterSelfRolesChange(): void {
     const toLogin = () => {
       void this.router.navigateByUrl('/login');
@@ -288,9 +290,9 @@ export class Comptes implements OnInit {
     });
   }
 
-  /** Dialogue « Diplômes », partagé par les deux périmètres (bureau-admin et
-   * officiel-admin) : seul `openEdit` (bureau-admin) donne accès aux autres
-   * champs, ce bouton-ci ne touche jamais qu'aux diplômes. */
+  /** "Diplômes" dialog, shared by both scopes (bureau-admin and
+   * officiel-admin): only `openEdit` (bureau-admin) gives access to the other
+   * fields, this button only ever touches the diplomas. */
   protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
     this.dialog
       .open<
@@ -324,12 +326,12 @@ export class Comptes implements OnInit {
   }
 
   /**
-   * Nom d'une équipe, ou son id brut si le référentiel local ne la connaît
-   * plus (rattachement obsolète). Isolé en méthode TS (plutôt qu'un `??`
-   * inline dans le template) : le vérificateur de type des templates
-   * Angular considère `Record<string, string>[key]` toujours défini
-   * (TS sans `noUncheckedIndexedAccess`) et signalerait `??` comme mort code
-   * (NG8102) si on l'écrivait directement dans `comptes.html`.
+   * Name of a team, or its raw id if the local referential no longer knows it
+   * (obsolete attachment). Isolated as a TS method (rather than an inline `??`
+   * in the template): the Angular template type checker considers
+   * `Record<string, string>[key]` always defined (TS without
+   * `noUncheckedIndexedAccess`) and would flag `??` as dead code (NG8102) if
+   * it were written directly in `accounts.html`.
    */
   protected resolveTeamName(id: string): string {
     return this.teamName()[id] ?? id;

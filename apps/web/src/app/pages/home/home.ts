@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 
-/** Accueil. Un connecté **sans rôle** voit le bandeau « attend ses accès » (design écran 08). */
+/** Home page. A logged-in user **without a role** sees the "waiting for access" banner (design screen 08). */
 @Component({
   selector: 'app-home',
   template: `

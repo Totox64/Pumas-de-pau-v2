@@ -12,7 +12,7 @@ import {
   OFFICIAL_DIPLOMAS,
   type DiplomaCode,
 } from '@pumas/shared-contracts';
-import { ComptesService } from '../../core/comptes/comptes.service';
+import { ComptesService } from '../../core/accounts/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
 
 export interface CompteDiplomesDialogData {
