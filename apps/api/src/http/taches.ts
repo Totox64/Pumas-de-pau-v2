@@ -18,7 +18,7 @@ export function programmerEnArrierePlan(
   const gardee = tache.catch((cause) => {
     console.error('tâche différée en échec', cause);
   });
-  let ctx: ExecutionContext | undefined;
+  let ctx: Context<AppEnv>['executionCtx'] | undefined;
   try {
     ctx = c.executionCtx;
   } catch {
