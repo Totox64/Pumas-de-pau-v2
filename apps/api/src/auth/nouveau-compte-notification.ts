@@ -1,4 +1,4 @@
-import type { Role } from '@pumas/shared-contracts';
+import { accountsUrl, type Role } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { envoyerPush, type NotificationPush } from '../push/envoyer';
 import { reserverCreneauKv } from '../push/fenetre-kv';
@@ -29,7 +29,7 @@ export const NOTIFICATION_NOUVEAU_COMPTE: NotificationPush = {
   titre: 'Nouveau compte à activer',
   corps:
     'Un nouveau compte attend ses rôles. Attribuez-lui ses accès depuis la page Comptes.',
-  url: '/comptes?filtre=sans-role',
+  url: accountsUrl('sans-role'),
 };
 
 /** Environ une notification « nouveau compte » par fenêtre de 10 min (approximatif). */

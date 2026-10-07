@@ -366,6 +366,23 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(el.textContent).not.toContain('Aguirre');
   });
 
+  it("en scope all, affiche exactement les 7 chips, dans l'ordre", () => {
+    const { el } = setup();
+
+    const libelles = Array.from(el.querySelectorAll('mat-chip-option')).map(
+      (c) => c.textContent?.trim(),
+    );
+    expect(libelles).toEqual([
+      'Tous',
+      'Joueur',
+      'Coach',
+      'Officiel',
+      'Admin officiels',
+      'Bureau',
+      'Sans rôle',
+    ]);
+  });
+
   it('valeur inconnue → « Tous », sans message', () => {
     const { el } = setup(vi.fn(), { filtre: 'inconnu' });
 

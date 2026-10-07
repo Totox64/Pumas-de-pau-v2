@@ -12,25 +12,27 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  ACCOUNT_FILTERS,
+  ACCOUNT_FILTER_QUERY_PARAM,
   hasRole,
+  isAccountFilter,
   type AccountDto,
+  type AccountFilter,
   type CategoryDto,
   type OfficialAccountDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { roleLabel } from '../../core/auth/role-label';
+import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
 import { ComptesService } from '../../core/comptes/comptes.service';
 import {
   countSansRole,
-  isAccountFilter,
   matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
   sortOfficials,
-  type AccountFilter,
   type OfficialSortKey,
   type SortDir,
   type SortKey,
@@ -47,6 +49,17 @@ import {
   type CompteDiplomesDialogData,
   type CompteDiplomesDialogResult,
 } from './compte-diplomes-dialog';
+
+/**
+ * Libellés des chips de filtre. Exhaustif : un nouveau rôle dans `ROLES` ne
+ * compile pas sans libellé. Les rôles viennent de `ROLE_LABELS` (source
+ * unique) ; seuls « Tous » et « Sans rôle » sont propres à la page.
+ */
+const FILTER_LABELS: Record<AccountFilter, string> = {
+  ...ROLE_LABELS,
+  tous: 'Tous',
+  'sans-role': 'Sans rôle',
+};
 
 /**
  * Page **Comptes**, ouverte à deux périmètres reflétés depuis `GET /users`
@@ -103,15 +116,10 @@ export class Comptes implements OnInit {
   protected readonly filters: readonly {
     value: AccountFilter;
     label: string;
-  }[] = [
-    { value: 'tous', label: 'Tous' },
-    { value: 'joueur', label: 'Joueur' },
-    { value: 'coach', label: 'Coach' },
-    { value: 'officiel', label: 'Officiel' },
-    { value: 'officiel-admin', label: 'Admin officiels' },
-    { value: 'bureau-admin', label: 'Bureau' },
-    { value: 'sans-role', label: 'Sans rôle' },
-  ];
+  }[] = ACCOUNT_FILTERS.map((value) => ({
+    value,
+    label: FILTER_LABELS[value],
+  }));
 
   protected readonly isHandset = toSignal(
     this.breakpoints.observe(Breakpoints.Handset).pipe(map((r) => r.matches)),
@@ -149,7 +157,9 @@ export class Comptes implements OnInit {
     // `?filtre=` (clic sur la notification « nouveau compte », DF-009) : lu
     // une seule fois au chargement, valeur inconnue ignorée ; pas de
     // synchronisation URL ↔ chips ensuite.
-    const filtre = this.route.snapshot.queryParamMap.get('filtre');
+    const filtre = this.route.snapshot.queryParamMap.get(
+      ACCOUNT_FILTER_QUERY_PARAM,
+    );
     if (isAccountFilter(filtre)) this.filter.set(filtre);
     this.loadAccounts();
     // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel

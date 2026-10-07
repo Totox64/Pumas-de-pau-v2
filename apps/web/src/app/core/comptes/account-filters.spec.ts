@@ -1,7 +1,6 @@
 import type { AccountDto, OfficialAccountDto } from '@pumas/shared-contracts';
 import {
   countSansRole,
-  isAccountFilter,
   matchesFilter,
   matchesOfficialSearch,
   matchesSearch,
@@ -105,27 +104,5 @@ describe('officiels (périmètre officiel-admin)', () => {
       '1',
       '2',
     ]);
-  });
-});
-
-describe('isAccountFilter', () => {
-  it('accepte « tous », chaque rôle et « sans-role »', () => {
-    for (const v of [
-      'tous',
-      'joueur',
-      'coach',
-      'officiel',
-      'officiel-admin',
-      'bureau-admin',
-      'sans-role',
-    ]) {
-      expect(isAccountFilter(v), v).toBe(true);
-    }
-  });
-
-  it('refuse tout le reste (null, casse, inconnu, non-chaîne)', () => {
-    for (const v of [null, undefined, '', 'Sans-Role', 'admin', 42, {}]) {
-      expect(isAccountFilter(v), String(v)).toBe(false);
-    }
   });
 });
