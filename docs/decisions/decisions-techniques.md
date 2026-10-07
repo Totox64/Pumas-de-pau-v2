@@ -596,25 +596,25 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DF-009 · arbitrage humain
-- **Décision** : émission via `@block65/webcrypto-web-push` ; clés VAPID par env (privée en
-  secret Worker, publique en `[env.*.vars]`) ; payload ngsw, sans service worker custom.
-  Best effort via `waitUntil`, sans retry, TTL 24 h ; `envoyerPush` sans rejet ; lectures
-  D1 par lots de 100. D1 `push_subscriptions` : 10 abonnements par compte (FIFO), purge en
-  cascade et sur 404/410, jamais sur 403 (rotation = purge manuelle). Anti-SSRF : endpoint
-  limité à FCM, Mozilla, WNS et Apple (frontière de point), 2048 caractères, clés aux
-  tailles exactes, sans redirection. Auto-test : 1 envoi/compte/10 s (KV `CACHE`). Logs
-  sans endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
+- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
+  clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
+  ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
+  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100. D1
+  `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
+  purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
+  manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
+  sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
+  redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`). Logs sans
+  endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
-  libs Node ; auto-test en KV `SESSIONS`/D1 ; purge sur 403 (clé mal posée = table vidée) ;
-  réassignation refusée d'un endpoint connu (casse le navigateur partagé, risque accepté).
-- **Impact** : émetteur métier dans son module domaine (`push/` neutre), planifié par la route
-  via `waitUntil`, sans rejet, destinataires résolus à l'envoi, fenêtre anti-rafale propre en
-  KV `CACHE`. Budget ~50 sous-requêtes : DF-009 (par rôle, non broadcast) ≈ 4 + 10 × N
-  `bureau-admin` (10 appareils max) ; escalade (`push_outbox` + Cron) à quelques
-  `bureau-admin` ; helper de fenêtre KV à factoriser au 3e usage. Nouveau push service =
-  liste à étendre ; `/notifications` lazy (DT-022) ; après rotation, muets jusqu'à l'auto-test.
+  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
+  posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
+  partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
+- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
+  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
+  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ---
 

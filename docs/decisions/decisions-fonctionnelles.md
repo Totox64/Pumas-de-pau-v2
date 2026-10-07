@@ -169,7 +169,7 @@ pas l'historique du raisonnement.
 - **Décision** : chaque inscription (`POST /auth/register`) notifie en push tous les
   comptes `bureau-admin`, hors du chemin de réponse et best effort. Contenu fixe et
   anonyme (aucun prénom, nom, email ni âge) ; le clic ouvre `/comptes` filtrée sur
-  « Sans rôle ». Au plus une notification par fenêtre de 10 min, consommée seulement
+  « Sans rôle ». Environ une notification par fenêtre de 10 min, consommée seulement
   s'il existe au moins un destinataire ; KV en échec = pas d'envoi. L'inscrit lit
   « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
   d'accueil).

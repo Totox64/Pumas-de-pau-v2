@@ -31,7 +31,7 @@ export const NOTIFICATION_NOUVEAU_COMPTE: NotificationPush = {
   url: '/comptes?filtre=sans-role',
 };
 
-/** Au plus une notification « nouveau compte » par fenêtre de 10 min. */
+/** Environ une notification « nouveau compte » par fenêtre de 10 min (approximatif). */
 export const NOUVEAU_COMPTE_MIN_INTERVAL_MS = 10 * 60 * 1000;
 
 /** Clé KV unique (pas liée à un compte) : horodatage du dernier envoi. */
