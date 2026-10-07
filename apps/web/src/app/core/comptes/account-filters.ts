@@ -2,7 +2,6 @@ import type {
   AccountDto,
   AccountFilter,
   OfficialAccountDto,
-  Role,
 } from '@pumas/shared-contracts';
 
 export type SortKey =
