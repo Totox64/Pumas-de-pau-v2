@@ -240,6 +240,12 @@ export class FakeStatement {
         .sort((x, y) => x.role.localeCompare(y.role));
       return { results: rows as T[] };
     }
+    if (sql.startsWith('SELECT user_id FROM user_roles WHERE role = ?')) {
+      const rows = db.userRoles
+        .filter((r) => r.role === a[0])
+        .map((r) => ({ user_id: r.user_id }));
+      return { results: rows as T[] };
+    }
     if (sql.startsWith('SELECT user_id, role FROM user_roles ORDER BY role')) {
       const rows = [...db.userRoles].sort((x, y) =>
         x.role.localeCompare(y.role),

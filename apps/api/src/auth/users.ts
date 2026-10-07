@@ -271,6 +271,16 @@ export class UserRepository {
     return row?.n ?? 0;
   }
 
+  /** Ids des comptes portant exactement `role` (émetteurs push : destinataires
+   * résolus par l'appelant, DF-008). Ordre non garanti. */
+  async idsWithRole(role: Role): Promise<string[]> {
+    const { results } = await this.db
+      .prepare('SELECT user_id FROM user_roles WHERE role = ?')
+      .bind(role)
+      .all<{ user_id: string }>();
+    return results.map((r) => r.user_id);
+  }
+
   /**
    * Remplace tous les champs éditables. Écriture en `batch` D1 (atomique) :
    * ligne `users`, puis resynchronisation complète de `user_roles` et
