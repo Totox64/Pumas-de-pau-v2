@@ -20,14 +20,15 @@ import {
 } from '../push/subscriptions';
 
 /**
- * Socle de notifications push (spec 2026-09-25, §4). Tout en `requireAuth` :
- * l'abonnement est un réglage du compte connecté, borné à ses propres
- * appareils. Le PUT réassigne un endpoint déjà connu (navigateur partagé).
+ * Push notification foundation (spec 2026-09-25, §4). Everything behind
+ * `requireAuth`: the subscription is a setting of the signed-in account,
+ * bound to its own devices. The PUT reassigns an already known endpoint
+ * (shared browser).
  */
 export const pushRoute = new Hono<AppEnv>();
 
-/** Contenu de l'auto-test (maquette écran 05). Aucun nominatif (DF). */
-const NOTIFICATION_TEST: NotificationPush = {
+/** Self-test content (mockup screen 05). Nothing identifying (DF). */
+const TEST_NOTIFICATION: NotificationPush = {
   type: 'test',
   titre: 'Notifications activées',
   corps: 'Cet appareil recevra les notifications du club.',
@@ -40,8 +41,8 @@ const NOTIFICATION_TEST: NotificationPush = {
  * Timestamp of the last send in the `CACHE` KV (ephemeral state, outside
  * sessions); best effort, mechanism in `reserveKvSlot`.
  */
-const cleDernierTest = (userId: string) => `push-test:${userId}`;
-const refusCadence = (c: Context<AppEnv>) =>
+const lastTestKey = (userId: string) => `push-test:${userId}`;
+const rateLimitRefusal = (c: Context<AppEnv>) =>
   error(
     c,
     429,
@@ -55,8 +56,8 @@ pushRoute.get('/push/cle-publique', requireAuth, (c) => {
 });
 
 pushRoute.put('/push/abonnement', requireAuth, async (c) => {
-  const corps = await readJson(c);
-  if (!isValidPushSubscription(corps)) {
+  const body = await readJson(c);
+  if (!isValidPushSubscription(body)) {
     return error(
       c,
       400,
@@ -65,17 +66,17 @@ pushRoute.put('/push/abonnement', requireAuth, async (c) => {
     );
   }
   await upsertSubscription(c.env.DB, {
-    endpoint: corps.endpoint,
+    endpoint: body.endpoint,
     userId: c.get('session').userId,
-    p256dh: corps.p256dh,
-    auth: corps.auth,
+    p256dh: body.p256dh,
+    auth: body.auth,
   });
   return c.body(null, 204);
 });
 
 pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
-  const corps = await readJson(c);
-  if (!isPushEndpointRequest(corps)) {
+  const body = await readJson(c);
+  if (!isPushEndpointRequest(body)) {
     return error(
       c,
       400,
@@ -83,18 +84,18 @@ pushRoute.delete('/push/abonnement', requireAuth, async (c) => {
       'Endpoint invalide.',
     );
   }
-  // Borné au compte courant ; idempotent (204 même si rien à supprimer).
+  // Bound to the current account; idempotent (204 even if nothing to delete).
   await deleteSubscriptionOfUser(
     c.env.DB,
-    corps.endpoint,
+    body.endpoint,
     c.get('session').userId,
   );
   return c.body(null, 204);
 });
 
 pushRoute.post('/push/test', requireAuth, async (c) => {
-  const corps = await readJson(c);
-  if (!isPushEndpointRequest(corps)) {
+  const body = await readJson(c);
+  if (!isPushEndpointRequest(body)) {
     return error(
       c,
       400,
@@ -102,8 +103,8 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
       'Endpoint invalide.',
     );
   }
-  const abonnement = await getSubscription(c.env.DB, corps.endpoint);
-  if (!abonnement || abonnement.user_id !== c.get('session').userId) {
+  const subscription = await getSubscription(c.env.DB, body.endpoint);
+  if (!subscription || subscription.user_id !== c.get('session').userId) {
     return error(
       c,
       404,
@@ -114,16 +115,16 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
   // Refusal (429) also on KV failure: never a 500 nor an unthrottled send.
   const allowed = await reserveKvSlot(
     c.env.CACHE,
-    cleDernierTest(abonnement.user_id),
+    lastTestKey(subscription.user_id),
     PUSH_TEST_MIN_INTERVAL_MS,
     'push-test',
   );
-  if (!allowed) return refusCadence(c);
-  // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
-  // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
+  if (!allowed) return rateLimitRefusal(c);
+  // Best effort outside the response path (spec §5): 202 = accepted, receipt
+  // is not guaranteed (the front end displays it as is, screen 03).
   runInBackground(
     c,
-    envoyerAuxAbonnements(c.env, [abonnement], NOTIFICATION_TEST),
+    envoyerAuxAbonnements(c.env, [subscription], TEST_NOTIFICATION),
   );
   return c.body(null, 202);
 });

@@ -3,9 +3,9 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 
 /**
- * Tests d'intégration des endpoints d'auth via `app.request()` (DT-016), avec
- * bindings D1/KV mockés. Un **cookie jar** minimal rejoue les cookies entre
- * requêtes pour simuler un navigateur (session cookie signé).
+ * Integration tests of the auth endpoints through `app.request()` (DT-016),
+ * with mocked D1/KV bindings. A minimal **cookie jar** replays the cookies
+ * between requests to simulate a browser (signed session cookie).
  */
 function harness() {
   const app = createApp();

@@ -1,11 +1,11 @@
 /**
- * Doubles de test **en mémoire** des bindings Cloudflare (D1 / KV) — DT-016.
- * Fake D1 **unique** du Worker (dette DT-028 résorbée) : `users` +
+ * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
+ * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
  * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
- * `event_official_responses` / `push_subscriptions`. Pas un moteur SQL :
- * reconnaissance par motif des requêtes émises par les repositories.
- * Contraintes simulées : UNIQUE(email), UNIQUE(licence_number) partiel,
+ * `event_official_responses` / `push_subscriptions`. Not an SQL engine:
+ * pattern matching on the queries issued by the repositories.
+ * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * cascade users → user_roles / user_teams / user_diplomas /
  * event_official_responses / push_subscriptions, teams →
  * team_official_defaults, events → match_officials /
@@ -127,7 +127,7 @@ export class FakeD1Database {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
   }
 
-  /** Comme D1 : exécute séquentiellement (atomicité non simulée). */
+  /** Like D1: runs sequentially (atomicity not simulated). */
   async batch(statements: FakeStatement[]): Promise<{ success: true }[]> {
     const out: { success: true }[] = [];
     for (const s of statements) out.push(await s.run());
@@ -464,7 +464,7 @@ export class FakeStatement {
       }
       return { success: true };
     }
-    // ── categories / teams / players : INSERT/UPDATE/DELETE du référentiel ──
+    // ── categories / teams / players : INSERT/UPDATE/DELETE of the reference data ──
     if (sql.startsWith('INSERT INTO categories')) {
       const [id, name] = a as [string, string];
       db.categories.push({ id, name, created_at: ts, updated_at: ts });
@@ -639,7 +639,7 @@ export class FakeStatement {
       removeAll(db.officialResponses, (r) => r.event_id === a[0]);
       return { success: true };
     }
-    // ── officiels ─────────────────────────────────────────────────────────
+    // ── officials ─────────────────────────────────────────────────────────
     if (sql.startsWith('DELETE FROM user_diplomas WHERE user_id = ?')) {
       removeAll(db.userDiplomas, (r) => r.user_id === a[0]);
       return { success: true };
@@ -785,7 +785,7 @@ export class FakeStatement {
       ];
       const row = db.pushSubscriptions.find((r) => r.endpoint === endpoint);
       if (row) {
-        // Réassignation à un autre compte : `created_at` remis à neuf.
+        // Reassignment to another account: `created_at` is reset.
         if (row.user_id !== userId) row.created_at = ts;
         row.user_id = userId;
         row.p256dh = p256dh;
@@ -842,8 +842,8 @@ interface KvEntry {
 }
 
 /**
- * Fake KV supportant `get`/`put` (avec `expirationTtl`)/`delete`. L'expiration
- * est évaluée à la lecture (suffisant pour les tests de session).
+ * Fake KV supporting `get`/`put` (with `expirationTtl`)/`delete`. Expiry is
+ * evaluated on read (enough for the session tests).
  */
 export class FakeKVNamespace {
   private readonly store = new Map<string, KvEntry>();
@@ -874,12 +874,12 @@ export class FakeKVNamespace {
     this.store.delete(key);
   }
 
-  /** Nombre d'entrées vivantes (assertions de test). */
+  /** Number of live entries (test assertions). */
   get size(): number {
     return this.store.size;
   }
 
-  /** Clés vivantes (assertions de test). */
+  /** Live keys (test assertions). */
   keys(): string[] {
     return [...this.store.keys()];
   }

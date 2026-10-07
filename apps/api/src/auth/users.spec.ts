@@ -143,13 +143,13 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
     const { repo, db } = makeRepo();
     const admin = await seedAccount(repo, 'admin@x.fr');
     const admin2 = await seedAccount(repo, 'admin2@x.fr');
-    const officielAdmin = await seedAccount(repo, 'oa@x.fr');
+    const officialAdmin = await seedAccount(repo, 'oa@x.fr');
     await seedAccount(repo, 'sans-role@x.fr');
     db.userRoles.push(
       { user_id: admin.id, role: 'bureau-admin' },
       { user_id: admin.id, role: 'coach' },
       { user_id: admin2.id, role: 'bureau-admin' },
-      { user_id: officielAdmin.id, role: 'officiel-admin' },
+      { user_id: officialAdmin.id, role: 'officiel-admin' },
     );
 
     const ids = await repo.idsWithRole('bureau-admin');
