@@ -633,6 +633,23 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ;
   les déconnexions volontaires ou forcées ne posent pas de `retour`.
 
+### [DT-040] Langue du code : anglais, migration au fichier touché
+- 2026-10-07 · actée · liens : DT-013, DT-036, DT-039 · arbitrage humain
+- **Décision** : le code est écrit en anglais : identifiants, noms de fichiers et de
+  dossiers, commentaires. Tout fichier de code créé ou modifié passe **entièrement** en
+  anglais dans le même changement. Restent en français : textes affichés à l'utilisateur
+  et docs (`docs/`), routes, paramètres d'URL et valeurs de données (clés KV, `type` de
+  notification push), messages de log, titres de tests (`describe`/`it`).
+- **Pourquoi** : une seule langue pour le code, sans PR de renommage global ni blocs de
+  commentaires bilingues.
+- **Écarté** : nouveau code seulement (le français ne disparaît jamais des fichiers
+  existants) ; PR de renommage global (diff massif et conflits avec les chantiers en
+  cours).
+- **Impact** : un identifiant importé d'un fichier non touché garde son nom jusqu'à ce
+  que son fichier de définition soit touché ; renommer un export met à jour ses usages
+  sans faire basculer ces fichiers ; les diffs grossissent au premier passage sur un
+  fichier ; les valeurs exceptées ne changent pas pour ne casser ni liens ni données.
+
 ---
 
 ## Points ouverts / différés
