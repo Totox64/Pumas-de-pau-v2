@@ -11,7 +11,7 @@ const context = (executionCtx: () => unknown) =>
   }) as unknown as Context<AppEnv>;
 
 describe('runInBackground', () => {
-  it('confie la tâche à waitUntil quand un context existe', async () => {
+  it('confie la tâche à waitUntil quand un contexte existe', async () => {
     const waitUntil = vi.fn();
     let done = false;
     const task = Promise.resolve().then(() => {
@@ -28,7 +28,7 @@ describe('runInBackground', () => {
     expect(done).toBe(true);
   });
 
-  it('sans context : ne lève pas et la tâche s’exécute', async () => {
+  it('sans contexte : ne lève pas et la tâche s’exécute', async () => {
     let done = false;
     const task = Promise.resolve().then(() => {
       done = true;
@@ -53,7 +53,7 @@ describe('runInBackground', () => {
       .mockImplementation(() => undefined);
     runInBackground(
       context(() => {
-        throw new Error('pas de context');
+        throw new Error('pas de contexte');
       }),
       Promise.reject(new Error('boom')),
     );

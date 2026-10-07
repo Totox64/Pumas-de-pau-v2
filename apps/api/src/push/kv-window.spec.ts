@@ -25,7 +25,7 @@ describe('reserveKvSlot', () => {
     vi.restoreAllMocks();
   });
 
-  it('autorise le premier call et écrit l’horodatage', async () => {
+  it('autorise le premier appel et écrit l’horodatage', async () => {
     expect(await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL)).toBe(
       true,
     );
@@ -33,7 +33,7 @@ describe('reserveKvSlot', () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it('refuse sous l’interval, autorise à l’intervalle', async () => {
+  it('refuse sous l’intervalle, autorise à l’intervalle', async () => {
     await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL);
     vi.setSystemTime(Date.now() + TEN_MINUTES - 1);
     expect(await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL)).toBe(
@@ -58,7 +58,7 @@ describe('reserveKvSlot', () => {
   });
 
   it.each(['abc', '', '-5', '0'])(
-    'refuse la value illisible %j avec un log',
+    'refuse la valeur illisible %j avec un log',
     async (value) => {
       await kv.put(KEY, value);
       expect(await reserveKvSlot(asKv(kv), KEY, TEN_MINUTES, LOG_LABEL)).toBe(
