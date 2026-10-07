@@ -41,7 +41,13 @@ Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
 compte fraîchement inscrit démarre **sans rôle** : connecté, il ne voit rien
 de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
-bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`).
+bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`)
+expliquant que « Le bureau est informé de votre inscription et doit vous
+attribuer un rôle. En attendant, vous avez accès aux informations publiques
+du club et à votre profil. » : l'inscription déclenche une notification push
+aux `bureau-admin`
+([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
+[`notifications-push.md`](notifications-push.md)).
 La restriction DF-006 porte sur le **nominatif de l'effectif joueur** (fiche
 joueur) : l'**identité de compte** (prénom, nom, date de naissance, âge)
 affichée par la page comptes est un jeu de données distinct, inhérent à
@@ -126,7 +132,13 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
   second clic sur la même colonne) ; un bandeau de synthèse affiche le nombre
   de comptes et de comptes sans rôle ; chaque ligne/carte signale
-  visuellement le compte courant (« Vous »). L'édition ouvre
+  visuellement le compte courant (« Vous »). Le paramètre d'URL
+  `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
+  chargement, validé par la garde `isAccountFilter`
+  (`apps/web/src/app/core/comptes/account-filters.ts`), une valeur absente
+  ou inconnue donnant « Tous » ; ignoré en périmètre `officiel-admin`, sans
+  synchronisation ultérieure URL ↔ chips. C'est la cible de la notification
+  « nouveau compte » (`/comptes?filtre=sans-role`, DF-009). L'édition ouvre
   `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
   équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
   `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
@@ -157,7 +169,9 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   Référentiel et Comptes (pas de fetch).
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
-  côté back.
+  côté back ; le message de succès est « Inscription réussie ! Le bureau est
+  informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
+  connecter. ».
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
 - Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`
@@ -229,7 +243,10 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   propre compte.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
   avec `firstName`, `lastName`, `birthDate` en plus d'email/mot de passe ; le
-  compte est créé sans rôle.
+  compte est créé sans rôle et le bureau en est informé par notification
+  push (DF-009).
+- **Retrouver les comptes à activer** : `/comptes?filtre=sans-role` (cible de
+  la notification) ouvre la page sur le chip « Sans rôle ».
 
 ## Périmètre & limites connues
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
@@ -258,6 +275,7 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
+  [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte),
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
@@ -277,4 +295,4 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-07

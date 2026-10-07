@@ -64,7 +64,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 
 - **Parcours de compte en deux temps** (DT-005) : auto-inscription libre avec
   identité obligatoire, puis attribution des rôles par un `bureau-admin`
-  depuis la page comptes. Il n'y a pas d'auto-élévation de privilège : un
+  depuis la page comptes. L'inscription prévient les `bureau-admin` par
+  notification push (best effort, une par fenêtre de 10 min, payload anonyme,
+  envoyée hors du chemin de réponse : `201`/`400`/`409` inchangés — DF-009,
+  détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas d'auto-élévation de privilège : un
   nouveau compte démarre toujours **sans rôle**.
 - **`register` ne connecte pas automatiquement** : l'API ne pose pas de cookie
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
@@ -220,7 +223,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 
 - **S'inscrire** : `POST /auth/register` (ou écran `/register`) avec identité
   complète → compte créé **sans rôle**, puis se connecter séparément via
-  `/login`. Le bureau attribue ensuite les rôles depuis `/comptes`.
+  `/login`. Le bureau est informé de l'inscription (notification push) et
+  attribue ensuite les rôles depuis `/comptes`.
 - **Se connecter / se déconnecter** : `POST /auth/login` /
   `POST /auth/logout` (ou écrans `/login`, bouton déconnexion du shell).
 - **Consulter son profil courant** : `GET /auth/me` (ou
@@ -292,4 +296,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-07
