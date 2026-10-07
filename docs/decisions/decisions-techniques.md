@@ -626,9 +626,12 @@ courant**, pas l'historique du raisonnement.
   initial, y compris une fois décodée, pas de caractère de contrôle, hors `/login`
   et `/register`), sinon vers `/`. Le connecté sans le rôle va sur `/access-denied`,
   sans `retour`.
-- **Pourquoi** : les liens profonds (notifications push, DF-009) doivent survivre à une session expirée.
-- **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture depuis une notification) ; aucune validation (open-redirect et boucle sur `/login`).
-- **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ; les déconnexions volontaires ou forcées ne posent pas de `retour`.
+- **Pourquoi** : les liens profonds (notifications push, DF-009) doivent survivre à une
+  session expirée.
+- **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture
+  depuis une notification) ; aucune validation (open-redirect et boucle sur `/login`).
+- **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ;
+  les déconnexions volontaires ou forcées ne posent pas de `retour`.
 
 ---
 

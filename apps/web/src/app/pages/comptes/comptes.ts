@@ -64,7 +64,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
 /**
  * **Accounts** page, open at two scopes reflected from `GET /users`
  * (`UsersListResponse.scope`, GDPR filtering on the server side, DT-006):
- * - `bureau-admin` (`scope: 'all'`): all accounts read-only (desktop table,
+ * - `bureau-admin` (`scope: 'all'`): all accounts listed (desktop table,
  *   mobile cards, design screens 02/06), header sorting, search, role
  *   filters (preselectable via `?filtre=`, e.g. `sans-role` from the "new
  *   account" notification); edit and delete through a **row dialog**; a

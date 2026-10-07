@@ -15,7 +15,7 @@ export function loginRedirect(router: Router, url: string): UrlTree {
   );
 }
 
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 /**

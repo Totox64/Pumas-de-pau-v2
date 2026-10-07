@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppEnv } from '../bindings';
 import { runInBackground } from './background-task';
 
@@ -11,6 +11,8 @@ const context = (executionCtx: () => unknown) =>
   }) as unknown as Context<AppEnv>;
 
 describe('runInBackground', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('confie la tâche à waitUntil quand un contexte existe', async () => {
     const waitUntil = vi.fn();
     let done = false;
@@ -43,7 +45,6 @@ describe('runInBackground', () => {
     await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0][0]).toBe('tâche différée en échec');
-    errorSpy.mockRestore();
   });
 
   it('sans contexte : ne lève pas et la tâche s’exécute', async () => {
