@@ -7,9 +7,9 @@ import {
 } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import {
-  CLE_DERNIER_ENVOI_NOUVEAU_COMPTE,
-  NOUVEAU_COMPTE_MIN_INTERVAL_MS,
-} from '../auth/nouveau-compte-notification';
+  NEW_ACCOUNT_LAST_SENT_KEY,
+  NEW_ACCOUNT_MIN_INTERVAL_MS,
+} from '../auth/new-account-notification';
 import type { AppEnv } from '../bindings';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
@@ -492,8 +492,8 @@ describe('routes push (spec §4)', () => {
 
     type H = Awaited<ReturnType<typeof harness>>;
 
-    /** Compte connecté + abonné sur `endpoint`, puis cookie oublié. */
-    async function abonne(h: H, email: string, endpoint: string) {
+    /** Account logged in and subscribed on `endpoint`, then cookie forgotten. */
+    async function subscribe(h: H, email: string, endpoint: string) {
       await h.connecter(email);
       await h.request(
         '/api/push/abonnement',
@@ -502,14 +502,14 @@ describe('routes push (spec §4)', () => {
       h.deconnecterCookie();
     }
 
-    /** Donne `bureau-admin` en base (lu à l'envoi, pas figé en session). */
-    function promouvoir(h: H, email: string) {
+    /** Grants `bureau-admin` in the database (read at send time, not frozen in the session). */
+    function promote(h: H, email: string) {
       const user = h.db.users.find((u) => u.email === email);
       if (!user) throw new Error(`compte ${email} absent`);
       h.db.userRoles.push({ user_id: user.id, role: 'bureau-admin' });
     }
 
-    const inscrire = (h: H, email: string) =>
+    const register = (h: H, email: string) =>
       h.request(
         '/api/auth/register',
         json('POST', {
@@ -523,28 +523,28 @@ describe('routes push (spec §4)', () => {
 
     it('pousse aux appareils des bureau-admin, et à eux seuls ; 201 inchangé', async () => {
       const h = await harness();
-      // Ordre important : les comptes sans le rôle s'inscrivent AVANT qu'un
-      // bureau-admin existe, sinon leur propre inscription le notifierait.
-      await abonne(
+      // Order matters: accounts without the role register BEFORE a
+      // bureau-admin exists, otherwise their own registration would notify it.
+      await subscribe(
         h,
         'coach@x.fr',
         'https://fcm.googleapis.com/fcm/send/coach',
       );
-      await abonne(
+      await subscribe(
         h,
         'admin@x.fr',
         'https://fcm.googleapis.com/fcm/send/admin-1',
       );
-      await abonne(
+      await subscribe(
         h,
         'admin@x.fr',
         'https://fcm.googleapis.com/fcm/send/admin-2',
       );
-      promouvoir(h, 'admin@x.fr');
+      promote(h, 'admin@x.fr');
       await h.attendreDifferes();
       fetchMock.mockClear();
 
-      const res = await inscrire(h, 'lucas@x.fr');
+      const res = await register(h, 'lucas@x.fr');
 
       expect(res.status).toBe(201);
       await h.attendreDifferes();
@@ -554,52 +554,50 @@ describe('routes push (spec §4)', () => {
         'https://fcm.googleapis.com/fcm/send/admin-2',
       ]);
       await expect(
-        h.cache.get(CLE_DERNIER_ENVOI_NOUVEAU_COMPTE),
+        h.cache.get(NEW_ACCOUNT_LAST_SENT_KEY),
       ).resolves.not.toBeNull();
     });
 
     it('une rafale d’inscriptions dans la fenêtre ne produit qu’un envoi', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       const h = await harness();
-      await abonne(
+      await subscribe(
         h,
         'admin@x.fr',
         'https://fcm.googleapis.com/fcm/send/admin',
       );
       await h.attendreDifferes();
-      promouvoir(h, 'admin@x.fr');
+      promote(h, 'admin@x.fr');
       fetchMock.mockClear();
 
-      await inscrire(h, 'l1@x.fr');
+      await register(h, 'l1@x.fr');
       vi.advanceTimersByTime(4 * 60 * 1000);
-      await inscrire(h, 'l2@x.fr');
+      await register(h, 'l2@x.fr');
       vi.advanceTimersByTime(5 * 60 * 1000);
-      await inscrire(h, 'l3@x.fr');
+      await register(h, 'l3@x.fr');
       await h.attendreDifferes();
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
-      vi.advanceTimersByTime(NOUVEAU_COMPTE_MIN_INTERVAL_MS);
-      await inscrire(h, 'l4@x.fr');
+      vi.advanceTimersByTime(NEW_ACCOUNT_MIN_INTERVAL_MS);
+      await register(h, 'l4@x.fr');
       await h.attendreDifferes();
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('sans bureau-admin abonné : aucun fetch, fenêtre intacte', async () => {
       const h = await harness();
-      await abonne(
+      await subscribe(
         h,
         'coach@x.fr',
         'https://fcm.googleapis.com/fcm/send/coach',
       );
       fetchMock.mockClear();
 
-      await inscrire(h, 'lucas@x.fr');
+      await register(h, 'lucas@x.fr');
       await h.attendreDifferes();
 
       expect(fetchMock).not.toHaveBeenCalled();
-      await expect(
-        h.cache.get(CLE_DERNIER_ENVOI_NOUVEAU_COMPTE),
-      ).resolves.toBeNull();
+      await expect(h.cache.get(NEW_ACCOUNT_LAST_SENT_KEY)).resolves.toBeNull();
     });
   });
 });

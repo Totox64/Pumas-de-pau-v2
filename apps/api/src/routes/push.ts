@@ -9,10 +9,10 @@ import {
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
-import { programmerEnArrierePlan } from '../http/taches';
+import { runInBackground } from '../http/background-task';
 import { requireAuth } from '../middleware/auth';
 import { envoyerAuxAbonnements, type NotificationPush } from '../push/envoyer';
-import { reserverCreneauKv } from '../push/fenetre-kv';
+import { reserveKvSlot } from '../push/kv-window';
 import {
   deleteSubscriptionOfUser,
   getSubscription,
@@ -35,10 +35,10 @@ const NOTIFICATION_TEST: NotificationPush = {
 };
 
 /**
- * Limite de l'auto-test, par compte : un envoi au plus toutes les
- * `PUSH_TEST_MIN_INTERVAL_MS` (contrat partagé avec le front). Horodatage
- * du dernier envoi en KV `CACHE` (état éphémère, hors sessions) ; best
- * effort, mécanisme dans `reserverCreneauKv`.
+ * Self-test limit, per account: at most one send every
+ * `PUSH_TEST_MIN_INTERVAL_MS` (contract shared with the front end).
+ * Timestamp of the last send in the `CACHE` KV (ephemeral state, outside
+ * sessions); best effort, mechanism in `reserveKvSlot`.
  */
 const cleDernierTest = (userId: string) => `push-test:${userId}`;
 const refusCadence = (c: Context<AppEnv>) =>
@@ -111,17 +111,17 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
       'Abonnement inconnu pour ce compte.',
     );
   }
-  // Refus (429) aussi sur échec KV : jamais un 500 ni un envoi non limité.
-  const permis = await reserverCreneauKv(
+  // Refusal (429) also on KV failure: never a 500 nor an unthrottled send.
+  const allowed = await reserveKvSlot(
     c.env.CACHE,
     cleDernierTest(abonnement.user_id),
     PUSH_TEST_MIN_INTERVAL_MS,
     'push-test',
   );
-  if (!permis) return refusCadence(c);
+  if (!allowed) return refusCadence(c);
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
-  programmerEnArrierePlan(
+  runInBackground(
     c,
     envoyerAuxAbonnements(c.env, [abonnement], NOTIFICATION_TEST),
   );

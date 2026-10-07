@@ -16,12 +16,12 @@ function harness() {
     SESSION_SECRET: 'test-secret-please-change',
   } as unknown as AppEnv['Bindings'];
 
-  // `register` programme la notification du bureau via `waitUntil` (DF-009) :
-  // ExecutionContext factice pour capturer les tâches différées.
-  const differes: Promise<unknown>[] = [];
+  // `register` schedules the board notification via `waitUntil` (DF-009):
+  // fake ExecutionContext to capture the deferred tasks.
+  const deferredTasks: Promise<unknown>[] = [];
   const ctx = {
     waitUntil: (p: Promise<unknown>) => {
-      differes.push(p);
+      deferredTasks.push(p);
     },
     passThroughOnException: () => undefined,
   } as unknown as ExecutionContext;
@@ -44,8 +44,8 @@ function harness() {
     env,
     ctx,
     request,
-    differes: () => differes,
-    attendreDifferes: () => Promise.allSettled(differes),
+    deferred: () => deferredTasks,
+    awaitDeferred: () => Promise.allSettled(deferredTasks),
     clearClientCookie: () => {
       cookie = '';
     },
@@ -255,9 +255,9 @@ describe('POST /auth/register — notification du bureau (DF-009)', () => {
     const res = await register(h, 'newbie@example.com');
 
     expect(res.status).toBe(201);
-    expect(h.differes()).toHaveLength(1);
-    // Aucun bureau-admin dans cette base : la tâche se termine sans erreur.
-    await expect(h.attendreDifferes()).resolves.toEqual([
+    expect(h.deferred()).toHaveLength(1);
+    // No bureau-admin in this database: the task ends without error.
+    await expect(h.awaitDeferred()).resolves.toEqual([
       { status: 'fulfilled', value: undefined },
     ]);
   });
@@ -265,20 +265,20 @@ describe('POST /auth/register — notification du bureau (DF-009)', () => {
   it('ne programme rien quand l’inscription est refusée (409 email déjà pris, 400 corps invalide)', async () => {
     const h = harness();
     await register(h, 'newbie@example.com');
-    const avant = h.differes().length;
+    const countBefore = h.deferred().length;
 
     expect((await register(h, 'newbie@example.com')).status).toBe(409);
     expect(
       (await h.request('/api/auth/register', json({ email: 'x' }))).status,
     ).toBe(400);
 
-    expect(h.differes()).toHaveLength(avant);
+    expect(h.deferred()).toHaveLength(countBefore);
   });
 
   it('sans ExecutionContext : 201 quand même, pas de 500 après création', async () => {
     const h = harness();
 
-    // Pas de 4e argument : le getter `executionCtx` de Hono lève.
+    // No 4th argument: Hono's `executionCtx` getter throws.
     const res = await createApp().request(
       '/api/auth/register',
       json({

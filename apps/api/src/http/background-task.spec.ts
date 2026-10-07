@@ -1,0 +1,64 @@
+import type { Context } from 'hono';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppEnv } from '../bindings';
+import { runInBackground } from './background-task';
+
+const context = (executionCtx: () => unknown) =>
+  ({
+    get executionCtx() {
+      return executionCtx();
+    },
+  }) as unknown as Context<AppEnv>;
+
+describe('runInBackground', () => {
+  it('confie la tâche à waitUntil quand un context existe', async () => {
+    const waitUntil = vi.fn();
+    let done = false;
+    const task = Promise.resolve().then(() => {
+      done = true;
+    });
+
+    runInBackground(
+      context(() => ({ waitUntil })),
+      task,
+    );
+
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    await waitUntil.mock.calls[0][0];
+    expect(done).toBe(true);
+  });
+
+  it('sans context : ne lève pas et la tâche s’exécute', async () => {
+    let done = false;
+    const task = Promise.resolve().then(() => {
+      done = true;
+    });
+
+    expect(() =>
+      runInBackground(
+        context(() => {
+          throw new Error('This context has no ExecutionContext');
+        }),
+        task,
+      ),
+    ).not.toThrow();
+
+    await task;
+    expect(done).toBe(true);
+  });
+
+  it('journalise une tâche rejetée sans rejeter', async () => {
+    const errorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    runInBackground(
+      context(() => {
+        throw new Error('pas de context');
+      }),
+      Promise.reject(new Error('boom')),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
+  });
+});

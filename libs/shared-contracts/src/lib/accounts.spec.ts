@@ -2,7 +2,7 @@ import {
   ACCOUNT_FILTER_QUERY_PARAM,
   accountsUrl,
   isAccountFilter,
-} from './comptes';
+} from './accounts';
 
 describe('isAccountFilter', () => {
   it('accepte « tous », chaque rôle et « sans-role »', () => {

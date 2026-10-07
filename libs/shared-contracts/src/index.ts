@@ -6,4 +6,4 @@ export * from './lib/referentiel';
 export * from './lib/evenements';
 export * from './lib/officiels';
 export * from './lib/push';
-export * from './lib/comptes';
+export * from './lib/accounts';

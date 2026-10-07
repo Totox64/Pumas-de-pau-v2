@@ -360,8 +360,10 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
   it('?filtre=sans-role présélectionne le chip « Sans rôle » et filtre la liste', () => {
     const { el } = setup(vi.fn(), { filtre: 'sans-role' });
 
-    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
-    expect(actif?.textContent).toContain('Sans rôle');
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Sans rôle');
     expect(el.textContent).toContain('Sallaberry');
     expect(el.textContent).not.toContain('Aguirre');
   });
@@ -369,10 +371,10 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
   it("en scope all, affiche exactement les 7 chips, dans l'ordre", () => {
     const { el } = setup();
 
-    const libelles = Array.from(el.querySelectorAll('mat-chip-option')).map(
-      (c) => c.textContent?.trim(),
+    const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
+      c.textContent?.trim(),
     );
-    expect(libelles).toEqual([
+    expect(labels).toEqual([
       'Tous',
       'Joueur',
       'Coach',
@@ -386,16 +388,20 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
   it('valeur inconnue → « Tous », sans message', () => {
     const { el } = setup(vi.fn(), { filtre: 'inconnu' });
 
-    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
-    expect(actif?.textContent).toContain('Tous');
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Tous');
     expect(el.textContent).toContain('Aguirre');
     expect(el.textContent).toContain('Sallaberry');
   });
 
   it('absent → « Tous » (comportement inchangé)', () => {
     const { el } = setup();
-    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
-    expect(actif?.textContent).toContain('Tous');
+    const selectedChip = el.querySelector(
+      'mat-chip-option.mat-mdc-chip-selected',
+    );
+    expect(selectedChip?.textContent).toContain('Tous');
   });
 
   it('en périmètre officiel-admin (scope officiels), le paramètre est ignoré sans erreur', () => {

@@ -51,9 +51,9 @@ import {
 } from './compte-diplomes-dialog';
 
 /**
- * Libellés des chips de filtre. Exhaustif : un nouveau rôle dans `ROLES` ne
- * compile pas sans libellé. Les rôles viennent de `ROLE_LABELS` (source
- * unique) ; seuls « Tous » et « Sans rôle » sont propres à la page.
+ * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
+ * without a label. Roles come from `ROLE_LABELS` (single source); only "Tous"
+ * and "Sans rôle" are specific to this page.
  */
 const FILTER_LABELS: Record<AccountFilter, string> = {
   ...ROLE_LABELS,
@@ -66,9 +66,9 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  * (`UsersListResponse.scope`, filtrage RGPD côté serveur, DT-006) :
  * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
  *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
- *   filtres par rôle (présélectionnables par `?filtre=`, ex. `sans-role`
- *   depuis la notification « nouveau compte ») ; édition et suppression par
- *   **dialogue de ligne** ; une colonne Diplômes après Rôles.
+ *   role filters (preselectable via `?filtre=`, e.g. `sans-role` from the
+ *   "new account" notification); edit and delete through a **row dialog**; a
+ *   Diplômes column after Rôles.
  * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
  *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
  *   (design écran 07).
@@ -154,13 +154,12 @@ export class Comptes implements OnInit {
   );
 
   ngOnInit(): void {
-    // `?filtre=` (clic sur la notification « nouveau compte », DF-009) : lu
-    // une seule fois au chargement, valeur inconnue ignorée ; pas de
-    // synchronisation URL ↔ chips ensuite.
-    const filtre = this.route.snapshot.queryParamMap.get(
+    // `?filtre=` (click on the "new account" notification, DF-009): read
+    // once at load, unknown value ignored; no URL <-> chips sync afterwards.
+    const filterParam = this.route.snapshot.queryParamMap.get(
       ACCOUNT_FILTER_QUERY_PARAM,
     );
-    if (isAccountFilter(filtre)) this.filter.set(filtre);
+    if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
     // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel
     // (catégories/équipes) : la liste réduite (`scope: 'officiels'`) n'en a

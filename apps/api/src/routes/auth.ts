@@ -3,7 +3,7 @@ import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
-import { programmerEnArrierePlan } from '../http/taches';
+import { runInBackground } from '../http/background-task';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
 import {
@@ -11,7 +11,7 @@ import {
   UserRepository,
   toUserDto,
 } from '../auth/users';
-import { notifierBureauNouveauCompte } from '../auth/nouveau-compte-notification';
+import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { createSession, destroySession } from '../auth/session';
 import {
   clearSessionCookie,
@@ -25,8 +25,8 @@ import { requireAuth } from '../middleware/auth';
  * déconnexion, profil courant. Auth **maison** (DT-005 révisée) :
  * auto-inscription **avec identité** (`firstName`/`lastName`/`birthDate`),
  * compte créé **sans rôle** — attribution des rôles ensuite par le
- * `bureau-admin` (cf. `routes/users.ts`). L'inscription prévient les
- * `bureau-admin` par push (DF-009, `auth/nouveau-compte-notification.ts`).
+ * `bureau-admin` (cf. `routes/users.ts`). Registration notifies the
+ * `bureau-admin`s by push (DF-009, `auth/new-account-notification.ts`).
  *
  * Sécurité : mots de passe hachés **PBKDF2** (DT-012), sessions **cookie signé +
  * KV** (DT-004/005), messages d'erreur **génériques** (pas d'énumération de
@@ -124,10 +124,10 @@ export const authRoute = new Hono<AppEnv>()
       }
       throw err;
     }
-    // Prévenir les bureau-admin (DF-009) : best effort, hors du chemin de
-    // réponse et hors du `try` de création (seule la création y est
-    // interprétée), jamais d'effet sur le 201 (l'émetteur ne rejette jamais).
-    programmerEnArrierePlan(c, notifierBureauNouveauCompte(c.env));
+    // Notify the bureau-admins (DF-009): best effort, outside the response
+    // path and outside the creation `try` (only creation is interpreted
+    // there), never affects the 201 (the emitter never rejects).
+    runInBackground(c, notifyBoardOfNewAccount(c.env));
     return c.json({ user: toUserDto(user) }, 201);
   })
   .post('/auth/login', async (c) => {

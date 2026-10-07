@@ -271,8 +271,8 @@ export class UserRepository {
     return row?.n ?? 0;
   }
 
-  /** Ids des comptes portant exactement `role` (émetteurs push : destinataires
-   * résolus par l'appelant, DF-008). Ordre non garanti. */
+  /** Ids of the accounts carrying exactly `role` (push emitters: recipients
+   * resolved by the caller, DF-008). Order not guaranteed. */
   async idsWithRole(role: Role): Promise<string[]> {
     const { results } = await this.db
       .prepare('SELECT user_id FROM user_roles WHERE role = ?')
