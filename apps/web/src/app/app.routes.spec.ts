@@ -110,7 +110,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       null,
     );
 
-    expect(router.url).toBe('/login');
+    expect(router.url).toBe('/login?retour=%2Fespace-coach');
   });
 
   it("(b) un coach est bloqué sur l'espace bureau-admin", async () => {
@@ -360,7 +360,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
         null,
       );
 
-      expect(router.url).toBe('/login');
+      expect(router.url).toBe('/login?retour=%2Freferentiel%2Fjoueurs');
     });
   });
 });

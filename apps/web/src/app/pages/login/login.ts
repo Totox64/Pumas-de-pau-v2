@@ -8,13 +8,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { safeReturnPath } from '../../core/auth/safe-return-path';
 
 /**
  * Écran de connexion (US-001). Formulaire réactif Material, mobile-first.
  *
- * En cas de succès, redirige vers l'accueil (`/`) — l'état de session est mis
+ * En cas de succès, redirige vers la page demandée (`?retour=`, chemin interne sûr
+ * uniquement, voir `safeReturnPath`) ou à défaut vers l'accueil (`/`) — l'état de session est mis
  * à jour par `AuthService.login` (signal `currentUser`), consommé ensuite par
  * le shell et les gardes de route. En cas d'échec, affiche un message
  * **générique** (pas de détail sur la cause exacte : compte inexistant vs mot
@@ -36,6 +38,7 @@ import { AuthService } from '../../core/auth/auth.service';
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly form = this.formBuilder.group({
@@ -59,7 +62,9 @@ export class Login {
     this.auth.login({ email, password }).subscribe({
       next: () => {
         this.submitting.set(false);
-        void this.router.navigateByUrl('/');
+        void this.router.navigateByUrl(
+          safeReturnPath(this.route.snapshot.queryParamMap.get('retour')),
+        );
       },
       error: () => {
         this.submitting.set(false);

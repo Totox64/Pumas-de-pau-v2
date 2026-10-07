@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { UrlTree, provideRouter } from '@angular/router';
+import { Router, UrlTree, provideRouter } from '@angular/router';
 import type {
   ActivatedRouteSnapshot,
   RouterStateSnapshot,
@@ -37,6 +37,7 @@ class FakeAuthService {
 function runGuard(
   role: Role | readonly Role[],
   fake: FakeAuthService,
+  url = '/',
 ): Promise<boolean | UrlTree> {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -48,7 +49,7 @@ function runGuard(
   return TestBed.runInInjectionContext(() => {
     const result = roleGuard(role)(
       {} as ActivatedRouteSnapshot,
-      {} as RouterStateSnapshot,
+      { url } as RouterStateSnapshot,
     );
     return firstValueFrom(result as Observable<boolean | UrlTree>);
   });
@@ -57,14 +58,28 @@ function runGuard(
 describe('roleGuard', () => {
   it('redirige un visiteur vers /login', async () => {
     const result = await runGuard('coach', new FakeAuthService());
-    expect((result as UrlTree).toString()).toBe('/login');
+    expect((result as UrlTree).toString()).toBe('/login?retour=%2F');
+  });
+
+  it('redirige un visiteur vers /login en retenant l’URL demandée (retour)', async () => {
+    const result = (await runGuard(
+      'bureau-admin',
+      new FakeAuthService(),
+      '/comptes?filtre=sans-role',
+    )) as UrlTree;
+    expect(result.queryParams).toEqual({
+      retour: '/comptes?filtre=sans-role',
+    });
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe(
+      '/login?retour=%2Fcomptes%3Ffiltre%3Dsans-role',
+    );
   });
 
   it('redirige un connecté sans le rôle vers /access-denied (bureau-admin sans coach)', async () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
     fake.rolesValue = ['bureau-admin'];
-    const result = await runGuard('coach', fake);
+    const result = await runGuard('coach', fake, '/coach/x');
     expect((result as UrlTree).toString()).toBe('/access-denied');
   });
 
@@ -96,6 +111,6 @@ describe('roleGuard', () => {
           new FakeAuthService(),
         )) as UrlTree
       ).toString(),
-    ).toBe('/login');
+    ).toBe('/login?retour=%2F');
   });
 });
