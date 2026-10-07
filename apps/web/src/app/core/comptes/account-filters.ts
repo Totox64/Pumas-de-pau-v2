@@ -1,3 +1,4 @@
+import { ROLES } from '@pumas/shared-contracts';
 import type {
   AccountDto,
   OfficialAccountDto,
@@ -5,6 +6,21 @@ import type {
 } from '@pumas/shared-contracts';
 
 export type AccountFilter = 'tous' | Role | 'sans-role';
+
+/** Valeurs acceptées par le chip de filtre (et par `?filtre=` sur `/comptes`). */
+export const ACCOUNT_FILTERS: readonly AccountFilter[] = [
+  'tous',
+  ...ROLES,
+  'sans-role',
+];
+
+/** Garde pure pour une valeur venue de l'URL : inconnue → `false`. */
+export function isAccountFilter(value: unknown): value is AccountFilter {
+  return (
+    typeof value === 'string' &&
+    (ACCOUNT_FILTERS as readonly string[]).includes(value)
+  );
+}
 export type SortKey =
   'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
 export type SortDir = 'asc' | 'desc';

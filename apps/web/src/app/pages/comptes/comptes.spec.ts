@@ -6,7 +6,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type {
@@ -68,7 +73,7 @@ const ACCOUNTS = [
   }),
 ];
 
-function setup(dialogOpen = vi.fn()) {
+function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
   TestBed.configureTestingModule({
     imports: [Comptes],
     providers: [
@@ -76,6 +81,12 @@ function setup(dialogOpen = vi.fn()) {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
+      },
       {
         provide: AuthService,
         useValue: {
@@ -135,7 +146,10 @@ const OFFICIALS: OfficialAccountDto[] = [
   },
 ];
 
-function setupOfficiels(dialogOpen = vi.fn()) {
+function setupOfficiels(
+  dialogOpen = vi.fn(),
+  queryParams: Record<string, string> = {},
+) {
   TestBed.configureTestingModule({
     imports: [Comptes],
     providers: [
@@ -143,6 +157,12 @@ function setupOfficiels(dialogOpen = vi.fn()) {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
+      },
       {
         provide: AuthService,
         useValue: {
@@ -333,5 +353,38 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(
       el.querySelector('[data-testid="account-row"]')?.textContent,
     ).toContain('AF1');
+  });
+});
+
+describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)', () => {
+  it('?filtre=sans-role présélectionne le chip « Sans rôle » et filtre la liste', () => {
+    const { el } = setup(vi.fn(), { filtre: 'sans-role' });
+
+    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
+    expect(actif?.textContent).toContain('Sans rôle');
+    expect(el.textContent).toContain('Sallaberry');
+    expect(el.textContent).not.toContain('Aguirre');
+  });
+
+  it('valeur inconnue → « Tous », sans message', () => {
+    const { el } = setup(vi.fn(), { filtre: 'inconnu' });
+
+    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
+    expect(actif?.textContent).toContain('Tous');
+    expect(el.textContent).toContain('Aguirre');
+    expect(el.textContent).toContain('Sallaberry');
+  });
+
+  it('absent → « Tous » (comportement inchangé)', () => {
+    const { el } = setup();
+    const actif = el.querySelector('mat-chip-option.mat-mdc-chip-selected');
+    expect(actif?.textContent).toContain('Tous');
+  });
+
+  it('en périmètre officiel-admin (scope officiels), le paramètre est ignoré sans erreur', () => {
+    const { el } = setupOfficiels(vi.fn(), { filtre: 'sans-role' });
+
+    expect(el.querySelector('mat-chip-option')).toBeNull();
+    expect(el.textContent).toContain(OFFICIALS[0].lastName);
   });
 });

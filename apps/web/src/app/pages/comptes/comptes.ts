@@ -10,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   hasRole,
   type AccountDto,
@@ -25,6 +25,7 @@ import { ComptesService } from '../../core/comptes/comptes.service';
 import {
   countSansRole,
   matchesFilter,
+  isAccountFilter,
   matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
@@ -52,7 +53,8 @@ import {
  * (`UsersListResponse.scope`, filtrage RGPD côté serveur, DT-006) :
  * - `bureau-admin` (`scope: 'all'`) : tous les comptes en lecture (tableau
  *   desktop, cartes mobile — design écrans 02/06), tri par en-tête, recherche,
- *   filtres par rôle ; édition et suppression par **dialogue de ligne** ; une
+ *   filtres par rôle (présélectionnables par `?filtre=`, ex. `sans-role`
+ *   depuis la notification « nouveau compte ») ; édition et suppression par **dialogue de ligne** ; une
  *   colonne Diplômes après Rôles.
  * - `officiel-admin` (`scope: 'officiels'`) : liste réduite aux comptes
  *   officiels, sans naissance ni licence ; seule action, le dialogue Diplômes
@@ -84,6 +86,7 @@ export class Comptes implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly scope = signal<'all' | 'officiels'>('all');
   protected readonly accounts = signal<AccountDto[]>([]);
@@ -143,6 +146,11 @@ export class Comptes implements OnInit {
   );
 
   ngOnInit(): void {
+    // `?filtre=` (clic sur la notification « nouveau compte », DF-009) : lu
+    // une seule fois au chargement, valeur inconnue ignorée ; pas de
+    // synchronisation URL ↔ chips ensuite.
+    const filtre = this.route.snapshot.queryParamMap.get('filtre');
+    if (isAccountFilter(filtre)) this.filter.set(filtre);
     this.loadAccounts();
     // L'officiel-admin sans le rôle bureau-admin n'a pas accès au référentiel
     // (catégories/équipes) : la liste réduite (`scope: 'officiels'`) n'en a
