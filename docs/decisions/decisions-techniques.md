@@ -616,6 +616,13 @@ courant**, pas l'historique du raisonnement.
   `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
   (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
+### [DT-039] Retour à la page demandée après connexion
+- 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
+- **Décision** : pour un non-connecté, `authGuard` et `roleGuard` redirigent vers `/login?retour=<URL demandée>` (query comprise). Après connexion, la page Login navigue vers cette URL si `safeReturnPath` la juge interne et sûre (un seul `/` initial, pas de caractère de contrôle, hors `/login` et `/register`), sinon vers `/`. Le connecté sans le rôle va sur `/access-denied`, sans `retour`.
+- **Pourquoi** : les liens profonds (notifications push, DF-009) doivent survivre à une session expirée.
+- **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture depuis une notification) ; aucune validation (open-redirect et boucle sur `/login`).
+- **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ; les déconnexions volontaires ou forcées ne posent pas de `retour`.
+
 ---
 
 ## Points ouverts / différés
