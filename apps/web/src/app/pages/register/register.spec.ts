@@ -115,7 +115,7 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
     expect(compiled.textContent).toContain('8 caractères');
   });
 
-  it('envoie identité + identifiants et annonce un compte sans rôle', () => {
+  it('envoie identité + identifiants et annonce que le bureau est informé', () => {
     const { fixture, fakeAuth } = setup();
     fixture.detectChanges();
     const c = fixture.componentInstance;
@@ -137,7 +137,9 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
       birthDate: '1998-03-14',
     });
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('sans rôle');
+    expect(compiled.textContent).toContain(
+      'Inscription réussie ! Le bureau est informé de votre inscription et vous attribuera vos accès. Vous pouvez vous connecter.',
+    );
     expect(compiled.querySelector('a[routerLink="/login"]')).toBeTruthy();
   });
 

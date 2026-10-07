@@ -12,8 +12,9 @@ import { AuthService } from '../../core/auth/auth.service';
         <div class="home__banner" role="status">
           <strong>Votre compte attend ses accès</strong>
           <p>
-            Un membre du bureau doit vous attribuer un rôle. En attendant, vous
-            avez accès aux informations publiques du club et à votre profil.
+            Le bureau est informé de votre inscription et doit vous attribuer un
+            rôle. En attendant, vous avez accès aux informations publiques du
+            club et à votre profil.
           </p>
         </div>
       </section>

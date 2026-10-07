@@ -52,5 +52,8 @@ describe('Home', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Bonjour Lucas');
     expect(text).toContain('Votre compte attend ses accès');
+    expect(text).toContain(
+      'Le bureau est informé de votre inscription et doit vous attribuer un rôle.',
+    );
   });
 });
