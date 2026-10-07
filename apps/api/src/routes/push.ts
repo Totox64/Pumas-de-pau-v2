@@ -11,6 +11,7 @@ import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
 import { envoyerAuxAbonnements, type NotificationPush } from '../push/envoyer';
+import { reserverCreneauKv } from '../push/fenetre-kv';
 import {
   deleteSubscriptionOfUser,
   getSubscription,
@@ -35,16 +36,9 @@ const NOTIFICATION_TEST: NotificationPush = {
 /**
  * Limite de l'auto-test, par compte : un envoi au plus toutes les
  * `PUSH_TEST_MIN_INTERVAL_MS` (contrat partagé avec le front). Horodatage
- * du dernier envoi en KV `CACHE` (état éphémère, hors sessions), TTL d'au
- * moins 60 s (minimum KV) ; best effort (KV est à cohérence éventuelle entre
- * points de présence).
+ * du dernier envoi en KV `CACHE` (état éphémère, hors sessions) ; best
+ * effort, mécanisme dans `reserverCreneauKv`.
  */
-const KV_TTL_MIN_SECONDES = 60;
-/** TTL de l'horodatage : jamais plus court que l'intervalle qu'il garde. */
-const TTL_DERNIER_TEST_SECONDES = Math.max(
-  KV_TTL_MIN_SECONDES,
-  Math.ceil(PUSH_TEST_MIN_INTERVAL_MS / 1000),
-);
 const cleDernierTest = (userId: string) => `push-test:${userId}`;
 const refusCadence = (c: Context<AppEnv>) =>
   error(
@@ -116,42 +110,14 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
       'Abonnement inconnu pour ce compte.',
     );
   }
-  const cle = cleDernierTest(abonnement.user_id);
-  let brut: string | null;
-  try {
-    brut = await c.env.CACHE.get(cle);
-  } catch (cause) {
-    // Horodatage illisible : refus par défaut (429), comme un échec
-    // d'écriture ci-dessous, plutôt qu'un 500 ou un envoi non limité.
-    console.error('push-test: horodatage KV illisible', cause);
-    return refusCadence(c);
-  }
-  const maintenant = Date.now();
-  if (brut !== null) {
-    const dernier = Number(brut);
-    if (!Number.isFinite(dernier) || dernier <= 0) {
-      // Valeur que cette route n'écrit jamais (`String(Date.now())`) : refus
-      // par défaut aussi, résorbé à l'expiration de la clé.
-      console.error('push-test: horodatage KV invalide');
-      return refusCadence(c);
-    }
-    if (maintenant - dernier < PUSH_TEST_MIN_INTERVAL_MS) {
-      return refusCadence(c);
-    }
-  }
-  try {
-    await c.env.CACHE.put(cle, String(maintenant), {
-      expirationTtl: TTL_DERNIER_TEST_SECONDES,
-    });
-  } catch (cause) {
-    // KV refuse plus d'une écriture par seconde sur une même clé : un échec
-    // d'écriture sur cette clé signifie qu'un autre test vient tout juste
-    // d'y être horodaté. Refus par défaut (429), pas d'envoi — plutôt que de
-    // risquer de dépasser la cadence sur un accès concurrent. Rien
-    // d'identifiant dans le log (clé = id de compte seul).
-    console.error('push-test: horodatage KV non écrit', cause);
-    return refusCadence(c);
-  }
+  // Refus (429) aussi sur échec KV : jamais un 500 ni un envoi non limité.
+  const permis = await reserverCreneauKv(
+    c.env.CACHE,
+    cleDernierTest(abonnement.user_id),
+    PUSH_TEST_MIN_INTERVAL_MS,
+    'push-test',
+  );
+  if (!permis) return refusCadence(c);
   // Best effort hors du chemin de réponse (spec §5) : 202 = accepté, la
   // réception n'est pas garantie (le front l'affiche tel quel, écran 03).
   c.executionCtx.waitUntil(
