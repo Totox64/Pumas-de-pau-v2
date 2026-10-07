@@ -122,7 +122,8 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   `PUT /users/:id/diplomas`.
 - `core/comptes/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
-  email), `matchesFilter` (par rôle ou `sans-role`), `sortAccounts` (tri par
+  email), `matchesFilter` (par rôle ou `sans-role`, sur le type
+  `AccountFilter` du contrat partagé), `sortAccounts` (tri par
   colonne avec repli sur le nom), `countSansRole`.
 - `pages/comptes/` : la page `Comptes` (route `/comptes`,
   `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
@@ -134,11 +135,18 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   de comptes et de comptes sans rôle ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
-  chargement, validé par la garde `isAccountFilter`
-  (`apps/web/src/app/core/comptes/account-filters.ts`), une valeur absente
-  ou inconnue donnant « Tous » ; ignoré en périmètre `officiel-admin`, sans
-  synchronisation ultérieure URL ↔ chips. C'est la cible de la notification
-  « nouveau compte » (`/comptes?filtre=sans-role`, DF-009). L'édition ouvre
+  chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
+  valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
+  (`libs/shared-contracts/src/lib/accounts.ts`, qui porte aussi
+  `AccountFilter`, `ACCOUNT_FILTERS` et `accountsUrl(filter)`), une valeur
+  absente ou inconnue donnant « Tous » ; ignoré en périmètre
+  `officiel-admin`, sans synchronisation ultérieure URL ↔ chips. Les chips
+  sont dérivés de `ACCOUNT_FILTERS` avec une table de libellés exhaustive
+  basée sur `ROLE_LABELS`. Le paramètre `?filtre=` est la cible de la notification
+  « nouveau compte » (`accountsUrl('sans-role')`, soit
+  `/comptes?filtre=sans-role`, DF-009), y compris après une reconnexion
+  (retour à la page demandée, voir
+  [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
   `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
   équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
   `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
@@ -246,7 +254,8 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   compte est créé sans rôle et le bureau en est informé par notification
   push (DF-009).
 - **Retrouver les comptes à activer** : `/comptes?filtre=sans-role` (cible de
-  la notification) ouvre la page sur le chip « Sans rôle ».
+  la notification) ouvre la page sur le chip « Sans rôle » ; si la session a
+  expiré, la connexion ramène sur cette même URL.
 
 ## Périmètre & limites connues
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
@@ -279,6 +288,7 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
+  `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
   `libs/shared-contracts/src/lib/birth-date.ts`,
   `libs/shared-contracts/src/lib/officiels.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,

@@ -217,6 +217,15 @@ lue que la route n'écrit jamais (non numérique, vide ou non positive) — un
 échec d'écriture sur cette clé (plus d'une écriture par seconde) signifie
 qu'un autre test vient tout juste d'y être horodaté.
 
+### Fenêtre anti-rafale KV partagée (`apps/api/src/push/kv-window.ts`)
+`reserveKvSlot(cache, key, intervalMs, logLabel)` est le mécanisme commun à
+l'auto-test (`POST /push/test`) et à l'émetteur nouveau compte : il renvoie
+`true` et horodate la clé si l'envoi est permis, `false` sinon, sans jamais
+rejeter. Fenêtre approximative (lecture puis écriture non atomiques, KV à
+cohérence éventuelle) ; refus par défaut sur échec de lecture, valeur illisible
+ou échec d'écriture ; TTL jamais inférieur à l'intervalle ni à 60 s ; les logs
+ne contiennent jamais la clé (elle peut porter un identifiant de compte).
+
 ### Service d'émission — le contrat pour les émetteurs (`apps/api/src/push/envoyer.ts`)
 ```
 envoyerPush(env: Bindings, userIds: readonly string[], notif: NotificationPush): Promise<void>
@@ -233,8 +242,8 @@ C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) 
   loggé (`console.error`) et l'appel se termine normalement, jamais rejeté —
   contrat attendu par un appelant `waitUntil` (une exception non gérée dans
   `waitUntil` n'a aucun endroit où atterrir).
-- Best effort, sans retry : à appeler via `c.executionCtx.waitUntil(...)`,
-  jamais sur le chemin de réponse HTTP.
+- Best effort, sans retry : à appeler via `runInBackground(c, ...)`
+  (`waitUntil`), jamais sur le chemin de réponse HTTP.
 - TTL explicite 24 h (`options.ttl`, `buildPushPayload`) — la lib
   `@block65/webcrypto-web-push` applique par défaut 60 s si omis,
   insuffisant pour un appareil hors-ligne/en veille.
@@ -270,24 +279,33 @@ C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) 
 - `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
   la brique interne utilisée aussi par la route `POST /push/test`.
 
-### Premier émetteur : nouveau compte (`apps/api/src/auth/nouveau-compte-notification.ts`)
-`notifierBureauNouveauCompte(env)` prévient les `bureau-admin` qu'un compte
+### Premier émetteur : nouveau compte (`apps/api/src/auth/new-account-notification.ts`)
+`notifyBoardOfNewAccount(env)` prévient les `bureau-admin` qu'un compte
 vient de s'inscrire (DF-009). `POST /auth/register` l'appelle via
-`c.executionCtx.waitUntil` après la création du compte ; la réponse
-(`201`/`400`/`409`) ne dépend jamais de l'envoi.
+`runInBackground` (`apps/api/src/http/background-task.ts`) après la création
+du compte ; la réponse (`201`/`400`/`409`) ne dépend jamais de l'envoi.
+`runInBackground` passe par `waitUntil` quand un `ExecutionContext` existe,
+sinon lance la tâche sans l'attendre : une inscription réussie ne renvoie
+jamais `500` faute de contexte. L'auto-test (`POST /push/test`) l'utilise
+aussi.
 - **Destinataires** : tous les comptes `bureau-admin`
   (`UserRepository.idsWithRole`) ; ils reçoivent la notification sur leurs
   appareils abonnés, via `envoyerPush`.
 - **Payload fixe et anonyme** : type `nouveau-compte`, titre « Nouveau compte
   à activer », corps « Un nouveau compte attend ses rôles. Attribuez-lui ses
-  accès depuis la page Comptes. », `url` `/comptes?filtre=sans-role` (le clic
-  ouvre la page Comptes sur le chip « Sans rôle », voir
-  [`comptes.md`](comptes.md)). Aucune donnée de l'inscrit n'y figure.
+  accès depuis la page Comptes. » (constante `NEW_ACCOUNT_NOTIFICATION`),
+  `url` construite par `accountsUrl('sans-role')` de `@pumas/shared-contracts`
+  (`/comptes?filtre=sans-role` : le clic ouvre la page Comptes sur le chip
+  « Sans rôle », voir [`comptes.md`](comptes.md) ; un `bureau-admin` à la
+  session expirée se reconnecte puis revient sur cette même URL, voir
+  [`identite-et-droits.md`](identite-et-droits.md)). Aucune donnée de
+  l'inscrit n'y figure.
 - **Fenêtre anti-rafale de 10 min** : une seule notification par fenêtre,
-  quel que soit le nombre d'inscriptions. L'horodatage du dernier envoi est en
-  KV `CACHE`, clé `push-nouveau-compte:dernier-envoi`, et n'est consommé que
-  s'il existe au moins un destinataire (un bureau encore vide n'ouvre pas de
-  fenêtre).
+  quel que soit le nombre d'inscriptions (`NEW_ACCOUNT_MIN_INTERVAL_MS`).
+  L'horodatage du dernier envoi est en KV `CACHE`, clé
+  `NEW_ACCOUNT_LAST_SENT_KEY` (`push-nouveau-compte:dernier-envoi`), réservé
+  par `reserveKvSlot` (voir § Fenêtre anti-rafale KV partagée) et seulement
+  s'il existe au moins un destinataire (un bureau encore vide n'ouvre pas de fenêtre).
 - **Dégradation** : KV en échec ou valeur lue illisible → pas d'envoi,
   loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
   que `envoyerPush`).
@@ -365,7 +383,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 - **Émettre depuis un module métier** : résoudre les `userId`
   concernés, construire un `NotificationPush { type, titre, corps, url? }`
   sans nominatif de mineur, puis
-  `c.executionCtx.waitUntil(envoyerPush(c.env, userIds, notif))`.
+  `runInBackground(c, envoyerPush(c.env, userIds, notif))`.
 
 ## Périmètre & limites connues
 - **Un seul émetteur métier** : « nouveau compte » vers les `bureau-admin`
@@ -440,9 +458,13 @@ DT-003, au même titre que `SESSION_SECRET`).
   `isPushEndpointRequest`, liste blanche `PUSH_SERVICE_HOSTS`, tailles
   exactes des clés, intervalle de l'auto-test `PUSH_TEST_MIN_INTERVAL_MS`,
   codes d'erreur).
-- Back : `apps/api/src/auth/nouveau-compte-notification.ts` (premier
-  émetteur, fenêtre anti-rafale KV), `apps/api/src/routes/auth.ts` (appel
-  via `waitUntil`), `apps/api/src/auth/users.ts` (`idsWithRole`),
+- Contrat partagé (URL de la notification) :
+  `libs/shared-contracts/src/lib/accounts.ts` (`accountsUrl`).
+- Back : `apps/api/src/auth/new-account-notification.ts` (premier
+  émetteur), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
+  anti-rafale KV), `apps/api/src/http/background-task.ts`
+  (`runInBackground`), `apps/api/src/routes/auth.ts` (appel via
+  `runInBackground`), `apps/api/src/auth/users.ts` (`idsWithRole`),
   `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
   `CACHE`), `apps/api/src/push/subscriptions.ts` (repository D1, plafond de
   10 appareils, éviction du plus ancien), `apps/api/src/push/envoyer.ts`
