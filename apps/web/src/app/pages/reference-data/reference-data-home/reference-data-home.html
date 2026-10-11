@@ -1,0 +1,19 @@
+<app-page width="narrow" heading="Référentiel" [breadcrumb]="breadcrumb">
+  <p pageSummary>
+    Structure sportive du club : catégories, équipes et joueurs.
+  </p>
+  <mat-list>
+    <a mat-list-item routerLink="/referentiel/categories">
+      <mat-icon matListItemIcon>category</mat-icon>
+      <span matListItemTitle>Catégories</span>
+    </a>
+    <a mat-list-item routerLink="/referentiel/equipes">
+      <mat-icon matListItemIcon>groups</mat-icon>
+      <span matListItemTitle>Équipes</span>
+    </a>
+    <a mat-list-item routerLink="/referentiel/joueurs">
+      <mat-icon matListItemIcon>person</mat-icon>
+      <span matListItemTitle>Joueurs</span>
+    </a>
+  </mat-list>
+</app-page>

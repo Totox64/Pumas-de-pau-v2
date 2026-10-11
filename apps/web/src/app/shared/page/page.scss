@@ -1,0 +1,137 @@
+// Shared page frame (DT-041, charte §D/§E). Widths are the two charte
+// content widths; the compact breakpoint matches the shell's
+// `Breakpoints.Small` (< 960 px).
+:host {
+  display: block;
+  margin-inline: auto;
+}
+
+:host(.page--wide) {
+  max-width: 1180px;
+}
+
+:host(.page--narrow) {
+  max-width: 720px;
+}
+
+.page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-block-end: var(--space-8);
+}
+
+.page__headings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.page__context {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pumas-gold-text);
+}
+
+.page__crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.page__crumb-link {
+  color: var(--pumas-gold-text);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.page__crumb-separator {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  color: var(--grey-400);
+}
+
+.page__crumb-current {
+  color: var(--grey-700);
+}
+
+.page__title {
+  margin: 0;
+  font: 700 40px / 44px var(--font-sans);
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.page__summary {
+  margin-block-start: var(--space-1);
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--grey-700);
+
+  ::ng-deep p {
+    margin: 0;
+  }
+}
+
+.page__summary:empty,
+.page__actions:empty {
+  display: none;
+}
+
+.page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 959.98px) {
+  .page__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page__header:not(
+    :has(.page__context, .page__summary:not(:empty), .page__actions:not(:empty))
+  ) {
+    margin-block-end: 0;
+  }
+}

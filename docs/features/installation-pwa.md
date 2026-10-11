@@ -53,7 +53,9 @@ rappel textuel. Décidé et détaillé dans
 
 ### Page `/installation` (`apps/web/src/app/pages/installation/`)
 Route publique (`app.routes.ts`), lazy-loadée, titre « Installer
-l'application ». Composant `Installation` :
+l'application ». Composant `Installation`, en-tête `app-page` (DT-041, voir
+[`theme-club.md`](theme-club.md)) : sur-titre « Application », bascule d'OS
+dans les actions de l'en-tête :
 - `osChoisi` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
   sinon), modifiable par un sélecteur (`mat-button-toggle-group`, options
   Android / iPhone-iPad). À la construction, une présélection par lien
@@ -141,4 +143,4 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
   l'intégration complète du shell de navigation.
 
 ## Dernière mise à jour
-2026-09-26
+2026-10-11

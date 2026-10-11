@@ -19,7 +19,7 @@ import {
 } from '../../core/push/push.service';
 import { Notifications } from './notifications';
 
-/** Double de `PushService` : état et actions pilotables par test. */
+/** `PushService` double: state and actions driven by each test. */
 class FakePushService {
   readonly etat = signal<EtatPush>('desactive');
   readonly activer = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -32,7 +32,7 @@ class FakePushService {
   readonly rafraichirPermission = vi.fn();
 }
 
-/** Double d'`InstallationService` : suffisant pour le lien iOS et le guide plateforme. */
+/** `InstallationService` double: enough for the iOS link and platform guide. */
 class FakeInstallationService {
   readonly plateforme = signal<Plateforme>('autre');
   readonly estMobile = computed(() => this.plateforme() !== 'autre');
@@ -40,21 +40,21 @@ class FakeInstallationService {
 }
 
 interface Options {
-  etat?: EtatPush;
-  plateforme?: Plateforme;
-  installee?: boolean;
+  state?: EtatPush;
+  platform?: Plateforme;
+  installed?: boolean;
 }
 
-async function rendre({
-  etat = 'desactive',
-  plateforme = 'autre',
-  installee = false,
+async function render({
+  state = 'desactive',
+  platform = 'autre',
+  installed = false,
 }: Options = {}) {
   const push = new FakePushService();
-  push.etat.set(etat);
+  push.etat.set(state);
   const installation = new FakeInstallationService();
-  installation.plateforme.set(plateforme);
-  installation.estInstallee.set(installee);
+  installation.plateforme.set(platform);
+  installation.estInstallee.set(installed);
   TestBed.configureTestingModule({
     imports: [Notifications],
     providers: [
@@ -67,13 +67,13 @@ async function rendre({
       },
     ],
   });
-  const annonce = vi
+  const announce = vi
     .spyOn(TestBed.inject(LiveAnnouncer), 'announce')
     .mockResolvedValue();
   const fixture = TestBed.createComponent(Notifications);
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, push, installation, annonce };
+  return { fixture, push, installation, announce };
 }
 
 function q<T extends Element = HTMLElement>(
@@ -85,10 +85,14 @@ function q<T extends Element = HTMLElement>(
 
 describe('Notifications — en-tête et pied communs', () => {
   it('affiche le sur-titre, le titre, l’intro et le pied de page quel que soit l’état', async () => {
-    const { fixture } = await rendre({ etat: 'non-supporte' });
+    const { fixture } = await render({ state: 'non-supporte' });
     const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(html).toContain('Cet appareil');
     expect(q(fixture, 'h1')?.textContent).toContain('Notifications');
+    expect(q(fixture, '.page__kicker')?.textContent).toContain('Cet appareil');
+    expect(q(fixture, '.page__summary')?.textContent).toContain(
+      'Recevez les informations du club',
+    );
     expect(html).toContain(
       "Recevez les informations du club directement sur ce téléphone ou cet ordinateur, même quand l'application est fermée.",
     );
@@ -100,74 +104,74 @@ describe('Notifications — en-tête et pied communs', () => {
 
 describe('Notifications — état non-supporte', () => {
   it('affiche l’encart d’indisponibilité', async () => {
-    const { fixture } = await rendre({ etat: 'non-supporte' });
-    const encart = q(fixture, '[data-testid="etat-non-supporte"]');
-    expect(encart?.textContent).toContain('Indisponibles sur ce navigateur');
-    expect(encart?.textContent).toContain(
+    const { fixture } = await render({ state: 'non-supporte' });
+    const panel = q(fixture, '[data-testid="state-unsupported"]');
+    expect(panel?.textContent).toContain('Indisponibles sur ce navigateur');
+    expect(panel?.textContent).toContain(
       'Ce navigateur ne permet pas de recevoir les notifications du club. Ouvrez le site dans une version récente de Chrome, Firefox, Edge ou Safari.',
     );
-    expect(q(fixture, '[data-testid="etat-desactive"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="state-disabled"]')).toBeFalsy();
   });
 });
 
 describe('Notifications — état ios-non-installee', () => {
   it('affiche l’encart d’installation avec un lien vers /installation?os=ios', async () => {
-    const { fixture } = await rendre({ etat: 'ios-non-installee' });
-    const encart = q(fixture, '[data-testid="etat-ios"]');
-    expect(encart?.textContent).toContain("Installez d'abord l'application");
-    const lien = q<HTMLAnchorElement>(
+    const { fixture } = await render({ state: 'ios-non-installee' });
+    const panel = q(fixture, '[data-testid="state-ios"]');
+    expect(panel?.textContent).toContain("Installez d'abord l'application");
+    const link = q<HTMLAnchorElement>(
       fixture,
-      '[data-testid="lien-installation"]',
+      '[data-testid="installation-link"]',
     );
-    expect(lien?.textContent).toContain("Installer l'application");
-    expect(lien?.getAttribute('href')).toBe('/installation?os=ios');
+    expect(link?.textContent).toContain("Installer l'application");
+    expect(link?.getAttribute('href')).toBe('/installation?os=ios');
   });
 
   it('affiche l’icône partagée de l’app (chemin absolu)', async () => {
-    const { fixture } = await rendre({ etat: 'ios-non-installee' });
-    const icone = q<HTMLImageElement>(fixture, '[data-testid="etat-ios"] img');
-    expect(icone?.getAttribute('src')).toBe(ICONE_APP);
+    const { fixture } = await render({ state: 'ios-non-installee' });
+    const icon = q<HTMLImageElement>(fixture, '[data-testid="state-ios"] img');
+    expect(icon?.getAttribute('src')).toBe(ICONE_APP);
   });
 });
 
 describe('Notifications — état permission-refusee', () => {
   it('n’affiche que le guide Android quand la plateforme est android', async () => {
-    const { fixture } = await rendre({
-      etat: 'permission-refusee',
-      plateforme: 'android',
+    const { fixture } = await render({
+      state: 'permission-refusee',
+      platform: 'android',
     });
-    const encart = q(fixture, '[data-testid="etat-permission-refusee"]');
-    expect(encart?.textContent).toContain('Bloquées dans votre navigateur');
-    expect(encart?.textContent).toContain('Chrome, Android');
-    expect(encart?.textContent).not.toContain('iPhone, app installée');
-    expect(encart?.textContent).not.toContain('Ordinateur');
+    const panel = q(fixture, '[data-testid="state-permission-denied"]');
+    expect(panel?.textContent).toContain('Bloquées dans votre navigateur');
+    expect(panel?.textContent).toContain('Chrome, Android');
+    expect(panel?.textContent).not.toContain('iPhone, app installée');
+    expect(panel?.textContent).not.toContain('Ordinateur');
   });
 
   it('n’affiche que le guide iOS quand la plateforme est ios (app installée)', async () => {
-    const { fixture } = await rendre({
-      etat: 'permission-refusee',
-      plateforme: 'ios',
-      installee: true,
+    const { fixture } = await render({
+      state: 'permission-refusee',
+      platform: 'ios',
+      installed: true,
     });
-    const encart = q(fixture, '[data-testid="etat-permission-refusee"]');
-    expect(encart?.textContent).toContain('iPhone, app installée');
-    expect(encart?.textContent).not.toContain('Chrome, Android');
-    expect(encart?.textContent).not.toContain('Ordinateur');
+    const panel = q(fixture, '[data-testid="state-permission-denied"]');
+    expect(panel?.textContent).toContain('iPhone, app installée');
+    expect(panel?.textContent).not.toContain('Chrome, Android');
+    expect(panel?.textContent).not.toContain('Ordinateur');
   });
 
   it('n’affiche que le guide Ordinateur pour les autres plateformes', async () => {
-    const { fixture } = await rendre({
-      etat: 'permission-refusee',
-      plateforme: 'autre',
+    const { fixture } = await render({
+      state: 'permission-refusee',
+      platform: 'autre',
     });
-    const encart = q(fixture, '[data-testid="etat-permission-refusee"]');
-    expect(encart?.textContent).toContain('Ordinateur');
-    expect(encart?.textContent).not.toContain('Chrome, Android');
-    expect(encart?.textContent).not.toContain('iPhone, app installée');
+    const panel = q(fixture, '[data-testid="state-permission-denied"]');
+    expect(panel?.textContent).toContain('Ordinateur');
+    expect(panel?.textContent).not.toContain('Chrome, Android');
+    expect(panel?.textContent).not.toContain('iPhone, app installée');
   });
 
   it('relit la permission au retour sur l’onglet (visibilitychange)', async () => {
-    const { push } = await rendre({ etat: 'permission-refusee' });
+    const { push } = await render({ state: 'permission-refusee' });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(push.rafraichirPermission).toHaveBeenCalled();
   });
@@ -175,58 +179,58 @@ describe('Notifications — état permission-refusee', () => {
 
 describe('Notifications — état desactive', () => {
   it('affiche la pastille vide, le libellé et le bouton d’activation', async () => {
-    const { fixture } = await rendre({ etat: 'desactive' });
-    const encart = q(fixture, '[data-testid="etat-desactive"]');
-    expect(encart?.textContent).toContain('Désactivées sur cet appareil');
-    const bouton = q<HTMLButtonElement>(
+    const { fixture } = await render({ state: 'desactive' });
+    const panel = q(fixture, '[data-testid="state-disabled"]');
+    expect(panel?.textContent).toContain('Désactivées sur cet appareil');
+    const button = q<HTMLButtonElement>(
       fixture,
-      '[data-testid="bouton-activer"]',
+      '[data-testid="enable-button"]',
     );
-    expect(bouton?.textContent).toContain('Activer les notifications');
-    expect(bouton?.disabled).toBe(false);
-    expect(encart?.textContent).toContain(
+    expect(button?.textContent).toContain('Activer les notifications');
+    expect(button?.disabled).toBe(false);
+    expect(panel?.textContent).toContain(
       "Votre navigateur vous demandera l'autorisation.",
     );
   });
 
   it('désactive le bouton et affiche « Activation… » avec aria-busy pendant activer()', async () => {
-    const { fixture, push } = await rendre({ etat: 'desactive' });
-    let resoudre!: () => void;
+    const { fixture, push } = await render({ state: 'desactive' });
+    let release!: () => void;
     push.activer.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
-          resoudre = resolve;
+          release = resolve;
         }),
     );
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     fixture.detectChanges();
 
-    const bouton = q<HTMLButtonElement>(
+    const button = q<HTMLButtonElement>(
       fixture,
-      '[data-testid="bouton-activer"]',
+      '[data-testid="enable-button"]',
     );
-    expect(bouton?.disabled).toBe(true);
-    expect(bouton?.getAttribute('aria-busy')).toBe('true');
-    expect(bouton?.textContent).toContain('Activation…');
+    expect(button?.disabled).toBe(true);
+    expect(button?.getAttribute('aria-busy')).toBe('true');
+    expect(button?.textContent).toContain('Activation…');
 
-    resoudre();
+    release();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.disabled,
+      q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.disabled,
     ).toBe(false);
   });
 
   it('affiche un message d’erreur role="alert" quand l’activation échoue', async () => {
-    const { fixture, push } = await rendre({ etat: 'desactive' });
+    const { fixture, push } = await render({ state: 'desactive' });
     push.activer.mockRejectedValue(new Error('réseau indisponible'));
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const message = q(fixture, '[data-testid="message-erreur"]');
+    const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
       "L'activation n'a pas abouti. Vérifiez votre connexion et réessayez.",
@@ -234,165 +238,165 @@ describe('Notifications — état desactive', () => {
   });
 
   it('navigateur sans réponse à l’abonnement : message dédié invitant à changer de navigateur', async () => {
-    const { fixture, push } = await rendre({ etat: 'desactive' });
+    const { fixture, push } = await render({ state: 'desactive' });
     push.activer.mockRejectedValue(new AbonnementSansReponseError());
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const message = q(fixture, '[data-testid="message-erreur"]');
+    const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
       "Ce navigateur n'a pas répondu à la demande d'abonnement.",
     );
     expect(
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.disabled,
+      q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.disabled,
     ).toBe(false);
   });
 
   it('activer() rejeté alors que l’état est passé à permission-refusee : aucun message d’erreur', async () => {
-    const { fixture, push } = await rendre({ etat: 'desactive' });
+    const { fixture, push } = await render({ state: 'desactive' });
     push.activer.mockImplementation(async () => {
-      // Refus au prompt navigateur : l'état bascule avant le rejet.
+      // Refusal at the browser prompt: the state flips before the rejection.
       push.etat.set('permission-refusee');
       throw new Error('permission refusée');
     });
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-activer"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(q(fixture, '[data-testid="etat-permission-refusee"]')).toBeTruthy();
-    expect(q(fixture, '[data-testid="message-erreur"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="state-permission-denied"]')).toBeTruthy();
+    expect(q(fixture, '[data-testid="error-message"]')).toBeFalsy();
   });
 });
 
 describe('Notifications — état active', () => {
   it('affiche la pastille verte, le bouton de test et le bouton de désactivation', async () => {
-    const { fixture } = await rendre({ etat: 'active' });
-    const encart = q(fixture, '[data-testid="etat-active"]');
-    expect(encart?.textContent).toContain('Activées sur cet appareil');
-    expect(q(fixture, '[data-testid="bouton-test"]')?.textContent).toContain(
+    const { fixture } = await render({ state: 'active' });
+    const panel = q(fixture, '[data-testid="state-enabled"]');
+    expect(panel?.textContent).toContain('Activées sur cet appareil');
+    expect(q(fixture, '[data-testid="test-button"]')?.textContent).toContain(
       "M'envoyer une notification de test",
     );
-    expect(
-      q(fixture, '[data-testid="bouton-desactiver"]')?.textContent,
-    ).toContain('Désactiver');
+    expect(q(fixture, '[data-testid="disable-button"]')?.textContent).toContain(
+      'Désactiver',
+    );
   });
 
   it('après un test accepté : message role="status", bouton désactivé tant que l’intervalle serveur (PUSH_TEST_MIN_INTERVAL_MS) n’est pas écoulé', async () => {
-    const { fixture, push, annonce } = await rendre({ etat: 'active' });
-    // Fake timers posés seulement après le rendu initial : un setTimeout en
-    // attente dans la zone Angular bloquerait `whenStable()` indéfiniment.
+    const { fixture, push, announce } = await render({ state: 'active' });
+    // Fake timers installed only after the initial render: a pending
+    // setTimeout in the Angular zone would block `whenStable()` forever.
     vi.useFakeTimers();
     try {
-      // Région live présente AVANT l'envoi (une région insérée avec son
-      // contenu n'est pas annoncée de façon fiable par les lecteurs d'écran).
-      const region = q(fixture, '[data-testid="region-message-test"]');
+      // Live region present BEFORE the send (a region inserted with its
+      // content is not reliably announced by screen readers).
+      const region = q(fixture, '[data-testid="test-message-region"]');
       expect(region?.getAttribute('role')).toBe('status');
       expect(region?.textContent?.trim()).toBe('');
 
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
-      // Flush le micro-tâche de `push.envoyerTest()` (vraie Promise) sans
-      // faire avancer d'horloge.
+      q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
+      // Flush the microtask of `push.envoyerTest()` (a real Promise) without
+      // advancing the clock.
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
 
       expect(push.envoyerTest).toHaveBeenCalledOnce();
-      const message = q(fixture, '[data-testid="message-test"]');
+      const message = q(fixture, '[data-testid="test-message"]');
       expect(message?.closest('[role="status"]')).toBe(region);
       expect(message?.textContent).toContain(
         'Notification envoyée. Elle peut mettre quelques secondes à arriver.',
       );
-      // Annoncé une seule fois, par la région role="status" : pas de doublon
-      // via LiveAnnouncer.
-      expect(annonce).not.toHaveBeenCalled();
-      const bouton = () =>
-        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
-      expect(bouton()?.disabled).toBe(true);
+      // Announced only once, by the role="status" region: no duplicate via
+      // LiveAnnouncer.
+      expect(announce).not.toHaveBeenCalled();
+      const button = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="test-button"]');
+      expect(button()?.disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(true);
+      expect(button()?.disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
+      expect(button()?.disabled).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('le blocage de l’intervalle court à partir de la réponse serveur, pas du clic', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      let repondre!: () => void;
+      let respond!: () => void;
       push.envoyerTest.mockImplementation(
-        () => new Promise<void>((resolve) => (repondre = resolve)),
+        () => new Promise<void>((resolve) => (respond = resolve)),
       );
-      const bouton = () =>
-        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
+      const button = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="test-button"]');
 
-      bouton()?.click();
-      // Requête lente : l'horodatage serveur tombe après le clic.
+      button()?.click();
+      // Slow request: the server timestamp lands after the click.
       await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(true);
+      expect(button()?.disabled).toBe(true);
 
-      repondre();
+      respond();
       await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(true);
+      expect(button()?.disabled).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
+      expect(button()?.disabled).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('échec sans horodatage serveur (réseau, 5xx) : bouton débloqué aussitôt ; 429 : bloqué tout l’intervalle', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      const bouton = () =>
-        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
+      const button = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="test-button"]');
 
       push.envoyerTest.mockRejectedValueOnce(new Error('réseau indisponible'));
-      bouton()?.click();
+      button()?.click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
+      expect(button()?.disabled).toBe(false);
 
-      push.envoyerTest.mockRejectedValueOnce(erreurApi(500, 'INTERNAL_ERROR'));
-      bouton()?.click();
+      push.envoyerTest.mockRejectedValueOnce(apiError(500, 'INTERNAL_ERROR'));
+      button()?.click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
+      expect(button()?.disabled).toBe(false);
 
       push.envoyerTest.mockRejectedValueOnce(
-        erreurApi(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
+        apiError(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
       );
-      bouton()?.click();
+      button()?.click();
       await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS - 1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(true);
+      expect(button()?.disabled).toBe(true);
       await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
+      expect(button()?.disabled).toBe(false);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('page quittée avant la fin de l’intervalle : le minuteur de déblocage est annulé', async () => {
-    const { fixture } = await rendre({ etat: 'active' });
+    const { fixture } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+      q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
       await vi.advanceTimersByTimeAsync(0);
       expect(vi.getTimerCount()).toBe(1);
 
@@ -405,18 +409,18 @@ describe('Notifications — état active', () => {
   });
 
   it('page quittée pendant l’envoi : aucun minuteur armé à l’arrivée de la réponse', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      let repondre!: () => void;
+      let respond!: () => void;
       push.envoyerTest.mockImplementation(
-        () => new Promise<void>((resolve) => (repondre = resolve)),
+        () => new Promise<void>((resolve) => (respond = resolve)),
       );
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+      q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
       await vi.advanceTimersByTimeAsync(0);
 
       fixture.destroy();
-      repondre();
+      respond();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(vi.getTimerCount()).toBe(0);
@@ -426,15 +430,15 @@ describe('Notifications — état active', () => {
   });
 
   it('double clic avant le rafraîchissement du bouton : un seul envoi', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      const bouton = q<HTMLButtonElement>(
+      const button = q<HTMLButtonElement>(
         fixture,
-        '[data-testid="bouton-test"]',
+        '[data-testid="test-button"]',
       );
-      bouton?.click();
-      bouton?.click();
+      button?.click();
+      button?.click();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(push.envoyerTest).toHaveBeenCalledOnce();
@@ -444,36 +448,37 @@ describe('Notifications — état active', () => {
   });
 
   it('un second test réussi ré-annonce le message (retiré puis réinséré dans la région)', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     vi.useFakeTimers();
     try {
-      const bouton = () =>
-        q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]');
-      const message = () => q(fixture, '[data-testid="message-test"]');
+      const button = () =>
+        q<HTMLButtonElement>(fixture, '[data-testid="test-button"]');
+      const message = () => q(fixture, '[data-testid="test-message"]');
 
-      bouton()?.click();
+      button()?.click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(message()).toBeTruthy();
 
-      // Intervalle serveur écoulé : le bouton redevient cliquable.
+      // Server interval elapsed: the button is clickable again.
       await vi.advanceTimersByTimeAsync(PUSH_TEST_MIN_INTERVAL_MS);
       fixture.detectChanges();
 
-      let resoudre!: () => void;
+      let release!: () => void;
       push.envoyerTest.mockImplementation(
         () =>
           new Promise<void>((resolve) => {
-            resoudre = resolve;
+            release = resolve;
           }),
       );
-      bouton()?.click();
+      button()?.click();
       fixture.detectChanges();
-      // Retiré dès le nouvel envoi, avant même la réponse : sinon un second
-      // succès resterait muet pour un lecteur d'écran (message déjà présent).
+      // Removed as soon as the new send starts, even before the response:
+      // otherwise a second success would stay silent for a screen reader
+      // (message already present).
       expect(message()).toBeFalsy();
 
-      resoudre();
+      release();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(message()).toBeTruthy();
@@ -483,54 +488,54 @@ describe('Notifications — état active', () => {
   });
 
   it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par desactiver()', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     push.envoyerTest.mockRejectedValue(
-      erreurApi(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
+      apiError(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
     );
     push.desactiver.mockImplementation(async () => {
       push.etat.set('desactive');
     });
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(push.desactiver).toHaveBeenCalledOnce();
-    const message = q(fixture, '[data-testid="message-erreur"]');
+    const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
       "Cet appareil n'était plus inscrit. Réactivez les notifications.",
     );
-    expect(q(fixture, '[data-testid="etat-desactive"]')).toBeTruthy();
+    expect(q(fixture, '[data-testid="state-disabled"]')).toBeTruthy();
   });
 
   it('un 404 sans le code PUSH_SUBSCRIPTION_NOT_FOUND reste un échec d’envoi générique', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     push.envoyerTest.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(push.desactiver).not.toHaveBeenCalled();
-    expect(q(fixture, '[data-testid="message-erreur"]')?.textContent).toContain(
+    expect(q(fixture, '[data-testid="error-message"]')?.textContent).toContain(
       "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez.",
     );
   });
 
   it('un test refusé pour cadence (429 PUSH_TEST_RATE_LIMITED) invite à patienter', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     push.envoyerTest.mockRejectedValue(
-      erreurApi(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
+      apiError(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
     );
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(push.desactiver).not.toHaveBeenCalled();
-    expect(q(fixture, '[data-testid="message-test"]')).toBeFalsy();
-    const message = q(fixture, '[data-testid="message-erreur"]');
+    expect(q(fixture, '[data-testid="test-message"]')).toBeFalsy();
+    const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
       'Patientez quelques secondes avant un nouvel essai.',
@@ -538,29 +543,29 @@ describe('Notifications — état active', () => {
   });
 
   it('Désactiver : appelle desactiver() une fois et efface le message de test', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-test"]')?.click();
+    const { fixture, push } = await render({ state: 'active' });
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(q(fixture, '[data-testid="message-test"]')).toBeTruthy();
+    expect(q(fixture, '[data-testid="test-message"]')).toBeTruthy();
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(push.desactiver).toHaveBeenCalledOnce();
-    expect(q(fixture, '[data-testid="message-test"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="test-message"]')).toBeFalsy();
   });
 
   it('Désactiver en échec : message role="alert" « La désactivation n’a pas abouti… »', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
+    const { fixture, push } = await render({ state: 'active' });
     push.desactiver.mockRejectedValue(new Error('réseau indisponible'));
 
-    q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]')?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const message = q(fixture, '[data-testid="message-erreur"]');
+    const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
       "La désactivation n'a pas abouti. Vérifiez votre connexion et réessayez.",
@@ -568,39 +573,39 @@ describe('Notifications — état active', () => {
   });
 
   it('Désactiver occupé : bouton désactivé, aria-busy, un second tap ne relance rien', async () => {
-    const { fixture, push } = await rendre({ etat: 'active' });
-    let resoudre!: () => void;
+    const { fixture, push } = await render({ state: 'active' });
+    let release!: () => void;
     push.desactiver.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
-          resoudre = resolve;
+          release = resolve;
         }),
     );
-    const bouton = () =>
-      q<HTMLButtonElement>(fixture, '[data-testid="bouton-desactiver"]');
+    const button = () =>
+      q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]');
 
-    bouton()?.click();
+    button()?.click();
     fixture.detectChanges();
 
-    expect(bouton()?.disabled).toBe(true);
-    expect(bouton()?.getAttribute('aria-busy')).toBe('true');
-    expect(bouton()?.textContent).toContain('Désactivation…');
-    // Un clic sur un bouton `disabled` ne déclenche rien : la garde de
-    // réentrance de `desactiver()` est donc exercée par un appel direct
-    // (second événement arrivé avant la détection de changements).
-    void fixture.componentInstance['desactiver']();
+    expect(button()?.disabled).toBe(true);
+    expect(button()?.getAttribute('aria-busy')).toBe('true');
+    expect(button()?.textContent).toContain('Désactivation…');
+    // A click on a `disabled` button triggers nothing: the reentrancy guard
+    // of `disable()` is therefore exercised by a direct call (second event
+    // arriving before change detection).
+    void fixture.componentInstance['disable']();
     expect(push.desactiver).toHaveBeenCalledOnce();
 
-    resoudre();
+    release();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(bouton()?.disabled).toBe(false);
-    expect(bouton()?.getAttribute('aria-busy')).toBeNull();
+    expect(button()?.disabled).toBe(false);
+    expect(button()?.getAttribute('aria-busy')).toBeNull();
   });
 });
 
-/** Erreur HTTP portant l'enveloppe d'erreur partagée de l'API (DT-027). */
-function erreurApi(status: number, code: string): HttpErrorResponse {
+/** HTTP error carrying the API's shared error envelope (DT-027). */
+function apiError(status: number, code: string): HttpErrorResponse {
   return new HttpErrorResponse({
     status,
     error: { error: { code, message: 'x' } },

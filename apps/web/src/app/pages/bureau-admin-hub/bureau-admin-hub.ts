@@ -1,10 +1,11 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Page } from '../../shared/page/page';
 
-/** Hub de l'espace bureau (design écran 01) : Référentiel + Comptes. */
+/** Hub of the bureau space (design screen 01): Référentiel + Comptes. */
 @Component({
   selector: 'app-bureau-admin-hub',
-  imports: [RouterLink],
+  imports: [RouterLink, Page],
   templateUrl: './bureau-admin-hub.html',
   styleUrl: './bureau-admin-hub.scss',
 })

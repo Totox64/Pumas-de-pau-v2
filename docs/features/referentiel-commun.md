@@ -129,17 +129,17 @@ référencent en plus optionnellement une catégorie et des équipes depuis
 `migrations/0004_comptes.sql` (voir [`comptes.md`](comptes.md)).
 
 ## Écrans front (bureau-admin)
-`apps/web/src/app/pages/referentiel/**`, consommant le service HTTP
+`apps/web/src/app/pages/reference-data/**`, consommant le service HTTP
 `apps/web/src/app/core/referentiel/referentiel.service.ts` (même convention
 que `core/auth/auth.service.ts`) :
 
 | Route | Écran | Contenu |
 |-------|-------|---------|
-| `/referentiel` | `referentiel-home` | Hub de navigation vers les 3 CRUD. |
+| `/referentiel` | `reference-data-home` | Accueil : résumé et liste de liens vers les 3 CRUD. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
 | `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif. |
 | `/referentiel/joueurs` | `players` | CRUD joueurs, rattachement à une équipe, badge « Mineur » (dérivé `isMinor`). |
-| `/referentiel/equipes/:id/effectif` | `effectif` | Vue **lecture seule** du roster complet d'une équipe. |
+| `/referentiel/equipes/:id/effectif` | `roster` | Vue **lecture seule** du roster complet d'une équipe. |
 
 Les 4 écrans de gestion (catégories, équipes, joueurs, hub) sont protégés par
 `canActivate: [roleGuard('bureau-admin')]` ; la vue effectif est protégée par
@@ -148,6 +148,12 @@ back** — les rôles étant indépendants (pas de hiérarchie), un `bureau-admi
 sans rôle `coach` n'y accède pas. Écrans **mobile-first**, Angular Material,
 thème/tokens système (habillage final via THEME-T02, DT-031) — pas de valeur
 de charte en dur.
+
+Chaque écran s'appuie sur `app-page` (DT-041, voir
+[`theme-club.md`](theme-club.md)) : fil d'Ariane déclaré par la page
+(Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
+unique, largeur `narrow`. La vue effectif (`roster`) porte un fil d'Ariane
+« Espace coach » (pas de lien vers la page Équipes, réservée au bureau).
 
 ## Comment l'utiliser
 
@@ -219,12 +225,12 @@ incrément ultérieur si le besoin le justifie.
   (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`).
 - Front : `apps/web/src/app/core/referentiel/referentiel.service.ts`,
-  `apps/web/src/app/pages/referentiel/` (`referentiel-home/`, `categories/`,
-  `teams/`, `players/`, `effectif/`), `apps/web/src/app/app.routes.ts`.
+  `apps/web/src/app/pages/reference-data/` (`reference-data-home/`,
+  `categories/`, `teams/`, `players/`, `roster/`), `apps/web/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
   catégorie/équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements) et
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-09-22
+2026-10-11

@@ -15,4 +15,25 @@ describe('AccessDenied (page — rôles indépendants)', () => {
     expect(compiled.textContent).toContain('Accès refusé');
     expect(compiled.textContent).toContain("un rôle que vous n'avez pas");
   });
+
+  it("utilise l'en-tête de page", () => {
+    TestBed.configureTestingModule({
+      imports: [AccessDenied],
+      providers: [provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(AccessDenied);
+    fixture.detectChanges();
+    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'h1',
+    );
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe(
+      "Cette page demande un rôle que vous n'avez pas",
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__kicker')
+        ?.textContent?.trim(),
+    ).toBe('Accès refusé');
+  });
 });

@@ -14,6 +14,7 @@ import {
   RETURN_QUERY_PARAM,
   safeReturnPath,
 } from '../../core/auth/safe-return-path';
+import { Page } from '../../shared/page/page';
 
 /**
  * Login screen (US-001). Material reactive form, mobile-first.
@@ -34,6 +35,7 @@ import {
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
+    Page,
   ],
   templateUrl: './login.html',
   styleUrl: './login.scss',

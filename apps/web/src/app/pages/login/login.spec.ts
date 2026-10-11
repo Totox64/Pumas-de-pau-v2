@@ -129,14 +129,17 @@ describe('Login (écran connexion — US-001)', () => {
     ['//evil.com', '/'],
     ['/login', '/'],
     ['https://evil.com', '/'],
-  ])('avec retour=%s, navigue vers %s après connexion', (retour, expected) => {
-    const { fixture, router } = setup({}, { retour });
-    const navigateSpy = vi
-      .spyOn(router, 'navigateByUrl')
-      .mockResolvedValue(true);
-    submitValid(fixture);
-    expect(navigateSpy).toHaveBeenCalledWith(expected);
-  });
+  ])(
+    'avec retour=%s, navigue vers %s après connexion',
+    (returnPath, expected) => {
+      const { fixture, router } = setup({}, { retour: returnPath });
+      const navigateSpy = vi
+        .spyOn(router, 'navigateByUrl')
+        .mockResolvedValue(true);
+      submitValid(fixture);
+      expect(navigateSpy).toHaveBeenCalledWith(expected);
+    },
+  );
 
   it('affiche un message d’erreur générique quand la connexion échoue (401)', () => {
     const { fixture } = setup({
@@ -169,5 +172,22 @@ describe('Login (écran connexion — US-001)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.querySelector('a[routerLink="/register"]')).toBeTruthy();
+  });
+
+  it("utilise l'en-tête de page, sans titre de carte", () => {
+    const { fixture } = setup();
+    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'h1',
+    );
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe('Connexion');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__kicker')
+        ?.textContent?.trim(),
+    ).toBe('Mon compte');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('mat-card-title'),
+    ).toBeNull();
   });
 });

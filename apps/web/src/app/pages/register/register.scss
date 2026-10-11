@@ -1,11 +1,5 @@
-// Registration screen (US-001): mobile-first, single column, centred card
-// that takes the full available width on mobile.
-.register {
-  display: flex;
-  justify-content: center;
-  padding: 1rem;
-}
-
+// Registration screen (US-001): mobile-first, single column; the card sits
+// under the page header and is capped at 24rem.
 .register__card {
   width: 100%;
   max-width: 24rem;
@@ -50,9 +44,5 @@
   background: var(--grey-50);
   border-radius: var(--radius-card);
   font: var(--mat-sys-body-small);
-  color: var(--grey-700);
-}
-
-.register__subtitle {
   color: var(--grey-700);
 }
