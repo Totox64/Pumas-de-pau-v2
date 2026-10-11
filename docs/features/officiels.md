@@ -226,7 +226,7 @@ Composants partagés (`apps/web/src/app/shared/officials/`) :
   Arbitre »), filtres statut/effectif, ligne d'effectif compacte
   (`officialsLine`), icône et libellé « À valider » (`PENDING_ICON`,
   `PENDING_LABEL`) et filtre Effectif `a-valider`.
-- `statut-officiel.ts`/`.scss` (`app-statut-officiel`) : pastille du statut
+- `official-status.ts`/`.scss` (`app-official-status`) : pastille du statut
   personnel — icône `MY_STATUS_ICONS` + `myStatusLabel`, fond plein aux
   couleurs sémantiques (à répondre `--pending`, présent `--win`, absent
   `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
@@ -251,11 +251,13 @@ accompagne le ⋮ pour un `officiel`, et « À valider · n » pour un
 filtrée sur « À valider » (voir [`evenements.md`](evenements.md)) ; un `officiel`
 sans diplôme et sans autre rôle éditeur voit un état dédié (aucun match ne
 peut lui être proposé), sans ⋮ ni compteur sur desktop. Dans la grille
-mensuelle (format étendu), la puce d'un match affiche une seule icône Material : le statut personnel de
-l'officiel en priorité (`MY_STATUS_ICONS`, `officials-display.ts` :
-à-répondre `help`, présent `check_circle`, absent `cancel`, retenu
-`verified`, non retenu `remove_circle`), sinon le verrou (`lock`), sinon
-l'effectif insuffisant (`warning`).
+mensuelle (format étendu) comme en liste, un match affiche une seule icône
+Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
+par la liste et le mois) : le statut personnel de l'officiel en priorité
+(`MY_STATUS_ICONS` : à-répondre `help`, présent `check_circle`, absent
+`cancel`, retenu `verified`, non retenu `remove_circle`), sinon « à valider »
+(`pending_actions`, état global `pendingFacets`), sinon le verrou (`lock`),
+sinon l'effectif insuffisant (`warning`).
 
 Page Comptes (`apps/web/src/app/pages/accounts/`) : un `officiel-admin` sans
 `bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
@@ -376,7 +378,7 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
   `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officials/` (`officials-display.ts`,
-  `officiels-besoin-champs.ts`, `statut-officiel.ts`),
+  `officiels-besoin-champs.ts`, `official-status.ts`),
   `apps/web/src/app/app.routes.ts`,
   `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre

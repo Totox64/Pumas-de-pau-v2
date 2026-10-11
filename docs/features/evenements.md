@@ -148,8 +148,8 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
-| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels ». |
-| `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
+| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». |
+| `event-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
 | `evenements-filtres-dialogue.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
 
@@ -215,8 +215,9 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   préférence de vue et ouvre sa consultation une fois les équipes chargées ;
   `/evenements?effectif=a-valider` (`officiel-admin` seul) présélectionne le
   filtre Effectif « À valider » sur la vue liste « À venir ». Les paramètres sont
-  retirés de l'URL après lecture ; un `404 EVENT_NOT_FOUND` affiche un message
-  d'évènement introuvable.
+  retirés de l'URL après lecture ; un `?evenement=` qui n'est pas un UUID est
+  ignoré sans appel réseau, et un `404 EVENT_NOT_FOUND` affiche le même encart
+  « Cet évènement n’est plus disponible ».
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
@@ -315,7 +316,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 - Front : `apps/web/src/app/core/events/events.service.ts`,
   `apps/web/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
-  `event-dialog.ts`, `evenement-delete-dialog.ts`,
+  `event-dialog.ts`, `event-delete-dialog.ts`,
   `evenements-filtres-dialogue.ts`, `calendrier.ts`),
   `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
