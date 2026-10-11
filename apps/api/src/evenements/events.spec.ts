@@ -275,12 +275,12 @@ describe('EventRepository — officials facet validation', () => {
       validatedBy: null,
     });
     expect(await repo.validateOfficials(e.id, REQ, 'admin-1')).toBe('first');
-    const first = db.matchOfficials.find((r) => r.event_id === e.id)!;
+    const first = officialsRow(db, e.id);
     expect(first.validated_at).not.toBeNull();
     expect(first.validated_by).toBe('admin-1');
     const next = { ...REQ, arbitre: { count: 1, minLevel: 2 } };
     expect(await repo.validateOfficials(e.id, next, 'admin-2')).toBe('updated');
-    const after = db.matchOfficials.find((r) => r.event_id === e.id)!;
+    const after = officialsRow(db, e.id);
     expect(after.validated_at).toBe(first.validated_at);
     expect(after.validated_by).toBe('admin-1');
     expect((await repo.findById(e.id)) as MatchEventDto).toMatchObject({
@@ -297,7 +297,7 @@ describe('EventRepository — officials facet validation', () => {
     });
     const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
     await repo.update(e.id, { ...MATCH_INPUT, teamId: 't2' }, next);
-    const row = db.matchOfficials.find((r) => r.event_id === e.id)!;
+    const row = officialsRow(db, e.id);
     expect(row.scoreurs_count).toBe(1);
     expect(row.validated_at).toBeNull();
     await repo.update(e.id, { ...MATCH_INPUT, title: 'X' }, null);

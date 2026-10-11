@@ -1583,39 +1583,42 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
         if (row) row.locked_at = '2026-09-20T10:00:00.000Z';
         return original.apply(this, args);
       });
-    const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
-    const locked = await oa(
-      `/api/events/${m.id}/officiels/besoin`,
-      json('PUT', { officials: next }),
-    );
-    expect(locked.status).toBe(409);
-    expect((await body<{ error: { code: string } }>(locked)).error.code).toBe(
-      'MATCH_LOCKED',
-    );
-    expect((await h.events.findById(m.id)) as MatchEventDto).toMatchObject({
-      officials: REQ,
-    });
-    const gone = await h.events.create(
-      { ...INPUT, type: 'match' },
-      validated(REQ),
-    );
-    spy.mockImplementationOnce(async function (
-      this: EventRepository,
-      ...args: Parameters<EventRepository['validateOfficials']>
-    ) {
-      await h.events.delete(gone.id);
-      return original.apply(this, args);
-    });
-    const missing = await oa(
-      `/api/events/${gone.id}/officiels/besoin`,
-      json('PUT', { officials: next }),
-    );
-    expect(missing.status).toBe(404);
-    expect((await body<{ error: { code: string } }>(missing)).error.code).toBe(
-      'EVENT_NOT_FOUND',
-    );
-    spy.mockRestore();
-    expect(openMock).not.toHaveBeenCalled();
+    try {
+      const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
+      const locked = await oa(
+        `/api/events/${m.id}/officiels/besoin`,
+        json('PUT', { officials: next }),
+      );
+      expect(locked.status).toBe(409);
+      expect((await body<{ error: { code: string } }>(locked)).error.code).toBe(
+        'MATCH_LOCKED',
+      );
+      expect((await h.events.findById(m.id)) as MatchEventDto).toMatchObject({
+        officials: REQ,
+      });
+      const gone = await h.events.create(
+        { ...INPUT, type: 'match' },
+        validated(REQ),
+      );
+      spy.mockImplementationOnce(async function (
+        this: EventRepository,
+        ...args: Parameters<EventRepository['validateOfficials']>
+      ) {
+        await h.events.delete(gone.id);
+        return original.apply(this, args);
+      });
+      const missing = await oa(
+        `/api/events/${gone.id}/officiels/besoin`,
+        json('PUT', { officials: next }),
+      );
+      expect(missing.status).toBe(404);
+      expect(
+        (await body<{ error: { code: string } }>(missing)).error.code,
+      ).toBe('EVENT_NOT_FOUND');
+      expect(openMock).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
