@@ -263,6 +263,27 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
       },
     );
 
+    it('purge impossible : loggée sans l’endpoint complet, sans rejeter', async () => {
+      const dead = await subscribe(
+        'https://fcm.googleapis.com/fcm/send/mort',
+        'u1',
+      );
+      fetchMock.mockResolvedValue(new Response(null, { status: 410 }));
+      const errorSpy = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      vi.spyOn(fake, 'prepare').mockImplementation(() => {
+        throw new Error('D1_ERROR: indisponible');
+      });
+
+      await expect(
+        sendToSubscriptions(env, [dead], notification),
+      ).resolves.toBeUndefined();
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const message = String(errorSpy.mock.calls[0][0]);
+      expect(message).toContain('https://fcm.googleapis.com');
+      expect(message).not.toContain('/fcm/send/mort');
+    });
+
     it('403 : abonnement conservé (jamais de purge sur une clé VAPID refusée)', async () => {
       const target = await subscribe(
         'https://fcm.googleapis.com/fcm/send/a',

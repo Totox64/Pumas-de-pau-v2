@@ -4,13 +4,17 @@ import {
   CLAIM_TIMEOUT_MS,
   OUTBOX_BATCH_SIZE,
   OUTBOX_MAX_AGE_MS,
+  RETRY_BASE_MS,
   claimDue,
   enqueueDeliveries,
   nextAttemptAt,
   purgeExpired,
   settle,
 } from './outbox';
-import type { PushSubscriptionRow } from './subscriptions';
+import {
+  deleteSubscriptionOfUser,
+  type PushSubscriptionRow,
+} from './subscriptions';
 
 const T0 = new Date('2026-10-11T10:00:00.000Z');
 const MINUTE = 60_000;
@@ -228,7 +232,7 @@ describe('push_outbox (repository)', () => {
       [subscription(1), subscription(2, 'u2')],
       notification,
     );
-    fake.pushSubscriptions.push(subscription(2, 'u2'));
+    fake.pushSubscriptions[1].user_id = 'u2';
 
     await db
       .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?')
@@ -238,6 +242,44 @@ describe('push_outbox (repository)', () => {
 
     await db.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
     expect(fake.pushOutbox).toEqual([]);
+  });
+
+  it('cascade conditionnelle : la désinscription par son propriétaire emporte les lignes de l’endpoint', async () => {
+    await enqueueDeliveries(
+      db,
+      [subscription(1), subscription(2)],
+      notification,
+    );
+
+    await deleteSubscriptionOfUser(
+      db,
+      'https://fcm.googleapis.com/fcm/send/2',
+      'u1',
+    );
+
+    expect(fake.pushSubscriptions.map((r) => r.endpoint)).not.toContain(
+      'https://fcm.googleapis.com/fcm/send/2',
+    );
+    expect(fake.pushOutbox.map((r) => r.endpoint)).toEqual([
+      'https://fcm.googleapis.com/fcm/send/1',
+    ]);
+  });
+
+  it('cascade conditionnelle : un user_id différent conserve abonnement et lignes', async () => {
+    await enqueueDeliveries(
+      db,
+      [subscription(1), subscription(2)],
+      notification,
+    );
+
+    await deleteSubscriptionOfUser(
+      db,
+      'https://fcm.googleapis.com/fcm/send/2',
+      'intrus',
+    );
+
+    expect(fake.pushSubscriptions).toHaveLength(3);
+    expect(fake.pushOutbox).toHaveLength(2);
   });
 
   describe('nextAttemptAt (backoff 1 min × 4^n, horizon 24 h après le dépôt)', () => {
@@ -265,6 +307,19 @@ describe('push_outbox (repository)', () => {
           new Date(T0.getTime() + OUTBOX_MAX_AGE_MS),
         ),
       ).toBeNull();
+    });
+
+    it('horizon : null à l’égalité exacte (>=), non null une milliseconde avant', () => {
+      const deadline = T0.getTime() + OUTBOX_MAX_AGE_MS;
+      const atBoundary = new Date(deadline - RETRY_BASE_MS);
+
+      expect(nextAttemptAt({ attempts: 0, created_at }, atBoundary)).toBeNull();
+      expect(
+        nextAttemptAt(
+          { attempts: 0, created_at },
+          new Date(atBoundary.getTime() - 1),
+        ),
+      ).toBe(new Date(deadline - 1).toISOString());
     });
 
     it('enchaînement complet : 7 tentatives, la dernière vers 22 h 45', () => {

@@ -202,11 +202,22 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
     });
 
     it('deux vidages concurrents ne réclament jamais la même ligne', async () => {
-      await enqueue(10);
+      await enqueue(60);
 
-      await Promise.all([drainOutbox(env), drainOutbox(env)]);
+      // Real atomicity rests on D1's single-statement guarantee (the fake is
+      // synchronous).
+      const [first, second] = await Promise.all([
+        drainOutbox(env),
+        drainOutbox(env),
+      ]);
 
-      expect(fetchMock).toHaveBeenCalledTimes(10);
+      expect(first.claimed + second.claimed).toBe(60);
+      expect(first.claimed).toBeGreaterThan(0);
+      expect(second.claimed).toBeGreaterThan(0);
+      expect(fetchMock).toHaveBeenCalledTimes(60);
+      expect(
+        new Set(fetchMock.mock.calls.map(([url]) => url as string)).size,
+      ).toBe(60);
       expect(fake.pushOutbox).toEqual([]);
     });
 

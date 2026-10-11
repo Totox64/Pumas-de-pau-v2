@@ -13,10 +13,6 @@ describe('handler scheduled (Cron Trigger, DT-042)', () => {
     scheduledTime: Date.now(),
     noRetry: () => undefined,
   } as ScheduledController;
-  const ctx = {
-    waitUntil: () => undefined,
-    passThroughOnException: () => undefined,
-  } as unknown as ExecutionContext;
 
   beforeEach(() => {
     drainMock.mockReset().mockResolvedValue({
@@ -35,7 +31,7 @@ describe('handler scheduled (Cron Trigger, DT-042)', () => {
       return { claimed: 0, delivered: 0, retried: 0, abandoned: 0 };
     });
 
-    await scheduled(controller, env, ctx);
+    await scheduled(controller, env);
 
     expect(settled).toBe(true);
     expect(drainMock).toHaveBeenCalledTimes(1);
