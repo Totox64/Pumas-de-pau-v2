@@ -11,10 +11,10 @@ import type {
 } from '@pumas/shared-contracts';
 
 /**
- * Libellés **purs** du domaine officiels côté web (design pages-officiels) :
- * postes, diplômes, résumé de besoin, statut personnel, effectif, filtres.
- * Aucune dépendance Angular : testable isolément, partagé par les pages
- * Événements, Comptes et Équipes.
+ * **Pure** labels of the officials domain on the web side (pages-officiels
+ * design): posts, diplomas, requirement summary, personal status, staffing,
+ * filters. No Angular dependency: testable in isolation, shared by the
+ * Events, Accounts and Teams pages.
  */
 export const POST_LABELS: Readonly<
   Record<OfficialPost, { singular: string; plural: string }>
@@ -31,12 +31,12 @@ export function diplomaShort(code: DiplomaCode): string {
   return diplomaByCode(code).short;
 }
 
-/** « AF1 » pour (arbitre, 1) ; le niveau brut si aucun diplôme ne le porte. */
+/** "AF1" for (arbitre, 1); the raw level if no diploma carries it. */
 export function levelCode(post: OfficialPost, level: number): string {
   return diplomaForLevel(post, level)?.short ?? String(level);
 }
 
-/** « 2 AF1 · 1 SF2 » ; « — » sans besoin. */
+/** "2 AF1 · 1 SF2"; "—" without a requirement. */
 export function requirementSummary(req: OfficialsRequirement): string {
   const parts = OFFICIAL_POSTS.filter((p) => req[p].count > 0).map(
     (p) => `${req[p].count} ${levelCode(p, req[p].minLevel as number)}`,
@@ -63,7 +63,7 @@ export const MY_STATUS_ORDER: readonly MyStatus[] = [
   'non-retenu',
 ];
 
-/** Icône Material du statut personnel (puce de la grille mensuelle, pastille `app-statut-officiel`). */
+/** Material icon of the personal status (monthly grid chip, `app-statut-officiel` badge). */
 export const MY_STATUS_ICONS = {
   'a-repondre': 'help',
   present: 'check_circle',
@@ -74,7 +74,7 @@ export const MY_STATUS_ICONS = {
 
 export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
 
-/** Statut personnel de l'appelant ; `null` sans rôle officiel ou sans poste éligible ni réponse. */
+/** Caller's personal status; `null` without an official role or without eligible post nor answer. */
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   const m = s.mine;
   if (!m) return null;
@@ -84,7 +84,7 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   return 'present';
 }
 
-/** « Présent · Arbitre » une fois présent (poste précisé), sinon le libellé du statut ; `null` sans statut. */
+/** "Présent · Arbitre" once present (post given), else the status label; `null` without status. */
 export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
   const status = myStatus(s);
   if (!status) return null;
@@ -94,11 +94,16 @@ export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
     : MY_STATUS_LABELS[status];
 }
 
+/** Icon and label of a match whose officials facet is still pending (DF-010). */
+export const PENDING_ICON = 'pending_actions';
+export const PENDING_LABEL = 'À valider';
+
 export type StaffingFilter =
-  'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
+  'a-valider' | 'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
 
 export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   {
+    'a-valider': PENDING_LABEL,
     insuffisant: 'Insuffisant',
     complet: 'Complet',
     verrouille: 'Verrouillé',
@@ -106,6 +111,7 @@ export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   };
 
 export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = [
+  'a-valider',
   'insuffisant',
   'complet',
   'verrouille',
@@ -117,10 +123,12 @@ export function matchesStaffing(
   f: StaffingFilter,
 ): boolean {
   switch (f) {
+    case 'a-valider':
+      return !s.validated;
     case 'insuffisant':
-      return s.staffing === 'insufficient';
+      return s.validated && s.staffing === 'insufficient';
     case 'complet':
-      return s.staffing === 'complete';
+      return s.validated && s.staffing === 'complete';
     case 'verrouille':
       return s.locked;
     case 'non-verrouille':
@@ -128,15 +136,17 @@ export function matchesStaffing(
   }
 }
 
-/** Badge d'effectif ; `null` si le match ne demande aucun officiel. */
+/** Staffing badge; `null` while the facet is pending or when no official is requested. */
 export function staffingLabel(s: MatchOfficialsSummaryDto): string | null {
+  if (!s.validated) return null;
   if (s.staffing === 'insufficient') return 'Effectif insuffisant';
   if (s.staffing === 'complete') return 'Effectif complet';
   return null;
 }
 
-/** « 1/2 arbitres · 0/1 scoreur », ou « Liste arrêtée · 2 arbitres, 1 scoreur » verrouillé ; vide sans besoin. */
+/** "À valider" while pending; "1/2 arbitres · 0/1 scoreur", or "Liste arrêtée · 2 arbitres, 1 scoreur" once locked; empty without a requirement. */
 export function officialsLine(s: MatchOfficialsSummaryDto): string {
+  if (!s.validated) return PENDING_LABEL;
   const posts = OFFICIAL_POSTS.filter((p) => s.requirement[p].count > 0);
   if (posts.length === 0) return '';
   if (s.locked) {
@@ -150,7 +160,7 @@ export function officialsLine(s: MatchOfficialsSummaryDto): string {
     .join(' · ');
 }
 
-/** « 22/09 à 18:42 » (heure locale du navigateur, `lockedAt` étant en UTC). */
+/** "22/09 à 18:42" (browser local time, `lockedAt` being UTC). */
 export function formatLockedAt(iso: string): string {
   const d = new Date(iso);
   const day = new Intl.DateTimeFormat('fr-FR', {

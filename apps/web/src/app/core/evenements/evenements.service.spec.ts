@@ -162,4 +162,32 @@ describe('EvenementsService', () => {
       .flush({ officials: detail });
     expect(got).toEqual(detail);
   });
+
+  it('get : GET /events/:id, corps = item', () => {
+    const { service, http } = setup();
+    let got: unknown;
+    service.get('e1').subscribe((i) => (got = i));
+    const req = http.expectOne('/api/events/e1');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.withCredentials).toBe(true);
+    const item = { event: EVENT, editable: true, officials: null };
+    req.flush(item);
+    expect(got).toEqual(item);
+  });
+
+  it('validateOfficials : PUT /events/:id/officiels/besoin { officials }, déballe officials', () => {
+    const { service, http } = setup();
+    const requirement = {
+      arbitre: { count: 1, minLevel: 1 },
+      scoreur: { count: 0, minLevel: null },
+    };
+    let got: unknown;
+    service.validateOfficials('e1', requirement).subscribe((d) => (got = d));
+    const call = http.expectOne('/api/events/e1/officiels/besoin');
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.withCredentials).toBe(true);
+    expect(call.request.body).toEqual({ officials: requirement });
+    call.flush({ event: EVENT, officials: { validated: true } });
+    expect(got).toEqual({ validated: true });
+  });
 });

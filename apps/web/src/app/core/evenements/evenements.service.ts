@@ -10,23 +10,24 @@ import type {
   LockRequest,
   MatchOfficialsDetailDto,
   MatchOfficialsSummaryDto,
+  OfficialsRequirement,
   RespondRequest,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
 /**
- * Consommation de `/events` (écran Événements, `coach`, `bureau-admin`,
- * `officiel` ou `officiel-admin`).
- * Le périmètre d'équipes est appliqué par le serveur (DT-006) ; ce service
- * ne fait qu'appeler l'API avec le cookie de session et déballer les
- * enveloppes (`{ teams }`, `{ events }`, `{ event }`, `{ officials }`).
+ * Consumes `/events` (Events screen; `coach`, `bureau-admin`, `officiel` or
+ * `officiel-admin`).
+ * The team scope is enforced by the server (DT-006); this service only calls
+ * the API with the session cookie and unwraps the envelopes (`{ teams }`,
+ * `{ events }`, `{ event }`, `{ officials }`).
  */
 @Injectable({ providedIn: 'root' })
 export class EvenementsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
-  /** Équipes visibles par l'appelant, chacune avec `editable` (périmètre d'édition) et `officialDefaults`. */
+  /** Teams visible to the caller, each with `editable` (edit scope) and `officialDefaults`. */
   listTeams(): Observable<EventTeamDto[]> {
     return this.http
       .get<{ teams: EventTeamDto[] }>(`${this.baseUrl}/events/teams`, {
@@ -45,6 +46,13 @@ export class EvenementsService {
         withCredentials: true,
       })
       .pipe(map((r) => r.events));
+  }
+
+  /** One event as the list serves it (`{ event, editable, officials }`); 404 if missing or invisible. */
+  get(id: string): Observable<EventListItemDto> {
+    return this.http.get<EventListItemDto>(`${this.baseUrl}/events/${id}`, {
+      withCredentials: true,
+    });
   }
 
   create(input: EventInput): Observable<EventDto> {
@@ -105,6 +113,20 @@ export class EvenementsService {
     return this.http
       .delete<{ officials: MatchOfficialsDetailDto }>(
         `${this.baseUrl}/events/${id}/officiels/verrou`,
+        { withCredentials: true },
+      )
+      .pipe(map((r) => r.officials));
+  }
+
+  /** Validates (first call) or edits the officials requirement — `officiel-admin` only. */
+  validateOfficials(
+    id: string,
+    officials: OfficialsRequirement,
+  ): Observable<MatchOfficialsDetailDto> {
+    return this.http
+      .put<{ officials: MatchOfficialsDetailDto }>(
+        `${this.baseUrl}/events/${id}/officiels/besoin`,
+        { officials },
         { withCredentials: true },
       )
       .pipe(map((r) => r.officials));

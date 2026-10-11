@@ -11,6 +11,8 @@ import {
   officialsLine,
   requirementSummary,
   staffingLabel,
+  STAFFING_FILTER_LABELS,
+  STAFFING_FILTER_ORDER,
 } from './officiels-affichage';
 
 const REQ = {
@@ -193,5 +195,23 @@ describe('officiels-affichage', () => {
     expect(formatLockedAt('2026-09-22T16:42:00.000Z')).toMatch(
       /^22\/09 à \d{2}:\d{2}$/,
     );
+  });
+});
+
+describe('volet à valider', () => {
+  const pending = sum({ validated: false, staffing: 'insufficient' });
+  it('officialsLine et staffingLabel', () => {
+    expect(officialsLine(pending)).toBe('À valider');
+    expect(staffingLabel(pending)).toBeNull();
+    expect(staffingLabel(sum({ validated: true }))).toBe(
+      'Effectif insuffisant',
+    );
+  });
+  it('filtre Effectif : a-valider en tête, insuffisant/complet exigent la validation', () => {
+    expect(STAFFING_FILTER_ORDER[0]).toBe('a-valider');
+    expect(STAFFING_FILTER_LABELS['a-valider']).toBe('À valider');
+    expect(matchesStaffing(pending, 'a-valider')).toBe(true);
+    expect(matchesStaffing(pending, 'insuffisant')).toBe(false);
+    expect(matchesStaffing(sum({ validated: true }), 'a-valider')).toBe(false);
   });
 });
