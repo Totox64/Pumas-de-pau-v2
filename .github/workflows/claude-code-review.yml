@@ -108,6 +108,9 @@ jobs:
           # lets the review step create the PR review + inline comments via `gh api`
           # (and post a general `gh pr comment` fallback for line-agnostic findings)
           GH_TOKEN: ${{ github.token }}
+          # Forces the reviewer subagent to run in the foreground: a background one
+          # dies with the job once the top-level turn ends, before publishing.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: 'https://github.com/obra/superpowers.git'
