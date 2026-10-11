@@ -9,6 +9,7 @@ import {
   checkEventTimes,
   isEventType,
   parseLockRequest,
+  parseOfficialsRequirementInput,
   parseRequirement,
   parseResponse,
   validLocalDate,
@@ -298,6 +299,78 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
+  .put('/events/:id/officiels/besoin', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!access.officialsAdmin)
+      return error(
+        c,
+        403,
+        AUTH_ERROR_CODES.FORBIDDEN,
+        'Rôle officiel-admin requis.',
+      );
+    const events = new EventRepository(c.env.DB);
+    const event = await events.findById(id);
+    // Missing OR invisible (training outside the editable scope) → same 404.
+    if (!event || !canSee(access, event, undefined))
+      return error(
+        c,
+        404,
+        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    if (event.type !== 'match')
+      return error(
+        c,
+        400,
+        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        'Un entraînement ne porte pas d’officiels.',
+      );
+    const input = parseOfficialsRequirementInput(await readJson(c));
+    if (!input)
+      return error(
+        c,
+        400,
+        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        'Besoin invalide.',
+      );
+    if (event.locked)
+      return error(
+        c,
+        409,
+        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin.',
+      );
+    const wasPending = event.officialsValidatedAt === null;
+    await events.validateOfficials(id, input.officials, access.userId);
+    const updated = (await events.findById(id)) as MatchEventDto;
+    if (wasPending) {
+      const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
+      runInBackground(
+        c,
+        notifyEligibleOfficialsOfOpenMatch(
+          c.env,
+          updated,
+          team?.name ?? '',
+          access.userId,
+        ),
+      );
+    }
+    const responses = new OfficialResponseRepository(c.env.DB);
+    return c.json(
+      {
+        event: updated,
+        officials: buildDetail(
+          access,
+          updated,
+          await responses.listForEvent(id),
+          await loadOfficials(c.env.DB),
+          nowLocal(),
+        ),
+      },
+      200,
+    );
+  })
   .get('/events/:id', anyRole, async (c) => {
     const id = c.req.param('id');
     const event = await new EventRepository(c.env.DB).findById(id);
@@ -510,6 +583,13 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
+    if (event.officialsValidatedAt === null)
+      return error(
+        c,
+        409,
+        EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        'Le besoin en officiels n’est pas encore validé.',
+      );
     const input = parseResponse(await readJson(c));
     if (!input)
       return error(
@@ -586,6 +666,13 @@ export const eventsRoute = new Hono<AppEnv>()
         400,
         EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
+      );
+    if (event.officialsValidatedAt === null)
+      return error(
+        c,
+        409,
+        EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        'Validez le besoin en officiels avant de verrouiller.',
       );
     const input = parseLockRequest(await readJson(c));
     if (!input)

@@ -13,6 +13,7 @@ import type {
   EventInput,
   EventListItemDto,
   MatchEventDto,
+  MatchOfficialsDetailDto,
   OfficialsRequirement,
   Role,
 } from '@pumas/shared-contracts';
@@ -1432,5 +1433,148 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
       locked: false,
       counts: { arbitre: { present: 2, retained: 0 } },
     });
+  });
+});
+
+describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
+  const REQ = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  } as const;
+
+  it('officiel-admin seul valide un match à valider : besoin enregistré, validé, officiels notifiés sans l’appelant', async () => {
+    const h = harness();
+    const pending = await h.events.create(
+      { ...INPUT, type: 'match' },
+      { requirement: EMPTY_REQUIREMENT, validatedBy: null },
+    );
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const res = await oa(
+      `/api/events/${pending.id}/officiels/besoin`,
+      json('PUT', { officials: REQ }),
+    );
+    expect(res.status).toBe(200);
+    const b = await body<{
+      event: MatchEventDto;
+      officials: MatchOfficialsDetailDto;
+    }>(res);
+    expect(b.event.officials).toEqual(REQ);
+    expect(b.event.officialsValidatedAt).not.toBeNull();
+    expect(b.officials.validated).toBe(true);
+    expect(b.officials.admin).not.toBeNull();
+    expect(openMock).toHaveBeenCalledTimes(1);
+    const [, event, teamName, caller] = openMock.mock.calls[0];
+    expect(event.id).toBe(pending.id);
+    expect(teamName).toBe('U13');
+    expect(caller).toBe(h.db.users.find((u) => u.email === 'oa@x.fr')?.id);
+  });
+
+  it('modification après validation : besoin remplacé, aucune notification', async () => {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
+    const res = await oa(
+      `/api/events/${m.id}/officiels/besoin`,
+      json('PUT', { officials: next }),
+    );
+    expect(res.status).toBe(200);
+    expect((await body<{ event: MatchEventDto }>(res)).event.officials).toEqual(
+      next,
+    );
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('403 FORBIDDEN coach seul (même éditeur) ; 404 inexistant ou invisible ; 400 NOT_A_MATCH ; 400 corps invalide ; 409 MATCH_LOCKED', async () => {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const t = await h.events.create(INPUT, null);
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const forbidden = await coach(
+      `/api/events/${m.id}/officiels/besoin`,
+      json('PUT', { officials: REQ }),
+    );
+    expect(forbidden.status).toBe(403);
+    expect(
+      (await body<{ error: { code: string } }>(forbidden)).error.code,
+    ).toBe('FORBIDDEN');
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const put = (cli: typeof oa, id: string, payload: unknown) =>
+      cli(`/api/events/${id}/officiels/besoin`, json('PUT', payload));
+    expect((await put(oa, 'ghost', { officials: REQ })).status).toBe(404);
+    expect((await put(oa, t.id, { officials: REQ })).status).toBe(404);
+    const both = await loginAs(
+      h,
+      'b@x.fr',
+      ['officiel-admin', 'coach'],
+      ['t1'],
+    );
+    expect((await put(both, t.id, { officials: REQ })).status).toBe(400);
+    expect((await put(oa, m.id, {})).status).toBe(400);
+    const row = h.db.matchOfficials.find((r) => r.event_id === m.id);
+    if (row) row.locked_at = '2026-09-20T10:00:00.000Z';
+    const locked = await put(oa, m.id, { officials: REQ });
+    expect(locked.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(locked)).error.code).toBe(
+      'MATCH_LOCKED',
+    );
+  });
+});
+
+describe('volet à valider — verrou et réponse refusés', () => {
+  const REQ = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  } as const;
+
+  it('PUT …/verrou → 409 OFFICIALS_NOT_VALIDATED ; PUT …/reponse par un admin cumulant officiel → 409 ; par un officiel seul → 404', async () => {
+    const h = harness();
+    const pending = await h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2027-01-10T15:00',
+        endsAt: '2027-01-10T17:00',
+      },
+      { requirement: REQ, validatedBy: null },
+    );
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const lock = await oa(
+      `/api/events/${pending.id}/officiels/verrou`,
+      json('PUT', { retained: { arbitre: [], scoreur: [] } }),
+    );
+    expect(lock.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(lock)).error.code).toBe(
+      'OFFICIALS_NOT_VALIDATED',
+    );
+    const { cli: both } = await loginOfficial(
+      h,
+      'both@x.fr',
+      ['AF2'],
+      ['officiel-admin'],
+    );
+    const answer = await both(
+      `/api/events/${pending.id}/officiels/reponse`,
+      json('PUT', { response: 'present', post: 'arbitre' }),
+    );
+    expect(answer.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(answer)).error.code).toBe(
+      'OFFICIALS_NOT_VALIDATED',
+    );
+    const { cli: alone } = await loginOfficial(h, 'alone@x.fr', ['AF2']);
+    expect(
+      (
+        await alone(
+          `/api/events/${pending.id}/officiels/reponse`,
+          json('PUT', { response: 'absent' }),
+        )
+      ).status,
+    ).toBe(404);
   });
 });
