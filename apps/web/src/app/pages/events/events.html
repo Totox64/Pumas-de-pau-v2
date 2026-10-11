@@ -5,11 +5,11 @@
       @if (!noTeams() && !loadError()) {
       <p class="ev__summary" data-testid="summary">
         {{ counts().total }} événement{{ counts().total > 1 ? 's' : '' }} {{
-        view() === 'mois' ? 'en ' + monthName() : (periode() === 'a-venir' ? 'à
-        venir' : 'passés') }} · <strong>{{ counts().matchs }}</strong> match{{
-        counts().matchs > 1 ? 's' : '' }} ·
-        <strong>{{ counts().entrainements }}</strong> entraînement{{
-        counts().entrainements > 1 ? 's' : '' }}
+        view() === 'mois' ? 'en ' + monthName() : (period() === 'a-venir' ? 'à
+        venir' : 'passés') }} · <strong>{{ counts().matches }}</strong> match{{
+        counts().matches > 1 ? 's' : '' }} ·
+        <strong>{{ counts().trainings }}</strong> entraînement{{
+        counts().trainings > 1 ? 's' : '' }}
       </p>
       } @if (!isBureauAdmin() && teams().length > 0) {
       <p class="ev__summary" data-testid="my-teams">
@@ -37,7 +37,7 @@
       >
         <mat-icon>add</mat-icon>Nouvel événement
       </button>
-      } } @if (showFiltersButton()) { @if (isOfficiel()) {
+      } } @if (showFiltersButton()) { @if (isOfficial()) {
       <span class="ev__counter" data-testid="status-counter"
         >À répondre · {{ statusCounter() }}</span
       >
@@ -184,9 +184,9 @@
       type="button"
       role="tab"
       class="ev__tab"
-      [class.ev__tab--active]="periode() === 'a-venir'"
-      [attr.aria-selected]="periode() === 'a-venir'"
-      (click)="setPeriode('a-venir')"
+      [class.ev__tab--active]="period() === 'a-venir'"
+      [attr.aria-selected]="period() === 'a-venir'"
+      (click)="setPeriod('a-venir')"
     >
       À venir
     </button>
@@ -194,9 +194,9 @@
       type="button"
       role="tab"
       class="ev__tab"
-      [class.ev__tab--active]="periode() === 'passe'"
-      [attr.aria-selected]="periode() === 'passe'"
-      (click)="setPeriode('passe')"
+      [class.ev__tab--active]="period() === 'passe'"
+      [attr.aria-selected]="period() === 'passe'"
+      (click)="setPeriod('passe')"
     >
       Passé
     </button>

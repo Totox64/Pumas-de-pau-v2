@@ -17,7 +17,7 @@ import type {
   MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { Evenements } from './evenements';
+import { Events } from './events';
 
 const TEAMS: EventTeamDto[] = [
   {
@@ -110,7 +110,7 @@ function setup({
     .fn()
     .mockReturnValue({ afterClosed: () => of(undefined) });
   TestBed.configureTestingModule({
-    imports: [Evenements],
+    imports: [Events],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -131,7 +131,7 @@ function setup({
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Evenements);
+  const fixture = TestBed.createComponent(Events);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/events/teams').flush({ teams });
@@ -149,7 +149,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Evenements — vue par défaut et chargement', () => {
+describe('Events — vue par défaut et chargement', () => {
   it('desktop : vue mois, charge le mois courant et résume les compteurs', () => {
     const { http, el, fixture } = setup();
     http
@@ -248,7 +248,7 @@ describe('Evenements — vue par défaut et chargement', () => {
   });
 });
 
-describe('Evenements — navigation, filtres, dialogues', () => {
+describe('Events — navigation, filtres, dialogues', () => {
   it('changer de mois recharge la fenêtre ; passer en liste puis « Passé » charge 12 mois antichronologiques', () => {
     const { http, c, fixture } = setup();
     http
@@ -260,9 +260,9 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriode']('passe');
+    c['setPeriod']('passe');
     fixture.detectChanges();
-    // Un seul rechargement : l'effect ne voit que l'état final (liste + passé).
+    // A single reload: the effect only sees the final state (list + past).
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
       events: [
         item({ id: 'old1', startsAt: '2026-08-01T10:00' }),
@@ -279,7 +279,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriode']('passe');
+    c['setPeriod']('passe');
     fixture.detectChanges();
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
       events: [
@@ -289,7 +289,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       ],
     });
     fixture.detectChanges();
-    // Jour récent (15 août) en tête ; dans le 1ᵉʳ août, matin avant soir.
+    // Most recent day (Aug 15) first; within Aug 1, morning before evening.
     expect(c['visible']().map((i) => i.event.id)).toEqual([
       'd2',
       'd1-matin',
@@ -308,8 +308,8 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     c['setMonth']('2026-11');
     fixture.detectChanges();
     const reqNov = http.expectOne('/api/events?from=2026-11-01&to=2026-11-30');
-    // La réponse de la fenêtre courante (novembre) arrive, puis celle de la
-    // fenêtre abandonnée (octobre) : cette dernière ne doit pas écraser les données.
+    // The current window's response (November) arrives, then the abandoned
+    // window's (October): the latter must not overwrite the data.
     reqNov.flush({
       events: [item({ id: 'nov', startsAt: '2026-11-05T10:00' })],
     });
@@ -413,7 +413,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     c['filterTeam'].set('t1');
-    c['filterType'].set('match'); // 'a' est t1/entrainement, 'b' est t2/match : aucun ne passe les deux filtres
+    c['filterType'].set('match'); // 'a' is t1/entrainement, 'b' is t2/match: neither passes both filters
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
     expect(
@@ -492,7 +492,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
   });
 });
 
-describe('Evenements — bouton de filtres ⋮', () => {
+describe('Events — bouton de filtres ⋮', () => {
   it('desktop sans rôle officiel : pas de ⋮, filtres équipe/type en ligne', () => {
     const { http, el } = setup();
     http
@@ -590,7 +590,7 @@ describe('Evenements — bouton de filtres ⋮', () => {
   });
 });
 
-describe('Evenements — officiels', () => {
+describe('Events — officiels', () => {
   const officialItem = (
     id: string,
     mine: MatchOfficialsSummaryDto['mine'],
@@ -605,14 +605,14 @@ describe('Evenements — officiels', () => {
       },
       { editable: false, officials: { ...SUMMARY, mine, ...extra } },
     );
-  const A_REPONDRE = {
+  const TO_ANSWER = {
     eligiblePosts: ['arbitre' as const],
     response: null,
     retained: false,
     canRespond: true,
   };
   const PRESENT = {
-    ...A_REPONDRE,
+    ...TO_ANSWER,
     response: { response: 'present' as const, post: 'arbitre' as const },
   };
 
@@ -624,7 +624,7 @@ describe('Evenements — officiels', () => {
     });
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
-      .flush({ events: [officialItem('m1', A_REPONDRE)] });
+      .flush({ events: [officialItem('m1', TO_ANSWER)] });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="my-diplomas"]')).toBeNull();
     expect(el.textContent).not.toContain('Vos diplômes');
@@ -666,7 +666,7 @@ describe('Evenements — officiels', () => {
       teams: TEAMS.map((t) => ({ ...t, editable: false })),
     });
     http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({
-      events: [officialItem('m1', A_REPONDRE), officialItem('m2', PRESENT)],
+      events: [officialItem('m1', TO_ANSWER), officialItem('m2', PRESENT)],
     });
     fixture.detectChanges();
     expect(

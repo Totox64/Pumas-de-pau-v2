@@ -60,7 +60,7 @@ import { EvenementsListe } from './evenements-liste';
 import { EvenementsMois } from './evenements-mois';
 
 type View = 'liste' | 'mois';
-type Periode = 'a-venir' | 'passe';
+type Period = 'a-venir' | 'passe';
 
 const VIEW_KEY = 'evenements.vue';
 
@@ -77,20 +77,19 @@ function storeView(view: View): void {
   try {
     localStorage.setItem(VIEW_KEY, view);
   } catch {
-    /* stockage indisponible : préférence non mémorisée */
+    /* storage unavailable: preference not remembered */
   }
 }
 
 /**
- * Page **Événements** (`coach`, `bureau-admin`, `officiel` ou
- * `officiel-admin`) : grille mensuelle ou liste chronologique, filtres
- * équipe / type côté client, création /
- * édition / suppression par dialogue. Le périmètre d'équipes est celui
- * renvoyé par `GET /events/teams` ; l'autorisation réelle reste serveur
- * (DT-006). Design : écrans 01, 02, 05, 06.
+ * **Events** page (`coach`, `bureau-admin`, `officiel` or `officiel-admin`):
+ * monthly grid or chronological list, client-side team / type filters,
+ * create / edit / delete through dialogs. The team scope is the one returned
+ * by `GET /events/teams`; actual authorization stays server-side (DT-006).
+ * Design: screens 01, 02, 05, 06.
  */
 @Component({
-  selector: 'app-evenements',
+  selector: 'app-events',
   imports: [
     MatButtonModule,
     MatButtonToggleModule,
@@ -101,11 +100,11 @@ function storeView(view: View): void {
     EvenementsListe,
     EvenementsMois,
   ],
-  templateUrl: './evenements.html',
-  styleUrl: './evenements.scss',
+  templateUrl: './events.html',
+  styleUrl: './events.scss',
 })
-export class Evenements {
-  private readonly evenements = inject(EvenementsService);
+export class Events {
+  private readonly eventsApi = inject(EvenementsService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -118,10 +117,10 @@ export class Evenements {
   protected readonly isCoach = computed(() =>
     hasRole(this.auth.roles(), 'coach'),
   );
-  protected readonly isOfficiel = computed(() =>
+  protected readonly isOfficial = computed(() =>
     hasRole(this.auth.roles(), 'officiel'),
   );
-  protected readonly isOfficielAdmin = computed(() =>
+  protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
   protected readonly isCompact = toSignal(
@@ -138,12 +137,12 @@ export class Evenements {
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
 
-  /** `null` tant que l'utilisateur n'a pas basculé et qu'aucune préférence n'est mémorisée. */
+  /** `null` until the user has toggled and while no preference is stored. */
   private readonly chosenView = signal<View | null>(readStoredView());
   protected readonly view = computed<View>(
     () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
   );
-  protected readonly periode = signal<Periode>('a-venir');
+  protected readonly period = signal<Period>('a-venir');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);
   protected readonly filterTeam = signal<string | null>(null);
@@ -151,7 +150,7 @@ export class Evenements {
   protected readonly filterStatus = signal<MyStatus | null>(null);
   protected readonly filterStaffing = signal<StaffingFilter | null>(null);
 
-  /** Un filtre est actif (≠ Toutes/Tous). */
+  /** A filter is active (≠ Toutes/Tous). */
   protected readonly filtersActive = computed(
     () =>
       this.filterTeam() !== null ||
@@ -159,7 +158,7 @@ export class Evenements {
       this.filterStatus() !== null ||
       this.filterStaffing() !== null,
   );
-  /** Un filtre porté par le ⋮ est actif (pastille) : tous en compact, statut/effectif seuls sur desktop. */
+  /** A filter carried by the ⋮ menu is active (dot): all of them in compact, only status/staffing on desktop. */
   protected readonly menuFiltersActive = computed(() =>
     this.isCompact()
       ? this.filtersActive()
@@ -176,34 +175,34 @@ export class Evenements {
       .join(', '),
   );
 
-  /** Au moins une équipe éditable dans le périmètre : seul un coach/bureau-admin peut créer/modifier. */
+  /** At least one editable team in scope: only a coach/bureau-admin can create/edit. */
   protected readonly canEdit = computed(() =>
     this.teams().some((t) => t.editable),
   );
-  /** Le filtre Type n'a de sens que pour qui distingue matchs et entraînements pour créer/organiser. */
+  /** The Type filter only makes sense for whoever tells matches and trainings apart to create/organize. */
   protected readonly showType = computed(
     () => this.isCoach() || this.isBureauAdmin(),
   );
   protected readonly myDiplomas = computed(
     () => this.auth.currentUser()?.diplomas ?? [],
   );
-  /** Bouton ⋮ : tous les filtres en compact ; sur desktop, seulement s'il porte statut/effectif (et qu'un match peut être proposé). */
+  /** ⋮ button: all filters in compact; on desktop, only when it carries status/staffing (and a match can be offered). */
   protected readonly showFiltersButton = computed(
     () =>
       !this.noTeams() &&
       (this.isCompact() ||
-        ((this.isOfficiel() || this.isOfficielAdmin()) && !this.noDiplomas())),
+        ((this.isOfficial() || this.isOfficialAdmin()) && !this.noDiplomas())),
   );
-  /** Officiel sans diplôme, ne créant/gérant rien d'autre : aucun match ne peut lui être proposé. */
+  /** Official without diplomas who creates/manages nothing else: no match can be offered to them. */
   protected readonly noDiplomas = computed(
     () =>
-      this.isOfficiel() &&
+      this.isOfficial() &&
       this.myDiplomas().length === 0 &&
       !this.canEdit() &&
-      !this.isOfficielAdmin(),
+      !this.isOfficialAdmin(),
   );
 
-  /** Nombre de matchs où l'officiel doit encore répondre : compteur à côté du ⋮. */
+  /** Number of matches the official still has to answer: counter next to the ⋮. */
   protected readonly statusCounter = computed(
     () =>
       this.events().filter(
@@ -211,11 +210,11 @@ export class Evenements {
       ).length,
   );
 
-  /** Fenêtre chargée : mois affiché, ou 12 mois à venir / passés en liste. */
+  /** Loaded window: the displayed month, or the next / past 12 months in list view. */
   private readonly window = computed(() =>
     this.view() === 'mois'
       ? monthBounds(this.month())
-      : this.periode() === 'a-venir'
+      : this.period() === 'a-venir'
         ? upcomingWindow(this.today)
         : pastWindow(this.today),
   );
@@ -233,10 +232,10 @@ export class Evenements {
         (!staffing ||
           (!!i.officials && matchesStaffing(i.officials, staffing))),
     );
-    // Vue Liste « Passé » : jours du plus récent au plus ancien, mais ordre
-    // horaire croissant À L'INTÉRIEUR d'un jour. On inverse les GROUPES (pas la
-    // liste plate, qui inverserait aussi l'intra-jour).
-    return this.view() === 'liste' && this.periode() === 'passe'
+    // List view "Passé": days from most recent to oldest, but ascending time
+    // order WITHIN a day. We reverse the GROUPS (not the flat list, which
+    // would also reverse the intra-day order).
+    return this.view() === 'liste' && this.period() === 'passe'
       ? groupByDay(list, (i) => dateOf(i.event.startsAt))
           .slice()
           .reverse()
@@ -247,8 +246,8 @@ export class Evenements {
     const list = this.visible();
     return {
       total: list.length,
-      matchs: list.filter((i) => i.event.type === 'match').length,
-      entrainements: list.filter((i) => i.event.type === 'entrainement').length,
+      matches: list.filter((i) => i.event.type === 'match').length,
+      trainings: list.filter((i) => i.event.type === 'entrainement').length,
     };
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
@@ -259,13 +258,13 @@ export class Evenements {
       !this.loadError() &&
       this.visible().length === 0,
   );
-  /** Mois affiché non vide, mais le filtre équipe/type courant masque tous ses événements. */
+  /** The displayed month is not empty, but the current team/type filter hides all of its events. */
   protected readonly emptyMonthFiltered = computed(
     () => this.emptyMonth() && this.filtersActive() && this.events().length > 0,
   );
 
   constructor() {
-    this.evenements.listTeams().subscribe({
+    this.eventsApi.listTeams().subscribe({
       next: (teams) => {
         this.teams.set(teams);
         this.teamsLoaded.set(true);
@@ -275,7 +274,7 @@ export class Evenements {
         this.teamsLoaded.set(true);
       },
     });
-    // Recharge à chaque changement de fenêtre (vue, période, mois) dès que le périmètre est connu et non vide.
+    // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
       const ready = this.teamsLoaded() && this.teams().length > 0;
@@ -288,10 +287,10 @@ export class Evenements {
   protected load(w: { from: string; to: string } = this.window()): void {
     this.loading.set(true);
     this.loadError.set(false);
-    this.evenements.list(w).subscribe({
-      // Une réponse d'une fenêtre entre-temps abandonnée (navigation rapide entre
-      // mois/périodes) est ignorée : sans cette garde, une réponse tardive pourrait
-      // écraser les données de la fenêtre courante (bug d'ordonnancement).
+    this.eventsApi.list(w).subscribe({
+      // A response for a window abandoned in the meantime (fast navigation
+      // between months/periods) is ignored: without this guard, a late response
+      // could overwrite the current window's data (ordering bug).
       next: (events) => {
         if (this.isStaleWindow(w)) return;
         this.events.set(events);
@@ -305,7 +304,7 @@ export class Evenements {
     });
   }
 
-  /** La fenêtre `w` d'une requête ne correspond plus à la fenêtre courante. */
+  /** The request's window `w` no longer matches the current window. */
   private isStaleWindow(w: { from: string; to: string }): boolean {
     const cur = this.window();
     return w.from !== cur.from || w.to !== cur.to;
@@ -316,8 +315,8 @@ export class Evenements {
     storeView(view);
   }
 
-  protected setPeriode(p: Periode): void {
-    this.periode.set(p);
+  protected setPeriod(p: Period): void {
+    this.period.set(p);
   }
   protected setMonth(m: string): void {
     this.month.set(m);
@@ -346,9 +345,9 @@ export class Evenements {
   }
 
   /**
-   * Ouvre le dialogue de filtres, appliqué en direct : plein écran avec tous
-   * les filtres en compact ; sur desktop, statut/effectif seuls (équipe et
-   * type restent en chips inline).
+   * Opens the filters dialog, applied live: full screen with all filters in
+   * compact; on desktop, status/staffing only (team and type stay as inline
+   * chips).
    */
   protected openFilters(): void {
     const compact = this.isCompact();
@@ -362,8 +361,8 @@ export class Evenements {
       onType: (t) => this.setFilterType(t),
       onStatus: (s) => this.setFilterStatus(s),
       onStaffing: (s) => this.setFilterStaffing(s),
-      showStatus: this.isOfficiel(),
-      showStaffing: this.isOfficielAdmin(),
+      showStatus: this.isOfficial(),
+      showStaffing: this.isOfficialAdmin(),
       showTeam: compact,
       showType: compact && this.showType(),
     };
@@ -380,7 +379,7 @@ export class Evenements {
     );
   }
 
-  /** Desktop : sélectionne et ouvre la création pré-remplie ; compact : sélectionne seulement. */
+  /** Desktop: selects and opens the pre-filled creation; compact: only selects. */
   protected onDayClick(date: string): void {
     this.selectedDay.set(date);
     if (!this.isCompact()) this.openCreate(date);
@@ -396,7 +395,7 @@ export class Evenements {
     });
   }
 
-  /** Tout clic ouvre la consultation ; « Modifier » y renvoie vers le dialogue d'édition. */
+  /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
   protected openConsult(item: EventListItemDto): void {
     const compact = this.isCompact();
     const data: EvenementConsultationData = {
@@ -457,10 +456,10 @@ export class Evenements {
   }
 
   /**
-   * `created` / `updated` rechargent la fenêtre courante (source de vérité
-   * serveur : résumé officiels notamment, non recalculable côté client) ;
-   * `deleted` retire l'item localement ; `stale` recharge (événement disparu
-   * côté serveur, `EVENT_NOT_FOUND`).
+   * `created` / `updated` reload the current window (server is the source of
+   * truth: officials summary notably, not recomputable client-side);
+   * `deleted` removes the item locally; `stale` reloads (event gone
+   * server-side, `EVENT_NOT_FOUND`).
    */
   private applyResult(
     result: EvenementDialogueResult | undefined,

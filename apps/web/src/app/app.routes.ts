@@ -84,8 +84,7 @@ export const appRoutes: Route[] = [
     canActivate: [
       roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin']),
     ],
-    loadComponent: () =>
-      import('./pages/evenements/evenements').then((m) => m.Evenements),
+    loadComponent: () => import('./pages/events/events').then((m) => m.Events),
   },
   {
     path: 'bureau-admin',
