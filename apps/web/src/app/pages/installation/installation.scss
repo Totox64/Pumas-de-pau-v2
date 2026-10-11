@@ -1,6 +1,6 @@
-// Page « Installer l'application » — maquette écrans 02 à 06. Mobile-first ;
-// à partir de 960 px, l'en-tête passe en ligne et les étapes en grille de 4
-// colonnes avec l'illustration au-dessus du texte (écran 06).
+// "Install the app" page — mockup screens 02 to 06. Mobile-first; from
+// 960 px, the header goes inline and the steps become a 4-column grid with
+// the illustration above the text (screen 06).
 .inst {
   display: flex;
   flex-direction: column;
@@ -12,14 +12,14 @@
     margin: 0;
   }
 
-  // --- En-tête -------------------------------------------------------------
-  &__entete {
+  // --- Header --------------------------------------------------------------
+  &__header {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
   }
 
-  &__titre {
+  &__title {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -49,8 +49,8 @@
     color: var(--grey-700);
   }
 
-  // Sélecteur d'OS : pleine largeur, 44 px de zone tactile. Les couleurs de
-  // l'état sélectionné (noir / blanc) viennent de styles.scss (DT-031).
+  // OS picker: full width, 44 px touch target. Selected-state colors
+  // (black / white) come from styles.scss (DT-031).
   &__os {
     display: flex;
     width: 100%;
@@ -61,8 +61,8 @@
     }
   }
 
-  // --- Encart natif Android (écrans 02/03) ---------------------------------
-  &__natif {
+  // --- Native Android prompt (screens 02/03) -------------------------------
+  &__native {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -73,17 +73,17 @@
     font-size: 15px;
     line-height: 1.55;
 
-    &--retour {
+    &--result {
       flex-direction: row;
       align-items: flex-start;
       gap: var(--space-3);
     }
   }
 
-  &__natif-bouton {
-    // Variante « Or » en bouton plein : surcharge locale prévue par DT-031.
-    // Tokens M3 `--mat-button-filled-*` (les `--mdc-filled-button-*`
-    // équivalents sont obsolètes en Angular Material 22).
+  &__native-button {
+    // "Gold" filled-button variant: local override allowed by DT-031.
+    // M3 `--mat-button-filled-*` tokens (the equivalent
+    // `--mdc-filled-button-*` ones are obsolete in Angular Material 22).
     --mat-button-filled-container-color: var(--pumas-gold);
     --mat-button-filled-label-text-color: var(--ink);
     --mat-button-filled-container-height: 46px;
@@ -92,7 +92,7 @@
     font-weight: 600;
   }
 
-  &__natif-check {
+  &__native-check {
     flex: none;
     width: 28px;
     height: 28px;
@@ -104,7 +104,7 @@
     color: var(--pumas-gold);
   }
 
-  // --- Encart d'information (Chrome / Safari) ------------------------------
+  // --- Info box (Chrome / Safari) ------------------------------------------
   &__info {
     display: flex;
     gap: var(--space-3);
@@ -129,7 +129,7 @@
     }
   }
 
-  &__info-icone {
+  &__info-icon {
     flex: none;
     width: 24px;
     height: 24px;
@@ -138,14 +138,14 @@
     color: var(--info);
   }
 
-  // --- Étapes --------------------------------------------------------------
-  &__sous-titre {
+  // --- Steps ---------------------------------------------------------------
+  &__subtitle {
     margin: 0;
     font-size: 18px;
     font-weight: 600;
   }
 
-  &__etapes {
+  &__steps {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -154,12 +154,12 @@
     border-radius: var(--radius-card);
   }
 
-  &__etape {
+  &__step {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr);
     grid-template-areas:
-      'numero corps'
-      'numero image';
+      'number body'
+      'number image';
     gap: var(--space-3);
     padding: var(--space-6) var(--space-4);
     border-top: 1px solid var(--grey-200);
@@ -169,8 +169,8 @@
     }
   }
 
-  &__numero {
-    grid-area: numero;
+  &__number {
+    grid-area: number;
     width: 28px;
     height: 28px;
     border-radius: 999px;
@@ -184,20 +184,20 @@
     justify-content: center;
   }
 
-  &__etape-corps {
-    grid-area: corps;
+  &__step-body {
+    grid-area: body;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
   }
 
-  &__etape-titre {
+  &__step-title {
     font-size: 16px;
     font-weight: 600;
     line-height: 1.35;
   }
 
-  &__etape-texte {
+  &__step-text {
     font-size: 15px;
     line-height: 1.55;
     color: var(--grey-700);
@@ -210,7 +210,7 @@
     height: auto;
   }
 
-  // --- Note repliable (Android) --------------------------------------------
+  // --- Collapsible note (Android) ------------------------------------------
   &__note {
     background: var(--white);
     border: 1px solid var(--grey-200);
@@ -254,8 +254,8 @@
     }
   }
 
-  // --- Déjà installée (écran 05) -------------------------------------------
-  &__deja {
+  // --- Already installed (screen 05) ---------------------------------------
+  &__already {
     display: flex;
     gap: var(--space-4);
     align-items: flex-start;
@@ -265,25 +265,25 @@
     border-radius: var(--radius-card);
   }
 
-  &__deja-icone {
+  &__already-icon {
     flex: none;
     display: block;
   }
 
-  &__deja-texte {
+  &__already-text {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
 
-  &__deja-titre {
+  &__already-title {
     font-size: 16px;
     font-weight: 600;
     line-height: 1.4;
   }
 
-  // --- Pied ----------------------------------------------------------------
-  &__pied {
+  // --- Footer --------------------------------------------------------------
+  &__footer {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -294,7 +294,7 @@
     color: var(--grey-700);
   }
 
-  &__lien {
+  &__link {
     font-size: 14px;
     font-weight: 600;
     color: var(--pumas-gold-text);
@@ -311,19 +311,19 @@
     }
   }
 
-  // --- Format étendu (écran 06) --------------------------------------------
+  // --- Wide layout (screen 06) ---------------------------------------------
   @media (min-width: 960px) {
     gap: var(--space-8);
     padding: var(--space-8) 0;
 
-    &__entete {
+    &__header {
       flex-direction: row;
       align-items: flex-end;
       justify-content: space-between;
       gap: var(--space-8);
     }
 
-    &__titre h1 {
+    &__title h1 {
       font-size: 40px;
       line-height: 1.1;
     }
@@ -333,18 +333,20 @@
       flex: none;
     }
 
-    &__etapes {
+    &__steps {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--space-6);
       padding: var(--space-6);
     }
 
-    &__etape {
-      grid-template-columns: 26px minmax(0, 1fr);
+    // The <li> is stretched to the tallest step: keep rows packed at the top
+    // so the badges and titles line up across columns.
+    &__step {
       grid-template-areas:
         'image image'
-        'numero corps';
+        'number body';
+      align-content: start;
       padding: 0;
       border-top: none;
     }
@@ -354,7 +356,7 @@
       max-width: 180px;
     }
 
-    &__pied {
+    &__footer {
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
