@@ -177,19 +177,27 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
     it('un lot par appel, FIFO : 60 lignes = 40 puis 20, sans doublon', async () => {
       await enqueue(60);
 
+      const endpoint = (n: number): string =>
+        `https://fcm.googleapis.com/fcm/send/${n}`;
+      const range = (from: number, to: number): string[] =>
+        Array.from({ length: to - from + 1 }, (_, i) =>
+          endpoint(from + i),
+        ).sort();
+      const fetched = (): string[] =>
+        (fetchMock.mock.calls as [string][]).map(([u]) => u).sort();
+
       const first = await drainOutbox(env);
+      expect(fetched()).toEqual(range(1, 40));
+      fetchMock.mockClear();
       const second = await drainOutbox(env);
+      expect(fetched()).toEqual(range(41, 60));
+      fetchMock.mockClear();
       const third = await drainOutbox(env);
 
       expect(first).toMatchObject({ claimed: 40, delivered: 40 });
       expect(second).toMatchObject({ claimed: 20, delivered: 20 });
       expect(third.claimed).toBe(0);
-      const urls = (fetchMock.mock.calls as [string][]).map(([u]) => u);
-      expect(new Set(urls).size).toBe(60);
-      expect(urls.slice(0, 2)).toEqual([
-        'https://fcm.googleapis.com/fcm/send/1',
-        'https://fcm.googleapis.com/fcm/send/2',
-      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
       expect(fake.pushOutbox).toEqual([]);
     });
 
