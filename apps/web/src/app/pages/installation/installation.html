@@ -1,8 +1,8 @@
 <!-- Maquette « Pages Installation » : écrans 02 (Android + natif), 03
      (états de l'encart), 04 (iOS), 05 (déjà installée), 06 (étendu). -->
 <section class="inst">
-  <header class="inst__entete">
-    <div class="inst__titre">
+  <header class="inst__header">
+    <div class="inst__title">
       <p class="inst__kicker">Application</p>
       <h1>Installer l'application Pumas de Pau</h1>
       <p class="inst__intro">
@@ -29,28 +29,28 @@
   </header>
 
   @if (estInstallee()) {
-  <div class="inst__deja" role="status" data-testid="deja-installee">
+  <div class="inst__already" role="status" data-testid="deja-installee">
     <img
       [src]="iconeApp"
       alt=""
-      class="inst__deja-icone"
+      class="inst__already-icon"
       width="40"
       height="40"
     />
-    <div class="inst__deja-texte">
-      <p class="inst__deja-titre">
+    <div class="inst__already-text">
+      <p class="inst__already-title">
         L'application est déjà installée sur cet appareil
       </p>
-      <a routerLink="/" class="inst__lien">Retour à l'accueil</a>
+      <a routerLink="/" class="inst__link">Retour à l'accueil</a>
     </div>
   </div>
   } @else { @if (osChoisi() === 'android') { @if (natifPropose()) {
-  <div class="inst__natif" data-testid="natif">
+  <div class="inst__native" data-testid="natif">
     <p>Votre navigateur permet l'installation en un geste.</p>
     <button
       mat-flat-button
       type="button"
-      class="inst__natif-bouton"
+      class="inst__native-button"
       data-testid="installer-maintenant"
       (click)="installer()"
     >
@@ -59,17 +59,17 @@
     </button>
   </div>
   } @else if (resultat() === 'acceptee') {
-  <div class="inst__natif inst__natif--retour" data-testid="natif-acceptee">
-    <mat-icon class="inst__natif-check" aria-hidden="true">check</mat-icon>
+  <div class="inst__native inst__native--result" data-testid="natif-acceptee">
+    <mat-icon class="inst__native-check" aria-hidden="true">check</mat-icon>
     <p>{{ messagesRetour.acceptee }}</p>
   </div>
   } @else if (resultat() === 'refusee') {
-  <div class="inst__natif inst__natif--retour" data-testid="natif-refusee">
+  <div class="inst__native inst__native--result" data-testid="natif-refusee">
     <p>{{ messagesRetour.refusee }}</p>
   </div>
   }
   <div class="inst__info" data-testid="info">
-    <mat-icon class="inst__info-icone" aria-hidden="true">info</mat-icon>
+    <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
     <div>
       <strong>Utilisez Chrome</strong>
       <span
@@ -80,7 +80,7 @@
   </div>
   } @else {
   <div class="inst__info" data-testid="info">
-    <mat-icon class="inst__info-icone" aria-hidden="true">info</mat-icon>
+    <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
     <div>
       <strong>Utilisez Safari</strong>
       <span
@@ -90,15 +90,15 @@
     </div>
   </div>
   } @if (natifPropose()) {
-  <h2 class="inst__sous-titre" data-testid="sous-titre-guide">Ou pas à pas</h2>
+  <h2 class="inst__subtitle" data-testid="sous-titre-guide">Ou pas à pas</h2>
   }
-  <ol class="inst__etapes" data-testid="etapes">
+  <ol class="inst__steps" data-testid="etapes">
     @for (etape of etapes(); track etape.image; let i = $index) {
-    <li class="inst__etape">
-      <span class="inst__numero" aria-hidden="true">{{ i + 1 }}</span>
-      <div class="inst__etape-corps">
-        <p class="inst__etape-titre">{{ etape.titre }}</p>
-        <p class="inst__etape-texte">{{ etape.texte }}</p>
+    <li class="inst__step">
+      <span class="inst__number" aria-hidden="true">{{ i + 1 }}</span>
+      <div class="inst__step-body">
+        <p class="inst__step-title">{{ etape.titre }}</p>
+        <p class="inst__step-text">{{ etape.texte }}</p>
       </div>
       <img
         class="inst__illustration"
@@ -124,12 +124,12 @@
   </details>
   }
 
-  <footer class="inst__pied">
+  <footer class="inst__footer">
     <p>
       Une fois installée, l'app s'ouvre en plein écran et reste à jour toute
       seule.
     </p>
-    <a routerLink="/" class="inst__lien">Retour à l'accueil</a>
+    <a routerLink="/" class="inst__link">Retour à l'accueil</a>
   </footer>
   }
 </section>

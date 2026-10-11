@@ -85,7 +85,7 @@ function qa(fixture: ComponentFixture<Installation>, selector: string) {
 }
 
 function titresEtapes(fixture: ComponentFixture<Installation>): string[] {
-  return qa(fixture, '[data-testid="etapes"] li .inst__etape-titre').map((el) =>
+  return qa(fixture, '[data-testid="etapes"] li .inst__step-title').map((el) =>
     (el.textContent ?? '').trim(),
   );
 }
@@ -140,7 +140,7 @@ describe('Installation — étapes illustrées', () => {
       const items = qa(fixture, '[data-testid="etapes"] li');
       expect(items).toHaveLength(4);
       items.forEach((li, i) => {
-        expect(li.querySelector('.inst__numero')?.textContent?.trim()).toBe(
+        expect(li.querySelector('.inst__number')?.textContent?.trim()).toBe(
           String(i + 1),
         );
         const img = li.querySelector<HTMLImageElement>('img');
