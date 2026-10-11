@@ -591,4 +591,40 @@ describe('volet officiels à valider (DF-010)', () => {
       'Validez d’abord le besoin',
     );
   });
+
+  it('échec de la validation : le formulaire d’édition ne se rouvre pas après déverrouillage', () => {
+    const { el, http, fixture } = setup(
+      { item: MATCH },
+      VALIDATED_ADMIN_DETAIL,
+    );
+    (
+      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'MATCH_LOCKED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne('/api/events/e1/officiels').flush({
+      officials: {
+        ...VALIDATED_ADMIN_DETAIL,
+        locked: true,
+        lockedAt: '2026-09-20T10:00:00.000Z',
+      },
+    });
+    fixture.detectChanges();
+    (el.querySelector('[data-testid="unlock"]') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush({ officials: VALIDATED_ADMIN_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+  });
 });

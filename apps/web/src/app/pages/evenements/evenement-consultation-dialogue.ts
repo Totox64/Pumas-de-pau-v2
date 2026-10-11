@@ -27,7 +27,7 @@ import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
 import {
-  PENDING_LABEL,
+  PENDING_ICON,
   POST_LABELS,
   diplomaShort,
   formatLockedAt,
@@ -57,17 +57,19 @@ export interface EvenementConsultationData {
 export type EvenementConsultationResult =
   | { readonly kind: 'edit' }
   | { readonly kind: 'deleted' }
-  /** Une réponse ou un verrou a changé l'état du match : la page recharge sa fenêtre. */
+  /** A response, lock or requirement change altered the match: the page reloads its window. */
   | { readonly kind: 'changed' }
   | { readonly kind: 'stale' };
 
 /**
- * Fenêtre de **consultation** d'un événement (design écrans 02, 03, 04, 09,
- * 11) : même fenêtre pour tous, projetée selon ce que le serveur a renvoyé
- * (`editable`, `mine`, `admin`). Un match charge son détail officiels à
- * l'ouverture ; un entraînement n'a pas de bloc officiels. Actions : Modifier
- * / Supprimer (éditable), Présent / Absent (officiel), Verrouiller /
- * Déverrouiller (admin officiels). Les erreurs serveur sont mappées par code.
+ * **Consultation** dialog of an event (design screens 02, 03, 04, 09, 11): the
+ * same dialog for everyone, projected from what the server returned
+ * (`editable`, `mine`, `admin`). A match loads its officials detail on open;
+ * a training has no officials block. While the officials facet is pending, a
+ * banner is shown and the admin validates the requirement inline (the same
+ * form edits it afterwards, unless locked). Actions: Edit / Delete (editable),
+ * Present / Absent (official), Lock / Unlock (officials admin). Server errors
+ * are mapped by code.
  */
 @Component({
   selector: 'app-evenement-consultation-dialogue',
@@ -103,13 +105,14 @@ export class EvenementConsultationDialogue {
   protected readonly meeting = this.event.meetingAt
     ? `RDV ${timeOf(this.event.meetingAt)}`
     : null;
+  protected readonly pendingIcon = PENDING_ICON;
   protected readonly posts = OFFICIAL_POSTS;
   protected readonly postLabels = POST_LABELS;
   protected readonly postLabel = postLabel;
   protected readonly levelCode = levelCode;
   protected readonly diplomaShort = diplomaShort;
 
-  /** Détail chargé (`null` tant que non chargé ou entraînement). */
+  /** Loaded detail (`null` until loaded, or for a training). */
   protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);
   protected readonly loading = signal(this.isMatch);
   protected readonly busy = signal(false);
@@ -119,9 +122,9 @@ export class EvenementConsultationDialogue {
     text: string;
     code?: string;
   } | null>(null);
-  /** Poste choisi par l'officiel quand deux postes sont éligibles. */
+  /** Post chosen by the official when eligible for both posts. */
   protected readonly post = signal<OfficialPost | null>(null);
-  /** Sélection de l'admin avant verrouillage : ids par poste. */
+  /** Admin selection before locking: user ids per post. */
   protected readonly selection = signal<Record<OfficialPost, string[]>>({
     arbitre: [],
     scoreur: [],
@@ -140,7 +143,6 @@ export class EvenementConsultationDialogue {
     this.event.type === 'match' ? this.event.officials : EMPTY_REQUIREMENT,
     { nonNullable: true },
   );
-  protected readonly pendingLabel = PENDING_LABEL;
   private changed = false;
 
   protected readonly locked = computed(
@@ -187,7 +189,7 @@ export class EvenementConsultationDialogue {
       !this.locked() &&
       (this.pending() || this.editingRequirement()),
   );
-  /** Candidats d'un poste : éligibles ou ayant répondu sur ce poste, l'admin ne coche que les présents du poste. */
+  /** Candidates of a post: eligible or having answered on it; the admin only ticks those present on the post. */
   protected readonly candidatesOf = (
     post: OfficialPost,
   ): readonly OfficialCandidateDto[] =>
@@ -314,6 +316,7 @@ export class EvenementConsultationDialogue {
         },
         error: (err: unknown) => {
           this.busy.set(false);
+          this.editingRequirement.set(false);
           this.handleError(apiErrorCode(err), 'requirement');
         },
       });
