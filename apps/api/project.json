@@ -84,7 +84,7 @@
       "continuous": true,
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler dev",
+        "command": "wrangler dev --test-scheduled",
         "cwd": "apps/api"
       }
     },

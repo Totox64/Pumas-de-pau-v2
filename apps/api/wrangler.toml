@@ -49,6 +49,14 @@ VAPID_PUBLIC_KEY = "BN9EhKdMFS_P_LcdLlNflAaUuqmyDZ4DD-eNDJXXgxE-asozRq-ZurxbOzAI
 VAPID_PRIVATE_KEY = "5FCTirKFK9L4XmUYnwkSakDeSax-x2OWwWGJFMpKRh8" # dev local uniquement
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 
+# ── Cron Trigger : vidage de la file push (push_outbox, DT-042) chaque
+#    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
+#    [env.staging] (un Cron par env, 5 par compte en free tier). Tick a vide
+#    = une requete D1 sans ligne. En local : `wrangler dev --test-scheduled`
+#    puis GET http://localhost:8787/__scheduled?cron=*+*+*+*+*
+[triggers]
+crons = ["* * * * *"]
+
 # ── Bindings top-level : simulation LOCALE uniquement (wrangler dev --local).
 #    Noms de ressources sans suffixe d'env ; les ids sont des placeholders
 #    ignores en --local. Les ressources distantes reelles vivent dans les
