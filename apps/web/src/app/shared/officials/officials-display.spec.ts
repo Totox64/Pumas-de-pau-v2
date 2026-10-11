@@ -13,7 +13,7 @@ import {
   staffingLabel,
   STAFFING_FILTER_LABELS,
   STAFFING_FILTER_ORDER,
-} from './officiels-affichage';
+} from './officials-display';
 
 const REQ = {
   arbitre: { count: 2, minLevel: 1 },
@@ -35,7 +35,7 @@ const sum = (
   ...p,
 });
 
-describe('officiels-affichage', () => {
+describe('officials-display', () => {
   it('requirementSummary : codes de niveau, postes à 0 omis, tiret sans besoin', () => {
     expect(requirementSummary(REQ)).toBe('2 AF1 · 1 SF2');
     expect(

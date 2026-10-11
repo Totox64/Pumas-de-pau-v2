@@ -174,7 +174,7 @@ describe('Events — vue par défaut et chargement', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     fixture.detectChanges();
-    expect(el.querySelector('app-evenements-mois')).not.toBeNull();
+    expect(el.querySelector('app-events-month')).not.toBeNull();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 événements en septembre',
     );
@@ -232,7 +232,7 @@ describe('Events — vue par défaut et chargement', () => {
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
       .flush({ events: EVENTS });
     fixture.detectChanges();
-    expect(el.querySelector('app-evenements-liste')).not.toBeNull();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
     expect(el.querySelector('[data-testid="my-teams"]')?.textContent).toContain(
       'U13',
     );
@@ -891,7 +891,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
       el.querySelector('[data-testid="deep-link-missing"]')?.textContent,
     ).toContain('n’est plus disponible');
     expect(dialogOpen).not.toHaveBeenCalled();
-    expect(el.querySelector('app-evenements-mois')).not.toBeNull();
+    expect(el.querySelector('app-events-month')).not.toBeNull();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 événements',
     );

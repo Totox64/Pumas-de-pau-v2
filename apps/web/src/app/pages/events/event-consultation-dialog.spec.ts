@@ -18,9 +18,9 @@ import type {
   OfficialCandidateDto,
 } from '@pumas/shared-contracts';
 import {
-  EvenementConsultationDialogue,
-  type EvenementConsultationData,
-} from './evenement-consultation-dialogue';
+  EventConsultationDialog,
+  type EventConsultationData,
+} from './event-consultation-dialog';
 
 const REQ = {
   arbitre: { count: 2, minLevel: 1 },
@@ -94,14 +94,14 @@ const CANDIDATES: OfficialCandidateDto[] = [
 ];
 
 function setup(
-  data: Partial<EvenementConsultationData> = {},
+  data: Partial<EventConsultationData> = {},
   detail: MatchOfficialsDetailDto | null = DETAIL,
 ) {
   const close = vi.fn();
   const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    imports: [EvenementConsultationDialogue],
+    imports: [EventConsultationDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -114,7 +114,7 @@ function setup(
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(EvenementConsultationDialogue);
+  const fixture = TestBed.createComponent(EventConsultationDialog);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   if (detail) {
@@ -131,7 +131,7 @@ function setup(
   };
 }
 
-describe('EvenementConsultationDialogue — commun', () => {
+describe('EventConsultationDialog — commun', () => {
   it('affiche libellé, équipe, date, horaires, RDV, lieu, besoin et badge d’effectif ; charge le détail à l’ouverture', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Pumas U15 – Stade Nayais');
@@ -198,7 +198,7 @@ describe('EvenementConsultationDialogue — commun', () => {
   });
 });
 
-describe('EvenementConsultationDialogue — officiel', () => {
+describe('EventConsultationDialog — officiel', () => {
   const MINE = {
     eligiblePosts: ['arbitre', 'scoreur'] as const,
     response: null,
@@ -358,7 +358,7 @@ describe('EvenementConsultationDialogue — officiel', () => {
   });
 });
 
-describe('EvenementConsultationDialogue — admin officiels', () => {
+describe('EventConsultationDialog — admin officiels', () => {
   const ADMIN: MatchOfficialsDetailDto = {
     ...DETAIL,
     admin: { candidates: CANDIDATES },

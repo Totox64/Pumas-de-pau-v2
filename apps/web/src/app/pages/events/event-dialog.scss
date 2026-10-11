@@ -40,10 +40,10 @@
     grid-column: span 2;
   }
 }
-// Champ « Type » aligné sur les `mat-form-field` outline voisins : la bascule
-// tient lieu de boîte (haut = haut de cellule, comme la boîte du select
-// « Équipe ») et le libellé flotte sur son bord supérieur, à la façon d'un label
-// Material flottant — les deux boîtes s'alignent au pixel.
+// "Type" field aligned with the neighbouring outline `mat-form-field`s: the
+// toggle acts as the box (top = cell top, like the "Équipe" select box) and
+// the label floats on its top edge, like a floating Material label — both
+// boxes align to the pixel.
 .dlg__field {
   position: relative;
   align-self: start;
@@ -61,12 +61,12 @@
   line-height: 1;
   color: var(--grey-700);
 }
-// La bascule tient lieu de « boîte » du champ : hauteur calée sur celle des
-// `mat-form-field` outline (56px, via le token de hauteur qui pilote la
-// line-height du libellé → texte centré verticalement), segments égaux et
-// centrés. La coche de sélection est masquée côté template
-// (`hideSingleSelectionIndicator`), le noir sélectionné venant de la charte §E
-// (règle globale `styles.scss`).
+// The toggle acts as the field's "box": height matched to the outline
+// `mat-form-field` (56px, through the height token driving the label
+// line-height → vertically centred text), equal and centred segments. The
+// selection check mark is hidden in the template
+// (`hideSingleSelectionIndicator`), the selected black coming from charter §E
+// (global rule in `styles.scss`).
 .dlg__toggle {
   width: 100%;
   border-radius: var(--radius-input);
@@ -127,8 +127,8 @@
 .dlg__spacer {
   flex: 1;
 }
-// Mobile : légende (ou action « Supprimer ») sur sa propre ligne, pour que
-// « Annuler » et l'action principale restent côte à côte et ne s'empilent pas.
+// Mobile: legend (or "Supprimer" action) on its own line, so that "Annuler"
+// and the main action stay side by side instead of stacking.
 @media (max-width: 520px) {
   .dlg__actions {
     .dlg__legend,

@@ -12,7 +12,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import {
   EMPTY_REQUIREMENT,
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   OFFICIAL_POSTS,
   pendingFacets,
 } from '@pumas/shared-contracts';
@@ -24,9 +24,9 @@ import type {
   OfficialPost,
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
+import { OfficielsBesoinChamps } from '../../shared/officials/officiels-besoin-champs';
 import {
   PENDING_ICON,
   POST_LABELS,
@@ -36,8 +36,8 @@ import {
   myStatus,
   postLabel,
   staffingLabel,
-} from '../../shared/officiels/officiels-affichage';
-import { StatutOfficiel } from '../../shared/officiels/statut-officiel';
+} from '../../shared/officials/officials-display';
+import { StatutOfficiel } from '../../shared/officials/statut-officiel';
 import {
   dateOf,
   eventLabel,
@@ -50,12 +50,12 @@ import {
   type EvenementDeleteDialogData,
 } from './evenement-delete-dialog';
 
-export interface EvenementConsultationData {
+export interface EventConsultationData {
   readonly item: EventListItemDto;
   readonly teamName: string;
 }
 
-export type EvenementConsultationResult =
+export type EventConsultationResult =
   | { readonly kind: 'edit' }
   | { readonly kind: 'deleted' }
   /** A response, lock or requirement change altered the match: the page reloads its window. */
@@ -73,7 +73,7 @@ export type EvenementConsultationResult =
  * are mapped by code.
  */
 @Component({
-  selector: 'app-evenement-consultation-dialogue',
+  selector: 'app-event-consultation-dialog',
   imports: [
     MatButtonModule,
     MatButtonToggleModule,
@@ -84,17 +84,17 @@ export type EvenementConsultationResult =
     ReactiveFormsModule,
     StatutOfficiel,
   ],
-  templateUrl: './evenement-consultation-dialogue.html',
-  styleUrl: './evenement-consultation-dialogue.scss',
+  templateUrl: './event-consultation-dialog.html',
+  styleUrl: './event-consultation-dialog.scss',
 })
-export class EvenementConsultationDialogue {
-  protected readonly data = inject<EvenementConsultationData>(MAT_DIALOG_DATA);
+export class EventConsultationDialog {
+  protected readonly data = inject<EventConsultationData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<
-      MatDialogRef<EvenementConsultationDialogue, EvenementConsultationResult>
-    >(MatDialogRef);
+    inject<MatDialogRef<EventConsultationDialog, EventConsultationResult>>(
+      MatDialogRef,
+    );
   private readonly dialog = inject(MatDialog);
-  private readonly evenements = inject(EvenementsService);
+  private readonly eventsApi = inject(EventsService);
 
   protected readonly event = this.data.item.event;
   protected readonly editable = this.data.item.editable;
@@ -228,7 +228,7 @@ export class EvenementConsultationDialogue {
 
   private loadDetail(): void {
     this.loading.set(true);
-    this.evenements.officials(this.event.id).subscribe({
+    this.eventsApi.officials(this.event.id).subscribe({
       next: (d) => {
         this.detail.set(d);
         this.requirement.setValue(d.requirement);
@@ -237,7 +237,7 @@ export class EvenementConsultationDialogue {
       },
       error: (err: unknown) => {
         this.loading.set(false);
-        if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND)
+        if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.ref.close({ kind: 'stale' });
         else
           this.banner.set({
@@ -258,7 +258,7 @@ export class EvenementConsultationDialogue {
       response === 'present'
         ? { response: 'present' as const, post: post as OfficialPost }
         : { response: 'absent' as const };
-    this.evenements.respond(this.event.id, body).subscribe({
+    this.eventsApi.respond(this.event.id, body).subscribe({
       next: (summary) => {
         this.busy.set(false);
         this.changed = true;
@@ -303,7 +303,7 @@ export class EvenementConsultationDialogue {
   protected saveRequirement(): void {
     this.busy.set(true);
     this.banner.set(null);
-    this.evenements
+    this.eventsApi
       .validateOfficials(this.event.id, this.requirement.value)
       .subscribe({
         next: (d) => {
@@ -324,7 +324,7 @@ export class EvenementConsultationDialogue {
   protected lock(): void {
     this.busy.set(true);
     this.banner.set(null);
-    this.evenements
+    this.eventsApi
       .lock(this.event.id, { retained: this.selection() })
       .subscribe({
         next: (d) => {
@@ -342,7 +342,7 @@ export class EvenementConsultationDialogue {
   protected unlock(): void {
     this.busy.set(true);
     this.banner.set(null);
-    this.evenements.unlock(this.event.id).subscribe({
+    this.eventsApi.unlock(this.event.id).subscribe({
       next: (d) => {
         this.busy.set(false);
         this.changed = true;
@@ -361,7 +361,7 @@ export class EvenementConsultationDialogue {
     action: 'response' | 'lock' | 'requirement',
   ): void {
     switch (code) {
-      case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
+      case EVENT_ERROR_CODES.MATCH_LOCKED:
         this.banner.set({
           tone: 'state',
           title: 'La liste vient d’être arrêtée',
@@ -375,7 +375,7 @@ export class EvenementConsultationDialogue {
         });
         this.loadDetail();
         break;
-      case EVENEMENTS_ERROR_CODES.MATCH_STARTED:
+      case EVENT_ERROR_CODES.MATCH_STARTED:
         this.banner.set({
           tone: 'state',
           title: 'Match commencé',
@@ -384,7 +384,7 @@ export class EvenementConsultationDialogue {
         });
         this.loadDetail();
         break;
-      case EVENEMENTS_ERROR_CODES.NOT_ELIGIBLE:
+      case EVENT_ERROR_CODES.NOT_ELIGIBLE:
         this.banner.set({
           tone: 'error',
           title: 'Vous n’êtes plus éligible',
@@ -393,7 +393,7 @@ export class EvenementConsultationDialogue {
         });
         this.loadDetail();
         break;
-      case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
+      case EVENT_ERROR_CODES.VALIDATION_ERROR:
         this.banner.set(
           action === 'requirement'
             ? {
@@ -411,7 +411,7 @@ export class EvenementConsultationDialogue {
         );
         this.loadDetail();
         break;
-      case EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED:
+      case EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED:
         this.banner.set({
           tone: 'state',
           title: 'Besoin non validé',
@@ -420,7 +420,7 @@ export class EvenementConsultationDialogue {
         });
         this.loadDetail();
         break;
-      case EVENEMENTS_ERROR_CODES.NOT_A_MATCH:
+      case EVENT_ERROR_CODES.NOT_A_MATCH:
         this.banner.set({
           tone: 'error',
           title: 'Action impossible',
@@ -428,7 +428,7 @@ export class EvenementConsultationDialogue {
           code: 'NOT_A_MATCH · 400',
         });
         break;
-      case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
+      case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
         this.ref.close({ kind: 'stale' });
         break;
       default:

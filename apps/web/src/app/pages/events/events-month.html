@@ -1,6 +1,6 @@
-<div class="mois" [class.mois--compact]="compact()">
-  <header class="mois__head">
-    <div class="mois__nav">
+<div class="month" [class.month--compact]="compact()">
+  <header class="month__head">
+    <div class="month__nav">
       <button
         mat-icon-button
         type="button"
@@ -11,9 +11,9 @@
         <mat-icon>chevron_left</mat-icon>
       </button>
       @if (compact()) {
-      <span class="mois__title" data-testid="title"
+      <span class="month__title" data-testid="title"
         >{{ title().name }}
-        <span class="mois__year">{{ title().year }}</span></span
+        <span class="month__year">{{ title().year }}</span></span
       >
       }
       <button
@@ -28,7 +28,7 @@
       @if (!compact()) {
       <button
         type="button"
-        class="mois__today-btn"
+        class="month__today-btn"
         data-testid="today"
         (click)="goToday()"
       >
@@ -37,61 +37,61 @@
       }
     </div>
     @if (!compact()) {
-    <span class="mois__title" data-testid="title"
+    <span class="month__title" data-testid="title"
       >{{ title().name }}
-      <span class="mois__year">{{ title().year }}</span></span
+      <span class="month__year">{{ title().year }}</span></span
     >
     }
   </header>
 
-  <div class="mois__weekdays" aria-hidden="true">
+  <div class="month__weekdays" aria-hidden="true">
     @for (d of (compact() ? weekdaysShort : weekdaysLong); track $index) {
-    <span class="mois__weekday">{{ d }}</span> }
+    <span class="month__weekday">{{ d }}</span> }
   </div>
 
-  <div class="mois__grid" role="grid">
+  <div class="month__grid" role="grid">
     @for (c of cells(); track c.date) {
     <div
-      class="mois__cell"
+      class="month__cell"
       data-testid="cell"
       role="gridcell"
       [attr.tabindex]="c.inMonth ? 0 : -1"
       [attr.data-date]="c.date"
       [attr.data-in-month]="c.inMonth"
-      [class.mois__cell--out]="!c.inMonth"
-      [class.mois__cell--today]="c.date === today()"
-      [class.mois__cell--selected]="c.date === selectedDay()"
+      [class.month__cell--out]="!c.inMonth"
+      [class.month__cell--today]="c.date === today()"
+      [class.month__cell--selected]="c.date === selectedDay()"
       [attr.aria-label]="formatDayLong(c.date)"
       (click)="c.inMonth && dayClick.emit(c.date)"
       (keydown.enter)="c.inMonth && dayClick.emit(c.date)"
     >
-      <span class="mois__num">{{ +c.date.slice(8, 10) }}</span>
+      <span class="month__num">{{ +c.date.slice(8, 10) }}</span>
       @if (c.inMonth) { @if (compact()) { @let dots = dotsOf(c.date);
-      <span class="mois__dots">
+      <span class="month__dots">
         @for (i of dots.shown; track i.event.id) {
         <span
-          class="mois__dot"
+          class="month__dot"
           data-testid="dot"
           [attr.data-type]="i.event.type"
           [attr.data-status]="statusOf(i)"
-          [class.mois__dot--match]="i.event.type === 'match'"
+          [class.month__dot--match]="i.event.type === 'match'"
         ></span>
         } @if (dots.hidden) {
-        <span class="mois__more" data-testid="more">+{{ dots.hidden }}</span>
+        <span class="month__more" data-testid="more">+{{ dots.hidden }}</span>
         }
       </span>
       } @else { @for (i of eventsOf(c.date); track i.event.id) {
       <button
         type="button"
-        class="mois__pill"
+        class="month__pill"
         data-testid="pill"
         [attr.data-type]="i.event.type"
         [attr.data-status]="statusOf(i)"
-        [class.mois__pill--match]="i.event.type === 'match'"
+        [class.month__pill--match]="i.event.type === 'match'"
         (click)="pick($event, i)"
       >
         @if (pillIconOf(i); as icon) {
-        <mat-icon class="mois__state">{{ icon }}</mat-icon> }{{
+        <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
         timeOf(i.event.startsAt) }} {{ label(i.event) }}
       </button>
       } } }
@@ -100,40 +100,40 @@
   </div>
 
   @if (compact() && selectedDay()) {
-  <section class="mois__detail" data-testid="day-detail">
-    <h3 class="mois__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
+  <section class="month__detail" data-testid="day-detail">
+    <h3 class="month__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
     @if (selectedEvents().length === 0) {
-    <p class="mois__empty">Aucun événement ce jour.</p>
+    <p class="month__empty">Aucun événement ce jour.</p>
     } @else {
-    <ul class="mois__cards">
+    <ul class="month__cards">
       @for (i of selectedEvents(); track i.event.id) {
       <li
-        class="mois__card"
+        class="month__card"
         data-testid="card"
         [attr.data-status]="statusOf(i)"
-        [class.mois__card--match]="i.event.type === 'match'"
+        [class.month__card--match]="i.event.type === 'match'"
         tabindex="0"
         role="button"
         (click)="select.emit(i)"
         (keydown.enter)="select.emit(i)"
       >
-        <div class="mois__card-head">
-          <span class="mois__time"
+        <div class="month__card-head">
+          <span class="month__time"
             >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span
           >
           @if (iconOf(i); as icon) {
-          <mat-icon class="mois__state">{{ icon }}</mat-icon> } @if (statusOf(i)
-          && i.officials; as o) {
+          <mat-icon class="month__state">{{ icon }}</mat-icon> } @if
+          (statusOf(i) && i.officials; as o) {
           <app-statut-officiel data-testid="status" [officials]="o" />
           } @else {
           <span
-            class="mois__badge"
-            [class.mois__badge--match]="i.event.type === 'match'"
+            class="month__badge"
+            [class.month__badge--match]="i.event.type === 'match'"
             >{{ typeLabelShort(i.event.type) }}</span
           >
           }
         </div>
-        <div class="mois__label">{{ label(i.event) }}</div>
+        <div class="month__label">{{ label(i.event) }}</div>
       </li>
       }
     </ul>

@@ -13,7 +13,7 @@ import {
   parseRequirement,
   parseResponse,
   sameRequirement,
-} from './officiels';
+} from './officials';
 
 const REQ = {
   arbitre: { count: 2, minLevel: 1 },

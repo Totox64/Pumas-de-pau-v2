@@ -1,11 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { MatchOfficialsSummaryDto } from '@pumas/shared-contracts';
-import {
-  MY_STATUS_ICONS,
-  myStatus,
-  myStatusLabel,
-} from './officiels-affichage';
+import { MY_STATUS_ICONS, myStatus, myStatusLabel } from './officials-display';
 
 /**
  * Pastille du statut personnel de l'officiel (icône + libellé, fond plein aux

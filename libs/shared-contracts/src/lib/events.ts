@@ -16,7 +16,7 @@ import {
   parseRequirement,
   type MatchOfficialsSummaryDto,
   type OfficialsRequirement,
-} from './officiels';
+} from './officials';
 import type { TeamDto } from './referentiel';
 
 export const EVENT_TYPES = ['match', 'entrainement'] as const;
@@ -220,7 +220,7 @@ export function checkEventTimes(
 }
 
 /** Stable error codes of the events domain. */
-export const EVENEMENTS_ERROR_CODES = {
+export const EVENT_ERROR_CODES = {
   /** Invalid body or parameters (format, time rule, missing window). */
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   /** Target event not found. */
@@ -241,8 +241,8 @@ export const EVENEMENTS_ERROR_CODES = {
   OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
 } as const;
 
-export type EvenementsErrorCode =
-  (typeof EVENEMENTS_ERROR_CODES)[keyof typeof EVENEMENTS_ERROR_CODES];
+export type EventErrorCode =
+  (typeof EVENT_ERROR_CODES)[keyof typeof EVENT_ERROR_CODES];
 
 /**
  * Query parameters read by `/evenements` and written by the API into push

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MY_STATUS_ORDER } from './officiels-affichage';
+import { MY_STATUS_ORDER } from './officials-display';
 
 /**
  * Garde-fou structurel : la correspondance statut → couleur est définie une
@@ -22,17 +22,17 @@ const sourcesUnder = (dir: string): string[] =>
 
 describe('Couleurs des statuts personnels — source unique', () => {
   it('les clés de `$couleurs` sont exactement les statuts personnels', () => {
-    const map = read('shared/officiels/_statut-couleurs.scss');
+    const map = read('shared/officials/_statut-couleurs.scss');
     const keys = [...map.matchAll(/^\s*'([a-z-]+)': \(/gm)].map((m) => m[1]);
     expect([...keys].sort()).toEqual([...MY_STATUS_ORDER].sort());
   });
 
   it.each([
-    'shared/officiels/statut-officiel.scss',
-    'pages/events/evenements-mois.scss',
+    'shared/officials/statut-officiel.scss',
+    'pages/events/events-month.scss',
   ])('%s consomme la source unique', (file) => {
     expect(read(file)).toMatch(
-      /@use '[./]*(?:shared\/officiels\/)?statut-couleurs'/,
+      /@use '[./]*(?:shared\/officials\/)?statut-couleurs'/,
     );
   });
 

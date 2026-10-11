@@ -12,12 +12,12 @@ import {
   MY_STATUS_ICONS,
   PENDING_ICON,
   myStatus,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   MyStatusIcon,
-} from '../../shared/officiels/officiels-affichage';
-import { StatutOfficiel } from '../../shared/officiels/statut-officiel';
+} from '../../shared/officials/officials-display';
+import { StatutOfficiel } from '../../shared/officials/statut-officiel';
 import {
   WEEKDAYS_LONG,
   WEEKDAYS_SHORT,
@@ -48,12 +48,12 @@ const NO_DOTS: DayDots = { shown: [], hidden: 0 };
  * month's events and drives `month` / `selectedDay`.
  */
 @Component({
-  selector: 'app-evenements-mois',
+  selector: 'app-events-month',
   imports: [MatIconButton, MatIconModule, StatutOfficiel],
-  templateUrl: './evenements-mois.html',
-  styleUrl: './evenements-mois.scss',
+  templateUrl: './events-month.html',
+  styleUrl: './events-month.scss',
 })
-export class EvenementsMois {
+export class EventsMonth {
   readonly month = input.required<string>();
   readonly events = input.required<readonly EventListItemDto[]>();
   readonly today = input.required<string>();

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
-import { EvenementsMois } from './evenements-mois';
+import { EventsMonth } from './events-month';
 import { typeLabelShort } from './calendrier';
 
 const item = (
@@ -46,8 +46,8 @@ const EVENTS = [
 ];
 
 @Component({
-  imports: [EvenementsMois],
-  template: `<app-evenements-mois
+  imports: [EventsMonth],
+  template: `<app-events-month
     [month]="month()"
     [events]="events()"
     today="2026-09-21"
@@ -88,7 +88,7 @@ function setupWith(items: EventListItemDto[], compact = false) {
   return { fixture, el, host };
 }
 
-describe('EvenementsMois — desktop', () => {
+describe('EventsMonth — desktop', () => {
   it('rend 35 cases pour septembre 2026, grise les jours hors mois, marque aujourd’hui et le jour sélectionné', () => {
     const { el } = setup();
     const cells = el.querySelectorAll('[data-testid="cell"]');
@@ -97,12 +97,12 @@ describe('EvenementsMois — desktop', () => {
     expect(
       el
         .querySelector('[data-testid="cell"][data-date="2026-09-21"]')
-        ?.classList.contains('mois__cell--today'),
+        ?.classList.contains('month__cell--today'),
     ).toBe(true);
     expect(
       el
         .querySelector('[data-testid="cell"][data-date="2026-09-26"]')
-        ?.classList.contains('mois__cell--selected'),
+        ?.classList.contains('month__cell--selected'),
     ).toBe(true);
     expect(el.querySelector('[data-testid="title"]')?.textContent).toContain(
       'Septembre',
@@ -167,7 +167,7 @@ describe('EvenementsMois — desktop', () => {
   });
 });
 
-describe('EvenementsMois — compact', () => {
+describe('EventsMonth — compact', () => {
   it('affiche des points par événement et détaille le jour sélectionné sous la grille', () => {
     const { el, host } = setup(true);
     expect(
@@ -287,7 +287,7 @@ function at(
   );
 }
 
-describe('EvenementsMois — officiels', () => {
+describe('EventsMonth — officiels', () => {
   it('puce de match : une seule icône, lock prioritaire sur warning ; aucune si complet ou sans besoin', () => {
     const { el } = setupWith([
       item(
@@ -445,7 +445,7 @@ describe('EvenementsMois — officiels', () => {
     const card = el.querySelector('[data-testid="card"]');
     expect(card?.querySelector('mat-icon')?.textContent?.trim()).toBe('lock');
     expect(card?.querySelector('[data-testid="status"]')).toBeNull();
-    expect(card?.querySelector('.mois__badge')?.textContent?.trim()).toBe(
+    expect(card?.querySelector('.month__badge')?.textContent?.trim()).toBe(
       typeLabelShort('match'),
     );
   });
@@ -483,26 +483,26 @@ describe('EvenementsMois — officiels', () => {
   });
 });
 
-describe('EvenementsMois — style de la grille compacte', () => {
+describe('EventsMonth — style de la grille compacte', () => {
   it('jour courant sélectionné (fond or pâle) : numéro comme les autres jours sélectionnés, pas en blanc', () => {
-    const scss = readFileSync(join(__dirname, 'evenements-mois.scss'), 'utf-8');
+    const scss = readFileSync(join(__dirname, 'events-month.scss'), 'utf-8');
     expect(scss).toMatch(
-      /\.mois--compact &--today\.mois__cell--selected \.mois__num \{\s*color: var\(--grey-700\);/,
+      /\.month--compact &--today\.month__cell--selected \.month__num \{\s*color: var\(--grey-700\);/,
     );
   });
 
   it('jour courant non sélectionné (fond noir) seulement : points sans statut en or, liseré clair des points de statut', () => {
-    const scss = readFileSync(join(__dirname, 'evenements-mois.scss'), 'utf-8');
+    const scss = readFileSync(join(__dirname, 'events-month.scss'), 'utf-8');
     expect(scss).toMatch(
-      /\.mois__cell--today:not\(\.mois__cell--selected\) &:not\(\[data-status\]\) \{\s*background: var\(--pumas-gold\);/,
+      /\.month__cell--today:not\(\.month__cell--selected\) &:not\(\[data-status\]\) \{\s*background: var\(--pumas-gold\);/,
     );
     expect(scss).toMatch(
-      /\.mois__cell--today:not\(\.mois__cell--selected\) &\[data-status\] \{\s*box-shadow: 0 0 0 1px var\(--white\);/,
+      /\.month__cell--today:not\(\.month__cell--selected\) &\[data-status\] \{\s*box-shadow: 0 0 0 1px var\(--white\);/,
     );
   });
 });
 
-describe('EvenementsMois — à valider', () => {
+describe('EventsMonth — à valider', () => {
   const pendingItem = item(
     {
       id: 'p',
@@ -518,7 +518,7 @@ describe('EvenementsMois — à valider', () => {
     const pill = el.querySelector(
       '[data-date="2026-09-26"] [data-testid="pill"]',
     );
-    expect(pill?.querySelector('.mois__state')?.textContent?.trim()).toBe(
+    expect(pill?.querySelector('.month__state')?.textContent?.trim()).toBe(
       'pending_actions',
     );
     expect(pill?.querySelectorAll('mat-icon')).toHaveLength(1);

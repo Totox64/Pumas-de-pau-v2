@@ -18,7 +18,7 @@ import type {
   OfficialPost,
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
-import { POST_LABELS, levelCode } from './officiels-affichage';
+import { POST_LABELS, levelCode } from './officials-display';
 
 /**
  * Saisie du besoin en officiels (design écran 05 / 08) : deux lignes

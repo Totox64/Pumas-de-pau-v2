@@ -1,5 +1,5 @@
 import {
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
   checkEventTimes,
@@ -11,7 +11,7 @@ import {
   validLocalDateTime,
   type MatchEventDto,
   type TrainingEventDto,
-} from './evenements';
+} from './events';
 import { REFERENTIEL_ERROR_CODES } from './referentiel';
 
 describe('EVENT_TYPES / isEventType', () => {
@@ -111,7 +111,7 @@ describe('REFERENTIEL_ERROR_CODES', () => {
 
 describe('codes d’erreur officiels', () => {
   it('expose MATCH_LOCKED, MATCH_STARTED, NOT_ELIGIBLE, NOT_A_MATCH', () => {
-    expect(EVENEMENTS_ERROR_CODES).toMatchObject({
+    expect(EVENT_ERROR_CODES).toMatchObject({
       MATCH_LOCKED: 'MATCH_LOCKED',
       MATCH_STARTED: 'MATCH_STARTED',
       NOT_ELIGIBLE: 'NOT_ELIGIBLE',

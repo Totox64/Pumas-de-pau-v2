@@ -41,7 +41,7 @@
 
 import { hasRole } from './auth';
 import type { Role } from './auth';
-import type { OfficialsRequirement } from './officiels';
+import type { OfficialsRequirement } from './officials';
 
 /**
  * Champs considérés comme **données personnelles** d'un joueur (classification

@@ -23,7 +23,7 @@ import { API_BASE_URL } from '../auth/api-base-url';
  * `{ events }`, `{ event }`, `{ officials }`).
  */
 @Injectable({ providedIn: 'root' })
-export class EvenementsService {
+export class EventsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 

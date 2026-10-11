@@ -5,8 +5,8 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { EVENEMENTS_ERROR_CODES, type EventDto } from '@pumas/shared-contracts';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { EVENT_ERROR_CODES, type EventDto } from '@pumas/shared-contracts';
+import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
   dateOf,
@@ -129,7 +129,7 @@ export class EvenementDeleteDialog {
   protected readonly data = inject<EvenementDeleteDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
     inject<MatDialogRef<EvenementDeleteDialog, boolean>>(MatDialogRef);
-  private readonly evenements = inject(EvenementsService);
+  private readonly evenements = inject(EventsService);
 
   protected readonly typeLabel = typeLabel;
   protected readonly label = eventLabel(this.data.event, this.data.teamName);
@@ -146,7 +146,7 @@ export class EvenementDeleteDialog {
         // Déjà supprimé côté serveur : l'intention (retirer l'événement) est déjà
         // satisfaite, on ferme donc comme une suppression réussie pour que la liste
         // parente retire la ligne fantôme, plutôt que d'afficher une erreur inline.
-        if (code === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND) {
+        if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) {
           this.ref.close(true);
           return;
         }

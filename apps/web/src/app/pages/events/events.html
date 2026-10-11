@@ -164,7 +164,7 @@
     } @else if (view() === 'mois') { @if (loading()) {
     <p class="ev__loading">Chargement…</p>
     }
-    <app-evenements-mois
+    <app-events-month
       [month]="month()"
       [events]="visible()"
       [today]="today"
@@ -224,7 +224,7 @@
     @if (loading()) {
     <p class="ev__loading">Chargement…</p>
     }
-    <app-evenements-liste
+    <app-events-list
       [events]="visible()"
       [today]="today"
       [teamName]="teamName"

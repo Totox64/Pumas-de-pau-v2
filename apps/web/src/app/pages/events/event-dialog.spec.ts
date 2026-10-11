@@ -14,10 +14,7 @@ import {
   type EventTeamDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import {
-  EvenementDialogue,
-  type EvenementDialogueData,
-} from './evenement-dialogue';
+import { EventDialog, type EventDialogData } from './event-dialog';
 
 const TEAMS: EventTeamDto[] = [
   {
@@ -70,13 +67,13 @@ const EVENT: EventDto = {
 };
 
 function setup(
-  data: Partial<EvenementDialogueData> = {},
+  data: Partial<EventDialogData> = {},
   roles: string[] = ['coach'],
 ) {
   const close = vi.fn();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    imports: [EvenementDialogue],
+    imports: [EventDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -102,7 +99,7 @@ function setup(
       },
     ],
   });
-  const fixture = TestBed.createComponent(EvenementDialogue);
+  const fixture = TestBed.createComponent(EventDialog);
   fixture.detectChanges();
   return {
     fixture,
@@ -113,7 +110,7 @@ function setup(
   };
 }
 
-describe('EvenementDialogue — création', () => {
+describe('EventDialog — création', () => {
   it('pré-remplit équipe, type entraînement, début à 18:00 le jour choisi et fin = début + 1 h 30', () => {
     const { c, el } = setup();
     expect(c['form'].getRawValue()).toMatchObject({
@@ -219,7 +216,7 @@ describe('EvenementDialogue — création', () => {
   });
 });
 
-describe('EvenementDialogue — édition', () => {
+describe('EventDialog — édition', () => {
   it('charge l’événement, ne fait pas suivre la fin, PUT /events/:id puis updated', () => {
     const { c, http, close, el } = setup({ mode: 'edit', event: EVENT });
     expect(el.textContent).toContain("Modifier l'événement");
@@ -271,7 +268,7 @@ describe('EvenementDialogue — édition', () => {
   });
 });
 
-describe('EvenementDialogue — officiels', () => {
+describe('EventDialog — officiels', () => {
   const ADMIN = ['coach', 'officiel-admin'];
   const DEF = {
     arbitre: { count: 2, minLevel: 1 },
@@ -358,10 +355,10 @@ describe('EvenementDialogue — officiels', () => {
   });
 });
 
-describe('EvenementDialogue — volet officiels (DF-010)', () => {
+describe('EventDialog — volet officiels (DF-010)', () => {
   function pickType(
     fixture: { detectChanges(): void },
-    c: EvenementDialogue,
+    c: EventDialog,
     type: 'match' | 'entrainement',
   ) {
     c['form'].controls.type.setValue(type);

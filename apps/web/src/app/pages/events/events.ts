@@ -16,7 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   EVENTS_QUERY_PARAMS,
   EVENTS_STAFFING_PENDING,
   hasRole,
@@ -29,15 +29,15 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { EventsService } from '../../core/events/events.service';
 import {
   matchesStaffing,
   myStatus,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   StaffingFilter,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import {
   dateOf,
   formatMonthName,
@@ -49,22 +49,22 @@ import {
   upcomingWindow,
 } from './calendrier';
 import {
-  EvenementConsultationDialogue,
-  type EvenementConsultationData,
-  type EvenementConsultationResult,
-} from './evenement-consultation-dialogue';
+  EventConsultationDialog,
+  type EventConsultationData,
+  type EventConsultationResult,
+} from './event-consultation-dialog';
 import {
-  EvenementDialogue,
-  type EvenementDialogueData,
-  type EvenementDialogueResult,
-} from './evenement-dialogue';
+  EventDialog,
+  type EventDialogData,
+  type EventDialogResult,
+} from './event-dialog';
 import {
   EvenementsFiltresDialogue,
   type EvenementsFiltresData,
 } from './evenements-filtres-dialogue';
 import { Page } from '../../shared/page/page';
-import { EvenementsListe } from './evenements-liste';
-import { EvenementsMois } from './evenements-mois';
+import { EventsList } from './events-list';
+import { EventsMonth } from './events-month';
 
 type View = 'liste' | 'mois';
 type Period = 'a-venir' | 'passe';
@@ -104,15 +104,15 @@ function storeView(view: View): void {
     MatDialogModule,
     MatIconModule,
     MatSnackBarModule,
-    EvenementsListe,
-    EvenementsMois,
+    EventsList,
+    EventsMonth,
     Page,
   ],
   templateUrl: './events.html',
   styleUrl: './events.scss',
 })
 export class Events {
-  private readonly eventsApi = inject(EvenementsService);
+  private readonly eventsApi = inject(EventsService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -341,7 +341,7 @@ export class Events {
         this.pendingConsult.set(item);
       },
       error: (err: unknown) => {
-        if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND)
+        if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.deepLinkMissing.set(true);
       },
     });
@@ -461,16 +461,16 @@ export class Events {
   /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
   protected openConsult(item: EventListItemDto): void {
     const compact = this.isCompact();
-    const data: EvenementConsultationData = {
+    const data: EventConsultationData = {
       item,
       teamName: this.teamName(item.event.teamId),
     };
     this.dialog
       .open<
-        EvenementConsultationDialogue,
-        EvenementConsultationData,
-        EvenementConsultationResult
-      >(EvenementConsultationDialogue, {
+        EventConsultationDialog,
+        EventConsultationData,
+        EventConsultationResult
+      >(EventConsultationDialog, {
         data,
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
@@ -501,19 +501,16 @@ export class Events {
     });
   }
 
-  private open(data: EvenementDialogueData): void {
+  private open(data: EventDialogData): void {
     const compact = this.isCompact();
     this.dialog
-      .open<EvenementDialogue, EvenementDialogueData, EvenementDialogueResult>(
-        EvenementDialogue,
-        {
-          data,
-          width: compact ? '100vw' : '640px',
-          maxWidth: '100vw',
-          height: compact ? '100dvh' : undefined,
-          autoFocus: 'first-tabbable',
-        },
-      )
+      .open<EventDialog, EventDialogData, EventDialogResult>(EventDialog, {
+        data,
+        width: compact ? '100vw' : '640px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        autoFocus: 'first-tabbable',
+      })
       .afterClosed()
       .subscribe((result) => this.applyResult(result, data.event));
   }
@@ -525,7 +522,7 @@ export class Events {
    * server-side, `EVENT_NOT_FOUND`).
    */
   private applyResult(
-    result: EvenementDialogueResult | undefined,
+    result: EventDialogResult | undefined,
     edited?: EventDto,
   ): void {
     if (!result) return;

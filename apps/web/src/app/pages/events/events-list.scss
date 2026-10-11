@@ -1,23 +1,23 @@
-.liste {
+.list {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
-.liste__empty {
+.list__empty {
   color: var(--grey-400);
   font: var(--mat-sys-body-small);
 }
-.liste__day {
+.list__day {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-.liste__day-head {
+.list__day-head {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
 }
-.liste__today {
+.list__today {
   font-family: var(--font-label);
   font-size: 12.5px;
   font-weight: 700;
@@ -25,31 +25,31 @@
   text-transform: uppercase;
   color: var(--pumas-gold-text);
 }
-.liste__date {
+.list__date {
   font-weight: 600;
 }
-.liste__rule {
+.list__rule {
   flex: 1;
   height: 1px;
   background: var(--grey-200);
 }
-.liste__rows,
-.liste__cards {
+.list__rows,
+.list__cards {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
 }
-.liste__rows {
+.list__rows {
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
 }
-.liste__row {
+.list__row {
   display: grid;
-  // Dernière piste à 188 px : tient la pastille de statut la plus large
-  // (« Présent · Scoreur ») sans déborder sur la colonne équipe.
+  // Last track at 188 px: fits the widest status badge ("Présent · Scoreur")
+  // without overflowing onto the team column.
   grid-template-columns: 116px minmax(0, 1fr) 132px 188px;
   align-items: center;
   gap: var(--space-4);
@@ -70,32 +70,32 @@
     outline-offset: -2px;
   }
 }
-.liste__time {
+.list__time {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.liste__time-end {
+.list__time-end {
   color: var(--grey-400);
   font-weight: 500;
 }
-.liste__main {
+.list__main {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
-.liste__label {
+.list__label {
   font-weight: 600;
 }
-.liste__details {
+.list__details {
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
-.liste__officials {
+.list__officials {
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
-.liste__state {
+.list__state {
   font-size: 16px;
   width: 16px;
   height: 16px;
@@ -106,7 +106,7 @@
     color: var(--ink);
   }
 }
-.liste__team {
+.list__team {
   justify-self: start;
   padding: 4px 10px;
   border-radius: 999px;
@@ -115,7 +115,7 @@
   color: var(--grey-700);
   font-size: 12.5px;
 }
-.liste__badge {
+.list__badge {
   justify-self: end;
   padding: 5px 11px;
   border-radius: 999px;
@@ -133,13 +133,13 @@
     border-color: var(--black);
   }
 }
-.liste__status {
+.list__status {
   justify-self: end;
 }
-.liste__cards {
+.list__cards {
   gap: var(--space-2);
 }
-.liste__card {
+.list__card {
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
@@ -156,7 +156,7 @@
     outline: var(--focus-ring);
   }
 }
-.liste__card-head {
+.list__card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

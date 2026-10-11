@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
-import { EvenementsListe } from './evenements-liste';
+import { EventsList } from './events-list';
 
 const item = (
   p: Partial<EventDto>,
@@ -43,8 +43,8 @@ const EVENTS = [
 ];
 
 @Component({
-  imports: [EvenementsListe],
-  template: `<app-evenements-liste
+  imports: [EventsList],
+  template: `<app-events-list
     [events]="events()"
     today="2026-09-21"
     [teamName]="teamName"
@@ -78,7 +78,7 @@ function setupWith(items: EventListItemDto[], compact = false) {
   return { fixture, el, host };
 }
 
-describe('EvenementsListe', () => {
+describe('EventsList', () => {
   it('groupe par jour, marque Aujourd’hui, dérive le libellé, affiche lieu et RDV seulement s’ils existent', () => {
     const { el } = setup();
     const days = Array.from(el.querySelectorAll('[data-testid="day"]')).map(
@@ -142,7 +142,7 @@ const SUMMARY = {
   mine: null,
 };
 
-describe('EvenementsListe — officiels', () => {
+describe('EventsList — officiels', () => {
   it('match insuffisant : icône warning et ligne « Officiels : 1/2 arbitres · 0/1 scoreur » ; verrouillé : icône lock et « Liste arrêtée »', () => {
     const { el } = setupWith([
       item({ id: 'a', type: 'match' }, { officials: SUMMARY }),
@@ -208,7 +208,7 @@ describe('EvenementsListe — officiels', () => {
   });
 });
 
-describe('EvenementsListe — à valider', () => {
+describe('EventsList — à valider', () => {
   const pendingItem = item(
     { id: 'p', type: 'match' },
     { officials: { ...SUMMARY, validated: false, locked: true } },
@@ -216,7 +216,7 @@ describe('EvenementsListe — à valider', () => {
 
   it('match à valider : icône pending_actions (prime sur le verrou et l’effectif), ligne « Officiels : À valider »', () => {
     const { el } = setupWith([pendingItem]);
-    expect(el.querySelector('.liste__state')?.textContent?.trim()).toBe(
+    expect(el.querySelector('.list__state')?.textContent?.trim()).toBe(
       'pending_actions',
     );
     expect(el.textContent).toContain('Officiels : À valider');

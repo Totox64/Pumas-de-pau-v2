@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import {
   AUTH_ERROR_CODES,
   EMPTY_REQUIREMENT,
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
   OFFICIAL_POSTS,
@@ -212,7 +212,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Fenêtre from/to (YYYY-MM-DD) requise, filtres invalides.',
       );
     const access = await resolveAccess(c.env.DB, c.get('session'));
@@ -224,7 +224,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
     }
@@ -276,7 +276,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -284,7 +284,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     return c.json(
@@ -317,14 +317,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (event.type !== 'match')
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     const input = parseOfficialsRequirementInput(await readJson(c));
@@ -332,14 +332,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Besoin invalide.',
       );
     if (event.locked)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin.',
       );
     const wasPending = event.officialsValidatedAt === null;
@@ -394,7 +394,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     const item: EventListItemDto = {
@@ -419,7 +419,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
     const access = await resolveAccess(c.env.DB, c.get('session'));
@@ -427,17 +427,12 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
     const team = await new TeamRepository(c.env.DB).findById(input.teamId);
     if (!team)
-      return error(
-        c,
-        404,
-        EVENEMENTS_ERROR_CODES.NOT_FOUND,
-        'Équipe introuvable.',
-      );
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     // Officials facet (DF-010): an officiel-admin may set the requirement and
     // the match is born validated; anyone else gets the team default as a
     // proposal, pending validation.
@@ -470,7 +465,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -479,7 +474,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
     // Locked match: the type is frozen (retained officials depend on it);
@@ -488,7 +483,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de changer le type.',
       );
     // Moving to an out-of-scope team: explicit refusal (no existence leak, the
@@ -497,17 +492,12 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
     const team = await new TeamRepository(c.env.DB).findById(input.teamId);
     if (!team)
-      return error(
-        c,
-        404,
-        EVENEMENTS_ERROR_CODES.NOT_FOUND,
-        'Équipe introuvable.',
-      );
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     // A training turned into a match gets the team proposal (pending); a
     // pending match moved to another team gets the new team's proposal. A
     // validated match keeps its requirement whatever the team.
@@ -523,7 +513,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (becomesMatch && event.type === 'match')
@@ -540,7 +530,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -548,7 +538,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de supprimer.',
       );
     }
@@ -575,7 +565,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -583,14 +573,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     if (event.officialsValidatedAt === null)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
         'Le besoin en officiels n’est pas encore validé.',
       );
     const input = parseResponse(await readJson(c));
@@ -598,14 +588,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Réponse invalide.',
       );
     if (event.locked)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'La liste des officiels est arrêtée.',
       );
     const now = nowLocal();
@@ -613,7 +603,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_STARTED,
+        EVENT_ERROR_CODES.MATCH_STARTED,
         'Le match a commencé.',
       );
     if (
@@ -623,7 +613,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.NOT_ELIGIBLE,
+        EVENT_ERROR_CODES.NOT_ELIGIBLE,
         'Vos diplômes ne vous rendent pas éligible sur ce poste.',
       );
     }
@@ -660,21 +650,21 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (event.type !== 'match')
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     if (event.officialsValidatedAt === null)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
         'Validez le besoin en officiels avant de verrouiller.',
       );
     const input = parseLockRequest(await readJson(c));
@@ -682,14 +672,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Sélection invalide.',
       );
     if (event.locked)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Déjà verrouillé : déverrouillez avant de modifier la sélection.',
       );
     const own = await responses.listForEvent(id);
@@ -706,7 +696,7 @@ export const eventsRoute = new Hono<AppEnv>()
           return error(
             c,
             400,
-            EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+            EVENT_ERROR_CODES.VALIDATION_ERROR,
             'Un officiel retenu n’est plus présent ou éligible sur ce poste.',
           );
         }
@@ -746,14 +736,14 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (event.type !== 'match')
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     await responses.unlock(id);

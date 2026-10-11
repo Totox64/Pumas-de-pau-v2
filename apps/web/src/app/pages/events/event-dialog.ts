@@ -22,7 +22,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
   EMPTY_REQUIREMENT,
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_TYPES,
   checkEventTimes,
@@ -36,13 +36,13 @@ import {
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
+import { OfficielsBesoinChamps } from '../../shared/officials/officiels-besoin-champs';
 import {
   PENDING_ICON,
   requirementSummary,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import {
   addMinutes,
   dateOf,
@@ -56,7 +56,7 @@ import {
   type EvenementDeleteDialogData,
 } from './evenement-delete-dialog';
 
-export interface EvenementDialogueData {
+export interface EventDialogData {
   readonly mode: 'create' | 'edit';
   readonly event?: EventDto;
   readonly teams: readonly EventTeamDto[];
@@ -65,7 +65,7 @@ export interface EvenementDialogueData {
   readonly teamName: (id: string) => string;
 }
 
-export type EvenementDialogueResult =
+export type EventDialogResult =
   | { readonly kind: 'created' | 'updated'; readonly event: EventDto }
   | { readonly kind: 'deleted' }
   /** The event no longer exists server-side (`EVENT_NOT_FOUND`): the page reloads. */
@@ -136,7 +136,7 @@ function meetingBeforeStart(
  * applies the team default as a pending proposal (DF-010).
  */
 @Component({
-  selector: 'app-evenement-dialogue',
+  selector: 'app-event-dialog',
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
@@ -149,17 +149,15 @@ function meetingBeforeStart(
     MatSelectModule,
     OfficielsBesoinChamps,
   ],
-  templateUrl: './evenement-dialogue.html',
-  styleUrl: './evenement-dialogue.scss',
+  templateUrl: './event-dialog.html',
+  styleUrl: './event-dialog.scss',
 })
-export class EvenementDialogue {
-  protected readonly data = inject<EvenementDialogueData>(MAT_DIALOG_DATA);
+export class EventDialog {
+  protected readonly data = inject<EventDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<EvenementDialogue, EvenementDialogueResult>>(
-      MatDialogRef,
-    );
+    inject<MatDialogRef<EventDialog, EventDialogResult>>(MatDialogRef);
   private readonly dialog = inject(MatDialog);
-  private readonly evenements = inject(EvenementsService);
+  private readonly eventsApi = inject(EventsService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
 
@@ -344,8 +342,8 @@ export class EvenementDialogue {
     const input = this.toInput();
     const call =
       this.data.mode === 'edit' && this.data.event
-        ? this.evenements.update(this.data.event.id, input)
-        : this.evenements.create(input);
+        ? this.eventsApi.update(this.data.event.id, input)
+        : this.eventsApi.create(input);
     call.subscribe({
       next: (event) => {
         this.saving.set(false);
@@ -366,15 +364,15 @@ export class EvenementDialogue {
     reload?: boolean;
   } {
     switch (code) {
-      case EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN:
+      case EVENT_ERROR_CODES.TEAM_FORBIDDEN:
         return { text: 'Cette équipe ne fait pas partie de votre périmètre.' };
-      case EVENEMENTS_ERROR_CODES.NOT_FOUND:
+      case EVENT_ERROR_CODES.NOT_FOUND:
         return { text: "Cette équipe n'existe plus dans le référentiel." };
-      case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
+      case EVENT_ERROR_CODES.VALIDATION_ERROR:
         return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
-      case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
+      case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
         return { text: "Cet événement n'existe plus.", reload: true };
-      case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
+      case EVENT_ERROR_CODES.MATCH_LOCKED:
         return {
           text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le type.',
         };

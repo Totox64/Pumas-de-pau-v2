@@ -9,7 +9,7 @@ import {
   type EventDto,
   type EventInput,
 } from '@pumas/shared-contracts';
-import { EvenementsService } from './evenements.service';
+import { EventsService } from './events.service';
 
 const EVENT: EventDto = {
   id: 'e1',
@@ -45,12 +45,12 @@ function setup() {
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    service: TestBed.inject(EvenementsService),
+    service: TestBed.inject(EventsService),
     http: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('EvenementsService', () => {
+describe('EventsService', () => {
   it('listTeams déballe { teams }', () => {
     const { service, http } = setup();
     let teams: unknown;

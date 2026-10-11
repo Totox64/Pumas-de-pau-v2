@@ -5,9 +5,9 @@ import {
   PENDING_ICON,
   myStatus,
   officialsLine as officialsLineOf,
-} from '../../shared/officiels/officiels-affichage';
-import type { MyStatus } from '../../shared/officiels/officiels-affichage';
-import { StatutOfficiel } from '../../shared/officiels/statut-officiel';
+} from '../../shared/officials/officials-display';
+import type { MyStatus } from '../../shared/officials/officials-display';
+import { StatutOfficiel } from '../../shared/officials/statut-officiel';
 import {
   dateOf,
   eventLabel,
@@ -25,12 +25,12 @@ import {
  * page.
  */
 @Component({
-  selector: 'app-evenements-liste',
+  selector: 'app-events-list',
   imports: [MatIconModule, StatutOfficiel],
-  templateUrl: './evenements-liste.html',
-  styleUrl: './evenements-liste.scss',
+  templateUrl: './events-list.html',
+  styleUrl: './events-list.scss',
 })
-export class EvenementsListe {
+export class EventsList {
   readonly events = input.required<readonly EventListItemDto[]>();
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
