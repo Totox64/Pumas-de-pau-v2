@@ -195,7 +195,9 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : éviter couplages et silos, contrat d'API typé unique.
 - **Écarté** : dépôts séparés (perte du partage de types) ; contrats dupliqués.
 - **Impact** : une responsabilité par unité ; toute constante partagée front/back
-  doit vivre dans `shared-contracts` (cf. DT-023).
+  doit vivre dans `shared-contracts` (cf. DT-023) ; `libs/shared-contracts`
+  déclare `"sideEffects": false` : ses modules restent sans effet de bord au
+  chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache du service worker
 - 2026-08-16 · proposée (à acter ou escalader au démarrage du chantier vitrine) · liens : DT-007, DT-009, PO-T4
@@ -311,7 +313,7 @@ courant**, pas l'historique du raisonnement.
   en œuvre.
 
 ### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
-- 2026-08-17 · actée (révisée 2026-09-26) · liens : DT-010 · arbitrage humain
+- 2026-08-17 · actée (révisée 2026-10-11) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
   en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
