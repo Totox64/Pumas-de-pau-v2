@@ -148,6 +148,12 @@ export const INPUT: EventInput = {
   notes: null,
 };
 
+/** An upcoming slot (the real clock is used by the routes). */
+const FUTURE = {
+  startsAt: '2099-09-23T18:00',
+  endsAt: '2099-09-23T19:30',
+};
+
 async function body<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
@@ -607,7 +613,7 @@ describe('POST /events — volet officiels (DF-010)', () => {
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     const res = await coach(
       '/api/events',
-      json('POST', { ...INPUT, type: 'match' }),
+      json('POST', { ...INPUT, ...FUTURE, type: 'match' }),
     );
     expect(res.status).toBe(201);
     const { event } = await body<{ event: MatchEventDto }>(res);
@@ -621,6 +627,21 @@ describe('POST /events — volet officiels (DF-010)', () => {
     const coachId = h.db.users.find((u) => u.email === 'c@x.fr')?.id;
     expect(coachId).toBeDefined();
     expect(pendingMock.mock.calls[0][1]).toBe(coachId);
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('coach crée un match passé : à valider mais aucune notification « à valider »', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await coach(
+      '/api/events',
+      json('POST', { ...INPUT, type: 'match' }),
+    );
+    expect(res.status).toBe(201);
+    expect(
+      (await body<{ event: MatchEventDto }>(res)).event.officialsValidatedAt,
+    ).toBeNull();
+    expect(pendingMock).not.toHaveBeenCalled();
     expect(openMock).not.toHaveBeenCalled();
   });
 
@@ -772,9 +793,16 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
     const h = harness();
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     const t = await h.events.create(INPUT, null);
-    const r = await coach(
+    const past = await coach(
       `/api/events/${t.id}`,
       json('PUT', { ...INPUT, type: 'match' }),
+    );
+    expect(past.status).toBe(200);
+    expect(pendingMock).not.toHaveBeenCalled();
+    await coach(`/api/events/${t.id}`, json('PUT', INPUT));
+    const r = await coach(
+      `/api/events/${t.id}`,
+      json('PUT', { ...INPUT, ...FUTURE, type: 'match' }),
     );
     expect(r.status).toBe(200);
     expect((await body<{ event: MatchEventDto }>(r)).event).toMatchObject({
@@ -783,7 +811,10 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
       officialsValidatedAt: null,
     });
     expect(pendingMock).toHaveBeenCalledTimes(1);
-    const back = await coach(`/api/events/${t.id}`, json('PUT', INPUT));
+    const back = await coach(
+      `/api/events/${t.id}`,
+      json('PUT', { ...INPUT, ...FUTURE }),
+    );
     expect((await body<{ event: { type: string } }>(back)).event.type).toBe(
       'entrainement',
     );

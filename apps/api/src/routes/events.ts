@@ -83,6 +83,8 @@ function teamProposal(team: TeamDto): OfficialsRequirement {
  * Schedules the right emitter after a match was written (never on the response
  * path), chosen by the **officials facet** itself: pending → its owners
  * (officiel-admin) are asked to validate; validated → eligible officials.
+ * A pending match already started stays pending but triggers no push (nothing
+ * left to validate in time).
  */
 function notifyAfterMatchWrite(
   c: Context<AppEnv>,
@@ -90,9 +92,10 @@ function notifyAfterMatchWrite(
   teamName: string,
   callerId: string,
 ): void {
-  if (event.officialsValidatedAt === null)
-    runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
-  else
+  if (event.officialsValidatedAt === null) {
+    if (event.startsAt > nowLocal())
+      runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
+  } else
     runInBackground(
       c,
       notifyEligibleOfficialsOfOpenMatch(c.env, event, teamName, callerId),
