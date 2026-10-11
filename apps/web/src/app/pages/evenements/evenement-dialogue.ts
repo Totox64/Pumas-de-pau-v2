@@ -26,6 +26,7 @@ import {
   EVENT_TEXT_MAX,
   EVENT_TYPES,
   checkEventTimes,
+  hasRole,
   sameRequirement,
   validLocalDateTime,
   type EventDto,
@@ -34,6 +35,7 @@ import {
   type EventType,
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
@@ -55,7 +57,7 @@ export interface EvenementDialogueData {
   readonly mode: 'create' | 'edit';
   readonly event?: EventDto;
   readonly teams: readonly EventTeamDto[];
-  /** Création : jour pré-rempli (`YYYY-MM-DD`). */
+  /** Create mode: pre-filled day (`YYYY-MM-DD`). */
   readonly initialDate?: string;
   readonly teamName: (id: string) => string;
 }
@@ -63,7 +65,7 @@ export interface EvenementDialogueData {
 export type EvenementDialogueResult =
   | { readonly kind: 'created' | 'updated'; readonly event: EventDto }
   | { readonly kind: 'deleted' }
-  /** L'événement n'existe plus côté serveur (`EVENT_NOT_FOUND`) : la page recharge. */
+  /** The event no longer exists server-side (`EVENT_NOT_FOUND`): the page reloads. */
   | { readonly kind: 'stale' };
 
 const DEFAULT_DURATION_MIN = 90;
@@ -77,9 +79,9 @@ function localDateTimeValidator(
 }
 
 /**
- * Longueur maximale mesurée sur la valeur **trimmée**, alignée sur `optionalText`
- * côté serveur (qui trim puis borne) : une saisie que le serveur accepterait n'est
- * jamais bloquée côté client. Conserve la clé d'erreur `maxlength` (mat-error existant).
+ * Maximum length measured on the **trimmed** value, aligned with the server's
+ * `optionalText` (trim, then bound): an input the server would accept is never
+ * blocked client-side. Keeps the `maxlength` error key (existing mat-error).
  */
 function maxLengthTrimmed(max: number) {
   return (control: AbstractControl<string>): ValidationErrors | null => {
@@ -90,7 +92,7 @@ function maxLengthTrimmed(max: number) {
   };
 }
 
-/** Validateurs croisés lus depuis le groupe parent (ré-évalués sur changement du début). */
+/** Cross validators read from the parent group (re-evaluated when the start changes). */
 function endsAfterStart(
   control: AbstractControl<string>,
 ): ValidationErrors | null {
@@ -122,11 +124,13 @@ function meetingBeforeStart(
 }
 
 /**
- * Dialogue de création / édition d'un événement (design écran 03). Un seul
- * `POST /events` ou `PUT /events/:id` (remplacement complet). Erreurs
- * serveur mappées par code dans un encart ; la saisie n'est jamais perdue.
- * Dates saisies en `datetime-local` natif : la valeur est déjà au format du
- * contrat (`YYYY-MM-DDTHH:mm`), sans conversion de fuseau.
+ * Create / edit dialog for an event (design screen 03). A single
+ * `POST /events` or `PUT /events/:id` (full replacement). Server errors are
+ * mapped by code into a banner; the input is never lost. Dates use native
+ * `datetime-local`: the value already matches the contract format
+ * (`YYYY-MM-DDTHH:mm`), with no timezone conversion. The officials requirement
+ * is only editable by an `officiel-admin`, at creation; otherwise the server
+ * applies the team default as a pending proposal (DF-010).
  */
 @Component({
   selector: 'app-evenement-dialogue',
@@ -154,6 +158,7 @@ export class EvenementDialogue {
   private readonly dialog = inject(MatDialog);
   private readonly evenements = inject(EvenementsService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly auth = inject(AuthService);
 
   protected readonly types = EVENT_TYPES;
   protected readonly typeLabel = typeLabel;
@@ -161,15 +166,32 @@ export class EvenementDialogue {
   protected readonly banner = signal<{ text: string; reload?: boolean } | null>(
     null,
   );
-  /** Création : la fin suit le début tant que l'utilisateur ne l'a pas touchée. */
+  /** Create mode: the end follows the start until the user touches it. */
   private endEdited = this.data.mode === 'edit';
 
   protected readonly editableTeams = this.data.teams.filter((t) => t.editable);
   protected readonly locked =
     this.data.event?.type === 'match' && this.data.event.locked;
-  /** Création : le changement d'équipe re-copie le défaut tant que la section n'a pas été touchée. */
+  /** Create mode: a team change re-copies the default until the section is touched. */
   private officialsTouched = this.data.mode === 'edit';
   protected readonly expanded = signal(false);
+  /** Only an `officiel-admin` sets the officials requirement, and only at creation (DF-010). */
+  private readonly isOfficialsAdmin = hasRole(
+    this.auth.roles(),
+    'officiel-admin',
+  );
+  protected readonly showOfficials = computed(
+    () =>
+      this.type() === 'match' &&
+      this.data.mode === 'create' &&
+      this.isOfficialsAdmin,
+  );
+  protected readonly showPendingHint = computed(
+    () =>
+      this.type() === 'match' &&
+      this.data.mode === 'create' &&
+      !this.isOfficialsAdmin,
+  );
 
   protected readonly form = this.fb.group({
     teamId: [
@@ -198,16 +220,14 @@ export class EvenementDialogue {
       this.data.event?.notes ?? '',
       [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
     ],
-    officials: this.fb.control<OfficialsRequirement>({
-      value:
-        this.data.event?.type === 'match'
-          ? this.data.event.officials
-          : EMPTY_REQUIREMENT,
-      disabled: this.locked,
-    }),
+    officials: this.fb.control<OfficialsRequirement>(
+      this.data.event?.type === 'match'
+        ? this.data.event.officials
+        : EMPTY_REQUIREMENT,
+    ),
   });
 
-  /** Bornes de longueur des champs libres (attribut `maxlength`, cap de saisie). */
+  /** Length bounds of the free-text fields (`maxlength` attribute, input cap). */
   protected readonly textMax = EVENT_TEXT_MAX;
 
   protected readonly type = toSignal(this.form.controls.type.valueChanges, {
@@ -221,7 +241,7 @@ export class EvenementDialogue {
     initialValue: this.form.controls.teamId.value,
   });
 
-  /** « 2 AF1 · 1 SF1 — défaut U15 » si la valeur est encore le défaut de l'équipe, sinon le résumé seul. */
+  /** "2 AF1 · 1 SF1 — défaut U15" while the value is still the team default, else the summary alone. */
   protected readonly officialsSummary = computed(() => {
     const team = this.data.teams.find((t) => t.id === this.teamId());
     const value = this.officials();
@@ -251,12 +271,6 @@ export class EvenementDialogue {
     if (this.data.mode === 'create') {
       this.applyTeamDefault(teamId.value);
       teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
-    } else {
-      // Un panneau désactivé (verrouillé) ne peut plus être ouvert par clic sur
-      // l'en-tête (Material ignore le toggle quand `disabled`) : il doit donc
-      // démarrer déplié pour que le besoin figé et le message de verrou restent
-      // visibles, sinon ils ne sont jamais atteignables.
-      this.expanded.set(this.locked);
     }
     if (this.locked) type.disable();
   }
@@ -271,12 +285,12 @@ export class EvenementDialogue {
     this.expanded.set(def === null);
   }
 
-  /** Appelé à l'ouverture du panneau ou à la première saisie : fige la copie du défaut. */
+  /** Called when the panel opens or on first input: freezes the default copy. */
   protected markOfficialsTouched(): void {
     this.officialsTouched = true;
   }
 
-  /** Appelé par le template sur `(input)` du champ fin. */
+  /** Called by the template on `(input)` of the end field. */
   protected markEndEdited(): void {
     this.endEdited = true;
   }
@@ -286,7 +300,7 @@ export class EvenementDialogue {
     return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
   }
 
-  /** Hint du titre : libellé dérivé si le titre reste vide. */
+  /** Title hint: derived label while the title stays empty. */
   protected derivedLabel(): string {
     const raw = this.form.getRawValue();
     return eventLabel(
@@ -309,7 +323,9 @@ export class EvenementDialogue {
       notes: text(raw.notes),
     };
     if (raw.type === 'match') {
-      return { ...base, type: 'match', officials: raw.officials };
+      return this.showOfficials()
+        ? { ...base, type: 'match', officials: raw.officials }
+        : { ...base, type: 'match' };
     }
     return { ...base, type: 'entrainement' };
   }
@@ -356,7 +372,7 @@ export class EvenementDialogue {
         return { text: "Cet événement n'existe plus.", reload: true };
       case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
         return {
-          text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le besoin ou le type.',
+          text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le type.',
         };
       default:
         return { text: "L'enregistrement a échoué. Réessayez." };
