@@ -448,5 +448,24 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       expect(errorSpy).toHaveBeenCalledTimes(1);
       expect(fake.pushOutbox[0].claimed_at).toBe(T0.toISOString());
     });
+
+    it('purge en échec : loggée à part, le solde a eu lieu, ne rejette pas', async () => {
+      await enqueue(1);
+      const prepare = fake.prepare.bind(fake);
+      vi.spyOn(fake, 'prepare').mockImplementation((sql: string) => {
+        if (sql.startsWith('DELETE FROM push_outbox WHERE created_at < ?')) {
+          throw new Error('d1 down');
+        }
+        return prepare(sql);
+      });
+
+      await expect(drainOutbox(env, { purge: true })).resolves.toMatchObject({
+        delivered: 1,
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0][0]).toBe('push-outbox: purge impossible');
+      expect(fake.pushOutbox).toEqual([]);
+    });
   });
 });

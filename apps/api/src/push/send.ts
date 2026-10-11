@@ -69,7 +69,9 @@ function parseNotification(payload: string): PushNotification | null {
       parsed !== null &&
       typeof (parsed as PushNotification).title === 'string' &&
       typeof (parsed as PushNotification).body === 'string' &&
-      typeof (parsed as PushNotification).type === 'string'
+      typeof (parsed as PushNotification).type === 'string' &&
+      ((parsed as PushNotification).url === undefined ||
+        typeof (parsed as PushNotification).url === 'string')
     ) {
       return parsed as PushNotification;
     }
@@ -131,6 +133,8 @@ export async function drainOutbox(
           return;
         case 'gone':
           goneEndpoints.push(row.endpoint);
+          // The cascade removes the row; listing it makes its fate explicit.
+          done.push(row.id);
           summary.abandoned += 1;
           return;
         case 'permanent':
@@ -163,10 +167,16 @@ export async function drainOutbox(
 
   try {
     await settle(env.DB, { done, goneEndpoints, retries });
-    if (options.purge) await purgeExpired(env.DB, now);
   } catch (cause) {
     // Claimed rows are taken over after CLAIM_TIMEOUT_MS.
     console.error('push-outbox: solde du lot impossible', cause);
+  }
+  if (options.purge) {
+    try {
+      await purgeExpired(env.DB, now);
+    } catch (cause) {
+      console.error('push-outbox: purge impossible', cause);
+    }
   }
   if (summary.claimed > 0) {
     console.log(
