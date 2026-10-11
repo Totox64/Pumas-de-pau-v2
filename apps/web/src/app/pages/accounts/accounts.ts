@@ -4,10 +4,14 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
+import {
+  MatChipsModule,
+  type MatChipListboxChange,
+} from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -37,14 +41,15 @@ import {
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
+import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
 import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
-import { diplomaShort } from '../../shared/officiels/officiels-affichage';
+import { diplomaShort } from '../../shared/officials/officials-display';
 import {
-  CompteEditDialog,
-  type CompteEditDialogData,
-  type CompteEditDialogResult,
-} from './compte-edit-dialog';
+  AccountEditDialog,
+  type AccountEditDialogData,
+  type AccountEditDialogResult,
+} from './account-edit-dialog';
 import {
   CompteDiplomesDialog,
   type CompteDiplomesDialogData,
@@ -77,6 +82,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
 @Component({
   selector: 'app-accounts',
   imports: [
+    MatTooltip,
     DatePipe,
     NgTemplateOutlet,
     FormsModule,
@@ -125,8 +131,24 @@ export class Accounts implements OnInit {
     label: FILTER_LABELS[value],
   }));
 
-  protected readonly isHandset = toSignal(
-    this.breakpoints.observe(Breakpoints.Handset).pipe(map((r) => r.matches)),
+  /** Below 960 px (shell compact format): dialogs open full screen. */
+  protected readonly isCompact = toSignal(
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  /**
+   * Cards instead of the full accounts table (`all` scope) below 1200 px: it
+   * needs about 1130 px, so a narrower screen would hide the last columns
+   * (roles, diplomas, edit action) behind a horizontal scroll. The 4-column
+   * officials table keeps the compact breakpoint.
+   */
+  protected readonly useCards = toSignal(
+    this.breakpoints
+      .observe('(max-width: 1199.98px)')
+      .pipe(map((r) => r.matches)),
     { initialValue: false },
   );
 
@@ -215,6 +237,19 @@ export class Accounts implements OnInit {
     this.filter.set(filter);
   }
 
+  /**
+   * Role chips: deselecting a chip returns to « Tous ». A click on the
+   * already selected « Tous » is deselected by Material while the filter does
+   * not change, so the selection is put back by hand.
+   */
+  protected onFilterChange(event: MatChipListboxChange): void {
+    if (event.value === undefined && this.filter() === 'tous') {
+      event.source.value = 'tous';
+      return;
+    }
+    this.setFilter(event.value ?? 'tous');
+  }
+
   /** Click on a header: same key → reverse the direction, otherwise ascending sort. */
   protected setSort(key: SortKey): void {
     if (this.sortKey() === key) {
@@ -226,22 +261,23 @@ export class Accounts implements OnInit {
   }
 
   protected openEdit(account: AccountDto): void {
-    const data: CompteEditDialogData = {
+    const data: AccountEditDialogData = {
       account,
       categories: this.categories(),
       teams: this.teams(),
       isSelf: this.isSelf(account),
     };
-    const handset = this.isHandset();
+    const compact = this.isCompact();
     this.dialog
-      .open<CompteEditDialog, CompteEditDialogData, CompteEditDialogResult>(
-        CompteEditDialog,
+      .open<AccountEditDialog, AccountEditDialogData, AccountEditDialogResult>(
+        AccountEditDialog,
         {
           data,
-          width: handset ? '100vw' : '560px',
+          width: compact ? '100vw' : '560px',
           maxWidth: '100vw',
-          height: handset ? '100dvh' : undefined,
-          panelClass: 'compte-dialog',
+          height: compact ? '100dvh' : undefined,
+          position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+          panelClass: 'account-dialog',
           autoFocus: 'first-tabbable',
         },
       )
@@ -346,5 +382,11 @@ export class Accounts implements OnInit {
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
     if (this.sortKey() !== key) return null;
     return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  /** Direction arrow shown next to the sorted column header only. */
+  protected sortIcon(key: SortKey): 'arrow_upward' | 'arrow_downward' | null {
+    if (this.sortKey() !== key) return null;
+    return this.sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 }

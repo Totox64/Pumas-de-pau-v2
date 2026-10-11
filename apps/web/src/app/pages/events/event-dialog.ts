@@ -1,0 +1,389 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+  type AbstractControl,
+  type ValidationErrors,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import {
+  EMPTY_REQUIREMENT,
+  EVENEMENTS_ERROR_CODES,
+  EVENT_TEXT_MAX,
+  EVENT_TYPES,
+  checkEventTimes,
+  sameRequirement,
+  validLocalDateTime,
+  type EventDto,
+  type EventInput,
+  type EventTeamDto,
+  type EventType,
+  type OfficialsRequirement,
+} from '@pumas/shared-contracts';
+import { EvenementsService } from '../../core/evenements/evenements.service';
+import { apiErrorCode } from '../../core/http/api-error';
+import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
+import { requirementSummary } from '../../shared/officials/officials-display';
+import {
+  addMinutes,
+  dateOf,
+  eventLabel,
+  formatDayFull,
+  todayLocal,
+  typeLabel,
+} from './calendrier';
+import {
+  EvenementDeleteDialog,
+  type EvenementDeleteDialogData,
+} from './evenement-delete-dialog';
+
+export interface EventDialogData {
+  readonly mode: 'create' | 'edit';
+  readonly event?: EventDto;
+  readonly teams: readonly EventTeamDto[];
+  /** Create mode: pre-filled day (`YYYY-MM-DD`). */
+  readonly initialDate?: string;
+  readonly teamName: (id: string) => string;
+}
+
+export type EventDialogResult =
+  | { readonly kind: 'created' | 'updated'; readonly event: EventDto }
+  | { readonly kind: 'deleted' }
+  /** The event no longer exists server-side (`EVENT_NOT_FOUND`): the page reloads. */
+  | { readonly kind: 'stale' };
+
+const DEFAULT_DURATION_MIN = 90;
+
+function localDateTimeValidator(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
+  return control.value && validLocalDateTime(control.value) === null
+    ? { localDateTime: true }
+    : null;
+}
+
+/**
+ * Maximum length measured on the **trimmed** value, aligned with the server's
+ * `optionalText` (which trims then bounds): an input the server would accept is
+ * never blocked client-side. Keeps the `maxlength` error key (existing mat-error).
+ */
+function maxLengthTrimmed(max: number) {
+  return (control: AbstractControl<string>): ValidationErrors | null => {
+    const length = (control.value ?? '').trim().length;
+    return length > max
+      ? { maxlength: { requiredLength: max, actualLength: length } }
+      : null;
+  };
+}
+
+/** Cross-field validators read from the parent group (re-evaluated when the start changes). */
+function endsAfterStart(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
+  const start = control.parent?.get('startsAt')?.value as string | undefined;
+  if (
+    !start ||
+    !control.value ||
+    !validLocalDateTime(start) ||
+    !validLocalDateTime(control.value)
+  )
+    return null;
+  return checkEventTimes(start, control.value, null) === 'END_NOT_AFTER_START'
+    ? { endNotAfterStart: true }
+    : null;
+}
+
+function meetingBeforeStart(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
+  const start = control.parent?.get('startsAt')?.value as string | undefined;
+  if (
+    !start ||
+    !control.value ||
+    !validLocalDateTime(start) ||
+    !validLocalDateTime(control.value)
+  )
+    return null;
+  return control.value > start ? { meetingAfterStart: true } : null;
+}
+
+/**
+ * Event create / edit dialog (design screen 03). A single `POST /events` or
+ * `PUT /events/:id` (full replacement). Server errors are mapped by code in a
+ * banner; the user's input is never lost. Dates are entered with native
+ * `datetime-local`: the value is already in the contract format
+ * (`YYYY-MM-DDTHH:mm`), no timezone conversion.
+ */
+@Component({
+  selector: 'app-event-dialog',
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatDialogModule,
+    MatExpansionModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    OfficialsNeedFields,
+  ],
+  templateUrl: './event-dialog.html',
+  styleUrl: './event-dialog.scss',
+})
+export class EventDialog {
+  protected readonly data = inject<EventDialogData>(MAT_DIALOG_DATA);
+  private readonly ref =
+    inject<MatDialogRef<EventDialog, EventDialogResult>>(MatDialogRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly eventsService = inject(EvenementsService);
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  protected readonly types = EVENT_TYPES;
+  protected readonly typeLabel = typeLabel;
+  protected readonly saving = signal(false);
+  protected readonly banner = signal<{ text: string; reload?: boolean } | null>(
+    null,
+  );
+  /** Create mode: the end follows the start until the user touches it. */
+  private endEdited = this.data.mode === 'edit';
+
+  protected readonly editableTeams = this.data.teams.filter((t) => t.editable);
+  protected readonly locked =
+    this.data.event?.type === 'match' && this.data.event.locked;
+  /** Create mode: changing team re-copies the default until the section has been touched. */
+  private officialsTouched = this.data.mode === 'edit';
+  protected readonly expanded = signal(false);
+
+  protected readonly form = this.fb.group({
+    teamId: [
+      this.data.event?.teamId ?? this.editableTeams[0]?.id ?? '',
+      [Validators.required],
+    ],
+    type: this.fb.control<EventType>(this.data.event?.type ?? 'entrainement', [
+      Validators.required,
+    ]),
+    title: [
+      this.data.event?.title ?? '',
+      [maxLengthTrimmed(EVENT_TEXT_MAX.title)],
+    ],
+    startsAt: [
+      this.data.event?.startsAt ??
+        `${this.data.initialDate ?? todayLocal()}T18:00`,
+      [Validators.required, localDateTimeValidator],
+    ],
+    endsAt: ['', [Validators.required, localDateTimeValidator, endsAfterStart]],
+    meetingAt: ['', [localDateTimeValidator, meetingBeforeStart]],
+    location: [
+      this.data.event?.location ?? '',
+      [maxLengthTrimmed(EVENT_TEXT_MAX.location)],
+    ],
+    notes: [
+      this.data.event?.notes ?? '',
+      [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
+    ],
+    officials: this.fb.control<OfficialsRequirement>({
+      value:
+        this.data.event?.type === 'match'
+          ? this.data.event.officials
+          : EMPTY_REQUIREMENT,
+      disabled: this.locked,
+    }),
+  });
+
+  /** Length bounds of free-text fields (`maxlength` attribute, input cap). */
+  protected readonly textMax = EVENT_TEXT_MAX;
+
+  protected readonly type = toSignal(this.form.controls.type.valueChanges, {
+    initialValue: this.form.controls.type.value,
+  });
+  protected readonly officials = toSignal(
+    this.form.controls.officials.valueChanges,
+    { initialValue: this.form.controls.officials.value },
+  );
+  protected readonly teamId = toSignal(this.form.controls.teamId.valueChanges, {
+    initialValue: this.form.controls.teamId.value,
+  });
+
+  /** "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default, otherwise the summary alone. */
+  protected readonly officialsSummary = computed(() => {
+    const team = this.data.teams.find((t) => t.id === this.teamId());
+    const value = this.officials();
+    const fromDefault =
+      team?.officialDefaults && sameRequirement(team.officialDefaults, value);
+    return fromDefault
+      ? `${requirementSummary(value)} — défaut ${team.name}`
+      : requirementSummary(value);
+  });
+
+  constructor() {
+    const { startsAt, endsAt, meetingAt, teamId, type } = this.form.controls;
+    endsAt.setValue(
+      this.data.event?.endsAt ??
+        addMinutes(startsAt.value, DEFAULT_DURATION_MIN),
+      { emitEvent: false },
+    );
+    meetingAt.setValue(this.data.event?.meetingAt ?? '', { emitEvent: false });
+    startsAt.valueChanges.subscribe((start) => {
+      if (!this.endEdited && validLocalDateTime(start))
+        endsAt.setValue(addMinutes(start, DEFAULT_DURATION_MIN), {
+          emitEvent: false,
+        });
+      endsAt.updateValueAndValidity({ emitEvent: false });
+      meetingAt.updateValueAndValidity({ emitEvent: false });
+    });
+    if (this.data.mode === 'create') {
+      this.applyTeamDefault(teamId.value);
+      teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
+    } else {
+      // A disabled (locked) panel can no longer be opened by clicking its
+      // header (Material ignores the toggle when `disabled`): it must therefore
+      // start expanded so the frozen requirement and the lock message stay
+      // visible, otherwise they are never reachable.
+      this.expanded.set(this.locked);
+    }
+    if (this.locked) type.disable();
+  }
+
+  private applyTeamDefault(teamId: string): void {
+    if (this.officialsTouched) return;
+    const defaults =
+      this.data.teams.find((t) => t.id === teamId)?.officialDefaults ?? null;
+    this.form.controls.officials.setValue(defaults ?? EMPTY_REQUIREMENT, {
+      emitEvent: true,
+    });
+    this.expanded.set(defaults === null);
+  }
+
+  /** Called when the panel opens or on first input: freezes the default copy. */
+  protected markOfficialsTouched(): void {
+    this.officialsTouched = true;
+  }
+
+  /** Called by the template on `(input)` of the end field. */
+  protected markEndEdited(): void {
+    this.endEdited = true;
+  }
+
+  protected heading(): string {
+    const v = this.form.controls.startsAt.value;
+    return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
+  }
+
+  /** Title hint: derived label when the title stays empty. */
+  protected derivedLabel(): string {
+    const raw = this.form.getRawValue();
+    return eventLabel(
+      { type: raw.type, title: null },
+      this.data.teamName(raw.teamId),
+    );
+  }
+
+  private toInput(): EventInput {
+    const raw = this.form.getRawValue();
+    const text = (v: string): string | null =>
+      v.trim().length > 0 ? v.trim() : null;
+    const base = {
+      teamId: raw.teamId,
+      title: text(raw.title),
+      startsAt: raw.startsAt,
+      endsAt: raw.endsAt,
+      meetingAt: raw.meetingAt ? raw.meetingAt : null,
+      location: text(raw.location),
+      notes: text(raw.notes),
+    };
+    if (raw.type === 'match') {
+      return { ...base, type: 'match', officials: raw.officials };
+    }
+    return { ...base, type: 'entrainement' };
+  }
+
+  protected save(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.banner.set(null);
+    this.saving.set(true);
+    const input = this.toInput();
+    const call =
+      this.data.mode === 'edit' && this.data.event
+        ? this.eventsService.update(this.data.event.id, input)
+        : this.eventsService.create(input);
+    call.subscribe({
+      next: (event) => {
+        this.saving.set(false);
+        this.ref.close({
+          kind: this.data.mode === 'edit' ? 'updated' : 'created',
+          event,
+        });
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.banner.set(this.bannerFor(apiErrorCode(err)));
+      },
+    });
+  }
+
+  private bannerFor(code: string | undefined): {
+    text: string;
+    reload?: boolean;
+  } {
+    switch (code) {
+      case EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN:
+        return { text: 'Cette équipe ne fait pas partie de votre périmètre.' };
+      case EVENEMENTS_ERROR_CODES.NOT_FOUND:
+        return { text: "Cette équipe n'existe plus dans le référentiel." };
+      case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
+        return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
+      case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
+        return { text: "Cet événement n'existe plus.", reload: true };
+      case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
+        return {
+          text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le besoin ou le type.',
+        };
+      default:
+        return { text: "L'enregistrement a échoué. Réessayez." };
+    }
+  }
+
+  protected reloadStale(): void {
+    this.ref.close({ kind: 'stale' });
+  }
+
+  protected cancel(): void {
+    this.ref.close();
+  }
+
+  protected askDelete(): void {
+    const event = this.data.event;
+    if (!event) return;
+    const data: EvenementDeleteDialogData = {
+      event,
+      teamName: this.data.teamName(event.teamId),
+    };
+    this.dialog
+      .open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(
+        EvenementDeleteDialog,
+        { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
+      )
+      .afterClosed()
+      .subscribe((deleted) => {
+        if (deleted) this.ref.close({ kind: 'deleted' });
+      });
+  }
+}

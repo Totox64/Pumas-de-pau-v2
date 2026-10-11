@@ -411,3 +411,69 @@ describe('appRoutes — page d’installation PWA (publique)', () => {
     httpMock.verify();
   });
 });
+
+describe('appRoutes — pages de connexion et d’inscription (visiteurs seulement)', () => {
+  let httpMock: HttpTestingController;
+  let authService: AuthService;
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+      teardown: { destroyAfterEach: true },
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  for (const path of ['/login', '/register']) {
+    it(`un compte connecté qui ouvre ${path} est renvoyé vers l’accueil`, async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, path, COACH);
+      expect(router.url).toBe('/');
+    });
+
+    it(`un visiteur non connecté accède à ${path}`, async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, path, null);
+      expect(router.url).toBe(path);
+    });
+  }
+});
+
+describe('appRoutes — adresse inconnue', () => {
+  it('affiche la page « introuvable » sans changer l’adresse', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+      teardown: { destroyAfterEach: true },
+    });
+    const router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/page-inexistante');
+
+    expect(router.url).toBe('/page-inexistante');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Page introuvable',
+    );
+  });
+
+  it('la route générique est déclarée en dernier', () => {
+    expect(appRoutes.at(-1)?.path).toBe('**');
+  });
+});

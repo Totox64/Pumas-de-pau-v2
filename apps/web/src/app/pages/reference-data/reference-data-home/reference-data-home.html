@@ -1,19 +1,28 @@
-<app-page width="narrow" heading="Référentiel" [breadcrumb]="breadcrumb">
+<app-page heading="Référentiel" [breadcrumb]="breadcrumb">
   <p pageSummary>
     Structure sportive du club : catégories, équipes et joueurs.
   </p>
-  <mat-list>
-    <a mat-list-item routerLink="/referentiel/categories">
-      <mat-icon matListItemIcon>category</mat-icon>
-      <span matListItemTitle>Catégories</span>
-    </a>
-    <a mat-list-item routerLink="/referentiel/equipes">
-      <mat-icon matListItemIcon>groups</mat-icon>
-      <span matListItemTitle>Équipes</span>
-    </a>
-    <a mat-list-item routerLink="/referentiel/joueurs">
-      <mat-icon matListItemIcon>person</mat-icon>
-      <span matListItemTitle>Joueurs</span>
-    </a>
-  </mat-list>
+  <div class="reference-data__cards">
+    <app-nav-card
+      kicker="Structure"
+      heading="Catégories"
+      link="/referentiel/categories"
+      cta="Gérer les catégories →"
+      >Tranches d'âge et niveaux du club.</app-nav-card
+    >
+    <app-nav-card
+      kicker="Effectifs"
+      heading="Équipes"
+      link="/referentiel/equipes"
+      cta="Gérer les équipes →"
+      >Équipes par catégorie, officiels par défaut, effectif.</app-nav-card
+    >
+    <app-nav-card
+      kicker="Licenciés"
+      heading="Joueurs"
+      link="/referentiel/joueurs"
+      cta="Gérer les joueurs →"
+      >Fiches des joueurs licenciés et rattachement aux équipes.</app-nav-card
+    >
+  </div>
 </app-page>

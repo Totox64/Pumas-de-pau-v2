@@ -1,0 +1,41 @@
+// Charter component treatments shared by several screens (theme guide §E).
+// Mixins included by the screens that use them, so these rules ship with the
+// lazy pages instead of the initial `styles.scss` (bundle budget, DT-022).
+// Included at the root of a component stylesheet: the Material hosts
+// (`mat-chip-option`, `mat-card`…) sit in the component template, so the
+// emulated encapsulation reaches them.
+
+// Filter chips: active in black / white, inactive on `--grey-50` with a
+// border. Material's default selected chip is the grey `secondary-container`,
+// barely distinct from an inactive one.
+@mixin filter-chips {
+  mat-chip-option {
+    --mat-chip-elevated-container-color: var(--grey-50);
+    --mat-chip-outline-color: var(--grey-200);
+    --mat-chip-label-text-color: var(--ink);
+    --mat-chip-elevated-selected-container-color: var(--black);
+    --mat-chip-flat-selected-outline-width: 0;
+    --mat-chip-selected-label-text-color: var(--white);
+    --mat-chip-with-icon-selected-icon-color: var(--white);
+    --mat-chip-selected-hover-state-layer-color: var(--white);
+    --mat-chip-selected-focus-state-layer-color: var(--white);
+  }
+}
+
+// "Standard" card: white surface, `--grey-200` border, 4 px radius, no
+// shadow, 19 px title. Material's default card is a tinted, elevated surface
+// with a 22 px title touching the first form field.
+@mixin standard-cards {
+  mat-card {
+    --mat-card-elevated-container-color: var(--white);
+    --mat-card-elevated-container-elevation: none;
+    --mat-card-elevated-container-shape: var(--radius-card);
+    --mat-card-title-text-size: 19px;
+    --mat-card-title-text-line-height: 26px;
+    --mat-card-title-text-weight: 600;
+    border: 1px solid var(--grey-200);
+  }
+  mat-card-header + mat-card-content {
+    padding-top: var(--space-4);
+  }
+}

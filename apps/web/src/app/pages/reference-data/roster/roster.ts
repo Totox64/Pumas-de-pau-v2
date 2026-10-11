@@ -3,9 +3,11 @@ import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatListModule } from '@angular/material/list';
 import { ActivatedRoute } from '@angular/router';
-import type { EffectifDto } from '@pumas/shared-contracts';
+import { hasRole, type EffectifDto } from '@pumas/shared-contracts';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { type Crumb, Page } from '../../../shared/page/page';
+import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 
 /**
  * **Roster** view of a team (US-002, AC2): read-only, no input field. A
@@ -25,9 +27,21 @@ export class Roster implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly referenceData = inject(ReferentielService);
 
-  protected readonly breadcrumb: readonly Crumb[] = [
-    { label: 'Espace coach', link: '/espace-coach' },
-  ];
+  private readonly auth = inject(AuthService);
+
+  /**
+   * The roster is reached from Reference data › Teams: a `bureau-admin`
+   * follows that trail. A coach without `bureau-admin` cannot open those
+   * pages, so their trail stops at the coach space.
+   */
+  protected readonly breadcrumb = computed<readonly Crumb[]>(() =>
+    hasRole(this.auth.roles(), 'bureau-admin')
+      ? [
+          ...REFERENCE_DATA_BREADCRUMB,
+          { label: 'Équipes', link: '/referentiel/equipes' },
+        ]
+      : [{ label: 'Espace coach', link: '/espace-coach' }],
+  );
   protected readonly roster = signal<EffectifDto | null>(null);
   protected readonly heading = computed(() => {
     const roster = this.roster();

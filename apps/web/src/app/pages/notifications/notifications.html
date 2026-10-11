@@ -83,7 +83,7 @@
       </p>
       }
     </div>
-    } @case ('non-supporte') {
+    } @case ('non-supporte') { @if (pushApiMissing) {
     <div class="notif__info" data-testid="state-unsupported">
       <mat-icon class="notif__info-icon" aria-hidden="true">info</mat-icon>
       <div>
@@ -95,7 +95,19 @@
         >
       </div>
     </div>
-    } @case ('ios-non-installee') {
+    } @else {
+    <div class="notif__info" data-testid="state-unavailable">
+      <mat-icon class="notif__info-icon" aria-hidden="true">info</mat-icon>
+      <div>
+        <strong>Indisponibles pour le moment</strong>
+        <span
+          >Les notifications ont besoin que le site soit installé ou ouvert dans
+          une fenêtre classique (pas en navigation privée). Rechargez la page ;
+          si le message persiste, essayez un autre navigateur.</span
+        >
+      </div>
+    </div>
+    } } @case ('ios-non-installee') {
     <div class="notif__ios" data-testid="state-ios">
       <img
         [src]="appIcon"
@@ -138,14 +150,14 @@
           Notifications › Autoriser.
         </p>
       </div>
-      } @case ('ios-installee') {
+      } @case ('ios-installed') {
       <div class="notif__guide">
         <span class="notif__guide-kicker">iPhone, app installée</span>
         <p>
           Réglages › Notifications › Pumas de Pau › Autoriser les notifications.
         </p>
       </div>
-      } @case ('ordinateur') {
+      } @case ('desktop') {
       <div class="notif__guide">
         <span class="notif__guide-kicker">Ordinateur</span>
         <p>

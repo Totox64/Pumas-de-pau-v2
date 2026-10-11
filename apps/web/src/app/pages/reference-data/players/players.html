@@ -96,7 +96,7 @@
           @for (player of players(); track player.id) {
           <li class="reference-data-screen__player-item">
             <div class="reference-data-screen__player-main">
-              <span>
+              <span class="reference-data-screen__player-name">
                 {{ player.firstName }} {{ player.lastName }} @if
                 (player.isMinor) {
                 <mat-chip class="reference-data-screen__minor-chip"
@@ -127,6 +127,7 @@
                 type="button"
                 (click)="edit(player)"
                 aria-label="Modifier"
+                matTooltip="Modifier"
               >
                 <mat-icon>edit</mat-icon>
               </button>
@@ -135,6 +136,7 @@
                 type="button"
                 (click)="remove(player)"
                 aria-label="Supprimer"
+                matTooltip="Supprimer"
               >
                 <mat-icon>delete</mat-icon>
               </button>

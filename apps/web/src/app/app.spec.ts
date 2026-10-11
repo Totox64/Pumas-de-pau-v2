@@ -21,9 +21,9 @@ import { InstallationService } from './core/pwa/installation.service';
 import type { Plateforme } from './core/pwa/plateforme';
 
 /**
- * Double de `BreakpointObserver` : pilote le format compact (< 960 px) sans
- * dépendre de `window.matchMedia` (non fiable sous jsdom). `BehaviorSubject`
- * pour simuler un changement de format en cours de vie (`setCompact`).
+ * Fake `BreakpointObserver`: drives the compact layout (< 960 px) without
+ * depending on `window.matchMedia` (unreliable under jsdom). `BehaviorSubject`
+ * to simulate a layout change during the lifetime (`setCompact`).
  */
 class FakeBreakpointObserver {
   private readonly matches$: BehaviorSubject<boolean>;
@@ -41,7 +41,7 @@ class FakeBreakpointObserver {
   }
 }
 
-/** Double minimal d'`AuthService`, pilotable par test (rôles indépendants). */
+/** Minimal fake `AuthService`, drivable per test (independent roles). */
 class FakeAuthService {
   private user: UserDto | null = null;
   readonly logout = vi.fn().mockReturnValue(of(undefined));
@@ -63,7 +63,7 @@ class FakeAuthService {
   }
 }
 
-/** Double d'`InstallationService` : plateforme et mode standalone pilotables. */
+/** Fake `InstallationService`: drivable platform and standalone mode. */
 class FakeInstallationService {
   readonly plateforme = signal<Plateforme>('autre');
   readonly estMobile = computed(() => this.plateforme() !== 'autre');
@@ -103,19 +103,19 @@ const DUO: UserDto = {
   email: 'duo@pumas.fr',
   roles: ['coach', 'bureau-admin'],
 };
-const SANS_ROLE: UserDto = {
+const NO_ROLE: UserDto = {
   ...BASE,
   id: 'u4',
   email: 'nouveau@pumas.fr',
   roles: [],
 };
-const OFFICIEL: UserDto = {
+const OFFICIAL: UserDto = {
   ...BASE,
   id: 'u5',
   email: 'officiel@pumas.fr',
   roles: ['officiel'],
 };
-const OFFICIEL_ADMIN: UserDto = {
+const OFFICIAL_ADMIN: UserDto = {
   ...BASE,
   id: 'u6',
   email: 'oa@pumas.fr',
@@ -127,8 +127,8 @@ interface ShellOptions {
   user?: UserDto | null;
   pageTitle?: string;
   routes?: Parameters<typeof provideRouter>[0];
-  plateforme?: Plateforme;
-  installee?: boolean;
+  platform?: Plateforme;
+  installed?: boolean;
 }
 
 function configureShell({
@@ -136,15 +136,15 @@ function configureShell({
   user = null,
   pageTitle = '',
   routes = [],
-  plateforme = 'autre',
-  installee = false,
+  platform = 'autre',
+  installed = false,
 }: ShellOptions = {}) {
   const breakpoints = new FakeBreakpointObserver(compact);
   const auth = new FakeAuthService();
   auth.setUser(user);
   const installation = new FakeInstallationService();
-  installation.plateforme.set(plateforme);
-  installation.estInstallee.set(installee);
+  installation.plateforme.set(platform);
+  installation.estInstallee.set(installed);
   TestBed.configureTestingModule({
     imports: [App],
     providers: [
@@ -165,11 +165,11 @@ function configureShell({
 }
 
 /**
- * Rend `App` et force le contenu de tout bloc `@defer` présent (menu de
- * compte, `on idle`, DT-022) à son état `Complete` : déterministe en test,
- * sans dépendre du déclenchement réel d'`requestIdleCallback`. Sans bloc
- * `@defer` instancié (visiteur non connecté), `getDeferBlocks()` renvoie un
- * tableau vide et cet appel est un no-op.
+ * Renders `App` and forces the content of any present `@defer` block (account
+ * menu, `on idle`, DT-022) to its `Complete` state: deterministic in tests,
+ * without depending on the real `requestIdleCallback` trigger. With no
+ * `@defer` block instantiated (logged-out visitor), `getDeferBlocks()`
+ * returns an empty array and this call is a no-op.
  */
 async function render(): Promise<ComponentFixture<App>> {
   await TestBed.compileComponents();
@@ -184,9 +184,9 @@ async function render(): Promise<ComponentFixture<App>> {
 }
 
 /**
- * Variante de `render()` qui force les blocs `@defer` du menu de compte à
- * rester à l'état `@placeholder` (au lieu de `Complete`) : vérifie le rendu
- * affiché le temps du chargement (`on idle`, DT-022).
+ * Variant of `render()` that keeps the account menu `@defer` blocks in the
+ * `@placeholder` state (instead of `Complete`): checks the rendering shown
+ * while loading (`on idle`, DT-022).
  */
 async function renderWithPlaceholder(): Promise<ComponentFixture<App>> {
   await TestBed.compileComponents();
@@ -301,11 +301,60 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
 
     const active = q(
       fixture,
-      'nav[data-testid="session-nav"] a[data-testid="nav-comptes"]',
+      'nav[data-testid="session-nav"] a[data-testid="nav-accounts"]',
     );
     expect(active?.getAttribute('aria-current')).toBe('page');
     const home = q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]');
     expect(home?.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('marque « Bureau admin » aria-current="page" sur le hub lui-même, sans attribut hors de sa section', async () => {
+    configureShell({
+      compact: false,
+      user: ADMIN,
+      routes: [
+        { path: '', component: Stub },
+        { path: 'bureau-admin', component: Stub },
+        { path: 'comptes', component: Stub },
+      ],
+    });
+    const fixture = await render();
+    const bureau = () =>
+      q(
+        fixture,
+        'nav[data-testid="session-nav"] a[routerLink="/bureau-admin"]',
+      );
+
+    await TestBed.inject(Router).navigateByUrl('/bureau-admin?x=1');
+    fixture.detectChanges();
+    expect(bureau()?.getAttribute('aria-current')).toBe('page');
+
+    await TestBed.inject(Router).navigateByUrl('/comptes');
+    fixture.detectChanges();
+    expect(bureau()?.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('garde « Bureau admin » actif sur les pages du référentiel', async () => {
+    configureShell({
+      compact: false,
+      user: ADMIN,
+      routes: [
+        { path: '', component: Stub },
+        { path: 'bureau-admin', component: Stub },
+        { path: 'referentiel/equipes', component: Stub },
+      ],
+    });
+    const fixture = await render();
+    await TestBed.inject(Router).navigate(['/referentiel/equipes']);
+    fixture.detectChanges();
+
+    const bureau = q(
+      fixture,
+      'nav[data-testid="session-nav"] a[routerLink="/bureau-admin"]',
+    );
+    expect(bureau?.classList).toContain('app-shell__nav-link--active');
+    // A page of the section, not the hub itself.
+    expect(bureau?.getAttribute('aria-current')).toBe('true');
   });
 });
 
@@ -473,49 +522,49 @@ describe.each([
     it('n’affiche « Comptes » que pour un bureau-admin ou un officiel-admin, sans « Bureau admin » pour ce dernier', async () => {
       configureShell({ compact, user: COACH });
       let fixture = await render();
-      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeFalsy();
+      expect(q(fixture, '[data-testid="nav-accounts"]')).toBeFalsy();
 
       TestBed.resetTestingModule();
       configureShell({ compact, user: ADMIN });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-accounts"]')).toBeTruthy();
 
       TestBed.resetTestingModule();
-      configureShell({ compact, user: OFFICIEL_ADMIN });
+      configureShell({ compact, user: OFFICIAL_ADMIN });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-comptes"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-accounts"]')).toBeTruthy();
       expect(fixture.nativeElement.textContent).not.toContain('Bureau admin');
     });
 
     it('affiche « Événements » pour un coach, un bureau-admin, un officiel et un officiel-admin, pas pour un visiteur ni un compte sans rôle', async () => {
       configureShell({ compact });
       let fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeFalsy();
 
       TestBed.resetTestingModule();
-      configureShell({ compact, user: SANS_ROLE });
+      configureShell({ compact, user: NO_ROLE });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeFalsy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeFalsy();
 
       TestBed.resetTestingModule();
       configureShell({ compact, user: COACH });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
 
       TestBed.resetTestingModule();
       configureShell({ compact, user: ADMIN });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
 
       TestBed.resetTestingModule();
-      configureShell({ compact, user: OFFICIEL });
+      configureShell({ compact, user: OFFICIAL });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
 
       TestBed.resetTestingModule();
-      configureShell({ compact, user: OFFICIEL_ADMIN });
+      configureShell({ compact, user: OFFICIAL_ADMIN });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-evenements"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
     it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
@@ -536,27 +585,27 @@ describe.each([
 
     it('déconnexion en cours : bouton occupé (disabled + aria-busy), un second clic ne relance rien', async () => {
       const { auth } = configureShell({ compact, user: COACH });
-      const enCours = new Subject<void>();
-      auth.logout.mockReturnValue(enCours);
+      const inProgress = new Subject<void>();
+      auth.logout.mockReturnValue(inProgress);
       const fixture = await render();
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      const bouton = () =>
+      const button = () =>
         q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]');
 
-      bouton()?.click();
+      button()?.click();
       fixture.detectChanges();
 
-      expect(bouton()?.disabled).toBe(true);
-      expect(bouton()?.getAttribute('aria-busy')).toBe('true');
-      // Même si le clic passait (bouton re-rendu), la méthode est gardée.
+      expect(button()?.disabled).toBe(true);
+      expect(button()?.getAttribute('aria-busy')).toBe('true');
+      // Even if the click went through (re-rendered button), the method is guarded.
       fixture.componentInstance['logout']();
       expect(auth.logout).toHaveBeenCalledTimes(1);
 
-      enCours.next();
-      enCours.complete();
+      inProgress.next();
+      inProgress.complete();
       fixture.detectChanges();
-      expect(bouton()?.disabled).toBe(false);
-      expect(bouton()?.getAttribute('aria-busy')).toBeNull();
+      expect(button()?.disabled).toBe(false);
+      expect(button()?.getAttribute('aria-busy')).toBeNull();
     });
 
     it('déconnexion en échec : message d’erreur, bouton de nouveau actif, pas de navigation', async () => {
@@ -570,9 +619,9 @@ describe.each([
       q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
       fixture.detectChanges();
 
-      const erreur = q(fixture, '[data-testid="logout-error"]');
-      expect(erreur?.getAttribute('role')).toBe('alert');
-      expect(erreur?.textContent?.trim()).toBe(
+      const error = q(fixture, '[data-testid="logout-error"]');
+      expect(error?.getAttribute('role')).toBe('alert');
+      expect(error?.textContent?.trim()).toBe(
         "La déconnexion n'a pas abouti. Vérifiez votre connexion et réessayez.",
       );
       expect(
@@ -580,7 +629,7 @@ describe.each([
       ).toBe(false);
       expect(navigateSpy).not.toHaveBeenCalled();
 
-      // Nouvel essai réussi : le message disparaît.
+      // Successful retry: the message disappears.
       auth.logout.mockReturnValue(of(undefined));
       q<HTMLButtonElement>(fixture, 'button[data-testid="logout"]')?.click();
       fixture.detectChanges();
@@ -625,6 +674,31 @@ describe('App — zone compte (badges de rôle, email)', () => {
     expect(overflow?.getAttribute('tabindex')).toBe('0');
   });
 
+  it('avant le chargement différé du tooltip (@placeholder), la puce « +N » et la vignette sont déjà affichées et libellées (DT-022)', async () => {
+    configureShell({ compact: false, user: MULTI });
+    const wide = await renderWithPlaceholder();
+    const overflow = q(wide, '[data-testid="role-badges-overflow"]');
+    expect(overflow?.textContent?.trim()).toBe('+1');
+    expect(overflow?.getAttribute('aria-label')).toBe('Autres rôles : Joueur');
+    expect(wide.debugElement.query(By.directive(MatTooltip))).toBeNull();
+
+    TestBed.resetTestingModule();
+    configureShell({ compact: true, user: MULTI });
+    const compact = await renderWithPlaceholder();
+    const summary = q(compact, '[data-testid="role-badges-summary"]');
+    expect(summary?.getAttribute('aria-label')).toContain(
+      'Bureau · Coach · Joueur',
+    );
+    expect(
+      String(
+        compact.debugElement
+          .query(By.directive(MatBadge))
+          .injector.get(MatBadge).content,
+      ),
+    ).toBe('3');
+    expect(compact.debugElement.query(By.directive(MatTooltip))).toBeNull();
+  });
+
   it('la puce « +N » compte et liste tous les rôles restants', async () => {
     configureShell({
       compact: false,
@@ -650,7 +724,7 @@ describe('App — zone compte (badges de rôle, email)', () => {
   });
 
   it('n’affiche aucun badge pour un compte sans rôle', async () => {
-    configureShell({ compact: false, user: SANS_ROLE });
+    configureShell({ compact: false, user: NO_ROLE });
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
   });
@@ -668,10 +742,10 @@ describe('App — zone compte (badges de rôle, email)', () => {
     configureShell({ compact: true, user: MULTI });
     const fixture = await render();
 
-    // Le titre reprend la main : plus de liste de badges dépliée.
+    // The title takes over: no expanded badge list anymore.
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
 
-    // Une vignette unique portant le nombre de rôles.
+    // A single thumbnail carrying the number of roles.
     const summary = q(
       fixture,
       'mat-toolbar [data-testid="role-badges-summary"]',
@@ -682,7 +756,7 @@ describe('App — zone compte (badges de rôle, email)', () => {
       .injector.get(MatBadge);
     expect(String(badge.content)).toBe('3');
 
-    // Détail complet accessible : tooltip Material + aria-label.
+    // Full detail accessible: Material tooltip + aria-label.
     const tooltip = fixture.debugElement
       .query(By.directive(MatTooltip))
       .injector.get(MatTooltip);
@@ -691,8 +765,8 @@ describe('App — zone compte (badges de rôle, email)', () => {
       'Bureau · Coach · Joueur',
     );
 
-    // Focusable au clavier : le tooltip s'ouvre aussi au focus, pas seulement
-    // au survol souris / appui long tactile.
+    // Keyboard focusable: the tooltip also opens on focus, not only on mouse
+    // hover / touch long press.
     expect(summary?.getAttribute('tabindex')).toBe('0');
   });
 
@@ -720,7 +794,7 @@ const INSTALL_LINK = 'mat-toolbar a[data-testid="install-link"]';
 
 describe('App — bouton « Installer » (PWA, DT-037)', () => {
   it('apparaît en compact sur iOS quand l’app n’est pas installée, avant les badges', async () => {
-    configureShell({ compact: true, plateforme: 'ios', user: MULTI });
+    configureShell({ compact: true, platform: 'ios', user: MULTI });
     const fixture = await render();
     const link = q<HTMLAnchorElement>(fixture, INSTALL_LINK);
     expect(link).toBeTruthy();
@@ -734,31 +808,31 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
     );
     const badges = q(fixture, '[data-testid="role-badges-summary"]');
     expect(badges).toBeTruthy();
-    // Le lien précède la vignette dans le DOM (ordre : titre · Installer · badges).
+    // The link precedes the thumbnail in the DOM (order: title · Installer · badges).
     const position = link && badges ? link.compareDocumentPosition(badges) : 0;
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('apparaît en compact sur Android', async () => {
-    configureShell({ compact: true, plateforme: 'android' });
+    configureShell({ compact: true, platform: 'android' });
     const fixture = await render();
     expect(q(fixture, INSTALL_LINK)).toBeTruthy();
   });
 
   it('est absent au format étendu, même sur mobile', async () => {
-    configureShell({ compact: false, plateforme: 'ios' });
+    configureShell({ compact: false, platform: 'ios' });
     const fixture = await render();
     expect(q(fixture, INSTALL_LINK)).toBeFalsy();
   });
 
   it('est absent quand l’OS n’est pas reconnu (desktop étroit)', async () => {
-    configureShell({ compact: true, plateforme: 'autre' });
+    configureShell({ compact: true, platform: 'autre' });
     const fixture = await render();
     expect(q(fixture, INSTALL_LINK)).toBeFalsy();
   });
 
   it('est absent quand l’app tourne déjà installée (standalone)', async () => {
-    configureShell({ compact: true, plateforme: 'android', installee: true });
+    configureShell({ compact: true, platform: 'android', installed: true });
     const fixture = await render();
     expect(q(fixture, INSTALL_LINK)).toBeFalsy();
   });
@@ -766,7 +840,7 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
   it('apparaît par réaction quand la fenêtre passe en compact', async () => {
     const { breakpoints } = configureShell({
       compact: false,
-      plateforme: 'android',
+      platform: 'android',
     });
     const fixture = await render();
     expect(q(fixture, INSTALL_LINK)).toBeFalsy();
@@ -778,7 +852,7 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
   });
 
   it('avec le bouton, un rôle unique se replie en vignette chiffrée (titre préservé)', async () => {
-    configureShell({ compact: true, plateforme: 'android', user: COACH });
+    configureShell({ compact: true, platform: 'android', user: COACH });
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeFalsy();
     const summary = q(fixture, '[data-testid="role-badges-summary"]');
@@ -787,7 +861,7 @@ describe('App — bouton « Installer » (PWA, DT-037)', () => {
   });
 
   it('sans le bouton (OS autre), un rôle unique garde son badge nommé', async () => {
-    configureShell({ compact: true, plateforme: 'autre', user: COACH });
+    configureShell({ compact: true, platform: 'autre', user: COACH });
     const fixture = await render();
     expect(q(fixture, '[data-testid="role-badges"]')).toBeTruthy();
     expect(q(fixture, '[data-testid="role-badges-summary"]')).toBeFalsy();
@@ -864,11 +938,11 @@ describe('App — menu de compte sur l’email (accès Notifications)', () => {
 
   it('sans utilisateur connecté, aucun déclencheur de menu de compte (lien Connexion inchangé)', async () => {
     configureShell({ compact: false });
-    const fixtureEtendu = await render();
+    const fixtureExtended = await render();
     expect(
-      q(fixtureEtendu, '[data-testid="account-menu-trigger"]'),
+      q(fixtureExtended, '[data-testid="account-menu-trigger"]'),
     ).toBeFalsy();
-    expect(q(fixtureEtendu, 'a[routerLink="/login"]')).toBeTruthy();
+    expect(q(fixtureExtended, 'a[routerLink="/login"]')).toBeTruthy();
 
     TestBed.resetTestingModule();
     configureShell({ compact: true });

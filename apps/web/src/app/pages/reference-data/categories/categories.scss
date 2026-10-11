@@ -1,3 +1,5 @@
+@use '../../../shared/styles/components' as charter;
+
 // Categories screen (US-002): mobile-first, stacked in one column, full-width
 // cards — same pattern as `login`/`register`. No hard-coded brand values
 // (DT-031): layout in `rem`, colors = `--mat-sys-*` only.
@@ -7,7 +9,6 @@
   gap: 1rem;
 }
 
-.reference-data-screen__form-card mat-card-content,
 .reference-data-screen__field {
   display: block;
   width: 100%;
@@ -22,3 +23,5 @@
   display: flex;
   gap: 0.25rem;
 }
+
+@include charter.standard-cards;

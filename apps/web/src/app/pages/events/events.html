@@ -2,7 +2,7 @@
   @if (!noTeams() && !loadError()) {
   <p pageSummary class="ev__summary" data-testid="summary">
     {{ counts().total }} événement{{ counts().total > 1 ? 's' : '' }} {{ view()
-    === 'mois' ? 'en ' + monthName() : (period() === 'a-venir' ? 'à venir' :
+    === 'mois' ? 'en ' + monthName() : (period() === 'upcoming' ? 'à venir' :
     'passés') }} · <strong>{{ counts().matches }}</strong> match{{
     counts().matches > 1 ? 's' : '' }} ·
     <strong>{{ counts().trainings }}</strong> entraînement{{ counts().trainings
@@ -94,10 +94,12 @@
       <span class="ev__filter-label">Équipe</span>
       <mat-chip-listbox
         aria-label="Filtrer par équipe"
-        [value]="filterTeam()"
-        (change)="setFilterTeam($event.value ?? null)"
+        [value]="filterTeam() ?? allChip"
+        (change)="
+        keepAllChipSelected($event, filterTeam()); setFilterTeam(fromChip($event.value))
+      "
       >
-        <mat-chip-option [value]="null" [selected]="filterTeam() === null"
+        <mat-chip-option [value]="allChip" [selected]="filterTeam() === null"
           >Toutes</mat-chip-option
         >
         @for (t of teams(); track t.id) {
@@ -111,10 +113,12 @@
       <span class="ev__filter-label">Type</span>
       <mat-chip-listbox
         aria-label="Filtrer par type"
-        [value]="filterType()"
-        (change)="setFilterType($event.value ?? null)"
+        [value]="filterType() ?? allChip"
+        (change)="
+        keepAllChipSelected($event, filterType()); setFilterType(fromChip($event.value))
+      "
       >
-        <mat-chip-option [value]="null" [selected]="filterType() === null"
+        <mat-chip-option [value]="allChip" [selected]="filterType() === null"
           >Tous</mat-chip-option
         >
         <mat-chip-option value="match" [selected]="filterType() === 'match'"
@@ -153,7 +157,7 @@
     } @else if (view() === 'mois') { @if (loading()) {
     <p class="ev__loading">Chargement…</p>
     }
-    <app-evenements-mois
+    <app-events-month
       [month]="month()"
       [events]="visible()"
       [today]="today"
@@ -180,12 +184,16 @@
     <div class="ev__state" data-testid="empty-month">
       <span class="ev__kicker">Mois vide</span>
       <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
+      @if (canEdit()) {
       <p>
-        Cliquez sur un jour de la grille pour créer un événement à cette date.
+        {{ isCompact() ? 'Touchez' : 'Cliquez sur' }} un jour de la grille pour
+        créer un événement à cette date.
       </p>
+      } @if (!isCurrentMonth()) {
       <button mat-stroked-button type="button" (click)="goToday()">
         Revenir à aujourd'hui
       </button>
+      }
     </div>
     } } } @else {
     <div class="ev__tabs" role="tablist">
@@ -193,9 +201,9 @@
         type="button"
         role="tab"
         class="ev__tab"
-        [class.ev__tab--active]="period() === 'a-venir'"
-        [attr.aria-selected]="period() === 'a-venir'"
-        (click)="setPeriod('a-venir')"
+        [class.ev__tab--active]="period() === 'upcoming'"
+        [attr.aria-selected]="period() === 'upcoming'"
+        (click)="setPeriod('upcoming')"
       >
         À venir
       </button>
@@ -203,9 +211,9 @@
         type="button"
         role="tab"
         class="ev__tab"
-        [class.ev__tab--active]="period() === 'passe'"
-        [attr.aria-selected]="period() === 'passe'"
-        (click)="setPeriod('passe')"
+        [class.ev__tab--active]="period() === 'past'"
+        [attr.aria-selected]="period() === 'past'"
+        (click)="setPeriod('past')"
       >
         Passé
       </button>
@@ -213,17 +221,13 @@
     @if (loading()) {
     <p class="ev__loading">Chargement…</p>
     }
-    <app-evenements-liste
+    <app-events-list
       [events]="visible()"
       [today]="today"
       [teamName]="teamName"
       [compact]="isCompact()"
       (select)="openConsult($event)"
     />
-    <p class="ev__legend">
-      Fenêtre « À venir » : aujourd'hui → +12 mois · clic sur une ligne pour
-      consulter · un coach ne voit que ses équipes
-    </p>
     } } @if (isCompact() && !noTeams() && canEdit()) {
     <div class="ev__fab">
       <button

@@ -199,6 +199,41 @@ describe('Comptes (page bureau-admin)', () => {
     expect(rows[2]).toContain('Sallaberry');
   });
 
+  it('marque la colonne triée (aria-sort sur l’en-tête, flèche de sens)', () => {
+    const { el, fixture } = setup();
+    const header = (label: string) =>
+      Array.from(el.querySelectorAll('th')).find((th) =>
+        th.textContent?.includes(label),
+      ) as HTMLElement;
+
+    expect(header('Nom').getAttribute('aria-sort')).toBe('ascending');
+    expect(header('Nom').querySelector('mat-icon')?.textContent).toContain(
+      'arrow_upward',
+    );
+    expect(header('Prénom').hasAttribute('aria-sort')).toBe(false);
+    expect(header('Prénom').querySelector('mat-icon')).toBeNull();
+
+    (header('Nom').querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(header('Nom').getAttribute('aria-sort')).toBe('descending');
+    expect(header('Nom').querySelector('mat-icon')?.textContent).toContain(
+      'arrow_downward',
+    );
+  });
+
+  it('un clic sur « Tous » déjà sélectionné le laisse sélectionné (et annoncé)', () => {
+    const { el, fixture } = setup();
+    const all = Array.from(el.querySelectorAll('mat-chip-option')).find(
+      (c) => c.textContent?.trim() === 'Tous',
+    ) as HTMLElement;
+    (all.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(all.classList).toContain('mat-mdc-chip-selected');
+    expect(all.querySelector('button')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
   it('résume les comptes sans rôle', () => {
     const { el } = setup();
     const summary =
@@ -341,8 +376,9 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 comptes portant le rôle officiel',
     );
+    // The sort arrow is a ligature icon: its text is not part of the label.
     const headers = Array.from(el.querySelectorAll('thead th')).map((th) =>
-      th.textContent?.trim(),
+      th.textContent?.replace(/arrow_(up|down)ward/, '').trim(),
     );
     expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
     expect(el.textContent).toContain('Aucun diplôme');

@@ -1,0 +1,82 @@
+import { Component, computed, input, output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
+import {
+  myStatus,
+  officialsLine as officialsLineOf,
+} from '../../shared/officials/officials-display';
+import type { MyStatus } from '../../shared/officials/officials-display';
+import { OfficialStatus } from '../../shared/officials/official-status';
+import {
+  dateOf,
+  eventLabel,
+  formatDayLong,
+  formatDayShort,
+  groupByDay,
+  timeOf,
+  typeLabel,
+  typeLabelShort,
+} from './calendrier';
+
+/**
+ * Chronological list grouped by day (design screens 02 / 05). Purely
+ * presentational: receives event items already sorted and filtered by the
+ * page.
+ */
+@Component({
+  selector: 'app-events-list',
+  imports: [MatIconModule, OfficialStatus],
+  templateUrl: './events-list.html',
+  styleUrl: './events-list.scss',
+})
+export class EventsList {
+  readonly events = input.required<readonly EventListItemDto[]>();
+  readonly today = input.required<string>();
+  readonly teamName = input.required<(id: string) => string>();
+  readonly compact = input(false);
+  // eslint-disable-next-line @angular-eslint/no-output-native -- imposed interface (task 13 brief): selection of a row/card, not the DOM `select` event.
+  readonly select = output<EventListItemDto>();
+
+  protected readonly groups = computed(() =>
+    groupByDay(this.events(), (i) => dateOf(i.event.startsAt)),
+  );
+  protected readonly typeLabel = typeLabel;
+  protected readonly typeLabelShort = typeLabelShort;
+  protected readonly timeOf = timeOf;
+  protected readonly formatDayLong = formatDayLong;
+  protected readonly formatDayShort = formatDayShort;
+
+  protected label(e: EventDto): string {
+    return eventLabel(e, this.teamName()(e.teamId));
+  }
+
+  /** "Lieu · RDV 18:40", each part only if provided. */
+  protected details(e: EventDto): string {
+    const parts = [
+      e.location,
+      e.meetingAt ? `RDV ${timeOf(e.meetingAt)}` : null,
+    ].filter((p): p is string => !!p);
+    return parts.join(' · ');
+  }
+
+  protected isToday(date: string): boolean {
+    return date === this.today();
+  }
+
+  protected dayOf(e: EventDto): string {
+    return dateOf(e.startsAt);
+  }
+
+  protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
+    i.officials ? myStatus(i.officials) : null;
+  /** A single icon: the lock takes precedence over insufficient staffing; none if complete / no requirement / personal status present. */
+  protected readonly iconOf = (
+    i: EventListItemDto,
+  ): 'lock' | 'warning' | null => {
+    if (!i.officials || this.statusOf(i)) return null;
+    if (i.officials.locked) return 'lock';
+    return i.officials.staffing === 'insufficient' ? 'warning' : null;
+  };
+  protected readonly officialsLine = (i: EventListItemDto): string =>
+    i.officials ? officialsLineOf(i.officials) : '';
+}

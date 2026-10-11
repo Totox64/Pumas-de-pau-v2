@@ -90,7 +90,8 @@ les blocs de texte.
   flottantes.
 
 **Focus** : `--focus-ring: 2px solid var(--pumas-gold)` avec `outline-offset: 2px`.
-Jamais `outline: none` sans remplacement visible.
+Jamais `outline: none` sans remplacement visible. Appliqué globalement à tous
+les boutons Material au focus clavier (`styles.scss`).
 
 ## E. Composants
 **Boutons** — hauteurs 36 / 46 / 56 px, rayon 3 px, graisse 600. Minimum tactile
@@ -130,7 +131,10 @@ qui n'est pas un rôle) à acter en revue sur les écrans affichant des rôles.
 
 **Onglets et filtres** — Onglets : soulignement `3px solid --pumas-gold` sur
 l'actif, texte `--grey-700` sur les inactifs, ligne `--grey-200` sous l'ensemble.
-Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
+Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé
+(bordure `--grey-200`), coche de sélection en blanc. Câblage : mixin
+`filter-chips` (`apps/web/src/app/shared/styles/_components.scss`) inclus
+par les écrans à chips, hors bundle initial (DT-022).
 
 **Cartes** — trois traitements, à ne pas mélanger dans une même rangée sans raison :
 1. **Standard** — fond blanc, bordure `--grey-200`, rayon 4 px. Photo 16:9 en
@@ -139,20 +143,31 @@ Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé.
 3. **Teintée** — fond `--pumas-gold-pale`, bordure `--pumas-gold-light`. Boutique,
    encarts pratiques.
 
+Les cartes de navigation des hubs (Bureau admin, Référentiel) sont des
+cartes Standard entièrement cliquables : composant `app-nav-card`
+(`apps/web/src/app/shared/nav-card/`).
+
+Câblage : les `mat-card` reçoivent le traitement **Standard** (tokens
+`--mat-card-elevated-*` et bordure) via le mixin `standard-cards` du même
+fichier, inclus par les écrans à cartes ; titre de carte 19 px graisse 600,
+16 px entre l'en-tête de carte et son contenu.
+
 **Navigation publique** — barre fond `--black`, hauteur ~62 px. Logotype « PUMAS »
 en Narrow 700 or à gauche, items 14 px `#D8D8D8`, item actif blanc souligné
 `2px --pumas-gold`. Bouton « Espace membre » en contour clair à droite.
 
 **Navigation applicative (shell)** — deux formats, mêmes tokens que la
 navigation publique (`app.ts` / `app.html` / `app.scss`) :
-- **Étendu (≥ 960 px)** : plaque `--black`, lockup SVG à gauche, liens de
+- **Étendu (≥ 960 px)** : plaque `--black`, lockup SVG à gauche (52 px de
+  haut, lisible dans la barre de 62 px), liens de
   navigation en ligne 14 px `--nav-item`, lien actif blanc souligné
   `2px solid --pumas-gold` ; à droite, badges de rôle nommés (`--font-label`
   12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
   DT-032 (Bureau · Admin officiels · Coach · Officiel · Joueur) ; au-delà,
   une puce « +N » de même style pilule or suit, détail des rôles restants
   (« Coach · Officiel · Joueur ») en tooltip `MatTooltip` (focus clavier
-  inclus) et en `aria-label` ; puis email tronqué, bouton
+  inclus ; chargé par `@defer (on idle)`, la puce s'affiche avant, déjà
+  libellée) et en `aria-label` ; puis email tronqué, bouton
   « Déconnexion »/« Connexion » en contour clair `--nav-item`.
 - **Compact (56 px)** : hamburger, titre de la page courante en
   `--font-label` 17 px capitales or ; **rôles** — un seul rôle : badge nommé
@@ -160,11 +175,14 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   (icône `badge` + `MatBadge` au nombre de rôles, or sur `--ink`) pour laisser
   la pleine largeur au titre, détail (« Bureau · Coach » ou davantage, ordre
   DT-032) en tooltip `MatTooltip` (survol souris, focus clavier, appui long
-  tactile) et en `aria-label` ;
+  tactile ; même chargement différé) et en `aria-label` ;
   aucun rôle : rien. Menu latéral superposé (`mat-sidenav` mode `over`, fond
-  `--black`, 280 px) avec lockup en tête, liens `--nav-item` (actif : blanc +
-  filet or vertical), pied avec email et déconnexion (ou bouton « Connexion »
-  seul si anonyme).
+  `--black`, 280 px) avec lockup en tête, liens `--nav-item` à angles droits
+  (actif : blanc + filet or vertical de 3 px), pied avec email et déconnexion
+  (ou bouton « Connexion » seul si anonyme).
+- Le conteneur défilant réserve la gouttière de l'ascenseur
+  (`scrollbar-gutter: stable`) : barre et contenu ne se décalent pas entre une
+  page courte et une page longue.
 
 ### En-tête de page
 Chaque page routée s'ouvre sur le même en-tête, porté par `app-page` (DT-041) :
@@ -305,6 +323,8 @@ par `<app-page>` (§E « En-tête de page »).
   `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
   bundle).
 - Code : `apps/web/src/styles/theme/**`, `apps/web/src/styles.scss`,
+  `apps/web/src/app/shared/styles/_components.scss` (mixins chips et cartes),
+  `apps/web/src/app/shared/nav-card/` (cartes de navigation),
   `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 

@@ -1,8 +1,13 @@
+@use '../../shared/styles/components' as charter;
+
 // Registration screen (US-001): mobile-first, single column; the card sits
 // under the page header and is capped at 24rem.
+// The card is a flex column (Material): the gap separates the form from the
+// footer link.
 .register__card {
   width: 100%;
   max-width: 24rem;
+  gap: var(--space-4);
 }
 
 .register__field {
@@ -25,7 +30,33 @@
 }
 
 .register__footer {
-  padding: 0 1rem 1rem;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+// Charter §E "Texte" variant: gold text, gold-pale background on hover, 44 px
+// touch target (DT-009), visible focus ring.
+.register__login-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-input);
+  font-weight: 600;
+  color: var(--pumas-gold-text);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--pumas-gold-pale);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 .register__row {
@@ -46,3 +77,5 @@
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
+
+@include charter.standard-cards;

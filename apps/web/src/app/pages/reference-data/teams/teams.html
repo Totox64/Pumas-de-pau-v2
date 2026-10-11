@@ -70,7 +70,7 @@
               }
             </div>
             @if (hasDefaults()) {
-            <app-officiels-besoin-champs formControlName="officialDefaults" />
+            <app-officials-need-fields formControlName="officialDefaults" />
             }
             <p class="reference-data-screen__hint">
               Le défaut n'est copié qu'à la création d'un match. Le modifier ne
@@ -118,15 +118,19 @@
             <span matListItemLine
               >{{ categoryNameById()[team.categoryId] }}</span
             >
-            <span matListItemLine data-testid="team-defaults">
-              Officiels par défaut : {{ team.officialDefaults ?
-              requirementSummary(team.officialDefaults) : '—' }}
-            </span>
+            <span
+              matListItemLine
+              class="reference-data-screen__defaults-line"
+              data-testid="team-defaults"
+              >Officiels par défaut : {{ team.officialDefaults ?
+              requirementSummary(team.officialDefaults) : '—' }}</span
+            >
             <div matListItemMeta class="reference-data-screen__actions">
               <a
                 mat-icon-button
                 [routerLink]="['/referentiel/equipes', team.id, 'effectif']"
                 aria-label="Voir l'effectif"
+                matTooltip="Voir l'effectif"
               >
                 <mat-icon>groups</mat-icon>
               </a>
@@ -135,6 +139,7 @@
                 type="button"
                 (click)="edit(team)"
                 aria-label="Modifier"
+                matTooltip="Modifier"
               >
                 <mat-icon>edit</mat-icon>
               </button>
@@ -143,6 +148,7 @@
                 type="button"
                 (click)="remove(team)"
                 aria-label="Supprimer"
+                matTooltip="Supprimer"
               >
                 <mat-icon>delete</mat-icon>
               </button>

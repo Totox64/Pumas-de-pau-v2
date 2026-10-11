@@ -1,3 +1,5 @@
+@use '../../shared/styles/components' as charter;
+
 .accounts {
   display: flex;
   flex-direction: column;
@@ -5,6 +7,10 @@
 }
 .accounts__search {
   min-width: 260px;
+  // Compact: the actions sit under the summary, the search takes the width.
+  @media (max-width: 959.98px) {
+    width: 100%;
+  }
 }
 .accounts__filters {
   display: flex;
@@ -42,6 +48,9 @@
 }
 .accounts__sort {
   all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -49,6 +58,12 @@
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
+}
+.accounts__sort-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  color: var(--ink);
 }
 .accounts__num {
   text-align: right;
@@ -102,23 +117,16 @@
     background: var(--black);
     color: var(--pumas-gold);
   }
-  &--coach {
+  &--coach,
+  &--officiel-admin {
     background: var(--pumas-gold);
     color: var(--ink);
   }
-  &--joueur {
-    background: var(--pumas-gold-pale);
-    color: var(--pumas-gold-text);
-    border: 1px solid var(--pumas-gold-light);
-  }
+  &--joueur,
   &--officiel {
     background: var(--pumas-gold-pale);
     color: var(--pumas-gold-text);
     border: 1px solid var(--pumas-gold-light);
-  }
-  &--officiel-admin {
-    background: var(--pumas-gold);
-    color: var(--ink);
   }
 }
 .accounts__no-role {
@@ -126,7 +134,6 @@
   color: var(--grey-400);
   font-size: 12.5px;
 }
-.accounts__legend,
 .accounts__empty {
   color: var(--grey-400);
   font: var(--mat-sys-body-small);
@@ -134,14 +141,19 @@
 .accounts__error {
   color: var(--mat-sys-error);
 }
-// Mobile (screen 06)
+// Cards (mobile screen 06, and up to 1200 px): one column on a phone, as
+// many 340 px columns as fit on a tablet or a narrow desktop.
 .accounts__cards {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-items: start;
   gap: var(--space-3);
+  @media (max-width: 599.98px) {
+    grid-template-columns: 1fr;
+  }
 }
 .accounts__card {
   background: var(--white);
@@ -183,3 +195,11 @@
     margin: 0;
   }
 }
+.accounts__card-wide {
+  grid-column: 1 / -1;
+}
+.accounts__nowrap {
+  white-space: nowrap;
+}
+
+@include charter.filter-chips;

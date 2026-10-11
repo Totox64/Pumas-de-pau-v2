@@ -1,13 +1,17 @@
-// App shell (DT-009/010, charte §E). Format étendu (≥ 960 px) : barre haute
-// noire, liens en ligne. Format compact : hamburger + menu latéral superposé.
-// Aucune couleur en dur : tokens de charte pour la couleur (DT-031, §H). Les
-// composants Material (toolbar, sidenav, liste) sont habillés par surcharge
-// de leurs tokens `--mat-*`.
+// App shell (DT-009/010, theme guide §E). Extended layout (>= 960 px): black
+// top bar, inline links. Compact layout: hamburger + overlaying side menu.
+// No hard-coded color: theme tokens for color (DT-031, §H). Material
+// components (toolbar, sidenav, list) are styled by overriding their
+// `--mat-*` tokens.
+// Bar heights, shared by the toolbar tokens and the scrollbar gutter band.
+$bar-height: 62px;
+$bar-height-compact: 56px;
+
 .app-shell {
   height: 100dvh;
 
-  // Lien d'évitement clavier : hors écran, révélé au focus (WCAG 2.4.1 est
-  // déjà tenu par le landmark <main> ; ceci est un confort clavier).
+  // Keyboard skip link: off-screen, revealed on focus (WCAG 2.4.1 is
+  // already met by the <main> landmark; this is a keyboard convenience).
   &__skip-link {
     position: fixed;
     top: var(--space-2);
@@ -30,18 +34,18 @@
     }
   }
 
-  // --- Barre ---------------------------------------------------------------
-  // Le landmark banner porte le collage sticky : wrapper de la hauteur exacte
-  // de la barre, il doit rester en tête plutôt que défiler avec son contenu.
+  // --- Bar ---------------------------------------------------------------
+  // The banner landmark carries the sticky positioning: a wrapper of the exact
+  // bar height, it must stay on top rather than scroll with its content.
   &__banner {
     position: sticky;
     top: 0;
-    // Plaque opaque (couleur de la barre) + niveau strictement au-dessus du
-    // contenu défilant, bouton sticky de page compris : sans fond propre et à
-    // z-index 1, la barre était à égalité avec le libellé Material du bouton
-    // (position:relative; z-index:1) dans le contexte d'empilement commun
-    // (mat-sidenav-content), et l'ordre DOM laissait le texte passer dessus.
-    // Reste sous le lien d'évitement clavier (z-index 10), qui doit primer.
+    // Opaque plate (bar color) + level strictly above the scrolling content,
+    // the page's sticky button included: without its own background and at
+    // z-index 1, the bar tied with the button's Material label
+    // (position:relative; z-index:1) in the shared stacking context
+    // (mat-sidenav-content), and DOM order let the text show through.
+    // Stays below the keyboard skip link (z-index 10), which must win.
     z-index: 2;
     background: var(--black);
   }
@@ -49,15 +53,15 @@
   &__bar {
     --mat-toolbar-container-background-color: var(--black);
     --mat-toolbar-container-text-color: var(--nav-item);
-    --mat-toolbar-standard-height: 62px;
-    --mat-toolbar-mobile-height: 62px;
+    --mat-toolbar-standard-height: #{$bar-height};
+    --mat-toolbar-mobile-height: #{$bar-height};
     gap: var(--space-6);
     padding: 0 var(--space-6);
     font-family: var(--font-sans);
 
     &--compact {
-      --mat-toolbar-standard-height: 56px;
-      --mat-toolbar-mobile-height: 56px;
+      --mat-toolbar-standard-height: #{$bar-height-compact};
+      --mat-toolbar-mobile-height: #{$bar-height-compact};
       gap: var(--space-3);
       padding: 0 var(--space-4);
     }
@@ -89,9 +93,10 @@
     align-items: center;
   }
 
-  // Lockup club (charte §E/§G) sur plaque `--black`.
+  // Club lockup (theme guide §E/§G) on a `--black` plate.
+  // 52 px in the 62 px bar: the "PUMAS" wordmark stays readable.
   &__logo {
-    height: 40px;
+    height: 52px;
     width: auto;
   }
 
@@ -127,7 +132,7 @@
     }
   }
 
-  // --- Zone compte ---------------------------------------------------------
+  // --- Account area ---------------------------------------------------------
   &__account {
     display: flex;
     flex: none;
@@ -156,7 +161,7 @@
     color: var(--ink);
     white-space: nowrap;
 
-    // Puce « +N » : rôles restants au tooltip, focusable au clavier.
+    // "+N" chip: remaining roles in the tooltip, keyboard focusable.
     &--overflow {
       cursor: default;
 
@@ -167,8 +172,8 @@
     }
   }
 
-  // Vignette de repli (barre compacte, plusieurs rôles) : icône + pastille
-  // chiffrée Material aux couleurs de charte, laissant le titre lisible.
+  // Collapsed thumbnail (compact bar, several roles): icon + Material numbered
+  // badge in theme colors, keeping the title readable.
   &__badge-summary {
     --mat-badge-background-color: var(--pumas-gold);
     --mat-badge-text-color: var(--ink);
@@ -177,18 +182,18 @@
     cursor: default;
     overflow: visible;
 
-    // Focusable au clavier (tabindex) : indicateur de focus visible.
+    // Keyboard focusable (tabindex): visible focus indicator.
     &:focus-visible {
       outline: var(--focus-ring);
       outline-offset: var(--space-1);
     }
   }
 
-  // Rendu du `@placeholder` du menu de compte (`app-account-menu`, différé
-  // par `@defer`, DT-022) avant hydratation : identique au bouton une fois
-  // chargé (styles dupliqués dans `shared/account-menu/account-menu.scss`,
-  // composant à l'encapsulation Vue distincte), pour qu'aucun saut visuel ne
-  // se produise à la bascule placeholder → composant.
+  // Rendering of the account menu `@placeholder` (`app-account-menu`, deferred
+  // by `@defer`, DT-022) before hydration: identical to the button once
+  // loaded (styles duplicated in `shared/account-menu/account-menu.scss`,
+  // a component with its own view encapsulation), so that no visual jump
+  // occurs when switching from placeholder to component.
   &__email {
     font-size: 14px;
     color: var(--nav-item);
@@ -216,7 +221,7 @@
       color: var(--ink);
     }
 
-    // Déconnexion en cours (aria-busy) : sans effet de survol.
+    // Logout in progress (aria-busy): no hover effect.
     &:disabled {
       background: transparent;
       color: var(--nav-item);
@@ -236,11 +241,11 @@
     color: var(--nav-item);
   }
 
-  // Bouton « Installer » (DT-037, maquette écran 01) : contour or, icône
-  // 18 px, ~110 px, non compressible ; fond or / encre au survol et sur la
-  // route /installation. Sélecteurs composés (`#{&}` répété) pour primer sur
-  // `&__session-button` et `&__session-button:hover` par spécificité,
-  // indépendamment de l'ordre des règles (y compris survol + actif).
+  // "Installer" button (DT-037, mockup screen 01): gold outline, 18 px icon,
+  // ~110 px, non-shrinking; gold background / ink text on hover and on the
+  // /installation route. Compound selectors (repeated `#{&}`) to win over
+  // `&__session-button` and `&__session-button:hover` by specificity,
+  // regardless of rule order (hover + active included).
   &__session-button#{&}__install-button {
     position: relative;
     display: inline-flex;
@@ -258,7 +263,7 @@
       line-height: 18px;
     }
 
-    // Zone tactile 44 px sans grossir le rendu (34 px visuels).
+    // 44 px touch target without growing the rendering (34 px visual).
     &::before {
       content: '';
       position: absolute;
@@ -272,12 +277,12 @@
     }
   }
 
-  // Le bouton email + le panneau « Mon compte » (maquette écran 01) vivent
-  // désormais dans `shared/account-menu/` (`app-account-menu`, chargé en
-  // lazy via `@defer` dans `app.html`, DT-022) : leurs styles y sont
-  // autonomes (`account-menu.scss`), pas ici.
+  // The email button + the "Mon compte" panel (mockup screen 01) live in
+  // `shared/account-menu/` (`app-account-menu`, lazy-loaded via `@defer` in
+  // `app.html`, DT-022): their styles are self-contained there
+  // (`account-menu.scss`), not here.
 
-  // --- Menu latéral (compact) ---------------------------------------------
+  // --- Side menu (compact) -----------------------------------------------
   &__drawer {
     --mat-sidenav-container-background-color: var(--black);
     --mat-sidenav-container-text-color: var(--nav-item);
@@ -298,10 +303,16 @@
     padding: var(--space-4);
   }
 
-  // Item actif du menu : blanc + filet or vertical (pendant du souligné).
+  // Active menu item: white + vertical gold rule (counterpart of the underline).
+  // Square items: Material's pill shape would bend the gold rule into an arc.
+  &__drawer .mat-mdc-list-item,
+  &__drawer .mat-mdc-list-item::before {
+    border-radius: 0;
+  }
+
   &__drawer &__nav-link--active {
     --mat-list-list-item-label-text-color: var(--white);
-    box-shadow: inset 2px 0 0 var(--pumas-gold);
+    box-shadow: inset 3px 0 0 var(--pumas-gold);
   }
 
   &__drawer-footer {
@@ -320,10 +331,30 @@
     }
   }
 
-  // --- Contenu -------------------------------------------------------------
+  // The scrolling container keeps its scrollbar gutter: pages with and
+  // without a scrollbar no longer shift the bar and the content sideways.
+  // Its background (painted under the gutter, not scrolled) carries a black
+  // band of the bar height, so the empty gutter continues the bar instead of
+  // leaving a light notch at its right end.
+  mat-sidenav-content {
+    scrollbar-gutter: stable;
+    background: linear-gradient(
+      var(--black) $bar-height,
+      transparent $bar-height
+    );
+  }
+
+  &--compact mat-sidenav-content {
+    background: linear-gradient(
+      var(--black) $bar-height-compact,
+      transparent $bar-height-compact
+    );
+  }
+
+  // --- Content -------------------------------------------------------------
   &__content {
     padding: var(--space-4);
-    // Confort de lecture mobile : pas de zoom nécessaire (DT-009 DoD).
+    // Mobile reading comfort: no zoom needed (DT-009 DoD).
     max-width: 100%;
     box-sizing: border-box;
   }

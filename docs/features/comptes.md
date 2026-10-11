@@ -128,11 +128,13 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 - `pages/accounts/` : la page `Accounts` (route `/comptes`,
   `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
   `scope` renvoyé par `GET /users` pour adapter son affichage. En `scope:
-  'all'` (`bureau-admin`), tableau en desktop et **cartes** en mobile
-  (bascule sur `BreakpointObserver` / `Breakpoints.Handset`), avec recherche,
-  chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
-  second clic sur la même colonne) ; un bandeau de synthèse affiche le nombre
-  de comptes et de comptes sans rôle ; chaque ligne/carte signale
+  'all'` (`bureau-admin`), tableau à partir de 1200 px (il demande
+  ~1130 px) et **cartes** en dessous, en grille auto-remplie de colonnes
+  d'au moins 340 px (`BreakpointObserver`), avec recherche, chips de filtre
+  par rôle et tri par en-tête cliquable (inversion du sens au second clic
+  sur la même colonne, flèche de sens et `aria-sort` sur l'en-tête trié) ;
+  un bandeau de synthèse affiche le nombre de comptes et de comptes sans
+  rôle ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
   (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
   admin » en périmètre bureau, sur-titre « Officiels » en périmètre
@@ -150,7 +152,7 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   `/comptes?filtre=sans-role`, DF-009), y compris après une reconnexion
   (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
-  `CompteEditDialog` (formulaire réactif : identité, licence, catégorie,
+  `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
   équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et si
   `officiel` est coché, cases à cocher par diplôme) ; la case `bureau-admin`
   est désactivée sur son propre compte. Si l'appelant modifie un de ses
@@ -173,11 +175,13 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
   bouton supprimer est également désactivé sur son propre compte. En
   `scope: 'officiels'` (`officiel-admin` sans `bureau-admin`), la liste est
-  réduite aux comptes `officiel` et à leurs champs autorisés ; seule action,
+  réduite aux comptes `officiel` et à leurs champs autorisés (tableau de
+  4 colonnes, cartes sous 960 px comme le shell) ; seule action,
   `CompteDiplomesDialog` (`PUT /users/:id/diplomas`) — voir
   [`officiels.md`](officiels.md).
-- `pages/bureau-admin-hub/` : hub de l'espace bureau, simple navigation vers
-  Référentiel et Comptes (pas de fetch), en-tête `app-page`.
+- `pages/bureau-admin-hub/` : hub de l'espace bureau, deux cartes de
+  navigation (`shared/nav-card/`) vers Référentiel et Comptes (pas de fetch),
+  en-tête `app-page`.
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
   côté back ; le message de succès est « Inscription réussie ! Le bureau est
@@ -305,7 +309,7 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/accounts/` (`comptes.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `compte-edit-dialog.ts`, `compte-delete-dialog.ts`,
+  `account-edit-dialog.ts`, `compte-delete-dialog.ts`,
   `compte-diplomes-dialog.ts`), `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,

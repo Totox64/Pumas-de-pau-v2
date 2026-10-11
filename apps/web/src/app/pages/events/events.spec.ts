@@ -156,7 +156,7 @@ describe('Events — vue par défaut et chargement', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     fixture.detectChanges();
-    expect(el.querySelector('app-evenements-mois')).not.toBeNull();
+    expect(el.querySelector('app-events-month')).not.toBeNull();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
       '2 événements en septembre',
     );
@@ -214,7 +214,7 @@ describe('Events — vue par défaut et chargement', () => {
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
       .flush({ events: EVENTS });
     fixture.detectChanges();
-    expect(el.querySelector('app-evenements-liste')).not.toBeNull();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
     expect(el.querySelector('[data-testid="my-teams"]')?.textContent).toContain(
       'U13',
     );
@@ -274,6 +274,66 @@ describe('Events — vue par défaut et chargement', () => {
   });
 });
 
+describe('Events — mois vide', () => {
+  const emptyMonth = (el: HTMLElement) =>
+    el.querySelector('[data-testid="empty-month"]') as HTMLElement;
+
+  it('sur le mois courant : invitation à créer, sans « Revenir à aujourd’hui »', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain(
+      'Cliquez sur un jour de la grille',
+    );
+    expect(emptyMonth(el).textContent).not.toContain('Revenir à aujourd');
+  });
+
+  it('sur un autre mois : propose « Revenir à aujourd’hui »', () => {
+    const { http, c, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    c['setMonth']('2026-10');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
+  });
+
+  it('en compact, invite à toucher un jour', () => {
+    const { http, c, el, fixture } = setup({ compact: true });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    c['setView']('mois');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain(
+      'Touchez un jour de la grille',
+    );
+  });
+
+  it('pour un officiel qui ne crée pas d’événement : pas d’invitation à créer', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel'],
+      diplomas: ['AF1'],
+      teams: TEAMS.map((t) => ({ ...t, editable: false })),
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).not.toContain('un jour de la grille');
+  });
+});
+
 describe('Events — navigation, filtres, dialogues', () => {
   it('changer de mois recharge la fenêtre ; passer en liste puis « Passé » charge 12 mois antichronologiques', () => {
     const { http, c, fixture } = setup();
@@ -286,7 +346,7 @@ describe('Events — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriod']('passe');
+    c['setPeriod']('past');
     fixture.detectChanges();
     // A single reload: the effect only sees the final state (list + past).
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
@@ -305,7 +365,7 @@ describe('Events — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriod']('passe');
+    c['setPeriod']('past');
     fixture.detectChanges();
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
       events: [
@@ -519,6 +579,35 @@ describe('Events — navigation, filtres, dialogues', () => {
 });
 
 describe('Events — bouton de filtres ⋮', () => {
+  it('desktop : sans filtre actif, « Toutes » et « Tous » apparaissent sélectionnés', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    const selected = Array.from(
+      el.querySelectorAll('mat-chip-option.mat-mdc-chip-selected'),
+    ).map((c) => c.textContent?.trim());
+    expect(selected).toEqual(['Toutes', 'Tous']);
+  });
+
+  it('desktop : un clic sur « Toutes » déjà sélectionné le laisse sélectionné', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    const all = Array.from(el.querySelectorAll('mat-chip-option')).find(
+      (c) => c.textContent?.trim() === 'Toutes',
+    ) as HTMLElement;
+    (all.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(all.classList).toContain('mat-mdc-chip-selected');
+    expect(all.querySelector('button')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
   it('desktop sans rôle officiel : pas de ⋮, filtres équipe/type en ligne', () => {
     const { http, el } = setup();
     http

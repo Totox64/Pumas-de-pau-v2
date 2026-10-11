@@ -1,0 +1,146 @@
+<div class="month" [class.month--compact]="compact()">
+  <header class="month__head">
+    <div class="month__nav">
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="prev"
+        aria-label="Mois précédent"
+        (click)="prev()"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      @if (compact()) {
+      <span class="month__title" data-testid="title"
+        >{{ title().name }}
+        <span class="month__year">{{ title().year }}</span></span
+      >
+      }
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="next"
+        aria-label="Mois suivant"
+        (click)="next()"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+      @if (!compact()) {
+      <button
+        type="button"
+        class="month__today-btn"
+        data-testid="today"
+        (click)="goToday()"
+      >
+        Aujourd'hui
+      </button>
+      }
+    </div>
+    @if (!compact()) {
+    <span class="month__title" data-testid="title"
+      >{{ title().name }}
+      <span class="month__year">{{ title().year }}</span></span
+    >
+    }
+  </header>
+
+  <div class="month__weekdays" aria-hidden="true">
+    @for (d of (compact() ? weekdaysShort : weekdaysLong); track $index) {
+    <span class="month__weekday">{{ d }}</span> }
+  </div>
+
+  <div class="month__grid" role="grid">
+    @for (c of cells(); track c.date) {
+    <div
+      class="month__cell"
+      data-testid="cell"
+      role="gridcell"
+      [attr.tabindex]="c.inMonth ? 0 : -1"
+      [attr.data-date]="c.date"
+      [attr.data-in-month]="c.inMonth"
+      [class.month__cell--out]="!c.inMonth"
+      [class.month__cell--today]="c.date === today()"
+      [class.month__cell--selected]="c.date === selectedDay()"
+      [attr.aria-label]="formatDayLong(c.date)"
+      (click)="c.inMonth && dayClick.emit(c.date)"
+      (keydown.enter)="c.inMonth && dayClick.emit(c.date)"
+    >
+      <span class="month__num">{{ +c.date.slice(8, 10) }}</span>
+      @if (c.inMonth) { @if (compact()) { @let dots = dotsOf(c.date);
+      <span class="month__dots">
+        @for (i of dots.shown; track i.event.id) {
+        <span
+          class="month__dot"
+          data-testid="dot"
+          [attr.data-type]="i.event.type"
+          [attr.data-status]="statusOf(i)"
+          [class.month__dot--match]="i.event.type === 'match'"
+        ></span>
+        } @if (dots.hidden) {
+        <span class="month__more" data-testid="more">+{{ dots.hidden }}</span>
+        }
+      </span>
+      } @else { @for (i of eventsOf(c.date); track i.event.id) {
+      <button
+        type="button"
+        class="month__pill"
+        data-testid="pill"
+        [attr.data-type]="i.event.type"
+        [attr.data-status]="statusOf(i)"
+        [class.month__pill--match]="i.event.type === 'match'"
+        (click)="pick($event, i)"
+      >
+        @if (pillIconOf(i); as icon) {
+        <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
+        timeOf(i.event.startsAt) }} {{ label(i.event) }}
+      </button>
+      } } }
+    </div>
+    }
+  </div>
+
+  @if (compact() && selectedDay()) {
+  <section class="month__detail" data-testid="day-detail">
+    <h3 class="month__detail-title">{{ formatDayLong(selectedDay()!) }}</h3>
+    @if (selectedEvents().length === 0) {
+    <p class="month__empty">Aucun événement ce jour.</p>
+    } @else {
+    <ul class="month__cards">
+      @for (i of selectedEvents(); track i.event.id) {
+      <li
+        class="month__card"
+        data-testid="card"
+        [attr.data-status]="statusOf(i)"
+        [class.month__card--match]="i.event.type === 'match'"
+        tabindex="0"
+        role="button"
+        (click)="select.emit(i)"
+        (keydown.enter)="select.emit(i)"
+      >
+        <div class="month__card-head">
+          <span class="month__time"
+            >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}@if
+            (iconOf(i); as icon) {
+            <mat-icon class="month__state" [attr.data-icon]="icon"
+              >{{ icon }}</mat-icon
+            >
+            }</span
+          >
+          @if (statusOf(i) && i.officials; as o) {
+          <app-official-status data-testid="status" [officials]="o" />
+          } @else {
+          <span
+            class="month__badge"
+            [class.month__badge--match]="i.event.type === 'match'"
+            >{{ typeLabelShort(i.event.type) }}</span
+          >
+          }
+        </div>
+        <div class="month__label">{{ label(i.event) }}</div>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+  }
+</div>

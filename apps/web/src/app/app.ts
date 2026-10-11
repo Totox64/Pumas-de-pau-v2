@@ -14,55 +14,56 @@ import { MatListItem, MatNavList } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { Router, RouterModule } from '@angular/router';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { hasRole } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { orderedRoleLabels } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import { AccountMenu } from './shared/account-menu/account-menu';
 
-/** Nombre maximal de badges de rôle nommés affichés en ligne. */
+/** Maximum number of named role badges displayed inline. */
 const MAX_VISIBLE_ROLE_BADGES = 2;
 
 /**
- * Composant racine : app shell mobile-first (DT-009/010, charte §E).
+ * Root component: mobile-first app shell (DT-009/010, theme guide §E).
  *
- * Deux formats pilotés par `BreakpointObserver` (Angular CDK) :
- * - **étendu** (≥ 960 px) : barre haute noire, lockup, liens de navigation
- *   en ligne, zone compte (badges de rôle, email, déconnexion). Aucun menu
- *   latéral dans le DOM.
- * - **compact** (< 960 px) : hamburger + titre de page + badges dans la
- *   barre ; `mat-sidenav` superposé (`over`) portant les liens et, en pied,
- *   l'email et la déconnexion.
- * Dans les deux formats, l'email ouvre un menu de compte (« Mon compte »,
- * accès à `/notifications`) : `app-account-menu` (`shared/account-menu`),
- * chargé en lazy via `@defer (on idle)` dans `app.html` pour garder
- * `MatMenu`/`MatMenuTrigger`/`MatMenuItem` hors du bundle initial (DT-022) ;
- * le `@placeholder` affiche l'email en texte simple le temps du chargement.
- * Aucune page métier ici : le `router-outlet` accueille les écrans.
+ * Two layouts driven by `BreakpointObserver` (Angular CDK):
+ * - **extended** (>= 960 px): black top bar, lockup, inline navigation links,
+ *   account area (role badges, email, logout). No side menu in the DOM.
+ * - **compact** (< 960 px): hamburger + page title + badges in the bar; an
+ *   overlaying `mat-sidenav` (`over`) carrying the links and, at the bottom,
+ *   the email and logout.
+ * In both layouts, the email opens an account menu ("Mon compte", access to
+ * `/notifications`): `app-account-menu` (`shared/account-menu`), lazy-loaded
+ * via `@defer (on idle)` in `app.html` to keep
+ * `MatMenu`/`MatMenuTrigger`/`MatMenuItem` out of the initial bundle (DT-022);
+ * the `@placeholder` shows the email as plain text while loading.
+ * No business page here: the `router-outlet` hosts the screens.
  */
 @Component({
   imports: [
     RouterModule,
     MatToolbarModule,
     MatSidenavModule,
-    // Directives Material importées **individuellement** (pas les
-    // NgModule agrégateurs `MatListModule`/`MatButtonModule`) : ces modules
-    // entraîneraient dans le bundle **initial** des classes utilisées
-    // ailleurs en lazy (`MatSelectionList` → `@angular/forms`, variantes de
-    // `MatButton`), au détriment du budget de bundle (DT-022).
+    // Material directives imported **individually** (not the aggregating
+    // `MatListModule`/`MatButtonModule` NgModules): those modules would pull
+    // into the **initial** bundle classes used elsewhere lazily
+    // (`MatSelectionList` -> `@angular/forms`, `MatButton` variants), at the
+    // expense of the bundle budget (DT-022).
     MatNavList,
     MatListItem,
     MatIconModule,
     MatIconButton,
     MatBadge,
+    // Used only inside `@defer` blocks (role badges tooltips): lazy chunk
+    // with the CDK Overlay, out of the initial bundle (DT-022).
     MatTooltip,
-    // Référencé uniquement à l'intérieur de blocs `@defer` (app.html) :
-    // Angular en fait un chunk chargé en lazy, séparé du bundle initial
-    // (DT-022) — `MatMenu`/`MatMenuTrigger`/`MatMenuItem` (utilisés par ce
-    // composant) n'apparaissent donc pas non plus dans le graphe initial.
+    // Referenced only inside `@defer` blocks (app.html): Angular turns it
+    // into a lazy-loaded chunk, separate from the initial bundle (DT-022);
+    // `MatMenu`/`MatMenuTrigger`/`MatMenuItem` (used by this component) thus
+    // do not appear in the initial graph either.
     AccountMenu,
   ],
   selector: 'app-root',
@@ -76,12 +77,12 @@ export class App {
   protected readonly auth = inject(AuthService);
 
   /**
-   * Instancié ici (bootstrap) pour retenir `beforeinstallprompt` dès le
-   * démarrage (DT-037).
+   * Instantiated here (bootstrap) to capture `beforeinstallprompt` from
+   * startup (DT-037).
    */
   private readonly installation = inject(InstallationService);
 
-  /** Rôles courants (indépendants, DT-032) — pilotent la nav. */
+  /** Current roles (independent, DT-032): drive the navigation. */
   protected readonly isCoach = computed(() =>
     hasRole(this.auth.roles(), 'coach'),
   );
@@ -90,27 +91,52 @@ export class App {
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
-  protected readonly isOfficiel = computed(() =>
+  protected readonly isOfficial = computed(() =>
     hasRole(this.auth.roles(), 'officiel'),
   );
-  protected readonly isOfficielAdmin = computed(() =>
+  protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /** Écran Événements : coach, bureau-admin, officiel ou officiel-admin. */
-  protected readonly canSeeEvenements = computed(
+  /** Events screen: coach, bureau-admin, official or official-admin. */
+  protected readonly canSeeEvents = computed(
     () =>
       this.isCoach() ||
       this.isBureauAdmin() ||
-      this.isOfficiel() ||
-      this.isOfficielAdmin(),
+      this.isOfficial() ||
+      this.isOfficialAdmin(),
   );
-  /** Page Comptes : bureau-admin (tout) ou officiel-admin (diplômes des officiels). */
-  protected readonly canSeeComptes = computed(
-    () => this.isBureauAdmin() || this.isOfficielAdmin(),
+  /** Accounts page: bureau-admin (everything) or official-admin (officials' diplomas). */
+  protected readonly canSeeAccounts = computed(
+    () => this.isBureauAdmin() || this.isOfficialAdmin(),
   );
 
-  /** `true` sous 960 px (`XSmall` + `Small`) : hamburger + menu latéral. */
+  /** URL of the current page, updated after every navigation. */
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /**
+   * "Bureau admin" stays active on the pages it leads to (reference data),
+   * not only on its own hub: `routerLinkActive` only knows `/bureau-admin`.
+   */
+  protected readonly isBureauSectionActive = computed(() =>
+    /^\/(bureau-admin|referentiel)(?:$|[/?#])/.test(this.currentUrl()),
+  );
+
+  /** `page` on the hub itself, `true` on a page of its section. */
+  protected readonly bureauAriaCurrent = computed(() => {
+    if (!this.isBureauSectionActive()) return null;
+    return /^\/bureau-admin(?:$|[?#])/.test(this.currentUrl())
+      ? 'page'
+      : 'true';
+  });
+
+  /** `true` below 960 px (`XSmall` + `Small`): hamburger + side menu. */
   protected readonly isCompact = toSignal(
     this.breakpointObserver
       .observe([Breakpoints.XSmall, Breakpoints.Small])
@@ -119,8 +145,8 @@ export class App {
   );
 
   /**
-   * Bouton « Installer » (DT-037) : compact **et** Android/iOS **et** app non
-   * installée. Absent du DOM sinon (desktop étroit, mode standalone).
+   * "Installer" button (DT-037): compact **and** Android/iOS **and** app not
+   * installed. Absent from the DOM otherwise (narrow desktop, standalone).
    */
   protected readonly showInstallButton = computed(
     () =>
@@ -129,58 +155,57 @@ export class App {
       !this.installation.estInstallee(),
   );
 
-  /** Titre de la route courante (barre compacte). */
+  /** Title of the current route (compact bar). */
   protected readonly pageTitle = this.pageTitleStrategy.pageTitle;
 
   protected readonly email = computed(
     () => this.auth.currentUser()?.email ?? null,
   );
 
-  /** Libellés des rôles portés, ordre d'affichage Bureau · Admin officiels · Coach · Officiel · Joueur. */
+  /** Labels of the roles held, display order Bureau · Admin officiels · Coach · Officiel · Joueur. */
   protected readonly roleBadges = computed(() =>
     orderedRoleLabels(this.auth.roles()),
   );
 
   /**
-   * Badges nommés affichés en ligne : les `MAX_VISIBLE_ROLE_BADGES` premiers,
-   * les suivants passent derrière la puce « +N » (`hiddenRoleBadges`).
+   * Named badges displayed inline: the first `MAX_VISIBLE_ROLE_BADGES`; the
+   * following ones go behind the "+N" chip (`hiddenRoleBadges`).
    */
   protected readonly visibleRoleBadges = computed(() =>
     this.roleBadges().slice(0, MAX_VISIBLE_ROLE_BADGES),
   );
 
-  /** Rôles au-delà des badges visibles : compte de la puce « +N ». */
+  /** Roles beyond the visible badges: count of the "+N" chip. */
   protected readonly hiddenRoleBadges = computed(() =>
     this.roleBadges().slice(MAX_VISIBLE_ROLE_BADGES),
   );
 
-  /** Détail des rôles de la puce « +N » (tooltip + `aria-label`). */
+  /** Role detail of the "+N" chip (tooltip + `aria-label`). */
   protected readonly hiddenRoleSummary = computed(() =>
     this.hiddenRoleBadges().join(' · '),
   );
 
   /**
-   * Détail des rôles pour le repli compact (tooltip + `aria-label` de la
-   * vignette chiffrée) : « Bureau · Coach · Joueur ».
+   * Role detail for the compact collapse (tooltip + `aria-label` of the
+   * numbered thumbnail): "Bureau · Coach · Joueur".
    */
   protected readonly roleSummary = computed(() =>
     this.roleBadges().join(' · '),
   );
 
   /**
-   * Repli des badges en vignette chiffrée (barre compacte) : dès deux rôles,
-   * ou dès un rôle quand le bouton « Installer » occupe déjà la largeur.
+   * Collapse of the badges into a numbered thumbnail (compact bar): from two
+   * roles, or from one role when the "Installer" button already uses the width.
    */
-  protected readonly badgesReplies = computed(
+  protected readonly badgesCollapsed = computed(
     () =>
       this.isCompact() &&
       (this.roleBadges().length > 1 || this.showInstallButton()),
   );
 
   /**
-   * Ouverture du menu latéral (format compact). `linkedSignal` sur
-   * `isCompact` : tout changement de format remet le menu à fermé, sans
-   * effet de bord manuel.
+   * Side menu open state (compact layout). `linkedSignal` on `isCompact`:
+   * any layout change resets the menu to closed, with no manual side effect.
    */
   protected readonly drawerOpened = linkedSignal({
     source: this.isCompact,
@@ -191,7 +216,7 @@ export class App {
     this.drawerOpened.update((opened) => !opened);
   }
 
-  /** Resynchronise l'état après une fermeture par Material (clic sur le fond). */
+  /** Resynchronizes the state after Material closes the menu (backdrop click). */
   protected setDrawerOpened(opened: boolean): void {
     this.drawerOpened.set(opened);
   }
@@ -200,13 +225,13 @@ export class App {
     this.drawerOpened.set(false);
   }
 
-  /** Déconnexion en cours : bouton occupé, second clic sans effet. */
+  /** Logout in progress: button busy, a second click has no effect. */
   protected readonly loggingOut = signal(false);
 
-  /** Échec de la dernière déconnexion (la session peut survivre). */
+  /** Failure of the last logout (the session may survive). */
   protected readonly logoutError = signal<string | null>(null);
 
-  /** Déconnexion : efface la session, referme le menu, ramène à l'accueil. */
+  /** Logout: clears the session, closes the menu, returns to the home page. */
   protected logout(): void {
     if (this.loggingOut()) return;
     this.loggingOut.set(true);

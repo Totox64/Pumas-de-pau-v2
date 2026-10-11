@@ -11,9 +11,7 @@ import { Page } from '../../shared/page/page';
   selector: 'app-coach-space',
   template: `
     <app-page kicker="Espace coach" heading="Mon équipe">
-      <p pageSummary>
-        Espace coach : gestion d'équipe (accès réservé au rôle coach).
-      </p>
+      <p pageSummary>Vos équipes et leurs effectifs seront regroupés ici.</p>
     </app-page>
   `,
   imports: [Page],

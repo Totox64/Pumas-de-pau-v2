@@ -27,11 +27,11 @@ import { EvenementsService } from '../../core/evenements/evenements.service';
 import {
   matchesStaffing,
   myStatus,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   StaffingFilter,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import {
   dateOf,
   formatMonthName,
@@ -43,25 +43,27 @@ import {
   upcomingWindow,
 } from './calendrier';
 import {
-  EvenementConsultationDialogue,
-  type EvenementConsultationData,
-  type EvenementConsultationResult,
-} from './evenement-consultation-dialogue';
+  EventDetailsDialog,
+  type EventDetailsDialogData,
+  type EventDetailsDialogResult,
+} from './event-details-dialog';
 import {
-  EvenementDialogue,
-  type EvenementDialogueData,
-  type EvenementDialogueResult,
-} from './evenement-dialogue';
+  EventDialog,
+  type EventDialogData,
+  type EventDialogResult,
+} from './event-dialog';
 import {
-  EvenementsFiltresDialogue,
-  type EvenementsFiltresData,
-} from './evenements-filtres-dialogue';
+  EventsFiltersDialog,
+  type EventsFiltersDialogData,
+} from './events-filters-dialog';
+import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
 import { Page } from '../../shared/page/page';
-import { EvenementsListe } from './evenements-liste';
-import { EvenementsMois } from './evenements-mois';
+import { EventsList } from './events-list';
+import { EventsMonth } from './events-month';
+import { ALL_CHIP, fromChip, keepAllChipSelected } from './filter-chip';
 
 type View = 'liste' | 'mois';
-type Period = 'a-venir' | 'passe';
+type Period = 'upcoming' | 'past';
 
 const VIEW_KEY = 'evenements.vue';
 
@@ -98,8 +100,8 @@ function storeView(view: View): void {
     MatDialogModule,
     MatIconModule,
     MatSnackBarModule,
-    EvenementsListe,
-    EvenementsMois,
+    EventsList,
+    EventsMonth,
     Page,
   ],
   templateUrl: './events.html',
@@ -144,9 +146,12 @@ export class Events {
   protected readonly view = computed<View>(
     () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
   );
-  protected readonly period = signal<Period>('a-venir');
+  protected readonly period = signal<Period>('upcoming');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);
+  protected readonly allChip = ALL_CHIP;
+  protected readonly fromChip = fromChip;
+  protected readonly keepAllChipSelected = keepAllChipSelected;
   protected readonly filterTeam = signal<string | null>(null);
   protected readonly filterType = signal<EventType | null>(null);
   protected readonly filterStatus = signal<MyStatus | null>(null);
@@ -216,7 +221,7 @@ export class Events {
   private readonly window = computed(() =>
     this.view() === 'mois'
       ? monthBounds(this.month())
-      : this.period() === 'a-venir'
+      : this.period() === 'upcoming'
         ? upcomingWindow(this.today)
         : pastWindow(this.today),
   );
@@ -237,7 +242,7 @@ export class Events {
     // List view "Passé": days from most recent to oldest, but ascending time
     // order WITHIN a day. We reverse the GROUPS (not the flat list, which
     // would also reverse the intra-day order).
-    return this.view() === 'liste' && this.period() === 'passe'
+    return this.view() === 'liste' && this.period() === 'past'
       ? groupByDay(list, (i) => dateOf(i.event.startsAt))
           .slice()
           .reverse()
@@ -253,6 +258,10 @@ export class Events {
     };
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
+  /** The calendar shows the current month (no need to offer "back to today"). */
+  protected readonly isCurrentMonth = computed(
+    () => this.month() === monthOf(this.today),
+  );
   protected readonly emptyMonth = computed(
     () =>
       this.view() === 'mois' &&
@@ -353,7 +362,7 @@ export class Events {
    */
   protected openFilters(): void {
     const compact = this.isCompact();
-    const data: EvenementsFiltresData = {
+    const data: EventsFiltersDialogData = {
       teams: this.teams(),
       team: this.filterTeam(),
       type: this.filterType(),
@@ -368,14 +377,15 @@ export class Events {
       showTeam: compact,
       showType: compact && this.showType(),
     };
-    this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(
-      EvenementsFiltresDialogue,
+    this.dialog.open<EventsFiltersDialog, EventsFiltersDialogData>(
+      EventsFiltersDialog,
       {
         data,
         width: compact ? '100vw' : '560px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
-        panelClass: compact ? 'ev-filtres-dialog' : undefined,
+        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+        panelClass: compact ? 'ev-filters-dialog' : undefined,
         autoFocus: 'first-tabbable',
       },
     );
@@ -400,20 +410,21 @@ export class Events {
   /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
   protected openConsult(item: EventListItemDto): void {
     const compact = this.isCompact();
-    const data: EvenementConsultationData = {
+    const data: EventDetailsDialogData = {
       item,
       teamName: this.teamName(item.event.teamId),
     };
     this.dialog
       .open<
-        EvenementConsultationDialogue,
-        EvenementConsultationData,
-        EvenementConsultationResult
-      >(EvenementConsultationDialogue, {
+        EventDetailsDialog,
+        EventDetailsDialogData,
+        EventDetailsDialogResult
+      >(EventDetailsDialog, {
         data,
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
+        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
         autoFocus: 'first-tabbable',
       })
       .afterClosed()
@@ -440,19 +451,17 @@ export class Events {
     });
   }
 
-  private open(data: EvenementDialogueData): void {
+  private open(data: EventDialogData): void {
     const compact = this.isCompact();
     this.dialog
-      .open<EvenementDialogue, EvenementDialogueData, EvenementDialogueResult>(
-        EvenementDialogue,
-        {
-          data,
-          width: compact ? '100vw' : '640px',
-          maxWidth: '100vw',
-          height: compact ? '100dvh' : undefined,
-          autoFocus: 'first-tabbable',
-        },
-      )
+      .open<EventDialog, EventDialogData, EventDialogResult>(EventDialog, {
+        data,
+        width: compact ? '100vw' : '640px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+        autoFocus: 'first-tabbable',
+      })
       .afterClosed()
       .subscribe((result) => this.applyResult(result, data.event));
   }
@@ -464,7 +473,7 @@ export class Events {
    * server-side, `EVENT_NOT_FOUND`).
    */
   private applyResult(
-    result: EvenementDialogueResult | undefined,
+    result: EventDialogResult | undefined,
     edited?: EventDto,
   ): void {
     if (!result) return;
