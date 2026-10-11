@@ -933,6 +933,33 @@ describe('Evenements — liens profonds (DF-010)', () => {
     navigate.mockRestore();
   });
 
+  it('?evenement : erreur 500 → message générique non bloquant, aucun dialogue', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
+    const { http, fixture, el, dialogOpen } = setup({
+      queryParams: { evenement: GHOST_ID },
+    });
+    http
+      .expectOne(`/api/events/${GHOST_ID}`)
+      .flush(
+        { error: { code: 'INTERNAL', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    const notice = el.querySelector('[data-testid="deep-link-failed"]');
+    expect(notice?.textContent).toContain('Impossible d’ouvrir l’évènement');
+    expect(el.querySelector('[data-testid="deep-link-missing"]')).toBeNull();
+    expect(dialogOpen).not.toHaveBeenCalled();
+    (notice?.querySelector('button') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="deep-link-failed"]')).toBeNull();
+    navigate.mockRestore();
+  });
+
   it('?evenement=.. (pas un UUID) : aucun appel HTTP, message non bloquant, paramètre retiré de l’URL', () => {
     const navigate = vi.spyOn(Router.prototype, 'navigate');
     navigate.mockResolvedValue(true);

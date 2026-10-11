@@ -123,8 +123,8 @@ export class Events {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  /** A deep-linked event could not be opened (gone or not visible). */
-  protected readonly deepLinkMissing = signal(false);
+  /** Why a deep-linked event could not be opened: gone / not visible, or a failed request. */
+  protected readonly deepLinkNotice = signal<'missing' | 'failed' | null>(null);
   /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
   private readonly pendingConsult = signal<EventListItemDto | null>(null);
 
@@ -345,7 +345,7 @@ export class Events {
     // A value that cannot be an event id is treated as a missing event,
     // without any request.
     if (!UUID_PATTERN.test(eventId)) {
-      this.deepLinkMissing.set(true);
+      this.deepLinkNotice.set('missing');
       return;
     }
     this.eventsApi.get(eventId).subscribe({
@@ -356,8 +356,11 @@ export class Events {
         this.pendingConsult.set(item);
       },
       error: (err: unknown) => {
-        if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
-          this.deepLinkMissing.set(true);
+        this.deepLinkNotice.set(
+          apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND
+            ? 'missing'
+            : 'failed',
+        );
       },
     });
   }

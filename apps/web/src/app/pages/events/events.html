@@ -67,10 +67,17 @@
   </div>
 
   <section class="ev" [class.ev--compact]="isCompact()">
-    @if (deepLinkMissing()) {
+    @if (deepLinkNotice() === 'missing') {
     <p class="ev__notice" role="status" data-testid="deep-link-missing">
       Cet évènement n’est plus disponible.
-      <button mat-button type="button" (click)="deepLinkMissing.set(false)">
+      <button mat-button type="button" (click)="deepLinkNotice.set(null)">
+        Fermer
+      </button>
+    </p>
+    } @else if (deepLinkNotice() === 'failed') {
+    <p class="ev__notice" role="status" data-testid="deep-link-failed">
+      Impossible d’ouvrir l’évènement, réessayez.
+      <button mat-button type="button" (click)="deepLinkNotice.set(null)">
         Fermer
       </button>
     </p>
