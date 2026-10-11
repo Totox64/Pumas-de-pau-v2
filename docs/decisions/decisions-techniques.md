@@ -522,7 +522,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-09-22) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-10-11) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
 - **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
   rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en union discriminée sur `type`, champs
   scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
@@ -530,24 +530,26 @@ courant**, pas l'historique du raisonnement.
   sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
   `officiel` ou `officiel-admin` (`requireAnyRole`) ; périmètres résolus à chaque requête par
   `resolveAccess` et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
-  visibles par éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; lecture par
-  fenêtre `from`/`to` obligatoire ; suppression d'équipe avec événements refusée (`409
-  TEAM_HAS_EVENTS`) ; grille mois maison.
+  au volet officiels validé, visibles par éligibilité ou réponse (officiel), tous les matchs
+  (officiel-admin) ; lecture par fenêtre `from`/`to` obligatoire, `GET /events/:id` et liens
+  profonds `/evenements?evenement=<id>` / `?effectif=a-valider` (émis par `eventsUrl`) ;
+  suppression d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure) ; aucun
   champ propre aux matchs n'existe encore (YAGNI) ; un rattachement fait par le bureau doit prendre
   effet sans reconnexion ; budget de bundle DT-022.
 - **Écarté** : tables satellites par **type** d'événement (rien à y mettre) ou colonne JSON ; UTC
-  (conversions et pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier
-  (poids, thème à surcharger).
+  (pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier (poids, thème).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
   récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
-- 2026-09-22 · actée · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034 · arbitrage humain
+- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
 - **Décision** : contrat `officiels.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
   effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
   élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
-  `match_officials` (besoin + `locked_at`), `event_official_responses` (PK match + compte = un seul
+  `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ;
+  besoin écrit par la seule route `PUT /events/:id/officiels/besoin` (`officiel-admin`), plus par
+  `PUT /events/:id`), `event_official_responses` (PK match + compte = un seul
   poste ; `retained` posé/effacé avec le verrou). `resolveAccess` résout à chaque requête équipes
   éditables, niveaux détenus et admin ; `access.ts` (fonctions pures) décide visibilité, comptages
   et projection nominative. `GET /events` renvoie des items (`event`, `editable`, résumé non
@@ -650,6 +652,25 @@ courant**, pas l'historique du raisonnement.
   fait pas basculer le fichier concerné (un identifiant importé d'un fichier non touché
   garde son nom) ; changer une valeur exceptée reste un changement de schéma ou de
   contrat, versionné et volontaire ; règle tenue en revue, sans outillage.
+
+### [DT-042] Convention « volet » d'évènement : satellite porteur de sa validation
+- 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038
+- **Décision** : un volet = un id dans `EVENT_FACETS` (contrat), un rôle propriétaire, un
+  satellite 1:1 portant ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une
+  proposition serveur à la création par un non-propriétaire, une route de validation dédiée, et
+  une branche dans `pendingFacets(event)` — fonction **pure et partagée** front/API, seul calcul
+  de l'état « à valider », jamais stocké. Les champs d'un volet sortent du corps de
+  `PUT /events/:id`. Rétro-remplissage « réputé validé » pour les lignes antérieures. Émetteurs
+  push du volet dans `apps/api/src/evenements/*-notification.ts`, hors chemin de réponse
+  (`runInBackground`), contenu sans titre libre d'évènement.
+- **Pourquoi** : chaque volet garde ses données chez lui ; rien à inventer pour les volets futurs
+  au-delà de cette liste ; une table générique ou une colonne `status` sur `events` n'aurait rien
+  à exploiter aujourd'hui.
+- **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
+  `status` sur `events` (un seul état qui ne dit pas quel volet attend qui) ; `validated_by`
+  exposé dans le contrat.
+- **Impact** : fake D1 étendu par requêtes exactes ; un volet futur touche contrat, migration,
+  `pendingFacets`, fenêtre de consultation et sa route — rien d'autre.
 
 ---
 
