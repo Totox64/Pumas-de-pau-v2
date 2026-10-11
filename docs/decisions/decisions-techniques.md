@@ -519,9 +519,9 @@ courant**, pas l'historique du raisonnement.
   un tag figé (refusé : canal `superpowers-dev` mouvant assumé).
 - **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé.
   Dédoublonnage par prompt (LLM) : un finding filtré à tort disparaît sans signal (la
-  review CI complète les gates `.claude/agents/` sans faire foi). Un passage sans
-  publication de `claude[bot]` fait échouer le job ; transcription en logs
-  (`show_full_output`, dépôt privé).
+  review CI complète les gates `.claude/agents/` sans faire foi). Un passage où Claude a
+  tourné sans publication de `claude[bot]` fait échouer le job (l'action saute la review
+  d'une PR qui modifie ce workflow) ; transcription en logs (`show_full_output`, privé).
 
 ---
 
