@@ -67,7 +67,14 @@
     </div>
   </header>
 
-  @if (teamsError()) {
+  @if (deepLinkMissing()) {
+  <p class="ev__notice" role="status" data-testid="deep-link-missing">
+    Cet évènement n’est plus disponible.
+    <button mat-button type="button" (click)="deepLinkMissing.set(false)">
+      Fermer
+    </button>
+  </p>
+  } @if (teamsError()) {
   <p class="ev__error" role="alert">Impossible de charger vos équipes.</p>
   } @else if (noTeams()) {
   <div class="ev__state" data-testid="no-team">

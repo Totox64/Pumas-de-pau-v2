@@ -14,7 +14,11 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
+  EVENEMENTS_ERROR_CODES,
+  EVENTS_QUERY_PARAMS,
+  EVENTS_STAFFING_PENDING,
   hasRole,
   type EventDto,
   type EventListItemDto,
@@ -23,6 +27,7 @@ import {
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { apiErrorCode } from '../../core/http/api-error';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import {
   matchesStaffing,
@@ -109,6 +114,11 @@ export class Evenements {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** A deep-linked event could not be opened (gone or not visible). */
+  protected readonly deepLinkMissing = signal(false);
 
   protected readonly today = todayLocal();
   protected readonly isBureauAdmin = computed(() =>
@@ -280,6 +290,7 @@ export class Evenements {
         this.teamsLoaded.set(true);
       },
     });
+    this.applyDeepLink();
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
@@ -287,6 +298,35 @@ export class Evenements {
       untracked(() => {
         if (ready) this.load(w);
       });
+    });
+  }
+
+  /**
+   * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
+   * one event (month view, its month), `?effectif=a-valider` preselects the
+   * staffing filter (officiel-admin only). Both are removed from the URL once
+   * read so a reload does not replay them.
+   */
+  private applyDeepLink(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const eventId = params.get(EVENTS_QUERY_PARAMS.event);
+    const staffing = params.get(EVENTS_QUERY_PARAMS.staffing);
+    if (!eventId && !staffing) return;
+    if (staffing === EVENTS_STAFFING_PENDING && this.isOfficielAdmin())
+      this.filterStaffing.set(EVENTS_STAFFING_PENDING);
+    void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    if (!eventId) return;
+    this.evenements.get(eventId).subscribe({
+      next: (item) => {
+        // The stored view preference is left untouched (no storeView).
+        this.chosenView.set('mois');
+        this.setMonth(monthOf(dateOf(item.event.startsAt)));
+        this.openConsult(item);
+      },
+      error: (err: unknown) => {
+        if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND)
+          this.deepLinkMissing.set(true);
+      },
     });
   }
 
