@@ -7,17 +7,14 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import {
-  pendingFacets,
-  type EventDto,
-  type EventListItemDto,
-} from '@pumas/shared-contracts';
+import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
-  PENDING_ICON,
+  eventStateIcon,
   myStatus,
 } from '../../shared/officials/officials-display';
 import type {
+  EventStateIcon,
   MyStatus,
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
@@ -162,23 +159,11 @@ export class EventsMonth {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /**
-   * One icon: personal status (chip) wins, then the event's global "à valider"
-   * state (`pendingFacets`, any facet), then lock, then insufficient staffing.
-   */
-  protected readonly iconOf = (
-    i: EventListItemDto,
-  ): typeof PENDING_ICON | 'lock' | 'warning' | null => {
-    if (this.statusOf(i)) return null;
-    if (pendingFacets(i.event).length > 0) return PENDING_ICON;
-    if (!i.officials) return null;
-    if (i.officials.locked) return 'lock';
-    return i.officials.staffing === 'insufficient' ? 'warning' : null;
-  };
+  protected readonly iconOf = eventStateIcon;
   /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | typeof PENDING_ICON | 'lock' | 'warning' | null => {
+  ): MyStatusIcon | EventStateIcon | null => {
     const status = this.statusOf(i);
     return status ? MY_STATUS_ICONS[status] : this.iconOf(i);
   };

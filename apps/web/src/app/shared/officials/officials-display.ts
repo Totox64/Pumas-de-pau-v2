@@ -2,9 +2,11 @@ import {
   OFFICIAL_POSTS,
   diplomaByCode,
   diplomaForLevel,
+  pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   DiplomaCode,
+  EventListItemDto,
   MatchOfficialsSummaryDto,
   OfficialPost,
   OfficialsRequirement,
@@ -97,6 +99,23 @@ export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
 /** Icon and label of a match whose officials facet is still pending (DF-010). */
 export const PENDING_ICON = 'pending_actions';
 export const PENDING_LABEL = 'À valider';
+
+/** State icon of an event row (list and month views). */
+export type EventStateIcon = typeof PENDING_ICON | 'lock' | 'warning';
+
+/**
+ * One state icon per event: none when the caller has a personal status (its
+ * chip is shown instead), then the event's global "à valider" state
+ * (`pendingFacets`, any facet), then lock, then insufficient staffing.
+ */
+export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
+  const s = item.officials;
+  if (s && myStatus(s)) return null;
+  if (pendingFacets(item.event).length > 0) return PENDING_ICON;
+  if (!s) return null;
+  if (s.locked) return 'lock';
+  return s.staffing === 'insufficient' ? 'warning' : null;
+}
 
 export type StaffingFilter =
   'a-valider' | 'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
