@@ -1,9 +1,9 @@
 name: Claude Code Review
 
 on:
-  # Ne jamais passer en `pull_request_target` : le job de review ingère le
-  # contenu de la PR (diff, commentaires) comme données. Avec `pull_request`,
-  # une PR issue d'un fork n'a ni secrets ni token en écriture (fail-closed).
+  # Never switch to `pull_request_target`: the review job ingests the PR
+  # content (diff, comments) as data. With `pull_request`, a PR from a fork
+  # gets neither secrets nor a write token (fail-closed).
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
     # Optional: Only run on specific file changes
@@ -13,12 +13,18 @@ on:
     #   - "src/**/*.js"
     #   - "src/**/*.jsx"
 
+# One review at a time per PR: a newer push supersedes the running review, so
+# the publication check cannot be satisfied by an overlapping run's post.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  # Passe EN PREMIER (claude-review l'attend via `needs`) : il résout les threads
-  # d'un passage précédent qui sont traités, pour que la review relise ensuite un
-  # état de threads stable. Il n'écrit rien d'autre. claude-review lit cet état,
-  # crée une nouvelle review et, dans un thread existant, ne fait que répondre
-  # (jamais résoudre). Si ce job échoue, la review tourne quand même.
+  # Runs FIRST (claude-review waits for it via `needs`): it resolves the threads
+  # of a previous pass that have been addressed, so the review then reads a
+  # stable thread state. It writes nothing else. claude-review reads that state,
+  # creates a new review and, in an existing thread, only replies (never
+  # resolves). If this job fails, the review still runs.
   resolve-stale-comments:
     runs-on: ubuntu-latest
     permissions:
@@ -62,7 +68,7 @@ jobs:
                ```
             Laisse ouverts les threads non traités, et ne touche jamais aux threads
             ouverts par quelqu'un d'autre.
-          # Bash = git + `gh api`/GraphQL ; Read/Grep/Glob pour inspecter le code.
+          # Bash = git + `gh api`/GraphQL; Read/Grep/Glob to inspect the code.
           claude_args: '--model claude-opus-5-5 --effort high --allowedTools "Bash,Read,Grep,Glob"'
 
   claude-review:
@@ -72,7 +78,7 @@ jobs:
     #   github.event.pull_request.user.login == 'new-developer' ||
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
-    # Après le ménage des threads (état stable) ; tourne même s'il a échoué.
+    # After the thread cleanup (stable state); runs even if it failed.
     needs: [resolve-stale-comments]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -89,6 +95,12 @@ jobs:
           # full history so requesting-code-review can diff origin/main...<PR head SHA>
           fetch-depth: 0
 
+      # Reference time for the publication check after the review. A step output,
+      # unlike $GITHUB_ENV, cannot be rewritten by the Claude step.
+      - name: Record review start time
+        id: start
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - name: Run Claude Code Review
         id: claude-review
         uses: anthropics/claude-code-action@v1
@@ -100,6 +112,9 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: 'https://github.com/obra/superpowers.git'
           plugins: 'superpowers@superpowers-dev'
+          # Full transcript in the job log, to diagnose a run that stops early.
+          # Private repository only: it would expose the transcript publicly.
+          show_full_output: ${{ github.event.repository.private }}
           # requesting-code-review dispatches a reviewer subagent that returns its
           # findings to the caller; in CI we tell the caller to publish them on the PR.
           prompt: |
@@ -185,7 +200,43 @@ jobs:
               seule `line` hors diff → 422 → aucune review créée). Dans ce cas, replie
               l'INTÉGRALITÉ des findings en un commentaire général pour ne rien perdre.
             N'utilise le commentaire général que dans ces deux cas.
-          # Task = dispatch du sous-agent reviewer ; Bash = git + `gh api` / `gh pr comment`.
+
+            Fin de tour : ce job tourne sans humain pour lire une réponse, ton tour
+            se termine donc toujours par une publication sur la PR, une review ou un
+            commentaire général (au minimum le verdict en une ligne, cf. étape 4 du
+            dédoublonnage). Si tu ne peux pas mener la review à terme, publie un
+            commentaire général qui dit pourquoi. Un tour sans publication fait
+            échouer le job.
+          # Task = reviewer subagent dispatch; Bash = git + `gh api` / `gh pr comment`.
           claude_args: '--model claude-opus-5-5 --effort high --allowedTools "Task,Bash,Read,Grep,Glob"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
+
+      # The action reports success even when the model ends its turn without
+      # publishing anything: fail the job so a silent run is not a green check.
+      - name: Check that the review was published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_STARTED_AT: ${{ steps.start.outputs.at }}
+        # bash (not the default sh-like call) enables pipefail: a failing `gh api`
+        # fails the step with its own error instead of reading as "nothing published".
+        shell: bash
+        run: |
+          reviews=$(
+            gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews" \
+              --jq '.[] | select(.user.login == "claude[bot]" and .submitted_at >= env.REVIEW_STARTED_AT) | .id' |
+              wc -l
+          )
+          comments=$(
+            gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments?since=$REVIEW_STARTED_AT" \
+              --jq '.[] | select(.user.login == "claude[bot]" and .created_at >= env.REVIEW_STARTED_AT) | .id' |
+              wc -l
+          )
+          published=$((reviews + comments))
+          if [ "$published" -eq 0 ]; then
+            echo "::error::Claude review ended without publishing a review or a comment on PR #$PR_NUMBER"
+            exit 1
+          fi
+          echo "Claude published $published review(s)/comment(s) on PR #$PR_NUMBER"
