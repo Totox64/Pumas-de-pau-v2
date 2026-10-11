@@ -421,7 +421,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     http.expectNone((r) => r.url.startsWith('/api/events?'));
   });
 
-  it('« Nouvel événement » ouvre le dialogue en création avec les équipes ; un clic sur un jour (desktop) pré-remplit la date', () => {
+  it('« Nouvel événement » ouvre le dialogue en création avec les équipes (desktop : ancré en haut, hauteur plafonnée) ; un clic sur un jour (desktop) pré-remplit la date', () => {
     const { http, c, dialogOpen } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -431,6 +431,8 @@ describe('Events — navigation, filtres, dialogues', () => {
       expect.anything(),
       expect.objectContaining({
         data: expect.objectContaining({ mode: 'create', teams: TEAMS }),
+        position: { top: '6vh' },
+        maxHeight: '88vh',
       }),
     );
     c['onDayClick']('2026-09-26');
@@ -459,7 +461,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     expect(c['selectedDay']()).toBe('2026-09-26');
   });
 
-  it('compact : le FAB de création pré-remplit le jour sélectionné, ou part du jour courant sans sélection', () => {
+  it('compact : le FAB de création pré-remplit le jour sélectionné, ou part du jour courant sans sélection ; plein écran sans ancre ni plafond', () => {
     const { http, el, dialogOpen, fixture } = setup({
       compact: true,
       storedView: 'mois',
@@ -477,8 +479,12 @@ describe('Events — navigation, filtres, dialogues', () => {
           mode: 'create',
           initialDate: undefined,
         }),
+        height: '100dvh',
       }),
     );
+    const compactConfig = dialogOpen.mock.lastCall?.[1];
+    expect(compactConfig).not.toHaveProperty('position');
+    expect(compactConfig).not.toHaveProperty('maxHeight');
     fixture.componentInstance['onDayClick']('2026-09-26');
     fixture.detectChanges();
     fab().click();

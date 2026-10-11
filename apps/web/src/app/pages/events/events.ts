@@ -56,7 +56,7 @@ import {
   EventsFiltersDialog,
   type EventsFiltersDialogData,
 } from './events-filters-dialog';
-import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
+import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { Page } from '../../shared/page/page';
 import { EventsList } from './events-list';
 import { EventsMonth } from './events-month';
@@ -388,7 +388,7 @@ export class Events {
         width: compact ? '100vw' : '560px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
-        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         panelClass: compact ? 'ev-filters-dialog' : undefined,
         autoFocus: 'first-tabbable',
       },
@@ -428,7 +428,7 @@ export class Events {
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
-        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
       })
       .afterClosed()
@@ -463,7 +463,7 @@ export class Events {
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
-        position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
       })
       .afterClosed()

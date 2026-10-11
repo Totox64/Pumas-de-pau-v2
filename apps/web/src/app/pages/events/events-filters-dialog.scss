@@ -43,20 +43,23 @@
   color: var(--grey-700);
 }
 
-// Full-screen dialog (`100dvh`): the host fills Material's flex-column surface
-// and the content grows, which pushes the actions bar to the very bottom of the
-// viewport (otherwise short content would float in the middle).
-:host {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-// Material caps the content at 65vh: lifted, so the content really fills the
-// full-screen pane and the actions reach the bottom.
-mat-dialog-content {
-  flex: 1 1 auto;
-  max-height: none;
+// Full-screen dialog (compact, `100dvh`): the host fills Material's
+// flex-column surface and the content grows, which pushes the actions bar to
+// the very bottom of the viewport (otherwise short content would float in the
+// middle). Material caps the content at 65vh: lifted, so the content really
+// fills the full-screen pane. Desktop keeps the Material cap, like the other
+// dialogs (same breakpoint as `account-edit-dialog.scss`).
+@media (max-width: 959.98px) {
+  :host {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  mat-dialog-content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
 }
 
 @include charter.filter-chips;

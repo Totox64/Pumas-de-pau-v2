@@ -309,6 +309,8 @@ describe('Comptes (page bureau-admin)', () => {
       expect.anything(),
       expect.objectContaining({
         data: expect.objectContaining({ account: ACCOUNTS[0], isSelf: false }),
+        position: { top: '6vh' },
+        maxHeight: '88vh',
       }),
     );
     fixture.detectChanges();

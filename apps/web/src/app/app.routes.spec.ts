@@ -474,6 +474,6 @@ describe('appRoutes — adresse inconnue', () => {
   });
 
   it('la route générique est déclarée en dernier', () => {
-    expect(appRoutes.at(-1)?.path).toBe('**');
+    expect(appRoutes[appRoutes.length - 1]?.path).toBe('**');
   });
 });

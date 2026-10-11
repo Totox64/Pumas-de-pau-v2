@@ -42,7 +42,7 @@ import {
   type SortKey,
 } from '../../core/accounts/account-filters';
 import { keepAllChipSelected } from '../../shared/chips/filter-chip';
-import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
+import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officials/officials-display';
@@ -279,7 +279,7 @@ export class Accounts implements OnInit {
           width: compact ? '100vw' : '560px',
           maxWidth: '100vw',
           height: compact ? '100dvh' : undefined,
-          position: compact ? undefined : DESKTOP_DIALOG_POSITION,
+          ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
           panelClass: 'account-dialog',
           autoFocus: 'first-tabbable',
         },
