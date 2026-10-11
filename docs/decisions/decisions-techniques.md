@@ -711,3 +711,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Dette → DT-023, non traitée |
+| PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |
