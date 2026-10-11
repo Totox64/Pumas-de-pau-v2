@@ -20,6 +20,7 @@ import {
   EVENTS_QUERY_PARAMS,
   EVENTS_STAFFING_PENDING,
   hasRole,
+  pendingFacets,
   type EventDto,
   type EventListItemDto,
   type EventTeamDto,
@@ -224,8 +225,7 @@ export class Evenements {
 
   /** Matches whose officials facet is pending: counter next to the ⋮ for an officiel-admin. */
   protected readonly pendingCounter = computed(
-    () =>
-      this.events().filter((i) => i.officials && !i.officials.validated).length,
+    () => this.events().filter((i) => pendingFacets(i.event).length > 0).length,
   );
 
   /** Loaded window: displayed month, or the next / past 12 months in list view. */
@@ -322,8 +322,13 @@ export class Evenements {
     const eventId = params.get(EVENTS_QUERY_PARAMS.event);
     const staffing = params.get(EVENTS_QUERY_PARAMS.staffing);
     if (!eventId && !staffing) return;
-    if (staffing === EVENTS_STAFFING_PENDING && this.isOfficielAdmin())
+    if (staffing === EVENTS_STAFFING_PENDING && this.isOfficielAdmin()) {
       this.filterStaffing.set(EVENTS_STAFFING_PENDING);
+      // The pending matches are mostly upcoming: land on the upcoming list
+      // rather than an empty current month (view preference left untouched).
+      this.chosenView.set('liste');
+      this.periode.set('a-venir');
+    }
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     if (!eventId) return;
     this.evenements.get(eventId).subscribe({

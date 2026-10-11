@@ -592,6 +592,29 @@ describe('volet officiels à valider (DF-010)', () => {
     );
   });
 
+  it('besoin refusé (VALIDATION_ERROR) : message propre au besoin, pas celui du verrouillage', () => {
+    const { el, http, fixture } = setup({ item: PENDING_ITEM }, PENDING_DETAIL);
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: '' } },
+        { status: 400, statusText: 'Bad' },
+      );
+    http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="banner"]')?.textContent;
+    expect(banner).toContain('Besoin invalide');
+    expect(banner).toContain('nombre et le niveau minimum');
+    expect(banner).not.toContain('Un officiel retenu');
+  });
+
   it('échec de la validation : le formulaire d’édition ne se rouvre pas après déverrouillage', () => {
     const { el, http, fixture } = setup(
       { item: MATCH },

@@ -140,8 +140,8 @@ describe('EvenementDialogue — création', () => {
       expect(ctrl.hasError('maxlength')).toBe(true);
       ctrl.setValue('x'.repeat(max));
       expect(ctrl.hasError('maxlength')).toBe(false);
-      // Borne mesurée sur la valeur trimmée (alignée sur le serveur) : `max`
-      // caractères significatifs entourés d'espaces restent valides.
+      // Bound measured on the trimmed value (aligned with the server): `max`
+      // significant characters surrounded by spaces stay valid.
       ctrl.setValue(`  ${'x'.repeat(max)}  `);
       expect(ctrl.hasError('maxlength')).toBe(false);
       ctrl.setValue(` ${'x'.repeat(max + 1)} `);

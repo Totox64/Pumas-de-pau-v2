@@ -103,8 +103,8 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
 
   it('cible les officiels éligibles sur un poste du besoin, sauf l’appelant ; ignore les autres', async () => {
     const af2 = await official('af2@x.fr', ['AF2']);
-    await official('af1@x.fr', ['AF1']); // niveau insuffisant
-    await official('sf2@x.fr', ['SF2']); // poste non demandé
+    await official('af1@x.fr', ['AF1']); // insufficient level
+    await official('sf2@x.fr', ['SF2']); // post not requested
     const self = await official(
       'self@x.fr',
       ['AF2'],

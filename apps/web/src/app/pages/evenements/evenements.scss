@@ -110,11 +110,11 @@
 .ev__error {
   color: var(--mat-sys-error);
 }
-// Compact (< 960 px, cf. maquette écran 05) : titre (déjà dans la top bar),
-// résumé et filtres inline masqués ; la barre haute ne garde que la bascule de
-// vue (deux segments égaux, `flex:1`) suivie du bouton ⋮ ouvrant le dialogue de
-// filtres. Piloté par `isCompact()` ; le bouton de création passe en bouton
-// flottant fixe (`.ev__fab`).
+// Compact (< 960 px, see mockup screen 05): title (already in the top bar),
+// summary and inline filters hidden; the header only keeps the view toggle
+// (two equal segments, `flex:1`) followed by the ⋮ button opening the filters
+// dialog. Driven by `isCompact()`; the create button becomes a fixed floating
+// button (`.ev__fab`).
 .ev--compact .ev__headings,
 .ev--compact .ev__filters {
   display: none;
@@ -134,7 +134,7 @@
     flex: 1;
   }
 }
-// Pastille or signalant un filtre actif porté par le ⋮ (chips non affichées inline).
+// Gold dot flagging an active filter carried by the ⋮ (chips not shown inline).
 .ev__kebab {
   position: relative;
   flex: 0 0 auto;
@@ -149,11 +149,11 @@
   background: var(--pumas-gold);
   box-shadow: 0 0 0 2px var(--white);
 }
-// Bouton de création en FAB étendu, fixé en bas à droite du viewport : toujours
-// visible en compact quel que soit le défilement. Le sidenav est en `mode="over"`
-// (aucun ancêtre transformé), donc `position: fixed` s'ancre bien au viewport.
-// z-index au-dessus du contenu défilant ; il reste sous l'overlay CDK des
-// dialogues. La top bar occupe le haut, aucun recouvrement possible.
+// Create button as an extended FAB, fixed at the bottom right of the viewport:
+// always visible in compact whatever the scroll. The sidenav is in `mode="over"`
+// (no transformed ancestor), so `position: fixed` anchors to the viewport.
+// z-index above the scrolling content; it stays below the CDK overlay of the
+// dialogs. The top bar takes the top, no overlap possible.
 .ev__fab {
   position: fixed;
   right: var(--space-4);
@@ -165,20 +165,20 @@
     box-shadow: var(--shadow-float);
   }
 }
-// Réserve d'espace bas en compact : la légende n'est pas masquée par le FAB fixe.
+// Bottom space reserve in compact: the legend is not hidden by the fixed FAB.
 .ev--compact {
   padding-bottom: calc(var(--space-4) + 52px);
 }
-// Chips de filtre sélectionnées : noir de marque (`--black` #0E0E0E, cf. maquette
-// pages-evenements.dc.html) au lieu du gris `secondary-container` Material. On
-// surcharge le token de composant, jamais de hex en dur. (Boutons pleins et
-// bascules : traités globalement dans `styles.scss`, charte §E.)
+// Selected filter chips: brand black (`--black` #0E0E0E, see mockup
+// pages-evenements.dc.html) instead of Material's grey `secondary-container`.
+// We override the component token, never a hard-coded hex. (Filled buttons and
+// toggles: handled globally in `styles.scss`, charter §E.)
 .ev__filters mat-chip-option {
   --mat-chip-elevated-selected-container-color: var(--black);
   --mat-chip-selected-label-text-color: var(--white);
 }
-// Compteur « À répondre · n » précédant le ⋮ (officiel) : même gabarit
-// de pastille que les badges de statut, en bordure or (charte §E).
+// « À répondre · n » counter before the ⋮ (official): same pill template as
+// the status badges, with a gold border (charter §E).
 .ev__counter {
   display: inline-flex;
   align-items: center;

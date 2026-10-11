@@ -145,10 +145,10 @@ describe('countsFor / isEligiblePresent', () => {
       row('claire', null, 'absent'),
       row('inconnu', 'arbitre', 'present'),
     ];
-    expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 requis
-    expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // plus officiel
+    expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 required
+    expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // no longer an official
     expect(countsFor(MATCH, rows, officials)).toEqual({
-      arbitre: { present: 2, retained: 0 }, // `retained` n'a de sens que verrouillé
+      arbitre: { present: 2, retained: 0 }, // `retained` only makes sense once locked
       scoreur: { present: 0, retained: 0 },
     });
   });
@@ -157,8 +157,8 @@ describe('countsFor / isEligiblePresent', () => {
     const locked = { ...MATCH, locked: true, lockedAt: 'x' };
     const rows = [
       row('helene', 'arbitre', 'present', 1),
-      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2 : plus éligible depuis le verrou
-      row('inconnu', 'arbitre', 'present', 1), // n'est plus officiel : hors liste
+      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2: no longer eligible since the lock
+      row('inconnu', 'arbitre', 'present', 1), // no longer an official: off the list
     ];
     const counts = countsFor(locked, rows, officials);
     expect(counts).toEqual({

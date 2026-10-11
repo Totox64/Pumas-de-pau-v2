@@ -39,7 +39,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
-import { requirementSummary } from '../../shared/officiels/officiels-affichage';
+import {
+  PENDING_ICON,
+  requirementSummary,
+} from '../../shared/officiels/officiels-affichage';
 import {
   addMinutes,
   dateOf,
@@ -186,6 +189,7 @@ export class EvenementDialogue {
       this.data.mode === 'create' &&
       this.isOfficialsAdmin,
   );
+  protected readonly pendingIcon = PENDING_ICON;
   protected readonly showPendingHint = computed(
     () =>
       this.type() === 'match' &&

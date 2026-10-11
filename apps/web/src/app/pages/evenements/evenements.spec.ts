@@ -745,7 +745,8 @@ describe('officiel-admin — « À valider »', () => {
       type: 'match',
       startsAt: '2026-09-27T13:00',
       endsAt: '2026-09-27T15:00',
-    },
+      officialsValidatedAt: null,
+    } as Partial<EventDto>,
     { editable: false, officials: { ...SUMMARY, validated: false } },
   );
   const ok = item(
@@ -882,7 +883,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
     navigate.mockRestore();
   });
 
-  it('?effectif=a-valider : filtre pré-sélectionné pour un officiel-admin, ignoré pour un coach', () => {
+  it('?effectif=a-valider : filtre pré-sélectionné et liste à venir (préférence de vue intacte) pour un officiel-admin, ignoré pour un coach', () => {
     const nav = vi.spyOn(Router.prototype, 'navigate');
     nav.mockResolvedValue(true);
     const admin = setup({
@@ -890,9 +891,12 @@ describe('Evenements — liens profonds (DF-010)', () => {
       queryParams: { effectif: 'a-valider' },
     });
     admin.http
-      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
       .flush({ events: [] });
     expect(admin.c['filterStaffing']()).toBe('a-valider');
+    expect(admin.c['view']()).toBe('liste');
+    expect(admin.c['periode']()).toBe('a-venir');
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
     expect(nav).toHaveBeenCalledWith(
       [],
       expect.objectContaining({ queryParams: {}, replaceUrl: true }),
@@ -906,6 +910,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     expect(coach.c['filterStaffing']()).toBeNull();
+    expect(coach.c['view']()).toBe('mois');
     nav.mockRestore();
   });
 });

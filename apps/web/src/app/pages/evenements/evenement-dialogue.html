@@ -140,7 +140,7 @@
     </mat-expansion-panel>
     } @else if (showPendingHint()) {
     <p class="dlg__span dlg__hint" data-testid="officials-pending-hint">
-      <mat-icon inline>pending_actions</mat-icon> Le besoin en officiels sera
+      <mat-icon inline>{{ pendingIcon }}</mat-icon> Le besoin en officiels sera
       proposé à l’admin officiels pour validation.
     </p>
     } @else if (data.mode === 'edit' && locked) {

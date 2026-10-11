@@ -1,15 +1,15 @@
 /**
- * Contrat partagé des **officiels** (arbitres / scoreurs) — spec 2026-09-22,
- * DF-003 (chantiers officiels au MVP). Publié dans `libs/shared-contracts`
- * (frontière DT-013). Source de vérité unique de :
- * - la liste **codée** des diplômes (`OFFICIAL_DIPLOMAS`) et de leur poste /
- *   niveau — ajouter un diplôme = une PR (contrat + `CHECK` de migration) ;
- * - la hiérarchie : un diplôme de niveau N couvre tout poste de niveau ≤ N du
- *   **même** poste (`heldLevel`, `isEligible`), jamais l'autre poste ;
- * - la forme du **besoin** d'un match / défaut d'équipe (`OfficialsRequirement`,
- *   `parseRequirement`) et du calcul d'**effectif** (`computeStaffing`) ;
- * - les DTO de résumé / détail / réponse / verrou et leurs parseurs, appliqués
- *   à l'identique côté API (validation serveur) et côté front (affichage).
+ * Shared contract for **officials** (referees / scorers) — spec 2026-09-22,
+ * DF-003 (officials workstream in the MVP). Published in `libs/shared-contracts`
+ * (DT-013 boundary). Single source of truth for:
+ * - the **coded** list of diplomas (`OFFICIAL_DIPLOMAS`) and their post /
+ *   level — adding a diploma = one PR (contract + migration `CHECK`);
+ * - the hierarchy: a diploma of level N covers any post of level ≤ N of the
+ *   **same** post, never the other post (`heldLevel`, `isEligible`);
+ * - the shape of a match / team-default **requirement** (`OfficialsRequirement`,
+ *   `parseRequirement`) and the **staffing** computation (`computeStaffing`);
+ * - the summary / detail / response / lock DTOs and their parsers, applied
+ *   identically on the API (server validation) and the web app (display).
  */
 
 export const OFFICIAL_POSTS = ['arbitre', 'scoreur'] as const;
@@ -25,15 +25,15 @@ export function isOfficialPost(value: unknown): value is OfficialPost {
 
 export interface OfficialDiploma {
   readonly code: string;
-  /** Libellé court affiché en chip (« AF1 », « UC Règle »). */
+  /** Short label shown in a chip (« AF1 », « UC Règle »). */
   readonly short: string;
   readonly label: string;
-  /** Poste ouvert par le diplôme ; `null` = prérequis informatif (UC Règle). */
+  /** Post opened by the diploma; `null` = informative prerequisite (UC Règle). */
   readonly post: OfficialPost | null;
   readonly level: number | null;
 }
 
-/** Liste codée, ordonnée pour l'affichage. */
+/** Coded list, ordered for display. */
 export const OFFICIAL_DIPLOMAS = [
   {
     code: 'AF1',
@@ -89,7 +89,7 @@ export function diplomaByCode(code: DiplomaCode): OfficialDiploma {
   return OFFICIAL_DIPLOMAS.find((d) => d.code === code) as OfficialDiploma;
 }
 
-/** Niveaux existants d'un poste, triés croissants (sélecteurs de niveau minimum). */
+/** Existing levels of a post, sorted ascending (minimum-level selectors). */
 export function levelsForPost(post: OfficialPost): readonly number[] {
   return [
     ...new Set(
@@ -109,7 +109,7 @@ export function diplomaForLevel(
   );
 }
 
-/** Niveau max détenu pour un poste, `null` sans diplôme de ce poste. */
+/** Highest level held for a post, `null` without a diploma for that post. */
 export function heldLevel(
   diplomas: readonly DiplomaCode[],
   post: OfficialPost,
@@ -130,7 +130,7 @@ export function heldLevels(diplomas: readonly DiplomaCode[]): HeldLevels {
   };
 }
 
-/** Hiérarchie **dans** le poste : niveau détenu ≥ niveau minimum requis. */
+/** Hierarchy **within** a post: held level ≥ required minimum level. */
 export function isEligible(
   diplomas: readonly DiplomaCode[],
   post: OfficialPost,
@@ -141,9 +141,9 @@ export function isEligible(
 }
 
 export interface PostRequirement {
-  /** Nombre d'officiels demandés sur ce poste ; 0 = aucun besoin. */
+  /** Number of officials requested for this post; 0 = no need. */
   readonly count: number;
-  /** Niveau minimum ; `null` si et seulement si `count = 0`. */
+  /** Minimum level; `null` if and only if `count = 0`. */
   readonly minLevel: number | null;
 }
 
@@ -151,7 +151,7 @@ export type OfficialsRequirement = Readonly<
   Record<OfficialPost, PostRequirement>
 >;
 
-/** Borne défensive du nombre d'officiels par poste. */
+/** Defensive bound on the number of officials per post. */
 export const OFFICIALS_COUNT_MAX = 10;
 
 export const EMPTY_REQUIREMENT: OfficialsRequirement = {
@@ -159,7 +159,7 @@ export const EMPTY_REQUIREMENT: OfficialsRequirement = {
   scoreur: { count: 0, minLevel: null },
 };
 
-/** Valide la forme et les règles (`count` entier borné, `count = 0 ⇔ minLevel = null`, niveau existant) ; `null` sinon. */
+/** Validates the shape and rules (bounded integer `count`, `count = 0 ⇔ minLevel = null`, existing level); `null` otherwise. */
 export function parseRequirement(value: unknown): OfficialsRequirement | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
@@ -196,7 +196,7 @@ export function sameRequirement(
   );
 }
 
-/** Postes à besoin > 0 où `levels[post]` atteint le niveau minimum. */
+/** Posts with a need > 0 where `levels[post]` reaches the minimum level. */
 export function eligiblePosts(
   levels: HeldLevels,
   requirement: OfficialsRequirement,
@@ -216,14 +216,14 @@ export function eligiblePosts(
 export type Staffing = 'none' | 'insufficient' | 'complete';
 
 export interface PostCounts {
-  /** Présents **encore éligibles** sur ce poste. */
+  /** Present officials **still eligible** for this post. */
   readonly present: number;
   readonly retained: number;
 }
 
 export type OfficialsCounts = Readonly<Record<OfficialPost, PostCounts>>;
 
-/** `none` sans besoin ; sinon `complete` si chaque poste demandé est couvert par les présents (non verrouillé) ou les retenus (verrouillé). */
+/** `none` without a need; otherwise `complete` if every requested post is covered by the present (unlocked) or retained (locked) officials. */
 export function computeStaffing(
   requirement: OfficialsRequirement,
   counts: OfficialsCounts,
@@ -238,9 +238,9 @@ export function computeStaffing(
   return covered ? 'complete' : 'insufficient';
 }
 
-// ── Réponses, résumé, détail ────────────────────────────────────────────────
+// ── Responses, summary, detail ────────────────────────────────────────────────
 
-/** Réponse d'un officiel : « présent » sur **un** poste, ou « absent ». */
+/** An official's response: « present » on **one** post, or « absent ». */
 export type MyResponseDto =
   | { readonly response: 'present'; readonly post: OfficialPost }
   | { readonly response: 'absent' };
@@ -256,20 +256,20 @@ export function parseResponse(value: unknown): MyResponseDto | null {
   return null;
 }
 
-/** Statut de l'appelant sur un match (`null` si l'appelant n'a pas le rôle `officiel`). */
+/** Caller's status on a match (`null` if the caller lacks the `officiel` role). */
 export interface MyOfficialStatusDto {
   readonly eligiblePosts: readonly OfficialPost[];
   readonly response: MyResponseDto | null;
   readonly retained: boolean;
-  /** Éligible sur au moins un poste, match non verrouillé et non commencé. */
+  /** Eligible for at least one post, match unlocked and not started. */
   readonly canRespond: boolean;
 }
 
-/** Résumé **non nominatif**, servi à quiconque voit le match. */
+/** **Non-nominative** summary, served to anyone who sees the match. */
 export interface MatchOfficialsSummaryDto {
   readonly requirement: OfficialsRequirement;
   readonly locked: boolean;
-  /** UTC, `null` si non verrouillé. */
+  /** UTC, `null` if not locked. */
   readonly lockedAt: string | null;
   /** Officials facet validated by an `officiel-admin` (mirror of `MatchEventDto.officialsValidatedAt !== null`). */
   readonly validated: boolean;
@@ -284,7 +284,7 @@ export interface OfficialPersonDto {
   readonly lastName: string;
 }
 
-/** Candidat vu par l'`officiel-admin` : éligible sur un poste ou ayant répondu. */
+/** Candidate as seen by the `officiel-admin`: eligible for a post or having answered. */
 export interface OfficialCandidateDto extends OfficialPersonDto {
   readonly diplomas: readonly DiplomaCode[];
   readonly eligiblePosts: readonly OfficialPost[];
@@ -292,7 +292,7 @@ export interface OfficialCandidateDto extends OfficialPersonDto {
   readonly retained: boolean;
 }
 
-/** Détail projeté par rôle : `retained` vide tant que non verrouillé ; `admin` non `null` pour le seul `officiel-admin`. */
+/** Detail projected by role: `retained` empty until locked; `admin` non-`null` for the `officiel-admin` only. */
 export interface MatchOfficialsDetailDto extends MatchOfficialsSummaryDto {
   readonly retained: Readonly<
     Record<OfficialPost, readonly OfficialPersonDto[]>

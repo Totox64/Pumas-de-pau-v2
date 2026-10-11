@@ -140,6 +140,22 @@ describe('officiels-affichage', () => {
     ).toBe('non-retenu');
   });
 
+  it('myStatus : null tant que le volet officiels est à valider, même avec des postes éligibles', () => {
+    expect(
+      myStatus(
+        sum({
+          validated: false,
+          mine: {
+            eligiblePosts: ['arbitre'],
+            response: null,
+            retained: false,
+            canRespond: false,
+          },
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('myStatusLabel : libellé du statut, poste précisé une fois présent ; null sans statut', () => {
     const mine = {
       eligiblePosts: ['arbitre' as const],

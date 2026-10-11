@@ -1,17 +1,17 @@
--- Migration 0008 — validation du volet officiels d'un match, spec du
--- 2026-10-11 (DF-010, DT-042). Jouée par wrangler/CI, jamais par Terraform
--- (DT-003). Données en UE (DT-006).
+-- Migration 0008 — validation of a match's officials facet, spec of
+-- 2026-10-11 (DF-010, DT-042). Run by wrangler/CI, never by Terraform
+-- (DT-003). Data in the EU (DT-006).
 --
--- `match_officials` porte désormais sa propre validation (convention « volet » :
--- le satellite d'un volet porte ses données ET sa validation) :
--- - `validated_at` : horodatage UTC de la validation par un `officiel-admin`,
---   NULL = besoin encore à valider (match invisible des officiels) ;
--- - `validated_by` : trace du compte validateur, jamais servie au public ni
---   aux officiels ; un compte supprimé laisse la validation intacte.
+-- `match_officials` now carries its own validation ("facet" convention: a
+-- facet's satellite table holds its data AND its validation):
+-- - `validated_at`: UTC timestamp of the validation by an `officiel-admin`,
+--   NULL = requirement still to validate (match invisible to officials);
+-- - `validated_by`: trace of the validating account, never served to the
+--   public nor to officials; a deleted account leaves the validation intact.
 --
--- Rétro-remplissage : les matchs existants ont été saisis sous l'ancienne
--- règle (besoin fixé par le coach/bureau) et sont réputés validés à leur
--- création — aucun match ne disparaît de la vue des officiels au déploiement.
+-- Backfill: existing matches were entered under the old rule (requirement
+-- set by the coach/bureau) and are deemed validated at their creation — no
+-- match disappears from the officials' view on deployment.
 
 ALTER TABLE match_officials ADD COLUMN validated_at TEXT NULL;
 ALTER TABLE match_officials ADD COLUMN validated_by TEXT NULL REFERENCES users (id) ON DELETE SET NULL;

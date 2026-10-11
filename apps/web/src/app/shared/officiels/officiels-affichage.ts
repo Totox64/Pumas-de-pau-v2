@@ -74,10 +74,10 @@ export const MY_STATUS_ICONS = {
 
 export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
 
-/** Caller's personal status; `null` without an official role or without eligible post nor answer. */
+/** Caller's personal status; `null` without an official role, without eligible post nor answer, or while the officials facet is pending. */
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   const m = s.mine;
-  if (!m) return null;
+  if (!m || !s.validated) return null;
   if (!m.response) return m.eligiblePosts.length > 0 ? 'a-repondre' : null;
   if (m.response.response === 'absent') return 'absent';
   if (s.locked) return m.retained ? 'retenu' : 'non-retenu';

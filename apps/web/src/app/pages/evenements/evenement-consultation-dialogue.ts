@@ -14,6 +14,7 @@ import {
   EMPTY_REQUIREMENT,
   EVENEMENTS_ERROR_CODES,
   OFFICIAL_POSTS,
+  pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   EventListItemDto,
@@ -133,9 +134,7 @@ export class EvenementConsultationDialogue {
   protected readonly pending = computed(() => {
     const d = this.detail();
     if (d) return !d.validated;
-    return (
-      this.event.type === 'match' && this.event.officialsValidatedAt === null
-    );
+    return pendingFacets(this.event).length > 0;
   });
   /** Admin is editing an already validated requirement. */
   protected readonly editingRequirement = signal(false);
@@ -395,12 +394,21 @@ export class EvenementConsultationDialogue {
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
-        this.banner.set({
-          tone: 'error',
-          title: 'Verrouillage refusé',
-          text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
-          code: 'VALIDATION_ERROR · 400',
-        });
+        this.banner.set(
+          action === 'requirement'
+            ? {
+                tone: 'error',
+                title: 'Besoin invalide',
+                text: 'Vérifiez le nombre et le niveau minimum de chaque poste.',
+                code: 'VALIDATION_ERROR · 400',
+              }
+            : {
+                tone: 'error',
+                title: 'Verrouillage refusé',
+                text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
+                code: 'VALIDATION_ERROR · 400',
+              },
+        );
         this.loadDetail();
         break;
       case EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED:

@@ -12,6 +12,7 @@ import {
   parseOfficialsRequirementInput,
   parseRequirement,
   parseResponse,
+  pendingFacets,
   validLocalDate,
   validLocalDateTime,
 } from '@pumas/shared-contracts';
@@ -88,7 +89,7 @@ function notifyAfterMatchWrite(
   teamName: string,
   callerId: string,
 ): void {
-  if (event.officialsValidatedAt === null)
+  if (pendingFacets(event).length > 0)
     runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
   else
     runInBackground(
@@ -346,15 +347,17 @@ export const eventsRoute = new Hono<AppEnv>()
     const updated = (await events.findById(id)) as MatchEventDto;
     if (wasPending) {
       const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
-      runInBackground(
-        c,
-        notifyEligibleOfficialsOfOpenMatch(
-          c.env,
-          updated,
-          team?.name ?? '',
-          access.userId,
-        ),
-      );
+      // Unknown team: skip the push rather than send a nameless notification.
+      if (team)
+        runInBackground(
+          c,
+          notifyEligibleOfficialsOfOpenMatch(
+            c.env,
+            updated,
+            team.name,
+            access.userId,
+          ),
+        );
     }
     const responses = new OfficialResponseRepository(c.env.DB);
     return c.json(

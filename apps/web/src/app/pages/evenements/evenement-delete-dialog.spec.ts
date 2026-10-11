@@ -95,6 +95,6 @@ describe('EvenementDeleteDialog', () => {
       );
     fixture.detectChanges();
     expect(close).toHaveBeenCalledWith(true);
-    expect(el.querySelector('.del__error')).toBeNull(); // aucune erreur inline affichée
+    expect(el.querySelector('.del__error')).toBeNull(); // no inline error displayed
   });
 });
