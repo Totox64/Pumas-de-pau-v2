@@ -166,7 +166,7 @@ compte, `expires_at` réservé) ; `team_official_defaults` et `match_officials`
 pour les matchs déjà existants.
 
 ## Écran front
-`apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts` est la
+`apps/web/src/app/pages/events/evenement-consultation-dialogue.ts` est la
 **fenêtre unique de consultation** d'un événement, projetée selon ce que le
 serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
 officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
@@ -221,7 +221,7 @@ plus les cases `officiel`/`officiel-admin` et, si `officiel` est coché, les
 cases à cocher par diplôme (`OFFICIAL_DIPLOMAS`), enregistrées par un second
 appel dédié (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`.
 
-Écran Équipes (référentiel, `pages/referentiel/teams/`) : champ « Officiels
+Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officiels-besoin-champs`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
@@ -306,11 +306,11 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `apps/api/src/routes/events.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`.
-- Front : `apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts`,
-  `apps/web/src/app/pages/evenements/evenement-dialogue.ts` (pré-remplissage
+- Front : `apps/web/src/app/pages/events/evenement-consultation-dialogue.ts`,
+  `apps/web/src/app/pages/events/evenement-dialogue.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
-  `apps/web/src/app/pages/referentiel/teams/` (défaut d'équipe),
+  `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,
   `officiels-besoin-champs.ts`, `statut-officiel.ts`),
   `apps/web/src/app/app.routes.ts`,
@@ -321,4 +321,4 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-09-23
+2026-10-11

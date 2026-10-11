@@ -111,7 +111,7 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 [`referentiel-commun.md`](referentiel-commun.md).
 
 ## Écran front
-`apps/web/src/app/pages/evenements/**`, route `/evenements` protégée par
+`apps/web/src/app/pages/events/**`, route `/evenements` protégée par
 `roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin'])` (garde à
 liste : un seul rôle suffit, alignée sur `requireAnyRole` côté API) ; entrée
 de menu « Événements » affichée dès que le compte porte l'un des quatre
@@ -120,7 +120,7 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 
 | Composant | Rôle |
 |-----------|------|
-| `evenements.ts` / `.html` | Page conteneur : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, gestion des états (chargement, erreur, aucune équipe, mois vide). |
+| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, gestion des états (chargement, erreur, aucune équipe, mois vide). |
 | `evenements-mois.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `evenements-liste.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `evenement-consultation-dialogue.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
@@ -139,9 +139,10 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   inversé). Préférence de vue mémorisée en `localStorage`
   (`evenements.vue`) ; par défaut, mois en format étendu, liste en compact
   (< 960 px).
-- **En-tête compact (< 960 px, maquette écran 05)** : le titre in-page
-  « Événements » (déjà porté par la top bar de l'app), la ligne résumé et les
-  filtres inline sont masqués. La barre haute ne garde que la bascule
+- **En-tête compact (< 960 px, maquette écran 05)** : le h1 « Événements »
+  de `app-page` est masqué visuellement (déjà porté par la top bar de l'app) ;
+  le résumé (compteurs, « Vos équipes ») reste visible, les filtres inline
+  sont masqués. La barre haute ne garde que la bascule
   Mois / Liste (deux segments égaux, pleine largeur) suivie du bouton **⋮**
   (trois points verticaux) qui ouvre le dialogue de filtres.
 - **Fenêtre chargée depuis l'API** : mois affiché en vue grille, ou fenêtre
@@ -266,7 +267,7 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/evenements/evenements.service.ts`,
-  `apps/web/src/app/pages/evenements/` (`evenements.ts`, `evenements-mois.ts`,
+  `apps/web/src/app/pages/events/` (`events.ts`, `evenements-mois.ts`,
   `evenements-liste.ts`, `evenement-consultation-dialogue.ts`,
   `evenement-dialogue.ts`, `evenement-delete-dialog.ts`,
   `evenements-filtres-dialogue.ts`, `calendrier.ts`),
@@ -279,4 +280,4 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   officiels sur les matchs).
 
 ## Dernière mise à jour
-2026-09-23
+2026-10-11
