@@ -1,0 +1,31 @@
+<header class="page__header">
+  <div class="page__headings">
+    @if (hasBreadcrumb()) {
+    <nav class="page__context" aria-label="Fil d'Ariane">
+      <ol class="page__crumbs">
+        @for (crumb of breadcrumb(); track $index) {
+        <li class="page__crumb">
+          <a class="page__crumb-link" [routerLink]="crumb.link"
+            >{{ crumb.label }}</a
+          >
+          <mat-icon class="page__crumb-separator" aria-hidden="true"
+            >chevron_right</mat-icon
+          >
+        </li>
+        }
+        <li class="page__crumb">
+          <span class="page__crumb-current" aria-current="page"
+            >{{ heading() }}</span
+          >
+        </li>
+      </ol>
+    </nav>
+    } @else if (kicker()) {
+    <p class="page__context page__kicker">{{ kicker() }}</p>
+    }
+    <h1 class="page__title">{{ heading() }}</h1>
+    <div class="page__summary"><ng-content select="[pageSummary]" /></div>
+  </div>
+  <div class="page__actions"><ng-content select="[pageActions]" /></div>
+</header>
+<div class="page__content"><ng-content /></div>
