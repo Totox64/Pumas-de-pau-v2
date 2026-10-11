@@ -92,7 +92,8 @@ propres aux routes officiels (voir [`officiels.md`](officiels.md)).
 
 **Notifications push** : la création d'un match (ou le passage d'un
 entraînement en match) déclenche, hors chemin de réponse, « Officiels à valider »
-vers les `officiel-admin` hors appelant si le volet est à valider, ou « Match à
+vers les `officiel-admin` hors appelant si le volet est à valider et le match à
+venir (un match à valider déjà commencé reste à valider sans push), ou « Match à
 pourvoir » vers les officiels éligibles si le match naît validé. Détail dans
 [`notifications-push.md`](notifications-push.md).
 
@@ -199,7 +200,9 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   création reste un geste explicite via le bouton flottant, qui pré-remplit
   alors le jour sélectionné, à défaut le jour courant).
 - **Consultation puis édition** : clic sur un événement (grille ou liste)
-  ouvre la fenêtre de consultation, projetée selon ce que le serveur autorise
+  ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
+  soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
+  badge et compteur se rafraîchissent), projetée selon ce que le serveur autorise
   (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
   bouton « Modifier » (si éditable) qui rouvre le dialogue d'édition
   pré-rempli, bouton « Supprimer » qui ouvre le dialogue de confirmation.
@@ -217,7 +220,9 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   filtre Effectif « À valider » sur la vue liste « À venir ». Les paramètres sont
   retirés de l'URL après lecture ; un `?evenement=` qui n'est pas un UUID est
   ignoré sans appel réseau, et un `404 EVENT_NOT_FOUND` affiche le même encart
-  « Cet évènement n’est plus disponible ».
+  « Cet évènement n’est plus disponible » ; toute autre erreur (réseau, 5xx)
+  affiche « Impossible d’ouvrir l’évènement, réessayez. » (`deep-link-failed`),
+  avec « Fermer » dans les deux cas.
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
@@ -254,6 +259,10 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   donnée d'une autre entité — voir [`officiels.md`](officiels.md)).
 
 ## Périmètre & limites connues
+- **Mise à jour de l'application** : sans `SwUpdate`, une PWA ouverte garde
+  l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (par
+  exemple `officials` désormais refusé par `PUT /events/:id`) peut donc casser
+  ces clients (dette PO-T10, `docs/decisions/decisions-techniques.md`).
 - **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans

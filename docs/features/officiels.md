@@ -89,8 +89,8 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 1. **Proposition** : un `coach`/`bureau-admin` crée un match (écran
    Événements) ; le serveur propose le défaut de l'équipe (0 × 0 sinon) et le
    match est « à valider » (`pendingFacets`, `officialsValidatedAt = null`). Les
-   `officiel-admin` (hors appelant) reçoivent « Officiels à valider », au plus une
-   fois par fenêtre de 10 min.
+   `officiel-admin` (hors appelant) reçoivent « Officiels à valider » (seulement si le match est à venir), au plus
+   une fois par fenêtre de 10 min.
 2. **Validation** (`PUT /events/:id/officiels/besoin`, `officiel-admin` seul) :
    dans la fenêtre de consultation, l'admin ajuste le besoin proposé puis le
    valide (« Valider le besoin ») ; il peut ensuite le modifier tant que le match
@@ -310,8 +310,8 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   déclarer présent sur les deux postes du même match.
 - **Un silencieux ou un absent ne peut jamais être retenu** au verrouillage
   (choix acté, DF-007) — seuls les présents encore éligibles le peuvent.
-- **Notifications limitées** : « Officiels à valider » (fenêtre anti-rafale de
-  10 min) et « Match à pourvoir » (première validation d'un besoin non vide d'un
+- **Notifications limitées** : « Officiels à valider » (match à venir, fenêtre
+  anti-rafale de 10 min) et « Match à pourvoir » (première validation d'un besoin non vide d'un
   match à venir) ; aucune à la réponse, au verrouillage ni au changement de
   besoin après la première validation, et un besoin 0 × 0 validé ne notifie
   personne. Détail dans [`notifications-push.md`](notifications-push.md).

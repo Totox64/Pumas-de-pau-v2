@@ -327,7 +327,9 @@ destinataires exclus de l'appelant) :
   `notifyOfficialsAdminsOfPendingMatch`) : type `match-a-valider`, texte fixe
   et anonyme, `url` `eventsUrl({ staffing: 'a-valider' })`
   (`/evenements?effectif=a-valider`). Déclenché à la création d'un match par un
-  non-`officiel-admin` (ou au passage d'un entraînement en match). Destinataires :
+  non-`officiel-admin` (ou au passage d'un entraînement en match), **uniquement si
+  le match est à venir** (`startsAt` après maintenant) : un match à valider déjà
+  commencé reste à valider sans push. Destinataires :
   les `officiel-admin` hors appelant ; **fenêtre anti-rafale de 10 min**
   (`PENDING_MATCH_MIN_INTERVAL_MS`, clé KV `push-match-a-valider:dernier-envoi`,
   `reserveKvSlot`), consommée seulement s'il existe au moins un destinataire.
