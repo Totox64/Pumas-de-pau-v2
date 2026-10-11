@@ -135,7 +135,7 @@ describe('EvenementDialogue — création', () => {
     ] as const) {
       const ctrl = c['form'].controls[name];
       ctrl.setValue('');
-      expect(ctrl.hasError('maxlength')).toBe(false); // vide → valide (serveur stocke null)
+      expect(ctrl.hasError('maxlength')).toBe(false); // empty -> valid (server stores null)
       ctrl.setValue('x'.repeat(max + 1));
       expect(ctrl.hasError('maxlength')).toBe(true);
       ctrl.setValue('x'.repeat(max));
