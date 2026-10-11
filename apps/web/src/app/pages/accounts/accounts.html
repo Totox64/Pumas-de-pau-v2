@@ -336,8 +336,8 @@
               <button
                 mat-icon-button
                 type="button"
-                [attr.aria-label]="'Modifier le compte de ' + a.firstName + ' ' + a.lastName"
-                matTooltip="Modifier"
+                [attr.aria-label]="editLabel(a)"
+                [matTooltip]="editLabel(a)"
                 (click)="openEdit(a)"
               >
                 <mat-icon>edit</mat-icon>

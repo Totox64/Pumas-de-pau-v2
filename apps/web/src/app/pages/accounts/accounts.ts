@@ -254,6 +254,15 @@ export class Accounts implements OnInit {
     }
   }
 
+  /**
+   * Label of the edit button: the same text goes to `aria-label` and to the
+   * tooltip, so the CDK skips the `aria-describedby` and the screen reader
+   * does not announce "Modifier" twice.
+   */
+  protected editLabel(account: AccountDto): string {
+    return `Modifier le compte de ${account.firstName} ${account.lastName}`;
+  }
+
   protected openEdit(account: AccountDto): void {
     const data: AccountEditDialogData = {
       account,

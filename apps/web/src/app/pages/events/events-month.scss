@@ -180,10 +180,12 @@
   margin-right: 4px;
 }
 // Day card: same state colours as the list (gold warning, ink lock), right
-// after the time range.
+// after the time range. `--pumas-gold-text`, as in the list: the plain gold
+// is 2.1:1 on white, below the 3:1 required for a meaningful icon (WCAG
+// 1.4.11), and the dark gold drops to 2.7:1 on a hovered list row.
 .month__time .month__state {
   margin: 0 0 0 var(--space-2);
-  color: var(--pumas-gold);
+  color: var(--pumas-gold-text);
   &[data-icon='lock'] {
     color: var(--ink);
   }

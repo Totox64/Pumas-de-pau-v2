@@ -379,6 +379,16 @@ describe('EventDetailsDialog — admin officiels', () => {
     admin: { candidates: CANDIDATES },
   };
 
+  it('le résumé d’encadrement précède « Supprimer » dans le DOM (ordre de lecture = ordre affiché)', () => {
+    const { el } = setup({ item: { ...MATCH, editable: true } }, ADMIN);
+    const summary = el.querySelector('[data-testid="lock-summary"]') as Element;
+    const remove = el.querySelector('[data-testid="delete"]') as Element;
+    expect(
+      summary.compareDocumentPosition(remove) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('candidats par poste avec case « Retenir » active sur les seuls présents ; pied de dialogue résume ; Verrouiller envoie la sélection', () => {
     const { el, c, http, fixture } = setup({}, ADMIN);
     const admin = el.querySelector('[data-testid="admin"]')!;

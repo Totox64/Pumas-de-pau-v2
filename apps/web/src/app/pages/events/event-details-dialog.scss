@@ -302,10 +302,10 @@
 .details__nowrap {
   white-space: nowrap;
 }
-// Footer: the staffing summary on its own line, then "Supprimer" and the
-// actions on one row.
+// Footer: the staffing summary on its own line (first in the DOM, so the
+// reading order matches the display), then "Supprimer" and the actions on
+// one row.
 .details__lock-summary {
-  order: -1;
   flex: 1 1 100%;
 }
 // Mobile: "Fermer" duplicates the header close button, so it is dropped

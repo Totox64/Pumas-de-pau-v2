@@ -5,6 +5,8 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   ActivatedRoute,
@@ -197,6 +199,21 @@ describe('Comptes (page bureau-admin)', () => {
     expect(rows[0]).toContain('Séniors M');
     expect(rows[1]).toContain('Laborde');
     expect(rows[2]).toContain('Sallaberry');
+  });
+
+  it('bouton « Modifier » : infobulle = aria-label (nom du compte), pas de description en doublon', async () => {
+    const { el, fixture } = setup();
+    const button = el.querySelector(
+      '[data-testid="account-row"] .accounts__actions button',
+    ) as HTMLButtonElement;
+    const label = button.getAttribute('aria-label');
+    expect(label).toBe('Modifier le compte de Julien Aguirre');
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="account-row"] .accounts__actions button'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe(label);
+    await fixture.whenStable();
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('marque la colonne triée (aria-sort sur l’en-tête, flèche de sens)', () => {

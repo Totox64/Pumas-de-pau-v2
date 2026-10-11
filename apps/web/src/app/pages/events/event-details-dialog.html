@@ -236,7 +236,11 @@
 </mat-dialog-content>
 
 <mat-dialog-actions class="dlg__actions">
-  @if (editable) {
+  @if (admin() && !locked()) {
+  <span class="details__muted details__lock-summary" data-testid="lock-summary"
+    >{{ lockSummary() }}</span
+  >
+  } @if (editable) {
   <button
     mat-button
     type="button"
@@ -247,10 +251,6 @@
   >
     Supprimer
   </button>
-  } @if (admin() && !locked()) {
-  <span class="details__muted details__lock-summary" data-testid="lock-summary"
-    >{{ lockSummary() }}</span
-  >
   }
   <span class="dlg__spacer"></span>
   <button
