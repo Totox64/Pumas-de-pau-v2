@@ -34,12 +34,26 @@
     <strong>{{ b.title }}</strong><span>{{ b.text }}</span>@if (b.code) {
     <span class="cons__code">{{ b.code }}</span> }
   </div>
+  } @if (isMatch && pending()) {
+  <div
+    class="cons__banner cons__banner--pending"
+    role="status"
+    data-testid="pending-banner"
+  >
+    <mat-icon inline>pending_actions</mat-icon>
+    <strong>Officiels à valider</strong>
+    <span>
+      {{ admin() ? 'Ajustez le besoin proposé puis validez : les officiels
+      éligibles seront prévenus.' : 'Le besoin en officiels attend la validation
+      de l’admin officiels ; les officiels ne voient pas encore ce match.' }}
+    </span>
+  </div>
   } @if (event.notes) {
   <section class="cons__section">
     <h3 class="cons__h">Notes</h3>
     <p class="cons__notes">{{ event.notes }}</p>
   </section>
-  } @if (isMatch) { @if (mine(); as m) {
+  } @if (isMatch) { @if (!pending() && mine(); as m) {
   <section class="cons__section cons__mine" data-testid="mine">
     <div class="cons__row">
       <h3 class="cons__h">Ma réponse</h3>
@@ -121,7 +135,33 @@
       >
       }
     </div>
-    @if (loading()) {
+    @if (showRequirementForm()) {
+    <div class="cons__requirement" data-testid="requirement-form">
+      <app-officiels-besoin-champs [formControl]="requirement" />
+      <div class="cons__answers">
+        @if (!pending()) {
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="cancel-requirement"
+          [disabled]="busy()"
+          (click)="cancelEditRequirement()"
+        >
+          Annuler
+        </button>
+        }
+        <button
+          mat-flat-button
+          type="button"
+          data-testid="validate-requirement"
+          [disabled]="busy()"
+          (click)="saveRequirement()"
+        >
+          {{ pending() ? 'Valider le besoin' : 'Enregistrer' }}
+        </button>
+      </div>
+    </div>
+    } @else { @if (loading()) {
     <p class="cons__muted">Chargement…</p>
     } @if (detail(); as d) {
     <table class="cons__table">
@@ -164,9 +204,9 @@
       Les réponses des officiels sont en cours. Vous voyez les compteurs, pas
       les personnes.
     </p>
-    } }
+    } } }
   </section>
-  @if (admin(); as a) {
+  @if (!pending() && admin(); as a) {
   <section class="cons__section" data-testid="admin">
     <h3 class="cons__h">{{ locked() ? 'Retenus' : 'Affectation' }}</h3>
     @if (!locked()) { @for (p of posts; track p) { @if
@@ -239,7 +279,7 @@
   >
     Supprimer
   </button>
-  } @if (admin() && !locked()) {
+  } @if (admin() && !pending() && !locked()) {
   <span class="cons__muted" data-testid="lock-summary"
     >{{ lockSummary() }}</span
   >
@@ -250,7 +290,17 @@
   <button mat-flat-button type="button" data-testid="edit" (click)="edit()">
     Modifier
   </button>
-  } @if (admin()) { @if (locked()) {
+  } @if (admin() && !pending() && !editingRequirement()) {
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="edit-requirement"
+    [disabled]="busy() || locked()"
+    (click)="startEditRequirement()"
+  >
+    Modifier le besoin
+  </button>
+  } @if (admin() && !pending()) { @if (locked()) {
   <button
     mat-stroked-button
     type="button"

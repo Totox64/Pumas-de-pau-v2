@@ -434,3 +434,161 @@ describe('EvenementConsultationDialogue — admin officiels', () => {
     http.expectOne('/api/events/e1/officiels').flush({ officials: ADMIN });
   });
 });
+
+const PENDING_ITEM: EventListItemDto = {
+  ...MATCH,
+  event: {
+    ...MATCH.event,
+    officialsValidatedAt: null,
+  } as EventListItemDto['event'],
+  officials: {
+    ...MATCH.officials!,
+    validated: false,
+    staffing: 'insufficient',
+  },
+};
+const PENDING_DETAIL: MatchOfficialsDetailDto = {
+  ...DETAIL,
+  validated: false,
+  admin: { candidates: [] },
+};
+const VALIDATED_ADMIN_DETAIL: MatchOfficialsDetailDto = {
+  ...DETAIL,
+  admin: { candidates: CANDIDATES },
+};
+
+describe('volet officiels à valider (DF-010)', () => {
+  it('éditeur : bandeau « Officiels à valider », pas de ligne d’effectif, pas de formulaire', () => {
+    const { el } = setup(
+      { item: { ...PENDING_ITEM, editable: true } },
+      { ...PENDING_DETAIL, admin: null },
+    );
+    expect(
+      el.querySelector('[data-testid="pending-banner"]')?.textContent,
+    ).toContain('Officiels à valider');
+    expect(el.querySelector('[data-testid="staffing"]')).toBeNull();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+  });
+
+  it('officiel-admin : formulaire pré-rempli, « Valider le besoin » → PUT …/officiels/besoin, fenêtre validée, résultat changed', () => {
+    const { el, http, fixture, close } = setup(
+      { item: PENDING_ITEM },
+      PENDING_DETAIL,
+    );
+    expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    const req = http.expectOne('/api/events/e1/officiels/besoin');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ officials: REQ });
+    req.flush({
+      event: {
+        ...PENDING_ITEM.event,
+        officialsValidatedAt: '2026-09-21T10:00:00.000Z',
+      },
+      officials: VALIDATED_ADMIN_DETAIL,
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pending-banner"]')).toBeNull();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    expect(el.querySelector('[data-testid="lock"]')).not.toBeNull();
+    (
+      el.querySelector(
+        'mat-dialog-actions button[mat-stroked-button]',
+      ) as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('officiel-admin, match validé : « Modifier le besoin » ouvre le formulaire, « Enregistrer » envoie, « Annuler » referme ; désactivé si verrouillé', () => {
+    const { el, http, fixture } = setup(
+      { item: MATCH },
+      VALIDATED_ADMIN_DETAIL,
+    );
+    const edit = el.querySelector(
+      '[data-testid="edit-requirement"]',
+    ) as HTMLButtonElement;
+    expect(edit.disabled).toBe(false);
+    edit.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    (
+      el.querySelector(
+        '[data-testid="cancel-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    (
+      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush({ event: MATCH.event, officials: VALIDATED_ADMIN_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+
+    const locked = setup(
+      { item: MATCH },
+      {
+        ...VALIDATED_ADMIN_DETAIL,
+        locked: true,
+        lockedAt: '2026-09-20T10:00:00.000Z',
+      },
+    );
+    expect(
+      (
+        locked.el.querySelector(
+          '[data-testid="edit-requirement"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('erreurs mappées : OFFICIALS_NOT_VALIDATED sur le verrou, MATCH_LOCKED sur la validation', () => {
+    const { el, http, fixture } = setup({ item: PENDING_ITEM }, PENDING_DETAIL);
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'MATCH_LOCKED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'arrêtée',
+    );
+
+    const v = setup({ item: MATCH }, VALIDATED_ADMIN_DETAIL);
+    (v.el.querySelector('[data-testid="lock"]') as HTMLButtonElement).click();
+    v.http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush(
+        { error: { code: 'OFFICIALS_NOT_VALIDATED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    v.http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    v.fixture.detectChanges();
+    expect(v.el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Validez d’abord le besoin',
+    );
+  });
+});

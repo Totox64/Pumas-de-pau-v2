@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -10,6 +11,7 @@ import {
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import {
+  EMPTY_REQUIREMENT,
   EVENEMENTS_ERROR_CODES,
   OFFICIAL_POSTS,
 } from '@pumas/shared-contracts';
@@ -19,10 +21,13 @@ import type {
   MatchOfficialsSummaryDto,
   OfficialCandidateDto,
   OfficialPost,
+  OfficialsRequirement,
 } from '@pumas/shared-contracts';
 import { EvenementsService } from '../../core/evenements/evenements.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { OfficielsBesoinChamps } from '../../shared/officiels/officiels-besoin-champs';
 import {
+  PENDING_LABEL,
   POST_LABELS,
   diplomaShort,
   formatLockedAt,
@@ -72,6 +77,8 @@ export type EvenementConsultationResult =
     MatCheckboxModule,
     MatDialogModule,
     MatIconModule,
+    OfficielsBesoinChamps,
+    ReactiveFormsModule,
     StatutOfficiel,
   ],
   templateUrl: './evenement-consultation-dialogue.html',
@@ -119,6 +126,21 @@ export class EvenementConsultationDialogue {
     arbitre: [],
     scoreur: [],
   });
+  /** Officials facet pending (`officialsValidatedAt === null`): editors and admins see a banner, officials never see the match. */
+  protected readonly pending = computed(() => {
+    const d = this.detail();
+    if (d) return !d.validated;
+    return (
+      this.event.type === 'match' && this.event.officialsValidatedAt === null
+    );
+  });
+  /** Admin is editing an already validated requirement. */
+  protected readonly editingRequirement = signal(false);
+  protected readonly requirement = new FormControl<OfficialsRequirement>(
+    this.event.type === 'match' ? this.event.officials : EMPTY_REQUIREMENT,
+    { nonNullable: true },
+  );
+  protected readonly pendingLabel = PENDING_LABEL;
   private changed = false;
 
   protected readonly locked = computed(
@@ -158,6 +180,13 @@ export class EvenementConsultationDialogue {
       this.mine()!.eligiblePosts.length > 0,
   );
   protected readonly admin = computed(() => this.detail()?.admin ?? null);
+  /** The inline requirement form is shown to the admin while pending, or on demand once validated (never when locked). */
+  protected readonly showRequirementForm = computed(
+    () =>
+      !!this.admin() &&
+      !this.locked() &&
+      (this.pending() || this.editingRequirement()),
+  );
   /** Candidats d'un poste : éligibles ou ayant répondu sur ce poste, l'admin ne coche que les présents du poste. */
   protected readonly candidatesOf = (
     post: OfficialPost,
@@ -201,6 +230,7 @@ export class EvenementConsultationDialogue {
     this.evenements.officials(this.event.id).subscribe({
       next: (d) => {
         this.detail.set(d);
+        this.requirement.setValue(d.requirement);
         this.loading.set(false);
         this.selection.set({ arbitre: [], scoreur: [] });
       },
@@ -258,6 +288,37 @@ export class EvenementConsultationDialogue {
     }));
   }
 
+  protected startEditRequirement(): void {
+    const d = this.detail();
+    if (d) this.requirement.setValue(d.requirement);
+    this.editingRequirement.set(true);
+  }
+
+  protected cancelEditRequirement(): void {
+    this.editingRequirement.set(false);
+  }
+
+  /** Validates (pending) or saves (validated) the requirement through the same route. */
+  protected saveRequirement(): void {
+    this.busy.set(true);
+    this.banner.set(null);
+    this.evenements
+      .validateOfficials(this.event.id, this.requirement.value)
+      .subscribe({
+        next: (d) => {
+          this.busy.set(false);
+          this.changed = true;
+          this.editingRequirement.set(false);
+          this.detail.set(d);
+          this.requirement.setValue(d.requirement);
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.handleError(apiErrorCode(err), 'requirement');
+        },
+      });
+  }
+
   protected lock(): void {
     this.busy.set(true);
     this.banner.set(null);
@@ -295,7 +356,7 @@ export class EvenementConsultationDialogue {
 
   private handleError(
     code: string | undefined,
-    action: 'response' | 'lock',
+    action: 'response' | 'lock' | 'requirement',
   ): void {
     switch (code) {
       case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
@@ -305,7 +366,9 @@ export class EvenementConsultationDialogue {
           text:
             action === 'response'
               ? 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.'
-              : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
+              : action === 'requirement'
+                ? 'Le besoin ne peut plus changer : déverrouillez d’abord la liste.'
+                : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
           code: 'MATCH_LOCKED · 409',
         });
         this.loadDetail();
@@ -336,6 +399,23 @@ export class EvenementConsultationDialogue {
           code: 'VALIDATION_ERROR · 400',
         });
         this.loadDetail();
+        break;
+      case EVENEMENTS_ERROR_CODES.OFFICIALS_NOT_VALIDATED:
+        this.banner.set({
+          tone: 'state',
+          title: 'Besoin non validé',
+          text: 'Validez d’abord le besoin en officiels : les présences ne sont pas ouvertes.',
+          code: 'OFFICIALS_NOT_VALIDATED · 409',
+        });
+        this.loadDetail();
+        break;
+      case EVENEMENTS_ERROR_CODES.NOT_A_MATCH:
+        this.banner.set({
+          tone: 'error',
+          title: 'Action impossible',
+          text: 'Cet événement n’est pas un match.',
+          code: 'NOT_A_MATCH · 400',
+        });
         break;
       case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
         this.ref.close({ kind: 'stale' });
