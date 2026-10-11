@@ -751,7 +751,7 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
     );
     expect((await body<{ event: MatchEventDto }>(r1)).event).toMatchObject({
       officials: REQ,
-      officialsValidatedAt: ok.officialsValidatedAt,
+      officialsValidatedAt: (ok as MatchEventDto).officialsValidatedAt,
     });
     const r2 = await admin(
       `/api/events/${pending.id}`,
