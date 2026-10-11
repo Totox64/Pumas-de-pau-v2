@@ -119,6 +119,8 @@ export class Evenements {
 
   /** A deep-linked event could not be opened (gone or not visible). */
   protected readonly deepLinkMissing = signal(false);
+  /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
+  private readonly pendingConsult = signal<EventListItemDto | null>(null);
 
   protected readonly today = todayLocal();
   protected readonly isBureauAdmin = computed(() =>
@@ -291,6 +293,14 @@ export class Evenements {
       },
     });
     this.applyDeepLink();
+    effect(() => {
+      const item = this.pendingConsult();
+      if (!item || !this.teamsLoaded()) return;
+      untracked(() => {
+        this.pendingConsult.set(null);
+        this.openConsult(item);
+      });
+    });
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
@@ -321,7 +331,7 @@ export class Evenements {
         // The stored view preference is left untouched (no storeView).
         this.chosenView.set('mois');
         this.setMonth(monthOf(dateOf(item.event.startsAt)));
-        this.openConsult(item);
+        this.pendingConsult.set(item);
       },
       error: (err: unknown) => {
         if (apiErrorCode(err) === EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND)

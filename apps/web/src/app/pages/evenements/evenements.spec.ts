@@ -101,6 +101,7 @@ interface Options {
   storedView?: string | null;
   diplomas?: string[];
   queryParams?: Record<string, string>;
+  flushTeams?: boolean;
 }
 
 function setup({
@@ -110,6 +111,7 @@ function setup({
   storedView = null,
   diplomas,
   queryParams = {},
+  flushTeams = true,
 }: Options = {}) {
   vi.useFakeTimers({ now: new Date(2026, 8, 21, 10, 0, 0), toFake: ['Date'] });
   localStorage.clear();
@@ -148,8 +150,10 @@ function setup({
   const fixture = TestBed.createComponent(Evenements);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/events/teams').flush({ teams });
-  fixture.detectChanges();
+  if (flushTeams) {
+    http.expectOne('/api/events/teams').flush({ teams });
+    fixture.detectChanges();
+  }
   return {
     fixture,
     http,
@@ -800,13 +804,12 @@ describe('Evenements — liens profonds (DF-010)', () => {
   );
 
   it('?evenement=<id> : charge l’évènement, se cale sur son mois en vue Mois, ouvre la consultation, nettoie l’URL', () => {
+    const nav = vi.spyOn(Router.prototype, 'navigate');
+    nav.mockResolvedValue(true);
     const { http, fixture, dialogOpen, c } = setup({
       roles: ['officiel'],
       queryParams: { evenement: 'deep' },
     });
-    const nav = vi
-      .spyOn(TestBed.inject(Router), 'navigate')
-      .mockResolvedValue(true);
     http.expectOne('/api/events/deep').flush(target);
     fixture.detectChanges();
     expect(c['month']()).toBe('2026-11');
@@ -818,6 +821,26 @@ describe('Evenements — liens profonds (DF-010)', () => {
     expect(dialogOpen).toHaveBeenCalledTimes(1);
     expect(dialogOpen.mock.calls[0][1].data.item.event.id).toBe('deep');
     expect(localStorage.getItem('evenements.vue')).toBeNull();
+    expect(nav).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    nav.mockRestore();
+  });
+
+  it('?evenement=<id> : la consultation attend les équipes et reçoit le nom de l’équipe', () => {
+    vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+    const { http, fixture, dialogOpen } = setup({
+      queryParams: { evenement: 'deep' },
+      flushTeams: false,
+    });
+    http.expectOne('/api/events/deep').flush(target);
+    fixture.detectChanges();
+    expect(dialogOpen).not.toHaveBeenCalled();
+    http.expectOne('/api/events/teams').flush({ teams: TEAMS });
+    fixture.detectChanges();
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(dialogOpen.mock.calls[0][1].data.teamName).toBe('U13');
   });
 
   it('?evenement inconnu ou invisible : 404 → message non bloquant, page utilisable, paramètre retiré de l’URL', () => {
