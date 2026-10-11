@@ -103,3 +103,35 @@ describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
     httpMock.verify();
   });
 });
+
+describe('Roster — en-tête de page', () => {
+  it('titre « Effectif » avant la réponse, puis « Effectif — Équipe 1 »', () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Effectif');
+
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe(
+      'Effectif — Équipe 1',
+    );
+  });
+
+  it("n'a que l'Espace coach en fil d'Ariane et aucun lien vers le référentiel", () => {
+    const { fixture, httpMock } = setup();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(
+      [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['/espace-coach']);
+    expect(
+      [...el.querySelectorAll('a')].some((a) =>
+        (a.getAttribute('href') ?? '').startsWith('/referentiel'),
+      ),
+    ).toBe(false);
+  });
+});

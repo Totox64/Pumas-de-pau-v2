@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { RouterLink } from '@angular/router';
+import { Crumb, Page } from '../../../shared/page/page';
 
 /**
  * Navigation hub of the **reference data** (US-002): entry point
@@ -12,8 +12,11 @@ import { RouterLink } from '@angular/router';
  */
 @Component({
   selector: 'app-reference-data-home',
-  imports: [RouterLink, MatCardModule, MatIconModule, MatListModule],
+  imports: [Page, RouterLink, MatIconModule, MatListModule],
   templateUrl: './reference-data-home.html',
-  styleUrl: './reference-data-home.scss',
 })
-export class ReferenceDataHome {}
+export class ReferenceDataHome {
+  protected readonly breadcrumb: readonly Crumb[] = [
+    { label: 'Bureau admin', link: '/bureau-admin' },
+  ];
+}

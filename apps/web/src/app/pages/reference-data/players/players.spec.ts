@@ -167,3 +167,21 @@ describe('Players (écran CRUD bureau-admin — US-002)', () => {
     httpMock.verify();
   });
 });
+
+describe('Players — en-tête de page', () => {
+  it("affiche le titre « Joueurs » et le fil d'Ariane vers le référentiel", () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Joueurs');
+    expect(
+      [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['/bureau-admin', '/referentiel']);
+    expect(
+      [...el.querySelectorAll('a')].some((a) =>
+        a.textContent?.trim().startsWith('←'),
+      ),
+    ).toBe(false);
+  });
+});

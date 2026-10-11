@@ -1,85 +1,87 @@
-<section class="reference-data-screen">
-  <a routerLink="/referentiel">&larr; Référentiel</a>
-
-  <mat-card class="reference-data-screen__form-card">
-    <mat-card-header>
-      <mat-card-title
-        >{{ editingId() ? 'Modifier la catégorie' : 'Nouvelle catégorie'
-        }}</mat-card-title
-      >
-    </mat-card-header>
-
-    <mat-card-content>
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <mat-form-field
-          appearance="outline"
-          class="reference-data-screen__field"
+<app-page width="narrow" heading="Catégories" [breadcrumb]="breadcrumb">
+  <div class="reference-data-screen">
+    <mat-card class="reference-data-screen__form-card">
+      <mat-card-header>
+        <mat-card-title
+          >{{ editingId() ? 'Modifier la catégorie' : 'Nouvelle catégorie'
+          }}</mat-card-title
         >
-          <mat-label>Nom</mat-label>
-          <input matInput formControlName="name" autocomplete="off" />
-          @if (form.controls.name.touched &&
-          form.controls.name.hasError('required')) {
-          <mat-error>Le nom est requis.</mat-error>
+      </mat-card-header>
+
+      <mat-card-content>
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <mat-form-field
+            appearance="outline"
+            class="reference-data-screen__field"
+          >
+            <mat-label>Nom</mat-label>
+            <input matInput formControlName="name" autocomplete="off" />
+            @if (form.controls.name.touched &&
+            form.controls.name.hasError('required')) {
+            <mat-error>Le nom est requis.</mat-error>
+            }
+          </mat-form-field>
+
+          @if (errorMessage()) {
+          <p class="reference-data-screen__error" role="alert">
+            {{ errorMessage() }}
+          </p>
           }
-        </mat-form-field>
 
-        @if (errorMessage()) {
-        <p class="reference-data-screen__error" role="alert">
-          {{ errorMessage() }}
-        </p>
-        }
+          <button
+            mat-flat-button
+            type="submit"
+            color="primary"
+            [disabled]="submitting()"
+          >
+            {{ editingId() ? 'Enregistrer' : 'Créer' }}
+          </button>
+          @if (editingId()) {
+          <button mat-button type="button" (click)="cancelEdit()">
+            Annuler
+          </button>
+          }
+        </form>
+      </mat-card-content>
+    </mat-card>
 
-        <button
-          mat-flat-button
-          type="submit"
-          color="primary"
-          [disabled]="submitting()"
-        >
-          {{ editingId() ? 'Enregistrer' : 'Créer' }}
-        </button>
-        @if (editingId()) {
-        <button mat-button type="button" (click)="cancelEdit()">Annuler</button>
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Catégories</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (loading()) {
+        <p>Chargement…</p>
+        } @else if (categories().length === 0) {
+        <p>Aucune catégorie pour le moment.</p>
+        } @else {
+        <mat-list>
+          @for (category of categories(); track category.id) {
+          <mat-list-item>
+            <span matListItemTitle>{{ category.name }}</span>
+            <div matListItemMeta class="reference-data-screen__actions">
+              <button
+                mat-icon-button
+                type="button"
+                (click)="edit(category)"
+                aria-label="Modifier"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="remove(category)"
+                aria-label="Supprimer"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          </mat-list-item>
+          }
+        </mat-list>
         }
-      </form>
-    </mat-card-content>
-  </mat-card>
-
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Catégories</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      @if (loading()) {
-      <p>Chargement…</p>
-      } @else if (categories().length === 0) {
-      <p>Aucune catégorie pour le moment.</p>
-      } @else {
-      <mat-list>
-        @for (category of categories(); track category.id) {
-        <mat-list-item>
-          <span matListItemTitle>{{ category.name }}</span>
-          <div matListItemMeta class="reference-data-screen__actions">
-            <button
-              mat-icon-button
-              type="button"
-              (click)="edit(category)"
-              aria-label="Modifier"
-            >
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              (click)="remove(category)"
-              aria-label="Supprimer"
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
-          </div>
-        </mat-list-item>
-        }
-      </mat-list>
-      }
-    </mat-card-content>
-  </mat-card>
-</section>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</app-page>

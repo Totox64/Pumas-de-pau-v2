@@ -10,13 +10,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
-import { RouterLink } from '@angular/router';
 import {
   REFERENTIEL_ERROR_CODES,
   type CategoryDto,
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { Crumb, Page } from '../../../shared/page/page';
 
 /**
  * **bureau-admin** screen: categories CRUD (US-002, AC1). List + Material
@@ -28,7 +28,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   selector: 'app-reference-data-categories',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
+    Page,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -40,6 +40,11 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   styleUrl: './categories.scss',
 })
 export class Categories implements OnInit {
+  protected readonly breadcrumb: readonly Crumb[] = [
+    { label: 'Bureau admin', link: '/bureau-admin' },
+    { label: 'Référentiel', link: '/referentiel' },
+  ];
+
   private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 

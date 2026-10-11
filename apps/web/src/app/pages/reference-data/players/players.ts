@@ -11,7 +11,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { RouterLink } from '@angular/router';
 import {
   REFERENTIEL_ERROR_CODES,
   type PlayerDto,
@@ -19,6 +18,7 @@ import {
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { Crumb, Page } from '../../../shared/page/page';
 
 /**
  * **bureau-admin** screen: CRUD of players + **team assignment** (US-002,
@@ -35,7 +35,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   selector: 'app-reference-data-players',
   imports: [
     ReactiveFormsModule,
-    RouterLink,
+    Page,
     MatButtonModule,
     MatCardModule,
     MatChipsModule,
@@ -48,6 +48,11 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   styleUrl: './players.scss',
 })
 export class Players implements OnInit {
+  protected readonly breadcrumb: readonly Crumb[] = [
+    { label: 'Bureau admin', link: '/bureau-admin' },
+    { label: 'Référentiel', link: '/referentiel' },
+  ];
+
   private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 

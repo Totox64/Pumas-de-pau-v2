@@ -22,6 +22,7 @@ import {
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { Crumb, Page } from '../../../shared/page/page';
 import { OfficielsBesoinChamps } from '../../../shared/officiels/officiels-besoin-champs';
 import { requirementSummary } from '../../../shared/officiels/officiels-affichage';
 
@@ -35,6 +36,7 @@ import { requirementSummary } from '../../../shared/officiels/officiels-affichag
   selector: 'app-reference-data-teams',
   imports: [
     ReactiveFormsModule,
+    Page,
     RouterLink,
     MatButtonModule,
     MatCardModule,
@@ -49,6 +51,11 @@ import { requirementSummary } from '../../../shared/officiels/officiels-affichag
   styleUrl: './teams.scss',
 })
 export class Teams implements OnInit {
+  protected readonly breadcrumb: readonly Crumb[] = [
+    { label: 'Bureau admin', link: '/bureau-admin' },
+    { label: 'Référentiel', link: '/referentiel' },
+  ];
+
   private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 

@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatListModule } from '@angular/material/list';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import type { EffectifDto } from '@pumas/shared-contracts';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
+import { Crumb, Page } from '../../../shared/page/page';
 
 /**
  * **Roster** view of a team (US-002, AC2): read-only, no input field. A
@@ -16,7 +17,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
  */
 @Component({
   selector: 'app-reference-data-roster',
-  imports: [RouterLink, MatCardModule, MatChipsModule, MatListModule],
+  imports: [Page, MatCardModule, MatChipsModule, MatListModule],
   templateUrl: './roster.html',
   styleUrl: './roster.scss',
 })
@@ -24,7 +25,14 @@ export class Roster implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly referenceData = inject(ReferentielService);
 
+  protected readonly breadcrumb: readonly Crumb[] = [
+    { label: 'Espace coach', link: '/espace-coach' },
+  ];
   protected readonly roster = signal<EffectifDto | null>(null);
+  protected readonly heading = computed(() => {
+    const roster = this.roster();
+    return roster ? `Effectif — ${roster.team.name}` : 'Effectif';
+  });
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 

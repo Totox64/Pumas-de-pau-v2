@@ -1,147 +1,149 @@
-<section class="reference-data-screen">
-  <a routerLink="/referentiel">&larr; Référentiel</a>
-
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title
-        >{{ editingId() ? 'Modifier le joueur' : 'Nouveau joueur'
-        }}</mat-card-title
-      >
-    </mat-card-header>
-
-    <mat-card-content>
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <mat-form-field
-          appearance="outline"
-          class="reference-data-screen__field"
+<app-page width="narrow" heading="Joueurs" [breadcrumb]="breadcrumb">
+  <div class="reference-data-screen">
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title
+          >{{ editingId() ? 'Modifier le joueur' : 'Nouveau joueur'
+          }}</mat-card-title
         >
-          <mat-label>Prénom</mat-label>
-          <input matInput formControlName="firstName" autocomplete="off" />
-          @if (form.controls.firstName.touched &&
-          form.controls.firstName.hasError('required')) {
-          <mat-error>Le prénom est requis.</mat-error>
-          }
-        </mat-form-field>
+      </mat-card-header>
 
-        <mat-form-field
-          appearance="outline"
-          class="reference-data-screen__field"
-        >
-          <mat-label>Nom</mat-label>
-          <input matInput formControlName="lastName" autocomplete="off" />
-          @if (form.controls.lastName.touched &&
-          form.controls.lastName.hasError('required')) {
-          <mat-error>Le nom est requis.</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="reference-data-screen__field"
-        >
-          <mat-label>Date de naissance</mat-label>
-          <input matInput type="date" formControlName="birthDate" />
-          @if (form.controls.birthDate.touched &&
-          form.controls.birthDate.hasError('required')) {
-          <mat-error>La date de naissance est requise.</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field
-          appearance="outline"
-          class="reference-data-screen__field"
-        >
-          <mat-label>Équipe (optionnel)</mat-label>
-          <mat-select formControlName="teamId">
-            <mat-option value="">Aucune</mat-option>
-            @for (team of teams(); track team.id) {
-            <mat-option [value]="team.id">{{ team.name }}</mat-option>
+      <mat-card-content>
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <mat-form-field
+            appearance="outline"
+            class="reference-data-screen__field"
+          >
+            <mat-label>Prénom</mat-label>
+            <input matInput formControlName="firstName" autocomplete="off" />
+            @if (form.controls.firstName.touched &&
+            form.controls.firstName.hasError('required')) {
+            <mat-error>Le prénom est requis.</mat-error>
             }
-          </mat-select>
-        </mat-form-field>
+          </mat-form-field>
 
-        @if (errorMessage()) {
-        <p class="reference-data-screen__error" role="alert">
-          {{ errorMessage() }}
-        </p>
-        }
+          <mat-form-field
+            appearance="outline"
+            class="reference-data-screen__field"
+          >
+            <mat-label>Nom</mat-label>
+            <input matInput formControlName="lastName" autocomplete="off" />
+            @if (form.controls.lastName.touched &&
+            form.controls.lastName.hasError('required')) {
+            <mat-error>Le nom est requis.</mat-error>
+            }
+          </mat-form-field>
 
-        <button
-          mat-flat-button
-          type="submit"
-          color="primary"
-          [disabled]="submitting()"
-        >
-          {{ editingId() ? 'Enregistrer' : 'Créer' }}
-        </button>
-        @if (editingId()) {
-        <button mat-button type="button" (click)="cancelEdit()">Annuler</button>
-        }
-      </form>
-    </mat-card-content>
-  </mat-card>
+          <mat-form-field
+            appearance="outline"
+            class="reference-data-screen__field"
+          >
+            <mat-label>Date de naissance</mat-label>
+            <input matInput type="date" formControlName="birthDate" />
+            @if (form.controls.birthDate.touched &&
+            form.controls.birthDate.hasError('required')) {
+            <mat-error>La date de naissance est requise.</mat-error>
+            }
+          </mat-form-field>
 
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Joueurs</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      @if (loading()) {
-      <p>Chargement…</p>
-      } @else if (players().length === 0) {
-      <p>Aucun joueur pour le moment.</p>
-      } @else {
-      <ul class="reference-data-screen__player-list">
-        @for (player of players(); track player.id) {
-        <li class="reference-data-screen__player-item">
-          <div class="reference-data-screen__player-main">
-            <span>
-              {{ player.firstName }} {{ player.lastName }} @if (player.isMinor)
-              {
-              <mat-chip class="reference-data-screen__minor-chip"
-                >Mineur</mat-chip
-              >
+          <mat-form-field
+            appearance="outline"
+            class="reference-data-screen__field"
+          >
+            <mat-label>Équipe (optionnel)</mat-label>
+            <mat-select formControlName="teamId">
+              <mat-option value="">Aucune</mat-option>
+              @for (team of teams(); track team.id) {
+              <mat-option [value]="team.id">{{ team.name }}</mat-option>
               }
-            </span>
-            <mat-form-field
-              appearance="outline"
-              subscriptSizing="dynamic"
-              class="reference-data-screen__team-select"
-            >
-              <mat-label>Équipe</mat-label>
-              <mat-select
-                [value]="player.teamId ?? ''"
-                (selectionChange)="assignTeam(player, $event.value)"
-              >
-                <mat-option value="">Aucune</mat-option>
-                @for (team of teams(); track team.id) {
-                <mat-option [value]="team.id">{{ team.name }}</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          @if (errorMessage()) {
+          <p class="reference-data-screen__error" role="alert">
+            {{ errorMessage() }}
+          </p>
+          }
+
+          <button
+            mat-flat-button
+            type="submit"
+            color="primary"
+            [disabled]="submitting()"
+          >
+            {{ editingId() ? 'Enregistrer' : 'Créer' }}
+          </button>
+          @if (editingId()) {
+          <button mat-button type="button" (click)="cancelEdit()">
+            Annuler
+          </button>
+          }
+        </form>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Joueurs</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        @if (loading()) {
+        <p>Chargement…</p>
+        } @else if (players().length === 0) {
+        <p>Aucun joueur pour le moment.</p>
+        } @else {
+        <ul class="reference-data-screen__player-list">
+          @for (player of players(); track player.id) {
+          <li class="reference-data-screen__player-item">
+            <div class="reference-data-screen__player-main">
+              <span>
+                {{ player.firstName }} {{ player.lastName }} @if
+                (player.isMinor) {
+                <mat-chip class="reference-data-screen__minor-chip"
+                  >Mineur</mat-chip
+                >
                 }
-              </mat-select>
-            </mat-form-field>
-          </div>
-          <div class="reference-data-screen__actions">
-            <button
-              mat-icon-button
-              type="button"
-              (click)="edit(player)"
-              aria-label="Modifier"
-            >
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              (click)="remove(player)"
-              aria-label="Supprimer"
-            >
-              <mat-icon>delete</mat-icon>
-            </button>
-          </div>
-        </li>
+              </span>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="reference-data-screen__team-select"
+              >
+                <mat-label>Équipe</mat-label>
+                <mat-select
+                  [value]="player.teamId ?? ''"
+                  (selectionChange)="assignTeam(player, $event.value)"
+                >
+                  <mat-option value="">Aucune</mat-option>
+                  @for (team of teams(); track team.id) {
+                  <mat-option [value]="team.id">{{ team.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="reference-data-screen__actions">
+              <button
+                mat-icon-button
+                type="button"
+                (click)="edit(player)"
+                aria-label="Modifier"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="remove(player)"
+                aria-label="Supprimer"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </div>
+          </li>
+          }
+        </ul>
         }
-      </ul>
-      }
-    </mat-card-content>
-  </mat-card>
-</section>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</app-page>

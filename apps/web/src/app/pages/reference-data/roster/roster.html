@@ -1,34 +1,34 @@
-<section class="reference-data-screen">
-  <a routerLink="/referentiel/equipes">&larr; Équipes</a>
-
-  @if (loading()) {
-  <p>Chargement…</p>
-  } @else if (errorMessage()) {
-  <p class="reference-data-screen__error" role="alert">{{ errorMessage() }}</p>
-  } @else if (roster(); as data) {
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Effectif — {{ data.team.name }}</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      @if (data.players.length === 0) {
-      <p>Aucun joueur rattaché à cette équipe pour le moment.</p>
-      } @else {
-      <mat-list>
-        @for (player of data.players; track player.id) {
-        <mat-list-item>
-          <span matListItemTitle>
-            {{ player.firstName }} {{ player.lastName }} @if (player.isMinor) {
-            <mat-chip class="reference-data-screen__minor-chip"
-              >Mineur</mat-chip
-            >
-            }
-          </span>
-        </mat-list-item>
+<app-page width="narrow" [heading]="heading()" [breadcrumb]="breadcrumb">
+  <div class="reference-data-screen">
+    @if (loading()) {
+    <p>Chargement…</p>
+    } @else if (errorMessage()) {
+    <p class="reference-data-screen__error" role="alert">
+      {{ errorMessage() }}
+    </p>
+    } @else if (roster(); as data) {
+    <mat-card>
+      <mat-card-content>
+        @if (data.players.length === 0) {
+        <p>Aucun joueur rattaché à cette équipe pour le moment.</p>
+        } @else {
+        <mat-list>
+          @for (player of data.players; track player.id) {
+          <mat-list-item>
+            <span matListItemTitle>
+              {{ player.firstName }} {{ player.lastName }} @if (player.isMinor)
+              {
+              <mat-chip class="reference-data-screen__minor-chip"
+                >Mineur</mat-chip
+              >
+              }
+            </span>
+          </mat-list-item>
+          }
+        </mat-list>
         }
-      </mat-list>
-      }
-    </mat-card-content>
-  </mat-card>
-  }
-</section>
+      </mat-card-content>
+    </mat-card>
+    }
+  </div>
+</app-page>
