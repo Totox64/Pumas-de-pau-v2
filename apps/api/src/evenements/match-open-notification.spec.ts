@@ -1,0 +1,173 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
+import type { Bindings } from '../bindings';
+import type { MatchEventDto } from '@pumas/shared-contracts';
+import { envoyerPush } from '../push/envoyer';
+import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
+import { UserRepository } from '../auth/users';
+import {
+  formatMatchStart,
+  matchOpenNotification,
+  notifyEligibleOfficialsOfOpenMatch,
+} from './match-open-notification';
+
+vi.mock('../push/envoyer', () => ({ envoyerPush: vi.fn() }));
+
+const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
+const MATCH: MatchEventDto = {
+  id: 'e1',
+  teamId: 't1',
+  type: 'match',
+  title: 'Pumas – Stade Nayais (Jean Dupont capitaine)',
+  startsAt: '2026-09-26T14:00',
+  endsAt: '2026-09-26T16:00',
+  meetingAt: null,
+  location: null,
+  notes: null,
+  officials: {
+    arbitre: { count: 1, minLevel: 2 },
+    scoreur: { count: 0, minLevel: null },
+  },
+  locked: false,
+  lockedAt: null,
+  officialsValidatedAt: '2026-09-20T10:00:00.000Z',
+  createdAt: '',
+  updatedAt: '',
+};
+const NOW = '2026-09-20T10:00';
+
+describe('formatMatchStart / matchOpenNotification', () => {
+  it('formate la date locale en français sans dépendre du fuseau du runtime', () => {
+    expect(formatMatchStart('2026-09-26T14:00')).toBe(
+      'samedi 26 septembre à 14:00',
+    );
+    expect(formatMatchStart('2026-01-01T09:05')).toBe(
+      'jeudi 1 janvier à 09:05',
+    );
+  });
+  it('contenu sans le titre libre : équipe, date, lien vers le match', () => {
+    expect(matchOpenNotification(MATCH, 'U15')).toEqual({
+      type: 'match-a-pourvoir',
+      titre: 'Match à pourvoir',
+      corps:
+        'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
+      url: '/evenements?evenement=e1',
+    });
+    expect(JSON.stringify(matchOpenNotification(MATCH, 'U15'))).not.toContain(
+      'Dupont',
+    );
+  });
+});
+
+describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
+  let db: FakeD1Database;
+  let env: Bindings;
+  let errorSpy: MockInstance;
+  const sendPushMock = vi.mocked(envoyerPush);
+
+  beforeEach(() => {
+    db = new FakeD1Database();
+    env = {
+      DB: db as unknown as D1Database,
+      CACHE: new FakeKVNamespace() as unknown as KVNamespace,
+    } as unknown as Bindings;
+    sendPushMock.mockReset().mockResolvedValue(undefined);
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  async function official(
+    email: string,
+    diplomas: string[],
+    roles: string[] = ['officiel'],
+  ): Promise<string> {
+    const user = await new UserRepository(db as unknown as D1Database).create({
+      email,
+      password: PASSWORD,
+      firstName: 'A',
+      lastName: 'B',
+      birthDate: '1990-01-01',
+    });
+    for (const role of roles) db.userRoles.push({ user_id: user.id, role });
+    for (const diploma of diplomas)
+      db.userDiplomas.push({ user_id: user.id, diploma });
+    return user.id;
+  }
+
+  it('cible les officiels éligibles sur un poste du besoin, sauf l’appelant ; ignore les autres', async () => {
+    const af2 = await official('af2@x.fr', ['AF2']);
+    await official('af1@x.fr', ['AF1']); // niveau insuffisant
+    await official('sf2@x.fr', ['SF2']); // poste non demandé
+    const self = await official(
+      'self@x.fr',
+      ['AF2'],
+      ['officiel', 'officiel-admin'],
+    );
+    await official('nodiploma@x.fr', []);
+
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', self, NOW);
+
+    expect(sendPushMock).toHaveBeenCalledTimes(1);
+    const [, ids, notification] = sendPushMock.mock.calls[0];
+    expect([...ids]).toEqual([af2]);
+    expect(notification).toEqual(matchOpenNotification(MATCH, 'U15'));
+  });
+
+  it('aucun envoi : besoin 0 × 0, match déjà commencé, aucun éligible', async () => {
+    await official('af2@x.fr', ['AF2']);
+    const empty = {
+      ...MATCH,
+      officials: {
+        arbitre: { count: 0, minLevel: null },
+        scoreur: { count: 0, minLevel: null },
+      },
+    };
+    await notifyEligibleOfficialsOfOpenMatch(env, empty, 'U15', 'x', NOW);
+    await notifyEligibleOfficialsOfOpenMatch(
+      env,
+      MATCH,
+      'U15',
+      'x',
+      '2026-09-26T14:00',
+    );
+    await notifyEligibleOfficialsOfOpenMatch(
+      env,
+      {
+        ...MATCH,
+        officials: { ...MATCH.officials, arbitre: { count: 1, minLevel: 3 } },
+      },
+      'U15',
+      'x',
+      NOW,
+    );
+    expect(sendPushMock).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it('ne rejette jamais (D1 en échec, envoi en échec)', async () => {
+    await official('af2@x.fr', ['AF2']);
+    sendPushMock.mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW),
+    ).resolves.toBeUndefined();
+    const broken = {
+      ...env,
+      DB: {
+        prepare: () => {
+          throw new Error('db down');
+        },
+      },
+    } as unknown as Bindings;
+    await expect(
+      notifyEligibleOfficialsOfOpenMatch(broken, MATCH, 'U15', 'x', NOW),
+    ).resolves.toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledTimes(2);
+  });
+});
