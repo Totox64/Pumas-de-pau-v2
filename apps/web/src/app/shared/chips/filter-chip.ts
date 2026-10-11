@@ -18,13 +18,17 @@ export function fromChip<T>(value: T | typeof ALL_CHIP | undefined): T | null {
 /**
  * A click on the already selected "all" chip deselects it in Material; put
  * the selection back, so "Tous" stays selected (and announced as such)
- * whenever no filter is active.
+ * whenever no filter is active. `allValue` is the value of the screen's
+ * "all" chip: `ALL_CHIP` when the state codes "no filter" as `null` (paired
+ * with `fromChip`), or a contract value such as the accounts filter `'tous'`. Returns `true` when the selection was put back (the event then
+ * carries no filter change).
  */
 export function keepAllChipSelected(
   event: MatChipListboxChange,
-  current: unknown,
-): void {
-  if (event.value === undefined && current === null) {
-    event.source.value = ALL_CHIP;
-  }
+  allActive: boolean,
+  allValue: unknown = ALL_CHIP,
+): boolean {
+  if (event.value !== undefined || !allActive) return false;
+  event.source.value = allValue;
+  return true;
 }

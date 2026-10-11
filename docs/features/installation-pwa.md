@@ -45,7 +45,7 @@ rappel textuel. Décidé et détaillé dans
 - Lien stylé maison (`app-shell__install-button`, contour or, icône Material
   `install_mobile`) vers `/installation`, **sans import Material
   supplémentaire** dans le shell (budget DT-022).
-- Repli des badges de rôle : `badgesReplies` replie les badges nommés en
+- Repli des badges de rôle : `badgesCollapsed` replie les badges nommés en
   vignette chiffrée dès **deux** rôles portés, ou dès **un seul** rôle quand
   le bouton « Installer » est affiché (pour préserver la place du titre de
   page en barre compacte). Voir aussi

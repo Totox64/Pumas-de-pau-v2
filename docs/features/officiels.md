@@ -228,8 +228,8 @@ par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
 Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
-`officiel-admin` (`canSeeComptes`), entrée « Événements » visible aussi à
-`officiel`/`officiel-admin` (`canSeeEvenements`).
+`officiel-admin` (`canSeeAccounts`), entrée « Événements » visible aussi à
+`officiel`/`officiel-admin` (`canSeeEvents`).
 
 ## Comment l'utiliser
 - **Répondre à un match** : se connecter avec un compte portant `officiel`,

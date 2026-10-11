@@ -41,6 +41,7 @@ import {
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
+import { keepAllChipSelected } from '../../shared/chips/filter-chip';
 import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
 import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
@@ -237,16 +238,9 @@ export class Accounts implements OnInit {
     this.filter.set(filter);
   }
 
-  /**
-   * Role chips: deselecting a chip returns to « Tous ». A click on the
-   * already selected « Tous » is deselected by Material while the filter does
-   * not change, so the selection is put back by hand.
-   */
+  /** Role chips: deselecting a chip returns to « Tous », which stays selected. */
   protected onFilterChange(event: MatChipListboxChange): void {
-    if (event.value === undefined && this.filter() === 'tous') {
-      event.source.value = 'tous';
-      return;
-    }
+    if (keepAllChipSelected(event, this.filter() === 'tous', 'tous')) return;
     this.setFilter(event.value ?? 'tous');
   }
 

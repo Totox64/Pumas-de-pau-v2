@@ -131,7 +131,7 @@ encart affiché à la fois, piloté par `push.etat` :
 |------|---------|
 | `desactive` | Bouton « Activer les notifications », message d'erreur éventuel. |
 | `active` | Bouton « M'envoyer une notification de test » (grisé pendant l'envoi, puis jusqu'à 10 s après une réponse acceptée ou `429`, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
-| `non-supporte` | Encart informatif : navigateur non compatible. |
+| `non-supporte` | Encart informatif, deux variantes selon `pushApiMissing` : API Push ou Notification absente → « Indisponibles sur ce navigateur » (ouvrir le site dans un navigateur récent) ; API présente mais aucun service worker actif (navigation privée, service worker bloqué, serveur de dev) → « Indisponibles pour le moment » (recharger, sinon changer de navigateur). |
 | `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
 | `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
 

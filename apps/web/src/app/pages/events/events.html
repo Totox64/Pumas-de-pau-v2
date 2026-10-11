@@ -96,7 +96,7 @@
         aria-label="Filtrer par équipe"
         [value]="filterTeam() ?? allChip"
         (change)="
-        keepAllChipSelected($event, filterTeam()); setFilterTeam(fromChip($event.value))
+        keepAllChipSelected($event, filterTeam() === null); setFilterTeam(fromChip($event.value))
       "
       >
         <mat-chip-option [value]="allChip" [selected]="filterTeam() === null"
@@ -115,7 +115,7 @@
         aria-label="Filtrer par type"
         [value]="filterType() ?? allChip"
         (change)="
-        keepAllChipSelected($event, filterType()); setFilterType(fromChip($event.value))
+        keepAllChipSelected($event, filterType() === null); setFilterType(fromChip($event.value))
       "
       >
         <mat-chip-option [value]="allChip" [selected]="filterType() === null"

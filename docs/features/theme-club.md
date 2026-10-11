@@ -108,7 +108,16 @@ les boutons Material au focus clavier (`styles.scss`).
 Câblage : la variante **Primaire** (noir) est appliquée **globalement** à tous
 les boutons pleins Material et aux bascules sélectionnées (`styles.scss`, cf. §I).
 Une variante **Or** en bouton plein exige donc une surcharge locale explicite des
-tokens de composant, sinon le noir global l'emporte.
+tokens de composant, sinon le noir global l'emporte. La variante **Texte** en
+lien d'action (« Créer un compte », « Se connecter ») passe par le mixin
+`text-link` (`apps/web/src/app/shared/styles/_components.scss`).
+
+**Dialogues** — en vue large, les dialogues sont ancrés en haut de l'écran
+(`DESKTOP_DIALOG_POSITION`, `top: 6vh`,
+`apps/web/src/app/shared/dialog/dialog-position.ts`) plutôt que centrés : la
+fenêtre ne saute pas quand son contenu change de hauteur. En compact, les
+écrans qui le prévoient les ouvrent en plein écran. Contenu défilant avec un
+ascenseur fin aux neutres de la charte (`styles.scss`).
 
 **Formulaires** — champ : rayon 2 px, bordure `1px solid #D4D2CA`, fond blanc,
 texte 15 px, padding 12/14 px.

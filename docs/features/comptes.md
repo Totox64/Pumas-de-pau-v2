@@ -147,7 +147,9 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   absente ou inconnue donnant « Tous » ; ignoré en périmètre
   `officiel-admin`, sans synchronisation ultérieure URL ↔ chips. Les chips
   sont dérivés de `ACCOUNT_FILTERS` avec une table de libellés exhaustive
-  basée sur `ROLE_LABELS`. Le paramètre `?filtre=` est la cible de la notification
+  basée sur `ROLE_LABELS` ; un nouveau clic sur « Tous » déjà actif le laisse
+  sélectionné (`keepAllChipSelected` de
+  `apps/web/src/app/shared/chips/filter-chip.ts`, valeur `'tous'`). Le paramètre `?filtre=` est la cible de la notification
   « nouveau compte » (`accountsUrl('sans-role')`, soit
   `/comptes?filtre=sans-role`, DF-009), y compris après une reconnexion
   (retour à la page demandée, voir

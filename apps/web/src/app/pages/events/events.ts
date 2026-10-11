@@ -60,7 +60,11 @@ import { DESKTOP_DIALOG_POSITION } from '../../shared/dialog/dialog-position';
 import { Page } from '../../shared/page/page';
 import { EventsList } from './events-list';
 import { EventsMonth } from './events-month';
-import { ALL_CHIP, fromChip, keepAllChipSelected } from './filter-chip';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 
 type View = 'liste' | 'mois';
 type Period = 'upcoming' | 'past';

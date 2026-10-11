@@ -318,16 +318,17 @@ courant**, pas l'historique du raisonnement.
   `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
   en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
   (lazy-loading, imports Material standalone ciblés, `@defer (on idle)` des
-  usages du shell : menu de compte, tooltips des badges de rôle). Un style
-  partagé par des écrans lazy passe par un mixin inclus par ces écrans, pas
-  par `styles.scss` ; un composant lazy qui stylise un overlay Material peut
-  passer en `ViewEncapsulation.None` avec un préfixe BEM unique.
+  usages du shell : menu de compte, tooltips des badges). Style partagé
+  par des écrans lazy : mixin inclus par ces écrans ; `styles.scss` ne garde
+  que les règles de base Material (boutons, bascules, focus, contenu de
+  dialogue) ; overlay stylé par un écran lazy : `ViewEncapsulation.None` et
+  préfixe BEM unique.
 - **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
   du shell) et runtime `@defer` dans l'initial ; le shell garde Material.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
   importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
-  `title` natif pour le tooltip (aucun détail au tap mobile) ; liens et
-  bouton natifs dans le shell (arbitrage : Material partout).
+  `title` natif pour le tooltip (aucun détail au tap mobile) ; shell en
+  éléments natifs (arbitrage : Material partout).
 - **Impact** : initial ~601 kB, marge ~70 kB ; dette assumée ~75 kB
   `MatNavList` + Forms ; vigilance sur tout import Material ou style global
   initial ; `libs/shared-contracts` en `"sideEffects": false`.

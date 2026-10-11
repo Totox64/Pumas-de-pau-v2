@@ -18,7 +18,7 @@
       aria-label="Filtrer par statut"
       [value]="status() ?? allChip"
       (change)="
-        keepAllChipSelected($event, status()); pickStatus(fromChip($event.value))
+        keepAllChipSelected($event, status() === null); pickStatus(fromChip($event.value))
       "
     >
       <mat-chip-option [value]="allChip" [selected]="status() === null"
@@ -38,7 +38,7 @@
       aria-label="Filtrer par effectif"
       [value]="staffing() ?? allChip"
       (change)="
-        keepAllChipSelected($event, staffing()); pickStaffing(fromChip($event.value))
+        keepAllChipSelected($event, staffing() === null); pickStaffing(fromChip($event.value))
       "
     >
       <mat-chip-option [value]="allChip" [selected]="staffing() === null"
@@ -58,7 +58,7 @@
       aria-label="Filtrer par équipe"
       [value]="team() ?? allChip"
       (change)="
-        keepAllChipSelected($event, team()); pickTeam(fromChip($event.value))
+        keepAllChipSelected($event, team() === null); pickTeam(fromChip($event.value))
       "
     >
       <mat-chip-option [value]="allChip" [selected]="team() === null"
@@ -78,7 +78,7 @@
       aria-label="Filtrer par type"
       [value]="type() ?? allChip"
       (change)="
-        keepAllChipSelected($event, type()); pickType(fromChip($event.value))
+        keepAllChipSelected($event, type() === null); pickType(fromChip($event.value))
       "
     >
       <mat-chip-option [value]="allChip" [selected]="type() === null"

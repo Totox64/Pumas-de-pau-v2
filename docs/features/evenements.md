@@ -151,7 +151,7 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   événements déjà chargés pour cette fenêtre (`EventsQuery` accepte bien
   `teamId`/`type` côté contrat et service, mais l'écran ne les utilise pas
   pour la requête réseau). Chips **Équipe**/**Type** inline en format
-  étendu ; en compact, dialogue plein écran (`EvenementsFiltresDialogue`,
+  étendu ; en compact, dialogue plein écran (`EventsFiltersDialog`,
   bouton ⋮) proposant les mêmes chips plus Statut/Effectif, chaque sélection
   s'appliquant en direct (callbacks `onTeam`/`onType`/`onStatus`/
   `onStaffing` branchés sur les setters de la page, bouton « Fermer » sans
@@ -170,7 +170,7 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
   équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
   « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle
-  `ALL_CHIP`, `pages/events/filter-chip.ts` : `mat-chip-listbox` traite
+  `ALL_CHIP`, `apps/web/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
   `null` comme « aucune sélection ») ; un nouveau clic sur « Tous » le
   laisse sélectionné (`keepAllChipSelected`).
 - **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant

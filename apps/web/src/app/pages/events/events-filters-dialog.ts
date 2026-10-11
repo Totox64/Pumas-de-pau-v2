@@ -18,7 +18,11 @@ import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
-import { ALL_CHIP, fromChip, keepAllChipSelected } from './filter-chip';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 
 export interface EventsFiltersDialogData {
   readonly teams: readonly EventTeamDto[];
