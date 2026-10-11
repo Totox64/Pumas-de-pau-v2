@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -10,6 +11,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { filter } from 'rxjs';
 import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
@@ -228,6 +230,19 @@ export class EventConsultationDialog {
   });
 
   constructor() {
+    // The dialog is opened with `disableClose`: Escape and backdrop clicks are
+    // routed to `close()` so that every close path reports `changed`.
+    this.ref
+      .backdropClick()
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.close());
+    this.ref
+      .keydownEvents()
+      .pipe(
+        filter((e) => e.key === 'Escape'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.close());
     if (this.isMatch) this.loadDetail();
   }
 

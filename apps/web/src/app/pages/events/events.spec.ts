@@ -679,6 +679,7 @@ describe('Events — officiels', () => {
     expect(dialogOpen).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
+        disableClose: true,
         data: expect.objectContaining({
           item: expect.objectContaining({
             event: expect.objectContaining({ id: 'm1' }),

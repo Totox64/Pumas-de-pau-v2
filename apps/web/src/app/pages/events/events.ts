@@ -491,6 +491,8 @@ export class Events {
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
         autoFocus: 'first-tabbable',
+        // Escape / backdrop are handled by the dialog itself (they report `changed`).
+        disableClose: true,
       })
       .afterClosed()
       .subscribe((result) => {

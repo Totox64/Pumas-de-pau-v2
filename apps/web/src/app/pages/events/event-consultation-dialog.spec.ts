@@ -10,7 +10,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   EventListItemDto,
@@ -98,6 +98,8 @@ function setup(
   detail: MatchOfficialsDetailDto | null = DETAIL,
 ) {
   const close = vi.fn();
+  const backdropClick$ = new Subject<MouseEvent>();
+  const keydownEvents$ = new Subject<KeyboardEvent>();
   const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -110,7 +112,14 @@ function setup(
         provide: MAT_DIALOG_DATA,
         useValue: { item: MATCH, teamName: 'U15', ...data },
       },
-      { provide: MatDialogRef, useValue: { close } },
+      {
+        provide: MatDialogRef,
+        useValue: {
+          close,
+          backdropClick: () => backdropClick$,
+          keydownEvents: () => keydownEvents$,
+        },
+      },
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
@@ -126,6 +135,8 @@ function setup(
     c: fixture.componentInstance,
     http,
     close,
+    backdropClick$,
+    keydownEvents$,
     dialogOpen,
     el: fixture.nativeElement as HTMLElement,
   };
@@ -240,6 +251,29 @@ describe('EventConsultationDialog — officiel', () => {
     });
     c['close']();
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('Échap ou clic sur le fond après un changement : fermeture en changed ; sans changement : undefined', () => {
+    const escape = new KeyboardEvent('keydown', { key: 'Escape' });
+    const changedEsc = setup();
+    changedEsc.c['changed'] = true;
+    changedEsc.keydownEvents$.next(escape);
+    expect(changedEsc.close).toHaveBeenCalledWith({ kind: 'changed' });
+
+    const changedBackdrop = setup();
+    changedBackdrop.c['changed'] = true;
+    changedBackdrop.backdropClick$.next(new MouseEvent('click'));
+    expect(changedBackdrop.close).toHaveBeenCalledWith({ kind: 'changed' });
+
+    const untouched = setup();
+    untouched.keydownEvents$.next(escape);
+    untouched.backdropClick$.next(new MouseEvent('click'));
+    expect(untouched.close).toHaveBeenCalledTimes(2);
+    expect(untouched.close).toHaveBeenCalledWith(undefined);
+
+    const other = setup();
+    other.keydownEvents$.next(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(other.close).not.toHaveBeenCalled();
   });
 
   it('chip de statut : icône + libellé, poste précisé une fois présent', () => {
