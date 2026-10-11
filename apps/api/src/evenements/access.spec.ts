@@ -185,6 +185,7 @@ describe('buildSummary', () => {
       NOW,
     );
     expect(s).toEqual({
+      validated: true,
       requirement: REQ,
       locked: false,
       lockedAt: null,
@@ -292,5 +293,60 @@ describe('buildDetail', () => {
       eligiblePosts: [],
       response: { response: 'absent' },
     });
+  });
+});
+
+const PENDING: MatchEventDto = { ...MATCH, officialsValidatedAt: null };
+
+describe('canSee — volet officiels à valider', () => {
+  const official: CallerAccess = {
+    userId: 'helene',
+    teamScope: new Set(),
+    officialsAdmin: false,
+    official: { arbitre: 2, scoreur: null },
+  };
+  const admin: CallerAccess = {
+    ...official,
+    userId: 'oa',
+    officialsAdmin: true,
+    official: null,
+  };
+  const editor: CallerAccess = {
+    ...official,
+    userId: 'coach',
+    teamScope: new Set(['t1']),
+    official: null,
+  };
+
+  it('officiel éligible : invisible tant que le volet est à valider, visible une fois validé', () => {
+    expect(canSee(official, PENDING, undefined)).toBe(false);
+    expect(canSee(official, MATCH, undefined)).toBe(true);
+  });
+  it('officiel-admin et éditeur voient le match à valider', () => {
+    expect(canSee(admin, PENDING, undefined)).toBe(true);
+    expect(canSee(editor, PENDING, undefined)).toBe(true);
+  });
+  it('officiel ayant répondu sur un match redevenu à valider : invisible (le volet prime)', () => {
+    expect(canSee(official, PENDING, row('helene', 'arbitre', 'present'))).toBe(
+      false,
+    );
+  });
+});
+
+describe('buildSummary / buildMine — validated', () => {
+  const both: CallerAccess = {
+    userId: 'helene',
+    teamScope: new Set(),
+    officialsAdmin: true,
+    official: { arbitre: 2, scoreur: null },
+  };
+  it('validated reflète le volet ; canRespond est faux tant que non validé', () => {
+    const pending = buildSummary(both, PENDING, [], officials, NOW);
+    expect(pending.validated).toBe(false);
+    expect(pending.mine?.canRespond).toBe(false);
+    expect(pending.mine?.eligiblePosts).toEqual(['arbitre']);
+    const ok = buildSummary(both, MATCH, [], officials, NOW);
+    expect(ok.validated).toBe(true);
+    expect(ok.mine?.canRespond).toBe(true);
   });
 });
