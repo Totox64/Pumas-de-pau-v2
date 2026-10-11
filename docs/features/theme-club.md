@@ -69,7 +69,7 @@ appel à un CDN tiers** (RGPD, DT-006 — pas de `<link>` vers Google Fonts) :
 les blocs de texte.
 
 ## D. Grille et espacements
-- Grille **12 colonnes**, gouttière 24 px, largeur de contenu max 1180 px.
+- Grille **12 colonnes**, gouttière 24 px, deux largeurs de contenu : 1180 px (`wide`, listes, calendrier, tableaux de bord) et 720 px (`narrow`, lecture, formulaires, réglages), portées par `app-page` (DT-041).
   Mobile : 4 colonnes, gouttière 16 px.
 - **Échelle d'espacement 4 px** : `4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96`.
   Aucune valeur hors échelle.
@@ -164,6 +164,28 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   filet or vertical), pied avec email et déconnexion (ou bouton « Connexion »
   seul si anonyme).
 
+### En-tête de page
+Chaque page routée s'ouvre sur le même en-tête, porté par `app-page` (DT-041) :
+1. **Contexte** : `--font-label` 13 px, graisse 700, `letter-spacing: 0.16em`,
+   capitales. Sur une page imbriquée, un fil d'Ariane (`aria-label="Fil d'Ariane"`) :
+   ancêtres en `--pumas-gold-text`, page courante en `--grey-700`
+   (`aria-current="page"`), séparateur `<mat-icon>chevron_right</mat-icon>` en
+   `--grey-400`. Sur une page de premier niveau, un sur-titre en `--pumas-gold-text`.
+2. **Titre** : l'unique `h1` de la page, 40 px / 44 px graisse 700,
+   `letter-spacing: -0.025em`, `--ink`, `text-wrap: balance`.
+3. **Résumé** : 15 px / 24 px, `--grey-700`, facultatif.
+4. **Actions** : alignées à droite du bloc titre (écart `--space-6`), facultatives.
+
+Espacements : contexte → titre `--space-1`, titre → résumé `--space-2`, en-tête →
+contenu `--space-8`. Le contexte est soit un fil d'Ariane (ancêtres déclarés par la
+page, page courante ajoutée par le composant), soit un sur-titre, jamais les deux.
+En compact (< 960 px), le `h1` est masqué visuellement (la barre du shell porte déjà
+le titre, DT-037) et les actions passent sous le titre.
+
+Une page enveloppe son contenu dans `<app-page heading="…">`, projette son résumé
+avec l'attribut `pageSummary` et ses actions avec `pageActions` ; voir
+`apps/web/src/app/shared/page/`. Décision : DT-041.
+
 ## F. Données sportives
 - **Tableau de résultats** : en-tête `--grey-50` en Narrow capitales `--grey-400` ;
   lignes 15 px séparées par `1px solid #F0EFE9` ; date en `--grey-700`, rencontre
@@ -184,7 +206,9 @@ blanc (utiliser `--pumas-gold-text`) ; dégradés, biseaux, ombres portées sur 
 texte ; plus de deux graisses dans un même titre ; **toute couleur hors palette, y
 compris les couleurs par défaut d'Angular Material** ; emojis dans l'interface ;
 le logo clair sur fond clair (le placer sur une plaque `--black` ou utiliser une
-version foncée du mark).
+version foncée du mark). Un `h1`, un `max-width` de page ou un en-tête maison hors de `app-page` ;
+un titre de carte (`mat-card-title`) comme titre de page ; un lien « ← Retour » à la
+place du fil d'Ariane.
 
 ## H. Tokens — source unique de vérité
 Aucune valeur hexadécimale, taille de police ou espacement en dur dans un
@@ -254,7 +278,7 @@ Couche de thème sous `apps/web/src/styles/theme/` : tokens `:root`, pipeline
 Archivo Narrow), règle d'icônes (`_icons.scss`, cf. DT-030), le tout inclus depuis
 `apps/web/src/styles.scss`. Les binaires de police sont vendus sous
 `apps/web/public/theme/fonts/` (servis en statique, résidence UE). Un écran se
-construit exclusivement sur les tokens ci-dessus.
+construit exclusivement sur les tokens ci-dessus. Une nouvelle page commence par `<app-page>` (§E « En-tête de page »).
 
 ## Périmètre & limites connues
 - **Thème clair uniquement** ce périmètre ; dark mode non traité.
