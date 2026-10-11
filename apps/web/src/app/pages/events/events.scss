@@ -2,23 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-width: 1180px;
-  margin: 0 auto;
-}
-.ev__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-6);
-}
-.ev__title {
-  margin: 0;
-  font: var(--mat-sys-headline-medium);
-  letter-spacing: -0.025em;
 }
 .ev__summary {
-  margin: var(--space-2) 0 0;
   color: var(--grey-700);
 }
 .ev__actions {
@@ -110,24 +95,19 @@
 .ev__error {
   color: var(--mat-sys-error);
 }
-// Compact (< 960 px, see mockup screen 05): title (already in the top bar),
-// summary and inline filters hidden; the header only keeps the view toggle
-// (two equal segments, `flex:1`) followed by the ⋮ button opening the filters
-// dialog. Driven by `isCompact()`; the create button becomes a fixed floating
-// button (`.ev__fab`).
-.ev--compact .ev__headings,
+// Compact (< 960 px, see mockup screen 05): inline filters hidden; the title
+// is hidden by `app-page`, which keeps the summary. The actions only keep the
+// view toggle (two equal segments, `flex:1`) followed by the ⋮ button opening
+// the filters dialog. Driven by `isCompact()`; the create button becomes a
+// fixed floating button (`.ev__fab`).
 .ev--compact .ev__filters {
   display: none;
 }
-.ev--compact .ev__header {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-4);
-}
-.ev--compact .ev__actions {
+.ev__actions--compact {
+  flex: 1;
   flex-wrap: nowrap;
 }
-.ev--compact .ev__actions mat-button-toggle-group {
+.ev__actions--compact mat-button-toggle-group {
   display: flex;
   flex: 1;
   mat-button-toggle {

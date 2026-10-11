@@ -1,52 +1,13 @@
 // "Install the app" page — mockup screens 02 to 06. Mobile-first; from
-// 960 px, the header goes inline and the steps become a 4-column grid with
+// 960 px, the steps become a 4-column grid with
 // the illustration above the text (screen 06).
 .inst {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-width: 1000px;
-  margin: 0 auto;
 
   p {
     margin: 0;
-  }
-
-  // --- Header --------------------------------------------------------------
-  &__header {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-
-  &__heading {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    max-width: 600px;
-
-    h1 {
-      margin: 0;
-      font-size: 28px;
-      line-height: 1.12;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-    }
-  }
-
-  &__kicker {
-    font-family: var(--font-label);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--pumas-gold-text);
-  }
-
-  &__intro {
-    font-size: 15px;
-    line-height: 1.6;
-    color: var(--grey-700);
   }
 
   // OS picker: full width, 44 px touch target. Selected-state colors
@@ -314,24 +275,6 @@
   // --- Wide layout (screen 06) ---------------------------------------------
   @media (min-width: 960px) {
     gap: var(--space-8);
-    padding: var(--space-8) 0;
-
-    &__header {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: var(--space-8);
-    }
-
-    &__heading h1 {
-      font-size: 40px;
-      line-height: 1.1;
-    }
-
-    &__os {
-      width: auto;
-      flex: none;
-    }
 
     &__steps {
       display: grid;

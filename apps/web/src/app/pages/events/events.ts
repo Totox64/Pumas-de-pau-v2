@@ -56,6 +56,7 @@ import {
   EvenementsFiltresDialogue,
   type EvenementsFiltresData,
 } from './evenements-filtres-dialogue';
+import { Page } from '../../shared/page/page';
 import { EvenementsListe } from './evenements-liste';
 import { EvenementsMois } from './evenements-mois';
 
@@ -99,6 +100,7 @@ function storeView(view: View): void {
     MatSnackBarModule,
     EvenementsListe,
     EvenementsMois,
+    Page,
   ],
   templateUrl: './events.html',
   styleUrl: './events.scss',

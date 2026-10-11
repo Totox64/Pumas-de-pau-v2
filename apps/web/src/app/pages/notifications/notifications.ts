@@ -11,6 +11,7 @@ import { fromEvent } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ICONE_APP, type Os } from '../../core/pwa/guide-installation';
 import { InstallationService } from '../../core/pwa/installation.service';
+import { Page } from '../../shared/page/page';
 import {
   AbonnementSansReponseError,
   PushService,
@@ -25,7 +26,7 @@ import {
  */
 @Component({
   selector: 'app-notifications',
-  imports: [MatButton, MatIcon, RouterLink],
+  imports: [MatButton, MatIcon, Page, RouterLink],
   templateUrl: './notifications.html',
   styleUrl: './notifications.scss',
 })

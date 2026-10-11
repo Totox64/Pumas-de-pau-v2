@@ -1,141 +1,137 @@
 <!-- Mockup "Installation pages": screens 02 (Android + native), 03
      (panel states), 04 (iOS), 05 (already installed), 06 (wide). -->
-<section class="inst">
-  <header class="inst__header">
-    <div class="inst__heading">
-      <p class="inst__kicker">Application</p>
-      <h1>Installer l'application Pumas de Pau</h1>
-      <p class="inst__intro">
-        Retrouvez l'app sur votre écran d'accueil, comme une application
-        classique, sans passer par un store.
-      </p>
-    </div>
-    @if (!isInstalled()) {
-    <mat-button-toggle-group
-      class="inst__os"
-      [value]="chosenOs()"
-      (change)="chooseOs($event.value)"
-      aria-label="Système de votre appareil"
-      hideSingleSelectionIndicator
+<app-page kicker="Application" heading="Installer l'application Pumas de Pau">
+  <p pageSummary>
+    Retrouvez l'app sur votre écran d'accueil, comme une application classique,
+    sans passer par un store.
+  </p>
+  @if (!isInstalled()) {
+  <mat-button-toggle-group
+    pageActions
+    class="inst__os"
+    [value]="chosenOs()"
+    (change)="chooseOs($event.value)"
+    aria-label="Système de votre appareil"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="android" data-testid="os-android"
+      >Android</mat-button-toggle
     >
-      <mat-button-toggle value="android" data-testid="os-android"
-        >Android</mat-button-toggle
+    <mat-button-toggle value="ios" data-testid="os-ios"
+      >iPhone / iPad</mat-button-toggle
+    >
+  </mat-button-toggle-group>
+  }
+  <section class="inst">
+    @if (isInstalled()) {
+    <div class="inst__installed" role="status" data-testid="already-installed">
+      <img
+        [src]="appIcon"
+        alt=""
+        class="inst__installed-icon"
+        width="40"
+        height="40"
+      />
+      <div class="inst__installed-text">
+        <p class="inst__installed-title">
+          L'application est déjà installée sur cet appareil
+        </p>
+        <a routerLink="/" class="inst__link">Retour à l'accueil</a>
+      </div>
+    </div>
+    } @else { @if (chosenOs() === 'android') { @if (nativeOffered()) {
+    <div class="inst__native" data-testid="native">
+      <p>Votre navigateur permet l'installation en un geste.</p>
+      <button
+        mat-flat-button
+        type="button"
+        class="inst__native-button"
+        data-testid="install-now"
+        (click)="install()"
       >
-      <mat-button-toggle value="ios" data-testid="os-ios"
-        >iPhone / iPad</mat-button-toggle
-      >
-    </mat-button-toggle-group>
+        <mat-icon>install_mobile</mat-icon>
+        Installer maintenant
+      </button>
+    </div>
+    } @else if (result() === 'acceptee') {
+    <div
+      class="inst__native inst__native--feedback"
+      data-testid="native-accepted"
+    >
+      <mat-icon class="inst__native-check" aria-hidden="true">check</mat-icon>
+      <p>{{ feedbackMessages.acceptee }}</p>
+    </div>
+    } @else if (result() === 'refusee') {
+    <div
+      class="inst__native inst__native--feedback"
+      data-testid="native-dismissed"
+    >
+      <p>{{ feedbackMessages.refusee }}</p>
+    </div>
     }
-  </header>
+    <div class="inst__info" data-testid="info">
+      <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
+      <div>
+        <strong>Utilisez Chrome</strong>
+        <span
+          >Sur Android, c'est le chemin le plus fiable ; pour les autres
+          navigateurs, voir la note en bas de page.</span
+        >
+      </div>
+    </div>
+    } @else {
+    <div class="inst__info" data-testid="info">
+      <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
+      <div>
+        <strong>Utilisez Safari</strong>
+        <span
+          >Sur iOS, c'est le chemin le plus fiable ; les autres navigateurs le
+          proposent depuis iOS 16.4 mais pas tous.</span
+        >
+      </div>
+    </div>
+    } @if (nativeOffered()) {
+    <h2 class="inst__subtitle" data-testid="guide-subtitle">Ou pas à pas</h2>
+    }
+    <ol class="inst__steps" data-testid="steps">
+      @for (step of steps(); track step.image; let i = $index) {
+      <li class="inst__step">
+        <span class="inst__number" aria-hidden="true">{{ i + 1 }}</span>
+        <div class="inst__step-body">
+          <p class="inst__step-title">{{ step.titre }}</p>
+          <p class="inst__step-text">{{ step.texte }}</p>
+        </div>
+        <img
+          class="inst__illustration"
+          [src]="step.image"
+          [alt]="step.alt"
+          width="160"
+          loading="lazy"
+        />
+      </li>
+      }
+    </ol>
 
-  @if (isInstalled()) {
-  <div class="inst__installed" role="status" data-testid="already-installed">
-    <img
-      [src]="appIcon"
-      alt=""
-      class="inst__installed-icon"
-      width="40"
-      height="40"
-    />
-    <div class="inst__installed-text">
-      <p class="inst__installed-title">
-        L'application est déjà installée sur cet appareil
+    @if (chosenOs() === 'android') {
+    <details class="inst__note" data-testid="other-browsers-note">
+      <summary>
+        Autre navigateur (Samsung Internet, Firefox)
+        <mat-icon aria-hidden="true">expand_more</mat-icon>
+      </summary>
+      <p>
+        Ouvrez le menu du navigateur, touchez « Ajouter la page à » ou «
+        Installer », puis « Écran d'accueil ».
+      </p>
+    </details>
+    }
+
+    <footer class="inst__footer">
+      <p>
+        Une fois installée, l'app s'ouvre en plein écran et reste à jour toute
+        seule.
       </p>
       <a routerLink="/" class="inst__link">Retour à l'accueil</a>
-    </div>
-  </div>
-  } @else { @if (chosenOs() === 'android') { @if (nativeOffered()) {
-  <div class="inst__native" data-testid="native">
-    <p>Votre navigateur permet l'installation en un geste.</p>
-    <button
-      mat-flat-button
-      type="button"
-      class="inst__native-button"
-      data-testid="install-now"
-      (click)="install()"
-    >
-      <mat-icon>install_mobile</mat-icon>
-      Installer maintenant
-    </button>
-  </div>
-  } @else if (result() === 'acceptee') {
-  <div
-    class="inst__native inst__native--feedback"
-    data-testid="native-accepted"
-  >
-    <mat-icon class="inst__native-check" aria-hidden="true">check</mat-icon>
-    <p>{{ feedbackMessages.acceptee }}</p>
-  </div>
-  } @else if (result() === 'refusee') {
-  <div
-    class="inst__native inst__native--feedback"
-    data-testid="native-dismissed"
-  >
-    <p>{{ feedbackMessages.refusee }}</p>
-  </div>
-  }
-  <div class="inst__info" data-testid="info">
-    <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
-    <div>
-      <strong>Utilisez Chrome</strong>
-      <span
-        >Sur Android, c'est le chemin le plus fiable ; pour les autres
-        navigateurs, voir la note en bas de page.</span
-      >
-    </div>
-  </div>
-  } @else {
-  <div class="inst__info" data-testid="info">
-    <mat-icon class="inst__info-icon" aria-hidden="true">info</mat-icon>
-    <div>
-      <strong>Utilisez Safari</strong>
-      <span
-        >Sur iOS, c'est le chemin le plus fiable ; les autres navigateurs le
-        proposent depuis iOS 16.4 mais pas tous.</span
-      >
-    </div>
-  </div>
-  } @if (nativeOffered()) {
-  <h2 class="inst__subtitle" data-testid="guide-subtitle">Ou pas à pas</h2>
-  }
-  <ol class="inst__steps" data-testid="steps">
-    @for (step of steps(); track step.image; let i = $index) {
-    <li class="inst__step">
-      <span class="inst__number" aria-hidden="true">{{ i + 1 }}</span>
-      <div class="inst__step-body">
-        <p class="inst__step-title">{{ step.titre }}</p>
-        <p class="inst__step-text">{{ step.texte }}</p>
-      </div>
-      <img
-        class="inst__illustration"
-        [src]="step.image"
-        [alt]="step.alt"
-        width="160"
-        loading="lazy"
-      />
-    </li>
+    </footer>
     }
-  </ol>
-
-  @if (chosenOs() === 'android') {
-  <details class="inst__note" data-testid="other-browsers-note">
-    <summary>
-      Autre navigateur (Samsung Internet, Firefox)
-      <mat-icon aria-hidden="true">expand_more</mat-icon>
-    </summary>
-    <p>
-      Ouvrez le menu du navigateur, touchez « Ajouter la page à » ou « Installer
-      », puis « Écran d'accueil ».
-    </p>
-  </details>
-  }
-
-  <footer class="inst__footer">
-    <p>
-      Une fois installée, l'app s'ouvre en plein écran et reste à jour toute
-      seule.
-    </p>
-    <a routerLink="/" class="inst__link">Retour à l'accueil</a>
-  </footer>
-  }
-</section>
+  </section>
+</app-page>

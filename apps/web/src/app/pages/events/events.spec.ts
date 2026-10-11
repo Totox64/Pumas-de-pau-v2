@@ -168,6 +168,25 @@ describe('Events — vue par défaut et chargement', () => {
     );
   });
 
+  it('en-tête : un seul h1, résumé et vue dans app-page, plus d’en-tête propre', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    const h1s = el.querySelectorAll('h1');
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0].textContent).toContain('Événements');
+    expect(
+      el.querySelector('.page__summary [data-testid="summary"]'),
+    ).not.toBeNull();
+    expect(
+      el.querySelector('.page__actions mat-button-toggle-group'),
+    ).not.toBeNull();
+    expect(el.querySelector('.ev__headings')).toBeNull();
+    expect(el.querySelector('.ev__title')).toBeNull();
+  });
+
   it('« Nouvel événement » : le préfixe est une icône Material « add », pas un caractère « + »', () => {
     const { http, el } = setup();
     http

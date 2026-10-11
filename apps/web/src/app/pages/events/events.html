@@ -1,231 +1,241 @@
-<section class="ev" [class.ev--compact]="isCompact()">
-  <header class="ev__header">
-    <div class="ev__headings">
-      <h1 class="ev__title">Événements</h1>
-      @if (!noTeams() && !loadError()) {
-      <p class="ev__summary" data-testid="summary">
-        {{ counts().total }} événement{{ counts().total > 1 ? 's' : '' }} {{
-        view() === 'mois' ? 'en ' + monthName() : (period() === 'a-venir' ? 'à
-        venir' : 'passés') }} · <strong>{{ counts().matches }}</strong> match{{
-        counts().matches > 1 ? 's' : '' }} ·
-        <strong>{{ counts().trainings }}</strong> entraînement{{
-        counts().trainings > 1 ? 's' : '' }}
-      </p>
-      } @if (!isBureauAdmin() && teams().length > 0) {
-      <p class="ev__summary" data-testid="my-teams">
-        Vos équipes : <strong>{{ myTeamsLabel() }}</strong>
-      </p>
-      }
-    </div>
-    <div class="ev__actions">
-      <mat-button-toggle-group
-        [value]="view()"
-        (change)="setView($event.value)"
-        aria-label="Vue"
-        hideSingleSelectionIndicator
-      >
-        <mat-button-toggle value="mois">Mois</mat-button-toggle>
-        <mat-button-toggle value="liste">Liste</mat-button-toggle>
-      </mat-button-toggle-group>
-      @if (!isCompact()) { @if (canEdit()) {
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="new"
-        [disabled]="noTeams()"
-        (click)="openCreate()"
-      >
-        <mat-icon>add</mat-icon>Nouvel événement
-      </button>
-      } } @if (showFiltersButton()) { @if (isOfficial()) {
-      <span class="ev__counter" data-testid="status-counter"
-        >À répondre · {{ statusCounter() }}</span
-      >
-      }
-      <button
-        mat-icon-button
-        type="button"
-        class="ev__kebab"
-        data-testid="filters"
-        [attr.aria-label]="menuFiltersActive() ? 'Filtres (actifs)' : 'Filtres'"
-        (click)="openFilters()"
-      >
-        <mat-icon>more_vert</mat-icon>
-        @if (menuFiltersActive()) {
-        <span
-          class="ev__kebab-dot"
-          data-testid="filters-active"
-          aria-hidden="true"
-        ></span>
-        }
-      </button>
-      }
-    </div>
-  </header>
-
-  @if (teamsError()) {
-  <p class="ev__error" role="alert">Impossible de charger vos équipes.</p>
-  } @else if (noTeams()) {
-  <div class="ev__state" data-testid="no-team">
-    <span class="ev__kicker"
-      >{{ isBureauAdmin() ? 'Aucune équipe' : 'Coach sans équipe' }}</span
-    >
-    <h2 class="ev__state-title">
-      {{ isBureauAdmin() ? 'Aucune équipe dans le référentiel' : 'Aucune équipe
-      ne vous est rattachée' }}
-    </h2>
-    <p>
-      {{ isBureauAdmin() ? 'Créez une équipe dans le référentiel pour planifier
-      des événements.' : 'Demandez au bureau de vous rattacher à une équipe pour
-      créer et suivre des événements.' }}
-    </p>
-  </div>
-  } @else if (noDiplomas()) {
-  <div class="ev__state" data-testid="no-diplomas">
-    <span class="ev__kicker">Officiel sans diplôme</span>
-    <h2 class="ev__state-title">Aucun match ne vous attend</h2>
-    <p>
-      Vos diplômes ne sont pas encore enregistrés. Contactez l'admin officiels
-      pour être éligible aux matchs.
-    </p>
-  </div>
-  } @else {
-  <div class="ev__filters" role="group" aria-label="Filtres">
-    <span class="ev__filter-label">Équipe</span>
-    <mat-chip-listbox
-      aria-label="Filtrer par équipe"
-      [value]="filterTeam()"
-      (change)="setFilterTeam($event.value ?? null)"
-    >
-      <mat-chip-option [value]="null" [selected]="filterTeam() === null"
-        >Toutes</mat-chip-option
-      >
-      @for (t of teams(); track t.id) {
-      <mat-chip-option [value]="t.id" [selected]="filterTeam() === t.id"
-        >{{ t.name }}</mat-chip-option
-      >
-      }
-    </mat-chip-listbox>
-    @if (showType()) {
-    <span class="ev__filter-sep"></span>
-    <span class="ev__filter-label">Type</span>
-    <mat-chip-listbox
-      aria-label="Filtrer par type"
-      [value]="filterType()"
-      (change)="setFilterType($event.value ?? null)"
-    >
-      <mat-chip-option [value]="null" [selected]="filterType() === null"
-        >Tous</mat-chip-option
-      >
-      <mat-chip-option value="match" [selected]="filterType() === 'match'"
-        >Match</mat-chip-option
-      >
-      <mat-chip-option
-        value="entrainement"
-        [selected]="filterType() === 'entrainement'"
-        >Entraînement</mat-chip-option
-      >
-    </mat-chip-listbox>
-    }
-  </div>
-
-  @if (loadError()) {
-  <div class="ev__state ev__state--error" data-testid="load-error" role="alert">
-    <span class="ev__kicker ev__kicker--error">Erreur de chargement</span>
-    <h2 class="ev__state-title">Impossible de charger les événements</h2>
-    <p>
-      Vérifiez votre connexion, puis réessayez. Si le problème persiste,
-      contactez le bureau.
-    </p>
-    <button mat-flat-button type="button" data-testid="retry" (click)="load()">
-      Réessayer
-    </button>
-  </div>
-  } @else if (view() === 'mois') { @if (loading()) {
-  <p class="ev__loading">Chargement…</p>
-  }
-  <app-evenements-mois
-    [month]="month()"
-    [events]="visible()"
-    [today]="today"
-    [teamName]="teamName"
-    [selectedDay]="selectedDay()"
-    [compact]="isCompact()"
-    (monthChange)="setMonth($event)"
-    (select)="openConsult($event)"
-    (dayClick)="onDayClick($event)"
-  />
-  @if (emptyMonth()) { @if (emptyMonthFiltered()) {
-  <div class="ev__state" data-testid="empty-month-filtered">
-    <span class="ev__kicker">Filtre actif</span>
-    <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
-    <p>
-      Ce mois contient des événements, mais aucun ne correspond au filtre
-      équipe/type courant.
-    </p>
-    <button mat-stroked-button type="button" (click)="clearFilters()">
-      Réinitialiser les filtres
-    </button>
-  </div>
-  } @else {
-  <div class="ev__state" data-testid="empty-month">
-    <span class="ev__kicker">Mois vide</span>
-    <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
-    <p>
-      Cliquez sur un jour de la grille pour créer un événement à cette date.
-    </p>
-    <button mat-stroked-button type="button" (click)="goToday()">
-      Revenir à aujourd'hui
-    </button>
-  </div>
-  } } } @else {
-  <div class="ev__tabs" role="tablist">
-    <button
-      type="button"
-      role="tab"
-      class="ev__tab"
-      [class.ev__tab--active]="period() === 'a-venir'"
-      [attr.aria-selected]="period() === 'a-venir'"
-      (click)="setPeriod('a-venir')"
-    >
-      À venir
-    </button>
-    <button
-      type="button"
-      role="tab"
-      class="ev__tab"
-      [class.ev__tab--active]="period() === 'passe'"
-      [attr.aria-selected]="period() === 'passe'"
-      (click)="setPeriod('passe')"
-    >
-      Passé
-    </button>
-  </div>
-  @if (loading()) {
-  <p class="ev__loading">Chargement…</p>
-  }
-  <app-evenements-liste
-    [events]="visible()"
-    [today]="today"
-    [teamName]="teamName"
-    [compact]="isCompact()"
-    (select)="openConsult($event)"
-  />
-  <p class="ev__legend">
-    Fenêtre « À venir » : aujourd'hui → +12 mois · clic sur une ligne pour
-    consulter · un coach ne voit que ses équipes
+<app-page heading="Événements">
+  @if (!noTeams() && !loadError()) {
+  <p pageSummary class="ev__summary" data-testid="summary">
+    {{ counts().total }} événement{{ counts().total > 1 ? 's' : '' }} {{ view()
+    === 'mois' ? 'en ' + monthName() : (period() === 'a-venir' ? 'à venir' :
+    'passés') }} · <strong>{{ counts().matches }}</strong> match{{
+    counts().matches > 1 ? 's' : '' }} ·
+    <strong>{{ counts().trainings }}</strong> entraînement{{ counts().trainings
+    > 1 ? 's' : '' }}
   </p>
-  } } @if (isCompact() && !noTeams() && canEdit()) {
-  <div class="ev__fab">
+  } @if (!isBureauAdmin() && teams().length > 0) {
+  <p pageSummary class="ev__summary" data-testid="my-teams">
+    Vos équipes : <strong>{{ myTeamsLabel() }}</strong>
+  </p>
+  }
+  <div
+    pageActions
+    class="ev__actions"
+    [class.ev__actions--compact]="isCompact()"
+  >
+    <mat-button-toggle-group
+      [value]="view()"
+      (change)="setView($event.value)"
+      aria-label="Vue"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="mois">Mois</mat-button-toggle>
+      <mat-button-toggle value="liste">Liste</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (!isCompact()) { @if (canEdit()) {
     <button
       mat-flat-button
       type="button"
       data-testid="new"
       [disabled]="noTeams()"
-      (click)="openCreate(selectedDay() ?? undefined)"
+      (click)="openCreate()"
     >
       <mat-icon>add</mat-icon>Nouvel événement
     </button>
+    } } @if (showFiltersButton()) { @if (isOfficial()) {
+    <span class="ev__counter" data-testid="status-counter"
+      >À répondre · {{ statusCounter() }}</span
+    >
+    }
+    <button
+      mat-icon-button
+      type="button"
+      class="ev__kebab"
+      data-testid="filters"
+      [attr.aria-label]="menuFiltersActive() ? 'Filtres (actifs)' : 'Filtres'"
+      (click)="openFilters()"
+    >
+      <mat-icon>more_vert</mat-icon>
+      @if (menuFiltersActive()) {
+      <span
+        class="ev__kebab-dot"
+        data-testid="filters-active"
+        aria-hidden="true"
+      ></span>
+      }
+    </button>
+    }
   </div>
-  }
-</section>
+
+  <section class="ev" [class.ev--compact]="isCompact()">
+    @if (teamsError()) {
+    <p class="ev__error" role="alert">Impossible de charger vos équipes.</p>
+    } @else if (noTeams()) {
+    <div class="ev__state" data-testid="no-team">
+      <span class="ev__kicker"
+        >{{ isBureauAdmin() ? 'Aucune équipe' : 'Coach sans équipe' }}</span
+      >
+      <h2 class="ev__state-title">
+        {{ isBureauAdmin() ? 'Aucune équipe dans le référentiel' : 'Aucune
+        équipe ne vous est rattachée' }}
+      </h2>
+      <p>
+        {{ isBureauAdmin() ? 'Créez une équipe dans le référentiel pour
+        planifier des événements.' : 'Demandez au bureau de vous rattacher à une
+        équipe pour créer et suivre des événements.' }}
+      </p>
+    </div>
+    } @else if (noDiplomas()) {
+    <div class="ev__state" data-testid="no-diplomas">
+      <span class="ev__kicker">Officiel sans diplôme</span>
+      <h2 class="ev__state-title">Aucun match ne vous attend</h2>
+      <p>
+        Vos diplômes ne sont pas encore enregistrés. Contactez l'admin officiels
+        pour être éligible aux matchs.
+      </p>
+    </div>
+    } @else {
+    <div class="ev__filters" role="group" aria-label="Filtres">
+      <span class="ev__filter-label">Équipe</span>
+      <mat-chip-listbox
+        aria-label="Filtrer par équipe"
+        [value]="filterTeam()"
+        (change)="setFilterTeam($event.value ?? null)"
+      >
+        <mat-chip-option [value]="null" [selected]="filterTeam() === null"
+          >Toutes</mat-chip-option
+        >
+        @for (t of teams(); track t.id) {
+        <mat-chip-option [value]="t.id" [selected]="filterTeam() === t.id"
+          >{{ t.name }}</mat-chip-option
+        >
+        }
+      </mat-chip-listbox>
+      @if (showType()) {
+      <span class="ev__filter-sep"></span>
+      <span class="ev__filter-label">Type</span>
+      <mat-chip-listbox
+        aria-label="Filtrer par type"
+        [value]="filterType()"
+        (change)="setFilterType($event.value ?? null)"
+      >
+        <mat-chip-option [value]="null" [selected]="filterType() === null"
+          >Tous</mat-chip-option
+        >
+        <mat-chip-option value="match" [selected]="filterType() === 'match'"
+          >Match</mat-chip-option
+        >
+        <mat-chip-option
+          value="entrainement"
+          [selected]="filterType() === 'entrainement'"
+          >Entraînement</mat-chip-option
+        >
+      </mat-chip-listbox>
+      }
+    </div>
+
+    @if (loadError()) {
+    <div
+      class="ev__state ev__state--error"
+      data-testid="load-error"
+      role="alert"
+    >
+      <span class="ev__kicker ev__kicker--error">Erreur de chargement</span>
+      <h2 class="ev__state-title">Impossible de charger les événements</h2>
+      <p>
+        Vérifiez votre connexion, puis réessayez. Si le problème persiste,
+        contactez le bureau.
+      </p>
+      <button
+        mat-flat-button
+        type="button"
+        data-testid="retry"
+        (click)="load()"
+      >
+        Réessayer
+      </button>
+    </div>
+    } @else if (view() === 'mois') { @if (loading()) {
+    <p class="ev__loading">Chargement…</p>
+    }
+    <app-evenements-mois
+      [month]="month()"
+      [events]="visible()"
+      [today]="today"
+      [teamName]="teamName"
+      [selectedDay]="selectedDay()"
+      [compact]="isCompact()"
+      (monthChange)="setMonth($event)"
+      (select)="openConsult($event)"
+      (dayClick)="onDayClick($event)"
+    />
+    @if (emptyMonth()) { @if (emptyMonthFiltered()) {
+    <div class="ev__state" data-testid="empty-month-filtered">
+      <span class="ev__kicker">Filtre actif</span>
+      <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
+      <p>
+        Ce mois contient des événements, mais aucun ne correspond au filtre
+        équipe/type courant.
+      </p>
+      <button mat-stroked-button type="button" (click)="clearFilters()">
+        Réinitialiser les filtres
+      </button>
+    </div>
+    } @else {
+    <div class="ev__state" data-testid="empty-month">
+      <span class="ev__kicker">Mois vide</span>
+      <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
+      <p>
+        Cliquez sur un jour de la grille pour créer un événement à cette date.
+      </p>
+      <button mat-stroked-button type="button" (click)="goToday()">
+        Revenir à aujourd'hui
+      </button>
+    </div>
+    } } } @else {
+    <div class="ev__tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        class="ev__tab"
+        [class.ev__tab--active]="period() === 'a-venir'"
+        [attr.aria-selected]="period() === 'a-venir'"
+        (click)="setPeriod('a-venir')"
+      >
+        À venir
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="ev__tab"
+        [class.ev__tab--active]="period() === 'passe'"
+        [attr.aria-selected]="period() === 'passe'"
+        (click)="setPeriod('passe')"
+      >
+        Passé
+      </button>
+    </div>
+    @if (loading()) {
+    <p class="ev__loading">Chargement…</p>
+    }
+    <app-evenements-liste
+      [events]="visible()"
+      [today]="today"
+      [teamName]="teamName"
+      [compact]="isCompact()"
+      (select)="openConsult($event)"
+    />
+    <p class="ev__legend">
+      Fenêtre « À venir » : aujourd'hui → +12 mois · clic sur une ligne pour
+      consulter · un coach ne voit que ses équipes
+    </p>
+    } } @if (isCompact() && !noTeams() && canEdit()) {
+    <div class="ev__fab">
+      <button
+        mat-flat-button
+        type="button"
+        data-testid="new"
+        [disabled]="noTeams()"
+        (click)="openCreate(selectedDay() ?? undefined)"
+      >
+        <mat-icon>add</mat-icon>Nouvel événement
+      </button>
+    </div>
+    }
+  </section>
+</app-page>

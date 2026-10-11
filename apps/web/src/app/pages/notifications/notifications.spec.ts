@@ -89,6 +89,10 @@ describe('Notifications — en-tête et pied communs', () => {
     const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(html).toContain('Cet appareil');
     expect(q(fixture, 'h1')?.textContent).toContain('Notifications');
+    expect(q(fixture, '.page__kicker')?.textContent).toContain('Cet appareil');
+    expect(q(fixture, '.page__summary')?.textContent).toContain(
+      'Recevez les informations du club',
+    );
     expect(html).toContain(
       "Recevez les informations du club directement sur ce téléphone ou cet ordinateur, même quand l'application est fermée.",
     );

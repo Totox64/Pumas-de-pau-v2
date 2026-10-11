@@ -97,6 +97,8 @@ describe('Installation — en-tête et sélecteur', () => {
     expect(q(fixture, 'h1')?.textContent).toContain(
       "Installer l'application Pumas de Pau",
     );
+    expect(q(fixture, '.page__kicker')?.textContent).toContain('Application');
+    expect(q(fixture, '.page__actions mat-button-toggle-group')).toBeTruthy();
     expect(html).toContain('Application');
     expect(html).toContain('sans passer par un store');
   });
@@ -324,6 +326,7 @@ describe('Installation — app déjà installée (standalone)', () => {
       "Retour à l'accueil",
     );
     expect(q(fixture, '[data-testid="os-android"]')).toBeFalsy();
+    expect(q(fixture, '.page__actions mat-button-toggle-group')).toBeFalsy();
     expect(q(fixture, '[data-testid="steps"]')).toBeFalsy();
     expect(q(fixture, '[data-testid="native"]')).toBeFalsy();
   });

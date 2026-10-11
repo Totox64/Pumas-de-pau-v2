@@ -15,6 +15,7 @@ import {
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
 import { estOs, ICONE_APP, type Os } from '../../core/pwa/guide-installation';
+import { Page } from '../../shared/page/page';
 import { ETAPES } from './installation.etapes';
 
 /**
@@ -40,7 +41,7 @@ const FEEDBACK_MESSAGES = {
  */
 @Component({
   selector: 'app-installation',
-  imports: [MatButtonToggleModule, MatButton, MatIcon, RouterLink],
+  imports: [MatButtonToggleModule, MatButton, MatIcon, Page, RouterLink],
   templateUrl: './installation.html',
   styleUrl: './installation.scss',
 })

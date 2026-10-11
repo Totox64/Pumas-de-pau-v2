@@ -207,6 +207,21 @@ describe('Comptes (page bureau-admin)', () => {
     expect(summary).toContain('1 sans rôle');
   });
 
+  it('en-tête : h1 « Comptes », fil d’Ariane bureau, résumé et recherche dans app-page', () => {
+    const { el } = setup();
+    expect(el.querySelector('h1')?.textContent).toContain('Comptes');
+    const links = Array.from(el.querySelectorAll('nav a')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toEqual(['/bureau-admin']);
+    expect(el.querySelector('.page__summary')?.textContent).toContain(
+      'sans rôle',
+    );
+    expect(
+      el.querySelector('.page__actions input[type="search"]'),
+    ).not.toBeNull();
+  });
+
   it('signale la ligne de l’utilisateur courant', () => {
     const { el } = setup();
     expect(
@@ -332,7 +347,13 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
     expect(el.textContent).toContain('Aucun diplôme');
     expect(el.textContent).not.toContain('Naissance');
-    expect(el.querySelector('.accounts__breadcrumb')).toBeNull();
+    expect(el.querySelector('nav')).toBeNull();
+    expect(el.querySelector('.page__kicker')?.textContent).toContain(
+      'Officiels',
+    );
+    expect(el.querySelector('.page__summary')?.textContent).toContain(
+      'vous gérez leurs diplômes',
+    );
     expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
   });
 
