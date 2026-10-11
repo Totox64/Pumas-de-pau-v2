@@ -3,11 +3,12 @@
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
  * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
- * `event_official_responses` / `push_subscriptions`. Not an SQL engine:
+ * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * cascade users → user_roles / user_teams / user_diplomas /
- * event_official_responses / push_subscriptions, teams →
+ * event_official_responses / push_subscriptions / push_outbox,
+ * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
  * event_official_responses.
  */
@@ -105,6 +106,17 @@ export interface PushSubscriptionFakeRow {
   created_at: string;
 }
 
+export interface PushOutboxFakeRow {
+  id: number;
+  endpoint: string;
+  user_id: string;
+  payload: string;
+  attempts: number;
+  next_attempt_at: string;
+  claimed_at: string | null;
+  created_at: string;
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -122,6 +134,8 @@ export class FakeD1Database {
   readonly matchOfficials: MatchOfficialsRow[] = [];
   readonly officialResponses: OfficialResponseRow[] = [];
   readonly pushSubscriptions: PushSubscriptionFakeRow[] = [];
+  readonly pushOutbox: PushOutboxFakeRow[] = [];
+  nextOutboxId = 1;
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
@@ -361,6 +375,58 @@ export class FakeStatement {
         ) as T[],
       };
     }
+    // ── push_outbox ──────────────────────────────────────────────────────
+    if (
+      sql.startsWith(
+        'UPDATE push_outbox SET claimed_at = ? WHERE id IN ( SELECT id FROM push_outbox WHERE next_attempt_at <= ? AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY id LIMIT ? ) RETURNING id',
+      )
+    ) {
+      const [claimedAt, nowIso, staleIso, limit] = a as [
+        string,
+        string,
+        string,
+        number,
+      ];
+      const due = db.pushOutbox
+        .filter(
+          (r) =>
+            r.next_attempt_at <= nowIso &&
+            (r.claimed_at === null || r.claimed_at < staleIso),
+        )
+        .sort((x, y) => x.id - y.id)
+        .slice(0, limit);
+      for (const r of due) r.claimed_at = claimedAt;
+      return { results: due.map((r) => ({ id: r.id })) as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT o.id, o.endpoint, o.user_id, o.payload, o.attempts, o.created_at, s.p256dh, s.auth, s.user_id AS current_user_id FROM push_outbox o JOIN push_subscriptions s ON s.endpoint = o.endpoint WHERE o.id IN (',
+      )
+    ) {
+      const ids = a as number[];
+      const rows = db.pushOutbox
+        .filter((o) => ids.includes(o.id))
+        .sort((x, y) => x.id - y.id)
+        .flatMap((o) => {
+          const s = db.pushSubscriptions.find((x) => x.endpoint === o.endpoint);
+          return s
+            ? [
+                {
+                  id: o.id,
+                  endpoint: o.endpoint,
+                  user_id: o.user_id,
+                  payload: o.payload,
+                  attempts: o.attempts,
+                  created_at: o.created_at,
+                  p256dh: s.p256dh,
+                  auth: s.auth,
+                  current_user_id: s.user_id,
+                },
+              ]
+            : [];
+        });
+      return { results: rows as T[] };
+    }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
@@ -437,6 +503,7 @@ export class FakeStatement {
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
       removeAll(db.pushSubscriptions, (r) => r.user_id === id);
+      removeAll(db.pushOutbox, (r) => r.user_id === id);
       return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────
@@ -810,10 +877,61 @@ export class FakeStatement {
         db.pushSubscriptions,
         (r) => r.endpoint === a[0] && r.user_id === a[1],
       );
+      if (!db.pushSubscriptions.some((s) => s.endpoint === a[0]))
+        removeAll(db.pushOutbox, (r) => r.endpoint === a[0]);
       return { success: true };
     }
     if (sql.startsWith('DELETE FROM push_subscriptions WHERE endpoint = ?')) {
       removeAll(db.pushSubscriptions, (r) => r.endpoint === a[0]);
+      removeAll(db.pushOutbox, (r) => r.endpoint === a[0]);
+      return { success: true };
+    }
+    // ── push_outbox ──────────────────────────────────────────────────────
+    if (
+      sql.startsWith(
+        'INSERT INTO push_outbox (endpoint, user_id, payload) VALUES',
+      )
+    ) {
+      for (let i = 0; i < a.length; i += 3) {
+        db.pushOutbox.push({
+          id: db.nextOutboxId++,
+          endpoint: a[i] as string,
+          user_id: a[i + 1] as string,
+          payload: a[i + 2] as string,
+          attempts: 0,
+          next_attempt_at: ts,
+          claimed_at: null,
+          created_at: ts,
+        });
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM push_outbox WHERE id IN (')) {
+      const ids = a as number[];
+      removeAll(db.pushOutbox, (r) => ids.includes(r.id));
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'UPDATE push_outbox SET attempts = attempts + 1, claimed_at = NULL, next_attempt_at = ? WHERE id IN (',
+      )
+    ) {
+      const [nextAttemptAt, ...ids] = a as [string, ...number[]];
+      for (const r of db.pushOutbox.filter((r) => ids.includes(r.id))) {
+        r.attempts += 1;
+        r.claimed_at = null;
+        r.next_attempt_at = nextAttemptAt;
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM push_subscriptions WHERE endpoint IN (')) {
+      const endpoints = a as string[];
+      removeAll(db.pushSubscriptions, (r) => endpoints.includes(r.endpoint));
+      removeAll(db.pushOutbox, (r) => endpoints.includes(r.endpoint));
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM push_outbox WHERE created_at < ?')) {
+      removeAll(db.pushOutbox, (r) => r.created_at < (a[0] as string));
       return { success: true };
     }
     throw new Error(`FakeD1.run: requête non gérée: ${sql}`);
