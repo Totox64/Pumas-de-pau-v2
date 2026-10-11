@@ -686,14 +686,13 @@ courant**, pas l'historique du raisonnement.
   ligne dont l'endpoint a changé de compte est jetée. Auto-test hors file.
 - **Pourquoi** : 50 sous-requêtes externes par invocation en free tier (DT-002) :
   un émetteur broadcast ne tient pas dans une requête entrante ; Queues payantes.
-- **Écarté** : Queues (payant) ; alarme de Durable Object (composant de plus pour
-  éviter des ticks à vide négligeables) ; Cron seul (un envoi unique attendrait
-  1 min) ; une ligne par compte (1 ligne = 1 à 10 fetchs, budget imprécis) ;
-  barème de retry fixe (cinq constantes, horizon décorrélé du TTL).
+- **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ;
+  Cron seul (un envoi unique attendrait 1 min) ; une ligne par compte (budget de
+  fetchs imprécis) ; barème de retry fixe (horizon décorrélé du TTL).
 - **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 par compte en free),
-  1 440 invocations/jour/env (~3 % du quota ; passer à `*/5` si besoin) ; 10 ms
-  CPU par Cron (baisser `OUTBOX_BATCH_SIZE` si dépassement) ; fake D1 étendu
-  (requêtes exactes) ; payload en clair en D1 (UE, jamais nominatif de mineur).
+  1 440 invocations/jour/env (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par
+  Cron (baisser `OUTBOX_BATCH_SIZE` si dépassement) ; fake D1 étendu (requêtes
+  exactes) ; payload en clair en D1 (UE, jamais nominatif de mineur).
 
 ---
 
