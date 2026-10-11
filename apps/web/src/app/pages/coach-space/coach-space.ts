@@ -1,10 +1,10 @@
 import { Component } from '@angular/core';
 
 /**
- * Page de démonstration protégée, réservée au rôle `coach`, branchée via
- * `roleGuard('coach')` (US-001). Ne porte aucun contenu métier réel : elle
- * sert uniquement à prouver le critère d'acceptation « un compte avec le
- * rôle `coach` accède aux écrans de gestion d'équipe ».
+ * Protected demo page, reserved for the `coach` role, wired via
+ * `roleGuard('coach')` (US-001). Carries no real business content: it only
+ * proves the acceptance criterion "an account with the `coach` role can
+ * access the team management screens".
  */
 @Component({
   selector: 'app-coach-space',

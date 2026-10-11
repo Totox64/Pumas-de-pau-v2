@@ -3,10 +3,9 @@ import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 
 /**
- * Page « accès refusé » (rôles indépendants) : cible de redirection de
- * `roleGuard` quand un utilisateur **connecté** n'a pas le rôle requis (à
- * distinguer de la redirection `/login`, réservée aux visiteurs non
- * connectés).
+ * "Access denied" page (independent roles): redirect target of
+ * `roleGuard` when a **logged-in** user lacks the required role (not to be
+ * confused with the `/login` redirect, reserved for logged-out visitors).
  */
 @Component({
   selector: 'app-access-denied',
