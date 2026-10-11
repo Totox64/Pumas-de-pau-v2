@@ -20,7 +20,6 @@ import {
   EVENTS_QUERY_PARAMS,
   EVENTS_STAFFING_PENDING,
   hasRole,
-  pendingFacets,
   type EventDto,
   type EventListItemDto,
   type EventTeamDto,
@@ -225,9 +224,14 @@ export class Events {
       ).length,
   );
 
-  /** Matches whose officials facet is pending: counter next to the ⋮ for an officiel-admin. */
+  /**
+   * Matches whose **officials facet** is pending (the facet's own indicator,
+   * same reading as the Effectif filter `a-valider`): counter next to the ⋮
+   * for an officiel-admin, the facet owner.
+   */
   protected readonly pendingCounter = computed(
-    () => this.events().filter((i) => pendingFacets(i.event).length > 0).length,
+    () =>
+      this.events().filter((i) => i.officials && !i.officials.validated).length,
   );
 
   /** Loaded window: the displayed month, or the next / past 12 months in list view. */

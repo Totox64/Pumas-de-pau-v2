@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
+import {
+  pendingFacets,
+  type EventDto,
+  type EventListItemDto,
+} from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
   PENDING_ICON,
@@ -158,12 +162,16 @@ export class EventsMonth {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /** One icon: personal status (chip) wins, then pending facet, then lock, then insufficient staffing. */
+  /**
+   * One icon: personal status (chip) wins, then the event's global "à valider"
+   * state (`pendingFacets`, any facet), then lock, then insufficient staffing.
+   */
   protected readonly iconOf = (
     i: EventListItemDto,
   ): typeof PENDING_ICON | 'lock' | 'warning' | null => {
-    if (!i.officials || this.statusOf(i)) return null;
-    if (!i.officials.validated) return PENDING_ICON;
+    if (this.statusOf(i)) return null;
+    if (pendingFacets(i.event).length > 0) return PENDING_ICON;
+    if (!i.officials) return null;
     if (i.officials.locked) return 'lock';
     return i.officials.staffing === 'insufficient' ? 'warning' : null;
   };

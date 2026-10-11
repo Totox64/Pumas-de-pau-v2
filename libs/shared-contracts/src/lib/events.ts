@@ -76,9 +76,12 @@ export interface TrainingEventDto extends EventBase {
 export type EventDto = MatchEventDto | TrainingEventDto;
 
 /**
- * Facets still waiting for their owner's validation. Derived, never stored:
- * the API and the web app call this same function. An event is "à valider"
- * iff the result is non-empty. A training has no facet.
+ * Facets still waiting for their owner's validation. Derived, never stored.
+ * Computes the event's **global** state: an event is "à valider" iff the
+ * result is non-empty (per-event badge in the list and month views). A
+ * facet's owner UI reads that facet's own indicator instead (officials:
+ * `officialsValidatedAt` / `MatchOfficialsSummaryDto.validated`). A training
+ * has no facet.
  */
 export function pendingFacets(event: EventDto): readonly EventFacet[] {
   return event.type === 'match' && event.officialsValidatedAt === null

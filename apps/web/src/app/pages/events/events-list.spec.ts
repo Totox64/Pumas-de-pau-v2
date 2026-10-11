@@ -210,9 +210,25 @@ describe('EventsList — officiels', () => {
 
 describe('EventsList — à valider', () => {
   const pendingItem = item(
-    { id: 'p', type: 'match' },
+    { id: 'p', type: 'match', officialsValidatedAt: null } as Partial<EventDto>,
     { officials: { ...SUMMARY, validated: false, locked: true } },
   );
+
+  it('le badge suit l’état global de l’évènement (pendingFacets), pas l’indicateur du volet', () => {
+    const { el } = setupWith([
+      item(
+        {
+          id: 'g',
+          type: 'match',
+          officialsValidatedAt: null,
+        } as Partial<EventDto>,
+        { officials: { ...SUMMARY, validated: true, locked: true } },
+      ),
+    ]);
+    expect(el.querySelector('.list__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+  });
 
   it('match à valider : icône pending_actions (prime sur le verrou et l’effectif), ligne « Officiels : À valider »', () => {
     const { el } = setupWith([pendingItem]);

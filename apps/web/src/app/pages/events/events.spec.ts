@@ -809,6 +809,27 @@ describe('officiel-admin — « À valider »', () => {
     ]);
   });
 
+  it('compteur « À valider » : lit l’indicateur du volet officiels (comme le filtre Effectif), pas l’état global de l’évènement', () => {
+    const facetPending = item(
+      {
+        id: 'f',
+        type: 'match',
+        startsAt: '2026-09-29T13:00',
+        endsAt: '2026-09-29T15:00',
+        officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+      } as Partial<EventDto>,
+      { editable: false, officials: { ...SUMMARY, validated: false } },
+    );
+    const { http, el, fixture } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [facetPending, ok] });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="pending-counter"]')?.textContent,
+    ).toContain('À valider · 1');
+  });
+
   it('un coach ne voit pas le compteur', () => {
     const { http, el, fixture } = setup({ roles: ['coach'] });
     http

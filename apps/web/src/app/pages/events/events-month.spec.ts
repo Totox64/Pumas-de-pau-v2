@@ -509,9 +509,31 @@ describe('EventsMonth — à valider', () => {
       type: 'match',
       startsAt: '2026-09-26T13:00',
       endsAt: '2026-09-26T15:00',
-    },
+      officialsValidatedAt: null,
+    } as Partial<EventDto>,
     { officials: { ...SUMMARY, validated: false, locked: true } },
   );
+
+  it('le badge suit l’état global de l’évènement (pendingFacets), pas l’indicateur du volet', () => {
+    const { el } = setupWith([
+      item(
+        {
+          id: 'g',
+          type: 'match',
+          startsAt: '2026-09-26T13:00',
+          endsAt: '2026-09-26T15:00',
+          officialsValidatedAt: null,
+        } as Partial<EventDto>,
+        { officials: { ...SUMMARY, validated: true, locked: true } },
+      ),
+    ]);
+    const pill = el.querySelector(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    expect(pill?.querySelector('.month__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+  });
 
   it('match à valider : icône pending_actions (prime sur le verrou et l’effectif)', () => {
     const { el } = setupWith([pendingItem]);

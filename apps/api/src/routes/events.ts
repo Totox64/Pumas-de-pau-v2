@@ -12,7 +12,6 @@ import {
   parseOfficialsRequirementInput,
   parseRequirement,
   parseResponse,
-  pendingFacets,
   validLocalDate,
   validLocalDateTime,
 } from '@pumas/shared-contracts';
@@ -82,14 +81,18 @@ function proposedSeed(team: TeamDto): MatchOfficialsSeed {
   };
 }
 
-/** Schedules the right emitter after a match was written (never on the response path). */
+/**
+ * Schedules the right emitter after a match was written (never on the response
+ * path), chosen by the **officials facet** itself: pending → its owners
+ * (officiel-admin) are asked to validate; validated → eligible officials.
+ */
 function notifyAfterMatchWrite(
   c: Context<AppEnv>,
   event: MatchEventDto,
   teamName: string,
   callerId: string,
 ): void {
-  if (pendingFacets(event).length > 0)
+  if (event.officialsValidatedAt === null)
     runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
   else
     runInBackground(

@@ -14,7 +14,6 @@ import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
   OFFICIAL_POSTS,
-  pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   EventListItemDto,
@@ -130,11 +129,17 @@ export class EventConsultationDialog {
     arbitre: [],
     scoreur: [],
   });
-  /** Officials facet pending (`officialsValidatedAt === null`): editors and admins see a banner, officials never see the match. */
+  /**
+   * Officials facet pending, read from the facet's own indicator (the loaded
+   * detail, else `officialsValidatedAt`): editors and admins see a banner,
+   * officials never see the match.
+   */
   protected readonly pending = computed(() => {
     const d = this.detail();
     if (d) return !d.validated;
-    return pendingFacets(this.event).length > 0;
+    return (
+      this.event.type === 'match' && this.event.officialsValidatedAt === null
+    );
   });
   /** Admin is editing an already validated requirement. */
   protected readonly editingRequirement = signal(false);
