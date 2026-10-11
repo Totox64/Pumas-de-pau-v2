@@ -123,7 +123,8 @@ export async function drainOutbox(
         summary.abandoned += 1;
         return;
       }
-      switch (await deliver(env, row, notification)) {
+      const outcome = await deliver(env, row, notification);
+      switch (outcome) {
         case 'delivered':
           done.push(row.id);
           summary.delivered += 1;
@@ -148,6 +149,13 @@ export async function drainOutbox(
             retries.push({ id: row.id, nextAttemptAt: next });
             summary.retried += 1;
           }
+          return;
+        }
+        default: {
+          // Exhaustiveness: a new DeliveryOutcome must be handled above, or
+          // its row would stay claimed.
+          const unreachable: never = outcome;
+          return unreachable;
         }
       }
     }),

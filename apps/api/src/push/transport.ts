@@ -107,7 +107,7 @@ function outcomeOf(status: number, endpoint: string): DeliveryOutcome {
   }
   if (status === 429 || status >= 500) {
     console.error(
-      `push: envoi refusé (${status}) pour ${origin}, nouvel essai plus tard`,
+      `push: envoi refusé (${status}) pour ${origin}, échec transitoire`,
     );
     return 'transient';
   }
@@ -182,7 +182,13 @@ export async function sendToSubscriptions(
     subscriptions.map(async (subscription) => {
       const outcome = await deliver(env, subscription, notification);
       if (outcome === 'gone') {
-        await deleteSubscriptionByEndpoint(env.DB, subscription.endpoint);
+        try {
+          await deleteSubscriptionByEndpoint(env.DB, subscription.endpoint);
+        } catch {
+          console.error(
+            `push: purge de l’abonnement impossible (${pushServiceOrigin(subscription.endpoint)})`,
+          );
+        }
       }
     }),
   );

@@ -80,7 +80,9 @@ export async function enqueueDeliveries(
  * Atomically claims up to `limit` due rows (FIFO), then joins them to their
  * subscription keys. Two concurrent drains never claim the same row: D1 runs
  * each statement atomically. A row whose subscription vanished is already
- * gone (cascade) and simply absent from the join.
+ * gone (cascade) and simply absent from the join. Invariant: the `IN (…)`
+ * list of the join holds at most `OUTBOX_BATCH_SIZE` ids, far under D1's 100
+ * bound parameters (`D1_MAX_BOUND_PARAMETERS`).
  */
 export async function claimDue(
   db: D1Database,
@@ -113,7 +115,9 @@ export async function claimDue(
   return results;
 }
 
-/** Settles a drained batch: grouped statements, one D1 batch. */
+/** Settles a drained batch: grouped statements, one D1 batch. Every `IN (…)`
+ * list is bounded by `OUTBOX_BATCH_SIZE` (one claimed batch), so it stays
+ * under D1's 100 bound parameters (`D1_MAX_BOUND_PARAMETERS`). */
 export async function settle(
   db: D1Database,
   { done, goneEndpoints, retries }: Settlement,
