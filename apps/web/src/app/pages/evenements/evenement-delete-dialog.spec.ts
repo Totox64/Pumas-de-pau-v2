@@ -25,6 +25,7 @@ const EVENT: EventDto = {
   officials: EMPTY_REQUIREMENT,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
 };
 
 function setup() {

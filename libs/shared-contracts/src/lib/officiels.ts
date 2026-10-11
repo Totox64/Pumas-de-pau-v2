@@ -271,6 +271,8 @@ export interface MatchOfficialsSummaryDto {
   readonly locked: boolean;
   /** UTC, `null` si non verrouillé. */
   readonly lockedAt: string | null;
+  /** Officials facet validated by an `officiel-admin` (mirror of `MatchEventDto.officialsValidatedAt !== null`). */
+  readonly validated: boolean;
   readonly staffing: Staffing;
   readonly counts: OfficialsCounts;
   readonly mine: MyOfficialStatusDto | null;

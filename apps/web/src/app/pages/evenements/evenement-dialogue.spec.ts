@@ -65,6 +65,7 @@ const EVENT: EventDto = {
   officials: EMPTY_REQUIREMENT,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
 };
 
 function setup(data: Partial<EvenementDialogueData> = {}) {
@@ -326,6 +327,7 @@ describe('EvenementDialogue — officiels', () => {
         officials: DEF,
         locked: true,
         lockedAt: '2026-09-22T16:42:00.000Z',
+        officialsValidatedAt: '2026-09-01T10:00:00.000Z',
       },
     });
     expect(c['form'].controls.officials.disabled).toBe(true);

@@ -1,10 +1,16 @@
 import {
   EVENEMENTS_ERROR_CODES,
+  EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
   checkEventTimes,
+  eventsUrl,
   isEventType,
+  parseOfficialsRequirementInput,
+  pendingFacets,
   validLocalDate,
   validLocalDateTime,
+  type MatchEventDto,
+  type TrainingEventDto,
 } from './evenements';
 import { REFERENTIEL_ERROR_CODES } from './referentiel';
 
@@ -111,5 +117,81 @@ describe('codes d’erreur officiels', () => {
       NOT_ELIGIBLE: 'NOT_ELIGIBLE',
       NOT_A_MATCH: 'NOT_A_MATCH',
     });
+  });
+});
+
+const MATCH: MatchEventDto = {
+  id: 'e1',
+  teamId: 't1',
+  type: 'match',
+  title: null,
+  startsAt: '2026-09-26T13:00',
+  endsAt: '2026-09-26T15:00',
+  meetingAt: null,
+  location: null,
+  notes: null,
+  officials: {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  },
+  locked: false,
+  lockedAt: null,
+  officialsValidatedAt: null,
+  createdAt: '',
+  updatedAt: '',
+};
+
+describe('pendingFacets', () => {
+  it('un match sans validation du besoin porte le volet officials en attente', () => {
+    expect(pendingFacets(MATCH)).toEqual(['officials']);
+  });
+  it('un match validé et un entraînement ne portent aucun volet en attente', () => {
+    expect(
+      pendingFacets({
+        ...MATCH,
+        officialsValidatedAt: '2026-09-20T10:00:00.000Z',
+      }),
+    ).toEqual([]);
+    const training: TrainingEventDto = {
+      ...MATCH,
+      type: 'entrainement',
+    } as TrainingEventDto;
+    expect(pendingFacets(training)).toEqual([]);
+  });
+});
+
+describe('parseOfficialsRequirementInput', () => {
+  it('accepte { officials } valide, refuse un corps sans officials ou invalide', () => {
+    expect(
+      parseOfficialsRequirementInput({ officials: MATCH.officials }),
+    ).toEqual({ officials: MATCH.officials });
+    expect(parseOfficialsRequirementInput({})).toBeNull();
+    expect(parseOfficialsRequirementInput(null)).toBeNull();
+    expect(
+      parseOfficialsRequirementInput({
+        officials: {
+          arbitre: { count: 1, minLevel: null },
+          scoreur: { count: 0, minLevel: null },
+        },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('eventsUrl', () => {
+  it('lien vers un évènement et vers la liste filtrée « à valider »', () => {
+    expect(eventsUrl({ eventId: 'abc' })).toBe('/evenements?evenement=abc');
+    expect(eventsUrl({ staffing: 'a-valider' })).toBe(
+      '/evenements?effectif=a-valider',
+    );
+    expect(EVENTS_QUERY_PARAMS).toEqual({
+      event: 'evenement',
+      staffing: 'effectif',
+    });
+  });
+  it('encode un id contenant des caractères réservés', () => {
+    expect(eventsUrl({ eventId: 'a b&c' })).toBe(
+      '/evenements?evenement=a%20b%26c',
+    );
   });
 });

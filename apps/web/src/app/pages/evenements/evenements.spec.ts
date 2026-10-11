@@ -80,6 +80,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },

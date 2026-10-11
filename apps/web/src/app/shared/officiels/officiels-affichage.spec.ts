@@ -23,6 +23,7 @@ const sum = (
   requirement: REQ,
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },

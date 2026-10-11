@@ -249,6 +249,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -381,6 +382,7 @@ describe('EvenementsMois — officiels', () => {
             ...SUMMARY,
             locked: true,
             lockedAt: 'x',
+            validated: true,
             mine: mine('present', true),
           },
         },

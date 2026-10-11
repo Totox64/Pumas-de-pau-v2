@@ -133,6 +133,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -157,6 +158,7 @@ describe('EvenementsListe — officiels', () => {
             ...SUMMARY,
             locked: true,
             lockedAt: 'x',
+            validated: true,
             staffing: 'complete',
             counts: {
               arbitre: { present: 2, retained: 2 },

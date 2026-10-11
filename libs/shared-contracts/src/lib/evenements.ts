@@ -1,20 +1,21 @@
 /**
- * Contrat d'API des **événements** sportifs (matchs / entraînements) —
- * spec 2026-09-21, DF-003 (entité Matchs = événement de type `match`) ;
- * besoin en officiels sur les matchs, spec 2026-09-22.
- * Publié dans `libs/shared-contracts` (frontière DT-013).
+ * API contract for sports **events** (matches / trainings) — spec 2026-09-21,
+ * DF-003 (Matches entity = event of type `match`); officials requirement on
+ * matches, spec 2026-09-22; facets validated by role, spec 2026-10-11.
+ * Published in `libs/shared-contracts` (boundary DT-013).
  *
- * Source de vérité unique de :
- * - la liste des types (`EVENT_TYPES`) et de l'union discriminée `EventDto` ;
- * - le format des dates d'événement : **heure locale du club sans fuseau**,
- *   `YYYY-MM-DDTHH:mm` (Europe/Paris implicite), comparables en texte ;
- * - les règles temporelles partagées front/API (`checkEventTimes`) ;
- * - les codes d'erreur du domaine (DT-027).
+ * Single source of truth for:
+ * - the list of types (`EVENT_TYPES`) and the discriminated union `EventDto`;
+ * - the event date format: **club local time without timezone**,
+ *   `YYYY-MM-DDTHH:mm` (Europe/Paris implied), comparable as text;
+ * - the time rules shared by front and API (`checkEventTimes`);
+ * - the domain error codes (DT-027).
  */
 
-import type {
-  MatchOfficialsSummaryDto,
-  OfficialsRequirement,
+import {
+  parseRequirement,
+  type MatchOfficialsSummaryDto,
+  type OfficialsRequirement,
 } from './officiels';
 import type { TeamDto } from './referentiel';
 
@@ -29,15 +30,25 @@ export function isEventType(value: unknown): value is EventType {
   );
 }
 
+/**
+ * Facets of an event (spec 2026-10-11, DT-042): a group of fields owned by one
+ * role, which alone sees it at creation and validates it afterwards. Each
+ * facet lives in its own 1:1 satellite carrying `validated_at`/`validated_by`.
+ * Today: `officials` (owner `officiel-admin`, matches only).
+ */
+export const EVENT_FACETS = ['officials'] as const;
+
+export type EventFacet = (typeof EVENT_FACETS)[number];
+
 interface EventBase {
   readonly id: string;
   readonly teamId: string;
   readonly title: string | null;
-  /** `YYYY-MM-DDTHH:mm`, heure locale. */
+  /** `YYYY-MM-DDTHH:mm`, local time. */
   readonly startsAt: string;
-  /** `YYYY-MM-DDTHH:mm`, heure locale, strictement après `startsAt`. */
+  /** `YYYY-MM-DDTHH:mm`, local time, strictly after `startsAt`. */
   readonly endsAt: string;
-  /** `YYYY-MM-DDTHH:mm`, heure locale, ≤ `startsAt`, ou `null`. */
+  /** `YYYY-MM-DDTHH:mm`, local time, ≤ `startsAt`, or `null`. */
   readonly meetingAt: string | null;
   readonly location: string | null;
   readonly notes: string | null;
@@ -45,27 +56,40 @@ interface EventBase {
   readonly updatedAt: string;
 }
 
-/** Match. Le besoin en officiels vit dans le satellite `match_officials` (DT-034 révisée). */
+/** Match. The officials requirement lives in the `match_officials` satellite (DT-034 revised). */
 export interface MatchEventDto extends EventBase {
   readonly type: 'match';
   readonly officials: OfficialsRequirement;
   readonly locked: boolean;
-  /** UTC, `null` si non verrouillé. */
+  /** UTC, `null` if not locked. */
   readonly lockedAt: string | null;
+  /** UTC timestamp of the officials facet validation by an `officiel-admin`; `null` = pending. */
+  readonly officialsValidatedAt: string | null;
 }
 
-/** Entraînement. */
+/** Training. */
 export interface TrainingEventDto extends EventBase {
   readonly type: 'entrainement';
 }
 
-/** Événement, discriminé par `type`. */
+/** Event, discriminated by `type`. */
 export type EventDto = MatchEventDto | TrainingEventDto;
 
 /**
- * Longueurs maximales des champs texte libres, appliquées **serveur et client**
- * (borne défensive : la table `events` a des colonnes `TEXT` non bornées). Titre
- * et lieu sont de courts libellés ; les notes accueillent du texte plus long.
+ * Facets still waiting for their owner's validation. Derived, never stored:
+ * the API and the web app call this same function. An event is "à valider"
+ * iff the result is non-empty. A training has no facet.
+ */
+export function pendingFacets(event: EventDto): readonly EventFacet[] {
+  return event.type === 'match' && event.officialsValidatedAt === null
+    ? ['officials']
+    : [];
+}
+
+/**
+ * Maximum lengths of free text fields, enforced on **server and client**
+ * (defensive bound: the `events` table has unbounded `TEXT` columns). Title
+ * and location are short labels; notes hold longer text.
  */
 export const EVENT_TEXT_MAX = {
   title: 200,
@@ -74,10 +98,10 @@ export const EVENT_TEXT_MAX = {
 } as const;
 
 /**
- * Amplitude maximale (jours inclusifs) d'une fenêtre `GET /events`, borne
- * défensive côté serveur : les vues de l'écran ne dépassent jamais un an, donc
- * un appelant authentifié ne peut demander une plage arbitraire qui chargerait
- * toute la table en mémoire avant le filtrage périmètre. ~13 mois de marge.
+ * Maximum span (inclusive days) of a `GET /events` window, a defensive
+ * server-side bound: screen views never exceed a year, so an authenticated
+ * caller cannot request an arbitrary range that would load the whole table in
+ * memory before scope filtering. ~13 months of margin.
  */
 export const EVENT_WINDOW_MAX_DAYS = 400;
 
@@ -91,31 +115,51 @@ interface EventInputBase {
   readonly notes: string | null;
 }
 
-/** Match : le besoin en officiels est obligatoire (0 × 0 autorisé). */
+/**
+ * Match. `officials` is optional: present, it is reserved to an `officiel-admin`
+ * caller and the match is born validated; absent, the server copies the team
+ * default as a proposal and the facet is pending. Never accepted by
+ * `PUT /events/:id` (the requirement goes through `PUT /events/:id/officiels/besoin`).
+ */
 export interface MatchEventInput extends EventInputBase {
   readonly type: 'match';
-  readonly officials: OfficialsRequirement;
+  readonly officials?: OfficialsRequirement;
 }
 
-/** Entraînement : aucun besoin en officiels (un champ `officials` est refusé). */
+/** Training: no officials requirement (an `officials` field is refused). */
 export interface TrainingEventInput extends EventInputBase {
   readonly type: 'entrainement';
 }
 
-/** Corps de création / modification (remplacement complet, nullables explicites), discriminé par `type`. */
+/** Create / update body (full replacement, explicit nullables), discriminated by `type`. */
 export type EventInput = MatchEventInput | TrainingEventInput;
 
-/** Équipe telle que servie par `GET /events/teams` : `editable` = dans le périmètre d'équipes de l'appelant. */
+/** Body of `PUT /events/:id/officiels/besoin` (validation or later edit of the requirement). */
+export interface OfficialsRequirementInput {
+  readonly officials: OfficialsRequirement;
+}
+
+export function parseOfficialsRequirementInput(
+  value: unknown,
+): OfficialsRequirementInput | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const officials = parseRequirement(
+    (value as Record<string, unknown>)['officials'],
+  );
+  return officials ? { officials } : null;
+}
+
+/** Team as served by `GET /events/teams`: `editable` = within the caller's team scope. */
 export type EventTeamDto = TeamDto & { readonly editable: boolean };
 
-/** Ligne de `GET /events` : l'événement, ce que l'appelant peut en faire, et le résumé officiels (matchs seulement). */
+/** Row of `GET /events`: the event, what the caller can do with it, and the officials summary (matches only). */
 export interface EventListItemDto {
   readonly event: EventDto;
   readonly editable: boolean;
   readonly officials: MatchOfficialsSummaryDto | null;
 }
 
-/** Paramètres de `GET /events` : fenêtre obligatoire (`YYYY-MM-DD`, inclusifs). */
+/** Parameters of `GET /events`: mandatory window (`YYYY-MM-DD`, inclusive). */
 export interface EventsQuery {
   readonly from: string;
   readonly to: string;
@@ -135,7 +179,7 @@ function isCalendarDate(year: number, month: number, day: number): boolean {
   );
 }
 
-/** Valide une date `YYYY-MM-DD` réelle ; renvoie la valeur ou `null`. */
+/** Validates a real `YYYY-MM-DD` date; returns the value or `null`. */
 export function validLocalDate(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const m = LOCAL_DATE.exec(value);
@@ -145,7 +189,7 @@ export function validLocalDate(value: unknown): string | null {
     : null;
 }
 
-/** Valide un instant local `YYYY-MM-DDTHH:mm` réel ; renvoie la valeur ou `null`. */
+/** Validates a real local `YYYY-MM-DDTHH:mm` instant; returns the value or `null`. */
 export function validLocalDateTime(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const m = LOCAL_DATETIME.exec(value);
@@ -161,9 +205,9 @@ export function validLocalDateTime(value: unknown): string | null {
 export type EventTimeError = 'END_NOT_AFTER_START' | 'MEETING_AFTER_START';
 
 /**
- * Règles temporelles (spec § 2) : fin strictement après le début, rendez-vous
- * avant ou égal au début. Comparaison lexicographique : le format est à
- * largeur fixe. Suppose des valeurs déjà validées par `validLocalDateTime`.
+ * Time rules (spec § 2): end strictly after start, meeting at or before start.
+ * Lexicographic comparison: the format has a fixed width. Assumes values
+ * already validated by `validLocalDateTime`.
  */
 export function checkEventTimes(
   startsAt: string,
@@ -175,25 +219,51 @@ export function checkEventTimes(
   return null;
 }
 
-/** Codes d'erreur stables du domaine événements. */
+/** Stable error codes of the events domain. */
 export const EVENEMENTS_ERROR_CODES = {
-  /** Corps ou paramètres invalides (format, règle temporelle, fenêtre absente). */
+  /** Invalid body or parameters (format, time rule, missing window). */
   VALIDATION_ERROR: 'VALIDATION_ERROR',
-  /** Événement cible introuvable. */
+  /** Target event not found. */
   EVENT_NOT_FOUND: 'EVENT_NOT_FOUND',
-  /** Équipe référencée introuvable. */
+  /** Referenced team not found. */
   NOT_FOUND: 'NOT_FOUND',
-  /** Équipe hors du périmètre de l'appelant (coach non rattaché). */
+  /** Team outside the caller's scope (unattached coach). */
   TEAM_FORBIDDEN: 'TEAM_FORBIDDEN',
-  /** Match verrouillé : réponse, re-verrouillage, changement de besoin/type, suppression refusés. */
+  /** Locked match: response, re-lock, requirement/type change, deletion refused. */
   MATCH_LOCKED: 'MATCH_LOCKED',
-  /** Match commencé : réponse refusée. */
+  /** Match started: response refused. */
   MATCH_STARTED: 'MATCH_STARTED',
-  /** Présent demandé sur un poste où l'appelant n'est pas éligible. */
+  /** Present requested on a post the caller is not eligible for. */
   NOT_ELIGIBLE: 'NOT_ELIGIBLE',
-  /** Route `/officiels*` appelée sur un entraînement. */
+  /** `/officiels*` route called on a training. */
   NOT_A_MATCH: 'NOT_A_MATCH',
+  /** Officials facet still pending: lock and official responses refused. */
+  OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
 } as const;
 
 export type EvenementsErrorCode =
   (typeof EVENEMENTS_ERROR_CODES)[keyof typeof EVENEMENTS_ERROR_CODES];
+
+/**
+ * Query parameters read by `/evenements` and written by the API into push
+ * notification links (DF-010). `event`: opens the consultation dialog of one
+ * event; `staffing`: preselects the staffing filter (officiel-admin only).
+ */
+export const EVENTS_QUERY_PARAMS = {
+  event: 'evenement',
+  staffing: 'effectif',
+} as const;
+
+/** Staffing filter value meaning "officials facet pending". */
+export const EVENTS_STAFFING_PENDING = 'a-valider';
+
+export type EventsUrlTarget =
+  | { readonly eventId: string }
+  | { readonly staffing: typeof EVENTS_STAFFING_PENDING };
+
+/** `/evenements?evenement=<id>` or `/evenements?effectif=a-valider`. */
+export function eventsUrl(target: EventsUrlTarget): string {
+  return 'eventId' in target
+    ? `/evenements?${EVENTS_QUERY_PARAMS.event}=${encodeURIComponent(target.eventId)}`
+    : `/evenements?${EVENTS_QUERY_PARAMS.staffing}=${target.staffing}`;
+}
