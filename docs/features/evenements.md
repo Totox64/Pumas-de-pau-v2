@@ -4,8 +4,10 @@
 Un écran `/evenements` où `coach` et `bureau-admin` planifient et consultent
 les **matchs et entraînements** d'une équipe (grille mois maison ou liste
 chronologique, création/édition/suppression par dialogue), et où `officiel`
-et `officiel-admin` consultent les matchs et gèrent les officiels — le détail
-de ce dernier volet est documenté dans [`officiels.md`](officiels.md).
+et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
+est découpé en **volets** validés par leur rôle propriétaire : le volet
+officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
+qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
 
 ## Pourquoi
 Réalise l'**entité Matchs** entrée au MVP par
@@ -24,6 +26,10 @@ et l'affectation des officiels sur un match (satellite 1:1, DT-034 révisée
 le 2026-09-22) sont détaillés dans [`officiels.md`](officiels.md), acté par
 [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
 et [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union).
+Le découpage en volets validés par leur rôle propriétaire est acté par
+[DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels) (le besoin en officiels relève de
+l'admin officiels, pas du coach) et la convention technique « volet »
+(satellite porteur de sa validation, `pendingFacets` partagé) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
 
 ## L'entité
 Union discriminée sur `type` (`libs/shared-contracts/src/lib/evenements.ts`),
@@ -40,7 +46,13 @@ point d'accroche des champs propres aux matchs :
 | `meetingAt` | `string \| null` | Idem, antérieur ou égal à `startsAt`, ou absent. |
 | `location`, `notes` | `string \| null` | Texte libre borné (`EVENT_TEXT_MAX`) : `location` ≤ 200, `notes` ≤ 2000 caractères. |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
-| `officials`, `locked`, `lockedAt` (`MatchEventDto` seulement) | — | Besoin en officiels et verrou, portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
+| `officials`, `locked`, `lockedAt`, `officialsValidatedAt` (`MatchEventDto` seulement) | — | Besoin en officiels, verrou et horodatage de validation du volet officiels (`null` = à valider), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
+
+**Volets et état « à valider »** : `EVENT_FACETS` (aujourd'hui `officials`) liste
+les volets ; `pendingFacets(event)` (contrat partagé, **fonction pure utilisée à
+l'identique par l'API et le front**) renvoie les volets en attente de
+validation. Un évènement est « à valider » ssi le résultat est non vide ; l'état
+n'est jamais stocké. Un entraînement n'a aucun volet.
 
 Le format « heure locale sans fuseau » est un choix assumé (DT-034) : un
 entraînement à 18 h reste 18 h au changement d'heure, sans conversion ni
@@ -58,20 +70,27 @@ Défini dans `libs/shared-contracts/src/lib/evenements.ts`, implémenté dans
 routes exigent l'un des **quatre rôles** événements (`requireAnyRole('coach',
 'bureau-admin', 'officiel', 'officiel-admin')`) — DT-006 (autorisation côté
 serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
-(réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
+(besoin, réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
 | Endpoint | Effet |
 |----------|-------|
 | `GET /events/teams` | Équipes du **périmètre de l'appelant** : éditables (toutes pour `bureau-admin`, rattachées pour `coach`, aucune sinon) marquées `editable`, plus toutes les équipes du club pour `officiel`/`officiel-admin` — alimente le sélecteur d'équipe du formulaire et le filtre. |
 | `GET /events` | `EventListItemDto[]` (`{ event, editable, officials }`) sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`, restreint à ce que l'appelant peut voir (`canSee`, voir [`officiels.md`](officiels.md)). `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
-| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites ; besoin en officiels obligatoire pour un match). `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
-| `PUT /events/:id` | Remplace un événement. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : besoin/type figés). |
+| `GET /events/:id` | `EventListItemDto` d'un seul évènement (même projection que la liste), utilisé par les liens profonds. `404 EVENT_NOT_FOUND` identique pour un évènement inexistant et pour un évènement invisible de l'appelant (par exemple un match à valider pour un `officiel`) — pas d'oracle d'existence. |
+| `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). Pour un match, `officials` est **optionnel et réservé à l'`officiel-admin`** (`403 FORBIDDEN` sinon) : fourni, le match naît validé ; absent, le serveur recopie le défaut de l'équipe (0 × 0 sinon) comme proposition et le match naît « à valider ». `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
+| `PUT /events/:id` | Remplace un événement ; **ne porte jamais le besoin en officiels** (`400 VALIDATION_ERROR` si `officials` est fourni — le besoin passe par `PUT /events/:id/officiels/besoin`, voir [`officiels.md`](officiels.md)). Un entraînement passé en match reçoit la proposition de l'équipe (à valider) ; un match à valider changé d'équipe reçoit celle de la nouvelle équipe ; un match validé garde son besoin quelle que soit l'équipe. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : type figé). |
 | `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `409 MATCH_LOCKED` (match verrouillé), `204` sans corps. |
 
 Codes d'erreur stables (`EVENEMENTS_ERROR_CODES`) : `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`, plus `MATCH_LOCKED`,
-`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH` propres aux routes officiels
-(voir [`officiels.md`](officiels.md)).
+`MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED`
+propres aux routes officiels (voir [`officiels.md`](officiels.md)).
+
+**Notifications push** : la création d'un match (ou le passage d'un
+entraînement en match) déclenche, hors chemin de réponse, « Officiels à valider »
+vers les `officiel-admin` hors appelant si le volet est à valider, ou « Match à
+pourvoir » vers les officiels éligibles si le match naît validé. Détail dans
+[`notifications-push.md`](notifications-push.md).
 
 ## Périmètre (quatre rôles, union résolue à chaque requête)
 `apps/api/src/evenements/scope.ts` (`resolveAccess`) résout, à **chaque
@@ -85,8 +104,8 @@ d'équipe fait par le bureau prend donc effet **immédiatement**, sans que le
 changement de diplômes d'un `officiel`. Le périmètre éditable est appliqué en
 lecture (`GET /events`, `GET /events/teams`) comme en écriture (équipe cible
 de `POST`/`PUT`, équipe actuelle de `PUT`/`DELETE`) ; la visibilité d'un match
-pour `officiel`/`officiel-admin` (éligibilité, réponse déjà donnée) est
-projetée par `apps/api/src/evenements/access.ts` — voir
+pour `officiel`/`officiel-admin` (volet officiels validé, éligibilité,
+réponse déjà donnée) est projetée par `apps/api/src/evenements/access.ts` — voir
 [`officiels.md`](officiels.md) pour le détail complet.
 
 ## Modèle de données
@@ -96,7 +115,8 @@ projetée par `apps/api/src/evenements/access.ts` — voir
 Index `idx_events_team_starts (team_id, starts_at)` et `idx_events_starts
 (starts_at)`. Aucune donnée personnelle dans cette table. Le besoin et le
 verrou d'un match vivent dans le satellite 1:1 `match_officials`
-(`migrations/0006_officiels.sql`), pas dans `events` — voir
+(`migrations/0006_officiels.sql`, complété par `migrations/0008_evenements_validation.sql`
+pour `validated_at`/`validated_by`), pas dans `events` — voir
 [`officiels.md`](officiels.md).
 `apps/api/src/evenements/events.ts` (`EventRepository`) charge la fenêtre
 `[from 00:00, to 23:59]` en une requête SQL puis applique périmètre/filtres
@@ -120,11 +140,11 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 
 | Composant | Rôle |
 |-----------|------|
-| `evenements.ts` / `.html` | Page conteneur : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, gestion des états (chargement, erreur, aucune équipe, mois vide). |
+| `evenements.ts` / `.html` | Page conteneur : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, mois vide). |
 | `evenements-mois.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `evenements-liste.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `evenement-consultation-dialogue.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
-| `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. |
+| `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition. |
 | `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
 | `evenements-filtres-dialogue.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
@@ -178,6 +198,20 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
   bouton « Modifier » (si éditable) qui rouvre le dialogue d'édition
   pré-rempli, bouton « Supprimer » qui ouvre le dialogue de confirmation.
+- **Match « à valider »** : repéré par l'icône `pending_actions` (libellé
+  « À valider ») sur la liste, la grille et la consultation, et par le bandeau
+  « Officiels à valider » en tête de la consultation (message adapté à l'admin
+  ou aux autres rôles). Pour l'`officiel-admin`, le filtre Effectif propose
+  « À valider » et un compteur « À valider · n » accompagne le ⋮. Un `officiel`
+  ne voit jamais ces matchs.
+- **Liens profonds** (cibles des notifications push, construites par
+  `eventsUrl`) : `/evenements?evenement=<id>` charge l'évènement
+  (`GET /events/:id`), bascule en vue Mois sur son mois sans toucher la
+  préférence de vue et ouvre sa consultation une fois les équipes chargées ;
+  `/evenements?effectif=a-valider` (`officiel-admin` seul) présélectionne le
+  filtre Effectif « À valider » sur la vue liste « À venir ». Les paramètres sont
+  retirés de l'URL après lecture ; un `404 EVENT_NOT_FOUND` affiche un message
+  d'évènement introuvable.
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
@@ -198,8 +232,10 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   consultation → « Modifier » (si éditable) → dialogue pré-rempli
   (`PUT /events/:id`) → bouton « Supprimer » → confirmation
   (`DELETE /events/:id`).
-- **Répondre ou gérer les officiels d'un match** : depuis la fenêtre de
-  consultation — voir [`officiels.md`](officiels.md).
+- **Répondre, valider le besoin ou gérer les officiels d'un match** : depuis
+  la fenêtre de consultation — voir [`officiels.md`](officiels.md).
+- **Retrouver les matchs à valider** (`officiel-admin`) : lien de la
+  notification « Officiels à valider », ou filtre Effectif « À valider ».
 - **Filtrer par équipe/type** : chips inline (desktop et compact, ces
   dernières via le dialogue ⋮ en compact). **Par statut/effectif**
   (officiels) : bouton ⋮ → dialogue de filtres, desktop comme compact,
@@ -252,19 +288,25 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
 ## Références
 - Décisions fonctionnelles : [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
-  (officiels, détail dans [`officiels.md`](officiels.md)).
+  (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
+  (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
+  (push, contenu sans titre libre).
 - Décisions techniques : [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
   (modélisation, heure locale, périmètre), [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
-  (modèle officiels), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
+  (modèle officiels), [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)
+  (convention « volet », `pendingFacets`), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
   (budget de bundle, pas de bibliothèque calendrier).
-- Contrat partagé : `libs/shared-contracts/src/lib/evenements.ts`.
+- Contrat partagé : `libs/shared-contracts/src/lib/evenements.ts`
+  (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`).
 - Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
-  (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`, `clock.ts`),
+  (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`, `clock.ts`,
+  `pending-match-notification.ts`, `match-open-notification.ts`),
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
-  `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`.
+  `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
+  `migrations/0008_evenements_validation.sql`.
 - Front : `apps/web/src/app/core/evenements/evenements.service.ts`,
   `apps/web/src/app/pages/evenements/` (`evenements.ts`, `evenements-mois.ts`,
   `evenements-liste.ts`, `evenement-consultation-dialogue.ts`,
@@ -275,8 +317,9 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   (entrée de menu).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) (garde
   multi-rôles), [`referentiel-commun.md`](referentiel-commun.md) (garde-fou
-  de suppression d'équipe) et [`officiels.md`](officiels.md) (gestion des
-  officiels sur les matchs).
+  de suppression d'équipe), [`officiels.md`](officiels.md) (gestion des
+  officiels sur les matchs) et [`notifications-push.md`](notifications-push.md)
+  (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-09-23
+2026-10-11
