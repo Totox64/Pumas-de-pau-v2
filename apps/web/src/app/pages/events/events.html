@@ -184,12 +184,16 @@
     <div class="ev__state" data-testid="empty-month">
       <span class="ev__kicker">Mois vide</span>
       <h2 class="ev__state-title">Aucun événement en {{ monthName() }}</h2>
-      @if (canEdit()) {
+      @if (canEdit()) { @if (isCompact()) {
       <p>
-        {{ isCompact() ? 'Touchez' : 'Cliquez sur' }} un jour de la grille pour
-        créer un événement à cette date.
+        Touchez un jour de la grille, puis le bouton «&nbsp;Nouvel
+        événement&nbsp;» pour créer un événement à cette date.
       </p>
-      } @if (!isCurrentMonth()) {
+      } @else {
+      <p>
+        Cliquez sur un jour de la grille pour créer un événement à cette date.
+      </p>
+      } } @if (!isCurrentMonth()) {
       <button mat-stroked-button type="button" (click)="goToday()">
         Revenir à aujourd'hui
       </button>

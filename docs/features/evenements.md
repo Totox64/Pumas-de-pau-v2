@@ -162,11 +162,12 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   qu'il porte (tous en compact, Statut/Effectif seuls sur desktop).
 - **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
   événement affiche le bandeau « Aucun événement en <mois> »
-  (`empty-month`) : l'invitation à cliquer (toucher en compact) un jour pour
-  créer n'apparaît qu'à qui peut créer, le bouton « Revenir à aujourd'hui »
-  seulement hors du mois courant. Si le mois contient des
-  événements mais que le filtre équipe/type actif les masque tous, le
-  bandeau devient « Aucun événement ne correspond au filtre »
+  (`empty-month`) : l'invitation à cliquer un jour pour créer (en compact :
+  toucher un jour puis le bouton « Nouvel événement », puisque le toucher
+  seul ne fait que sélectionner) n'apparaît qu'à qui peut créer, le bouton
+  « Revenir à aujourd'hui » seulement hors du mois courant. Si le mois
+  contient des événements mais que le filtre équipe/type actif les masque
+  tous, le bandeau devient « Aucun événement ne correspond au filtre »
   (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
   équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
   « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle

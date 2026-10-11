@@ -6,7 +6,8 @@ import { roleGuard } from './core/auth/role.guard';
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
  * - `/login`, `/register`: visitors only (`guestGuard`), a logged-in user is
- *   sent back home.
+ *   sent to the `retour` page when it is safe (DT-039), to the home page
+ *   otherwise.
  * - `/installation` (PWA guide, DT-037): public.
  * - `/notifications` (per-device Web Push setting): logged-in users
  *   (`authGuard`, no role required).

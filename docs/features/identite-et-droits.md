@@ -225,7 +225,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   propriété `title` de chaque route.
 - **Accessibilité du shell** : lien courant marqué `aria-current="page"`
   (`ariaCurrentWhenActive="page"`) dans la barre étendue comme dans le menu
-  latéral ; hamburger relié au tiroir par `aria-expanded` +
+  latéral. Exception : « Bureau admin » porte `[attr.aria-current]`
+  (`bureauAriaCurrent`) — `page` sur le hub `/bureau-admin`, `true` sur une
+  page de sa section (`/bureau-admin/*`, `/referentiel/*`), où le lien reste
+  aussi affiché actif ; hamburger relié au tiroir par `aria-expanded` +
   `aria-controls="app-shell-drawer"` ; landmarks `<nav aria-label="Navigation
   principale">` (barre étendue) et `mat-nav-list aria-label="Navigation
   principale"` (menu compact), toolbar enveloppée dans un landmark banner

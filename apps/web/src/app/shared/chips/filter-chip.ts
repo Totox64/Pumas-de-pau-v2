@@ -20,8 +20,9 @@ export function fromChip<T>(value: T | typeof ALL_CHIP | undefined): T | null {
  * the selection back, so "Tous" stays selected (and announced as such)
  * whenever no filter is active. `allValue` is the value of the screen's
  * "all" chip: `ALL_CHIP` when the state codes "no filter" as `null` (paired
- * with `fromChip`), or a contract value such as the accounts filter `'tous'`. Returns `true` when the selection was put back (the event then
- * carries no filter change).
+ * with `fromChip`), or a contract value such as the accounts filter `'tous'`.
+ * Returns `true` when the selection was put back (the event then carries no
+ * filter change).
  */
 export function keepAllChipSelected(
   event: MatChipListboxChange,

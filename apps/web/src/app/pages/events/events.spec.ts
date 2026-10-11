@@ -304,7 +304,7 @@ describe('Events — mois vide', () => {
     expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
   });
 
-  it('en compact, invite à toucher un jour', () => {
+  it('en compact, invite à toucher un jour puis le bouton « Nouvel événement »', () => {
     const { http, c, el, fixture } = setup({ compact: true });
     http
       .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
@@ -316,7 +316,7 @@ describe('Events — mois vide', () => {
       .flush({ events: [] });
     fixture.detectChanges();
     expect(emptyMonth(el).textContent).toContain(
-      'Touchez un jour de la grille',
+      'Touchez un jour de la grille, puis le bouton «\u00a0Nouvel événement\u00a0»',
     );
   });
 
