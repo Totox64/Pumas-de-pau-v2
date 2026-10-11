@@ -105,7 +105,7 @@ export function json(method: string, body: unknown): RequestInit {
   };
 }
 
-/** Crée un compte avec ses rôles et ses équipes rattachées, puis renvoie un client connecté. */
+/** Creates an account with its roles and attached teams, then returns a logged-in client. */
 export async function loginAs(
   h: ReturnType<typeof harness>,
   email: string,
@@ -151,7 +151,7 @@ async function body<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Crée un compte officiel avec ses diplômes et renvoie son client connecté. */
+/** Creates an official account with its diplomas and returns its logged-in client. */
 async function loginOfficial(
   h: ReturnType<typeof harness>,
   email: string,
@@ -309,7 +309,7 @@ describe('GET /events', () => {
   it('400 VALIDATION_ERROR : plage au-delà de la borne d’amplitude, 200 exactement à la borne', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
-    // 2026-01-01 → 2027-02-04 = 400 jours inclusifs (EVENT_WINDOW_MAX_DAYS) ; +1 jour dépasse.
+    // 2026-01-01 → 2027-02-04 = 400 inclusive days (EVENT_WINDOW_MAX_DAYS); +1 day exceeds it.
     expect(
       (await admin('/api/events?from=2026-01-01&to=2027-02-04')).status,
     ).toBe(200);
@@ -494,8 +494,8 @@ describe('PUT /events/:id', () => {
     const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
     const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2', 't3']);
-    // Événement hors périmètre : 404 EVENT_NOT_FOUND, identique à un id inexistant
-    // (pas d'oracle d'existence). Vaut même avec un corps invalide (avant parsing).
+    // Out-of-scope event: 404 EVENT_NOT_FOUND, identical to a nonexistent id
+    // (no existence oracle). Holds even with an invalid body (before parsing).
     const outOfScope = await coach(
       `/api/events/${other.id}`,
       json('PUT', { ...INPUT, teamId: 't2' }),
@@ -520,8 +520,8 @@ describe('PUT /events/:id', () => {
         )
       ).status,
     ).toBe(404);
-    expect((await h.events.findById(other.id))?.teamId).toBe('t1'); // inchangé
-    // Événement dans le périmètre mais déplacé vers une équipe hors périmètre : 403.
+    expect((await h.events.findById(other.id))?.teamId).toBe('t1'); // unchanged
+    // In-scope event moved to an out-of-scope team: 403.
     expect(
       (
         await coach(
@@ -563,8 +563,8 @@ describe('DELETE /events/:id', () => {
     const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
     const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
-    // Hors périmètre : 404 EVENT_NOT_FOUND, indistinguable d'un id inexistant, et
-    // l'événement d'une autre équipe n'est pas supprimé.
+    // Out of scope: 404 EVENT_NOT_FOUND, indistinguishable from a nonexistent id,
+    // and the other team's event is not deleted.
     const outOfScope = await coach(`/api/events/${other.id}`, {
       method: 'DELETE',
     });
@@ -860,8 +860,8 @@ describe('GET /events/teams — officiels', () => {
 });
 
 describe('GET /events — union des périmètres', () => {
-  // Fixtures datées : horloge figée avant m1 (2026-09-26T13:00) pour que
-  // `canRespond` (qui compare à l'heure réelle) reste stable dans le temps.
+  // Dated fixtures: clock frozen before m1 (2026-09-26T13:00) so that
+  // `canRespond` (which compares to the real time) stays stable over time.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-09-24T10:00:00.000Z'));
@@ -1310,8 +1310,8 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
         ).toBe('EVENT_NOT_FOUND');
       }
     }
-    // Officiel-admin qui voit l'entraînement (coach de l'équipe) : pas d'oracle,
-    // l'erreur métier NOT_A_MATCH reste servie.
+    // Officiel-admin who sees the training (coach of the team): no oracle, the
+    // NOT_A_MATCH business error is still served.
     const both = await loginAs(
       h,
       'both@x.fr',
@@ -1371,10 +1371,10 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
     ).toBe(400); // absent
     expect(
       (await lock({ retained: { arbitre: [silent.id], scoreur: [] } })).status,
-    ).toBe(400); // sans réponse
+    ).toBe(400); // no response
     expect(
       (await lock({ retained: { arbitre: [], scoreur: [a.id] } })).status,
-    ).toBe(400); // mauvais poste
+    ).toBe(400); // wrong post
     expect(
       (
         await (
