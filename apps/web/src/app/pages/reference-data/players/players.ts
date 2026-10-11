@@ -21,18 +21,18 @@ import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 
 /**
- * Écran **bureau-admin** : CRUD des joueurs + **rattachement à une équipe**
- * (US-002, CA2). Le select "équipe" du formulaire de création couvre la
- * création-avec-rattachement direct ; un select par ligne permet en plus de
- * **changer** le rattachement d'un joueur existant sans re-saisir ses
- * données personnelles (`assignPlayerTeam`, pas `updatePlayer`).
+ * **bureau-admin** screen: CRUD of players + **team assignment** (US-002,
+ * AC2). The "team" select of the create form covers create-with-direct-
+ * assignment; a per-row select additionally lets you **change** the
+ * assignment of an existing player without re-entering their personal data
+ * (`assignPlayerTeam`, not `updatePlayer`).
  *
- * Le statut `isMinor` (US-010, dérivé côté serveur) est affiché à titre
- * informatif — la protection RGPD réelle est appliquée par la projection API
- * (DT-006), ce rôle `bureau-admin` voit ici le roster complet.
+ * The `isMinor` status (US-010, derived server-side) is displayed for
+ * information only — the actual GDPR protection is enforced by the API
+ * projection (DT-006); the `bureau-admin` role sees the full roster here.
  */
 @Component({
-  selector: 'app-referentiel-players',
+  selector: 'app-reference-data-players',
   imports: [
     ReactiveFormsModule,
     RouterLink,
@@ -48,7 +48,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   styleUrl: './players.scss',
 })
 export class Players implements OnInit {
-  private readonly referentiel = inject(ReferentielService);
+  private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly teams = signal<TeamDto[]>([]);
@@ -75,7 +75,7 @@ export class Players implements OnInit {
 
   ngOnInit(): void {
     this.loading.set(true);
-    this.referentiel.listTeams().subscribe({
+    this.referenceData.listTeams().subscribe({
       next: (teams) => this.teams.set(teams),
       error: () => this.errorMessage.set('Impossible de charger les équipes.'),
     });
@@ -84,7 +84,7 @@ export class Players implements OnInit {
 
   private reload(): void {
     this.loading.set(true);
-    this.referentiel.listPlayers().subscribe({
+    this.referenceData.listPlayers().subscribe({
       next: (players) => {
         this.players.set(players);
         this.loading.set(false);
@@ -108,8 +108,8 @@ export class Players implements OnInit {
     const payload = { firstName, lastName, birthDate, teamId: teamId || null };
     const editingId = this.editingId();
     const request = editingId
-      ? this.referentiel.updatePlayer(editingId, payload)
-      : this.referentiel.createPlayer(payload);
+      ? this.referenceData.updatePlayer(editingId, payload)
+      : this.referenceData.createPlayer(payload);
 
     request.subscribe({
       next: () => {
@@ -141,19 +141,19 @@ export class Players implements OnInit {
 
   protected remove(player: PlayerDto): void {
     this.errorMessage.set(null);
-    this.referentiel.deletePlayer(player.id).subscribe({
+    this.referenceData.deletePlayer(player.id).subscribe({
       next: () => this.reload(),
       error: (err: unknown) => this.errorMessage.set(this.messageFor(err)),
     });
   }
 
   /**
-   * Change le rattachement d'un joueur **sans re-saisir** ses données
-   * personnelles (CA2) — `''` (valeur du select "Aucune") détache.
+   * Changes a player's assignment **without re-entering** their personal
+   * data (AC2) — `''` (value of the "Aucune" select) detaches.
    */
   protected assignTeam(player: PlayerDto, teamId: string): void {
     this.errorMessage.set(null);
-    this.referentiel.assignPlayerTeam(player.id, teamId || null).subscribe({
+    this.referenceData.assignPlayerTeam(player.id, teamId || null).subscribe({
       next: () => this.reload(),
       error: (err: unknown) => this.errorMessage.set(this.messageFor(err)),
     });

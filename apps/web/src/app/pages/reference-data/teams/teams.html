@@ -1,4 +1,4 @@
-<section class="referentiel-screen">
+<section class="reference-data-screen">
   <a routerLink="/referentiel">&larr; Référentiel</a>
 
   <mat-card>
@@ -11,7 +11,10 @@
 
     <mat-card-content>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <mat-form-field appearance="outline" class="referentiel-screen__field">
+        <mat-form-field
+          appearance="outline"
+          class="reference-data-screen__field"
+        >
           <mat-label>Catégorie</mat-label>
           <mat-select formControlName="categoryId">
             @for (category of categories(); track category.id) {
@@ -24,7 +27,10 @@
           }
         </mat-form-field>
 
-        <mat-form-field appearance="outline" class="referentiel-screen__field">
+        <mat-form-field
+          appearance="outline"
+          class="reference-data-screen__field"
+        >
           <mat-label>Nom de l'équipe</mat-label>
           <input matInput formControlName="name" autocomplete="off" />
           @if (form.controls.name.touched &&
@@ -34,11 +40,14 @@
         </mat-form-field>
 
         <section
-          class="referentiel-screen__defaults"
+          class="reference-data-screen__defaults"
           aria-labelledby="defaults-title"
         >
-          <div class="referentiel-screen__defaults-head">
-            <h3 id="defaults-title" class="referentiel-screen__defaults-title">
+          <div class="reference-data-screen__defaults-head">
+            <h3
+              id="defaults-title"
+              class="reference-data-screen__defaults-title"
+            >
               Officiels par défaut
             </h3>
             @if (hasDefaults()) {
@@ -64,14 +73,14 @@
           @if (hasDefaults()) {
           <app-officiels-besoin-champs formControlName="officialDefaults" />
           }
-          <p class="referentiel-screen__hint">
+          <p class="reference-data-screen__hint">
             Le défaut n'est copié qu'à la création d'un match. Le modifier ne
             touche aucun match existant.
           </p>
         </section>
 
         @if (errorMessage()) {
-        <p class="referentiel-screen__error" role="alert">
+        <p class="reference-data-screen__error" role="alert">
           {{ errorMessage() }}
         </p>
         }
@@ -110,7 +119,7 @@
             Officiels par défaut : {{ team.officialDefaults ?
             requirementSummary(team.officialDefaults) : '—' }}
           </span>
-          <div matListItemMeta class="referentiel-screen__actions">
+          <div matListItemMeta class="reference-data-screen__actions">
             <a
               mat-icon-button
               [routerLink]="['/referentiel/equipes', team.id, 'effectif']"

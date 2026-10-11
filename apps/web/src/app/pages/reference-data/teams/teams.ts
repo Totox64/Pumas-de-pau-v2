@@ -26,13 +26,13 @@ import { OfficielsBesoinChamps } from '../../../shared/officiels/officiels-besoi
 import { requirementSummary } from '../../../shared/officiels/officiels-affichage';
 
 /**
- * Écran **bureau-admin** : CRUD des équipes, rattachées à une catégorie
- * (US-002, CA1). Chaque équipe porte un lien vers sa **vue effectif**
- * (`/referentiel/equipes/:id/effectif`, CA2 — le joueur y apparaît sans
- * re-saisie). Protégé par `roleGuard('bureau-admin')` (`app.routes.ts`).
+ * **bureau-admin** screen: CRUD of teams, attached to a category (US-002,
+ * AC1). Each team carries a link to its **roster view**
+ * (`/referentiel/equipes/:id/effectif`, AC2 — the player appears there without
+ * re-entry). Protected by `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
-  selector: 'app-referentiel-teams',
+  selector: 'app-reference-data-teams',
   imports: [
     ReactiveFormsModule,
     RouterLink,
@@ -49,7 +49,7 @@ import { requirementSummary } from '../../../shared/officiels/officiels-affichag
   styleUrl: './teams.scss',
 })
 export class Teams implements OnInit {
-  private readonly referentiel = inject(ReferentielService);
+  private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly categories = signal<CategoryDto[]>([]);
@@ -76,7 +76,7 @@ export class Teams implements OnInit {
     },
   );
 
-  /** Nom de catégorie d'une équipe, pour affichage (évite un lookup en template). */
+  /** Category name of a team, for display (avoids a lookup in the template). */
   protected readonly categoryNameById = computed<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const category of this.categories()) {
@@ -87,7 +87,7 @@ export class Teams implements OnInit {
 
   ngOnInit(): void {
     this.loading.set(true);
-    this.referentiel.listCategories().subscribe({
+    this.referenceData.listCategories().subscribe({
       next: (categories) => this.categories.set(categories),
       error: () =>
         this.errorMessage.set('Impossible de charger les catégories.'),
@@ -97,7 +97,7 @@ export class Teams implements OnInit {
 
   private reload(): void {
     this.loading.set(true);
-    this.referentiel.listTeams().subscribe({
+    this.referenceData.listTeams().subscribe({
       next: (teams) => {
         this.teams.set(teams);
         this.loading.set(false);
@@ -120,12 +120,12 @@ export class Teams implements OnInit {
     const { categoryId, name, officialDefaults } = this.form.getRawValue();
     const editingId = this.editingId();
     const request = editingId
-      ? this.referentiel.updateTeam(editingId, {
+      ? this.referenceData.updateTeam(editingId, {
           categoryId,
           name,
           officialDefaults,
         })
-      : this.referentiel.createTeam({ categoryId, name, officialDefaults });
+      : this.referenceData.createTeam({ categoryId, name, officialDefaults });
 
     request.subscribe({
       next: () => {
@@ -164,7 +164,7 @@ export class Teams implements OnInit {
 
   protected remove(team: TeamDto): void {
     this.errorMessage.set(null);
-    this.referentiel.deleteTeam(team.id).subscribe({
+    this.referenceData.deleteTeam(team.id).subscribe({
       next: () => this.reload(),
       error: (err: unknown) => this.errorMessage.set(this.messageFor(err)),
     });

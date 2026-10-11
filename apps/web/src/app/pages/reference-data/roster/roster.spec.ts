@@ -7,9 +7,9 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import type { EffectifDto } from '@pumas/shared-contracts';
-import { Effectif } from './effectif';
+import { Roster } from './roster';
 
-const EFFECTIF: EffectifDto = {
+const ROSTER: EffectifDto = {
   team: {
     id: 'team-1',
     categoryId: 'cat-1',
@@ -33,11 +33,11 @@ const EFFECTIF: EffectifDto = {
 };
 
 function setup(): {
-  fixture: ReturnType<typeof TestBed.createComponent<Effectif>>;
+  fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
 } {
   TestBed.configureTestingModule({
-    imports: [Effectif],
+    imports: [Roster],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -51,33 +51,33 @@ function setup(): {
       },
     ],
   });
-  const fixture = TestBed.createComponent(Effectif);
+  const fixture = TestBed.createComponent(Roster);
   const httpMock = TestBed.inject(HttpTestingController);
   return { fixture, httpMock };
 }
 
-/** Mini double de `convertToParamMap` (évite une dépendance supplémentaire au module router pour un seul usage). */
+/** Minimal stand-in for `convertToParamMap` (avoids an extra router module dependency for a single use). */
 function convertToParamMap(params: Record<string, string>) {
   return {
     get: (name: string) => params[name] ?? null,
   };
 }
 
-describe('Effectif (vue lecture seule d’une équipe — US-002 CA2)', () => {
+describe('Roster (vue lecture seule d’une équipe — US-002 CA2)', () => {
   it("charge l'effectif via l'id de route et affiche l'équipe + les joueurs (sans re-saisie)", () => {
     const { fixture, httpMock } = setup();
     fixture.detectChanges();
 
     const req = httpMock.expectOne('/api/teams/team-1/effectif');
     expect(req.request.method).toBe('GET');
-    req.flush(EFFECTIF);
+    req.flush(ROSTER);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Équipe 1');
     expect(text).toContain('Jean');
     expect(text).toContain('Dupont');
-    // Vue lecture seule : aucun champ de saisie sur cet écran.
+    // Read-only view: no input field on this screen.
     expect(
       fixture.nativeElement.querySelectorAll('input, textarea').length,
     ).toBe(0);

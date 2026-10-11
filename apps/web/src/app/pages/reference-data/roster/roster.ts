@@ -7,24 +7,24 @@ import type { EffectifDto } from '@pumas/shared-contracts';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 
 /**
- * Vue **effectif** d'une équipe (US-002, CA2) : lecture seule, aucun champ de
- * saisie. Un joueur rattaché via l'écran `players` **apparaît ici sans
- * re-saisie** — c'est la preuve du critère d'acceptation, pas une seconde
- * source de données. Protégée par `roleGuard('coach')` (`app.routes.ts`),
- * alignée sur l'exigence de l'endpoint back (`requireRole('coach')`) ; sans
- * hiérarchie, un `bureau-admin` sans rôle `coach` n'y accède pas.
+ * **Roster** view of a team (US-002, AC2): read-only, no input field. A
+ * player attached via the `players` screen **appears here without re-entry**
+ * — this is the proof of the acceptance criterion, not a second data source.
+ * Protected by `roleGuard('coach')` (`app.routes.ts`), aligned with the back
+ * endpoint requirement (`requireRole('coach')`); without a hierarchy, a
+ * `bureau-admin` without the `coach` role cannot access it.
  */
 @Component({
-  selector: 'app-referentiel-effectif',
+  selector: 'app-reference-data-roster',
   imports: [RouterLink, MatCardModule, MatChipsModule, MatListModule],
-  templateUrl: './effectif.html',
-  styleUrl: './effectif.scss',
+  templateUrl: './roster.html',
+  styleUrl: './roster.scss',
 })
-export class Effectif implements OnInit {
+export class Roster implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly referentiel = inject(ReferentielService);
+  private readonly referenceData = inject(ReferentielService);
 
-  protected readonly effectif = signal<EffectifDto | null>(null);
+  protected readonly roster = signal<EffectifDto | null>(null);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -36,9 +36,9 @@ export class Effectif implements OnInit {
     }
 
     this.loading.set(true);
-    this.referentiel.getEffectif(teamId).subscribe({
-      next: (effectif) => {
-        this.effectif.set(effectif);
+    this.referenceData.getEffectif(teamId).subscribe({
+      next: (roster) => {
+        this.roster.set(roster);
         this.loading.set(false);
       },
       error: () => {

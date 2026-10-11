@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { ReferentielHome } from './referentiel-home';
+import { ReferenceDataHome } from './reference-data-home';
 
-describe('ReferentielHome (hub de navigation bureau-admin — US-002)', () => {
+describe('ReferenceDataHome (hub de navigation bureau-admin — US-002)', () => {
   it('propose des liens vers les écrans catégories, équipes et joueurs', () => {
     TestBed.configureTestingModule({
-      imports: [ReferentielHome],
+      imports: [ReferenceDataHome],
       providers: [provideRouter([])],
     });
-    const fixture = TestBed.createComponent(ReferentielHome);
+    const fixture = TestBed.createComponent(ReferenceDataHome);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;

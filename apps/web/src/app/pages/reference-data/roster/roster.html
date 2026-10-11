@@ -1,11 +1,11 @@
-<section class="referentiel-screen">
+<section class="reference-data-screen">
   <a routerLink="/referentiel/equipes">&larr; Équipes</a>
 
   @if (loading()) {
   <p>Chargement…</p>
   } @else if (errorMessage()) {
-  <p class="referentiel-screen__error" role="alert">{{ errorMessage() }}</p>
-  } @else if (effectif(); as data) {
+  <p class="reference-data-screen__error" role="alert">{{ errorMessage() }}</p>
+  } @else if (roster(); as data) {
   <mat-card>
     <mat-card-header>
       <mat-card-title>Effectif — {{ data.team.name }}</mat-card-title>
@@ -19,7 +19,9 @@
         <mat-list-item>
           <span matListItemTitle>
             {{ player.firstName }} {{ player.lastName }} @if (player.isMinor) {
-            <mat-chip class="referentiel-screen__minor-chip">Mineur</mat-chip>
+            <mat-chip class="reference-data-screen__minor-chip"
+              >Mineur</mat-chip
+            >
             }
           </span>
         </mat-list-item>

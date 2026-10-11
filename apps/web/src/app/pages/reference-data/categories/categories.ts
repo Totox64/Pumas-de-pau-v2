@@ -19,13 +19,13 @@ import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 
 /**
- * Écran **bureau-admin** : CRUD des catégories (US-002, CA1). Liste +
- * formulaire réactif Material (création/édition inline), mobile-first — même
- * patron que `login`/`register` (carte centrée, un formulaire par écran).
- * Protégé par `roleGuard('bureau-admin')` (`app.routes.ts`).
+ * **bureau-admin** screen: categories CRUD (US-002, AC1). List + Material
+ * reactive form (inline create/edit), mobile-first — same pattern as
+ * `login`/`register` (centered card, one form per screen).
+ * Protected by `roleGuard('bureau-admin')` (`app.routes.ts`).
  */
 @Component({
-  selector: 'app-referentiel-categories',
+  selector: 'app-reference-data-categories',
   imports: [
     ReactiveFormsModule,
     RouterLink,
@@ -40,7 +40,7 @@ import { ReferentielService } from '../../../core/referentiel/referentiel.servic
   styleUrl: './categories.scss',
 })
 export class Categories implements OnInit {
-  private readonly referentiel = inject(ReferentielService);
+  private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
   protected readonly categories = signal<CategoryDto[]>([]);
@@ -59,7 +59,7 @@ export class Categories implements OnInit {
 
   private reload(): void {
     this.loading.set(true);
-    this.referentiel.listCategories().subscribe({
+    this.referenceData.listCategories().subscribe({
       next: (categories) => {
         this.categories.set(categories);
         this.loading.set(false);
@@ -82,8 +82,8 @@ export class Categories implements OnInit {
     const { name } = this.form.getRawValue();
     const editingId = this.editingId();
     const request = editingId
-      ? this.referentiel.updateCategory(editingId, { name })
-      : this.referentiel.createCategory({ name });
+      ? this.referenceData.updateCategory(editingId, { name })
+      : this.referenceData.createCategory({ name });
 
     request.subscribe({
       next: () => {
@@ -98,7 +98,7 @@ export class Categories implements OnInit {
     });
   }
 
-  /** Prépare le formulaire pour l'édition de `category` (édition inline). */
+  /** Prepares the form to edit `category` (inline edit). */
   protected edit(category: CategoryDto): void {
     this.editingId.set(category.id);
     this.form.setValue({ name: category.name });
@@ -111,13 +111,13 @@ export class Categories implements OnInit {
 
   protected remove(category: CategoryDto): void {
     this.errorMessage.set(null);
-    this.referentiel.deleteCategory(category.id).subscribe({
+    this.referenceData.deleteCategory(category.id).subscribe({
       next: () => this.reload(),
       error: (err: unknown) => this.errorMessage.set(this.messageFor(err)),
     });
   }
 
-  /** Message d'erreur affiché, dérivé du code d'erreur serveur quand connu. */
+  /** Displayed error message, derived from the server error code when known. */
   private messageFor(err: unknown): string {
     const code = apiErrorCode(err);
     if (code === REFERENTIEL_ERROR_CODES.CONFLICT) {

@@ -55,7 +55,7 @@ function setup(): {
   return { fixture, httpMock };
 }
 
-/** Répond aux deux GET de chargement initial (catégories + équipes), dans un ordre indifférent. */
+/** Answers the two initial-load GETs (categories + teams), in any order. */
 function flushInitialLoad(
   httpMock: HttpTestingController,
   categories: CategoryDto[] = [CATEGORY],
