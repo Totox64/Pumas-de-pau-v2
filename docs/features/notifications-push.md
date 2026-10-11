@@ -125,7 +125,8 @@ premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
 aurait échoué.
 
 ### Page `/notifications` (`apps/web/src/app/pages/notifications/`)
-Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
+En-tête `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : sur-titre
+« Cet appareil », largeur `narrow`. Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
 (`apps/web/src/app/core/auth/auth.guard.ts`, nouvelle garde « connecté, aucun
 rôle requis » — un compte sans rôle peut régler ses notifications). Un seul
 encart affiché à la fois, piloté par `push.etat` :

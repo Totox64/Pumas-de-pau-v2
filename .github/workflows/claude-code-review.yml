@@ -63,7 +63,7 @@ jobs:
             Laisse ouverts les threads non traités, et ne touche jamais aux threads
             ouverts par quelqu'un d'autre.
           # Bash = git + `gh api`/GraphQL ; Read/Grep/Glob pour inspecter le code.
-          claude_args: '--model claude-opus-4-8 --effort high --allowedTools "Bash,Read,Grep,Glob"'
+          claude_args: '--model claude-opus-5-5 --effort high --allowedTools "Bash,Read,Grep,Glob"'
 
   claude-review:
     # Optional: Filter by PR author
@@ -186,6 +186,6 @@ jobs:
               l'INTÉGRALITÉ des findings en un commentaire général pour ne rien perdre.
             N'utilise le commentaire général que dans ces deux cas.
           # Task = dispatch du sous-agent reviewer ; Bash = git + `gh api` / `gh pr comment`.
-          claude_args: '--model claude-opus-4-8 --effort high --allowedTools "Task,Bash,Read,Grep,Glob"'
+          claude_args: '--model claude-opus-5-5 --effort high --allowedTools "Task,Bash,Read,Grep,Glob"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options

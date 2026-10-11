@@ -1,0 +1,47 @@
+// Teams screen (US-002): same pattern as `categories.scss`.
+.reference-data-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.reference-data-screen__field {
+  display: block;
+  width: 100%;
+}
+
+.reference-data-screen__error {
+  color: var(--mat-sys-error, #b3261e);
+  margin: 0 0 0.5rem;
+}
+
+.reference-data-screen__actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.reference-data-screen__defaults {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.reference-data-screen__defaults-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.reference-data-screen__defaults-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.reference-data-screen__hint {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
+}

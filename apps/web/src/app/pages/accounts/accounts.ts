@@ -10,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
@@ -37,6 +37,7 @@ import {
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
+import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officiels/officiels-affichage';
 import {
@@ -79,7 +80,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
     DatePipe,
     NgTemplateOutlet,
     FormsModule,
-    RouterLink,
+    Page,
     MatButtonModule,
     MatChipsModule,
     MatDialogModule,
@@ -92,6 +93,9 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
   styleUrl: './accounts.scss',
 })
 export class Accounts implements OnInit {
+  protected readonly bureauBreadcrumb: readonly Crumb[] = [
+    { label: 'Bureau admin', link: '/bureau-admin' },
+  ];
   private readonly accountsService = inject(ComptesService);
   private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);

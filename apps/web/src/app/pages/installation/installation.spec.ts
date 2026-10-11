@@ -15,7 +15,7 @@ import {
 } from '../../core/pwa/installation.service';
 import { Installation } from './installation';
 
-/** Double d'`InstallationService` : signaux pilotables par test. */
+/** `InstallationService` double: signals driven by each test. */
 class FakeInstallationService {
   readonly plateforme = signal<Plateforme>('autre');
   readonly estMobile = computed(() => this.plateforme() !== 'autre');
@@ -27,21 +27,21 @@ class FakeInstallationService {
 }
 
 interface Options {
-  plateforme?: Plateforme;
-  installee?: boolean;
+  platform?: Plateforme;
+  installed?: boolean;
   prompt?: boolean;
   queryParams?: Record<string, string>;
 }
 
-async function rendre({
-  plateforme = 'autre',
-  installee = false,
+async function render({
+  platform = 'autre',
+  installed = false,
   prompt = false,
   queryParams = {},
 }: Options = {}) {
   const service = new FakeInstallationService();
-  service.plateforme.set(plateforme);
-  service.estInstallee.set(installee);
+  service.plateforme.set(platform);
+  service.estInstallee.set(installed);
   service.promptDisponible.set(prompt);
   TestBed.configureTestingModule({
     imports: [Installation],
@@ -60,15 +60,15 @@ async function rendre({
       },
     ],
   });
-  // Annonces lecteur d'écran : espionnées (le LiveAnnouncer réel écrit dans
-  // une région live qu'il crée lui-même sous <body>).
-  const annonce = vi
+  // Screen reader announcements: spied on (the real LiveAnnouncer writes to
+  // a live region it creates itself under <body>).
+  const announce = vi
     .spyOn(TestBed.inject(LiveAnnouncer), 'announce')
     .mockResolvedValue();
   const fixture = TestBed.createComponent(Installation);
   await fixture.whenStable();
   fixture.detectChanges();
-  return { fixture, service, annonce };
+  return { fixture, service, announce };
 }
 
 function q<T extends Element = HTMLElement>(
@@ -84,60 +84,62 @@ function qa(fixture: ComponentFixture<Installation>, selector: string) {
   );
 }
 
-function titresEtapes(fixture: ComponentFixture<Installation>): string[] {
-  return qa(fixture, '[data-testid="etapes"] li .inst__step-title').map((el) =>
+function stepTitles(fixture: ComponentFixture<Installation>): string[] {
+  return qa(fixture, '[data-testid="steps"] li .inst__step-title').map((el) =>
     (el.textContent ?? '').trim(),
   );
 }
 
 describe('Installation — en-tête et sélecteur', () => {
   it('affiche le titre, le kicker et l’intro', async () => {
-    const { fixture } = await rendre();
+    const { fixture } = await render();
     const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(q(fixture, 'h1')?.textContent).toContain(
       "Installer l'application Pumas de Pau",
     );
+    expect(q(fixture, '.page__kicker')?.textContent).toContain('Application');
+    expect(q(fixture, '.page__actions mat-button-toggle-group')).toBeTruthy();
     expect(html).toContain('Application');
     expect(html).toContain('sans passer par un store');
   });
 
   it('propose un sélecteur Android / iPhone-iPad, Android par défaut quand l’OS est « autre »', async () => {
-    const { fixture } = await rendre({ plateforme: 'autre' });
+    const { fixture } = await render({ platform: 'autre' });
     expect(q(fixture, '[data-testid="os-android"]')).toBeTruthy();
     expect(q(fixture, '[data-testid="os-ios"]')).toBeTruthy();
-    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+    expect(stepTitles(fixture)[0]).toBe('Ouvrez le menu');
     expect(q(fixture, '[data-testid="info"]')?.textContent).toContain(
       'Utilisez Chrome',
     );
   });
 
   it('affiche le guide iOS d’emblée quand la plateforme est ios', async () => {
-    const { fixture } = await rendre({ plateforme: 'ios' });
-    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
+    const { fixture } = await render({ platform: 'ios' });
+    expect(stepTitles(fixture)[0]).toBe('Touchez Partager');
     expect(q(fixture, '[data-testid="info"]')?.textContent).toContain(
       'Utilisez Safari',
     );
   });
 
   it('bascule vers l’autre guide via le sélecteur', async () => {
-    const { fixture } = await rendre({ plateforme: 'android' });
+    const { fixture } = await render({ platform: 'android' });
     q<HTMLButtonElement>(fixture, '[data-testid="os-ios"] button')?.click();
     fixture.detectChanges();
-    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
+    expect(stepTitles(fixture)[0]).toBe('Touchez Partager');
 
     q<HTMLButtonElement>(fixture, '[data-testid="os-android"] button')?.click();
     fixture.detectChanges();
-    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+    expect(stepTitles(fixture)[0]).toBe('Ouvrez le menu');
   });
 });
 
 describe('Installation — étapes illustrées', () => {
   it('rend 4 étapes numérotées avec une illustration au alt non vide (Android puis iOS)', async () => {
-    const { fixture } = await rendre({ plateforme: 'android' });
+    const { fixture } = await render({ platform: 'android' });
     for (const os of ['android', 'ios'] as const) {
       q<HTMLButtonElement>(fixture, `[data-testid="os-${os}"] button`)?.click();
       fixture.detectChanges();
-      const items = qa(fixture, '[data-testid="etapes"] li');
+      const items = qa(fixture, '[data-testid="steps"] li');
       expect(items).toHaveLength(4);
       items.forEach((li, i) => {
         expect(li.querySelector('.inst__number')?.textContent?.trim()).toBe(
@@ -151,132 +153,126 @@ describe('Installation — étapes illustrées', () => {
   });
 
   it('la note « Autre navigateur » n’existe que pour Android', async () => {
-    const { fixture } = await rendre({ plateforme: 'android' });
-    expect(q(fixture, '[data-testid="note-autres"]')?.textContent).toContain(
-      'Samsung Internet',
-    );
+    const { fixture } = await render({ platform: 'android' });
+    expect(
+      q(fixture, '[data-testid="other-browsers-note"]')?.textContent,
+    ).toContain('Samsung Internet');
     q<HTMLButtonElement>(fixture, '[data-testid="os-ios"] button')?.click();
     fixture.detectChanges();
-    expect(q(fixture, '[data-testid="note-autres"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="other-browsers-note"]')).toBeFalsy();
   });
 });
 
 describe('Installation — prompt natif (Android)', () => {
   it('sans événement retenu : ni encart natif ni sous-titre « Ou pas à pas »', async () => {
-    const { fixture } = await rendre({ plateforme: 'android', prompt: false });
-    expect(q(fixture, '[data-testid="natif"]')).toBeFalsy();
-    expect(q(fixture, '[data-testid="sous-titre-guide"]')).toBeFalsy();
+    const { fixture } = await render({ platform: 'android', prompt: false });
+    expect(q(fixture, '[data-testid="native"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="guide-subtitle"]')).toBeFalsy();
   });
 
   it('avec événement retenu : encart, bouton « Installer maintenant » et sous-titre', async () => {
-    const { fixture } = await rendre({ plateforme: 'android', prompt: true });
-    expect(q(fixture, '[data-testid="natif"]')?.textContent).toContain(
+    const { fixture } = await render({ platform: 'android', prompt: true });
+    expect(q(fixture, '[data-testid="native"]')?.textContent).toContain(
       'en un geste',
     );
-    expect(
-      q(fixture, '[data-testid="installer-maintenant"]')?.textContent,
-    ).toContain('Installer maintenant');
-    expect(
-      q(fixture, '[data-testid="sous-titre-guide"]')?.textContent,
-    ).toContain('Ou pas à pas');
+    expect(q(fixture, '[data-testid="install-now"]')?.textContent).toContain(
+      'Installer maintenant',
+    );
+    expect(q(fixture, '[data-testid="guide-subtitle"]')?.textContent).toContain(
+      'Ou pas à pas',
+    );
   });
 
   it('acceptation : message de confirmation annoncé, guide toujours présent', async () => {
-    const { fixture, service, annonce } = await rendre({
-      plateforme: 'android',
+    const { fixture, service, announce } = await render({
+      platform: 'android',
       prompt: true,
     });
     service.demanderInstallation.mockResolvedValue('acceptee');
 
-    q<HTMLButtonElement>(
-      fixture,
-      '[data-testid="installer-maintenant"]',
-    )?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="install-now"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(service.demanderInstallation).toHaveBeenCalledOnce();
-    const ok = q(fixture, '[data-testid="natif-acceptee"]');
+    const ok = q(fixture, '[data-testid="native-accepted"]');
     expect(ok?.textContent).toContain('Installation lancée');
-    // Annonce via LiveAnnouncer (région live persistante) : l'encart inséré
-    // par @if ne porte pas de rôle live, pour éviter une double annonce.
-    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+    // Announced via LiveAnnouncer (persistent live region): the panel
+    // inserted by @if has no live role, to avoid a double announcement.
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
       "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
       'polite',
     );
     expect(ok?.getAttribute('role')).toBeNull();
-    expect(q(fixture, '[data-testid="installer-maintenant"]')).toBeFalsy();
-    expect(qa(fixture, '[data-testid="etapes"] li')).toHaveLength(4);
+    expect(q(fixture, '[data-testid="install-now"]')).toBeFalsy();
+    expect(qa(fixture, '[data-testid="steps"] li')).toHaveLength(4);
   });
 
   it('refus : message d’aide annoncé, bouton retiré, guide toujours présent', async () => {
-    const { fixture, service, annonce } = await rendre({
-      plateforme: 'android',
+    const { fixture, service, announce } = await render({
+      platform: 'android',
       prompt: true,
     });
     service.demanderInstallation.mockResolvedValue('refusee');
 
-    q<HTMLButtonElement>(
-      fixture,
-      '[data-testid="installer-maintenant"]',
-    )?.click();
+    q<HTMLButtonElement>(fixture, '[data-testid="install-now"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const aide = q(fixture, '[data-testid="natif-refusee"]');
-    expect(aide?.textContent).toContain('Suivez le guide ci-dessous');
-    expect(aide?.getAttribute('role')).toBeNull();
-    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+    const help = q(fixture, '[data-testid="native-dismissed"]');
+    expect(help?.textContent).toContain('Suivez le guide ci-dessous');
+    expect(help?.getAttribute('role')).toBeNull();
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
       "Fenêtre d'installation fermée. Suivez le guide ci-dessous, ou rechargez la page pour réessayer.",
       'polite',
     );
-    expect(q(fixture, '[data-testid="installer-maintenant"]')).toBeFalsy();
-    expect(qa(fixture, '[data-testid="etapes"] li')).toHaveLength(4);
+    expect(q(fixture, '[data-testid="install-now"]')).toBeFalsy();
+    expect(qa(fixture, '[data-testid="steps"] li')).toHaveLength(4);
   });
 
   it('jamais d’encart natif sur le guide iOS, même si un prompt est retenu', async () => {
-    const { fixture } = await rendre({ plateforme: 'ios', prompt: true });
-    expect(q(fixture, '[data-testid="natif"]')).toBeFalsy();
-    expect(q(fixture, '[data-testid="installer-maintenant"]')).toBeFalsy();
+    const { fixture } = await render({ platform: 'ios', prompt: true });
+    expect(q(fixture, '[data-testid="native"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="install-now"]')).toBeFalsy();
   });
 });
 
 describe('Installation — double tap avant résolution', () => {
   it('ignore un second appel résolu « indisponible » pendant que le premier est en attente', async () => {
-    const { fixture, service, annonce } = await rendre({
-      plateforme: 'android',
+    const { fixture, service, announce } = await render({
+      platform: 'android',
       prompt: true,
     });
-    let resoudrePremier!: (resultat: ResultatInstallation) => void;
+    let resolveFirst!: (result: ResultatInstallation) => void;
     service.demanderInstallation
       .mockImplementationOnce(
         () =>
           new Promise<ResultatInstallation>((resolve) => {
-            resoudrePremier = resolve;
+            resolveFirst = resolve;
           }),
       )
       .mockResolvedValueOnce('indisponible');
 
-    const bouton = () =>
-      q<HTMLButtonElement>(fixture, '[data-testid="installer-maintenant"]');
-    bouton()?.click();
-    bouton()?.click();
+    const button = () =>
+      q<HTMLButtonElement>(fixture, '[data-testid="install-now"]');
+    button()?.click();
+    button()?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(service.demanderInstallation).toHaveBeenCalledTimes(2);
-    expect(bouton()).toBeTruthy();
-    expect(q(fixture, '[data-testid^="natif-"]')).toBeNull();
-    expect(annonce).not.toHaveBeenCalled();
+    expect(button()).toBeTruthy();
+    expect(q(fixture, '[data-testid^="native-"]')).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
 
-    resoudrePremier('acceptee');
+    resolveFirst('acceptee');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(q(fixture, '[data-testid="natif-acceptee"]')?.textContent).toContain(
-      'Installation lancée',
-    );
-    expect(annonce).toHaveBeenCalledExactlyOnceWith(
+    expect(
+      q(fixture, '[data-testid="native-accepted"]')?.textContent,
+    ).toContain('Installation lancée');
+    expect(announce).toHaveBeenCalledExactlyOnceWith(
       "Installation lancée, l'icône apparaît sur votre écran d'accueil.",
       'polite',
     );
@@ -285,52 +281,53 @@ describe('Installation — double tap avant résolution', () => {
 
 describe('Installation — présélection par ?os=', () => {
   it('?os=ios l’emporte sur la détection (plateforme android)', async () => {
-    const { fixture } = await rendre({
-      plateforme: 'android',
+    const { fixture } = await render({
+      platform: 'android',
       queryParams: { os: 'ios' },
     });
-    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
+    expect(stepTitles(fixture)[0]).toBe('Touchez Partager');
     expect(q(fixture, '[data-testid="info"]')?.textContent).toContain(
       'Utilisez Safari',
     );
   });
 
   it('?os=android l’emporte sur la détection (plateforme ios)', async () => {
-    const { fixture } = await rendre({
-      plateforme: 'ios',
+    const { fixture } = await render({
+      platform: 'ios',
       queryParams: { os: 'android' },
     });
-    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+    expect(stepTitles(fixture)[0]).toBe('Ouvrez le menu');
   });
 
   it('un ?os= inconnu laisse la détection décider', async () => {
-    const { fixture } = await rendre({
-      plateforme: 'android',
+    const { fixture } = await render({
+      platform: 'android',
       queryParams: { os: 'inconnu' },
     });
-    expect(titresEtapes(fixture)[0]).toBe('Ouvrez le menu');
+    expect(stepTitles(fixture)[0]).toBe('Ouvrez le menu');
   });
 
   it('sans ?os=, la détection décide (comportement inchangé)', async () => {
-    const { fixture } = await rendre({ plateforme: 'ios' });
-    expect(titresEtapes(fixture)[0]).toBe('Touchez Partager');
+    const { fixture } = await render({ platform: 'ios' });
+    expect(stepTitles(fixture)[0]).toBe('Touchez Partager');
   });
 });
 
 describe('Installation — app déjà installée (standalone)', () => {
   it('remplace sélecteur et guides par l’encart « déjà installée » + retour accueil', async () => {
-    const { fixture } = await rendre({
-      plateforme: 'android',
-      installee: true,
+    const { fixture } = await render({
+      platform: 'android',
+      installed: true,
     });
-    const encart = q(fixture, '[data-testid="deja-installee"]');
-    expect(encart?.getAttribute('role')).toBe('status');
-    expect(encart?.textContent).toContain('déjà installée sur cet appareil');
-    expect(encart?.querySelector('a[routerLink="/"]')?.textContent).toContain(
+    const panel = q(fixture, '[data-testid="already-installed"]');
+    expect(panel?.getAttribute('role')).toBe('status');
+    expect(panel?.textContent).toContain('déjà installée sur cet appareil');
+    expect(panel?.querySelector('a[routerLink="/"]')?.textContent).toContain(
       "Retour à l'accueil",
     );
     expect(q(fixture, '[data-testid="os-android"]')).toBeFalsy();
-    expect(q(fixture, '[data-testid="etapes"]')).toBeFalsy();
-    expect(q(fixture, '[data-testid="natif"]')).toBeFalsy();
+    expect(q(fixture, '.page__actions mat-button-toggle-group')).toBeFalsy();
+    expect(q(fixture, '[data-testid="steps"]')).toBeFalsy();
+    expect(q(fixture, '[data-testid="native"]')).toBeFalsy();
   });
 });

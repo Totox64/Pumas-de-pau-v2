@@ -195,7 +195,9 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : éviter couplages et silos, contrat d'API typé unique.
 - **Écarté** : dépôts séparés (perte du partage de types) ; contrats dupliqués.
 - **Impact** : une responsabilité par unité ; toute constante partagée front/back
-  doit vivre dans `shared-contracts` (cf. DT-023).
+  doit vivre dans `shared-contracts` (cf. DT-023) ; `libs/shared-contracts`
+  déclare `"sideEffects": false` : ses modules restent sans effet de bord au
+  chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache du service worker
 - 2026-08-16 · proposée (à acter ou escalader au démarrage du chantier vitrine) · liens : DT-007, DT-009, PO-T4
@@ -311,7 +313,7 @@ courant**, pas l'historique du raisonnement.
   en œuvre.
 
 ### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
-- 2026-08-17 · actée (révisée 2026-09-26) · liens : DT-010 · arbitrage humain
+- 2026-08-17 · actée (révisée 2026-10-11) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
   en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
@@ -327,8 +329,10 @@ courant**, pas l'historique du raisonnement.
   importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
   `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
 - **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
-  incompressible du runtime `@defer` ; bundle initial ~669 kB, marge < 1 kB ;
-  vigilance accrue sur chaque nouveau `@defer` ou import Material initial.
+  incompressible du runtime `@defer` ; bundle initial ~668 kB, marge ~2 kB ;
+  vigilance accrue sur chaque nouveau `@defer` ou import Material initial ;
+  `libs/shared-contracts` déclare `"sideEffects": false` (mitigation : sans lui,
+  les modules du barrel importés par le shell restaient dans l'initial).
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
@@ -652,6 +656,25 @@ courant**, pas l'historique du raisonnement.
   fait pas basculer le fichier concerné (un identifiant importé d'un fichier non touché
   garde son nom) ; changer une valeur exceptée reste un changement de schéma ou de
   contrat, versionné et volontaire ; règle tenue en revue, sans outillage.
+
+### [DT-041] Modèle de page : composant `app-page`
+- 2026-10-11 · actée · liens : DT-009, DT-010, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
+- **Décision** : toute page routée se construit dans `<app-page>`
+  (`apps/web/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
+  pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
+  charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
+  (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
+  shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
+  de ce composant ; un titre de carte n'est jamais le titre de la page.
+- **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
+  coexistaient ; chaque nouvelle page réinventait le sien.
+- **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
+  bandeau pleine largeur (marge du shell, lourd en lecture) ; titre porté par le
+  shell (bundle initial à la limite, DT-022) ; fil d'Ariane dérivé des routes
+  (routes plates, cas conditionnels).
+- **Impact** : composant chargé avec les pages paresseuses, hors bundle initial ;
+  la charte (`docs/features/theme-club.md` §D/§E) décrit l'anatomie ; les gates
+  bloquent une page qui ne suit pas le modèle.
 
 ### [DT-042] Convention « volet » d'évènement : satellite porteur de sa validation
 - 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038

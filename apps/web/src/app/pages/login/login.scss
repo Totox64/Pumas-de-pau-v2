@@ -1,11 +1,5 @@
-// Écran de connexion (US-001) : mobile-first, une seule colonne, carte
-// centrée qui prend toute la largeur disponible sur mobile.
-.login {
-  display: flex;
-  justify-content: center;
-  padding: 1rem;
-}
-
+// Login screen (US-001): mobile-first, single column; the card sits under the
+// page header and is capped at 24rem.
 .login__card {
   width: 100%;
   max-width: 24rem;

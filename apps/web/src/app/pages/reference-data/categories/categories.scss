@@ -1,0 +1,24 @@
+// Categories screen (US-002): mobile-first, stacked in one column, full-width
+// cards — same pattern as `login`/`register`. No hard-coded brand values
+// (DT-031): layout in `rem`, colors = `--mat-sys-*` only.
+.reference-data-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.reference-data-screen__form-card mat-card-content,
+.reference-data-screen__field {
+  display: block;
+  width: 100%;
+}
+
+.reference-data-screen__error {
+  color: var(--mat-sys-error, #b3261e);
+  margin: 0 0 0.5rem;
+}
+
+.reference-data-screen__actions {
+  display: flex;
+  gap: 0.25rem;
+}

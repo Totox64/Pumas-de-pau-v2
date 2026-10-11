@@ -133,7 +133,10 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
   second clic sur la même colonne) ; un bandeau de synthèse affiche le nombre
   de comptes et de comptes sans rôle ; chaque ligne/carte signale
-  visuellement le compte courant (« Vous »). Le paramètre d'URL
+  visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
+  (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
+  admin » en périmètre bureau, sur-titre « Officiels » en périmètre
+  `officiel-admin`, recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
   chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
@@ -174,12 +177,13 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   `CompteDiplomesDialog` (`PUT /users/:id/diplomas`) — voir
   [`officiels.md`](officiels.md).
 - `pages/bureau-admin-hub/` : hub de l'espace bureau, simple navigation vers
-  Référentiel et Comptes (pas de fetch).
+  Référentiel et Comptes (pas de fetch), en-tête `app-page`.
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
   côté back ; le message de succès est « Inscription réussie ! Le bureau est
   informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
-  connecter. ».
+  connecter. ». Le formulaire est sous un titre de page `app-page`
+  (sur-titre « Mon compte », largeur `narrow`).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
 - Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`
@@ -308,4 +312,4 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   diplômes, périmètre réduit de cette page).
 
 ## Dernière mise à jour
-2026-10-07
+2026-10-11

@@ -1,9 +1,11 @@
-<section class="register">
+<app-page width="narrow" kicker="Mon compte" heading="Inscription">
+  @if (!succeeded()) {
+  <p pageSummary>
+    Votre compte est créé sans rôle. Un membre du bureau vous attribuera vos
+    accès.
+  </p>
+  }
   <mat-card class="register__card">
-    <mat-card-header>
-      <mat-card-title>Inscription</mat-card-title>
-    </mat-card-header>
-
     <mat-card-content>
       @if (succeeded()) {
       <p class="register__success" role="status">
@@ -11,11 +13,6 @@
         attribuera vos accès. Vous pouvez vous connecter.
       </p>
       } @else {
-      <mat-card-subtitle class="register__subtitle">
-        Votre compte est créé sans rôle. Un membre du bureau vous attribuera vos
-        accès.
-      </mat-card-subtitle>
-
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="register__row">
           <mat-form-field appearance="outline" class="register__field">
@@ -125,4 +122,4 @@
       <a routerLink="/login">Déjà un compte ? Se connecter</a>
     </mat-card-footer>
   </mat-card>
-</section>
+</app-page>

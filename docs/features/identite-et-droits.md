@@ -171,12 +171,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   les gardes de route sinon.
 - **Écrans** (Material, mobile-first, DT-009/DT-010) dans
   `apps/web/src/app/pages/` :
-  - `login/` : formulaire réactif (email + mot de passe), message d'erreur
+  - `login/` : sous un titre de page `app-page` (sur-titre « Mon compte »,
+    DT-041), formulaire réactif (email + mot de passe), message d'erreur
     générique en cas d'échec ; en cas de succès, navigation vers
     `safeReturnPath(retour)` (`core/auth/safe-return-path.ts`) : la page
     demandée avant la connexion si `retour` est un chemin interne sûr, `/`
     sinon (DT-039).
-  - `register/` : formulaire réactif avec identité obligatoire (prénom, nom,
+  - `register/` : sous le même titre de page `app-page`, formulaire réactif avec identité obligatoire (prénom, nom,
     date de naissance) en plus d'email/mot de passe, validation alignée sur
     le back, **pas de redirection automatique** après succès — message de
     confirmation + lien vers `/login` (cohérent avec le comportement back).
@@ -316,4 +317,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-07
+2026-10-11

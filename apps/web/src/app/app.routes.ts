@@ -84,8 +84,7 @@ export const appRoutes: Route[] = [
     canActivate: [
       roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin']),
     ],
-    loadComponent: () =>
-      import('./pages/evenements/evenements').then((m) => m.Evenements),
+    loadComponent: () => import('./pages/events/events').then((m) => m.Events),
   },
   {
     path: 'bureau-admin',
@@ -110,8 +109,8 @@ export const appRoutes: Route[] = [
     title: 'Référentiel',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
-      import('./pages/referentiel/referentiel-home/referentiel-home').then(
-        (m) => m.ReferentielHome,
+      import('./pages/reference-data/reference-data-home/reference-data-home').then(
+        (m) => m.ReferenceDataHome,
       ),
   },
   {
@@ -119,7 +118,7 @@ export const appRoutes: Route[] = [
     title: 'Catégories',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
-      import('./pages/referentiel/categories/categories').then(
+      import('./pages/reference-data/categories/categories').then(
         (m) => m.Categories,
       ),
   },
@@ -128,7 +127,7 @@ export const appRoutes: Route[] = [
     title: 'Équipes',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
-      import('./pages/referentiel/teams/teams').then((m) => m.Teams),
+      import('./pages/reference-data/teams/teams').then((m) => m.Teams),
   },
   {
     // Vue effectif d'une équipe (CA2). Protégée `coach` (aligné sur
@@ -138,13 +137,13 @@ export const appRoutes: Route[] = [
     title: 'Effectif',
     canActivate: [roleGuard('coach')],
     loadComponent: () =>
-      import('./pages/referentiel/effectif/effectif').then((m) => m.Effectif),
+      import('./pages/reference-data/roster/roster').then((m) => m.Roster),
   },
   {
     path: 'referentiel/joueurs',
     title: 'Joueurs',
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
-      import('./pages/referentiel/players/players').then((m) => m.Players),
+      import('./pages/reference-data/players/players').then((m) => m.Players),
   },
 ];

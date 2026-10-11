@@ -197,7 +197,7 @@ création de leur évènement, aucun match ne disparaît de la vue des officiels
 déploiement.
 
 ## Écran front
-`apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts` est la
+`apps/web/src/app/pages/events/evenement-consultation-dialogue.ts` est la
 **fenêtre unique de consultation** d'un événement, projetée selon ce que le
 serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
 officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
@@ -235,7 +235,7 @@ Composants partagés (`apps/web/src/app/shared/officiels/`) :
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
-Page Événements (`evenements.ts`) : filtres **Statut** (à un `officiel`, sur
+Page Événements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
 son propre statut) et **Effectif** (à l'`officiel-admin`, sur
 `à valider`/`insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
@@ -261,7 +261,7 @@ plus les cases `officiel`/`officiel-admin` et, si `officiel` est coché, les
 cases à cocher par diplôme (`OFFICIAL_DIPLOMAS`), enregistrées par un second
 appel dédié (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`.
 
-Écran Équipes (référentiel, `pages/referentiel/teams/`) : champ « Officiels
+Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officiels-besoin-champs`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
@@ -365,11 +365,11 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.
-- Front : `apps/web/src/app/pages/evenements/evenement-consultation-dialogue.ts`,
-  `apps/web/src/app/pages/evenements/evenement-dialogue.ts` (pré-remplissage
+- Front : `apps/web/src/app/pages/events/evenement-consultation-dialogue.ts`,
+  `apps/web/src/app/pages/events/evenement-dialogue.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
-  `apps/web/src/app/pages/referentiel/teams/` (défaut d'équipe),
+  `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,
   `officiels-besoin-champs.ts`, `statut-officiel.ts`),
   `apps/web/src/app/app.routes.ts`,

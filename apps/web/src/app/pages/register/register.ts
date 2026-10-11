@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { Page } from '../../shared/page/page';
 
 /**
  * Minimum password length — **UX validation only**. The real authority remains
@@ -49,6 +50,7 @@ export function birthDateValidator(
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
+    Page,
   ],
   templateUrl: './register.html',
   styleUrl: './register.scss',
