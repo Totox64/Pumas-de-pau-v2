@@ -528,7 +528,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
 - 2026-09-21 · actée (révisée 2026-10-11) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
 - **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
-  rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en union discriminée sur `type`, champs
+  rendez-vous, titre, lieu, notes) ; contrat `events.ts` en union discriminée sur `type`, champs
   scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
   autre entité (officiels) dans un **satellite 1:1** (`match_officials`). Dates en **heure locale
   sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
@@ -548,17 +548,17 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
-- **Décision** : contrat `officiels.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
+- **Décision** : contrat `officials.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
   effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
   élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
-  `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ;
-  besoin écrit par la seule route `PUT /events/:id/officiels/besoin` (`officiel-admin`), plus par
-  `PUT /events/:id`), `event_official_responses` (PK match + compte = un seul
-  poste ; `retained` posé/effacé avec le verrou). `resolveAccess` résout à chaque requête équipes
-  éditables, niveaux détenus et admin ; `access.ts` (fonctions pures) décide visibilité, comptages
-  et projection nominative. `GET /events` renvoie des items (`event`, `editable`, résumé non
-  nominatif) ; `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤`
-  maintenant Europe/Paris (`nowLocal`).
+  `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ; besoin
+  du client accepté par `POST /events` d'un `officiel-admin` et `PUT /events/:id/officiels/besoin`,
+  sinon proposé par le serveur ; `PUT /events/:id` ne le porte pas), `event_official_responses`
+  (PK match + compte = un seul poste ; `retained` posé/effacé avec le verrou). `resolveAccess`
+  résout à chaque requête équipes éditables, niveaux détenus et admin ; `access.ts` (fonctions
+  pures) décide visibilité, comptages et projection nominative. `GET /events` renvoie des items
+  (`event`, `editable`, résumé non nominatif) ; `GET /events/:id/officiels` projette par rôle.
+  Réponse refusée dès `startsAt ≤` maintenant Europe/Paris (`nowLocal`).
 - **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
   nominatives : un point unique de projection côté API.
 - **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
@@ -682,18 +682,19 @@ courant**, pas l'historique du raisonnement.
   satellite 1:1 portant ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une
   proposition serveur à la création par un non-propriétaire, une route de validation dédiée, et
   une branche dans `pendingFacets(event)` — fonction **pure et partagée** front/API, seul calcul
-  de l'état « à valider », jamais stocké. Les champs d'un volet sortent du corps de
-  `PUT /events/:id`. Rétro-remplissage « réputé validé » pour les lignes antérieures. Émetteurs
-  push du volet dans `apps/api/src/evenements/*-notification.ts`, hors chemin de réponse
-  (`runInBackground`), contenu sans titre libre d'évènement.
-- **Pourquoi** : chaque volet garde ses données chez lui ; rien à inventer pour les volets futurs
-  au-delà de cette liste ; une table générique ou une colonne `status` sur `events` n'aurait rien
-  à exploiter aujourd'hui.
+  de l'état global « à valider » (badge de l'évènement), jamais stocké ; l'interface du
+  propriétaire (filtre, compteur, bandeau, choix du push) lit l'indicateur de son volet
+  (officiels : `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du
+  corps de `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
+  `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
+- **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
+  `status` sur `events` n'aurait rien à exploiter aujourd'hui.
 - **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
-  `status` sur `events` (un seul état qui ne dit pas quel volet attend qui) ; `validated_by`
-  exposé dans le contrat.
+  `status` sur `events` (ne dit pas quel volet attend qui) ; `validated_by` exposé au contrat.
 - **Impact** : fake D1 étendu par requêtes exactes ; un volet futur touche contrat, migration,
-  `pendingFacets`, fenêtre de consultation et sa route — rien d'autre.
+  `pendingFacets`, fenêtre de consultation, sa route et l'interface de son propriétaire.
+  « Match à pourvoir » reste best effort sous la limite d'environ 50 sous-requêtes (DT-038) :
+  au-delà, envois perdus et logués ; `push_outbox` + Cron différé (arbitrage 2026-10-11).
 
 ---
 

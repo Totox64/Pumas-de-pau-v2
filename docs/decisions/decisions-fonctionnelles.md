@@ -162,7 +162,7 @@ pas l'historique du raisonnement.
   un appareil partagé, le compte suivant ne doit pas recevoir les notifications du
   précédent.
 - **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
-  avoir plusieurs appareils) ; catégories filtrables (YAGNI, un seul émetteur).
+  avoir plusieurs appareils) ; catégories filtrables (YAGNI, émetteurs peu nombreux et ciblés).
 - **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et
   n'a pas de granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
 
@@ -200,9 +200,9 @@ pas l'historique du raisonnement.
   officiels éligibles (hors appelant) à chaque validation d'un besoin non vide d'un match à
   venir, clic vers le match. Pas de dévalidation.
 - **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; d'autres volets suivront.
-- **Écarté** : `bureau-admin` co-propriétaire (rôles sans hiérarchie, DT-032) ; besoin vide
-  jusqu'à l'admin (ressaisie) ; retour en « à valider » sur modification du coach (lourd) ; une
-  notification admin par match (rafale) ; notification générique aux officiels (scoreur prévenu
-  pour un besoin arbitre) ; re-notification au changement de besoin.
-- **Impact** : matchs existants réputés validés ; un coach ne règle plus le besoin ; un match
-  validé avec un besoin 0 × 0 ne notifie personne ; volumétrie push bornée aux éligibles.
+- **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour en
+  « à valider » sur modification du coach ; une notification admin par match (rafale) ;
+  notification générique aux officiels ; re-notification au changement de besoin.
+- **Impact** : matchs existants réputés validés ; le coach ne règle pas le besoin ; un besoin
+  0 × 0 validé ne notifie personne ; « match à pourvoir » best effort : au-delà d'environ 50
+  envois par validation (DT-038), le surplus est perdu (accepté, revu si l'effectif grandit).
