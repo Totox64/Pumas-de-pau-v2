@@ -600,11 +600,11 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
-  ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
-  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100. D1
+  ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-042),
+  TTL 24 h ; `sendPush` ne rejette jamais ; lectures D1 par lots de 100. D1
   `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
   purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
   manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
@@ -616,9 +616,8 @@ courant**, pas l'historique du raisonnement.
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
   posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
   partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
-- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
-  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
-  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
+- **Impact** : nouveau push service = liste à étendre ; `/notifications` lazy (DT-022) ;
+  après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
@@ -673,6 +672,28 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : composant chargé avec les pages paresseuses, hors bundle initial ;
   la charte (`docs/features/theme-club.md` §D/§E) décrit l'anatomie ; les gates
   bloquent une page qui ne suit pas le modèle.
+
+### [DT-042] File d'envoi push : `push_outbox` D1 + Cron Trigger
+- 2026-10-11 · actée · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DF-008, DF-009 · arbitrage humain
+- **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
+  appareil (payload JSON, destinataire, endpoint) puis vident un premier lot dans
+  leur `waitUntil` ; un Cron Trigger (`* * * * *`, `wrangler.toml`, handler
+  `scheduled`) vide le reste. Lot de 40 réclamé par un `UPDATE … RETURNING`
+  atomique (réclamation orpheline reprise après 2 min), fetch borné à 10 s. 2xx et
+  échecs définitifs (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent
+  l'abonnement, 429/5xx/réseau rejouent en backoff 1 min × 4^n jusqu'à 24 h après
+  le dépôt (7 tentatives au plus) ; le Cron purge les lignes de plus de 24 h. Une
+  ligne dont l'endpoint a changé de compte est jetée. Auto-test hors file.
+- **Pourquoi** : 50 sous-requêtes externes par invocation en free tier (DT-002) :
+  un émetteur broadcast ne tient pas dans une requête entrante ; Queues payantes.
+- **Écarté** : Queues (payant) ; alarme de Durable Object (composant de plus pour
+  éviter des ticks à vide négligeables) ; Cron seul (un envoi unique attendrait
+  1 min) ; une ligne par compte (1 ligne = 1 à 10 fetchs, budget imprécis) ;
+  barème de retry fixe (cinq constantes, horizon décorrélé du TTL).
+- **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 par compte en free),
+  1 440 invocations/jour/env (~3 % du quota ; passer à `*/5` si besoin) ; 10 ms
+  CPU par Cron (baisser `OUTBOX_BATCH_SIZE` si dépassement) ; fake D1 étendu
+  (requêtes exactes) ; payload en clair en D1 (UE, jamais nominatif de mineur).
 
 ---
 
