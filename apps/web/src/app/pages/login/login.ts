@@ -9,6 +9,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Page } from '../../shared/page/page';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   RETURN_QUERY_PARAM,
@@ -34,6 +35,7 @@ import {
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
+    Page,
   ],
   templateUrl: './login.html',
   styleUrl: './login.scss',

@@ -1,22 +1,5 @@
 // Bureau admin hub (design screen 01): two navigation cards
 // (Référentiel, Comptes).
-.hub {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  max-width: 780px;
-}
-
-.hub__kicker {
-  margin: 0;
-  font-family: var(--font-label);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--pumas-gold-text);
-}
-
 .hub__card-kicker {
   font-family: var(--font-label);
   font-size: 12px;

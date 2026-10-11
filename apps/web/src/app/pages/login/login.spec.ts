@@ -173,4 +173,21 @@ describe('Login (écran connexion — US-001)', () => {
 
     expect(compiled.querySelector('a[routerLink="/register"]')).toBeTruthy();
   });
+
+  it("utilise l'en-tête de page, sans titre de carte", () => {
+    const { fixture } = setup();
+    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'h1',
+    );
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe('Connexion');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__kicker')
+        ?.textContent?.trim(),
+    ).toBe('Mon compte');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('mat-card-title'),
+    ).toBeNull();
+  });
 });

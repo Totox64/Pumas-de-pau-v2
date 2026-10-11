@@ -10,4 +10,20 @@ describe('CoachSpace (page protégée rôle coach — US-001)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('coach');
   });
+
+  it("utilise l'en-tête de page", () => {
+    TestBed.configureTestingModule({ imports: [CoachSpace] });
+    const fixture = TestBed.createComponent(CoachSpace);
+    fixture.detectChanges();
+    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'h1',
+    );
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe('Mon équipe');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__kicker')
+        ?.textContent?.trim(),
+    ).toBe('Espace coach');
+  });
 });

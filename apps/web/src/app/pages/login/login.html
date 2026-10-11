@@ -1,9 +1,5 @@
-<section class="login">
+<app-page width="narrow" kicker="Mon compte" heading="Connexion">
   <mat-card class="login__card">
-    <mat-card-header>
-      <mat-card-title>Connexion</mat-card-title>
-    </mat-card-header>
-
     <mat-card-content>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <mat-form-field appearance="outline" class="login__field">
@@ -57,4 +53,4 @@
       <a routerLink="/register">Pas encore de compte ? S'inscrire</a>
     </mat-card-footer>
   </mat-card>
-</section>
+</app-page>

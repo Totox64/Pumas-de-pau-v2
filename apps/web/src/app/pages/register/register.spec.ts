@@ -218,4 +218,46 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
 
     expect(compiled.querySelector('a[routerLink="/login"]')).toBeTruthy();
   });
+
+  it("utilise l'en-tête de page, sans titre ni sous-titre de carte", () => {
+    const { fixture } = setup();
+    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'h1',
+    );
+    expect(titles).toHaveLength(1);
+    expect(titles[0].textContent?.trim()).toBe('Inscription');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__kicker')
+        ?.textContent?.trim(),
+    ).toBe('Mon compte');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
+        ?.textContent,
+    ).toContain('Votre compte est créé sans rôle');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('mat-card-title'),
+    ).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('mat-card-subtitle'),
+    ).toBeNull();
+  });
+
+  it("retire le résumé de l'en-tête après une inscription réussie", () => {
+    const { fixture } = setup();
+    fixture.componentInstance['form'].setValue({
+      firstName: 'Julien',
+      lastName: 'Aguirre',
+      birthDate: '1998-03-14',
+      email: 'j@x.fr',
+      password: 'password123',
+    });
+    fixture.componentInstance['submit']();
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
+        ?.children,
+    ).toHaveLength(0);
+  });
 });

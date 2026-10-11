@@ -1,11 +1,5 @@
 // Login screen (US-001): mobile-first, single column, centred card
 // that takes the full available width on mobile.
-.login {
-  display: flex;
-  justify-content: center;
-  padding: 1rem;
-}
-
 .login__card {
   width: 100%;
   max-width: 24rem;
