@@ -189,15 +189,22 @@ export class EventDialog {
   );
   protected readonly pendingIcon = PENDING_ICON;
   /**
-   * The match will be born "à valider" (team proposal): at creation, or when
-   * editing turns a training into a match. Not for an `officiel-admin`.
+   * The match will be born "à valider" (team proposal): at creation by a
+   * non-`officiel-admin` (the admin gets the officials panel instead), or when
+   * editing turns a training into a match, whoever the caller is (the server
+   * makes the facet pending for an `officiel-admin` too).
    */
   protected readonly showPendingHint = computed(
     () =>
       this.type() === 'match' &&
-      (this.data.mode === 'create' || this.data.event?.type !== 'match') &&
-      !this.isOfficialsAdmin,
+      this.data.event?.type !== 'match' &&
+      !this.showOfficials(),
   );
+  /** Hint wording: an `officiel-admin` editing the event validates the requirement from the consultation dialog. */
+  protected readonly pendingHintText =
+    this.data.mode === 'edit' && this.isOfficialsAdmin
+      ? 'Le besoin en officiels sera à valider dans la fenêtre de consultation.'
+      : 'Le besoin en officiels sera proposé à l’admin officiels pour validation.';
 
   protected readonly form = this.fb.group({
     teamId: [

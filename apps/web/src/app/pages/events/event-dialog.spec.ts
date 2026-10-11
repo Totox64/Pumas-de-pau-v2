@@ -400,7 +400,7 @@ describe('EventDialog — volet officiels (DF-010)', () => {
     );
   });
 
-  it('édition d’un entraînement passé en match (non officiel-admin) : ligne d’information « à valider » comme en création', () => {
+  it('édition d’un entraînement passé en match : ligne d’information « à valider » comme en création, y compris pour un officiel-admin (sans panneau)', () => {
     const training: EventDto = {
       id: 'e2',
       teamId: 't1',
@@ -425,8 +425,14 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       'coach',
       'officiel-admin',
     ]);
-    pickType(admin.fixture, admin.c, 'match');
     expect(admin.el.querySelector(hint)).toBeNull();
+    pickType(admin.fixture, admin.c, 'match');
+    expect(
+      admin.el.querySelector('[data-testid="officials-panel"]'),
+    ).toBeNull();
+    expect(admin.el.querySelector(hint)?.textContent).toContain(
+      'sera à valider dans la fenêtre de consultation',
+    );
     const match = setup({ mode: 'edit', event: EVENT }, ['coach']);
     expect(match.el.querySelector(hint)).toBeNull();
   });
