@@ -4,8 +4,37 @@ import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
+import type { MatchOfficialsSeed } from '../evenements/events';
+import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
+import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { EMPTY_REQUIREMENT, EVENT_TEXT_MAX } from '@pumas/shared-contracts';
-import type { DiplomaCode, EventInput, Role } from '@pumas/shared-contracts';
+import type {
+  DiplomaCode,
+  EventInput,
+  EventListItemDto,
+  MatchEventDto,
+  OfficialsRequirement,
+  Role,
+} from '@pumas/shared-contracts';
+
+vi.mock('../evenements/pending-match-notification', () => ({
+  notifyOfficialsAdminsOfPendingMatch: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../evenements/match-open-notification', () => ({
+  notifyEligibleOfficialsOfOpenMatch: vi.fn().mockResolvedValue(undefined),
+}));
+const pendingMock = vi.mocked(notifyOfficialsAdminsOfPendingMatch);
+const openMock = vi.mocked(notifyEligibleOfficialsOfOpenMatch);
+beforeEach(() => {
+  pendingMock.mockClear();
+  openMock.mockClear();
+});
+
+/** Match already validated by an admin (former rule: visible to officials). */
+const validated = (requirement: OfficialsRequirement): MatchOfficialsSeed => ({
+  requirement,
+  validatedBy: 'seed-admin',
+});
 
 export function harness() {
   const app = createApp();
@@ -228,26 +257,34 @@ describe('GET /events/teams', () => {
 
 describe('GET /events', () => {
   async function seedEvents(h: ReturnType<typeof harness>) {
-    const a = await h.events.create({
-      ...INPUT,
-      teamId: 't1',
-      startsAt: '2026-09-05T15:00',
-      endsAt: '2026-09-05T17:00',
-      type: 'match',
-      officials: EMPTY_REQUIREMENT,
-    });
-    const b = await h.events.create({
-      ...INPUT,
-      teamId: 't2',
-      startsAt: '2026-09-09T18:00',
-      endsAt: '2026-09-09T19:30',
-    });
-    const c = await h.events.create({
-      ...INPUT,
-      teamId: 't1',
-      startsAt: '2026-10-03T15:00',
-      endsAt: '2026-10-03T17:00',
-    });
+    const a = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        startsAt: '2026-09-05T15:00',
+        endsAt: '2026-09-05T17:00',
+        type: 'match',
+      },
+      validated(EMPTY_REQUIREMENT),
+    );
+    const b = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't2',
+        startsAt: '2026-09-09T18:00',
+        endsAt: '2026-09-09T19:30',
+      },
+      null,
+    );
+    const c = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        startsAt: '2026-10-03T15:00',
+        endsAt: '2026-10-03T17:00',
+      },
+      null,
+    );
     return { a, b, c };
   }
 
@@ -417,14 +454,13 @@ describe('POST /events', () => {
 describe('PUT /events/:id', () => {
   it('200 remplace tous les champs ; 404 EVENT_NOT_FOUND', async () => {
     const h = harness();
-    const created = await h.events.create(INPUT);
+    const created = await h.events.create(INPUT, null);
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     const res = await admin(
       `/api/events/${created.id}`,
       json('PUT', {
         ...INPUT,
         type: 'match',
-        officials: EMPTY_REQUIREMENT,
         title: 'Plateau',
         teamId: 't3',
         meetingAt: '2026-09-23T17:00',
@@ -455,8 +491,8 @@ describe('PUT /events/:id', () => {
 
   it('coach : 404 (comme inexistant) si l’événement est hors périmètre, 403 si l’équipe cible l’est, 200 sinon', async () => {
     const h = harness();
-    const mine = await h.events.create({ ...INPUT, teamId: 't2' });
-    const other = await h.events.create({ ...INPUT, teamId: 't1' });
+    const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
+    const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2', 't3']);
     // Événement hors périmètre : 404 EVENT_NOT_FOUND, identique à un id inexistant
     // (pas d'oracle d'existence). Vaut même avec un corps invalide (avant parsing).
@@ -507,7 +543,7 @@ describe('PUT /events/:id', () => {
 
   it('400 sur règle temporelle violée, la ligne reste inchangée', async () => {
     const h = harness();
-    const created = await h.events.create(INPUT);
+    const created = await h.events.create(INPUT, null);
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     expect(
       (
@@ -524,8 +560,8 @@ describe('PUT /events/:id', () => {
 describe('DELETE /events/:id', () => {
   it('204 dans le périmètre, 404 hors périmètre (comme inexistant), 404 inexistant', async () => {
     const h = harness();
-    const mine = await h.events.create({ ...INPUT, teamId: 't2' });
-    const other = await h.events.create({ ...INPUT, teamId: 't1' });
+    const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
+    const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
     // Hors périmètre : 404 EVENT_NOT_FOUND, indistinguable d'un id inexistant, et
     // l'événement d'une autre équipe n'est pas supprimé.
@@ -552,53 +588,249 @@ describe('DELETE /events/:id', () => {
   });
 });
 
-describe('POST / PUT /events — besoin en officiels', () => {
+describe('POST /events — volet officiels (DF-010)', () => {
   const REQ = {
     arbitre: { count: 2, minLevel: 1 },
     scoreur: { count: 1, minLevel: 1 },
   };
 
-  it('match sans officials → 400 ; entraînement avec officials → 400 ; match valide → 201 avec officials et locked=false', async () => {
+  it('coach : besoin proposé = défaut d’équipe, à valider, admins notifiés (sans l’appelant)', async () => {
+    const h = harness();
+    h.db.teamOfficialDefaults.push({
+      team_id: 't1',
+      arbitres_count: 2,
+      arbitres_min_level: 1,
+      scoreurs_count: 1,
+      scoreurs_min_level: 1,
+    });
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await coach(
+      '/api/events',
+      json('POST', { ...INPUT, type: 'match' }),
+    );
+    expect(res.status).toBe(201);
+    const { event } = await body<{ event: MatchEventDto }>(res);
+    expect(event).toMatchObject({
+      type: 'match',
+      officials: REQ,
+      officialsValidatedAt: null,
+      locked: false,
+    });
+    expect(pendingMock).toHaveBeenCalledTimes(1);
+    const coachId = h.db.users.find((u) => u.email === 'c@x.fr')?.id;
+    expect(coachId).toBeDefined();
+    expect(pendingMock.mock.calls[0][1]).toBe(coachId);
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('coach sur une équipe sans défaut : proposition 0 × 0, à valider', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
+    const res = await coach(
+      '/api/events',
+      json('POST', { ...INPUT, teamId: 't2', type: 'match' }),
+    );
+    expect(res.status).toBe(201);
+    expect((await body<{ event: MatchEventDto }>(res)).event).toMatchObject({
+      officials: EMPTY_REQUIREMENT,
+      officialsValidatedAt: null,
+    });
+  });
+
+  it('bureau-admin sans officiel-admin : même règle (à valider) ; officials dans le corps → 403 FORBIDDEN', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
-    expect(
-      (await admin('/api/events', json('POST', { ...INPUT, type: 'match' })))
-        .status,
-    ).toBe(400);
-    expect(
-      (await admin('/api/events', json('POST', { ...INPUT, officials: REQ })))
-        .status,
-    ).toBe(400);
     const res = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, type: 'match' }),
+    );
+    expect(
+      (await body<{ event: MatchEventDto }>(res)).event.officialsValidatedAt,
+    ).toBeNull();
+    const refused = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, type: 'match', officials: REQ }),
+    );
+    expect(refused.status).toBe(403);
+    expect((await body<{ error: { code: string } }>(refused)).error.code).toBe(
+      'FORBIDDEN',
+    );
+    expect(h.db.events).toHaveLength(1);
+  });
+
+  it('coach + officiel-admin avec officials : match validé à la création, officiels notifiés, pas les admins', async () => {
+    const h = harness();
+    const both = await loginAs(
+      h,
+      'b@x.fr',
+      ['coach', 'officiel-admin'],
+      ['t1'],
+    );
+    const res = await both(
       '/api/events',
       json('POST', { ...INPUT, type: 'match', officials: REQ }),
     );
     expect(res.status).toBe(201);
-    expect(((await res.json()) as { event: unknown }).event).toMatchObject({
-      type: 'match',
-      officials: REQ,
-      locked: false,
-      lockedAt: null,
-    });
+    const { event } = await body<{ event: MatchEventDto }>(res);
+    expect(event.officials).toEqual(REQ);
+    expect(event.officialsValidatedAt).not.toBeNull();
+    expect(openMock).toHaveBeenCalledTimes(1);
+    expect(openMock.mock.calls[0][2]).toBe('U13');
+    expect(pendingMock).not.toHaveBeenCalled();
   });
 
-  it('PUT remplace le besoin d’un match non verrouillé', async () => {
+  it('entraînement avec officials → 400 ; officials invalide → 400', async () => {
     const h = harness();
-    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
-    const created = await h.events.create({
-      ...INPUT,
-      type: 'match',
-      officials: REQ,
-    });
-    const next = { ...REQ, arbitre: { count: 1, minLevel: 2 } };
-    const res = await admin(
-      `/api/events/${created.id}`,
-      json('PUT', { ...INPUT, type: 'match', officials: next }),
+    const both = await loginAs(
+      h,
+      'b@x.fr',
+      ['coach', 'officiel-admin'],
+      ['t1'],
     );
-    expect(res.status).toBe(200);
     expect(
-      ((await res.json()) as { event: { officials: unknown } }).event.officials,
-    ).toEqual(next);
+      (await both('/api/events', json('POST', { ...INPUT, officials: REQ })))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await both(
+          '/api/events',
+          json('POST', {
+            ...INPUT,
+            type: 'match',
+            officials: { arbitre: { count: 1, minLevel: null } },
+          }),
+        )
+      ).status,
+    ).toBe(400);
+  });
+});
+
+describe('PUT /events/:id — volet officiels (DF-010)', () => {
+  const REQ = {
+    arbitre: { count: 2, minLevel: 1 },
+    scoreur: { count: 1, minLevel: 1 },
+  };
+
+  it('officials dans le corps → 400 pour tous (le besoin passe par /officiels/besoin)', async () => {
+    const h = harness();
+    const both = await loginAs(h, 'b@x.fr', ['bureau-admin', 'officiel-admin']);
+    const m = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const res = await both(
+      `/api/events/${m.id}`,
+      json('PUT', { ...INPUT, type: 'match', officials: REQ }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('changement d’équipe d’un match validé : besoin intact ; d’un match à valider : proposition recopiée', async () => {
+    const h = harness();
+    h.db.teamOfficialDefaults.push({
+      team_id: 't2',
+      arbitres_count: 1,
+      arbitres_min_level: 2,
+      scoreurs_count: 0,
+      scoreurs_min_level: null,
+    });
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const ok = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const pending = await h.events.create(
+      { ...INPUT, type: 'match' },
+      { requirement: REQ, validatedBy: null },
+    );
+    const r1 = await admin(
+      `/api/events/${ok.id}`,
+      json('PUT', { ...INPUT, type: 'match', teamId: 't2' }),
+    );
+    expect((await body<{ event: MatchEventDto }>(r1)).event).toMatchObject({
+      officials: REQ,
+      officialsValidatedAt: ok.officialsValidatedAt,
+    });
+    const r2 = await admin(
+      `/api/events/${pending.id}`,
+      json('PUT', { ...INPUT, type: 'match', teamId: 't2' }),
+    );
+    expect((await body<{ event: MatchEventDto }>(r2)).event).toMatchObject({
+      officials: {
+        arbitre: { count: 1, minLevel: 2 },
+        scoreur: { count: 0, minLevel: null },
+      },
+      officialsValidatedAt: null,
+    });
+    expect(pendingMock).not.toHaveBeenCalled();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it('entraînement → match : proposition, à valider, admins notifiés ; match → entraînement : volet supprimé', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const t = await h.events.create(INPUT, null);
+    const r = await coach(
+      `/api/events/${t.id}`,
+      json('PUT', { ...INPUT, type: 'match' }),
+    );
+    expect(r.status).toBe(200);
+    expect((await body<{ event: MatchEventDto }>(r)).event).toMatchObject({
+      type: 'match',
+      officials: EMPTY_REQUIREMENT,
+      officialsValidatedAt: null,
+    });
+    expect(pendingMock).toHaveBeenCalledTimes(1);
+    const back = await coach(`/api/events/${t.id}`, json('PUT', INPUT));
+    expect((await body<{ event: { type: string } }>(back)).event.type).toBe(
+      'entrainement',
+    );
+    expect(h.db.matchOfficials.some((x) => x.event_id === t.id)).toBe(false);
+  });
+});
+
+describe('GET /events/:id', () => {
+  const REQ = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  };
+
+  it('renvoie l’item (event, editable, officials) à qui voit l’évènement', async () => {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const res = await coach(`/api/events/${m.id}`);
+    expect(res.status).toBe(200);
+    const item = await body<EventListItemDto>(res);
+    expect(item.event.id).toBe(m.id);
+    expect(item.editable).toBe(true);
+    expect(item.officials?.validated).toBe(true);
+  });
+
+  it('404 EVENT_NOT_FOUND : inexistant, hors périmètre, et match à valider pour un officiel éligible', async () => {
+    const h = harness();
+    const pending = await h.events.create(
+      { ...INPUT, type: 'match' },
+      { requirement: REQ, validatedBy: null },
+    );
+    const { cli: official } = await loginOfficial(h, 'af1@x.fr', ['AF1']);
+    const bodies: unknown[] = [];
+    for (const id of [pending.id, 'ghost']) {
+      const res = await official(`/api/events/${id}`);
+      expect(res.status).toBe(404);
+      bodies.push(await res.json());
+    }
+    // Same body for a pending match and a missing id: no existence oracle.
+    expect(bodies[0]).toEqual(bodies[1]);
+    expect(bodies[0]).toEqual({
+      error: { code: 'EVENT_NOT_FOUND', message: expect.any(String) },
+    });
+    const other = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
+    expect((await other(`/api/events/${pending.id}`)).status).toBe(404);
   });
 });
 
@@ -639,28 +871,35 @@ describe('GET /events — union des périmètres', () => {
   });
 
   async function seedEvents(h: ReturnType<typeof harness>) {
-    const m1 = await h.events.create({
-      ...INPUT,
-      teamId: 't1',
-      type: 'match',
-      startsAt: '2026-09-26T13:00',
-      endsAt: '2026-09-26T15:00',
-      officials: REQ,
-    });
-    const m2 = await h.events.create({
-      ...INPUT,
-      teamId: 't2',
-      type: 'match',
-      startsAt: '2026-09-27T13:00',
-      endsAt: '2026-09-27T15:00',
-      officials: EMPTY_REQUIREMENT,
-    });
-    const tr = await h.events.create({
-      ...INPUT,
-      teamId: 't1',
-      startsAt: '2026-09-23T18:00',
-      endsAt: '2026-09-23T19:30',
-    });
+    const m1 = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        type: 'match',
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
+      },
+      validated(REQ),
+    );
+    const m2 = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't2',
+        type: 'match',
+        startsAt: '2026-09-27T13:00',
+        endsAt: '2026-09-27T15:00',
+      },
+      validated(EMPTY_REQUIREMENT),
+    );
+    const tr = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        startsAt: '2026-09-23T18:00',
+        endsAt: '2026-09-23T19:30',
+      },
+      null,
+    );
     return { m1, m2, tr };
   }
   const ids = async (res: Response) =>
@@ -759,6 +998,39 @@ describe('GET /events — union des périmètres', () => {
     expect(list.events[1].officials?.mine?.eligiblePosts).toEqual(['arbitre']);
   });
 
+  it('officiel : un match à valider n’apparaît pas ; l’officiel-admin et le coach le voient avec validated=false', async () => {
+    const h = harness();
+    const REQ = {
+      arbitre: { count: 1, minLevel: 1 },
+      scoreur: { count: 0, minLevel: null },
+    };
+    const pending = await h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2026-09-23T15:00',
+        endsAt: '2026-09-23T17:00',
+      },
+      { requirement: REQ, validatedBy: null },
+    );
+    const q = '/api/events?from=2026-09-01&to=2026-09-30';
+    const { cli: official } = await loginOfficial(h, 'af1@x.fr', ['AF1']);
+    expect(
+      (
+        await body<{ events: EventListItemDto[] }>(await official(q))
+      ).events.map((i) => i.event.id),
+    ).not.toContain(pending.id);
+    for (const viewer of [
+      await loginAs(h, 'oa@x.fr', ['officiel-admin']),
+      await loginAs(h, 'c@x.fr', ['coach'], ['t1']),
+    ]) {
+      const seen = (
+        await body<{ events: EventListItemDto[] }>(await viewer(q))
+      ).events.find((i) => i.event.id === pending.id);
+      expect(seen?.officials?.validated).toBe(false);
+    }
+  });
+
   it('filtre teamId : 403 seulement si l’équipe n’est visible par aucun périmètre', async () => {
     const h = harness();
     await seedEvents(h);
@@ -772,15 +1044,17 @@ describe('GET /events — union des périmètres', () => {
 describe('GET /events/:id/officiels', () => {
   it('404 invisible, 400 NOT_A_MATCH sur un entraînement, détail projeté par rôle', async () => {
     const h = harness();
-    const m1 = await h.events.create({
-      ...INPUT,
-      teamId: 't1',
-      type: 'match',
-      startsAt: '2026-09-26T13:00',
-      endsAt: '2026-09-26T15:00',
-      officials: REQ,
-    });
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' });
+    const m1 = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        type: 'match',
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
+      },
+      validated(REQ),
+    );
+    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const { cli: off, id } = await loginOfficial(h, 'o@x.fr', ['AF1']);
     const { cli: other } = await loginOfficial(h, 'p@x.fr', ['SF1']);
     h.db.officialResponses.push({
@@ -826,19 +1100,21 @@ describe('GET /events/:id/officiels', () => {
 
 describe('PUT / DELETE /events — match verrouillé', () => {
   async function lockedMatch(h: ReturnType<typeof harness>) {
-    const m = await h.events.create({
-      ...INPUT,
-      type: 'match',
-      startsAt: '2026-09-26T13:00',
-      endsAt: '2026-09-26T15:00',
-      officials: REQ,
-    });
+    const m = await h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
+      },
+      validated(REQ),
+    );
     h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at =
       '2026-09-22T16:42:00.000Z';
     return m;
   }
 
-  it('besoin ou type modifié → 409 MATCH_LOCKED ; horaires/lieu modifiables ; suppression refusée puis acceptée après déverrouillage', async () => {
+  it('type modifié → 409 MATCH_LOCKED ; horaires/lieu modifiables ; suppression refusée puis acceptée après déverrouillage', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     const m = await lockedMatch(h);
@@ -847,31 +1123,19 @@ describe('PUT / DELETE /events — match verrouillé', () => {
       type: 'match',
       startsAt: '2026-09-26T13:00',
       endsAt: '2026-09-26T15:00',
-      officials: REQ,
     };
-    const changed = await admin(
+    const retyped = await admin(
       `/api/events/${m.id}`,
       json('PUT', {
-        ...body,
-        officials: { ...REQ, scoreur: { count: 0, minLevel: null } },
+        ...INPUT,
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
       }),
     );
-    expect(changed.status).toBe(409);
+    expect(retyped.status).toBe(409);
     expect(
-      ((await changed.json()) as { error: { code: string } }).error.code,
+      ((await retyped.json()) as { error: { code: string } }).error.code,
     ).toBe('MATCH_LOCKED');
-    expect(
-      (
-        await admin(
-          `/api/events/${m.id}`,
-          json('PUT', {
-            ...INPUT,
-            startsAt: '2026-09-26T13:00',
-            endsAt: '2026-09-26T15:00',
-          }),
-        )
-      ).status,
-    ).toBe(409);
     const moved = await admin(
       `/api/events/${m.id}`,
       json('PUT', {
@@ -897,13 +1161,15 @@ describe('PUT / DELETE /events — match verrouillé', () => {
 
   it('un officiel seul ne peut rien écrire (403 TEAM_FORBIDDEN), même sur un match qu’il voit', async () => {
     const h = harness();
-    const m = await h.events.create({
-      ...INPUT,
-      type: 'match',
-      startsAt: '2026-09-26T13:00',
-      endsAt: '2026-09-26T15:00',
-      officials: REQ,
-    });
+    const m = await h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
+      },
+      validated(REQ),
+    );
     const { cli: off } = await loginOfficial(h, 'o@x.fr', ['AF1']);
     expect(
       (
@@ -932,13 +1198,15 @@ describe('PUT /events/:id/officiels/reponse', () => {
     h: ReturnType<typeof harness>,
     startsAt = '2099-09-26T13:00',
   ) {
-    return h.events.create({
-      ...INPUT,
-      type: 'match',
-      startsAt,
-      endsAt: `${startsAt.slice(0, 10)}T15:00`,
-      officials: REQ,
-    });
+    return h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt,
+        endsAt: `${startsAt.slice(0, 10)}T15:00`,
+      },
+      validated(REQ),
+    );
   }
   const respond = (
     cli: Awaited<ReturnType<typeof loginAs>>,
@@ -991,7 +1259,7 @@ describe('PUT /events/:id/officiels/reponse', () => {
   it('403 sans rôle officiel, 404 match invisible, 400 sur un entraînement, 409 verrouillé, 409 commencé', async () => {
     const h = harness();
     const m = await match(h);
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' });
+    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     expect((await respond(coach, m.id, { response: 'absent' })).status).toBe(
       403,
@@ -1028,7 +1296,7 @@ describe('PUT /events/:id/officiels/reponse', () => {
 describe('PUT / DELETE /events/:id/officiels/verrou', () => {
   it('officiel-admin sur un entraînement (invisible pour lui) : 404 comme un id inexistant, pas d’oracle', async () => {
     const h = harness();
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' });
+    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     for (const init of [
       json('PUT', { retained: { arbitre: [], scoreur: [] } }),
@@ -1064,16 +1332,18 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
 
   it('retient des présents éligibles (plus que le besoin autorisé), refuse un absent / silencieux / mauvais poste / non éligible, re-verrouillage 409, déverrouillage conserve les réponses', async () => {
     const h = harness();
-    const m = await h.events.create({
-      ...INPUT,
-      type: 'match',
-      startsAt: '2099-09-26T13:00',
-      endsAt: '2099-09-26T15:00',
-      officials: {
+    const m = await h.events.create(
+      {
+        ...INPUT,
+        type: 'match',
+        startsAt: '2099-09-26T13:00',
+        endsAt: '2099-09-26T15:00',
+      },
+      validated({
         arbitre: { count: 1, minLevel: 1 },
         scoreur: { count: 1, minLevel: 2 },
-      },
-    });
+      }),
+    );
     const a = await loginOfficial(h, 'a@x.fr', ['AF2']);
     const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
     const s = await loginOfficial(h, 's@x.fr', ['SF1']);
