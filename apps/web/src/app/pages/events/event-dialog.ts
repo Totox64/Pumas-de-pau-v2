@@ -188,10 +188,14 @@ export class EventDialog {
       this.isOfficialsAdmin,
   );
   protected readonly pendingIcon = PENDING_ICON;
+  /**
+   * The match will be born "à valider" (team proposal): at creation, or when
+   * editing turns a training into a match. Not for an `officiel-admin`.
+   */
   protected readonly showPendingHint = computed(
     () =>
       this.type() === 'match' &&
-      this.data.mode === 'create' &&
+      (this.data.mode === 'create' || this.data.event?.type !== 'match') &&
       !this.isOfficialsAdmin,
   );
 

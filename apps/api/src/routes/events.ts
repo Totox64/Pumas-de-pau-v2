@@ -21,6 +21,7 @@ import type {
   EventTeamDto,
   EventsQuery,
   MatchEventDto,
+  OfficialsRequirement,
   TeamDto,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -74,11 +75,8 @@ function seesAllTeams(access: CallerAccess): boolean {
 }
 
 /** Proposal for a non-owner creator: the team default, else 0 × 0 (facet pending). */
-function proposedSeed(team: TeamDto): MatchOfficialsSeed {
-  return {
-    requirement: team.officialDefaults ?? EMPTY_REQUIREMENT,
-    validatedBy: null,
-  };
+function teamProposal(team: TeamDto): OfficialsRequirement {
+  return team.officialDefaults ?? EMPTY_REQUIREMENT;
 }
 
 /**
@@ -338,17 +336,29 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Besoin invalide.',
       );
-    if (event.locked)
+    // Lock and "first validation" are decided atomically by the write itself
+    // (a concurrent lock or validation since the read above is honoured).
+    const outcome = await events.validateOfficials(
+      id,
+      input.officials,
+      access.userId,
+    );
+    if (outcome === 'locked')
       return error(
         c,
         409,
         EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin.',
       );
-    const wasPending = event.officialsValidatedAt === null;
-    await events.validateOfficials(id, input.officials, access.userId);
-    const updated = (await events.findById(id)) as MatchEventDto;
-    if (wasPending) {
+    const updated = outcome === 'missing' ? null : await events.findById(id);
+    if (!updated || updated.type !== 'match')
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    if (outcome === 'first') {
       const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
       // Unknown team: skip the push rather than send a nameless notification.
       if (team)
@@ -450,7 +460,7 @@ export const eventsRoute = new Hono<AppEnv>()
             'Rôle officiel-admin requis pour renseigner le besoin en officiels.',
           );
         seed = { requirement: input.officials, validatedBy: access.userId };
-      } else seed = proposedSeed(team);
+      } else seed = { requirement: teamProposal(team), validatedBy: null };
     }
     const event = await new EventRepository(c.env.DB).create(input, seed);
     if (event.type === 'match')
@@ -510,8 +520,9 @@ export const eventsRoute = new Hono<AppEnv>()
       existing.type === 'match' &&
       existing.officialsValidatedAt === null &&
       existing.teamId !== input.teamId;
-    const seed = becomesMatch || pendingTeamChange ? proposedSeed(team) : null;
-    const event = await events.update(id, input, seed);
+    const proposal =
+      becomesMatch || pendingTeamChange ? teamProposal(team) : null;
+    const event = await events.update(id, input, proposal);
     if (!event)
       return error(
         c,

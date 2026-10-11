@@ -54,17 +54,33 @@ export interface MatchOfficialsSeed {
   readonly validatedBy: string | null;
 }
 
-/** Requirement only; `validated_*` untouched (insert -> NULL, update -> kept). */
+/**
+ * Proposal only; `validated_*` untouched (insert -> NULL). An existing row is
+ * rewritten only while its facet is pending: a proposal racing a validation
+ * never overwrites the validated requirement.
+ */
 const UPSERT_MATCH_OFFICIALS =
-  'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
+  'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level WHERE match_officials.validated_at IS NULL';
 
 /** Creation by an `officiel-admin`: born validated. */
 const INSERT_MATCH_OFFICIALS_VALIDATED =
   "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)";
 
-/** Validation (first call) or later edit: the first validator stays the trace. */
-const VALIDATE_MATCH_OFFICIALS =
-  "UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ?, validated_at = COALESCE(validated_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), validated_by = COALESCE(validated_by, ?) WHERE event_id = ?";
+/** First validation only (pending and unlocked): `changes = 1` iff this call validated. */
+const STAMP_MATCH_OFFICIALS_VALIDATION =
+  "UPDATE match_officials SET validated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), validated_by = ? WHERE event_id = ? AND validated_at IS NULL AND locked_at IS NULL";
+
+/** Requirement of an unlocked match: `changes = 0` iff locked or no row. */
+const WRITE_MATCH_OFFICIALS_REQUIREMENT =
+  'UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ? WHERE event_id = ? AND locked_at IS NULL';
+
+/**
+ * Outcome of `validateOfficials`: `first` = this call validated the facet,
+ * `updated` = requirement edited (already validated), `locked` = nothing
+ * written, `missing` = no officials row.
+ */
+export type ValidateOfficialsOutcome =
+  'first' | 'updated' | 'locked' | 'missing';
 
 /** A match without a satellite row reads as 0 x 0, unlocked, pending. */
 export function toEventDto(
@@ -178,14 +194,15 @@ export class EventRepository {
   }
 
   /**
-   * `seed` non-null: (re)writes the requirement without touching an existing
-   * validation (training -> match: new pending row; team change of a pending
-   * match: refreshed proposal). `seed` null on a match: satellite untouched.
+   * `proposal` non-null: writes the team proposal of a pending facet
+   * (training -> match: new pending row; team change of a pending match:
+   * refreshed proposal), never over an already validated requirement.
+   * `proposal` null on a match: satellite untouched.
    */
   async update(
     id: string,
     input: EventInput,
-    seed: MatchOfficialsSeed | null,
+    proposal: OfficialsRequirement | null,
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -207,11 +224,11 @@ export class EventRepository {
         ),
     ];
     if (input.type === 'match') {
-      if (seed)
+      if (proposal)
         statements.push(
           this.db
             .prepare(UPSERT_MATCH_OFFICIALS)
-            .bind(id, ...requirementParams(seed.requirement)),
+            .bind(id, ...requirementParams(proposal)),
         );
     } else if (existing.type === 'match') {
       // A match turned into a training loses its requirement AND the officials' responses.
@@ -228,16 +245,30 @@ export class EventRepository {
     return this.findById(id);
   }
 
-  /** Writes the requirement; stamps the validation only if still pending. */
+  /**
+   * Decided atomically in one batch (D1 transaction), from `meta.changes`:
+   * stamps the validation only if still pending (the first validator stays
+   * the trace, never re-stamped), and writes the requirement only if
+   * unlocked.
+   */
   async validateOfficials(
     id: string,
     requirement: OfficialsRequirement,
     userId: string,
-  ): Promise<void> {
-    await this.db
-      .prepare(VALIDATE_MATCH_OFFICIALS)
-      .bind(...requirementParams(requirement), userId, id)
-      .run();
+  ): Promise<ValidateOfficialsOutcome> {
+    const [stamp, write] = await this.db.batch([
+      this.db.prepare(STAMP_MATCH_OFFICIALS_VALIDATION).bind(userId, id),
+      this.db
+        .prepare(WRITE_MATCH_OFFICIALS_REQUIREMENT)
+        .bind(...requirementParams(requirement), id),
+    ]);
+    if (write.meta.changes > 0)
+      return stamp.meta.changes > 0 ? 'first' : 'updated';
+    const row = await this.db
+      .prepare('SELECT * FROM match_officials WHERE event_id = ?')
+      .bind(id)
+      .first<MatchOfficialsRow>();
+    return row ? 'locked' : 'missing';
   }
 
   async delete(id: string): Promise<boolean> {

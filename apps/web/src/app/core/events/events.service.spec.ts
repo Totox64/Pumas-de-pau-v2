@@ -163,6 +163,42 @@ describe('EventsService', () => {
     expect(got).toEqual(detail);
   });
 
+  it('encode l’id dans chaque segment :id (un id venu de l’URL ne sort jamais de /events/)', () => {
+    const { service, http } = setup();
+    const id = '../players/x';
+    const enc = '..%2Fplayers%2Fx';
+    const requirement = EMPTY_REQUIREMENT;
+    service.get(id).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/events/${enc}` });
+    service.update(id, INPUT).subscribe();
+    http.expectOne({ method: 'PUT', url: `/api/events/${enc}` });
+    service.remove(id).subscribe();
+    http.expectOne({ method: 'DELETE', url: `/api/events/${enc}` });
+    service.officials(id).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/events/${enc}/officiels` });
+    service.respond(id, { response: 'absent' }).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/reponse`,
+    });
+    service.lock(id, { retained: { arbitre: [], scoreur: [] } }).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/verrou`,
+    });
+    service.unlock(id).subscribe();
+    http.expectOne({
+      method: 'DELETE',
+      url: `/api/events/${enc}/officiels/verrou`,
+    });
+    service.validateOfficials(id, requirement).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/besoin`,
+    });
+    http.verify();
+  });
+
   it('get : GET /events/:id, corps = item', () => {
     const { service, http } = setup();
     let got: unknown;

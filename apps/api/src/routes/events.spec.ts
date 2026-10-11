@@ -1525,6 +1525,98 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
       'MATCH_LOCKED',
     );
   });
+
+  it('deux validations concurrentes d’un match à valider : une seule notification (la première validation)', async () => {
+    const h = harness();
+    const pending = await h.events.create(
+      { ...INPUT, type: 'match' },
+      { requirement: EMPTY_REQUIREMENT, validatedBy: null },
+    );
+    const oa1 = await loginAs(h, 'oa1@x.fr', ['officiel-admin']);
+    const oa2 = await loginAs(h, 'oa2@x.fr', ['officiel-admin']);
+    const original = EventRepository.prototype.validateOfficials;
+    // The second request has already read the match as pending when the
+    // first one validates it end to end.
+    const spy = vi
+      .spyOn(EventRepository.prototype, 'validateOfficials')
+      .mockImplementationOnce(async function (
+        this: EventRepository,
+        ...args: Parameters<EventRepository['validateOfficials']>
+      ) {
+        spy.mockRestore();
+        const first = await oa1(
+          `/api/events/${pending.id}/officiels/besoin`,
+          json('PUT', { officials: REQ }),
+        );
+        expect(first.status).toBe(200);
+        return original.apply(this, args);
+      });
+    const second = await oa2(
+      `/api/events/${pending.id}/officiels/besoin`,
+      json('PUT', { officials: REQ }),
+    );
+    expect(second.status).toBe(200);
+    expect(openMock).toHaveBeenCalledTimes(1);
+    expect(openMock.mock.calls[0][3]).toBe(
+      h.db.users.find((u) => u.email === 'oa1@x.fr')?.id,
+    );
+    expect(
+      h.db.matchOfficials.find((r) => r.event_id === pending.id)?.validated_by,
+    ).toBe(h.db.users.find((u) => u.email === 'oa1@x.fr')?.id);
+  });
+
+  it('verrouillé entre la lecture et l’écriture → 409 MATCH_LOCKED, besoin inchangé ; supprimé entre-temps → 404', async () => {
+    const h = harness();
+    const m = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const original = EventRepository.prototype.validateOfficials;
+    const spy = vi
+      .spyOn(EventRepository.prototype, 'validateOfficials')
+      .mockImplementationOnce(async function (
+        this: EventRepository,
+        ...args: Parameters<EventRepository['validateOfficials']>
+      ) {
+        const row = h.db.matchOfficials.find((r) => r.event_id === m.id);
+        if (row) row.locked_at = '2026-09-20T10:00:00.000Z';
+        return original.apply(this, args);
+      });
+    const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
+    const locked = await oa(
+      `/api/events/${m.id}/officiels/besoin`,
+      json('PUT', { officials: next }),
+    );
+    expect(locked.status).toBe(409);
+    expect((await body<{ error: { code: string } }>(locked)).error.code).toBe(
+      'MATCH_LOCKED',
+    );
+    expect((await h.events.findById(m.id)) as MatchEventDto).toMatchObject({
+      officials: REQ,
+    });
+    const gone = await h.events.create(
+      { ...INPUT, type: 'match' },
+      validated(REQ),
+    );
+    spy.mockImplementationOnce(async function (
+      this: EventRepository,
+      ...args: Parameters<EventRepository['validateOfficials']>
+    ) {
+      await h.events.delete(gone.id);
+      return original.apply(this, args);
+    });
+    const missing = await oa(
+      `/api/events/${gone.id}/officiels/besoin`,
+      json('PUT', { officials: next }),
+    );
+    expect(missing.status).toBe(404);
+    expect((await body<{ error: { code: string } }>(missing)).error.code).toBe(
+      'EVENT_NOT_FOUND',
+    );
+    spy.mockRestore();
+    expect(openMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('volet à valider — verrou et réponse refusés', () => {

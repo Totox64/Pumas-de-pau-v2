@@ -27,6 +27,14 @@ export class EventsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
+  /**
+   * `:id` path segment, encoded: an id read from the URL (`?evenement=`) can
+   * never leave `/events/` (no `../`, `/`, `?` or `#` interpreted).
+   */
+  private segment(id: string): string {
+    return encodeURIComponent(id);
+  }
+
   /** Teams visible to the caller, each with `editable` (edit scope) and `officialDefaults`. */
   listTeams(): Observable<EventTeamDto[]> {
     return this.http
@@ -50,9 +58,12 @@ export class EventsService {
 
   /** One event as the list serves it (`{ event, editable, officials }`); 404 if missing or invisible. */
   get(id: string): Observable<EventListItemDto> {
-    return this.http.get<EventListItemDto>(`${this.baseUrl}/events/${id}`, {
-      withCredentials: true,
-    });
+    return this.http.get<EventListItemDto>(
+      `${this.baseUrl}/events/${this.segment(id)}`,
+      {
+        withCredentials: true,
+      },
+    );
   }
 
   create(input: EventInput): Observable<EventDto> {
@@ -65,22 +76,29 @@ export class EventsService {
 
   update(id: string, input: EventInput): Observable<EventDto> {
     return this.http
-      .put<{ event: EventDto }>(`${this.baseUrl}/events/${id}`, input, {
-        withCredentials: true,
-      })
+      .put<{ event: EventDto }>(
+        `${this.baseUrl}/events/${this.segment(id)}`,
+        input,
+        {
+          withCredentials: true,
+        },
+      )
       .pipe(map((r) => r.event));
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/events/${id}`, {
-      withCredentials: true,
-    });
+    return this.http.delete<void>(
+      `${this.baseUrl}/events/${this.segment(id)}`,
+      {
+        withCredentials: true,
+      },
+    );
   }
 
   officials(id: string): Observable<MatchOfficialsDetailDto> {
     return this.http
       .get<{ officials: MatchOfficialsDetailDto }>(
-        `${this.baseUrl}/events/${id}/officiels`,
+        `${this.baseUrl}/events/${this.segment(id)}/officiels`,
         { withCredentials: true },
       )
       .pipe(map((r) => r.officials));
@@ -92,7 +110,7 @@ export class EventsService {
   ): Observable<MatchOfficialsSummaryDto> {
     return this.http
       .put<{ officials: MatchOfficialsSummaryDto }>(
-        `${this.baseUrl}/events/${id}/officiels/reponse`,
+        `${this.baseUrl}/events/${this.segment(id)}/officiels/reponse`,
         body,
         { withCredentials: true },
       )
@@ -102,7 +120,7 @@ export class EventsService {
   lock(id: string, body: LockRequest): Observable<MatchOfficialsDetailDto> {
     return this.http
       .put<{ officials: MatchOfficialsDetailDto }>(
-        `${this.baseUrl}/events/${id}/officiels/verrou`,
+        `${this.baseUrl}/events/${this.segment(id)}/officiels/verrou`,
         body,
         { withCredentials: true },
       )
@@ -112,7 +130,7 @@ export class EventsService {
   unlock(id: string): Observable<MatchOfficialsDetailDto> {
     return this.http
       .delete<{ officials: MatchOfficialsDetailDto }>(
-        `${this.baseUrl}/events/${id}/officiels/verrou`,
+        `${this.baseUrl}/events/${this.segment(id)}/officiels/verrou`,
         { withCredentials: true },
       )
       .pipe(map((r) => r.officials));
@@ -125,7 +143,7 @@ export class EventsService {
   ): Observable<MatchOfficialsDetailDto> {
     return this.http
       .put<{ officials: MatchOfficialsDetailDto }>(
-        `${this.baseUrl}/events/${id}/officiels/besoin`,
+        `${this.baseUrl}/events/${this.segment(id)}/officiels/besoin`,
         { officials },
         { withCredentials: true },
       )

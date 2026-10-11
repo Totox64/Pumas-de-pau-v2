@@ -16,6 +16,13 @@ const INPUT: EventInput = {
 
 const EMPTY_SEED = { requirement: EMPTY_REQUIREMENT, validatedBy: 'u-admin' };
 
+/** The `match_officials` row of an event (fails the test when missing). */
+function officialsRow(db: FakeD1Database, eventId: string) {
+  const row = db.matchOfficials.find((r) => r.event_id === eventId);
+  if (!row) throw new Error(`no match_officials row for ${eventId}`);
+  return row;
+}
+
 function make() {
   const db = new FakeD1Database();
   return { db, repo: new EventRepository(db as unknown as D1Database) };
@@ -167,10 +174,7 @@ describe('EventRepository — besoin en officiels (match_officials)', () => {
     const training = await repo.create(TRAINING, null);
     expect(db.matchOfficials).toHaveLength(0);
     expect(training.type).toBe('entrainement');
-    const asMatch = await repo.update(training.id, MATCH, {
-      requirement: REQ,
-      validatedBy: null,
-    });
+    const asMatch = await repo.update(training.id, MATCH, REQ);
     expect(asMatch).toMatchObject({ type: 'match', officials: REQ });
     db.officialResponses.push({
       event_id: training.id,
@@ -270,12 +274,12 @@ describe('EventRepository — officials facet validation', () => {
       requirement: REQ,
       validatedBy: null,
     });
-    await repo.validateOfficials(e.id, REQ, 'admin-1');
+    expect(await repo.validateOfficials(e.id, REQ, 'admin-1')).toBe('first');
     const first = db.matchOfficials.find((r) => r.event_id === e.id)!;
     expect(first.validated_at).not.toBeNull();
     expect(first.validated_by).toBe('admin-1');
     const next = { ...REQ, arbitre: { count: 1, minLevel: 2 } };
-    await repo.validateOfficials(e.id, next, 'admin-2');
+    expect(await repo.validateOfficials(e.id, next, 'admin-2')).toBe('updated');
     const after = db.matchOfficials.find((r) => r.event_id === e.id)!;
     expect(after.validated_at).toBe(first.validated_at);
     expect(after.validated_by).toBe('admin-1');
@@ -284,36 +288,82 @@ describe('EventRepository — officials facet validation', () => {
     });
   });
 
-  it('update avec seed réécrit le besoin sans toucher à la validation ; sans seed ne touche pas le satellite', async () => {
+  it('update avec proposition : réécrit le besoin d’un volet à valider ; sans proposition ne touche pas le satellite', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
     const e = await repo.create(MATCH_INPUT, {
       requirement: REQ,
-      validatedBy: 'u1',
+      validatedBy: null,
     });
     const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
-    await repo.update(
-      e.id,
-      { ...MATCH_INPUT, teamId: 't2' },
-      { requirement: next, validatedBy: null },
-    );
+    await repo.update(e.id, { ...MATCH_INPUT, teamId: 't2' }, next);
     const row = db.matchOfficials.find((r) => r.event_id === e.id)!;
     expect(row.scoreurs_count).toBe(1);
-    expect(row.validated_by).toBe('u1');
+    expect(row.validated_at).toBeNull();
     await repo.update(e.id, { ...MATCH_INPUT, title: 'X' }, null);
     expect(
       db.matchOfficials.find((r) => r.event_id === e.id)?.scoreurs_count,
     ).toBe(1);
   });
 
-  it('entraînement → match avec seed : satellite créé à valider ; match → entraînement : satellite et réponses supprimés', async () => {
+  it('une proposition ne remplace jamais un besoin déjà validé (course avec la validation)', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const t = await repo.create({ ...MATCH_INPUT, type: 'entrainement' }, null);
-    const m = await repo.update(t.id, MATCH_INPUT, {
+    const e = await repo.create(MATCH_INPUT, {
+      requirement: REQ,
+      validatedBy: 'u1',
+    });
+    const before = { ...officialsRow(db, e.id) };
+    const proposal = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
+    const updated = await repo.update(
+      e.id,
+      { ...MATCH_INPUT, teamId: 't2' },
+      proposal,
+    );
+    expect(db.matchOfficials.find((r) => r.event_id === e.id)).toEqual(before);
+    expect(updated).toMatchObject({ teamId: 't2', officials: REQ });
+  });
+
+  it('validateOfficials : verrouillé → locked sans écriture ; sans ligne → missing', async () => {
+    const db = new FakeD1Database();
+    const repo = new EventRepository(db as unknown as D1Database);
+    const e = await repo.create(MATCH_INPUT, {
+      requirement: REQ,
+      validatedBy: 'u1',
+    });
+    const row = officialsRow(db, e.id);
+    row.locked_at = '2026-09-20T10:00:00.000Z';
+    const before = { ...row };
+    const next = { ...REQ, arbitre: { count: 1, minLevel: 2 } };
+    expect(await repo.validateOfficials(e.id, next, 'admin-2')).toBe('locked');
+    expect(db.matchOfficials.find((r) => r.event_id === e.id)).toEqual(before);
+    expect(await repo.validateOfficials('ghost', next, 'admin-2')).toBe(
+      'missing',
+    );
+  });
+
+  it('validateOfficials : la trace du premier validateur n’est pas réécrite après suppression de son compte', async () => {
+    const db = new FakeD1Database();
+    const repo = new EventRepository(db as unknown as D1Database);
+    const e = await repo.create(MATCH_INPUT, {
       requirement: REQ,
       validatedBy: null,
     });
+    await repo.validateOfficials(e.id, REQ, 'admin-1');
+    const row = officialsRow(db, e.id);
+    // ON DELETE SET NULL on the validator's account.
+    row.validated_by = null;
+    expect(await repo.validateOfficials(e.id, REQ, 'admin-2')).toBe('updated');
+    expect(
+      db.matchOfficials.find((r) => r.event_id === e.id)?.validated_by,
+    ).toBeNull();
+  });
+
+  it('entraînement → match avec proposition : satellite créé à valider ; match → entraînement : satellite et réponses supprimés', async () => {
+    const db = new FakeD1Database();
+    const repo = new EventRepository(db as unknown as D1Database);
+    const t = await repo.create({ ...MATCH_INPUT, type: 'entrainement' }, null);
+    const m = await repo.update(t.id, MATCH_INPUT, REQ);
     expect(m).toMatchObject({
       type: 'match',
       officialsValidatedAt: null,

@@ -400,6 +400,37 @@ describe('EventDialog — volet officiels (DF-010)', () => {
     );
   });
 
+  it('édition d’un entraînement passé en match (non officiel-admin) : ligne d’information « à valider » comme en création', () => {
+    const training: EventDto = {
+      id: 'e2',
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+      meetingAt: null,
+      location: null,
+      notes: null,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const hint = '[data-testid="officials-pending-hint"]';
+    const coach = setup({ mode: 'edit', event: training }, ['coach']);
+    expect(coach.el.querySelector(hint)).toBeNull();
+    pickType(coach.fixture, coach.c, 'match');
+    expect(coach.el.querySelector(hint)?.textContent).toContain(
+      'sera proposé à l’admin officiels pour validation',
+    );
+    const admin = setup({ mode: 'edit', event: training }, [
+      'coach',
+      'officiel-admin',
+    ]);
+    pickType(admin.fixture, admin.c, 'match');
+    expect(admin.el.querySelector(hint)).toBeNull();
+    const match = setup({ mode: 'edit', event: EVENT }, ['coach']);
+    expect(match.el.querySelector(hint)).toBeNull();
+  });
+
   it('édition d’un match, même admin : aucun panneau officiels, officials absent du PUT', () => {
     const { fixture, el, http } = setup({ mode: 'edit', event: EVENT }, [
       'bureau-admin',
