@@ -37,7 +37,7 @@ import {
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
-import { Page, type Crumb } from '../../shared/page/page';
+import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
 import { diplomaShort } from '../../shared/officiels/officiels-affichage';
 import {

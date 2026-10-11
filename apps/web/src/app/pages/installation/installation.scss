@@ -1,6 +1,6 @@
 // "Install the app" page — mockup screens 02 to 06. Mobile-first; from
-// 960 px, the steps become a 4-column grid with
-// the illustration above the text (screen 06).
+// 960 px, the steps become a 4-column grid with the illustration above the
+// text (screen 06).
 .inst {
   display: flex;
   flex-direction: column;
@@ -275,6 +275,7 @@
   // --- Wide layout (screen 06) ---------------------------------------------
   @media (min-width: 960px) {
     gap: var(--space-8);
+    padding-block-end: var(--space-8);
 
     &__steps {
       display: grid;

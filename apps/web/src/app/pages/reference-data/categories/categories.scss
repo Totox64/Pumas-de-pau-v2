@@ -1,7 +1,6 @@
 // Categories screen (US-002): mobile-first, stacked in one column, full-width
 // cards — same pattern as `login`/`register`. No hard-coded brand values
-// (DT-031): layout in `rem` (base convention — `--space-*` not yet emitted by
-// the theme layer), colors = `--mat-sys-*` only.
+// (DT-031): layout in `rem`, colors = `--mat-sys-*` only.
 .reference-data-screen {
   display: flex;
   flex-direction: column;

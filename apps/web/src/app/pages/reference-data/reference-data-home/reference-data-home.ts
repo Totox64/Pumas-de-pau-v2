@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { RouterLink } from '@angular/router';
-import { Crumb, Page } from '../../../shared/page/page';
+import { type Crumb, Page } from '../../../shared/page/page';
 
 /**
  * Navigation hub of the **reference data** (US-002): entry point

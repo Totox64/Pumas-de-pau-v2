@@ -5,7 +5,7 @@ import { MatListModule } from '@angular/material/list';
 import { ActivatedRoute } from '@angular/router';
 import type { EffectifDto } from '@pumas/shared-contracts';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
-import { Crumb, Page } from '../../../shared/page/page';
+import { type Crumb, Page } from '../../../shared/page/page';
 
 /**
  * **Roster** view of a team (US-002, AC2): read-only, no input field. A

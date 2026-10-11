@@ -18,7 +18,8 @@ import {
 } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
-import { Crumb, Page } from '../../../shared/page/page';
+import { Page } from '../../../shared/page/page';
+import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 
 /**
  * **bureau-admin** screen: CRUD of players + **team assignment** (US-002,
@@ -48,10 +49,7 @@ import { Crumb, Page } from '../../../shared/page/page';
   styleUrl: './players.scss',
 })
 export class Players implements OnInit {
-  protected readonly breadcrumb: readonly Crumb[] = [
-    { label: 'Bureau admin', link: '/bureau-admin' },
-    { label: 'Référentiel', link: '/referentiel' },
-  ];
+  protected readonly breadcrumb = REFERENCE_DATA_BREADCRUMB;
 
   private readonly referenceData = inject(ReferentielService);
   private readonly formBuilder = inject(NonNullableFormBuilder);

@@ -1,5 +1,5 @@
-// Registration screen (US-001): mobile-first, single column, centred card
-// that takes the full available width on mobile.
+// Registration screen (US-001): mobile-first, single column; the card sits
+// under the page header and is capped at 24rem.
 .register__card {
   width: 100%;
   max-width: 24rem;

@@ -256,8 +256,9 @@ describe('Register (écran inscription — identité obligatoire, compte sans r�
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
-        ?.children,
-    ).toHaveLength(0);
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.page__summary')
+        ?.matches(':empty'),
+    ).toBe(true);
   });
 });

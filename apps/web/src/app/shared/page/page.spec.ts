@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Crumb, Page, PageWidth } from './page';
+import { type Crumb, Page, type PageWidth } from './page';
 
 @Component({
   imports: [Page],
@@ -65,9 +65,10 @@ describe('Page', () => {
         { label: 'Référentiel', link: '/referentiel' },
       ]),
     );
-    const nav = el.querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe("Fil d'Ariane");
-    const links = [...nav!.querySelectorAll('a')];
+    const nav = el.querySelector('nav') as HTMLElement;
+    expect(nav).not.toBeNull();
+    expect(nav.getAttribute('aria-label')).toBe("Fil d'Ariane");
+    const links = [...nav.querySelectorAll('a')];
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/bureau-admin',
       '/referentiel',
@@ -76,10 +77,10 @@ describe('Page', () => {
       'Bureau admin',
       'Référentiel',
     ]);
-    const current = nav!.querySelector('[aria-current="page"]');
+    const current = nav.querySelector('[aria-current="page"]');
     expect(current?.textContent?.trim()).toBe('Catégories');
     expect(current?.closest('a')).toBeNull();
-    expect(nav!.querySelectorAll('mat-icon[aria-hidden="true"]')).toHaveLength(
+    expect(nav.querySelectorAll('mat-icon[aria-hidden="true"]')).toHaveLength(
       2,
     );
   });
@@ -127,8 +128,8 @@ describe('Page', () => {
       h.withSummary.set(false);
       h.withActions.set(false);
     });
-    expect(el.querySelector('.page__summary')?.children).toHaveLength(0);
-    expect(el.querySelector('.page__actions')?.children).toHaveLength(0);
+    expect(el.querySelector('.page__summary')?.matches(':empty')).toBe(true);
+    expect(el.querySelector('.page__actions')?.matches(':empty')).toBe(true);
     expect(
       el.querySelector('.page__content [data-testid="content"]'),
     ).not.toBeNull();

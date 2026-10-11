@@ -183,6 +183,7 @@ describe('Events — vue par défaut et chargement', () => {
     expect(
       el.querySelector('.page__actions mat-button-toggle-group'),
     ).not.toBeNull();
+    expect(el.querySelector('.page__actions .ev__actions--compact')).toBeNull();
     expect(el.querySelector('.ev__headings')).toBeNull();
     expect(el.querySelector('.ev__title')).toBeNull();
   });
@@ -220,6 +221,12 @@ describe('Events — vue par défaut et chargement', () => {
     expect(el.querySelector('[data-testid="my-teams"]')?.textContent).toContain(
       'U15',
     );
+    expect(
+      el.querySelector('.page__summary [data-testid="my-teams"]'),
+    ).not.toBeNull();
+    expect(
+      el.querySelector('.page__actions .ev__actions--compact'),
+    ).not.toBeNull();
   });
 
   it('la préférence localStorage prime sur la largeur et la bascule l’enregistre', () => {
