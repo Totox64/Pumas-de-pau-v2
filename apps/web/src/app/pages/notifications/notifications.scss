@@ -1,6 +1,6 @@
-// Page « Notifications » — maquette écrans 02 à 04. Mobile-first, un seul
-// encart affiché à la fois (cf. `.inst` d'installation.scss pour le thème et
-// les gabarits d'encart repris ici).
+// "Notifications" page: mockup screens 02 to 04. Mobile-first, only one
+// panel shown at a time (see `.inst` in installation.scss for the theme and
+// the panel templates reused here).
 .notif {
   display: flex;
   flex-direction: column;
@@ -12,8 +12,8 @@
     margin: 0;
   }
 
-  // --- En-tête ---------------------------------------------------------
-  &__entete {
+  // --- Header ----------------------------------------------------------
+  &__header {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -42,8 +42,8 @@
     color: var(--grey-700);
   }
 
-  // --- Encart principal (désactivé / activé) ----------------------------
-  &__encart {
+  // --- Main panel (disabled / enabled) -----------------------------------
+  &__panel {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -53,7 +53,7 @@
     border-radius: var(--radius-card);
   }
 
-  &__statut {
+  &__status {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -61,7 +61,7 @@
     font-weight: 600;
   }
 
-  &__pastille {
+  &__dot {
     flex: none;
     width: 10px;
     height: 10px;
@@ -87,7 +87,7 @@
     }
   }
 
-  &__bouton {
+  &__button {
     min-height: 46px;
     font-size: 15px;
     font-weight: 600;
@@ -98,7 +98,7 @@
       --mat-button-filled-container-height: 46px;
     }
 
-    &--contour {
+    &--outline {
       --mat-button-outlined-container-height: 46px;
     }
   }
@@ -109,22 +109,22 @@
     gap: var(--space-3);
   }
 
-  &__aide {
+  &__help {
     font-size: 13px;
     line-height: 1.5;
     color: var(--grey-700);
   }
 
-  &__erreur {
+  &__error {
     font-size: 13px;
     line-height: 1.5;
     color: var(--loss);
   }
 
-  // Région live toujours montée : une vraie boîte (`display: contents` est
-  // retiré de l'arbre d'accessibilité par certaines versions de
-  // WebKit/Safari, notamment iOS). Vide, sa marge négative annule le `gap`
-  // du parent qu'elle aurait sinon ajouté en plus : aucun écart visuel.
+  // Live region always mounted: a real box (`display: contents` is removed
+  // from the accessibility tree by some WebKit/Safari versions, notably
+  // iOS). When empty, its negative margin cancels the parent `gap` it would
+  // otherwise add: no visual gap.
   &__live {
     &:empty {
       margin-bottom: calc(-1 * var(--space-3));
@@ -141,7 +141,7 @@
     border-radius: var(--radius-card);
   }
 
-  // --- Encart d'information « non supporté » ----------------------------
+  // --- Information panel "unsupported" -----------------------------------
   &__info {
     display: flex;
     gap: var(--space-3);
@@ -167,7 +167,7 @@
     }
   }
 
-  &__info-icone {
+  &__info-icon {
     flex: none;
     width: 24px;
     height: 24px;
@@ -176,7 +176,7 @@
     color: var(--info);
   }
 
-  // --- Encart iOS non installée -------------------------------------------
+  // --- iOS not installed panel -------------------------------------------
   &__ios {
     display: flex;
     gap: var(--space-4);
@@ -187,12 +187,12 @@
     border-radius: var(--radius-card);
   }
 
-  &__ios-icone {
+  &__ios-icon {
     flex: none;
     display: block;
   }
 
-  &__ios-texte {
+  &__ios-text {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -210,8 +210,8 @@
     }
   }
 
-  // --- Encart permission refusée ------------------------------------------
-  &__bloquee {
+  // --- Permission denied panel -------------------------------------------
+  &__blocked {
     display: flex;
     flex-direction: column;
     background: var(--white);
@@ -226,7 +226,7 @@
     }
   }
 
-  &__bloquee-entete {
+  &__blocked-header {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -261,8 +261,8 @@
     color: var(--grey-400);
   }
 
-  // --- Liens ---------------------------------------------------------------
-  &__lien {
+  // --- Links ---------------------------------------------------------------
+  &__link {
     font-size: 14px;
     font-weight: 600;
     min-height: 44px;
@@ -282,8 +282,8 @@
     }
   }
 
-  // --- Pied ------------------------------------------------------------
-  &__pied {
+  // --- Footer ----------------------------------------------------------
+  &__footer {
     font-size: 14px;
     line-height: 1.55;
     color: var(--grey-700);

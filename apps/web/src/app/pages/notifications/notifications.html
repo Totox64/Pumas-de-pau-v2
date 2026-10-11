@@ -1,8 +1,8 @@
-<!-- Page « Notifications » (/notifications) : maquette écrans 02 (désactivé),
-     03 (activé) et 04 (états bloquants). Un seul encart à la fois, piloté par
-     `push.etat`. -->
+<!-- "Notifications" page (/notifications): mockup screens 02 (disabled),
+     03 (enabled) and 04 (blocking states). Only one panel at a time, driven
+     by `push.etat`. -->
 <section class="notif">
-  <header class="notif__entete">
+  <header class="notif__header">
     <p class="notif__kicker">Cet appareil</p>
     <h1>Notifications</h1>
     <p class="notif__intro">
@@ -11,56 +11,56 @@
     </p>
   </header>
 
-  @switch (etat()) { @case ('desactive') {
-  <div class="notif__encart" data-testid="etat-desactive">
-    <div class="notif__statut">
-      <span class="notif__pastille" aria-hidden="true"></span>
-      <span class="notif__statut-texte">Désactivées sur cet appareil</span>
+  @switch (state()) { @case ('desactive') {
+  <div class="notif__panel" data-testid="state-disabled">
+    <div class="notif__status">
+      <span class="notif__dot" aria-hidden="true"></span>
+      <span class="notif__status-text">Désactivées sur cet appareil</span>
     </div>
     <button
       mat-flat-button
       type="button"
-      class="notif__bouton"
-      data-testid="bouton-activer"
-      [disabled]="activationEnCours()"
-      [attr.aria-busy]="activationEnCours() || null"
-      (click)="activer()"
+      class="notif__button"
+      data-testid="enable-button"
+      [disabled]="activating()"
+      [attr.aria-busy]="activating() || null"
+      (click)="enable()"
     >
-      @if (!activationEnCours()) {
+      @if (!activating()) {
       <mat-icon>notifications</mat-icon>
-      } {{ activationEnCours() ? 'Activation…' : 'Activer les notifications' }}
+      } {{ activating() ? 'Activation…' : 'Activer les notifications' }}
     </button>
-    <p class="notif__aide">Votre navigateur vous demandera l'autorisation.</p>
-    @if (erreur()) {
-    <p class="notif__erreur" role="alert" data-testid="message-erreur">
-      {{ erreur() }}
+    <p class="notif__help">Votre navigateur vous demandera l'autorisation.</p>
+    @if (error()) {
+    <p class="notif__error" role="alert" data-testid="error-message">
+      {{ error() }}
     </p>
     }
   </div>
   } @case ('active') {
-  <div class="notif__encart" data-testid="etat-active">
-    <div class="notif__statut">
-      <span class="notif__pastille notif__pastille--ok" aria-hidden="true">
+  <div class="notif__panel" data-testid="state-enabled">
+    <div class="notif__status">
+      <span class="notif__dot notif__dot--ok" aria-hidden="true">
         <mat-icon>check</mat-icon>
       </span>
-      <span class="notif__statut-texte">Activées sur cet appareil</span>
+      <span class="notif__status-text">Activées sur cet appareil</span>
     </div>
     <div class="notif__actions">
       <button
         mat-flat-button
         type="button"
-        class="notif__bouton"
-        data-testid="bouton-test"
-        [disabled]="testBloque()"
-        (click)="envoyerTest()"
+        class="notif__button"
+        data-testid="test-button"
+        [disabled]="testLocked()"
+        (click)="sendTest()"
       >
         M'envoyer une notification de test
       </button>
-      <!-- Région live toujours présente : le message y est inséré, donc
-           annoncé une seule fois et de façon fiable. -->
-      <div role="status" class="notif__live" data-testid="region-message-test">
-        @if (testEnvoye()) {
-        <p class="notif__test-ok" data-testid="message-test">
+      <!-- Live region always present: the message is inserted into it, so it
+           is announced only once and reliably. -->
+      <div role="status" class="notif__live" data-testid="test-message-region">
+        @if (testSent()) {
+        <p class="notif__test-ok" data-testid="test-message">
           Notification envoyée. Elle peut mettre quelques secondes à arriver.
         </p>
         }
@@ -68,24 +68,24 @@
       <button
         mat-stroked-button
         type="button"
-        class="notif__bouton notif__bouton--contour"
-        data-testid="bouton-desactiver"
-        [disabled]="desactivationEnCours()"
-        [attr.aria-busy]="desactivationEnCours() || null"
-        (click)="desactiver()"
+        class="notif__button notif__button--outline"
+        data-testid="disable-button"
+        [disabled]="deactivating()"
+        [attr.aria-busy]="deactivating() || null"
+        (click)="disable()"
       >
-        {{ desactivationEnCours() ? 'Désactivation…' : 'Désactiver' }}
+        {{ deactivating() ? 'Désactivation…' : 'Désactiver' }}
       </button>
     </div>
-    @if (erreur()) {
-    <p class="notif__erreur" role="alert" data-testid="message-erreur">
-      {{ erreur() }}
+    @if (error()) {
+    <p class="notif__error" role="alert" data-testid="error-message">
+      {{ error() }}
     </p>
     }
   </div>
   } @case ('non-supporte') {
-  <div class="notif__info" data-testid="etat-non-supporte">
-    <mat-icon class="notif__info-icone" aria-hidden="true">info</mat-icon>
+  <div class="notif__info" data-testid="state-unsupported">
+    <mat-icon class="notif__info-icon" aria-hidden="true">info</mat-icon>
     <div>
       <strong>Indisponibles sur ce navigateur</strong>
       <span
@@ -96,15 +96,15 @@
     </div>
   </div>
   } @case ('ios-non-installee') {
-  <div class="notif__ios" data-testid="etat-ios">
+  <div class="notif__ios" data-testid="state-ios">
     <img
-      [src]="iconeApp"
+      [src]="appIcon"
       alt=""
-      class="notif__ios-icone"
+      class="notif__ios-icon"
       width="40"
       height="40"
     />
-    <div class="notif__ios-texte">
+    <div class="notif__ios-text">
       <strong>Installez d'abord l'application</strong>
       <span
         >Sur iPhone et iPad, les notifications ne fonctionnent qu'avec
@@ -113,16 +113,16 @@
       >
       <a
         routerLink="/installation"
-        [queryParams]="paramsGuideIos"
-        class="notif__lien"
-        data-testid="lien-installation"
+        [queryParams]="iosGuideParams"
+        class="notif__link"
+        data-testid="installation-link"
         >Installer l'application</a
       >
     </div>
   </div>
   } @case ('permission-refusee') {
-  <div class="notif__bloquee" data-testid="etat-permission-refusee">
-    <div class="notif__bloquee-entete">
+  <div class="notif__blocked" data-testid="state-permission-denied">
+    <div class="notif__blocked-header">
       <mat-icon aria-hidden="true">notifications_off</mat-icon>
       <strong>Bloquées dans votre navigateur</strong>
     </div>
@@ -130,7 +130,7 @@
       Vous avez refusé les notifications pour ce site. Seuls les réglages du
       navigateur permettent de revenir sur ce choix.
     </p>
-    @switch (guidePlateforme()) { @case ('android') {
+    @switch (platformGuide()) { @case ('android') {
     <div class="notif__guide">
       <span class="notif__guide-kicker">Chrome, Android</span>
       <p>
@@ -157,7 +157,7 @@
   </div>
   } }
 
-  <footer class="notif__pied">
+  <footer class="notif__footer">
     <p>
       Le réglage est propre à chaque appareil : activez-le sur chacun de ceux
       que vous utilisez.
