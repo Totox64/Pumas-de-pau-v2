@@ -124,7 +124,7 @@
           @if (iconOf(i); as icon) {
           <mat-icon class="month__state">{{ icon }}</mat-icon> } @if
           (statusOf(i) && i.officials; as o) {
-          <app-statut-officiel data-testid="status" [officials]="o" />
+          <app-official-status data-testid="status" [officials]="o" />
           } @else {
           <span
             class="month__badge"

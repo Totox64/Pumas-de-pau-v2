@@ -7,7 +7,7 @@ import {
   officialsLine as officialsLineOf,
 } from '../../shared/officials/officials-display';
 import type { MyStatus } from '../../shared/officials/officials-display';
-import { StatutOfficiel } from '../../shared/officials/statut-officiel';
+import { OfficialStatus } from '../../shared/officials/official-status';
 import {
   dateOf,
   eventLabel,
@@ -26,7 +26,7 @@ import {
  */
 @Component({
   selector: 'app-events-list',
-  imports: [MatIconModule, StatutOfficiel],
+  imports: [MatIconModule, OfficialStatus],
   templateUrl: './events-list.html',
   styleUrl: './events-list.scss',
 })

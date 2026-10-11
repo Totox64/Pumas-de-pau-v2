@@ -16,14 +16,14 @@ import {
   typeLabel,
 } from './calendrier';
 
-export interface EvenementDeleteDialogData {
+export interface EventDeleteDialogData {
   readonly event: EventDto;
   readonly teamName: string;
 }
 
-/** Confirmation simple de suppression (design écran 04) : pas de mot-clé, l'enjeu est moindre qu'un compte. */
+/** Simple delete confirmation (design screen 04): no keyword, the stakes are lower than for an account. */
 @Component({
-  selector: 'app-evenement-delete-dialog',
+  selector: 'app-event-delete-dialog',
   imports: [MatButtonModule, MatDialogModule],
   template: `
     <h2 mat-dialog-title class="del__title">Supprimer cet événement ?</h2>
@@ -125,11 +125,11 @@ export interface EvenementDeleteDialogData {
     }
   `,
 })
-export class EvenementDeleteDialog {
-  protected readonly data = inject<EvenementDeleteDialogData>(MAT_DIALOG_DATA);
+export class EventDeleteDialog {
+  protected readonly data = inject<EventDeleteDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<EvenementDeleteDialog, boolean>>(MatDialogRef);
-  private readonly evenements = inject(EventsService);
+    inject<MatDialogRef<EventDeleteDialog, boolean>>(MatDialogRef);
+  private readonly eventsApi = inject(EventsService);
 
   protected readonly typeLabel = typeLabel;
   protected readonly label = eventLabel(this.data.event, this.data.teamName);
@@ -139,20 +139,20 @@ export class EvenementDeleteDialog {
 
   protected confirm(): void {
     this.deleting.set(true);
-    this.evenements.remove(this.data.event.id).subscribe({
+    this.eventsApi.remove(this.data.event.id).subscribe({
       next: () => this.ref.close(true),
       error: (err: unknown) => {
         const code = apiErrorCode(err);
-        // Déjà supprimé côté serveur : l'intention (retirer l'événement) est déjà
-        // satisfaite, on ferme donc comme une suppression réussie pour que la liste
-        // parente retire la ligne fantôme, plutôt que d'afficher une erreur inline.
+        // Already deleted server-side: the intent (removing the event) is already
+        // met, so close as a successful deletion for the parent list to drop the
+        // ghost row, rather than showing an inline error.
         if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) {
           this.ref.close(true);
           return;
         }
-        // `DELETE /events/:id` ne renvoie, par contrat, que 404 EVENT_NOT_FOUND (traité
-        // ci-dessus) ou 204 : un événement hors périmètre est masqué en 404, jamais 403.
-        // Tout autre échec est donc réseau/serveur → message générique.
+        // By contract, `DELETE /events/:id` only returns 404 EVENT_NOT_FOUND
+        // (handled above) or 204: an out-of-scope event is masked as 404, never
+        // 403. Any other failure is network/server → generic message.
         this.deleting.set(false);
         this.errorMessage.set('La suppression a échoué. Réessayez.');
       },

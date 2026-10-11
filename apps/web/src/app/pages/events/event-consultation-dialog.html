@@ -58,7 +58,7 @@
     <div class="cons__row">
       <h3 class="cons__h">Ma réponse</h3>
       @if (detail(); as d) {
-      <app-statut-officiel data-testid="my-status" [officials]="d" />
+      <app-official-status data-testid="my-status" [officials]="d" />
       }
     </div>
     @if (locked()) { @if (m.retained) {

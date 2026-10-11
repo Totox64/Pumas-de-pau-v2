@@ -37,7 +37,7 @@
             >{{ icon }}</mat-icon
           >
           } @if (statusOf(i) && i.officials; as o) {
-          <app-statut-officiel
+          <app-official-status
             class="list__status"
             data-testid="status"
             [officials]="o"
@@ -96,7 +96,7 @@
         >
         <span class="list__team">{{ teamName()(i.event.teamId) }}</span>
         @if (statusOf(i) && i.officials; as o) {
-        <app-statut-officiel
+        <app-official-status
           class="list__status"
           data-testid="status"
           [officials]="o"

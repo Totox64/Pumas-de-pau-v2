@@ -18,7 +18,7 @@ import type {
   MyStatus,
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
-import { StatutOfficiel } from '../../shared/officials/statut-officiel';
+import { OfficialStatus } from '../../shared/officials/official-status';
 import {
   WEEKDAYS_LONG,
   WEEKDAYS_SHORT,
@@ -50,7 +50,7 @@ const NO_DOTS: DayDots = { shown: [], hidden: 0 };
  */
 @Component({
   selector: 'app-events-month',
-  imports: [MatIconButton, MatIconModule, StatutOfficiel],
+  imports: [MatIconButton, MatIconModule, OfficialStatus],
   templateUrl: './events-month.html',
   styleUrl: './events-month.scss',
 })

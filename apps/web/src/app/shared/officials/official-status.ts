@@ -4,27 +4,27 @@ import type { MatchOfficialsSummaryDto } from '@pumas/shared-contracts';
 import { MY_STATUS_ICONS, myStatus, myStatusLabel } from './officials-display';
 
 /**
- * Pastille du statut personnel de l'officiel (icône + libellé, fond plein aux
- * couleurs sémantiques de la maquette pages-officiels). Partagée par la liste
- * des événements, la carte du jour de la vue Mois (compact) et la modale de
- * consultation pour un rendu identique.
+ * Official's personal status chip (icon + label, solid background in the
+ * semantic colours of the pages-officiels design). Shared by the events list,
+ * the Month view day card (compact) and the consultation dialog for an
+ * identical rendering.
  */
 @Component({
-  selector: 'app-statut-officiel',
+  selector: 'app-official-status',
   imports: [MatIconModule],
   template: `@if (status(); as s) {
-    <mat-icon class="statut__icon">{{ icons[s] }}</mat-icon
+    <mat-icon class="status__icon">{{ icons[s] }}</mat-icon
     >{{ label() }}
   }`,
-  styleUrl: './statut-officiel.scss',
-  // Sans statut, la pastille se masque elle-même (pas de coque vide si un
-  // consommateur oublie la garde).
+  styleUrl: './official-status.scss',
+  // Without a status, the chip hides itself (no empty shell if a consumer
+  // forgets the guard).
   host: {
     '[attr.data-status]': 'status()',
     '[style.display]': "status() ? null : 'none'",
   },
 })
-export class StatutOfficiel {
+export class OfficialStatus {
   readonly officials = input.required<MatchOfficialsSummaryDto>();
 
   protected readonly icons = MY_STATUS_ICONS;

@@ -421,7 +421,7 @@ describe('EventsMonth — officiels', () => {
     );
     const card = el.querySelector('[data-testid="card"]');
     const chip = card?.querySelector('[data-testid="status"]');
-    expect(chip?.tagName.toLowerCase()).toBe('app-statut-officiel');
+    expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
     expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
     expect(card?.querySelectorAll('mat-icon')).toHaveLength(1);

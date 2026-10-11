@@ -52,9 +52,9 @@ import {
   typeLabel,
 } from './calendrier';
 import {
-  EvenementDeleteDialog,
-  type EvenementDeleteDialogData,
-} from './evenement-delete-dialog';
+  EventDeleteDialog,
+  type EventDeleteDialogData,
+} from './event-delete-dialog';
 
 export interface EventDialogData {
   readonly mode: 'create' | 'edit';
@@ -403,13 +403,13 @@ export class EventDialog {
   protected askDelete(): void {
     const event = this.data.event;
     if (!event) return;
-    const data: EvenementDeleteDialogData = {
+    const data: EventDeleteDialogData = {
       event,
       teamName: this.data.teamName(event.teamId),
     };
     this.dialog
-      .open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(
-        EvenementDeleteDialog,
+      .open<EventDeleteDialog, EventDeleteDialogData, boolean>(
+        EventDeleteDialog,
         { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
       )
       .afterClosed()

@@ -36,7 +36,7 @@ import {
   postLabel,
   staffingLabel,
 } from '../../shared/officials/officials-display';
-import { StatutOfficiel } from '../../shared/officials/statut-officiel';
+import { OfficialStatus } from '../../shared/officials/official-status';
 import {
   dateOf,
   eventLabel,
@@ -45,9 +45,9 @@ import {
   typeLabel,
 } from './calendrier';
 import {
-  EvenementDeleteDialog,
-  type EvenementDeleteDialogData,
-} from './evenement-delete-dialog';
+  EventDeleteDialog,
+  type EventDeleteDialogData,
+} from './event-delete-dialog';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -81,7 +81,7 @@ export type EventConsultationResult =
     MatIconModule,
     OfficielsBesoinChamps,
     ReactiveFormsModule,
-    StatutOfficiel,
+    OfficialStatus,
   ],
   templateUrl: './event-consultation-dialog.html',
   styleUrl: './event-consultation-dialog.scss',
@@ -450,13 +450,13 @@ export class EventConsultationDialog {
   }
 
   protected askDelete(): void {
-    const data: EvenementDeleteDialogData = {
+    const data: EventDeleteDialogData = {
       event: this.event,
       teamName: this.data.teamName,
     };
     this.dialog
-      .open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(
-        EvenementDeleteDialog,
+      .open<EventDeleteDialog, EventDeleteDialogData, boolean>(
+        EventDeleteDialog,
         { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
       )
       .afterClosed()

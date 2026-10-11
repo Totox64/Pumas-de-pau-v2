@@ -1,6 +1,6 @@
 @use 'statut-couleurs';
 
-// Fond plein par statut (couleurs : `_statut-couleurs.scss`). Pas de retour à la ligne (« PRÉSENT · SCOREUR »).
+// Solid background per status (colours: `_statut-couleurs.scss`). No line break (« PRÉSENT · SCOREUR »).
 :host {
   display: inline-flex;
   align-items: center;
@@ -22,7 +22,7 @@
     border-color: statut-couleurs.get($status, bordure);
   }
 }
-.statut__icon {
+.status__icon {
   font-size: 18px;
   width: 18px;
   height: 18px;

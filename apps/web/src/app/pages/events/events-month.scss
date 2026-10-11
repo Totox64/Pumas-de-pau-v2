@@ -212,7 +212,7 @@
   .month__cell--today:not(.month__cell--selected) &:not([data-status]) {
     background: var(--pumas-gold);
   }
-  // Personal status: same colours as the `app-statut-officiel` badge.
+  // Personal status: same colours as the `app-official-status` badge.
   @each $status, $c in statut-couleurs.$couleurs {
     &[data-status='#{$status}'] {
       background: statut-couleurs.get($status, point);

@@ -201,7 +201,7 @@ describe('EventsList — officiels', () => {
     const row = el.querySelector('[data-testid="row"]')!;
     expect(row.getAttribute('data-status')).toBe('a-repondre');
     const chip = row.querySelector('[data-testid="status"]');
-    expect(chip?.tagName.toLowerCase()).toBe('app-statut-officiel');
+    expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
     expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
     expect(row.querySelectorAll('mat-icon')).toHaveLength(1);

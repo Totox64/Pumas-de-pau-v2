@@ -65,7 +65,7 @@ export const MY_STATUS_ORDER: readonly MyStatus[] = [
   'non-retenu',
 ];
 
-/** Material icon of the personal status (monthly grid chip, `app-statut-officiel` badge). */
+/** Material icon of the personal status (monthly grid chip, `app-official-status` badge). */
 export const MY_STATUS_ICONS = {
   'a-repondre': 'help',
   present: 'check_circle',
