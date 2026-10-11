@@ -4,6 +4,7 @@ import type {
   EventInput,
   EventsQuery,
   MatchEventDto,
+  OfficialsRequirement,
   TrainingEventDto,
 } from '@pumas/shared-contracts';
 import {
@@ -13,13 +14,14 @@ import {
 } from '../officiels/requirement-rows';
 
 /**
- * Accès à la table `events` de D1 (spec événements 2026-09-21) et à son
- * satellite `match_officials` (besoin en officiels, spec 2026-09-22). Aucune
- * donnée personnelle. Le périmètre (`TeamScope`) est résolu et appliqué par
- * l'appelant (`routes/events.ts`), pas ici.
+ * D1 access to the `events` table (events spec 2026-09-21) and to its 1:1
+ * satellite `match_officials` (officials requirement, spec 2026-09-22;
+ * validation of the officials facet, spec 2026-10-11 / DT-042). No personal
+ * data except `validated_by` (a trace, never projected). The team scope is
+ * resolved and applied by the caller (`routes/events.ts`), not here.
  */
 
-/** `'all'` (bureau-admin) ou l'ensemble des `team_id` rattachés (coach). */
+/** `'all'` (bureau-admin) or the set of attached `team_id` (coach). */
 export type TeamScope = 'all' | ReadonlySet<string>;
 
 interface EventRow {
@@ -39,12 +41,32 @@ interface EventRow {
 export interface MatchOfficialsRow extends RequirementColumns {
   event_id: string;
   locked_at: string | null;
+  validated_at: string | null;
+  validated_by: string | null;
 }
 
+/**
+ * Officials data to write with a match: the requirement, and who validates it
+ * (`null` = proposal copied from the team default, facet pending).
+ */
+export interface MatchOfficialsSeed {
+  readonly requirement: OfficialsRequirement;
+  readonly validatedBy: string | null;
+}
+
+/** Requirement only; `validated_*` untouched (insert -> NULL, update -> kept). */
 const UPSERT_MATCH_OFFICIALS =
   'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
 
-/** Un match sans ligne satellite (données antérieures à 0006) se lit à 0 × 0, non verrouillé. */
+/** Creation by an `officiel-admin`: born validated. */
+const INSERT_MATCH_OFFICIALS_VALIDATED =
+  "INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by) VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)";
+
+/** Validation (first call) or later edit: the first validator stays the trace. */
+const VALIDATE_MATCH_OFFICIALS =
+  "UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ?, validated_at = COALESCE(validated_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), validated_by = COALESCE(validated_by, ?) WHERE event_id = ?";
+
+/** A match without a satellite row reads as 0 x 0, unlocked, pending. */
 export function toEventDto(
   row: EventRow,
   officials: MatchOfficialsRow | null,
@@ -68,6 +90,7 @@ export function toEventDto(
       officials: officials ? toRequirement(officials) : EMPTY_REQUIREMENT,
       locked: officials?.locked_at != null,
       lockedAt: officials?.locked_at ?? null,
+      officialsValidatedAt: officials?.validated_at ?? null,
     };
     return match;
   }
@@ -78,7 +101,22 @@ export function toEventDto(
 export class EventRepository {
   constructor(private readonly db: D1Database) {}
 
-  async create(input: EventInput): Promise<EventDto> {
+  private officialsStatement(id: string, seed: MatchOfficialsSeed) {
+    return seed.validatedBy === null
+      ? this.db
+          .prepare(UPSERT_MATCH_OFFICIALS)
+          .bind(id, ...requirementParams(seed.requirement))
+      : this.db
+          .prepare(INSERT_MATCH_OFFICIALS_VALIDATED)
+          .bind(id, ...requirementParams(seed.requirement), seed.validatedBy);
+  }
+
+  async create(
+    input: EventInput,
+    seed: MatchOfficialsSeed | null,
+  ): Promise<EventDto> {
+    if (input.type === 'match' && !seed)
+      throw new Error('A match needs an officials seed');
     const id = crypto.randomUUID();
     const statements = [
       this.db
@@ -97,12 +135,8 @@ export class EventRepository {
           input.notes,
         ),
     ];
-    if (input.type === 'match')
-      statements.push(
-        this.db
-          .prepare(UPSERT_MATCH_OFFICIALS)
-          .bind(id, ...requirementParams(input.officials)),
-      );
+    if (input.type === 'match' && seed)
+      statements.push(this.officialsStatement(id, seed));
     await this.db.batch(statements);
     const created = await this.findById(id);
     if (!created) throw new Error('Event creation failed: row not found');
@@ -125,7 +159,7 @@ export class EventRepository {
     return toEventDto(row, officials);
   }
 
-  /** Fenêtre `[from 00:00, to 23:59]` puis filtres équipe / type. Le périmètre est appliqué par l'appelant (`access.ts`). */
+  /** Window `[from 00:00, to 23:59]`, then team / type filters. The scope is applied by the caller (`access.ts`). */
   async list(query: EventsQuery): Promise<EventDto[]> {
     const [{ results }, { results: officialsRows }] = await Promise.all([
       this.db
@@ -143,7 +177,16 @@ export class EventRepository {
       .map((r) => toEventDto(r, officialsBy.get(r.id) ?? null));
   }
 
-  async update(id: string, input: EventInput): Promise<EventDto | null> {
+  /**
+   * `seed` non-null: (re)writes the requirement without touching an existing
+   * validation (training -> match: new pending row; team change of a pending
+   * match: refreshed proposal). `seed` null on a match: satellite untouched.
+   */
+  async update(
+    id: string,
+    input: EventInput,
+    seed: MatchOfficialsSeed | null,
+  ): Promise<EventDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
     const statements = [
@@ -164,13 +207,14 @@ export class EventRepository {
         ),
     ];
     if (input.type === 'match') {
-      statements.push(
-        this.db
-          .prepare(UPSERT_MATCH_OFFICIALS)
-          .bind(id, ...requirementParams(input.officials)),
-      );
+      if (seed)
+        statements.push(
+          this.db
+            .prepare(UPSERT_MATCH_OFFICIALS)
+            .bind(id, ...requirementParams(seed.requirement)),
+        );
     } else if (existing.type === 'match') {
-      // Un match qui devient entraînement perd son besoin ET les réponses des officiels.
+      // A match turned into a training loses its requirement AND the officials' responses.
       statements.push(
         this.db
           .prepare('DELETE FROM event_official_responses WHERE event_id = ?')
@@ -182,6 +226,18 @@ export class EventRepository {
     }
     await this.db.batch(statements);
     return this.findById(id);
+  }
+
+  /** Writes the requirement; stamps the validation only if still pending. */
+  async validateOfficials(
+    id: string,
+    requirement: OfficialsRequirement,
+    userId: string,
+  ): Promise<void> {
+    await this.db
+      .prepare(VALIDATE_MATCH_OFFICIALS)
+      .bind(...requirementParams(requirement), userId, id)
+      .run();
   }
 
   async delete(id: string): Promise<boolean> {

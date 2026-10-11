@@ -88,6 +88,8 @@ export interface MatchOfficialsRow {
   scoreurs_count: number;
   scoreurs_min_level: number | null;
   locked_at: string | null;
+  validated_at: string | null;
+  validated_by: string | null;
 }
 export interface OfficialResponseRow {
   event_id: string;
@@ -684,6 +686,32 @@ export class FakeStatement {
       removeAll(db.teamOfficialDefaults, (r) => r.team_id === a[0]);
       return { success: true };
     }
+    if (
+      sql.startsWith(
+        'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level, validated_at, validated_by)',
+      )
+    ) {
+      const [eventId, ac, al, sc, sl, validatedBy] = a as [
+        string,
+        number,
+        number | null,
+        number,
+        number | null,
+        string,
+      ];
+      removeAll(db.matchOfficials, (r) => r.event_id === eventId);
+      db.matchOfficials.push({
+        event_id: eventId,
+        arbitres_count: ac,
+        arbitres_min_level: al,
+        scoreurs_count: sc,
+        scoreurs_min_level: sl,
+        locked_at: null,
+        validated_at: ts,
+        validated_by: validatedBy,
+      });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO match_officials')) {
       const [eventId, ac, al, sc, sl] = a as [
         string,
@@ -706,11 +734,37 @@ export class FakeStatement {
           scoreurs_count: sc,
           scoreurs_min_level: sl,
           locked_at: null,
+          validated_at: null,
+          validated_by: null,
         });
       return { success: true };
     }
     if (sql.startsWith('DELETE FROM match_officials WHERE event_id = ?')) {
       removeAll(db.matchOfficials, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'UPDATE match_officials SET arbitres_count = ?, arbitres_min_level = ?, scoreurs_count = ?, scoreurs_min_level = ?, validated_at = COALESCE(validated_at,',
+      )
+    ) {
+      const [ac, al, sc, sl, validatedBy, eventId] = a as [
+        number,
+        number | null,
+        number,
+        number | null,
+        string,
+        string,
+      ];
+      const row = db.matchOfficials.find((r) => r.event_id === eventId);
+      if (row) {
+        row.arbitres_count = ac;
+        row.arbitres_min_level = al;
+        row.scoreurs_count = sc;
+        row.scoreurs_min_level = sl;
+        row.validated_at ??= ts;
+        row.validated_by ??= validatedBy;
+      }
       return { success: true };
     }
     if (sql.startsWith('UPDATE match_officials SET locked_at = strftime')) {
