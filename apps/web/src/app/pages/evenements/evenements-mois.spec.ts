@@ -223,7 +223,7 @@ describe('EvenementsMois — compact', () => {
     const dots = Array.from(
       cell?.querySelectorAll('[data-testid="dot"]') ?? [],
     );
-    // e (à répondre) puis a (premier dans l'ordre d'entrée, entraînement).
+    // e (to answer) then a (first in input order, training).
     expect(
       dots.map((d) => [
         d.getAttribute('data-status'),
@@ -499,5 +499,28 @@ describe('EvenementsMois — style de la grille compacte', () => {
     expect(scss).toMatch(
       /\.mois__cell--today:not\(\.mois__cell--selected\) &\[data-status\] \{\s*box-shadow: 0 0 0 1px var\(--white\);/,
     );
+  });
+});
+
+describe('EvenementsMois — à valider', () => {
+  const pendingItem = item(
+    {
+      id: 'p',
+      type: 'match',
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+    },
+    { officials: { ...SUMMARY, validated: false, locked: true } },
+  );
+
+  it('match à valider : icône pending_actions (prime sur le verrou et l’effectif)', () => {
+    const { el } = setupWith([pendingItem]);
+    const pill = el.querySelector(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    expect(pill?.querySelector('.mois__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+    expect(pill?.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 });

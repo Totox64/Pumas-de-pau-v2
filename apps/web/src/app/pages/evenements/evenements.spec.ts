@@ -263,7 +263,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     c['setView']('liste');
     c['setPeriode']('passe');
     fixture.detectChanges();
-    // Un seul rechargement : l'effect ne voit que l'état final (liste + passé).
+    // A single reload: the effect only sees the final state (list + past).
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
       events: [
         item({ id: 'old1', startsAt: '2026-08-01T10:00' }),
@@ -290,7 +290,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       ],
     });
     fixture.detectChanges();
-    // Jour récent (15 août) en tête ; dans le 1ᵉʳ août, matin avant soir.
+    // Recent day (15 Aug) first; within 1 Aug, morning before evening.
     expect(c['visible']().map((i) => i.event.id)).toEqual([
       'd2',
       'd1-matin',
@@ -309,8 +309,8 @@ describe('Evenements — navigation, filtres, dialogues', () => {
     c['setMonth']('2026-11');
     fixture.detectChanges();
     const reqNov = http.expectOne('/api/events?from=2026-11-01&to=2026-11-30');
-    // La réponse de la fenêtre courante (novembre) arrive, puis celle de la
-    // fenêtre abandonnée (octobre) : cette dernière ne doit pas écraser les données.
+    // The current window's response (November) arrives, then the abandoned
+    // window's (October): the latter must not overwrite the data.
     reqNov.flush({
       events: [item({ id: 'nov', startsAt: '2026-11-05T10:00' })],
     });
@@ -414,7 +414,7 @@ describe('Evenements — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     c['filterTeam'].set('t1');
-    c['filterType'].set('match'); // 'a' est t1/entrainement, 'b' est t2/match : aucun ne passe les deux filtres
+    c['filterType'].set('match'); // 'a' is t1/entrainement, 'b' is t2/match: neither passes both filters
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
     expect(
@@ -718,5 +718,59 @@ describe('Evenements — officiels', () => {
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
+  });
+});
+
+describe('officiel-admin — « À valider »', () => {
+  const pending = item(
+    {
+      id: 'p',
+      type: 'match',
+      startsAt: '2026-09-27T13:00',
+      endsAt: '2026-09-27T15:00',
+    },
+    { editable: false, officials: { ...SUMMARY, validated: false } },
+  );
+  const ok = item(
+    {
+      id: 'o',
+      type: 'match',
+      startsAt: '2026-09-28T13:00',
+      endsAt: '2026-09-28T15:00',
+    },
+    { editable: false, officials: { ...SUMMARY, validated: true } },
+  );
+
+  it('compteur « À valider · n » à côté du ⋮', () => {
+    const { http, el, fixture } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="pending-counter"]')?.textContent,
+    ).toContain('À valider · 1');
+  });
+
+  it('filtre Effectif « a-valider » ne garde que les matchs au volet à valider', () => {
+    const { http, fixture, c } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    c['setFilterStaffing']('a-valider');
+    fixture.detectChanges();
+    expect(c['visible']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'p',
+    ]);
+  });
+
+  it('un coach ne voit pas le compteur', () => {
+    const { http, el, fixture } = setup({ roles: ['coach'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pending-counter"]')).toBeNull();
   });
 });

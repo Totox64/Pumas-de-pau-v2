@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
+  PENDING_ICON,
   myStatus,
 } from '../../shared/officiels/officiels-affichage';
 import type {
@@ -31,10 +32,10 @@ import {
   typeLabelShort,
 } from './calendrier';
 
-/** Nombre maximal de marques (points ou « +N ») par jour en compact. */
+/** Maximum number of marks (dots or "+N") per day in compact mode. */
 const MAX_DOTS = 3;
 
-/** Points affichés d'un jour en compact et nombre d'événements sans point. */
+/** Dots shown for a day in compact mode and number of events without a dot. */
 interface DayDots {
   readonly shown: readonly EventListItemDto[];
   readonly hidden: number;
@@ -42,9 +43,9 @@ interface DayDots {
 const NO_DOTS: DayDots = { shown: [], hidden: 0 };
 
 /**
- * Grille mensuelle maison (CSS grid, lundi → dimanche ; design écrans 01 et
- * 05), sans bibliothèque calendrier (DT-022). Présentationnel : la page
- * charge les événements du mois et pilote `month` / `selectedDay`.
+ * In-house month grid (CSS grid, Monday → Sunday; design screens 01 and
+ * 05), no calendar library (DT-022). Presentational: the page loads the
+ * month's events and drives `month` / `selectedDay`.
  */
 @Component({
   selector: 'app-evenements-mois',
@@ -60,7 +61,7 @@ export class EvenementsMois {
   readonly selectedDay = input.required<string | null>();
   readonly compact = input(false);
   readonly monthChange = output<string>();
-  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposée (brief task 14) : sélection d'une puce/carte, pas l'événement DOM `select`.
+  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposed (brief task 14): pill/card selection, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
   readonly dayClick = output<string>();
 
@@ -71,10 +72,10 @@ export class EvenementsMois {
   protected readonly formatDayLong = formatDayLong;
 
   /**
-   * Mois affiché : `linkedSignal` sur `month()` pour rester lisible tout de
-   * suite après un clic de nav, sans attendre l'aller-retour via
-   * `monthChange` → parent → re-binding de l'input (cf. `drawerOpened` dans
-   * `app.ts`). Se resynchronise dès que le parent impose un nouveau mois.
+   * Displayed month: `linkedSignal` on `month()` so it updates right after a
+   * nav click, without waiting for the round trip through `monthChange` →
+   * parent → input re-binding (see `drawerOpened` in `app.ts`). Resyncs as
+   * soon as the parent imposes a new month.
    */
   protected readonly displayMonth = linkedSignal({
     source: this.month,
@@ -84,7 +85,7 @@ export class EvenementsMois {
     formatMonthTitle(this.displayMonth()),
   );
   protected readonly cells = computed(() => monthCells(this.displayMonth()));
-  /** Items par jour (`YYYY-MM-DD` → liste), ordre d'entrée conservé. */
+  /** Items per day (`YYYY-MM-DD` → list), input order preserved. */
   protected readonly byDay = computed(() => {
     const map = new Map<string, EventListItemDto[]>();
     for (const i of this.events()) {
@@ -94,9 +95,9 @@ export class EvenementsMois {
     return map;
   });
   /**
-   * Compact : points triés « à répondre » en premier (sinon ordre d'entrée),
-   * au plus 3 marques par jour (lisibles dans la case) ; au-delà, 2 points
-   * suivis de « +N ». La carte du jour liste tout.
+   * Compact: dots sorted "to answer" first (otherwise input order), at most
+   * 3 marks per day (readable in the cell); beyond that, 2 dots followed by
+   * "+N". The day card lists everything.
    */
   protected readonly dotsByDay = computed(() => {
     const out = new Map<string, DayDots>();
@@ -126,7 +127,7 @@ export class EvenementsMois {
     return this.dotsByDay().get(date) ?? NO_DOTS;
   }
 
-  /** 0 si l'officiel doit répondre (point prioritaire), 1 sinon. */
+  /** 0 when the official must answer (priority dot), 1 otherwise. */
   private urgency(i: EventListItemDto): number {
     return this.statusOf(i) === 'a-repondre' ? 0 : 1;
   }
@@ -157,18 +158,19 @@ export class EvenementsMois {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /** Icône d'état du match : le verrou prime sur l'effectif insuffisant ; aucune si complet / sans besoin / statut personnel (porté par la pastille `app-statut-officiel` ou `pillIconOf`). */
+  /** One icon: personal status (chip) wins, then pending facet, then lock, then insufficient staffing. */
   protected readonly iconOf = (
     i: EventListItemDto,
-  ): 'lock' | 'warning' | null => {
+  ): typeof PENDING_ICON | 'lock' | 'warning' | null => {
     if (!i.officials || this.statusOf(i)) return null;
+    if (!i.officials.validated) return PENDING_ICON;
     if (i.officials.locked) return 'lock';
     return i.officials.staffing === 'insufficient' ? 'warning' : null;
   };
-  /** Puce desktop (sans badge) : une seule icône, le statut personnel prime sur verrou / effectif. */
+  /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | 'lock' | 'warning' | null => {
+  ): MyStatusIcon | typeof PENDING_ICON | 'lock' | 'warning' | null => {
     const status = this.statusOf(i);
     return status ? MY_STATUS_ICONS[status] : this.iconOf(i);
   };

@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
+  PENDING_ICON,
   myStatus,
   officialsLine as officialsLineOf,
 } from '../../shared/officiels/officiels-affichage';
@@ -19,9 +20,9 @@ import {
 } from './calendrier';
 
 /**
- * Liste chronologique groupée par jour (design écrans 02 / 05). Purement
- * présentationnel : reçoit des items d'événement déjà triés et filtrés par
- * la page.
+ * Chronological list grouped by day (design screens 02 / 05). Purely
+ * presentational: receives event items already sorted and filtered by the
+ * page.
  */
 @Component({
   selector: 'app-evenements-liste',
@@ -34,7 +35,7 @@ export class EvenementsListe {
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
   readonly compact = input(false);
-  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposée (brief task 13) : sélection d'une ligne/carte, pas l'événement DOM `select`.
+  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposed (brief task 13): row/card selection, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
 
   protected readonly groups = computed(() =>
@@ -50,7 +51,7 @@ export class EvenementsListe {
     return eventLabel(e, this.teamName()(e.teamId));
   }
 
-  /** « Lieu · RDV 18:40 », chaque partie seulement si renseignée. */
+  /** "Place · RDV 18:40", each part only when provided. */
   protected details(e: EventDto): string {
     const parts = [
       e.location,
@@ -69,11 +70,12 @@ export class EvenementsListe {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /** Une seule icône : le verrou prime sur l'effectif insuffisant ; aucune si complet / sans besoin / statut personnel présent. */
+  /** One icon: personal status (chip) wins, then pending facet, then lock, then insufficient staffing. */
   protected readonly iconOf = (
     i: EventListItemDto,
-  ): 'lock' | 'warning' | null => {
+  ): typeof PENDING_ICON | 'lock' | 'warning' | null => {
     if (!i.officials || this.statusOf(i)) return null;
+    if (!i.officials.validated) return PENDING_ICON;
     if (i.officials.locked) return 'lock';
     return i.officials.staffing === 'insufficient' ? 'warning' : null;
   };

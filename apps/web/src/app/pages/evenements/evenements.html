@@ -41,6 +41,10 @@
       <span class="ev__counter" data-testid="status-counter"
         >À répondre · {{ statusCounter() }}</span
       >
+      } @if (isOfficielAdmin()) {
+      <span class="ev__counter" data-testid="pending-counter"
+        >À valider · {{ pendingCounter() }}</span
+      >
       }
       <button
         mat-icon-button

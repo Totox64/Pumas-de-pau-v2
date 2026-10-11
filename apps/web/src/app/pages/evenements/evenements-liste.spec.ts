@@ -96,7 +96,7 @@ describe('EvenementsListe', () => {
     expect(
       el.querySelectorAll('[data-testid="row"][data-type="match"]'),
     ).toHaveLength(1);
-    // Le clic ouvre la consultation (lecture seule), pas l'édition : l'aria-label doit le refléter.
+    // Click opens the consultation (read-only), not editing: the aria-label must reflect it.
     expect(
       el.querySelector('[data-testid="row"]')?.getAttribute('aria-label'),
     ).toContain('Consulter');
@@ -205,5 +205,20 @@ describe('EvenementsListe — officiels', () => {
     expect(chip?.textContent).toContain('À répondre');
     expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
     expect(row.querySelectorAll('mat-icon')).toHaveLength(1);
+  });
+});
+
+describe('EvenementsListe — à valider', () => {
+  const pendingItem = item(
+    { id: 'p', type: 'match' },
+    { officials: { ...SUMMARY, validated: false, locked: true } },
+  );
+
+  it('match à valider : icône pending_actions (prime sur le verrou et l’effectif), ligne « Officiels : À valider »', () => {
+    const { el } = setupWith([pendingItem]);
+    expect(el.querySelector('.liste__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+    expect(el.textContent).toContain('Officiels : À valider');
   });
 });
