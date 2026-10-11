@@ -32,7 +32,7 @@ l'admin officiels, pas du coach) et la convention technique « volet »
 (satellite porteur de sa validation, `pendingFacets` partagé) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
 
 ## L'entité
-Union discriminée sur `type` (`libs/shared-contracts/src/lib/evenements.ts`),
+Union discriminée sur `type` (`libs/shared-contracts/src/lib/events.ts`),
 point d'accroche des champs propres aux matchs :
 
 | Champ | Type | Règle |
@@ -52,7 +52,11 @@ point d'accroche des champs propres aux matchs :
 les volets ; `pendingFacets(event)` (contrat partagé, **fonction pure utilisée à
 l'identique par l'API et le front**) renvoie les volets en attente de
 validation. Un évènement est « à valider » ssi le résultat est non vide ; l'état
-n'est jamais stocké. Un entraînement n'a aucun volet.
+n'est jamais stocké. Un entraînement n'a aucun volet. `pendingFacets` porte
+l'**état global** (badge `pending_actions` d'un évènement en liste et en mois) ;
+l'interface du propriétaire d'un volet lit l'**indicateur du volet**
+(`officials.validated`) : filtre Effectif « À valider », compteur « À valider · n »,
+bandeau de consultation, choix de l'émetteur push.
 
 Le format « heure locale sans fuseau » est un choix assumé (DT-034) : un
 entraînement à 18 h reste 18 h au changement d'heure, sans conversion ni
@@ -65,7 +69,7 @@ l'identique côté API (validation serveur) et côté front (validateurs de
 formulaire).
 
 ## Contrat d'API
-Défini dans `libs/shared-contracts/src/lib/evenements.ts`, implémenté dans
+Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
 `apps/api/src/routes/events.ts`, monté sous `basePath('/api')`. Toutes les
 routes exigent l'un des **quatre rôles** événements (`requireAnyRole('coach',
 'bureau-admin', 'officiel', 'officiel-admin')`) — DT-006 (autorisation côté
@@ -78,10 +82,10 @@ serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 | `GET /events` | `EventListItemDto[]` (`{ event, editable, officials }`) sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`, restreint à ce que l'appelant peut voir (`canSee`, voir [`officiels.md`](officiels.md)). `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
 | `GET /events/:id` | `EventListItemDto` d'un seul évènement (même projection que la liste), utilisé par les liens profonds. `404 EVENT_NOT_FOUND` identique pour un évènement inexistant et pour un évènement invisible de l'appelant (par exemple un match à valider pour un `officiel`) — pas d'oracle d'existence. |
 | `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). Pour un match, `officials` est **optionnel et réservé à l'`officiel-admin`** (`403 FORBIDDEN` sinon) : fourni, le match naît validé ; absent, le serveur recopie le défaut de l'équipe (0 × 0 sinon) comme proposition et le match naît « à valider ». `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
-| `PUT /events/:id` | Remplace un événement ; **ne porte jamais le besoin en officiels** (`400 VALIDATION_ERROR` si `officials` est fourni — le besoin passe par `PUT /events/:id/officiels/besoin`, voir [`officiels.md`](officiels.md)). Un entraînement passé en match reçoit la proposition de l'équipe (à valider) ; un match à valider changé d'équipe reçoit celle de la nouvelle équipe ; un match validé garde son besoin quelle que soit l'équipe. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : type figé). |
+| `PUT /events/:id` | Remplace un événement ; **ne porte jamais le besoin en officiels** (`400 VALIDATION_ERROR` si `officials` est fourni — le besoin passe par `PUT /events/:id/officiels/besoin`, voir [`officiels.md`](officiels.md)). Un entraînement passé en match reçoit la proposition de l'équipe (à valider) ; un match à valider changé d'équipe reçoit celle de la nouvelle équipe ; un besoin déjà validé n'est jamais écrasé quelle que soit l'équipe. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : type figé). |
 | `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `409 MATCH_LOCKED` (match verrouillé), `204` sans corps. |
 
-Codes d'erreur stables (`EVENEMENTS_ERROR_CODES`) : `VALIDATION_ERROR`,
+Codes d'erreur stables (`EVENT_ERROR_CODES`) : `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`, plus `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED`
 propres aux routes officiels (voir [`officiels.md`](officiels.md)).
@@ -135,16 +139,16 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 `roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin'])` (garde à
 liste : un seul rôle suffit, alignée sur `requireAnyRole` côté API) ; entrée
 de menu « Événements » affichée dès que le compte porte l'un des quatre
-rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
-(`EvenementsService`, appels HTTP `withCredentials`).
+rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
+(`EventsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
 |-----------|------|
 | `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, mois vide). |
-| `evenements-mois.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
-| `evenements-liste.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
-| `evenement-consultation-dialogue.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
-| `evenement-dialogue.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition. |
+| `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
+| `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
+| `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
+| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels ». |
 | `evenement-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
 | `evenements-filtres-dialogue.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
@@ -300,7 +304,7 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   (autorisation côté serveur), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
   (budget de bundle, pas de bibliothèque calendrier).
-- Contrat partagé : `libs/shared-contracts/src/lib/evenements.ts`
+- Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`).
 - Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
   (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`, `clock.ts`,
@@ -308,10 +312,10 @@ rôles. Consomme `apps/web/src/app/core/evenements/evenements.service.ts`
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.
-- Front : `apps/web/src/app/core/evenements/evenements.service.ts`,
-  `apps/web/src/app/pages/events/` (`events.ts`, `evenements-mois.ts`,
-  `evenements-liste.ts`, `evenement-consultation-dialogue.ts`,
-  `evenement-dialogue.ts`, `evenement-delete-dialog.ts`,
+- Front : `apps/web/src/app/core/events/events.service.ts`,
+  `apps/web/src/app/pages/events/` (`events.ts`, `events-month.ts`,
+  `events-list.ts`, `event-consultation-dialog.ts`,
+  `event-dialog.ts`, `evenement-delete-dialog.ts`,
   `evenements-filtres-dialogue.ts`, `calendrier.ts`),
   `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`

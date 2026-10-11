@@ -48,7 +48,7 @@ voit ni le référentiel ni l'effectif nominatif des équipes.
 ## Le modèle : diplômes, besoin, effectif
 
 ### Diplômes (liste codée)
-`libs/shared-contracts/src/lib/officiels.ts` (`OFFICIAL_DIPLOMAS`) porte la
+`libs/shared-contracts/src/lib/officials.ts` (`OFFICIAL_DIPLOMAS`) porte la
 liste **codée en dur** (pas de référentiel en base, choix YAGNI acté par
 DT-035) : `AF1`/`AF2` (poste arbitre, niveaux 1/2), `SF1`/`SF2` (poste
 scoreur, niveaux 1/2), `UC_REGLE` (prérequis informatif, `post: null`,
@@ -70,10 +70,14 @@ minimum par poste et par match). Porté par deux satellites 1:1 (migration
   `validated_at`/`validated_by` (validation par un `officiel-admin`, `NULL` =
   à valider ; `validated_by` n'est jamais exposé). À la création d'un match par
   un non-`officiel-admin`, le **serveur recopie le défaut de l'équipe** (0 × 0 à
-  défaut) comme **proposition** et le volet est à valider. Un `officiel-admin`
-  peut fournir `officials` à la création (panneau « Officiels » du dialogue,
-  pré-rempli depuis le défaut d'équipe) : le match naît alors validé. Le besoin
-  est écrit par la seule route `PUT /events/:id/officiels/besoin`.
+  défaut) comme **proposition** et le volet est à valider. Le client ne fournit
+  le besoin que dans deux cas : `POST /events` d'un `officiel-admin` (panneau
+  « Officiels » du dialogue, pré-rempli depuis le défaut d'équipe ; le match naît
+  validé) et `PUT /events/:id/officiels/besoin` (validation puis modifications).
+  `PUT /events/:id` ne porte jamais le besoin. La validation est atomique : pas
+  d'écriture si le match est verrouillé (`409 MATCH_LOCKED`), `404` si le
+  satellite est absent, et le premier validateur est conservé. Un changement
+  d'équipe ne remplace jamais un besoin déjà validé.
 
 ### Réponses (`event_official_responses`)
 Une ligne par `(event_id, user_id)` — la **clé primaire impose un seul
@@ -92,7 +96,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    valide (« Valider le besoin ») ; il peut ensuite le modifier tant que le match
    n'est pas verrouillé (« Enregistrer »). À la **première validation** d'un
    besoin non vide d'un match à venir, les `officiel` éligibles (hors appelant)
-   reçoivent « Match à pourvoir ». Pas de dévalidation : le volet reste validé
+   reçoivent « Match à pourvoir » (seulement à la première validation effective). Pas de dévalidation : le volet reste validé
    quoi que modifie le coach (changement d'équipe compris) ; seul le passage en
    entraînement le supprime.
 3. **Visibilité** (`apps/api/src/evenements/access.ts`, `canSee`) : un match
@@ -110,12 +114,12 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    aussi tant que le volet est à valider (`409 OFFICIALS_NOT_VALIDATED`,
    `canRespond` faux).
 5. **Verrouillage** (`PUT /events/:id/officiels/verrou`, `officiel-admin`
-   seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`) : sélectionne, par poste, des officiels **présents et encore
-   éligibles** (un besoin durci après coup peut rendre un présent
-   inéligible) ; nombre libre, plus ou moins que le besoin. Fige
-   `locked_at` et `retained` en un seul `batch`. Un match verrouillé fige
-   son **besoin**, son **type** et interdit sa **suppression**
-   (`409 MATCH_LOCKED`) tant qu'il n'est pas déverrouilli
+   seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`) :
+   sélectionne, par poste, des officiels **présents et encore éligibles** (un
+   besoin durci après coup peut rendre un présent inéligible) ; nombre libre,
+   plus ou moins que le besoin. Fige `locked_at` et `retained` en un seul
+   `batch`. Un match verrouillé fige son **besoin**, son **type** et interdit
+   sa **suppression** (`409 MATCH_LOCKED`) tant qu'il n'est pas déverrouillé
    (`DELETE .../verrou`, réponses conservées, retenus effacés).
 6. **Effectif** (`computeStaffing`) : `none` (aucun besoin), `insufficient`
    ou `complete` — comparé aux **présents éligibles** avant verrouillage, aux
@@ -155,8 +159,8 @@ d'existence sur les comptes hors de son périmètre). Voir aussi
 [`comptes.md`](comptes.md).
 
 ## Contrat d'API
-`libs/shared-contracts/src/lib/officiels.ts` (diplômes, besoin, effectif,
-DTO réponse/résumé/détail/verrou) et `evenements.ts` (`MatchEventDto.officials`,
+`libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,
+DTO réponse/résumé/détail/verrou) et `events.ts` (`MatchEventDto.officials`,
 `EventListItemDto.officials`). Implémenté dans `apps/api/src/routes/events.ts`,
 ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
 'bureau-admin', 'officiel', 'officiel-admin')`) :
@@ -170,7 +174,7 @@ ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
 | `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider. |
 | `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé. |
 
-Codes d'erreur ajoutés à `EVENEMENTS_ERROR_CODES` : `MATCH_LOCKED`,
+Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED` (voir
 [`evenements.md`](evenements.md) pour les codes déjà existants).
 `PUT /events/:id` refuse tout changement de type, et `DELETE` toute suppression,
@@ -197,12 +201,13 @@ création de leur évènement, aucun match ne disparaît de la vue des officiels
 déploiement.
 
 ## Écran front
-`apps/web/src/app/pages/events/evenement-consultation-dialogue.ts` est la
+`apps/web/src/app/pages/events/event-consultation-dialog.ts` est la
 **fenêtre unique de consultation** d'un événement, projetée selon ce que le
 serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
 officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
-pas de bloc officiels. Pour un match à valider, un bandeau « Officiels à valider » (icône
-`pending_actions`) remplace le bloc « Ma réponse » et indique à l'admin
+pas de bloc officiels. Pour un match dont le volet officiels est à valider
+(indicateur du volet, `validated` du détail), un bandeau « Officiels à valider »
+(icône `pending_actions`) remplace le bloc « Ma réponse » et indique à l'admin
 d'ajuster puis valider le besoin ; l'`officiel-admin` y édite le besoin
 (`app-officiels-besoin-champs`) et le bouton affiche « Valider le besoin » tant
 que le volet est à valider, « Enregistrer » ensuite
@@ -213,8 +218,8 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND` → fermeture + rechargement de la fenêtre).
 
-Composants partagés (`apps/web/src/app/shared/officiels/`) :
-- `officiels-affichage.ts`, sans dépendance Angular, testable isolément :
+Composants partagés (`apps/web/src/app/shared/officials/`) :
+- `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
   personnel (`myStatus` : à-répondre/présent/absent/retenu/non-retenu) et son
   libellé (`myStatusLabel`, poste précisé une fois présent, ex. « Présent ·
@@ -247,7 +252,7 @@ filtrée sur « À valider » (voir [`evenements.md`](evenements.md)) ; un `offi
 sans diplôme et sans autre rôle éditeur voit un état dédié (aucun match ne
 peut lui être proposé), sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu), la puce d'un match affiche une seule icône Material : le statut personnel de
-l'officiel en priorité (`MY_STATUS_ICONS`, `officiels-affichage.ts` :
+l'officiel en priorité (`MY_STATUS_ICONS`, `officials-display.ts` :
 à-répondre `help`, présent `check_circle`, absent `cancel`, retenu
 `verified`, non retenu `remove_circle`), sinon le verrou (`lock`), sinon
 l'effectif insuffisant (`warning`).
@@ -354,8 +359,8 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur), [DT-028](../decisions/decisions-techniques.md#dt-028-fake-d1-de-test-unique-référentiel--socle)
   (fake D1 unique).
-- Contrat partagé : `libs/shared-contracts/src/lib/officiels.ts`,
-  `libs/shared-contracts/src/lib/evenements.ts` (union `MatchEventDto`),
+- Contrat partagé : `libs/shared-contracts/src/lib/officials.ts`,
+  `libs/shared-contracts/src/lib/events.ts` (union `MatchEventDto`),
   `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
@@ -365,12 +370,12 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.
-- Front : `apps/web/src/app/pages/events/evenement-consultation-dialogue.ts`,
-  `apps/web/src/app/pages/events/evenement-dialogue.ts` (pré-remplissage
+- Front : `apps/web/src/app/pages/events/event-consultation-dialog.ts`,
+  `apps/web/src/app/pages/events/event-dialog.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
   `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
-  `apps/web/src/app/shared/officiels/` (`officiels-affichage.ts`,
+  `apps/web/src/app/shared/officials/` (`officials-display.ts`,
   `officiels-besoin-champs.ts`, `statut-officiel.ts`),
   `apps/web/src/app/app.routes.ts`,
   `apps/web/src/app/app.html`/`app.ts` (entrées de menu).

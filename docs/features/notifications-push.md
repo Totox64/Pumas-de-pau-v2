@@ -12,7 +12,7 @@ contenu ; trois émetteurs métier l'utilisent : « nouveau compte » (vers les
 Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
 métier héritent des règles plutôt que de les improviser
 ([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
-Le premier émetteur répond au besoin du bureau d'être alerté qu'un compte
+Le premier émetteur métier répond au besoin du bureau d'être alerté qu'un compte
 attend ses rôles
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)) ;
 les deux suivants servent le volet officiels des matchs
@@ -279,8 +279,12 @@ C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) 
 - **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
   sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
   émetteur broadcast (tous les comptes, par ex.) devra être arbitré à son
-  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Le premier
-  émetteur ne cible que les `bureau-admin`, un petit groupe.
+  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Volume des
+  émetteurs actuels : « nouveau compte » et « Officiels à valider » ne ciblent
+  que les `bureau-admin` / `officiel-admin` (petits groupes, une fenêtre
+  anti-rafale chacun) ; « Match à pourvoir » cible les officiels éligibles d'un
+  match, borné par les diplômes. Au-delà d'environ 50 envois pour une même
+  validation, le surplus est perdu : seuil accepté (DF-010, DT-038).
 - `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
   la brique interne utilisée aussi par la route `POST /push/test`.
 
@@ -338,7 +342,7 @@ destinataires exclus de l'appelant) :
   éligibles sur au moins un poste demandé (`eligiblePosts`), hors appelant ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
   par match). Pas de re-notification quand le besoin est modifié ensuite.
-Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/evenements.ts`) ;
+Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
 voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
 
 ### Règle de contenu (DF-006/DF-008)
@@ -424,6 +428,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   « Officiels à valider » (`officiel-admin`) et « Match à pourvoir »
   (officiels éligibles), ces deux derniers étant ceux de DF-010 ;
   `envoyerPush` est aussi appelé par `POST /push/test`.
+- **« Match à pourvoir » best effort au-delà d'environ 50 envois** : au-delà de
+  cette limite par validation (free tier, DT-038), le surplus de destinataires
+  n'est pas notifié, ce que le stakeholder a accepté (DF-010).
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
   valide de nombreux matchs d'affilée envoie une notification par match aux
   éligibles ; un besoin 0 × 0 validé ne notifie personne, et un changement de
@@ -506,7 +513,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   codes d'erreur).
 - Contrat partagé (URL de la notification) :
   `libs/shared-contracts/src/lib/accounts.ts` (`accountsUrl`),
-  `libs/shared-contracts/src/lib/evenements.ts` (`eventsUrl`).
+  `libs/shared-contracts/src/lib/events.ts` (`eventsUrl`).
 - Back (volet officiels) : `apps/api/src/evenements/pending-match-notification.ts`,
   `apps/api/src/evenements/match-open-notification.ts`,
   `apps/api/src/routes/events.ts` (déclenchement).
