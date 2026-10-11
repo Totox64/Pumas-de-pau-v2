@@ -504,23 +504,23 @@ courant**, pas l'historique du raisonnement.
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
 - 2026-09-20 · actée · liens : DT-001 · arbitrage humain
 - **Décision** : le workflow `claude-code-review.yml` lance la review de PR avec
-  `/superpowers:requesting-code-review` (plugin `superpowers@superpowers-dev`,
-  marketplace tiers `obra/superpowers`). Le skill dispatche un sous-agent
-  reviewer ; l'agent top-level publie les findings en commentaires inline (une
-  review GitHub, un finding par ligne), repli en commentaire général ; diff et
-  ancrage sur `pull_request.head.sha`, pas le merge commit. **Sans doublon** :
-  le job qui résout les threads traités passe d'abord (`needs`), puis la review
-  relit threads (résolus inclus), reviews et commentaires ; un retour déjà
-  remonté n'est pas republié, un retour ayant reçu un pushback est clos
-  (réponse dans son thread si le code visé a changé, jamais un nouveau).
+  `/superpowers:requesting-code-review` (plugin `superpowers@superpowers-dev`, marketplace
+  tiers `obra/superpowers`). Le skill dispatche un sous-agent reviewer ; l'agent top-level
+  publie les findings en commentaires inline (une review GitHub, un finding par ligne), repli
+  en commentaire général ; diff et ancrage sur `pull_request.head.sha`, pas le merge commit.
+  **Sans doublon** : le job qui résout les threads traités passe d'abord (`needs`), puis la
+  review relit threads (résolus inclus), reviews et commentaires ; un retour déjà remonté
+  n'est pas republié, un retour ayant reçu un pushback est clos (réponse dans son thread si
+  le code visé a changé, jamais un nouveau).
 - **Pourquoi** : réutiliser l'outillage superpowers déjà en place plutôt que le
   plugin first-party `code-review`.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur
   un tag figé (refusé : canal `superpowers-dev` mouvant assumé).
-- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible,
-  assumé. Publication et dédoublonnage dépendent du prompt (LLM) : un finding
-  filtré à tort disparaît sans signal, accepté car la review CI complète les
-  gates `.claude/agents/` sans en être la source de vérité.
+- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé.
+  Dédoublonnage par prompt (LLM) : un finding filtré à tort disparaît sans signal (la
+  review CI complète les gates `.claude/agents/` sans faire foi). Un passage où Claude a
+  tourné sans publication de `claude[bot]` fait échouer le job (l'action saute la review
+  d'une PR qui modifie ce workflow) ; transcription en logs (`show_full_output`, privé).
 
 ---
 
