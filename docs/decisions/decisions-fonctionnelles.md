@@ -195,7 +195,7 @@ pas l'historique du raisonnement.
   recopie le défaut de l'équipe (0 × 0 sinon) comme proposition ; l'admin la valide d'un geste.
   Un match à valider est invisible des officiels ; verrou et réponse y sont refusés. Le volet
   reste validé quoi que modifie le coach ; seul le passage en entraînement le supprime. Push,
-  sans titre libre : « matchs à valider » aux `officiel-admin` (hors appelant), au plus un par
+  sans titre libre : « Officiels à valider » aux `officiel-admin` (hors appelant), au plus un par
   fenêtre de 10 min, clic vers `/evenements` filtré « À valider » ; « match à pourvoir » aux
   officiels éligibles (hors appelant) à chaque validation d'un besoin non vide d'un match à
   venir, clic vers le match. Pas de dévalidation.

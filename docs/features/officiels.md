@@ -96,7 +96,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    valide (« Valider le besoin ») ; il peut ensuite le modifier tant que le match
    n'est pas verrouillé (« Enregistrer »). À la **première validation** d'un
    besoin non vide d'un match à venir, les `officiel` éligibles (hors appelant)
-   reçoivent « Match à pourvoir » (seulement à la première validation effective). Pas de dévalidation : le volet reste validé
+   reçoivent « Match à pourvoir ». Pas de dévalidation : le volet reste validé
    quoi que modifie le coach (changement d'équipe compris) ; seul le passage en
    entraînement le supprime.
 3. **Visibilité** (`apps/api/src/evenements/access.ts`, `canSee`) : un match

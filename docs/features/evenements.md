@@ -29,7 +29,7 @@ et [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--dipl�
 Le découpage en volets validés par leur rôle propriétaire est acté par
 [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels) (le besoin en officiels relève de
 l'admin officiels, pas du coach) et la convention technique « volet »
-(satellite porteur de sa validation, `pendingFacets` partagé) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
+(satellite porteur de sa validation, `pendingFacets` pour l'état global) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
 
 ## L'entité
 Union discriminée sur `type` (`libs/shared-contracts/src/lib/events.ts`),
@@ -49,8 +49,8 @@ point d'accroche des champs propres aux matchs :
 | `officials`, `locked`, `lockedAt`, `officialsValidatedAt` (`MatchEventDto` seulement) | — | Besoin en officiels, verrou et horodatage de validation du volet officiels (`null` = à valider), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
 
 **Volets et état « à valider »** : `EVENT_FACETS` (aujourd'hui `officials`) liste
-les volets ; `pendingFacets(event)` (contrat partagé, **fonction pure utilisée à
-l'identique par l'API et le front**) renvoie les volets en attente de
+les volets ; `pendingFacets(event)` (contrat partagé, **fonction pure** lue par le
+front ; l'API ne lit que l'indicateur du volet) renvoie les volets en attente de
 validation. Un évènement est « à valider » ssi le résultat est non vide ; l'état
 n'est jamais stocké. Un entraînement n'a aucun volet. `pendingFacets` porte
 l'**état global** (badge `pending_actions` d'un évènement en liste et en mois) ;

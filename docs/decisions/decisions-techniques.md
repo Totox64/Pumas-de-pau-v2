@@ -602,7 +602,7 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-10-11) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
@@ -618,9 +618,9 @@ courant**, pas l'historique du raisonnement.
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
   posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
   partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
-- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
-  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
-  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
+- **Impact** : ~50 sous-requêtes/requête : « Match à pourvoir » best effort, surplus perdu (DF-010,
+  DT-042), `push_outbox` + Cron différé ; nouveau push service = liste à étendre ;
+  `/notifications` lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
@@ -677,15 +677,15 @@ courant**, pas l'historique du raisonnement.
   bloquent une page qui ne suit pas le modèle.
 
 ### [DT-042] Convention « volet » d'évènement : satellite porteur de sa validation
-- 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038
+- 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038 · arbitrage humain
 - **Décision** : un volet = un id dans `EVENT_FACETS` (contrat), un rôle propriétaire, un
   satellite 1:1 portant ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une
   proposition serveur à la création par un non-propriétaire, une route de validation dédiée, et
-  une branche dans `pendingFacets(event)` — fonction **pure et partagée** front/API, seul calcul
-  de l'état global « à valider » (badge de l'évènement), jamais stocké ; l'interface du
-  propriétaire (filtre, compteur, bandeau, choix du push) lit l'indicateur de son volet
-  (officiels : `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du
-  corps de `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
+  une branche dans `pendingFacets(event)` — fonction **pure** du contrat, seul calcul de l'état
+  global « à valider » (badge de l'évènement), jamais stocké ; l'interface du propriétaire
+  (filtre, compteur, bandeau, choix du push) et l'API lisent l'indicateur du volet (officiels :
+  `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du corps de
+  `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
   `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
 - **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
   `status` sur `events` n'aurait rien à exploiter aujourd'hui.
