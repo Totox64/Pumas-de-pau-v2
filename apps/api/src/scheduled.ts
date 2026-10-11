@@ -11,7 +11,6 @@ import { drainOutbox } from './push/send';
 export async function scheduled(
   _controller: ScheduledController,
   env: Bindings,
-  _ctx: ExecutionContext,
 ): Promise<void> {
   await drainOutbox(env, { purge: true });
 }
