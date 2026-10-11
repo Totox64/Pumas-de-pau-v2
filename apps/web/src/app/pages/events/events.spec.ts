@@ -841,9 +841,11 @@ describe('officiel-admin — « À valider »', () => {
 });
 
 describe('Evenements — liens profonds (DF-010)', () => {
+  const DEEP_ID = '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f';
+  const GHOST_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
   const target = item(
     {
-      id: 'deep',
+      id: DEEP_ID,
       type: 'match',
       startsAt: '2026-11-07T15:00',
       endsAt: '2026-11-07T17:00',
@@ -856,9 +858,9 @@ describe('Evenements — liens profonds (DF-010)', () => {
     nav.mockResolvedValue(true);
     const { http, fixture, dialogOpen, c } = setup({
       roles: ['officiel'],
-      queryParams: { evenement: 'deep' },
+      queryParams: { evenement: DEEP_ID },
     });
-    http.expectOne('/api/events/deep').flush(target);
+    http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
     fixture.detectChanges();
     expect(c['month']()).toBe('2026-11');
     expect(c['view']()).toBe('mois');
@@ -867,7 +869,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
       .flush({ events: [target] });
     fixture.detectChanges();
     expect(dialogOpen).toHaveBeenCalledTimes(1);
-    expect(dialogOpen.mock.calls[0][1].data.item.event.id).toBe('deep');
+    expect(dialogOpen.mock.calls[0][1].data.item.event.id).toBe(DEEP_ID);
     expect(localStorage.getItem('evenements.vue')).toBeNull();
     expect(nav).toHaveBeenCalledWith(
       [],
@@ -879,10 +881,10 @@ describe('Evenements — liens profonds (DF-010)', () => {
   it('?evenement=<id> : la consultation attend les équipes et reçoit le nom de l’équipe', () => {
     vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
     const { http, fixture, dialogOpen } = setup({
-      queryParams: { evenement: 'deep' },
+      queryParams: { evenement: DEEP_ID },
       flushTeams: false,
     });
-    http.expectOne('/api/events/deep').flush(target);
+    http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
     fixture.detectChanges();
     expect(dialogOpen).not.toHaveBeenCalled();
     http.expectOne('/api/events/teams').flush({ teams: TEAMS });
@@ -895,10 +897,10 @@ describe('Evenements — liens profonds (DF-010)', () => {
     const navigate = vi.spyOn(Router.prototype, 'navigate');
     navigate.mockResolvedValue(true);
     const { http, fixture, el, dialogOpen } = setup({
-      queryParams: { evenement: 'ghost' },
+      queryParams: { evenement: GHOST_ID },
     });
     http
-      .expectOne('/api/events/ghost')
+      .expectOne(`/api/events/${GHOST_ID}`)
       .flush(
         { error: { code: 'EVENT_NOT_FOUND', message: 'x' } },
         { status: 404, statusText: 'Not Found' },
@@ -927,6 +929,29 @@ describe('Evenements — liens profonds (DF-010)', () => {
     )?.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="deep-link-missing"]')).toBeNull();
+    navigate.mockRestore();
+  });
+
+  it('?evenement=.. (pas un UUID) : aucun appel HTTP, message non bloquant, paramètre retiré de l’URL', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
+    const { http, fixture, el, dialogOpen } = setup({
+      queryParams: { evenement: '..' },
+    });
+    http.expectNone((r) => r.url.startsWith('/api/events/.'));
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="deep-link-missing"]')?.textContent,
+    ).toContain('n’est plus disponible');
+    expect(dialogOpen).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    http.verify();
     navigate.mockRestore();
   });
 

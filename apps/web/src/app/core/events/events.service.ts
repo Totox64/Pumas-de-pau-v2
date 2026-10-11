@@ -28,8 +28,10 @@ export class EventsService {
   private readonly baseUrl = inject(API_BASE_URL);
 
   /**
-   * `:id` path segment, encoded: an id read from the URL (`?evenement=`) can
-   * never leave `/events/` (no `../`, `/`, `?` or `#` interpreted).
+   * `:id` path segment, percent-encoded: `/`, `?` and `#` of an id read from
+   * the URL (`?evenement=`) cannot add a segment, a query or a fragment.
+   * `encodeURIComponent` leaves `.` and `..` untouched: callers reject
+   * non-UUID ids before calling (see the Events page deep link).
    */
   private segment(id: string): string {
     return encodeURIComponent(id);

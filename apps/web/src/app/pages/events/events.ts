@@ -70,6 +70,10 @@ type Period = 'a-venir' | 'passe';
 
 const VIEW_KEY = 'evenements.vue';
 
+/** Event ids are `crypto.randomUUID()` values (8-4-4-4-12 hex, case-insensitive). */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function readStoredView(): View | null {
   try {
     const v = localStorage.getItem(VIEW_KEY);
@@ -321,7 +325,8 @@ export class Events {
    * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
    * one event (month view, its month), `?effectif=a-valider` preselects the
    * staffing filter (officiel-admin only). Both are removed from the URL once
-   * read so a reload does not replay them.
+   * read so a reload does not replay them. An `?evenement=` value that is not
+   * a UUID is shown as a missing event without calling the API.
    */
   private applyDeepLink(): void {
     const params = this.route.snapshot.queryParamMap;
@@ -337,6 +342,12 @@ export class Events {
     }
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     if (!eventId) return;
+    // A value that cannot be an event id is treated as a missing event,
+    // without any request.
+    if (!UUID_PATTERN.test(eventId)) {
+      this.deepLinkMissing.set(true);
+      return;
+    }
     this.eventsApi.get(eventId).subscribe({
       next: (item) => {
         // The stored view preference is left untouched (no storeView).
