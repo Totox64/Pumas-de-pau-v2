@@ -1,8 +1,8 @@
-<!-- Maquette « Pages Installation » : écrans 02 (Android + natif), 03
-     (états de l'encart), 04 (iOS), 05 (déjà installée), 06 (étendu). -->
+<!-- Mockup "Installation pages": screens 02 (Android + native), 03
+     (panel states), 04 (iOS), 05 (already installed), 06 (wide). -->
 <section class="inst">
   <header class="inst__header">
-    <div class="inst__title">
+    <div class="inst__heading">
       <p class="inst__kicker">Application</p>
       <h1>Installer l'application Pumas de Pau</h1>
       <p class="inst__intro">
@@ -10,11 +10,11 @@
         classique, sans passer par un store.
       </p>
     </div>
-    @if (!estInstallee()) {
+    @if (!isInstalled()) {
     <mat-button-toggle-group
       class="inst__os"
-      [value]="osChoisi()"
-      (change)="choisirOs($event.value)"
+      [value]="chosenOs()"
+      (change)="chooseOs($event.value)"
       aria-label="Système de votre appareil"
       hideSingleSelectionIndicator
     >
@@ -28,44 +28,50 @@
     }
   </header>
 
-  @if (estInstallee()) {
-  <div class="inst__already" role="status" data-testid="deja-installee">
+  @if (isInstalled()) {
+  <div class="inst__installed" role="status" data-testid="already-installed">
     <img
-      [src]="iconeApp"
+      [src]="appIcon"
       alt=""
-      class="inst__already-icon"
+      class="inst__installed-icon"
       width="40"
       height="40"
     />
-    <div class="inst__already-text">
-      <p class="inst__already-title">
+    <div class="inst__installed-text">
+      <p class="inst__installed-title">
         L'application est déjà installée sur cet appareil
       </p>
       <a routerLink="/" class="inst__link">Retour à l'accueil</a>
     </div>
   </div>
-  } @else { @if (osChoisi() === 'android') { @if (natifPropose()) {
-  <div class="inst__native" data-testid="natif">
+  } @else { @if (chosenOs() === 'android') { @if (nativeOffered()) {
+  <div class="inst__native" data-testid="native">
     <p>Votre navigateur permet l'installation en un geste.</p>
     <button
       mat-flat-button
       type="button"
       class="inst__native-button"
-      data-testid="installer-maintenant"
-      (click)="installer()"
+      data-testid="install-now"
+      (click)="install()"
     >
       <mat-icon>install_mobile</mat-icon>
       Installer maintenant
     </button>
   </div>
-  } @else if (resultat() === 'acceptee') {
-  <div class="inst__native inst__native--result" data-testid="natif-acceptee">
+  } @else if (result() === 'acceptee') {
+  <div
+    class="inst__native inst__native--feedback"
+    data-testid="native-accepted"
+  >
     <mat-icon class="inst__native-check" aria-hidden="true">check</mat-icon>
-    <p>{{ messagesRetour.acceptee }}</p>
+    <p>{{ feedbackMessages.acceptee }}</p>
   </div>
-  } @else if (resultat() === 'refusee') {
-  <div class="inst__native inst__native--result" data-testid="natif-refusee">
-    <p>{{ messagesRetour.refusee }}</p>
+  } @else if (result() === 'refusee') {
+  <div
+    class="inst__native inst__native--feedback"
+    data-testid="native-dismissed"
+  >
+    <p>{{ feedbackMessages.refusee }}</p>
   </div>
   }
   <div class="inst__info" data-testid="info">
@@ -89,21 +95,21 @@
       >
     </div>
   </div>
-  } @if (natifPropose()) {
-  <h2 class="inst__subtitle" data-testid="sous-titre-guide">Ou pas à pas</h2>
+  } @if (nativeOffered()) {
+  <h2 class="inst__subtitle" data-testid="guide-subtitle">Ou pas à pas</h2>
   }
-  <ol class="inst__steps" data-testid="etapes">
-    @for (etape of etapes(); track etape.image; let i = $index) {
+  <ol class="inst__steps" data-testid="steps">
+    @for (step of steps(); track step.image; let i = $index) {
     <li class="inst__step">
       <span class="inst__number" aria-hidden="true">{{ i + 1 }}</span>
       <div class="inst__step-body">
-        <p class="inst__step-title">{{ etape.titre }}</p>
-        <p class="inst__step-text">{{ etape.texte }}</p>
+        <p class="inst__step-title">{{ step.titre }}</p>
+        <p class="inst__step-text">{{ step.texte }}</p>
       </div>
       <img
         class="inst__illustration"
-        [src]="etape.image"
-        [alt]="etape.alt"
+        [src]="step.image"
+        [alt]="step.alt"
         width="160"
         loading="lazy"
       />
@@ -111,8 +117,8 @@
     }
   </ol>
 
-  @if (osChoisi() === 'android') {
-  <details class="inst__note" data-testid="note-autres">
+  @if (chosenOs() === 'android') {
+  <details class="inst__note" data-testid="other-browsers-note">
     <summary>
       Autre navigateur (Samsung Internet, Firefox)
       <mat-icon aria-hidden="true">expand_more</mat-icon>

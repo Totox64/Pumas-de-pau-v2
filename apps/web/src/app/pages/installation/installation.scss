@@ -19,7 +19,7 @@
     gap: var(--space-6);
   }
 
-  &__title {
+  &__heading {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -73,7 +73,7 @@
     font-size: 15px;
     line-height: 1.55;
 
-    &--result {
+    &--feedback {
       flex-direction: row;
       align-items: flex-start;
       gap: var(--space-3);
@@ -255,7 +255,7 @@
   }
 
   // --- Already installed (screen 05) ---------------------------------------
-  &__already {
+  &__installed {
     display: flex;
     gap: var(--space-4);
     align-items: flex-start;
@@ -265,18 +265,18 @@
     border-radius: var(--radius-card);
   }
 
-  &__already-icon {
+  &__installed-icon {
     flex: none;
     display: block;
   }
 
-  &__already-text {
+  &__installed-text {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
 
-  &__already-title {
+  &__installed-title {
     font-size: 16px;
     font-weight: 600;
     line-height: 1.4;
@@ -323,7 +323,7 @@
       gap: var(--space-8);
     }
 
-    &__title h1 {
+    &__heading h1 {
       font-size: 40px;
       line-height: 1.1;
     }
