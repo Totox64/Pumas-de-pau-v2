@@ -5,7 +5,7 @@
 // badge (contrast ≥ 4.5:1); `dot`: dot of the compact month grid (visible on a
 // white background, hence the medium grey for "non retenu").
 $colors: (
-  'a-repondre': (
+  'to-answer': (
     background: var(--pending),
     text: var(--ink),
     border: transparent,
@@ -23,13 +23,13 @@ $colors: (
     border: transparent,
     dot: var(--loss),
   ),
-  'retenu': (
+  'retained': (
     background: var(--black),
     text: var(--pumas-gold),
     border: transparent,
     dot: var(--black),
   ),
-  'non-retenu': (
+  'not-retained': (
     background: var(--grey-50),
     text: var(--grey-700),
     border: var(--grey-200),

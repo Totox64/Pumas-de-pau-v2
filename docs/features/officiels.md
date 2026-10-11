@@ -182,10 +182,10 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 Composants partagés (`apps/web/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
-  personnel (`myStatus` : à-répondre/présent/absent/retenu/non-retenu) et son
-  libellé (`myStatusLabel`, poste précisé une fois présent, ex. « Présent ·
-  Arbitre »), filtres statut/effectif, ligne d'effectif compacte
-  (`officialsLine`).
+  personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
+  `not-retained`) et son libellé (`myStatusLabel`, poste précisé une fois
+  présent, ex. « Présent · Arbitre »), filtres statut/effectif, ligne
+  d'effectif compacte (`officialsLine`).
 - `official-status.ts`/`.scss` (`app-official-status`) : pastille du statut
   personnel — icône `MY_STATUS_ICONS` + `myStatusLabel`, fond plein aux
   couleurs sémantiques (à répondre `--pending`, présent `--win`, absent
@@ -202,7 +202,7 @@ Composants partagés (`apps/web/src/app/shared/officials/`) :
 
 Page Événements (`evenements.ts`) : filtres **Statut** (à un `officiel`, sur
 son propre statut) et **Effectif** (à l'`officiel-admin`, sur
-`insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) sont portés par le
+`insufficient`/`complete`/`locked`/`unlocked`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
 type restent en chips inline sur desktop) ; un compteur « À répondre · n »
 accompagne le ⋮ pour un `officiel`, desktop comme mobile ; un `officiel`

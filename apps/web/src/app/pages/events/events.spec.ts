@@ -651,8 +651,8 @@ describe('Events — bouton de filtres ⋮', () => {
       showType: false,
     });
     expect(config.height).toBeUndefined();
-    config.data.onStaffing('verrouille');
-    expect(c['filterStaffing']()).toBe('verrouille');
+    config.data.onStaffing('locked');
+    expect(c['filterStaffing']()).toBe('locked');
   });
 
   it('desktop : la pastille ⋮ ne reflète que statut/effectif (équipe/type sont visibles en ligne)', () => {
@@ -663,7 +663,7 @@ describe('Events — bouton de filtres ⋮', () => {
     c['filterTeam'].set('t1');
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters-active"]')).toBeNull();
-    c['filterStaffing'].set('complet');
+    c['filterStaffing'].set('complete');
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters-active"]')).not.toBeNull();
   });
@@ -813,7 +813,7 @@ describe('Events — officiels', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
-    c['setFilterStaffing']('verrouille');
+    c['setFilterStaffing']('locked');
     expect(c['visible']().map((i) => i.event.id)).toEqual(['m2']);
   });
 

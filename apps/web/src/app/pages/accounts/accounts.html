@@ -160,6 +160,33 @@
     } } @else if (visible().length === 0) {
     <p class="accounts__empty">Aucun compte ne correspond.</p>
     } @else if (useCards()) {
+    <div class="accounts__sort-bar" data-testid="sort-bar">
+      <mat-chip-listbox
+        class="accounts__sort-keys"
+        aria-label="Trier par"
+        [value]="sortKey()"
+        (change)="onSortKeyChange($event)"
+      >
+        @for (o of sortOptions; track o.value) {
+        <mat-chip-option [value]="o.value" [selected]="sortKey() === o.value"
+          >{{ o.label }}</mat-chip-option
+        >
+        }
+      </mat-chip-listbox>
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="sort-dir"
+        [attr.aria-label]="sortDirLabel()"
+        [matTooltip]="sortDirLabel()"
+        (click)="toggleSortDir()"
+      >
+        <mat-icon
+          >{{ sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward'
+          }}</mat-icon
+        >
+      </button>
+    </div>
     <ul class="accounts__cards">
       @for (a of visible(); track a.id) {
       <li
@@ -174,7 +201,12 @@
             <div class="accounts__email">{{ a.email }}</div>
             @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
           </div>
-          <button mat-flat-button type="button" (click)="openEdit(a)">
+          <button
+            mat-flat-button
+            type="button"
+            [attr.aria-label]="editLabel(a)"
+            (click)="openEdit(a)"
+          >
             Modifier
           </button>
         </div>

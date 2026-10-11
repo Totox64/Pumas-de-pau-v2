@@ -157,9 +157,9 @@ describe('EventsFiltersDialog', () => {
     c['pickStatus']('present');
     expect(onStatus).toHaveBeenCalledWith('present');
     expect(c['status']()).toBe('present');
-    c['pickStaffing']('verrouille');
-    expect(onStaffing).toHaveBeenCalledWith('verrouille');
-    expect(c['staffing']()).toBe('verrouille');
+    c['pickStaffing']('locked');
+    expect(onStaffing).toHaveBeenCalledWith('locked');
+    expect(c['staffing']()).toBe('locked');
   });
 
   it('sans filtre actif, « Tous » / « Toutes » apparaissent sélectionnés dans chaque groupe', () => {

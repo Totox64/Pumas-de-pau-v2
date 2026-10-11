@@ -264,7 +264,7 @@ describe('EventDetailsDialog — officiel', () => {
       { ...DETAIL, mine: { ...MINE, eligiblePosts: ['arbitre'] } },
     );
     const pendingChip = pending.el.querySelector('[data-testid="my-status"]');
-    expect(pendingChip?.getAttribute('data-status')).toBe('a-repondre');
+    expect(pendingChip?.getAttribute('data-status')).toBe('to-answer');
     expect(pendingChip?.textContent).toContain('À répondre');
     expect(pendingChip?.textContent).not.toContain('·');
   });

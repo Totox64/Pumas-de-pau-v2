@@ -133,6 +133,8 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
   d'au moins 340 px (`BreakpointObserver`), avec recherche, chips de filtre
   par rôle et tri par en-tête cliquable (inversion du sens au second clic
   sur la même colonne, flèche de sens et `aria-sort` sur l'en-tête trié) ;
+  en cartes, une barre de tri au-dessus de la grille (chips de clé : nom,
+  prénom, naissance, âge, licence ; bouton de sens) porte le même état de tri ;
   un bandeau de synthèse affiche le nombre de comptes et de comptes sans
   rôle ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). L'en-tête est un `app-page`

@@ -46,31 +46,31 @@ export function requirementSummary(requirement: OfficialsRequirement): string {
 }
 
 export type MyStatus =
-  'a-repondre' | 'present' | 'absent' | 'retenu' | 'non-retenu';
+  'to-answer' | 'present' | 'absent' | 'retained' | 'not-retained';
 
 export const MY_STATUS_LABELS: Readonly<Record<MyStatus, string>> = {
-  'a-repondre': 'À répondre',
+  'to-answer': 'À répondre',
   present: 'Présent',
   absent: 'Absent',
-  retenu: 'Retenu',
-  'non-retenu': 'Non retenu',
+  retained: 'Retenu',
+  'not-retained': 'Non retenu',
 };
 
 export const MY_STATUS_ORDER: readonly MyStatus[] = [
-  'a-repondre',
+  'to-answer',
   'present',
   'absent',
-  'retenu',
-  'non-retenu',
+  'retained',
+  'not-retained',
 ];
 
 /** Material icon of the personal status (month grid chip, `app-official-status` badge). */
 export const MY_STATUS_ICONS = {
-  'a-repondre': 'help',
+  'to-answer': 'help',
   present: 'check_circle',
   absent: 'cancel',
-  retenu: 'verified',
-  'non-retenu': 'remove_circle',
+  retained: 'verified',
+  'not-retained': 'remove_circle',
 } as const satisfies Record<MyStatus, string>;
 
 export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
@@ -79,10 +79,9 @@ export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   const mine = s.mine;
   if (!mine) return null;
-  if (!mine.response)
-    return mine.eligiblePosts.length > 0 ? 'a-repondre' : null;
+  if (!mine.response) return mine.eligiblePosts.length > 0 ? 'to-answer' : null;
   if (mine.response.response === 'absent') return 'absent';
-  if (s.locked) return mine.retained ? 'retenu' : 'non-retenu';
+  if (s.locked) return mine.retained ? 'retained' : 'not-retained';
   return 'present';
 }
 
@@ -97,21 +96,21 @@ export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
 }
 
 export type StaffingFilter =
-  'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
+  'insufficient' | 'complete' | 'locked' | 'unlocked';
 
 export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   {
-    insuffisant: 'Insuffisant',
-    complet: 'Complet',
-    verrouille: 'Verrouillé',
-    'non-verrouille': 'Non verrouillé',
+    insufficient: 'Insuffisant',
+    complete: 'Complet',
+    locked: 'Verrouillé',
+    unlocked: 'Non verrouillé',
   };
 
 export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = [
-  'insuffisant',
-  'complet',
-  'verrouille',
-  'non-verrouille',
+  'insufficient',
+  'complete',
+  'locked',
+  'unlocked',
 ];
 
 export function matchesStaffing(
@@ -119,13 +118,13 @@ export function matchesStaffing(
   f: StaffingFilter,
 ): boolean {
   switch (f) {
-    case 'insuffisant':
+    case 'insufficient':
       return s.staffing === 'insufficient';
-    case 'complet':
+    case 'complete':
       return s.staffing === 'complete';
-    case 'verrouille':
+    case 'locked':
       return s.locked;
-    case 'non-verrouille':
+    case 'unlocked':
       return !s.locked;
   }
 }

@@ -201,7 +201,7 @@ describe('EventsMonth — compact', () => {
       cell?.querySelectorAll('[data-testid="dot"]') ?? [],
     );
     expect(dots.map((d) => d.getAttribute('data-status'))).toEqual([
-      'a-repondre',
+      'to-answer',
       null,
       null,
     ]);
@@ -230,7 +230,7 @@ describe('EventsMonth — compact', () => {
         d.getAttribute('data-type'),
       ]),
     ).toEqual([
-      ['a-repondre', 'match'],
+      ['to-answer', 'match'],
       [null, 'entrainement'],
     ]);
     expect(

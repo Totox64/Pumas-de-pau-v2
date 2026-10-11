@@ -244,7 +244,10 @@ export class Accounts implements OnInit {
     this.setFilter(event.value ?? 'tous');
   }
 
-  /** Click on a header: same key → reverse the direction, otherwise ascending sort. */
+  /**
+   * Same key → reverse the direction, otherwise ascending sort (table header,
+   * card sort chips, direction button).
+   */
   protected setSort(key: SortKey): void {
     if (this.sortKey() === key) {
       this.sortDir.update((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -252,6 +255,32 @@ export class Accounts implements OnInit {
       this.sortKey.set(key);
       this.sortDir.set('asc');
     }
+  }
+
+  /** Sort bar shown above the cards, where there is no sortable header. */
+  protected readonly sortOptions: readonly { value: SortKey; label: string }[] =
+    [
+      { value: 'lastName', label: 'Nom' },
+      { value: 'firstName', label: 'Prénom' },
+      { value: 'birthDate', label: 'Naissance' },
+      { value: 'age', label: 'Âge' },
+      { value: 'licenceNumber', label: 'Licence' },
+    ];
+
+  /** A click on the already selected key chip must not deselect it. */
+  protected onSortKeyChange(event: MatChipListboxChange): void {
+    if (keepAllChipSelected(event, true, this.sortKey())) return;
+    this.setSort(event.value as SortKey);
+  }
+
+  protected toggleSortDir(): void {
+    this.setSort(this.sortKey());
+  }
+
+  protected sortDirLabel(): string {
+    return this.sortDir() === 'asc'
+      ? 'Tri croissant, passer en décroissant'
+      : 'Tri décroissant, passer en croissant';
   }
 
   /**

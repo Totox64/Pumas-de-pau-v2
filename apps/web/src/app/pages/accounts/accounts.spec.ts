@@ -3,6 +3,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -76,7 +77,13 @@ const ACCOUNTS = [
   }),
 ];
 
-function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
+const CARDS_QUERY = '(max-width: 1199.98px)';
+
+function setup(
+  dialogOpen = vi.fn(),
+  queryParams: Record<string, string> = {},
+  { cards = false } = {},
+) {
   TestBed.configureTestingModule({
     imports: [Accounts],
     providers: [
@@ -84,6 +91,14 @@ function setup(dialogOpen = vi.fn(), queryParams: Record<string, string> = {}) {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        // Only the cards query matches (desktop stays non-compact).
+        provide: BreakpointObserver,
+        useValue: {
+          observe: (q: string | string[]) =>
+            of({ matches: cards && q === CARDS_QUERY, breakpoints: {} }),
+        },
+      },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -214,6 +229,72 @@ describe('Comptes (page bureau-admin)', () => {
     expect(tooltip.message).toBe(label);
     await fixture.whenStable();
     expect(button.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('cartes (sous 1200 px) : barre de tri par chips et bouton de sens, bouton « Modifier » nommé par compte', () => {
+    const { el, fixture } = setup(vi.fn(), {}, { cards: true });
+    expect(el.querySelector('table')).toBeNull();
+    const names = () =>
+      Array.from(el.querySelectorAll('[data-testid="account-row"]')).map((r) =>
+        r.querySelector('.accounts__name')?.textContent?.trim(),
+      );
+    const chip = (label: string) =>
+      Array.from(
+        el.querySelectorAll('[data-testid="sort-bar"] mat-chip-option'),
+      ).find((c) => c.textContent?.includes(label)) as HTMLElement;
+    const selected = (label: string) =>
+      chip(label).querySelector('button')?.getAttribute('aria-selected');
+    const dir = el.querySelector(
+      '[data-testid="sort-dir"]',
+    ) as HTMLButtonElement;
+
+    expect(names()).toEqual([
+      'Aguirre Julien',
+      'Laborde Marie',
+      'Sallaberry Paul',
+    ]);
+    expect(selected('Nom')).toBe('true');
+
+    // Licence: 104512, 71904, null → ascending puts the missing one last.
+    (chip('Licence').querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(names()).toEqual([
+      'Laborde Marie',
+      'Aguirre Julien',
+      'Sallaberry Paul',
+    ]);
+    expect(selected('Licence')).toBe('true');
+    expect(selected('Nom')).toBe('false');
+    expect(dir.getAttribute('aria-label')).toBe(
+      'Tri croissant, passer en décroissant',
+    );
+
+    // Clicking the selected chip again keeps it selected and changes nothing.
+    (chip('Licence').querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(selected('Licence')).toBe('true');
+    expect(names()[0]).toBe('Laborde Marie');
+    expect(dir.getAttribute('aria-label')).toBe(
+      'Tri croissant, passer en décroissant',
+    );
+
+    dir.click();
+    fixture.detectChanges();
+    expect(names()).toEqual([
+      'Aguirre Julien',
+      'Laborde Marie',
+      'Sallaberry Paul',
+    ]);
+    expect(dir.getAttribute('aria-label')).toBe(
+      'Tri décroissant, passer en croissant',
+    );
+
+    const edit = el.querySelector(
+      '[data-testid="account-row"] .accounts__card-head button',
+    ) as HTMLButtonElement;
+    expect(edit.getAttribute('aria-label')).toBe(
+      'Modifier le compte de Julien Aguirre',
+    );
   });
 
   it('marque la colonne triée (aria-sort sur l’en-tête, flèche de sens)', () => {

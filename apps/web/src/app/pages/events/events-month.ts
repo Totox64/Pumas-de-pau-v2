@@ -128,7 +128,7 @@ export class EventsMonth {
 
   /** 0 if the official must respond (priority dot), 1 otherwise. */
   private urgency(i: EventListItemDto): number {
-    return this.statusOf(i) === 'a-repondre' ? 0 : 1;
+    return this.statusOf(i) === 'to-answer' ? 0 : 1;
   }
 
   protected label(e: EventDto): string {

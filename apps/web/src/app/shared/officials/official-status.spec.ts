@@ -50,7 +50,7 @@ describe('OfficialStatus', () => {
       mine: { ...MINE, response: null },
     });
     fixture.detectChanges();
-    expect(chip?.getAttribute('data-status')).toBe('a-repondre');
+    expect(chip?.getAttribute('data-status')).toBe('to-answer');
     expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
   });
 

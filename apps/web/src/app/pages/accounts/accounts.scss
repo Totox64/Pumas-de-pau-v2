@@ -12,10 +12,19 @@
     width: 100%;
   }
 }
-.accounts__filters {
+.accounts__filters,
+.accounts__sort-keys {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+// Cards have no sortable header: key chips + direction button above them.
+.accounts__sort-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .accounts__table-wrap {
   overflow-x: auto;

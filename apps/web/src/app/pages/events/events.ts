@@ -217,7 +217,7 @@ export class Events {
   protected readonly statusCounter = computed(
     () =>
       this.events().filter(
-        (i) => i.officials && myStatus(i.officials) === 'a-repondre',
+        (i) => i.officials && myStatus(i.officials) === 'to-answer',
       ).length,
   );
 

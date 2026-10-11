@@ -72,7 +72,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('a-repondre');
+    ).toBe('to-answer');
     expect(
       myStatus(
         sum({
@@ -121,7 +121,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('retenu');
+    ).toBe('retained');
     expect(
       myStatus(
         sum({
@@ -134,7 +134,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('non-retenu');
+    ).toBe('not-retained');
   });
 
   it('myStatusLabel : libellé du statut, poste précisé une fois présent ; null sans statut', () => {
@@ -168,11 +168,11 @@ describe('officials-display', () => {
 
   it('MY_STATUS_ICONS : une icône Material par statut personnel', () => {
     expect(MY_STATUS_ICONS).toEqual({
-      'a-repondre': 'help',
+      'to-answer': 'help',
       present: 'check_circle',
       absent: 'cancel',
-      retenu: 'verified',
-      'non-retenu': 'remove_circle',
+      retained: 'verified',
+      'not-retained': 'remove_circle',
     });
   });
 
@@ -182,10 +182,10 @@ describe('officials-display', () => {
       'Effectif complet',
     );
     expect(staffingLabel(sum({ staffing: 'none' }))).toBeNull();
-    expect(matchesStaffing(sum({}), 'insuffisant')).toBe(true);
-    expect(matchesStaffing(sum({ locked: true }), 'verrouille')).toBe(true);
-    expect(matchesStaffing(sum({}), 'non-verrouille')).toBe(true);
-    expect(matchesStaffing(sum({ staffing: 'none' }), 'complet')).toBe(false);
+    expect(matchesStaffing(sum({}), 'insufficient')).toBe(true);
+    expect(matchesStaffing(sum({ locked: true }), 'locked')).toBe(true);
+    expect(matchesStaffing(sum({}), 'unlocked')).toBe(true);
+    expect(matchesStaffing(sum({ staffing: 'none' }), 'complete')).toBe(false);
   });
 
   it('formatLockedAt : « 22/09 à 18:42 » en heure locale du navigateur', () => {

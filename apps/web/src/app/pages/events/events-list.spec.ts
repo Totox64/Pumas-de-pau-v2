@@ -197,7 +197,7 @@ describe('EventsList — officiels', () => {
       ),
     ]);
     const row = el.querySelector('[data-testid="row"]')!;
-    expect(row.getAttribute('data-status')).toBe('a-repondre');
+    expect(row.getAttribute('data-status')).toBe('to-answer');
     const chip = row.querySelector('[data-testid="status"]');
     expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
