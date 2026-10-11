@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { FakeD1Database } from '../testing/fake-bindings';
 import {
-  D1_MAX_PARAMETRES_LIES,
-  MAX_ABONNEMENTS_PAR_COMPTE,
+  D1_MAX_BOUND_PARAMETERS,
+  MAX_SUBSCRIPTIONS_PER_ACCOUNT,
   deleteSubscriptionByEndpoint,
   deleteSubscriptionOfUser,
   getSubscription,
@@ -150,13 +150,13 @@ describe('push/subscriptions (repository D1)', () => {
 
     const rows = await listSubscriptionsOfUsers(d1, ids);
 
-    expect(D1_MAX_PARAMETRES_LIES).toBe(100);
+    expect(D1_MAX_BOUND_PARAMETERS).toBe(100);
     expect(rows).toHaveLength(250);
     const requetes = prepare.mock.calls.map(([sql]) => sql);
     expect(requetes).toHaveLength(3);
     for (const sql of requetes) {
       expect((sql.match(/\?/g) ?? []).length).toBeLessThanOrEqual(
-        D1_MAX_PARAMETRES_LIES,
+        D1_MAX_BOUND_PARAMETERS,
       );
     }
   });
@@ -172,7 +172,7 @@ describe('push/subscriptions — plafond par compte', () => {
     userId: string,
     plusAncien: number,
   ): Promise<void> {
-    for (let i = 0; i < MAX_ABONNEMENTS_PAR_COMPTE; i += 1) {
+    for (let i = 0; i < MAX_SUBSCRIPTIONS_PER_ACCOUNT; i += 1) {
       await upsertSubscription(d1, sub(ep(`${userId}-${i}`), userId));
     }
     for (const [i, row] of fake.pushSubscriptions
@@ -193,7 +193,7 @@ describe('push/subscriptions — plafond par compte', () => {
 
   it('plafond à 10 : un 11e nouvel endpoint évince le plus ancien du compte', async () => {
     const { d1, fake } = db();
-    expect(MAX_ABONNEMENTS_PAR_COMPTE).toBe(10);
+    expect(MAX_SUBSCRIPTIONS_PER_ACCOUNT).toBe(10);
     await remplir(d1, fake, 'u1', 4);
 
     await upsertSubscription(d1, sub(ep('nouveau'), 'u1'));

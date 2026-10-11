@@ -1,6 +1,7 @@
 import { accountsUrl, type Role } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import { envoyerPush, type NotificationPush } from '../push/envoyer';
+import { sendPush } from '../push/send';
+import type { PushNotification } from '../push/transport';
 import { reserveKvSlot } from '../push/kv-window';
 import { UserRepository } from './users';
 
@@ -25,11 +26,10 @@ import { UserRepository } from './users';
  *   recipients are resolved **before** the window: with no `bureau-admin`,
  *   nothing is consumed.
  */
-export const NEW_ACCOUNT_NOTIFICATION: NotificationPush = {
+export const NEW_ACCOUNT_NOTIFICATION: PushNotification = {
   type: 'nouveau-compte',
-  titre: 'Nouveau compte à activer',
-  corps:
-    'Un nouveau compte attend ses rôles. Attribuez-lui ses accès depuis la page Comptes.',
+  title: 'Nouveau compte à activer',
+  body: 'Un nouveau compte attend ses rôles. Attribuez-lui ses accès depuis la page Comptes.',
   url: accountsUrl('sans-role'),
 };
 
@@ -61,9 +61,9 @@ export async function notifyBoardOfNewAccount(env: Bindings): Promise<void> {
   if (!allowed) return;
 
   try {
-    await envoyerPush(env, recipients, NEW_ACCOUNT_NOTIFICATION);
+    await sendPush(env, recipients, NEW_ACCOUNT_NOTIFICATION);
   } catch (cause) {
-    // `envoyerPush` never rejects by contract; belt and braces so a rejected
+    // `sendPush` never rejects by contract; belt and braces so a rejected
     // promise never escapes into `waitUntil`.
     console.error('push-nouveau-compte: envoi en échec', cause);
   }
