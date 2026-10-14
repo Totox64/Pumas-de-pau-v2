@@ -505,23 +505,24 @@ courant**, pas l'historique du raisonnement.
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
 - 2026-09-20 · actée · liens : DT-001 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
-  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent reviewer forcé
-  au premier plan (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`). L'agent top-level publie les findings
-  en inline (une review GitHub, un finding par ligne), repli en commentaire général ; diff et
-  ancrage sur `pull_request.head.sha`, pas le merge commit.
-  **Sans doublon** : le job qui résout les threads traités passe d'abord (`needs`), puis la
-  review relit threads (résolus inclus), reviews et commentaires ; un retour déjà remonté
-  n'est pas republié, un retour ayant reçu un pushback est clos (réponse dans son thread si
-  le code visé a changé, jamais un nouveau).
-- **Pourquoi** : réutiliser l'outillage superpowers en place plutôt que le plugin `code-review` ;
-  en arrière-plan, le sous-agent meurt avec le job avant de publier.
+  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier
+  plan (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha`
+  (pas le merge commit), repli en commentaire général. **Incrémentale** : diff complet au
+  premier passage ou après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier
+  commit reviewé (marqueur `claude-reviewed-sha`, posé par une review menée à terme seulement),
+  rien s'ils n'ont pas bougé.
+  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà
+  remonté n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf).
+- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le
+  job ; re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur un tag figé
-  (refusé : canal `superpowers-dev` mouvant assumé).
+  (canal `superpowers-dev` mouvant assumé) ; filtrage des Minor (gardés).
 - **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé.
-  Dédoublonnage par prompt (LLM) : un finding filtré à tort disparaît sans signal (la
-  review CI complète les gates `.claude/agents/` sans faire foi). Un passage où Claude a
-  tourné sans publication de `claude[bot]` fait échouer le job (l'action saute la review
-  d'une PR qui modifie ce workflow) ; transcription en logs (`show_full_output`, privé).
+  Dédoublonnage et marqueur par prompt (la review CI complète les gates `.claude/agents/`
+  sans faire foi) ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
+  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète
+  si incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce
+  workflow) ; transcription en logs (`show_full_output`, privé).
 
 ---
 
