@@ -4,9 +4,9 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import type { TeamDto } from '@pumas/shared-contracts';
 import {
-  EvenementsFiltresDialogue,
-  type EvenementsFiltresData,
-} from './evenements-filtres-dialogue';
+  EventsFiltersDialog,
+  type EventsFiltersDialogData,
+} from './events-filters-dialog';
 
 const TEAMS: TeamDto[] = [
   {
@@ -27,7 +27,7 @@ const TEAMS: TeamDto[] = [
   },
 ];
 
-function setup(data: Partial<EvenementsFiltresData> = {}) {
+function setup(data: Partial<EventsFiltersDialogData> = {}) {
   const close = vi.fn();
   const onTeam = vi.fn();
   const onType = vi.fn();
@@ -35,7 +35,7 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
   const onStaffing = vi.fn();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    imports: [EvenementsFiltresDialogue],
+    imports: [EventsFiltersDialog],
     providers: [
       provideNoopAnimations(),
       {
@@ -60,7 +60,7 @@ function setup(data: Partial<EvenementsFiltresData> = {}) {
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
-  const fixture = TestBed.createComponent(EvenementsFiltresDialogue);
+  const fixture = TestBed.createComponent(EventsFiltersDialog);
   fixture.detectChanges();
   return {
     fixture,
@@ -79,7 +79,7 @@ const chip = (el: HTMLElement, label: string): HTMLElement =>
     (c) => c.textContent?.trim() === label,
   ) as HTMLElement;
 
-describe('EvenementsFiltresDialogue', () => {
+describe('EventsFiltersDialog', () => {
   it('rend les chips équipe et type et reflète l’équipe/type courants', () => {
     const { c, el } = setup({ team: 't2', type: 'match' });
     expect(el.textContent).toContain('Filtres');
@@ -157,8 +157,40 @@ describe('EvenementsFiltresDialogue', () => {
     c['pickStatus']('present');
     expect(onStatus).toHaveBeenCalledWith('present');
     expect(c['status']()).toBe('present');
-    c['pickStaffing']('verrouille');
-    expect(onStaffing).toHaveBeenCalledWith('verrouille');
-    expect(c['staffing']()).toBe('verrouille');
+    c['pickStaffing']('locked');
+    expect(onStaffing).toHaveBeenCalledWith('locked');
+    expect(c['staffing']()).toBe('locked');
+  });
+
+  it('sans filtre actif, « Tous » / « Toutes » apparaissent sélectionnés dans chaque groupe', () => {
+    const { el } = setup({ showStatus: true, showStaffing: true });
+    const selected = Array.from(
+      el.querySelectorAll('mat-chip-option.mat-mdc-chip-selected'),
+    ).map((c) => c.textContent?.trim());
+    expect(selected).toEqual(['Tous', 'Tous', 'Toutes', 'Tous']);
+    const announced = Array.from(
+      el.querySelectorAll('mat-chip-option button[aria-selected="true"]'),
+    ).map((b) => b.textContent?.trim());
+    expect(announced).toEqual(['Tous', 'Tous', 'Toutes', 'Tous']);
+  });
+
+  it('un clic sur « Tous » déjà sélectionné le laisse sélectionné', () => {
+    const { el, fixture, onType } = setup();
+    (chip(el, 'Tous').querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(chip(el, 'Tous').classList).toContain('mat-mdc-chip-selected');
+    expect(
+      chip(el, 'Tous').querySelector('button')?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(onType).not.toHaveBeenCalled();
+  });
+
+  it('désélectionner un type revient à « Tous »', () => {
+    const { el, fixture, c, onType } = setup({ type: 'match' });
+    (chip(el, 'Match').querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(onType).toHaveBeenCalledWith(null);
+    expect(c['type']()).toBeNull();
+    expect(chip(el, 'Tous').classList).toContain('mat-mdc-chip-selected');
   });
 });

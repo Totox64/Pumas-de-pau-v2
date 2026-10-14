@@ -48,8 +48,8 @@
 }
 .list__row {
   display: grid;
-  // Last track at 188 px: fits the widest status badge ("Présent · Scoreur")
-  // without overflowing onto the team column.
+  // Last track at 188 px: fits the widest status pill
+  // ("Présent · Scoreur") without overflowing onto the team column.
   grid-template-columns: 116px minmax(0, 1fr) 132px 188px;
   align-items: center;
   gap: var(--space-4);
@@ -95,13 +95,20 @@
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
+// `--pumas-gold-text`: the plain gold is 2.1:1 on white and the dark gold
+// 2.7:1 on a hovered row (`--grey-50`), both below the 3:1 required for a
+// meaningful icon (WCAG 1.4.11).
 .list__state {
   font-size: 16px;
   width: 16px;
   height: 16px;
-  color: var(--pumas-gold);
+  color: var(--pumas-gold-text);
   vertical-align: -3px;
   margin-right: 4px;
+  // In the card head, the icon follows the time range.
+  .list__time & {
+    margin: 0 0 0 var(--space-2);
+  }
   &[data-icon='lock'] {
     color: var(--ink);
   }

@@ -30,13 +30,14 @@
       >
         <div class="list__card-head">
           <span class="list__time"
-            >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span
+            >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}@if
+            (iconOf(i); as icon) {
+            <mat-icon class="list__state" [attr.data-icon]="icon"
+              >{{ icon }}</mat-icon
+            >
+            }</span
           >
-          @if (iconOf(i); as icon) {
-          <mat-icon class="list__state" [attr.data-icon]="icon"
-            >{{ icon }}</mat-icon
-          >
-          } @if (statusOf(i) && i.officials; as o) {
+          @if (statusOf(i) && i.officials; as o) {
           <app-official-status
             class="list__status"
             data-testid="status"
@@ -81,12 +82,13 @@
           ></span
         >
         <span class="list__main"
-          >@if (iconOf(i); as icon) {
-          <mat-icon class="list__state" [attr.data-icon]="icon"
-            >{{ icon }}</mat-icon
-          >
-          }<span class="list__label">{{ label(i.event) }}</span>@if
-          (details(i.event)) {
+          ><span class="list__title"
+            >@if (iconOf(i); as icon) {
+            <mat-icon class="list__state" [attr.data-icon]="icon"
+              >{{ icon }}</mat-icon
+            >
+            }<span class="list__label">{{ label(i.event) }}</span></span
+          >@if (details(i.event)) {
           <span class="list__details">{{ details(i.event) }}</span> }@if
           (officialsLine(i)) {
           <span class="list__officials"

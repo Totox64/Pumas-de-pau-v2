@@ -36,7 +36,7 @@ import {
 /** Maximum number of marks (dots or "+N") per day in compact mode. */
 const MAX_DOTS = 3;
 
-/** Dots shown for a day in compact mode and number of events without a dot. */
+/** Dots shown for a day in compact mode and the number of events without a dot. */
 interface DayDots {
   readonly shown: readonly EventListItemDto[];
   readonly hidden: number;
@@ -44,8 +44,8 @@ interface DayDots {
 const NO_DOTS: DayDots = { shown: [], hidden: 0 };
 
 /**
- * In-house month grid (CSS grid, Monday → Sunday; design screens 01 and
- * 05), no calendar library (DT-022). Presentational: the page loads the
+ * In-house month grid (CSS grid, Monday → Sunday; design screens 01 and 05),
+ * without a calendar library (DT-022). Presentational: the page loads the
  * month's events and drives `month` / `selectedDay`.
  */
 @Component({
@@ -62,7 +62,7 @@ export class EventsMonth {
   readonly selectedDay = input.required<string | null>();
   readonly compact = input(false);
   readonly monthChange = output<string>();
-  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposed (brief task 14): pill/card selection, not the DOM `select` event.
+  // eslint-disable-next-line @angular-eslint/no-output-native -- imposed interface (task 14 brief): selection of a pill/card, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
   readonly dayClick = output<string>();
 
@@ -73,10 +73,10 @@ export class EventsMonth {
   protected readonly formatDayLong = formatDayLong;
 
   /**
-   * Displayed month: `linkedSignal` on `month()` so it updates right after a
-   * nav click, without waiting for the round trip through `monthChange` →
-   * parent → input re-binding (see `drawerOpened` in `app.ts`). Resyncs as
-   * soon as the parent imposes a new month.
+   * Displayed month: `linkedSignal` on `month()` so it is readable right after
+   * a nav click, without waiting for the round trip via `monthChange` →
+   * parent → input re-binding (cf. `drawerOpened` in `app.ts`). Resynchronises
+   * as soon as the parent imposes a new month.
    */
   protected readonly displayMonth = linkedSignal({
     source: this.month,
@@ -96,21 +96,21 @@ export class EventsMonth {
     return map;
   });
   /**
-   * Compact: dots sorted "to answer" first (otherwise input order), at most
+   * Compact: dots sorted "à répondre" first (otherwise input order), at most
    * 3 marks per day (readable in the cell); beyond that, 2 dots followed by
    * "+N". The day card lists everything.
    */
   protected readonly dotsByDay = computed(() => {
     const out = new Map<string, DayDots>();
-    for (const [day, list] of this.byDay()) {
-      const urgentFirst = [...list].sort(
+    for (const [day, dayItems] of this.byDay()) {
+      const urgentFirst = [...dayItems].sort(
         (a, b) => this.urgency(a) - this.urgency(b),
       );
       const shown =
-        list.length <= MAX_DOTS
+        dayItems.length <= MAX_DOTS
           ? urgentFirst
           : urgentFirst.slice(0, MAX_DOTS - 1);
-      out.set(day, { shown, hidden: list.length - shown.length });
+      out.set(day, { shown, hidden: dayItems.length - shown.length });
     }
     return out;
   });
@@ -128,9 +128,9 @@ export class EventsMonth {
     return this.dotsByDay().get(date) ?? NO_DOTS;
   }
 
-  /** 0 when the official must answer (priority dot), 1 otherwise. */
+  /** 0 if the official must respond (priority dot), 1 otherwise. */
   private urgency(i: EventListItemDto): number {
-    return this.statusOf(i) === 'a-repondre' ? 0 : 1;
+    return this.statusOf(i) === 'to-answer' ? 0 : 1;
   }
 
   protected label(e: EventDto): string {

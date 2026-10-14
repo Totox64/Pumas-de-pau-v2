@@ -12,10 +12,11 @@ import {
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
-import type {
-  EventListItemDto,
-  MatchOfficialsDetailDto,
-  OfficialCandidateDto,
+import {
+  EMPTY_REQUIREMENT,
+  type EventListItemDto,
+  type MatchOfficialsDetailDto,
+  type OfficialCandidateDto,
 } from '@pumas/shared-contracts';
 import {
   EventConsultationDialog,
@@ -300,7 +301,7 @@ describe('EventConsultationDialog — officiel', () => {
       { ...DETAIL, mine: { ...MINE, eligiblePosts: ['arbitre'] } },
     );
     const pendingChip = pending.el.querySelector('[data-testid="my-status"]');
-    expect(pendingChip?.getAttribute('data-status')).toBe('a-repondre');
+    expect(pendingChip?.getAttribute('data-status')).toBe('to-answer');
     expect(pendingChip?.textContent).toContain('À répondre');
     expect(pendingChip?.textContent).not.toContain('·');
   });
@@ -319,6 +320,41 @@ describe('EventConsultationDialog — officiel', () => {
     expect(
       http.expectOne('/api/events/e1/officiels/reponse').request.body,
     ).toEqual({ response: 'absent' });
+  });
+
+  it('aucun poste éligible : pas de boutons de réponse, explication des diplômes', () => {
+    const { el } = setup(
+      {},
+      {
+        ...DETAIL,
+        mine: { ...MINE, eligiblePosts: [], canRespond: false },
+      },
+    );
+    const mine = el.querySelector('[data-testid="mine"]') as HTMLElement;
+    expect(mine.querySelector('[data-testid="present"]')).toBeNull();
+    expect(mine.querySelector('[data-testid="absent"]')).toBeNull();
+    expect(mine.textContent).toContain(
+      'Vos diplômes ne correspondent à aucun poste demandé sur ce match.',
+    );
+    expect(mine.textContent).not.toContain('Modifiable');
+  });
+
+  it('aucun officiel demandé : le dit, sans mettre en cause les diplômes', () => {
+    const { el } = setup(
+      {},
+      {
+        ...DETAIL,
+        requirement: EMPTY_REQUIREMENT,
+        staffing: 'none',
+        mine: { ...MINE, eligiblePosts: [], canRespond: false },
+      },
+    );
+    const mine = el.querySelector('[data-testid="mine"]') as HTMLElement;
+    expect(mine.querySelector('[data-testid="present"]')).toBeNull();
+    expect(mine.textContent).toContain(
+      'Aucun officiel n’est demandé sur ce match.',
+    );
+    expect(mine.textContent).not.toContain('Vos diplômes');
   });
 
   it('verrouillé : boutons retirés, « Vous êtes retenu » et liste des retenus ; commencé : boutons désactivés avec la raison', () => {
@@ -397,6 +433,16 @@ describe('EventConsultationDialog — admin officiels', () => {
     ...DETAIL,
     admin: { candidates: CANDIDATES },
   };
+
+  it('le résumé d’encadrement précède « Supprimer » dans le DOM (ordre de lecture = ordre affiché)', () => {
+    const { el } = setup({ item: { ...MATCH, editable: true } }, ADMIN);
+    const summary = el.querySelector('[data-testid="lock-summary"]') as Element;
+    const remove = el.querySelector('[data-testid="delete"]') as Element;
+    expect(
+      summary.compareDocumentPosition(remove) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 
   it('candidats par poste avec case « Retenir » active sur les seuls présents ; pied de dialogue résume ; Verrouiller envoie la sélection', () => {
     const { el, c, http, fixture } = setup({}, ADMIN);
@@ -510,6 +556,13 @@ describe('volet officiels à valider (DF-010)', () => {
       PENDING_DETAIL,
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    // While pending, no lock action: "Fermer" stays the only action, even on mobile.
+    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    expect(
+      el
+        .querySelector('.cons__close')
+        ?.classList.contains('cons__close--redundant'),
+    ).toBe(false);
     (
       el.querySelector(
         '[data-testid="validate-requirement"]',

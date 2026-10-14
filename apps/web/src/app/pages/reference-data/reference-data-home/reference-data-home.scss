@@ -1,0 +1,7 @@
+// Reference data home (US-002): one navigation card per management screen,
+// same card pattern as the bureau admin hub.
+.reference-data__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-6);
+}

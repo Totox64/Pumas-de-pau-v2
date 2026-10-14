@@ -138,7 +138,7 @@ describe('EventDialog — création', () => {
       ctrl.setValue('x'.repeat(max));
       expect(ctrl.hasError('maxlength')).toBe(false);
       // Bound measured on the trimmed value (aligned with the server): `max`
-      // significant characters surrounded by spaces stay valid.
+      // significant characters surrounded by spaces remain valid.
       ctrl.setValue(`  ${'x'.repeat(max)}  `);
       expect(ctrl.hasError('maxlength')).toBe(false);
       ctrl.setValue(` ${'x'.repeat(max + 1)} `);

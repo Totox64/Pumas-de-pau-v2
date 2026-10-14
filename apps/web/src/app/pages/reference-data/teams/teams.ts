@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { MatSelectModule } from '@angular/material/select';
@@ -24,7 +25,7 @@ import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
-import { OfficielsBesoinChamps } from '../../../shared/officials/officiels-besoin-champs';
+import { OfficialsNeedFields } from '../../../shared/officials/officials-need-fields';
 import { requirementSummary } from '../../../shared/officials/officials-display';
 
 /**
@@ -36,6 +37,7 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
 @Component({
   selector: 'app-reference-data-teams',
   imports: [
+    MatTooltip,
     ReactiveFormsModule,
     Page,
     RouterLink,
@@ -46,7 +48,7 @@ import { requirementSummary } from '../../../shared/officials/officials-display'
     MatInputModule,
     MatListModule,
     MatSelectModule,
-    OfficielsBesoinChamps,
+    OfficialsNeedFields,
   ],
   templateUrl: './teams.html',
   styleUrl: './teams.scss',

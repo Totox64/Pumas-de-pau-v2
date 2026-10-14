@@ -6,11 +6,11 @@ import {
   EMPTY_REQUIREMENT,
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
-import { OfficielsBesoinChamps } from './officiels-besoin-champs';
+import { OfficialsNeedFields } from './officials-need-fields';
 
 @Component({
-  imports: [ReactiveFormsModule, OfficielsBesoinChamps],
-  template: `<app-officiels-besoin-champs [formControl]="ctrl" />`,
+  imports: [ReactiveFormsModule, OfficialsNeedFields],
+  template: `<app-officials-need-fields [formControl]="ctrl" />`,
 })
 class Host {
   ctrl = new FormControl<OfficialsRequirement>(EMPTY_REQUIREMENT, {
@@ -28,7 +28,7 @@ function setup(value: OfficialsRequirement = EMPTY_REQUIREMENT) {
   fixture.componentInstance.ctrl.setValue(value);
   fixture.detectChanges();
   const inner = fixture.debugElement.children[0]
-    .componentInstance as OfficielsBesoinChamps;
+    .componentInstance as OfficialsNeedFields;
   return {
     fixture,
     host: fixture.componentInstance,
@@ -37,7 +37,7 @@ function setup(value: OfficialsRequirement = EMPTY_REQUIREMENT) {
   };
 }
 
-describe('OfficielsBesoinChamps', () => {
+describe('OfficialsNeedFields', () => {
   it('affiche deux lignes (Arbitres, Scoreurs) et désactive le niveau quand le nombre est 0', () => {
     const { el, inner } = setup();
     expect(el.textContent).toContain('Arbitres');

@@ -160,10 +160,14 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   valide le paramètre `retour` (anti redirection ouverte et anti-boucle, UX
   seulement, DT-006). Refusés : `//` et `/\` en tête, bruts ou décodés, schémas, caractères de
   contrôle, `/login` et `/register` (y compris suivis de `#`, `;` ou sous
-  forme encodée), encodage malformé ; le repli est `/`. Le même module exporte `RETURN_QUERY_PARAM`
+  forme encodée), parenthèses dans le chemin (syntaxe d'outlet du routeur,
+  qui résoudrait `/(login)` en `/login`), encodage malformé ; le repli est `/`. Le même module exporte `RETURN_QUERY_PARAM`
   (`'retour'`) et `loginRedirect`, qui construisent la redirection
   `/login?retour=` partagée par `authGuard` et `roleGuard` (simple `/login`
   pour `/`).
+- `apps/web/src/app/core/auth/guest.guard.ts` (`guestGuard`) : garde
+  « visiteurs seulement » de `/login` et `/register` ; un compte connecté est
+  renvoyé vers `safeReturnPath(retour)` (DT-039), donc l'accueil par défaut.
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -183,6 +187,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
     confirmation + lien vers `/login` (cohérent avec le comportement back).
   - `access-denied/` : page affichée quand un utilisateur connecté n'a pas le
     rôle requis.
+  - `not-found/` : page « Page introuvable » de la route générique `**`
+    (adresse inconnue, gardée telle quelle dans la barre d'adresse).
   - `coach-space/` : page protégée par `roleGuard('coach')`.
   - `bureau-admin-hub/` : hub bureau-admin (référentiel + comptes), protégé
     par `roleGuard('bureau-admin')`.
@@ -199,7 +205,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `data-testid="role-badges-overflow"`) suit les deux badges visibles, N
   étant le nombre de rôles restants (`hiddenRoleBadges`) — ceux-ci restent
   accessibles en tooltip `MatTooltip` (focusable au clavier via
-  `tabindex="0"`) et en `aria-label` (« Autres rôles : … »). En format
+  `tabindex="0"`) et en `aria-label` (« Autres rôles : … ») ; le tooltip
+  est chargé par `@defer (on idle)` (DT-022), la puce et la vignette
+  s'affichant avant, déjà libellées. En format
   compact, sur Android/iOS et tant que l'app n'est pas installée, un bouton
   « Installer » (`showInstallButton`, DT-037 — voir
   [`installation-pwa.md`](installation-pwa.md)) précède les badges dans la
@@ -217,7 +225,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   propriété `title` de chaque route.
 - **Accessibilité du shell** : lien courant marqué `aria-current="page"`
   (`ariaCurrentWhenActive="page"`) dans la barre étendue comme dans le menu
-  latéral ; hamburger relié au tiroir par `aria-expanded` +
+  latéral. Exception : « Bureau admin » porte `[attr.aria-current]`
+  (`bureauAriaCurrent`) — `page` sur le hub `/bureau-admin`, `true` sur une
+  page de sa section (`/bureau-admin/*`, `/referentiel/*`), où le lien reste
+  aussi affiché actif ; hamburger relié au tiroir par `aria-expanded` +
   `aria-controls="app-shell-drawer"` ; landmarks `<nav aria-label="Navigation
   principale">` (barre étendue) et `mat-nav-list aria-label="Navigation
   principale"` (menu compact), toolbar enveloppée dans un landmark banner
@@ -228,10 +239,12 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   landmark `<main>` (WCAG 2.4.1 déjà tenu par ce dernier). Le tiroir compact
   (`mat-sidenav mode="over"`) fournit nativement focus-trap, fermeture à
   Échap, backdrop et restauration du focus.
-- **Routing** (`apps/web/src/app/app.routes.ts`) : routes `/login`,
-  `/register`, `/access-denied` publiques ; `/espace-coach` protégée par
-  `roleGuard('coach')` ; `/bureau-admin` et `/comptes` protégées par
-  `roleGuard('bureau-admin')`.
+- **Routing** (`apps/web/src/app/app.routes.ts`) : `/login` et `/register`
+  réservées aux visiteurs (`guestGuard`), `/access-denied` publique ;
+  `/espace-coach` protégée par `roleGuard('coach')` ; `/bureau-admin`
+  protégée par `roleGuard('bureau-admin')`, `/comptes` par
+  `roleGuard(['bureau-admin', 'officiel-admin'])` ; toute autre adresse
+  affiche `not-found/` (route `**`, toujours en dernier).
 
 ## Comment l'utiliser
 
@@ -302,8 +315,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
-  `auth.guard.ts`, `role.guard.ts`, `safe-return-path.ts`, `role-label.ts`),
-  `apps/web/src/app/pages/` (`login/`, `register/`, `access-denied/`,
+  `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
+  `role-label.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,
+  `access-denied/`, `not-found/`,
   `coach-space/`, `bureau-admin-hub/`),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/main.ts`,
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),

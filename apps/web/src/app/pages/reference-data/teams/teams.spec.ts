@@ -209,7 +209,7 @@ describe('Teams — officiels par défaut', () => {
     c['addDefaults']();
     fixture.detectChanges();
     expect(
-      fixture.nativeElement.querySelector('app-officiels-besoin-champs'),
+      fixture.nativeElement.querySelector('app-officials-need-fields'),
     ).not.toBeNull();
     c['form'].patchValue({
       categoryId: 'cat-1',

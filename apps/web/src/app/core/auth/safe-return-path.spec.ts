@@ -13,6 +13,7 @@ describe('safeReturnPath', () => {
     '/',
     '/a%20b',
     '/%C3%A9quipe',
+    '/comptes?q=(x)',
   ])('accepte le chemin interne %s', (value) => {
     expect(safeReturnPath(value)).toBe(value);
   });
@@ -47,6 +48,13 @@ describe('safeReturnPath', () => {
     '/x%E2%80%A9',
     '/x\u0085',
     '/x\u2028',
+    '/(login)',
+    '/(register)',
+    '/(login//x:y)',
+    '/%28login%29',
+    '/comptes(aux:login)',
+    '/x%3F(aux:login)',
+    '/x%23(login)',
   ])('refuse %j et renvoie /', (value) => {
     expect(safeReturnPath(value)).toBe('/');
   });

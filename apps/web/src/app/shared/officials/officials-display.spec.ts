@@ -78,7 +78,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('a-repondre');
+    ).toBe('to-answer');
     expect(
       myStatus(
         sum({
@@ -127,7 +127,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('retenu');
+    ).toBe('retained');
     expect(
       myStatus(
         sum({
@@ -140,7 +140,7 @@ describe('officials-display', () => {
           },
         }),
       ),
-    ).toBe('non-retenu');
+    ).toBe('not-retained');
   });
 
   it('myStatus : null tant que le volet officiels est à valider, même avec des postes éligibles', () => {
@@ -190,11 +190,11 @@ describe('officials-display', () => {
 
   it('MY_STATUS_ICONS : une icône Material par statut personnel', () => {
     expect(MY_STATUS_ICONS).toEqual({
-      'a-repondre': 'help',
+      'to-answer': 'help',
       present: 'check_circle',
       absent: 'cancel',
-      retenu: 'verified',
-      'non-retenu': 'remove_circle',
+      retained: 'verified',
+      'not-retained': 'remove_circle',
     });
   });
 
@@ -204,10 +204,10 @@ describe('officials-display', () => {
       'Effectif complet',
     );
     expect(staffingLabel(sum({ staffing: 'none' }))).toBeNull();
-    expect(matchesStaffing(sum({}), 'insuffisant')).toBe(true);
-    expect(matchesStaffing(sum({ locked: true }), 'verrouille')).toBe(true);
-    expect(matchesStaffing(sum({}), 'non-verrouille')).toBe(true);
-    expect(matchesStaffing(sum({ staffing: 'none' }), 'complet')).toBe(false);
+    expect(matchesStaffing(sum({}), 'insufficient')).toBe(true);
+    expect(matchesStaffing(sum({ locked: true }), 'locked')).toBe(true);
+    expect(matchesStaffing(sum({}), 'unlocked')).toBe(true);
+    expect(matchesStaffing(sum({ staffing: 'none' }), 'complete')).toBe(false);
   });
 
   it('formatLockedAt : « 22/09 à 18:42 » en heure locale du navigateur', () => {
@@ -230,7 +230,7 @@ describe('volet à valider', () => {
     expect(STAFFING_FILTER_ORDER[0]).toBe('a-valider');
     expect(STAFFING_FILTER_LABELS['a-valider']).toBe('À valider');
     expect(matchesStaffing(pending, 'a-valider')).toBe(true);
-    expect(matchesStaffing(pending, 'insuffisant')).toBe(false);
+    expect(matchesStaffing(pending, 'insufficient')).toBe(false);
     expect(matchesStaffing(sum({ validated: true }), 'a-valider')).toBe(false);
   });
 });

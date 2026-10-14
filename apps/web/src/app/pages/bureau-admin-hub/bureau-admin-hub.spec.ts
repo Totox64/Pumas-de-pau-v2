@@ -39,4 +39,39 @@ describe('BureauAdminHub', () => {
       'Gestion du référentiel sportif et des comptes de la plateforme.',
     );
   });
+
+  it('présente chaque destination comme une carte cliquable avec titre et appel à l’action', () => {
+    TestBed.configureTestingModule({
+      imports: [BureauAdminHub],
+      providers: [provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(BureauAdminHub);
+    fixture.detectChanges();
+    const cards = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.nav-card',
+      ),
+    ];
+    expect(
+      cards.map((card) => ({
+        href: card.querySelector('a')?.getAttribute('href'),
+        kicker: card.querySelector('.nav-card__kicker')?.textContent?.trim(),
+        title: card.querySelector('.nav-card__title')?.textContent?.trim(),
+        cta: card.querySelector('.nav-card__cta')?.textContent?.trim(),
+      })),
+    ).toEqual([
+      {
+        href: '/referentiel',
+        kicker: 'Référentiel',
+        title: 'Équipes, catégories, joueurs',
+        cta: 'Ouvrir le référentiel →',
+      },
+      {
+        href: '/comptes',
+        kicker: 'Comptes',
+        title: 'Membres et rôles',
+        cta: 'Gérer les comptes →',
+      },
+    ]);
+  });
 });

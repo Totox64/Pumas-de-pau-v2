@@ -18,43 +18,48 @@ import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 
-export interface EvenementsFiltresData {
+export interface EventsFiltersDialogData {
   readonly teams: readonly EventTeamDto[];
   readonly team: string | null;
   readonly type: EventType | null;
   readonly status: MyStatus | null;
   readonly staffing: StaffingFilter | null;
-  /** Appliqués en direct (live) : chaque sélection remonte au parent. */
+  /** Applied live: each selection is reported to the parent. */
   readonly onTeam: (id: string | null) => void;
   readonly onType: (t: EventType | null) => void;
   readonly onStatus: (s: MyStatus | null) => void;
   readonly onStaffing: (s: StaffingFilter | null) => void;
   readonly showStatus: boolean;
   readonly showStaffing: boolean;
-  /** Faux sur desktop, où équipe et type restent en chips inline. */
+  /** False on desktop, where team and type stay as inline chips. */
   readonly showTeam: boolean;
   readonly showType: boolean;
 }
 
 /**
- * Dialogue de filtrage statut / effectif / équipe / type derrière le ⋮. En
- * compact il porte tous les filtres (design écran 05) ; sur desktop, seulement
- * statut / effectif (équipe et type restent en chips inline). Application
- * directe : chaque tap remonte via `onStatus` / `onStaffing` / `onTeam` /
- * `onType` ; le bouton « Fermer » ne fait que refermer. Même charte que le
- * dialogue de saisie (coque `dlg__*`).
+ * Status / staffing / team / type filter dialog behind the ⋮ button. In
+ * compact mode it carries all the filters (design screen 05); on desktop, only
+ * status / staffing (team and type stay as inline chips). Applied live: each
+ * tap is reported via `onStatus` / `onStaffing` / `onTeam` / `onType`; the
+ * "Fermer" button only closes. Same style as the input dialog (`dlg__*`
+ * shell).
  */
 @Component({
-  selector: 'app-evenements-filtres-dialogue',
+  selector: 'app-events-filters-dialog',
   imports: [MatButtonModule, MatChipsModule, MatDialogModule, MatIconModule],
-  templateUrl: './evenements-filtres-dialogue.html',
-  styleUrl: './evenements-filtres-dialogue.scss',
+  templateUrl: './events-filters-dialog.html',
+  styleUrl: './events-filters-dialog.scss',
 })
-export class EvenementsFiltresDialogue {
-  protected readonly data = inject<EvenementsFiltresData>(MAT_DIALOG_DATA);
+export class EventsFiltersDialog {
+  protected readonly data = inject<EventsFiltersDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<EvenementsFiltresDialogue>>(MatDialogRef);
+    inject<MatDialogRef<EventsFiltersDialog>>(MatDialogRef);
 
   protected readonly team = signal(this.data.team);
   protected readonly type = signal(this.data.type);
@@ -64,23 +69,30 @@ export class EvenementsFiltresDialogue {
   protected readonly statusLabels = MY_STATUS_LABELS;
   protected readonly staffingOrder = STAFFING_FILTER_ORDER;
   protected readonly staffingLabels = STAFFING_FILTER_LABELS;
+  protected readonly allChip = ALL_CHIP;
+  protected readonly fromChip = fromChip;
+  protected readonly keepAllChipSelected = keepAllChipSelected;
 
   protected pickTeam(id: string | null): void {
+    if (id === this.team()) return;
     this.team.set(id);
     this.data.onTeam(id);
   }
 
   protected pickType(t: EventType | null): void {
+    if (t === this.type()) return;
     this.type.set(t);
     this.data.onType(t);
   }
 
   protected pickStatus(s: MyStatus | null): void {
+    if (s === this.status()) return;
     this.status.set(s);
     this.data.onStatus(s);
   }
 
   protected pickStaffing(s: StaffingFilter | null): void {
+    if (s === this.staffing()) return;
     this.staffing.set(s);
     this.data.onStaffing(s);
   }

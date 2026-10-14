@@ -12,14 +12,16 @@
 
 <mat-dialog-content>
   @if (data.showStatus) {
-  <div class="flt__group">
-    <span class="flt__label">Mon statut</span>
+  <div class="filters__group">
+    <span class="filters__label">Mon statut</span>
     <mat-chip-listbox
       aria-label="Filtrer par statut"
-      [value]="status()"
-      (change)="pickStatus($event.value ?? null)"
+      [value]="status() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, status() === null); pickStatus(fromChip($event.value))
+      "
     >
-      <mat-chip-option [value]="null" [selected]="status() === null"
+      <mat-chip-option [value]="allChip" [selected]="status() === null"
         >Tous</mat-chip-option
       >
       @for (s of statusOrder; track s) {
@@ -30,14 +32,16 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showStaffing) {
-  <div class="flt__group">
-    <span class="flt__label">Effectif</span>
+  <div class="filters__group">
+    <span class="filters__label">Effectif</span>
     <mat-chip-listbox
       aria-label="Filtrer par effectif"
-      [value]="staffing()"
-      (change)="pickStaffing($event.value ?? null)"
+      [value]="staffing() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, staffing() === null); pickStaffing(fromChip($event.value))
+      "
     >
-      <mat-chip-option [value]="null" [selected]="staffing() === null"
+      <mat-chip-option [value]="allChip" [selected]="staffing() === null"
         >Tous</mat-chip-option
       >
       @for (s of staffingOrder; track s) {
@@ -48,14 +52,16 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showTeam) {
-  <div class="flt__group">
-    <span class="flt__label">Équipe</span>
+  <div class="filters__group">
+    <span class="filters__label">Équipe</span>
     <mat-chip-listbox
       aria-label="Filtrer par équipe"
-      [value]="team()"
-      (change)="pickTeam($event.value ?? null)"
+      [value]="team() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, team() === null); pickTeam(fromChip($event.value))
+      "
     >
-      <mat-chip-option [value]="null" [selected]="team() === null"
+      <mat-chip-option [value]="allChip" [selected]="team() === null"
         >Toutes</mat-chip-option
       >
       @for (t of data.teams; track t.id) {
@@ -66,14 +72,16 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showType) {
-  <div class="flt__group">
-    <span class="flt__label">Type</span>
+  <div class="filters__group">
+    <span class="filters__label">Type</span>
     <mat-chip-listbox
       aria-label="Filtrer par type"
-      [value]="type()"
-      (change)="pickType($event.value ?? null)"
+      [value]="type() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, type() === null); pickType(fromChip($event.value))
+      "
     >
-      <mat-chip-option [value]="null" [selected]="type() === null"
+      <mat-chip-option [value]="allChip" [selected]="type() === null"
         >Tous</mat-chip-option
       >
       <mat-chip-option value="match" [selected]="type() === 'match'"

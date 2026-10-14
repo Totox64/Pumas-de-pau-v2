@@ -1,4 +1,4 @@
-@use '../../shared/officials/statut-couleurs';
+@use '../../shared/officials/status-colors';
 
 .month {
   background: var(--white);
@@ -170,7 +170,7 @@
   }
 }
 // Fixed-size square glyph (not `inline`: `.mat-icon-inline` inherits the
-// chip's height/width and clipped the icon in its `overflow: hidden`).
+// pill's height/width and clipped the icon in its `overflow: hidden`).
 .month__state {
   font-size: 14px;
   width: 14px;
@@ -179,15 +179,26 @@
   vertical-align: -3px;
   margin-right: 4px;
 }
-// 7 px dots (pages-officiels mockup): readable status colour, and a
-// `--space-1` (4 px) gap so the outlines in the current day's cell do not touch.
+// Day card: same state colours as the list (gold warning, ink lock), right
+// after the time range. `--pumas-gold-text`, as in the list: the plain gold
+// is 2.1:1 on white, below the 3:1 required for a meaningful icon (WCAG
+// 1.4.11), and the dark gold drops to 2.7:1 on a hovered list row.
+.month__time .month__state {
+  margin: 0 0 0 var(--space-2);
+  color: var(--pumas-gold-text);
+  &[data-icon='lock'] {
+    color: var(--ink);
+  }
+}
+// 7 px dots (pages-officiels mockup): readable status colour, and
+// `--space-1` (4 px) gap so the current-day cell's outlines do not touch.
 .month__dots {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
 }
-// "+N": the day's events without a dot (detail in the day card).
+// "+N": day events without a dot (detail in the day card).
 .month__more {
   font-family: var(--font-label);
   font-size: 10px;
@@ -212,14 +223,14 @@
   .month__cell--today:not(.month__cell--selected) &:not([data-status]) {
     background: var(--pumas-gold);
   }
-  // Personal status: same colours as the `app-official-status` badge.
-  @each $status, $c in statut-couleurs.$couleurs {
+  // Personal status: same colours as the `app-official-status` pill.
+  @each $status, $c in status-colors.$colors {
     &[data-status='#{$status}'] {
-      background: statut-couleurs.get($status, point);
+      background: status-colors.get($status, dot);
     }
   }
-  // Current day's cell (black background in compact): white outline so the
-  // dark dots ("retenu" black, "absent" red) stay visible.
+  // Current-day cell (black background in compact): white outline so dark
+  // dots ("retenu" black, "absent" red) stay visible.
   .month__cell--today:not(.month__cell--selected) &[data-status] {
     box-shadow: 0 0 0 1px var(--white);
   }

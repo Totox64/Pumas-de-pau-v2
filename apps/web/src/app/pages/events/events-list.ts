@@ -35,7 +35,7 @@ export class EventsList {
   readonly today = input.required<string>();
   readonly teamName = input.required<(id: string) => string>();
   readonly compact = input(false);
-  // eslint-disable-next-line @angular-eslint/no-output-native -- interface imposed (brief task 13): row/card selection, not the DOM `select` event.
+  // eslint-disable-next-line @angular-eslint/no-output-native -- imposed interface (task 13 brief): selection of a row/card, not the DOM `select` event.
   readonly select = output<EventListItemDto>();
 
   protected readonly groups = computed(() =>
@@ -51,7 +51,7 @@ export class EventsList {
     return eventLabel(e, this.teamName()(e.teamId));
   }
 
-  /** "Place · RDV 18:40", each part only when provided. */
+  /** "Lieu · RDV 18:40", each part only if provided. */
   protected details(e: EventDto): string {
     const parts = [
       e.location,

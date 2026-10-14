@@ -151,7 +151,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». |
 | `event-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
-| `evenements-filtres-dialogue.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
+| `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
@@ -176,7 +176,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   événements déjà chargés pour cette fenêtre (`EventsQuery` accepte bien
   `teamId`/`type` côté contrat et service, mais l'écran ne les utilise pas
   pour la requête réseau). Chips **Équipe**/**Type** inline en format
-  étendu ; en compact, dialogue plein écran (`EvenementsFiltresDialogue`,
+  étendu ; en compact, dialogue plein écran (`EventsFiltersDialog`,
   bouton ⋮) proposant les mêmes chips plus Statut/Effectif, chaque sélection
   s'appliquant en direct (callbacks `onTeam`/`onType`/`onStatus`/
   `onStaffing` branchés sur les setters de la page, bouton « Fermer » sans
@@ -187,11 +187,18 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   qu'il porte (tous en compact, Statut/Effectif seuls sur desktop).
 - **Mois vide vs mois filtré** : en vue Mois, un mois réellement sans
   événement affiche le bandeau « Aucun événement en <mois> »
-  (`empty-month`, bouton « Revenir à aujourd'hui »). Si le mois contient des
-  événements mais que le filtre équipe/type actif les masque tous, le
-  bandeau devient « Aucun événement ne correspond au filtre »
+  (`empty-month`) : l'invitation à cliquer un jour pour créer (en compact :
+  toucher un jour puis le bouton « Nouvel événement », puisque le toucher
+  seul ne fait que sélectionner) n'apparaît qu'à qui peut créer, le bouton
+  « Revenir à aujourd'hui » seulement hors du mois courant. Si le mois
+  contient des événements mais que le filtre équipe/type actif les masque
+  tous, le bandeau devient « Aucun événement ne correspond au filtre »
   (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
-  équipe et type à « Toutes »/« Tous »).
+  équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
+  « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle
+  `ALL_CHIP`, `apps/web/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
+  `null` comme « aucune sélection ») ; un nouveau clic sur « Tous » le
+  laisse sélectionné (`keepAllChipSelected`).
 - **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant
   fixé en bas à droite de l'écran en compact) ou clic sur un jour de la grille
   en format étendu (pré-remplit la date,
@@ -326,7 +333,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   `apps/web/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-delete-dialog.ts`,
-  `evenements-filtres-dialogue.ts`, `calendrier.ts`),
+  `events-filters-dialog.ts`, `calendrier.ts`),
   `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
   (entrée de menu).

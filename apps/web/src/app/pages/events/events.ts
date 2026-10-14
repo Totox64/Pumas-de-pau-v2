@@ -58,15 +58,21 @@ import {
   type EventDialogResult,
 } from './event-dialog';
 import {
-  EvenementsFiltresDialogue,
-  type EvenementsFiltresData,
-} from './evenements-filtres-dialogue';
+  EventsFiltersDialog,
+  type EventsFiltersDialogData,
+} from './events-filters-dialog';
+import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { Page } from '../../shared/page/page';
 import { EventsList } from './events-list';
 import { EventsMonth } from './events-month';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 
 type View = 'liste' | 'mois';
-type Period = 'a-venir' | 'passe';
+type Period = 'upcoming' | 'past';
 
 const VIEW_KEY = 'evenements.vue';
 
@@ -160,9 +166,12 @@ export class Events {
   protected readonly view = computed<View>(
     () => this.chosenView() ?? (this.isCompact() ? 'liste' : 'mois'),
   );
-  protected readonly period = signal<Period>('a-venir');
+  protected readonly period = signal<Period>('upcoming');
   protected readonly month = signal(monthOf(this.today));
   protected readonly selectedDay = signal<string | null>(null);
+  protected readonly allChip = ALL_CHIP;
+  protected readonly fromChip = fromChip;
+  protected readonly keepAllChipSelected = keepAllChipSelected;
   protected readonly filterTeam = signal<string | null>(null);
   protected readonly filterType = signal<EventType | null>(null);
   protected readonly filterStatus = signal<MyStatus | null>(null);
@@ -224,7 +233,7 @@ export class Events {
   protected readonly statusCounter = computed(
     () =>
       this.events().filter(
-        (i) => i.officials && myStatus(i.officials) === 'a-repondre',
+        (i) => i.officials && myStatus(i.officials) === 'to-answer',
       ).length,
   );
 
@@ -242,7 +251,7 @@ export class Events {
   private readonly window = computed(() =>
     this.view() === 'mois'
       ? monthBounds(this.month())
-      : this.period() === 'a-venir'
+      : this.period() === 'upcoming'
         ? upcomingWindow(this.today)
         : pastWindow(this.today),
   );
@@ -263,7 +272,7 @@ export class Events {
     // List view "Passé": days from most recent to oldest, but ascending time
     // order WITHIN a day. We reverse the GROUPS (not the flat list, which
     // would also reverse the intra-day order).
-    return this.view() === 'liste' && this.period() === 'passe'
+    return this.view() === 'liste' && this.period() === 'past'
       ? groupByDay(list, (i) => dateOf(i.event.startsAt))
           .slice()
           .reverse()
@@ -279,6 +288,10 @@ export class Events {
     };
   });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
+  /** The calendar shows the current month (no need to offer "back to today"). */
+  protected readonly isCurrentMonth = computed(
+    () => this.month() === monthOf(this.today),
+  );
   protected readonly emptyMonth = computed(
     () =>
       this.view() === 'mois' &&
@@ -338,7 +351,7 @@ export class Events {
       // The pending matches are mostly upcoming: land on the upcoming list
       // rather than an empty current month (view preference left untouched).
       this.chosenView.set('liste');
-      this.period.set('a-venir');
+      this.period.set('upcoming');
     }
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     if (!eventId) return;
@@ -432,7 +445,7 @@ export class Events {
    */
   protected openFilters(): void {
     const compact = this.isCompact();
-    const data: EvenementsFiltresData = {
+    const data: EventsFiltersDialogData = {
       teams: this.teams(),
       team: this.filterTeam(),
       type: this.filterType(),
@@ -447,14 +460,14 @@ export class Events {
       showTeam: compact,
       showType: compact && this.showType(),
     };
-    this.dialog.open<EvenementsFiltresDialogue, EvenementsFiltresData>(
-      EvenementsFiltresDialogue,
+    this.dialog.open<EventsFiltersDialog, EventsFiltersDialogData>(
+      EventsFiltersDialog,
       {
         data,
         width: compact ? '100vw' : '560px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
-        panelClass: compact ? 'ev-filtres-dialog' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
       },
     );
@@ -493,6 +506,7 @@ export class Events {
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
         // Escape / backdrop are handled by the dialog itself (they report `changed`).
         disableClose: true,
@@ -529,6 +543,7 @@ export class Events {
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
       })
       .afterClosed()

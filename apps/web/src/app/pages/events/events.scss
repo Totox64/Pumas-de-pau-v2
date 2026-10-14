@@ -1,3 +1,5 @@
+@use '../../shared/styles/components' as charter;
+
 .ev {
   display: flex;
   flex-direction: column;
@@ -87,7 +89,6 @@
   font-weight: 600;
   letter-spacing: -0.015em;
 }
-.ev__legend,
 .ev__loading {
   color: var(--grey-400);
   font: var(--mat-sys-body-small);
@@ -97,7 +98,7 @@
 }
 // Compact (< 960 px, see mockup screen 05): inline filters hidden; the title
 // is hidden by `app-page`, which keeps the summary. The actions only keep the
-// view toggle (two equal segments, `flex:1`) followed by the ⋮ button opening
+// view toggle (two equal segments, `flex:1`, capped) followed by the ⋮ button opening
 // the filters dialog. Driven by `isCompact()`; the create button becomes a
 // fixed floating button (`.ev__fab`).
 .ev--compact .ev__filters {
@@ -110,6 +111,8 @@
 .ev__actions--compact mat-button-toggle-group {
   display: flex;
   flex: 1;
+  // Tablet widths: keep a segmented control, not a 600 px wide bar.
+  max-width: 320px;
   mat-button-toggle {
     flex: 1;
   }
@@ -145,17 +148,9 @@
     box-shadow: var(--shadow-float);
   }
 }
-// Bottom space reserve in compact: the legend is not hidden by the fixed FAB.
+// Bottom space reserve in compact: the last card is not hidden by the fixed FAB.
 .ev--compact {
   padding-bottom: calc(var(--space-4) + 52px);
-}
-// Selected filter chips: brand black (`--black` #0E0E0E, see mockup
-// pages-evenements.dc.html) instead of Material's grey `secondary-container`.
-// We override the component token, never a hard-coded hex. (Filled buttons and
-// toggles: handled globally in `styles.scss`, charter §E.)
-.ev__filters mat-chip-option {
-  --mat-chip-elevated-selected-container-color: var(--black);
-  --mat-chip-selected-label-text-color: var(--white);
 }
 // "À répondre · n" counter preceding the ⋮ (official): same pill shape as the
 // status badges, with a gold border (charter §E).
@@ -184,3 +179,5 @@
   background: var(--grey-50);
   font: var(--mat-sys-body-medium);
 }
+
+@include charter.filter-chips;

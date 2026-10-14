@@ -1,30 +1,29 @@
 import { Route } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { guestGuard } from './core/auth/guest.guard';
 import { roleGuard } from './core/auth/role.guard';
 
 /**
- * Routing de l'app shell (SOCLE-T02 + rôles indépendants + US002-FRONT).
- * Routes d'auth (`/login`, `/register`) et page `/installation` (guide PWA,
- * DT-037) publiques, `/notifications` (réglage Web Push par appareil, spec
- * 2026-09-25) réservée aux connectés via `authGuard` (aucun rôle requis),
- * routes protégées par
- * `roleGuard(role)` (pas de hiérarchie, DF-001 révisée) : `/espace-coach`
- * exige `coach`, `/bureau-admin` exige `bureau-admin`, `/comptes` exige
- * `bureau-admin` **ou** `officiel-admin`, `/evenements` exige `coach`,
- * `bureau-admin`, `officiel` **ou** `officiel-admin` (`roleGuard` avec une
- * liste, alignée sur `requireAnyRole` côté API), et les routes métier du
- * **référentiel** (US-002, écrans bureau-admin) sous `/referentiel/*` :
- * - `/referentiel` : hub de navigation (catégories/équipes/joueurs).
- * - `/referentiel/categories`, `/referentiel/equipes`, `/referentiel/joueurs` :
- *   CRUD, protégés `roleGuard('bureau-admin')`.
- * - `/referentiel/equipes/:id/effectif` : vue effectif d'une équipe (CA2),
- *   protégée `roleGuard('coach')` (alignée sur l'exigence de l'endpoint back).
+ * App shell routing (independent roles, no hierarchy — DF-001 revised).
+ * - `/login`, `/register`: visitors only (`guestGuard`), a logged-in user is
+ *   sent to the `retour` page when it is safe (DT-039), to the home page
+ *   otherwise.
+ * - `/installation` (PWA guide, DT-037): public.
+ * - `/notifications` (per-device Web Push setting): logged-in users
+ *   (`authGuard`, no role required).
+ * - `roleGuard(role)` routes: `/espace-coach` needs `coach`, `/bureau-admin`
+ *   needs `bureau-admin`, `/comptes` needs `bureau-admin` **or**
+ *   `officiel-admin`, `/evenements` needs `coach`, `bureau-admin`, `officiel`
+ *   **or** `officiel-admin` (a list, aligned with `requireAnyRole` on the API).
+ * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
+ *   the hub, then the categories / teams / players CRUD screens
+ *   (`roleGuard('bureau-admin')`), and `/referentiel/equipes/:id/effectif`,
+ *   a team roster protected by `roleGuard('coach')` (aligned with the API
+ *   endpoint requirement).
+ * - `**`: "not found" page, always last.
  *
- * Les autres routes métier (vitrine US-003) remplaceront le reste des pages
- * de démonstration au fil des stories suivantes.
- *
- * Chaque route porte un `title` : affiché dans la barre compacte du shell et
- * dans l'onglet du navigateur via `PageTitleStrategy` (core/navigation).
+ * Every route carries a `title`: shown in the compact shell bar and in the
+ * browser tab through `PageTitleStrategy` (core/navigation).
  */
 export const appRoutes: Route[] = [
   {
@@ -35,11 +34,13 @@ export const appRoutes: Route[] = [
   {
     path: 'login',
     title: 'Connexion',
+    canActivate: [guestGuard],
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
   },
   {
     path: 'register',
     title: 'Inscription',
+    canActivate: [guestGuard],
     loadComponent: () =>
       import('./pages/register/register').then((m) => m.Register),
   },
@@ -50,16 +51,16 @@ export const appRoutes: Route[] = [
       import('./pages/access-denied/access-denied').then((m) => m.AccessDenied),
   },
   {
-    // Publique (DT-037) : un parent doit pouvoir installer l'app avant
-    // d'avoir un compte. Aucune donnée personnelle sur cette page.
+    // Public (DT-037): a parent must be able to install the app before
+    // having an account. No personal data on this page.
     path: 'installation',
     title: "Installer l'application",
     loadComponent: () =>
       import('./pages/installation/installation').then((m) => m.Installation),
   },
   {
-    // Réservée aux connectés (authGuard) : réglage par appareil du compte,
-    // accessible via le menu de compte du shell (spec 2026-09-25).
+    // Logged-in users only (authGuard): per-device setting of the account,
+    // reached through the shell account menu.
     path: 'notifications',
     title: 'Notifications',
     canActivate: [authGuard],
@@ -76,9 +77,9 @@ export const appRoutes: Route[] = [
       import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
   },
   {
-    // Ouverte à `coach`, `bureau-admin`, `officiel` OU `officiel-admin`
-    // (rôles indépendants, un seul suffit), alignée sur `requireAnyRole`
-    // côté API.
+    // Open to `coach`, `bureau-admin`, `officiel` OR `officiel-admin`
+    // (independent roles, any one is enough), aligned with `requireAnyRole`
+    // on the API.
     path: 'evenements',
     title: 'Événements',
     canActivate: [
@@ -96,8 +97,8 @@ export const appRoutes: Route[] = [
       ),
   },
   {
-    // Ouverte à `bureau-admin` (tout) OU `officiel-admin` (diplômes des
-    // officiels), alignée sur `requireAnyRole` côté API.
+    // Open to `bureau-admin` (everything) OR `officiel-admin` (officials'
+    // diplomas), aligned with `requireAnyRole` on the API.
     path: 'comptes',
     title: 'Comptes',
     canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])],
@@ -130,9 +131,9 @@ export const appRoutes: Route[] = [
       import('./pages/reference-data/teams/teams').then((m) => m.Teams),
   },
   {
-    // Vue effectif d'une équipe (CA2). Protégée `coach` (aligné sur
-    // l'exigence de l'endpoint back — un `bureau-admin` sans rôle `coach`
-    // n'y accède pas, rôles indépendants sans hiérarchie).
+    // Team roster. Protected by `coach` (aligned with the API endpoint
+    // requirement — a `bureau-admin` without the `coach` role cannot reach
+    // it, independent roles without hierarchy).
     path: 'referentiel/equipes/:id/effectif',
     title: 'Effectif',
     canActivate: [roleGuard('coach')],
@@ -145,5 +146,11 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/reference-data/players/players').then((m) => m.Players),
+  },
+  {
+    path: '**',
+    title: 'Page introuvable',
+    loadComponent: () =>
+      import('./pages/not-found/not-found').then((m) => m.NotFound),
   },
 ];

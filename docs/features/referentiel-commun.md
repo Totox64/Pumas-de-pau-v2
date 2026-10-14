@@ -136,7 +136,7 @@ que `core/auth/auth.service.ts`) :
 
 | Route | Écran | Contenu |
 |-------|-------|---------|
-| `/referentiel` | `reference-data-home` | Accueil : résumé et liste de liens vers les 3 CRUD. |
+| `/referentiel` | `reference-data-home` | Accueil : résumé et une carte cliquable par CRUD (même motif que le hub Bureau admin), largeur `wide`. |
 | `/referentiel/categories` | `categories` | CRUD catégories. |
 | `/referentiel/equipes` | `teams` | CRUD équipes (rattachées à une catégorie), besoin par défaut en officiels, lien vers l'effectif. |
 | `/referentiel/joueurs` | `players` | CRUD joueurs, rattachement à une équipe, badge « Mineur » (dérivé `isMinor`). |
@@ -153,8 +153,12 @@ de charte en dur.
 Chaque écran s'appuie sur `app-page` (DT-041, voir
 [`theme-club.md`](theme-club.md)) : fil d'Ariane déclaré par la page
 (Bureau admin › Référentiel › <page>) qui tient lieu de retour arrière, h1
-unique, largeur `narrow`. La vue effectif (`roster`) porte un fil d'Ariane
-« Espace coach » (pas de lien vers la page Équipes, réservée au bureau).
+unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
+effectif (`roster`) suit le référentiel
+(Bureau admin › Référentiel › Équipes) pour un `bureau-admin` ; un coach sans
+ce rôle, qui n'a pas accès à ces pages, a pour fil « Espace coach ». Dans la
+barre, l'entrée « Bureau admin » reste active sur toutes les pages
+`/referentiel/*`.
 
 ## Comment l'utiliser
 

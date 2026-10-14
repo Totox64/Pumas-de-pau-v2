@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -41,22 +41,22 @@ import {
   type CompteDeleteDialogData,
 } from './compte-delete-dialog';
 
-export interface CompteEditDialogData {
+export interface AccountEditDialogData {
   readonly account: AccountDto;
   readonly categories: readonly CategoryDto[];
   readonly teams: readonly TeamDto[];
   readonly isSelf: boolean;
 }
 
-export type CompteEditDialogResult =
+export type AccountEditDialogResult =
   | { readonly kind: 'updated'; readonly account: AccountDto }
   | { readonly kind: 'deleted' }
-  /** L'appelant a changé ses propres rôles : le serveur a révoqué sa session
-   * (DT-032), la page doit le déconnecter et le renvoyer au login. */
+  /** The caller changed their own roles: the server revoked their session
+   * (DT-032), the page must log them out and send them back to login. */
   | { readonly kind: 'self-roles-updated' }
-  /** Le compte visé n'existe plus côté serveur (`USER_NOT_FOUND`) : la page
-   * doit recharger sa liste, sans quoi la ligne obsolète resterait affichée
-   * jusqu'à un rechargement manuel. */
+  /** The target account no longer exists on the server (`USER_NOT_FOUND`): the
+   * page must reload its list, otherwise the stale row would stay displayed
+   * until a manual reload. */
   | { readonly kind: 'stale' };
 
 function birthDateValidator(
@@ -76,7 +76,7 @@ function integerOrNull(
     : { integer: true };
 }
 
-/** Même ensemble de diplômes, ordre indifférent. */
+/** Same set of diplomas, order ignored. */
 function sameDiplomas(
   a: readonly DiplomaCode[],
   b: readonly DiplomaCode[],
@@ -85,14 +85,19 @@ function sameDiplomas(
 }
 
 /**
- * Dialogue d'édition d'un compte (design écran 03) : panneau 560 px sur
- * desktop, plein écran sur mobile. Un seul `PUT /users/:id` (remplacement
- * complet). Erreurs serveur mappées par code : au champ (`VALIDATION_ERROR`,
- * `LICENCE_ALREADY_USED`, `NOT_FOUND`) ou en bandeau (`LAST_ADMIN_FORBIDDEN`,
- * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). La saisie n'est jamais perdue.
+ * Account edit dialog (design screen 03): 560 px panel on desktop, full
+ * screen on mobile. A single `PUT /users/:id` (full replacement). Server
+ * errors mapped by code: on the field (`VALIDATION_ERROR`,
+ * `LICENCE_ALREADY_USED`, `NOT_FOUND`) or in a banner (`LAST_ADMIN_FORBIDDEN`,
+ * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input is never lost.
+ *
+ * `encapsulation: None`: the charter corner styles the Material dialog
+ * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
+ * component's view; its styles ship with this lazy dialog instead of the
+ * global `styles.scss` (DT-022), under the unique `account-edit` prefix.
  */
 @Component({
-  selector: 'app-compte-edit-dialog',
+  selector: 'app-account-edit-dialog',
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
@@ -103,17 +108,18 @@ function sameDiplomas(
     MatInputModule,
     MatSelectModule,
   ],
-  templateUrl: './compte-edit-dialog.html',
-  styleUrl: './compte-edit-dialog.scss',
+  templateUrl: './account-edit-dialog.html',
+  styleUrl: './account-edit-dialog.scss',
+  encapsulation: ViewEncapsulation.None,
 })
-export class CompteEditDialog {
-  protected readonly data = inject<CompteEditDialogData>(MAT_DIALOG_DATA);
+export class AccountEditDialog {
+  protected readonly data = inject<AccountEditDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<CompteEditDialog, CompteEditDialogResult>>(
+    inject<MatDialogRef<AccountEditDialog, AccountEditDialogResult>>(
       MatDialogRef,
     );
   private readonly dialog = inject(MatDialog);
-  private readonly comptes = inject(ComptesService);
+  private readonly accountsService = inject(ComptesService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly roles = ROLES;
@@ -169,11 +175,11 @@ export class CompteEditDialog {
     ),
   });
 
-  /** Vrai si l'appelant édite son propre compte et que le set de rôles change :
-   * `bureau-admin` étant verrouillé pour soi, lui seul ne peut pas bouger, mais
-   * tout autre changement révoque ses sessions côté serveur (DT-032). Affiche
-   * l'avertissement dès la saisie, pour qu'il ne soit pas déconnecté par
-   * surprise à l'enregistrement. */
+  /** True if the caller edits their own account and the role set changes:
+   * `bureau-admin` is locked for oneself so it alone cannot move, but any
+   * other change revokes their sessions on the server (DT-032). Shows the
+   * warning as soon as they type, so they are not logged out by surprise on
+   * save. */
   protected readonly rolesChangedForSelf = toSignal(
     this.form.controls.roles.valueChanges.pipe(
       map(() => {
@@ -193,10 +199,10 @@ export class CompteEditDialog {
   }
 
   protected save(): void {
-    // Efface les erreurs `server` (LICENCE_ALREADY_USED, NOT_FOUND) d'une
-    // tentative précédente : elles ne sont pas des validateurs du champ,
-    // seule une nouvelle soumission serveur doit les reconfirmer, sans quoi
-    // le formulaire resterait bloqué invalide malgré une saisie inchangée.
+    // Clear the `server` errors (LICENCE_ALREADY_USED, NOT_FOUND) from a
+    // previous attempt: they are not field validators, only a new server
+    // submission may reconfirm them, otherwise the form would stay stuck
+    // invalid despite unchanged input.
     this.form.controls.licenceNumber.updateValueAndValidity({
       emitEvent: false,
     });
@@ -211,10 +217,12 @@ export class CompteEditDialog {
       this.saveSelfRoles();
       return;
     }
-    this.comptes.update(this.data.account.id, this.accountBody()).subscribe({
-      next: (account) => this.saveDiplomasIfChanged(account),
-      error: (err: unknown) => this.accountFailed(err),
-    });
+    this.accountsService
+      .update(this.data.account.id, this.accountBody())
+      .subscribe({
+        next: (account) => this.saveDiplomasIfChanged(account),
+        error: (err: unknown) => this.accountFailed(err),
+      });
   }
 
   private accountBody(): UpdateAccountRequest {
@@ -240,9 +248,9 @@ export class CompteEditDialog {
     this.showError(apiErrorCode(err));
   }
 
-  /** Le `PUT` de ses propres rôles révoque sa session courante (DT-032) : les
-   * diplômes partent donc **avant**, tant que la session est encore valide.
-   * Au succès, le dialogue ferme en demandant à la page de déconnecter. */
+  /** The `PUT` of one's own roles revokes the current session (DT-032): the
+   * diplomas are therefore sent **first**, while the session is still valid.
+   * On success, the dialog closes and asks the page to log out. */
   private saveSelfRoles(): void {
     const id = this.data.account.id;
     const next = this.nextDiplomas();
@@ -251,10 +259,10 @@ export class CompteEditDialog {
       this.data.account.diplomas,
     )
       ? of(null)
-      : this.comptes.updateDiplomas(id, next);
+      : this.accountsService.updateDiplomas(id, next);
     diplomas$.subscribe({
       next: () =>
-        this.comptes.update(id, this.accountBody()).subscribe({
+        this.accountsService.update(id, this.accountBody()).subscribe({
           next: () => this.ref.close({ kind: 'self-roles-updated' }),
           error: (err: unknown) => this.accountFailed(err),
         }),
@@ -269,9 +277,9 @@ export class CompteEditDialog {
     });
   }
 
-  /** Second appel, distinct de `update()` (`PUT /users/:id/diplomas` — seul
-   * chemin d'écriture des diplômes), envoyé **seulement si** les diplômes ont
-   * changé, pour ne pas déclencher une écriture superflue à chaque édition. */
+  /** Second call, distinct from `update()` (`PUT /users/:id/diplomas` — the
+   * only write path for diplomas), sent **only if** the diplomas changed, to
+   * avoid a superfluous write on every edit. */
   private saveDiplomasIfChanged(account: AccountDto): void {
     const next = this.nextDiplomas();
     if (sameDiplomas(next, this.data.account.diplomas)) {
@@ -279,7 +287,7 @@ export class CompteEditDialog {
       this.ref.close({ kind: 'updated', account });
       return;
     }
-    this.comptes.updateDiplomas(account.id, next).subscribe({
+    this.accountsService.updateDiplomas(account.id, next).subscribe({
       next: (diplomas) => {
         this.saving.set(false);
         this.ref.close({ kind: 'updated', account: { ...account, diplomas } });
@@ -313,9 +321,9 @@ export class CompteEditDialog {
     this.ref.close();
   }
 
-  /** Bouton du bandeau `USER_NOT_FOUND` : ferme en signalant à la page que
-   * sa liste est périmée, pour qu'elle recharge réellement (le libellé
-   * « Fermer et recharger la liste » ne doit pas être un mensonge). */
+  /** `USER_NOT_FOUND` banner button: closes while telling the page its list
+   * is stale, so that it really reloads (the label "Fermer et recharger la
+   * liste" must not be a lie). */
   protected reloadStale(): void {
     this.ref.close({ kind: 'stale' });
   }

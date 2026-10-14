@@ -317,22 +317,21 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
   en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
-  (lazy-loading, imports Material standalone ciblés). Un composant lazy qui
-  stylise un overlay Material peut passer en `ViewEncapsulation.None` avec un
-  préfixe BEM unique, pour garder son CSS hors de l'initial (menu de compte).
-- **Pourquoi** : bundle initial ~653 kB (couplage Material ↔ Forms non
-  tree-shakable, shell, `MatTooltip`/Overlay — historique) + menu de compte
-  du shell, `MatMenu` différé en chunk lazy via `@defer (on idle)` ; le runtime
-  `@defer` (déclencheur, `@placeholder`) reste nécessairement dans l'initial et
-  dépasse légèrement l'ancien seuil malgré cette mitigation.
+  (lazy-loading, imports Material standalone ciblés, `@defer (on idle)` des
+  usages du shell : menu de compte, tooltips des badges). Style partagé
+  par des écrans lazy : mixin inclus par ces écrans ; `styles.scss` ne garde
+  que les règles de base Material (boutons, bascules, focus, contenu de
+  dialogue) ; overlay stylé par un écran lazy : `ViewEncapsulation.None` et
+  préfixe BEM unique.
+- **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
+  du shell) et runtime `@defer` dans l'initial ; le shell garde Material.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
   importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
-  `title` natif pour le tooltip (−82 kB mais aucun détail au tap mobile).
-- **Impact** : **dette assumée** ~82 kB Overlay (historique) + coût
-  incompressible du runtime `@defer` ; bundle initial ~668 kB, marge ~2 kB ;
-  vigilance accrue sur chaque nouveau `@defer` ou import Material initial ;
-  `libs/shared-contracts` déclare `"sideEffects": false` (mitigation : sans lui,
-  les modules du barrel importés par le shell restaient dans l'initial).
+  `title` natif pour le tooltip (aucun détail au tap mobile) ; shell en
+  éléments natifs (arbitrage : Material partout).
+- **Impact** : initial ~602 kB, marge ~68 kB ; dette assumée ~75 kB
+  `MatNavList` + Forms ; vigilance sur tout import Material ou style global
+  initial ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
@@ -628,9 +627,10 @@ courant**, pas l'historique du raisonnement.
   (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
   `RETURN_QUERY_PARAM` (`safe-return-path.ts`). Après connexion, la page Login
   navigue vers cette URL si `safeReturnPath` la juge interne et sûre (un seul `/`
-  initial, y compris une fois décodée, pas de caractère de contrôle, hors `/login`
-  et `/register`), sinon vers `/`. Le connecté sans le rôle va sur `/access-denied`,
-  sans `retour`.
+  initial, y compris une fois décodée, pas de caractère de contrôle ni de parenthèse
+  dans le chemin, hors `/login` et `/register`), sinon vers `/`. Le connecté sans le rôle va sur `/access-denied`,
+  sans `retour`. Un connecté qui ouvre `/login` ou `/register` (`guestGuard`)
+  part vers ce même `retour` sûr, sinon `/`.
 - **Pourquoi** : les liens profonds (notifications push, DF-009) doivent survivre à une
   session expirée.
 - **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture

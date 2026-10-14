@@ -38,7 +38,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { OfficielsBesoinChamps } from '../../shared/officials/officiels-besoin-champs';
+import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import {
   PENDING_ICON,
   requirementSummary,
@@ -83,8 +83,8 @@ function localDateTimeValidator(
 
 /**
  * Maximum length measured on the **trimmed** value, aligned with the server's
- * `optionalText` (trim, then bound): an input the server would accept is never
- * blocked client-side. Keeps the `maxlength` error key (existing mat-error).
+ * `optionalText` (which trims then bounds): an input the server would accept is
+ * never blocked client-side. Keeps the `maxlength` error key (existing mat-error).
  */
 function maxLengthTrimmed(max: number) {
   return (control: AbstractControl<string>): ValidationErrors | null => {
@@ -95,7 +95,7 @@ function maxLengthTrimmed(max: number) {
   };
 }
 
-/** Cross validators read from the parent group (re-evaluated when the start changes). */
+/** Cross-field validators read from the parent group (re-evaluated when the start changes). */
 function endsAfterStart(
   control: AbstractControl<string>,
 ): ValidationErrors | null {
@@ -147,7 +147,7 @@ function meetingBeforeStart(
     MatIconModule,
     MatInputModule,
     MatSelectModule,
-    OfficielsBesoinChamps,
+    OfficialsNeedFields,
   ],
   templateUrl: './event-dialog.html',
   styleUrl: './event-dialog.scss',
@@ -173,7 +173,7 @@ export class EventDialog {
   protected readonly editableTeams = this.data.teams.filter((t) => t.editable);
   protected readonly locked =
     this.data.event?.type === 'match' && this.data.event.locked;
-  /** Create mode: a team change re-copies the default until the section is touched. */
+  /** Create mode: changing team re-copies the default until the section has been touched. */
   private officialsTouched = this.data.mode === 'edit';
   protected readonly expanded = signal(false);
   /** Only an `officiel-admin` sets the officials requirement, and only at creation (DF-010). */
@@ -240,7 +240,7 @@ export class EventDialog {
     ),
   });
 
-  /** Length bounds of the free-text fields (`maxlength` attribute, input cap). */
+  /** Length bounds of free-text fields (`maxlength` attribute, input cap). */
   protected readonly textMax = EVENT_TEXT_MAX;
 
   protected readonly type = toSignal(this.form.controls.type.valueChanges, {
@@ -254,7 +254,7 @@ export class EventDialog {
     initialValue: this.form.controls.teamId.value,
   });
 
-  /** "2 AF1 · 1 SF1 — défaut U15" while the value is still the team default, else the summary alone. */
+  /** "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default, otherwise the summary alone. */
   protected readonly officialsSummary = computed(() => {
     const team = this.data.teams.find((t) => t.id === this.teamId());
     const value = this.officials();
@@ -290,12 +290,12 @@ export class EventDialog {
 
   private applyTeamDefault(teamId: string): void {
     if (this.officialsTouched) return;
-    const def =
+    const defaults =
       this.data.teams.find((t) => t.id === teamId)?.officialDefaults ?? null;
-    this.form.controls.officials.setValue(def ?? EMPTY_REQUIREMENT, {
+    this.form.controls.officials.setValue(defaults ?? EMPTY_REQUIREMENT, {
       emitEvent: true,
     });
-    this.expanded.set(def === null);
+    this.expanded.set(defaults === null);
   }
 
   /** Called when the panel opens or on first input: freezes the default copy. */
@@ -313,7 +313,7 @@ export class EventDialog {
     return validLocalDateTime(v) ? formatDayFull(dateOf(v)) : 'Date à définir';
   }
 
-  /** Title hint: derived label while the title stays empty. */
+  /** Title hint: derived label when the title stays empty. */
   protected derivedLabel(): string {
     const raw = this.form.getRawValue();
     return eventLabel(

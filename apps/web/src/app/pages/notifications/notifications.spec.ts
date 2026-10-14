@@ -103,14 +103,32 @@ describe('Notifications — en-tête et pied communs', () => {
 });
 
 describe('Notifications — état non-supporte', () => {
-  it('affiche l’encart d’indisponibilité', async () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('navigateur sans API Push : encart « Indisponibles sur ce navigateur »', async () => {
+    vi.stubGlobal('PushManager', undefined);
+    vi.stubGlobal('Notification', undefined);
     const { fixture } = await render({ state: 'non-supporte' });
     const panel = q(fixture, '[data-testid="state-unsupported"]');
     expect(panel?.textContent).toContain('Indisponibles sur ce navigateur');
     expect(panel?.textContent).toContain(
       'Ce navigateur ne permet pas de recevoir les notifications du club. Ouvrez le site dans une version récente de Chrome, Firefox, Edge ou Safari.',
     );
+    expect(q(fixture, '[data-testid="state-unavailable"]')).toBeFalsy();
     expect(q(fixture, '[data-testid="state-disabled"]')).toBeFalsy();
+  });
+
+  it('API Push présente mais service worker indisponible : encart « Indisponibles pour le moment »', async () => {
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', class {});
+    const { fixture } = await render({ state: 'non-supporte' });
+    const panel = q(fixture, '[data-testid="state-unavailable"]');
+    expect(panel?.textContent).toContain('Indisponibles pour le moment');
+    expect(panel?.textContent).toContain(
+      'Les notifications ont besoin que le site soit installé ou ouvert dans une fenêtre classique (pas en navigation privée). Rechargez la page ; si le message persiste, essayez un autre navigateur.',
+    );
+    expect(panel?.textContent).not.toContain('Ce navigateur ne permet pas');
+    expect(q(fixture, '[data-testid="state-unsupported"]')).toBeFalsy();
   });
 });
 

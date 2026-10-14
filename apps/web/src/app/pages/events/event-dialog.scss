@@ -40,10 +40,9 @@
     grid-column: span 2;
   }
 }
-// "Type" field aligned with the neighbouring outline `mat-form-field`s: the
-// toggle acts as the box (top = cell top, like the "Équipe" select box) and
-// the label floats on its top edge, like a floating Material label — both
-// boxes align to the pixel.
+// "Type" field lined up with the neighbouring outline `mat-form-field`s: the
+// toggle acts as the field box (56 px, same top as the "Équipe" select box)
+// and the label floats on its top edge, like a floating Material label.
 .dlg__field {
   position: relative;
   align-self: start;
@@ -58,22 +57,24 @@
   background: var(--mat-sys-surface);
   font-size: 12px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 10px;
   color: var(--grey-700);
 }
-// The toggle acts as the field's "box": height matched to the outline
-// `mat-form-field` (56px, through the height token driving the label
-// line-height → vertically centred text), equal and centred segments. The
-// selection check mark is hidden in the template
-// (`hideSingleSelectionIndicator`), the selected black coming from charter §E
-// (global rule in `styles.scss`).
+// The toggle is the field "box": 56 px high overall like an outline field
+// (1 px borders + 5 px inset + 44 px segments, the mobile touch minimum).
+// The inset keeps the selected black segment clear of the floating label.
+// Selection tick hidden in the template (`hideSingleSelectionIndicator`), the
+// selected black comes from the charter §E (global rule in `styles.scss`).
 .dlg__toggle {
+  box-sizing: border-box;
   width: 100%;
+  padding: 5px;
   border-radius: var(--radius-input);
-  --mat-button-toggle-height: 56px;
+  --mat-button-toggle-height: 44px;
   mat-button-toggle {
     flex: 1;
     text-align: center;
+    border-radius: var(--radius-input);
   }
 }
 .dlg__officials {
@@ -117,8 +118,10 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
+// Destructive text button: set through Material's token, a plain `color`
+// loses to the `.mat-mdc-button` rule depending on style injection order.
 .dlg__delete {
-  color: var(--loss);
+  --mat-button-text-label-text-color: var(--loss);
 }
 .dlg__legend {
   font: var(--mat-sys-body-small);

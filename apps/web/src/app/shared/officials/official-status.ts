@@ -4,10 +4,10 @@ import type { MatchOfficialsSummaryDto } from '@pumas/shared-contracts';
 import { MY_STATUS_ICONS, myStatus, myStatusLabel } from './officials-display';
 
 /**
- * Official's personal status chip (icon + label, solid background in the
- * semantic colours of the pages-officiels design). Shared by the events list,
- * the Month view day card (compact) and the consultation dialog for an
- * identical rendering.
+ * Badge of the official's personal status (icon + label, solid background in
+ * the semantic colors of the pages-officiels mockup). Shared by the events
+ * list, the day card of the Month view (compact) and the consultation dialog
+ * for an identical rendering.
  */
 @Component({
   selector: 'app-official-status',
@@ -17,7 +17,7 @@ import { MY_STATUS_ICONS, myStatus, myStatusLabel } from './officials-display';
     >{{ label() }}
   }`,
   styleUrl: './official-status.scss',
-  // Without a status, the chip hides itself (no empty shell if a consumer
+  // Without a status, the badge hides itself (no empty shell if a consumer
   // forgets the guard).
   host: {
     '[attr.data-status]': 'status()',

@@ -1,5 +1,8 @@
-<!-- App shell (DT-009/010, charte §E) : barre haute + menu latéral en compact. -->
-<mat-sidenav-container class="app-shell">
+<!-- App shell (DT-009/010, theme guide §E): top bar + side menu when compact. -->
+<mat-sidenav-container
+  class="app-shell"
+  [class.app-shell--compact]="isCompact()"
+>
   @if (isCompact()) {
   <mat-sidenav
     id="app-shell-drawer"
@@ -37,13 +40,13 @@
       >
         Espace coach
       </a>
-      } @if (canSeeEvenements()) {
+      } @if (canSeeEvents()) {
       <a
         mat-list-item
         routerLink="/evenements"
         routerLinkActive="app-shell__nav-link--active"
         ariaCurrentWhenActive="page"
-        data-testid="nav-evenements"
+        data-testid="nav-events"
         (click)="closeDrawer()"
       >
         Événements
@@ -52,19 +55,19 @@
       <a
         mat-list-item
         routerLink="/bureau-admin"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
+        [class.app-shell__nav-link--active]="isBureauSectionActive()"
+        [attr.aria-current]="bureauAriaCurrent()"
         (click)="closeDrawer()"
       >
         Bureau admin
       </a>
-      } @if (canSeeComptes()) {
+      } @if (canSeeAccounts()) {
       <a
         mat-list-item
         routerLink="/comptes"
         routerLinkActive="app-shell__nav-link--active"
         ariaCurrentWhenActive="page"
-        data-testid="nav-comptes"
+        data-testid="nav-accounts"
         (click)="closeDrawer()"
       >
         Comptes
@@ -74,7 +77,7 @@
 
     <div class="app-shell__drawer-footer">
       @if (auth.isAuthenticated()) {
-      <!-- Menu de compte différé (DT-022) : MatMenu hors du bundle initial. -->
+      <!-- Deferred account menu (DT-022): MatMenu kept out of the initial bundle. -->
       @defer (on idle) {
       <app-account-menu
         variant="drawer"
@@ -169,32 +172,32 @@
           >
             Espace coach
           </a>
-          } @if (canSeeEvenements()) {
+          } @if (canSeeEvents()) {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
             class="app-shell__nav-link"
-            data-testid="nav-evenements"
+            data-testid="nav-events"
           >
             Événements
           </a>
           } @if (isBureauAdmin()) {
           <a
             routerLink="/bureau-admin"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
+            [class.app-shell__nav-link--active]="isBureauSectionActive()"
+            [attr.aria-current]="bureauAriaCurrent()"
             class="app-shell__nav-link"
           >
             Bureau admin
           </a>
-          } @if (canSeeComptes()) {
+          } @if (canSeeAccounts()) {
           <a
             routerLink="/comptes"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
             class="app-shell__nav-link"
-            data-testid="nav-comptes"
+            data-testid="nav-accounts"
           >
             Comptes
           </a>
@@ -204,8 +207,8 @@
 
         <div class="app-shell__account">
           @if (showInstallButton()) {
-          <!-- Installation PWA (DT-037) : lien stylé maison, aucun import
-               Material supplémentaire dans le shell (budget DT-022). -->
+          <!-- PWA install (DT-037): custom-styled link, no extra Material
+               import in the shell (DT-022 budget). -->
           <a
             routerLink="/installation"
             routerLinkActive="app-shell__install-button--active"
@@ -217,12 +220,16 @@
             <mat-icon aria-hidden="true">install_mobile</mat-icon>
             Installer
           </a>
-          } @if (roleBadges().length > 0) { @if (badgesReplies()) {
-          <!-- Barre étroite : le titre prime, les rôles se replient en une
-                   vignette chiffrée dès deux rôles, ou dès un rôle quand le
-                   bouton Installer est affiché ; détail au tooltip (focusable
-                   au clavier via tabindex, survol souris, appui long
-                   tactile) et en aria-label pour les lecteurs d'écran. -->
+          } @if (roleBadges().length > 0) { @if (badgesCollapsed()) {
+          <!-- Narrow bar: the title takes priority, roles collapse into a
+                   numbered thumbnail from two roles, or from one role when the
+                   Installer button is shown; detail in the tooltip (keyboard
+                   focusable via tabindex, mouse hover, touch long press)
+                   and in aria-label for screen readers. -->
+          <!-- Deferred tooltip (DT-022): MatTooltip and the CDK Overlay are
+               kept out of the initial bundle; the placeholder is the same
+               thumbnail, labelled, without the tooltip. -->
+          @defer (on idle) {
           <mat-icon
             class="app-shell__badge-summary"
             data-testid="role-badges-summary"
@@ -235,7 +242,19 @@
           >
             badge
           </mat-icon>
-          } @else {
+          } @placeholder {
+          <mat-icon
+            class="app-shell__badge-summary"
+            data-testid="role-badges-summary"
+            tabindex="0"
+            [matBadge]="roleBadges().length"
+            matBadgeSize="small"
+            aria-hidden="false"
+            [attr.aria-label]="'Rôles : ' + roleSummary()"
+          >
+            badge
+          </mat-icon>
+          } } @else {
           <ul
             class="app-shell__badges"
             data-testid="role-badges"
@@ -244,8 +263,9 @@
             @for (label of visibleRoleBadges(); track label) {
             <li class="app-shell__badge">{{ label }}</li>
             } @if (hiddenRoleBadges().length > 0) {
-            <!-- Au-delà des badges visibles : puce « +N », rôles restants au
-                 tooltip (focusable au clavier) et en aria-label. -->
+            <!-- Beyond the visible badges: "+N" chip, remaining roles in the
+                 tooltip (keyboard focusable) and in aria-label. -->
+            @defer (on idle) {
             <li
               class="app-shell__badge app-shell__badge--overflow"
               data-testid="role-badges-overflow"
@@ -255,10 +275,19 @@
             >
               +{{ hiddenRoleBadges().length }}
             </li>
-            }
+            } @placeholder {
+            <li
+              class="app-shell__badge app-shell__badge--overflow"
+              data-testid="role-badges-overflow"
+              tabindex="0"
+              [attr.aria-label]="'Autres rôles : ' + hiddenRoleSummary()"
+            >
+              +{{ hiddenRoleBadges().length }}
+            </li>
+            } }
           </ul>
           } } @if (!isCompact()) { @if (auth.isAuthenticated()) {
-          <!-- Menu de compte différé (DT-022) : MatMenu hors du bundle initial. -->
+          <!-- Deferred account menu (DT-022): MatMenu kept out of the initial bundle. -->
           @defer (on idle) {
           <app-account-menu
             variant="toolbar"

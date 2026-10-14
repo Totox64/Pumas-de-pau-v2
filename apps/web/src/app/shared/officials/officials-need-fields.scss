@@ -1,9 +1,9 @@
-.besoin {
+.need {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
-.besoin__line {
+.need__line {
   display: grid;
   grid-template-columns: 1fr;
   align-items: center;
@@ -16,11 +16,15 @@
     grid-template-columns: 110px 1fr 1fr;
   }
 }
-.besoin__legend {
+// Floated, a `legend` is no longer the fieldset's rendered legend and becomes
+// a grid item: the post name takes the first column (110 px) instead of
+// squeezing the "Nombre" field into it and leaving the last column empty.
+.need__legend {
+  float: left;
   font-weight: 600;
   padding: 0;
 }
-.besoin__hint {
+.need__hint {
   margin: 0;
   font: var(--mat-sys-body-small);
   color: var(--grey-400);

@@ -14,9 +14,9 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto } from '@pumas/shared-contracts';
 import {
-  CompteEditDialog,
-  type CompteEditDialogData,
-} from './compte-edit-dialog';
+  AccountEditDialog,
+  type AccountEditDialogData,
+} from './account-edit-dialog';
 
 const ACCOUNT: AccountDto = {
   id: 'a',
@@ -40,7 +40,7 @@ function setup(
   accountOverride: Partial<AccountDto> = {},
 ) {
   const close = vi.fn();
-  const data: CompteEditDialogData = {
+  const data: AccountEditDialogData = {
     account: { ...ACCOUNT, ...accountOverride },
     isSelf,
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
@@ -56,7 +56,7 @@ function setup(
     ],
   };
   TestBed.configureTestingModule({
-    imports: [CompteEditDialog],
+    imports: [AccountEditDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -65,12 +65,12 @@ function setup(
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
-  // Cf. commentaire équivalent dans comptes.spec.ts : `MatDialogModule` est
-  // importé par `CompteEditDialog` pour ses directives de template, ce qui
-  // crée un injecteur enfant avec sa propre instance de `MatDialog` —
-  // `overrideProvider` est le seul moyen de l'atteindre depuis le test.
+  // See the equivalent comment in accounts.spec.ts: `MatDialogModule` is
+  // imported by `AccountEditDialog` for its template directives, which
+  // creates a child injector with its own `MatDialog` instance —
+  // `overrideProvider` is the only way to reach it from the test.
   TestBed.overrideProvider(MatDialog, { useValue: { open: deleteOpen } });
-  const fixture = TestBed.createComponent(CompteEditDialog);
+  const fixture = TestBed.createComponent(AccountEditDialog);
   fixture.detectChanges();
   return {
     fixture,
@@ -80,7 +80,7 @@ function setup(
   };
 }
 
-describe('CompteEditDialog', () => {
+describe('AccountEditDialog', () => {
   it('pré-remplit le formulaire et envoie le remplacement complet', () => {
     const { fixture, http, close } = setup();
     const c = fixture.componentInstance;
@@ -181,12 +181,12 @@ describe('CompteEditDialog', () => {
     const live = warning?.parentElement;
     expect(live?.getAttribute('role')).toBe('status');
     expect(
-      live?.previousElementSibling?.classList.contains('edit__roles'),
+      live?.previousElementSibling?.classList.contains('account-edit__roles'),
     ).toBe(true);
-    expect(live?.nextElementSibling?.classList.contains('edit__roles')).toBe(
-      true,
-    );
-    // Retour au set de rôles initial : l'avertissement disparaît.
+    expect(
+      live?.nextElementSibling?.classList.contains('account-edit__roles'),
+    ).toBe(true);
+    // Back to the initial role set: the warning disappears.
     c['form'].controls.roles.controls.coach.setValue(true);
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();

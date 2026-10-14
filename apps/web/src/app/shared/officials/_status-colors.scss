@@ -1,0 +1,51 @@
+@use 'sass:map';
+
+// Single source of personal status → colors (pages-officiels mockup, semantic
+// tokens of the style guide). `background`/`text`/`border`: `app-official-status`
+// badge (contrast ≥ 4.5:1); `dot`: dot of the compact month grid (visible on a
+// white background, hence the medium grey for "non retenu").
+$colors: (
+  'to-answer': (
+    background: var(--pending),
+    text: var(--ink),
+    border: transparent,
+    dot: var(--pending),
+  ),
+  'present': (
+    background: var(--win),
+    text: var(--white),
+    border: transparent,
+    dot: var(--win),
+  ),
+  'absent': (
+    background: var(--loss),
+    text: var(--white),
+    border: transparent,
+    dot: var(--loss),
+  ),
+  'retained': (
+    background: var(--black),
+    text: var(--pumas-gold),
+    border: transparent,
+    dot: var(--black),
+  ),
+  'not-retained': (
+    background: var(--grey-50),
+    text: var(--grey-700),
+    border: var(--grey-200),
+    dot: var(--grey-400),
+  ),
+);
+
+// Fails at compile time on an unknown status or part (otherwise sass would
+// silently drop the declaration).
+@function get($status, $part) {
+  @if not map.has-key($colors, $status) {
+    @error "Unknown status: #{$status}";
+  }
+  $entry: map.get($colors, $status);
+  @if not map.has-key($entry, $part) {
+    @error "Missing part '#{$part}' for status #{$status}";
+  }
+  @return map.get($entry, $part);
+}

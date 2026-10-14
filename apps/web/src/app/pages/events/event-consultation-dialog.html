@@ -12,7 +12,9 @@
     </p>
     <h2 mat-dialog-title class="dlg__title">{{ label }}</h2>
     <p class="cons__when">
-      {{ day }}, {{ hours }}@if (meeting) { · {{ meeting }} }
+      {{ day }},
+      <span class="cons__nowrap">{{ hours }}</span>@if (meeting) { ·
+      <span class="cons__nowrap">{{ meeting }}</span> }
     </p>
     @if (event.location) {
     <p class="cons__where">{{ event.location }}</p>
@@ -70,6 +72,12 @@
     <p class="cons__muted">
       La liste est arrêtée par l'admin officiels. Votre réponse n'est plus
       modifiable.
+    </p>
+    } @else if (noPostRequested()) {
+    <p class="cons__muted">Aucun officiel n’est demandé sur ce match.</p>
+    } @else if (m.eligiblePosts.length === 0) {
+    <p class="cons__muted">
+      Vos diplômes ne correspondent à aucun poste demandé sur ce match.
     </p>
     } @else { @if (needsPostChoice()) {
     <div class="cons__field">
@@ -137,7 +145,7 @@
     </div>
     @if (showRequirementForm()) {
     <div class="cons__requirement" data-testid="requirement-form">
-      <app-officiels-besoin-champs [formControl]="requirement" />
+      <app-officials-need-fields [formControl]="requirement" />
       <div class="cons__answers">
         @if (!pending()) {
         <button
@@ -183,8 +191,8 @@
           <td>
             @if (d.locked) { @if (d.retained[p].length) { @for (r of
             d.retained[p]; track r.userId) {
-            <span class="cons__name">{{ r.firstName }} {{ r.lastName }}</span> }
-            } @else { <span class="cons__muted">Aucun</span> } } @else {
+            <span class="cons__name">{{ r.firstName }} {{ r.lastName }}</span>
+            } } @else { <span class="cons__muted">Aucun</span> } } @else {
             <span class="cons__count"
               >{{ d.counts[p].present }} / {{ d.requirement[p].count }}</span
             >
@@ -268,7 +276,11 @@
 </mat-dialog-content>
 
 <mat-dialog-actions class="dlg__actions">
-  @if (editable) {
+  @if (admin() && !pending() && !locked()) {
+  <span class="cons__muted cons__lock-summary" data-testid="lock-summary"
+    >{{ lockSummary() }}</span
+  >
+  } @if (editable) {
   <button
     mat-button
     type="button"
@@ -279,13 +291,17 @@
   >
     Supprimer
   </button>
-  } @if (admin() && !pending() && !locked()) {
-  <span class="cons__muted" data-testid="lock-summary"
-    >{{ lockSummary() }}</span
-  >
   }
   <span class="dlg__spacer"></span>
-  <button mat-stroked-button type="button" (click)="close()">Fermer</button>
+  <button
+    mat-stroked-button
+    type="button"
+    class="cons__close"
+    [class.cons__close--redundant]="editable || (admin() && !pending())"
+    (click)="close()"
+  >
+    Fermer
+  </button>
   @if (editable) {
   <button mat-flat-button type="button" data-testid="edit" (click)="edit()">
     Modifier
@@ -304,6 +320,7 @@
   <button
     mat-stroked-button
     type="button"
+    class="cons__lock-action"
     data-testid="unlock"
     [disabled]="busy()"
     (click)="unlock()"
@@ -314,6 +331,7 @@
   <button
     mat-flat-button
     type="button"
+    class="cons__lock-action"
     data-testid="lock"
     [disabled]="busy()"
     (click)="lock()"

@@ -38,7 +38,7 @@
       class="accounts__filters"
       aria-label="Filtrer par rôle"
       [value]="filter()"
-      (change)="setFilter($event.value ?? 'tous')"
+      (change)="onFilterChange($event)"
     >
       @for (f of filters; track f.value) {
       <mat-chip-option [value]="f.value" [selected]="filter() === f.value"
@@ -53,7 +53,7 @@
     } @else if (scope() === 'officiels') { @if (visibleOfficials().length === 0)
     {
     <p class="accounts__empty">Aucun compte ne correspond.</p>
-    } @else if (isHandset()) {
+    } @else if (isCompact()) {
     <ul class="accounts__cards">
       @for (o of visibleOfficials(); track o.id) {
       <li class="accounts__card" data-testid="account-row">
@@ -94,23 +94,30 @@
       <table class="accounts__table">
         <thead>
           <tr>
-            <th>
+            <th [attr.aria-sort]="ariaSort('lastName')">
               <button
                 type="button"
                 class="accounts__sort"
-                [attr.aria-sort]="ariaSort('lastName')"
                 (click)="setSort('lastName')"
               >
-                Nom
+                Nom@if (sortIcon('lastName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
-            <th>
+            <th [attr.aria-sort]="ariaSort('firstName')">
               <button
                 type="button"
                 class="accounts__sort"
                 (click)="setSort('firstName')"
               >
-                Prénom
+                Prénom@if (sortIcon('firstName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
             <th>Diplômes</th>
@@ -150,13 +157,36 @@
         </tbody>
       </table>
     </div>
-    <p class="accounts__legend">
-      Tri par en-tête cliquable · pas de pagination · liseré noir = votre compte
-      · ni naissance, ni licence, ni équipes, ni rôles : filtrage serveur
-    </p>
     } } @else if (visible().length === 0) {
     <p class="accounts__empty">Aucun compte ne correspond.</p>
-    } @else if (isHandset()) {
+    } @else if (useCards()) {
+    <div class="accounts__sort-bar" data-testid="sort-bar">
+      <mat-chip-listbox
+        class="accounts__sort-keys"
+        aria-label="Trier par"
+        [value]="sortKey()"
+        (change)="onSortKeyChange($event)"
+      >
+        @for (o of sortOptions; track o.value) {
+        <mat-chip-option [value]="o.value" [selected]="sortKey() === o.value"
+          >{{ o.label }}</mat-chip-option
+        >
+        }
+      </mat-chip-listbox>
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="sort-dir"
+        [attr.aria-label]="sortDirLabel()"
+        [matTooltip]="sortDirLabel()"
+        (click)="toggleSortDir()"
+      >
+        <mat-icon
+          >{{ sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward'
+          }}</mat-icon
+        >
+      </button>
+    </div>
     <ul class="accounts__cards">
       @for (a of visible(); track a.id) {
       <li
@@ -171,7 +201,12 @@
             <div class="accounts__email">{{ a.email }}</div>
             @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
           </div>
-          <button mat-flat-button type="button" (click)="openEdit(a)">
+          <button
+            mat-flat-button
+            type="button"
+            [attr.aria-label]="editLabel(a)"
+            (click)="openEdit(a)"
+          >
             Modifier
           </button>
         </div>
@@ -179,9 +214,13 @@
           *ngTemplateOutlet="roles; context: { $implicit: a }"
         ></ng-container>
         <dl class="accounts__card-grid">
-          <div>
+          <div class="accounts__card-wide">
             <dt>Naissance</dt>
-            <dd>{{ a.birthDate | date: 'dd/MM/yyyy' }} · {{ a.age }} ans</dd>
+            <dd>
+              <span class="accounts__nowrap"
+                >{{ a.birthDate | date: 'dd/MM/yyyy' }}</span
+              >{{ ' ' }}<span class="accounts__nowrap">· {{ a.age }} ans</span>
+            </dd>
           </div>
           <div>
             <dt>Licence</dt>
@@ -195,7 +234,7 @@
             <dt>Équipes</dt>
             <dd>{{ a.teamIds.length ? teamNames(a) : '—' }}</dd>
           </div>
-          <div>
+          <div class="accounts__card-wide">
             <dt>Diplômes</dt>
             <dd>
               <ng-container
@@ -212,50 +251,72 @@
       <table class="accounts__table">
         <thead>
           <tr>
-            <th>
+            <th [attr.aria-sort]="ariaSort('lastName')">
               <button
                 type="button"
                 class="accounts__sort"
-                [attr.aria-sort]="ariaSort('lastName')"
                 (click)="setSort('lastName')"
               >
-                Nom
+                Nom@if (sortIcon('lastName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
-            <th>
+            <th [attr.aria-sort]="ariaSort('firstName')">
               <button
                 type="button"
                 class="accounts__sort"
                 (click)="setSort('firstName')"
               >
-                Prénom
+                Prénom@if (sortIcon('firstName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
-            <th>
+            <th [attr.aria-sort]="ariaSort('birthDate')">
               <button
                 type="button"
                 class="accounts__sort"
                 (click)="setSort('birthDate')"
               >
-                Naissance
+                Naissance@if (sortIcon('birthDate'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
-            <th class="accounts__num">
+            <th class="accounts__num" [attr.aria-sort]="ariaSort('age')">
               <button
                 type="button"
                 class="accounts__sort"
                 (click)="setSort('age')"
               >
-                Âge
+                Âge@if (sortIcon('age'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
-            <th class="accounts__num">
+            <th
+              class="accounts__num"
+              [attr.aria-sort]="ariaSort('licenceNumber')"
+            >
               <button
                 type="button"
                 class="accounts__sort"
                 (click)="setSort('licenceNumber')"
               >
-                Licence
+                Licence@if (sortIcon('licenceNumber'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
               </button>
             </th>
             <th>Catégorie</th>
@@ -307,7 +368,8 @@
               <button
                 mat-icon-button
                 type="button"
-                [attr.aria-label]="'Modifier le compte de ' + a.firstName + ' ' + a.lastName"
+                [attr.aria-label]="editLabel(a)"
+                [matTooltip]="editLabel(a)"
                 (click)="openEdit(a)"
               >
                 <mat-icon>edit</mat-icon>
@@ -318,9 +380,6 @@
         </tbody>
       </table>
     </div>
-    <p class="accounts__legend">
-      Tri par en-tête cliquable · pas de pagination · liseré noir = votre compte
-    </p>
     }
   </div>
 </app-page>

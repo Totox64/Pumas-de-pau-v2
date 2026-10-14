@@ -3,10 +3,12 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import type { EffectifDto } from '@pumas/shared-contracts';
+import type { EffectifDto, Role } from '@pumas/shared-contracts';
+import { AuthService } from '../../../core/auth/auth.service';
 import { Roster } from './roster';
 
 const ROSTER: EffectifDto = {
@@ -32,7 +34,7 @@ const ROSTER: EffectifDto = {
   ],
 };
 
-function setup(): {
+function setup(roles: readonly Role[] = ['coach']): {
   fixture: ReturnType<typeof TestBed.createComponent<Roster>>;
   httpMock: HttpTestingController;
 } {
@@ -43,6 +45,7 @@ function setup(): {
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      { provide: AuthService, useValue: { roles: signal(roles) } },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -118,8 +121,8 @@ describe('Roster — en-tête de page', () => {
     );
   });
 
-  it("n'a que l'Espace coach en fil d'Ariane et aucun lien vers le référentiel", () => {
-    const { fixture, httpMock } = setup();
+  it("pour un coach sans rôle bureau, n'a que l'Espace coach en fil d'Ariane et aucun lien vers le référentiel", () => {
+    const { fixture, httpMock } = setup(['coach']);
     fixture.detectChanges();
     httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
     fixture.detectChanges();
@@ -133,5 +136,17 @@ describe('Roster — en-tête de page', () => {
         (a.getAttribute('href') ?? '').startsWith('/referentiel'),
       ),
     ).toBe(false);
+  });
+
+  it("pour un bureau-admin coach, suit le référentiel jusqu'aux équipes", () => {
+    const { fixture, httpMock } = setup(['bureau-admin', 'coach']);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(
+      [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
+    ).toEqual(['/bureau-admin', '/referentiel', '/referentiel/equipes']);
   });
 });

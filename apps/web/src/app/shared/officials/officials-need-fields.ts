@@ -21,27 +21,26 @@ import type {
 import { POST_LABELS, levelCode } from './officials-display';
 
 /**
- * Saisie du besoin en officiels (design écran 05 / 08) : deux lignes
- * symétriques « nombre × niveau minimum » (arbitres, scoreurs). Composant
- * de formulaire (`ControlValueAccessor`) partagé par le dialogue d'équipe
- * (défaut) et le dialogue de match. Invariant du contrat tenu ici : nombre 0
- * ⇒ niveau `null` et sélecteur désactivé ; nombre > 0 ⇒ premier niveau
- * proposé si aucun n'est choisi.
+ * Input of the officials need (design screen 05 / 08): two symmetric
+ * "count × minimum level" lines (referees, scorers). Form component
+ * (`ControlValueAccessor`) shared by the team dialog (default) and the match
+ * dialog. Contract invariant enforced here: count 0 => level `null` and
+ * selector disabled; count > 0 => first offered level if none is chosen.
  */
 @Component({
-  selector: 'app-officiels-besoin-champs',
+  selector: 'app-officials-need-fields',
   imports: [ReactiveFormsModule, MatFormFieldModule, MatSelectModule],
-  templateUrl: './officiels-besoin-champs.html',
-  styleUrl: './officiels-besoin-champs.scss',
+  templateUrl: './officials-need-fields.html',
+  styleUrl: './officials-need-fields.scss',
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => OfficielsBesoinChamps),
+      useExisting: forwardRef(() => OfficialsNeedFields),
       multi: true,
     },
   ],
 })
-export class OfficielsBesoinChamps implements ControlValueAccessor {
+export class OfficialsNeedFields implements ControlValueAccessor {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -81,7 +80,7 @@ export class OfficielsBesoinChamps implements ControlValueAccessor {
     });
   }
 
-  /** 0 → niveau effacé et désactivé ; > 0 → activé, premier niveau par défaut. */
+  /** 0 → level cleared and disabled; > 0 → enabled, first level by default. */
   private syncLevel(post: OfficialPost, count: number): void {
     const level = this.form.controls[post].controls.minLevel;
     if (count === 0) {

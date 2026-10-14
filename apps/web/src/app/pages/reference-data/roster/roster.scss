@@ -1,3 +1,5 @@
+@use '../../../shared/styles/components' as charter;
+
 // Roster view (US-002 AC2): same pattern as the other reference data screens.
 .reference-data-screen {
   display: flex;
@@ -14,3 +16,5 @@
   margin-inline-start: 0.5rem;
   font-size: 0.75rem;
 }
+
+@include charter.standard-cards;

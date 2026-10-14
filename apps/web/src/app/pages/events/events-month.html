@@ -119,11 +119,14 @@
       >
         <div class="month__card-head">
           <span class="month__time"
-            >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}</span
+            >{{ timeOf(i.event.startsAt) }} → {{ timeOf(i.event.endsAt) }}@if
+            (iconOf(i); as icon) {
+            <mat-icon class="month__state" [attr.data-icon]="icon"
+              >{{ icon }}</mat-icon
+            >
+            }</span
           >
-          @if (iconOf(i); as icon) {
-          <mat-icon class="month__state">{{ icon }}</mat-icon> } @if
-          (statusOf(i) && i.officials; as o) {
+          @if (statusOf(i) && i.officials; as o) {
           <app-official-status data-testid="status" [officials]="o" />
           } @else {
           <span

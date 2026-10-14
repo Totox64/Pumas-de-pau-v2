@@ -47,13 +47,23 @@ export class Notifications {
   /** Unlock timer of the test button, cancelled if the page is left. */
   private unlockTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /**
+   * `non-supporte` covers two cases: the browser lacks the Push API (old or
+   * exotic browser), or the API exists but no service worker is active
+   * (private window, blocked service worker, dev server). Only the first one
+   * calls for another browser; the second one gets a "for now" message.
+   */
+  protected readonly pushApiMissing =
+    typeof globalThis.PushManager === 'undefined' ||
+    typeof globalThis.Notification === 'undefined';
+
   /** Platform block of the "permission denied" guide (only one shown). */
   protected readonly platformGuide = computed<
-    'android' | 'ios-installee' | 'ordinateur'
+    'android' | 'ios-installed' | 'desktop'
   >(() => {
     if (this.installation.plateforme() === 'android') return 'android';
-    if (this.installation.plateforme() === 'ios') return 'ios-installee';
-    return 'ordinateur';
+    if (this.installation.plateforme() === 'ios') return 'ios-installed';
+    return 'desktop';
   });
 
   constructor() {

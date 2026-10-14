@@ -47,8 +47,8 @@
       <mat-error>Trop long (max {{ textMax.title }} caractères).</mat-error> }
       @else {
       <mat-hint
-        >Facultatif. Sans titre, l'événement s'affiche « {{ derivedLabel() }}
-        ».</mat-hint
+        >Facultatif. Sans titre, l'événement s'affiche «&nbsp;{{ derivedLabel()
+        }}&nbsp;».</mat-hint
       >
       }</mat-form-field
     >
@@ -75,9 +75,7 @@
         (input)="markEndEdited()"
       />
       @if (data.mode === 'create') {
-      <mat-hint
-        >Défaut : début + 1 h 30, suit le début si non modifiée.</mat-hint
-      >
+      <mat-hint>Par défaut, 1 h 30 après le début.</mat-hint>
       } @if (form.controls.endsAt.hasError('required')) {
       <mat-error>La fin est obligatoire.</mat-error> } @else if
       (form.controls.endsAt.hasError('localDateTime')) {
@@ -128,7 +126,7 @@
           >{{ officialsSummary() }}</mat-panel-description
         >
       </mat-expansion-panel-header>
-      <app-officiels-besoin-champs
+      <app-officials-need-fields
         formControlName="officials"
         (focusin)="markOfficialsTouched()"
       />

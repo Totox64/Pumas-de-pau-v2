@@ -26,4 +26,16 @@ describe('CoachSpace (page protégée rôle coach — US-001)', () => {
         ?.textContent?.trim(),
     ).toBe('Espace coach');
   });
+
+  it('affiche un résumé destiné à l’utilisateur', () => {
+    TestBed.configureTestingModule({ imports: [CoachSpace] });
+    const fixture = TestBed.createComponent(CoachSpace);
+    fixture.detectChanges();
+    const summary = (fixture.nativeElement as HTMLElement).querySelector(
+      '.page__summary',
+    );
+    expect(summary?.textContent?.trim()).toBe(
+      'Vos équipes et leurs effectifs seront regroupés ici.',
+    );
+  });
 });

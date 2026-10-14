@@ -26,7 +26,8 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
  * `/` (no `//`, no `/\`, on the raw and the decoded value), has no control
  * character (C0, DEL, C1, U+2028/U+2029), and does not target `/login` or
  * `/register` (which would loop), checked on the decoded path with `?`, `/`,
- * `#` and `;` as boundaries. A
+ * `#` and `;` as boundaries, and has no parenthesis in its path (router
+ * outlet syntax could otherwise resolve to `/login`). A
  * malformed encoding is refused. The Angular router never leaves the origin,
  * but anything that is not an internal path is refused anyway (defense in
  * depth; UX only, DT-006).
@@ -44,5 +45,13 @@ export function safeReturnPath(value: string | null): string {
   if (decoded.startsWith('//') || decoded.startsWith('/\\')) return '/';
   if (CONTROL_CHARS.test(decoded)) return '/';
   if (/^\/(login|register)(?:$|[?/#;])/.test(decoded)) return '/';
+  // Router outlet syntax (`/(login)`, `/x(aux:login)`) would let the router
+  // resolve to `/login` behind the check above: no parenthesis in the path.
+  // The path is cut on the raw value, like the router does: an encoded `?`
+  // or `#` (`%3F`, `%23`) does not end it.
+  const rawPath = value.split(/[?#]/, 1)[0];
+  if (/[()]/.test(rawPath) || /[()]/.test(decodeURIComponent(rawPath))) {
+    return '/';
+  }
   return value;
 }

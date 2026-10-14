@@ -1,4 +1,5 @@
 import {
+  EVENTS_STAFFING_PENDING,
   OFFICIAL_POSTS,
   diplomaByCode,
   diplomaForLevel,
@@ -47,31 +48,31 @@ export function requirementSummary(req: OfficialsRequirement): string {
 }
 
 export type MyStatus =
-  'a-repondre' | 'present' | 'absent' | 'retenu' | 'non-retenu';
+  'to-answer' | 'present' | 'absent' | 'retained' | 'not-retained';
 
 export const MY_STATUS_LABELS: Readonly<Record<MyStatus, string>> = {
-  'a-repondre': 'À répondre',
+  'to-answer': 'À répondre',
   present: 'Présent',
   absent: 'Absent',
-  retenu: 'Retenu',
-  'non-retenu': 'Non retenu',
+  retained: 'Retenu',
+  'not-retained': 'Non retenu',
 };
 
 export const MY_STATUS_ORDER: readonly MyStatus[] = [
-  'a-repondre',
+  'to-answer',
   'present',
   'absent',
-  'retenu',
-  'non-retenu',
+  'retained',
+  'not-retained',
 ];
 
 /** Material icon of the personal status (monthly grid chip, `app-official-status` badge). */
 export const MY_STATUS_ICONS = {
-  'a-repondre': 'help',
+  'to-answer': 'help',
   present: 'check_circle',
   absent: 'cancel',
-  retenu: 'verified',
-  'non-retenu': 'remove_circle',
+  retained: 'verified',
+  'not-retained': 'remove_circle',
 } as const satisfies Record<MyStatus, string>;
 
 export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
@@ -80,9 +81,9 @@ export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   const m = s.mine;
   if (!m || !s.validated) return null;
-  if (!m.response) return m.eligiblePosts.length > 0 ? 'a-repondre' : null;
+  if (!m.response) return m.eligiblePosts.length > 0 ? 'to-answer' : null;
   if (m.response.response === 'absent') return 'absent';
-  if (s.locked) return m.retained ? 'retenu' : 'non-retenu';
+  if (s.locked) return m.retained ? 'retained' : 'not-retained';
   return 'present';
 }
 
@@ -90,9 +91,9 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
 export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
   const status = myStatus(s);
   if (!status) return null;
-  const r = s.mine?.response;
-  return status === 'present' && r?.response === 'present'
-    ? `${MY_STATUS_LABELS[status]} · ${postLabel(r.post)}`
+  const response = s.mine?.response;
+  return status === 'present' && response?.response === 'present'
+    ? `${MY_STATUS_LABELS[status]} · ${postLabel(response.post)}`
     : MY_STATUS_LABELS[status];
 }
 
@@ -118,23 +119,27 @@ export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
 }
 
 export type StaffingFilter =
-  'a-valider' | 'insuffisant' | 'complet' | 'verrouille' | 'non-verrouille';
+  | typeof EVENTS_STAFFING_PENDING
+  | 'insufficient'
+  | 'complete'
+  | 'locked'
+  | 'unlocked';
 
 export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   {
-    'a-valider': PENDING_LABEL,
-    insuffisant: 'Insuffisant',
-    complet: 'Complet',
-    verrouille: 'Verrouillé',
-    'non-verrouille': 'Non verrouillé',
+    [EVENTS_STAFFING_PENDING]: PENDING_LABEL,
+    insufficient: 'Insuffisant',
+    complete: 'Complet',
+    locked: 'Verrouillé',
+    unlocked: 'Non verrouillé',
   };
 
 export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = [
-  'a-valider',
-  'insuffisant',
-  'complet',
-  'verrouille',
-  'non-verrouille',
+  EVENTS_STAFFING_PENDING,
+  'insufficient',
+  'complete',
+  'locked',
+  'unlocked',
 ];
 
 export function matchesStaffing(
@@ -142,15 +147,15 @@ export function matchesStaffing(
   f: StaffingFilter,
 ): boolean {
   switch (f) {
-    case 'a-valider':
+    case EVENTS_STAFFING_PENDING:
       return !s.validated;
-    case 'insuffisant':
+    case 'insufficient':
       return s.validated && s.staffing === 'insufficient';
-    case 'complet':
+    case 'complete':
       return s.validated && s.staffing === 'complete';
-    case 'verrouille':
+    case 'locked':
       return s.locked;
-    case 'non-verrouille':
+    case 'unlocked':
       return !s.locked;
   }
 }

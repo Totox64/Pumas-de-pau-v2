@@ -1,3 +1,5 @@
+@use '../../../shared/styles/components' as charter;
+
 // Players screen (US-002): same pattern as `categories.scss`/`teams.scss`.
 .reference-data-screen {
   display: flex;
@@ -29,17 +31,25 @@
 .reference-data-screen__player-item {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding-block: 0.5rem;
+  gap: var(--space-4);
+  // Same inline padding as the `mat-list` items of the other screens.
+  padding: var(--space-2) var(--space-4);
 }
 
+// The team select goes under the name when both do not fit side by side.
 .reference-data-screen__player-main {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-2) var(--space-4);
+}
+
+.reference-data-screen__player-name {
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 .reference-data-screen__team-select {
@@ -51,3 +61,5 @@
   margin-inline-start: 0.5rem;
   font-size: 0.75rem;
 }
+
+@include charter.standard-cards;

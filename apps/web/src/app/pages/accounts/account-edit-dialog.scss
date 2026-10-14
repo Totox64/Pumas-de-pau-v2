@@ -1,0 +1,150 @@
+// `ViewEncapsulation.None` (see account-edit-dialog.ts): these rules are
+// global once the dialog has been opened, so every selector carries the
+// unique `account-edit` prefix or sits under the component tag (`:host` is not
+// processed without emulated encapsulation). Rules overriding Material add its
+// class, to outweigh Material's single-class selectors.
+
+// Charter corner (`--radius-modal`) on the dialog surface
+// (`panelClass: 'account-edit-dialog'`), through Material's shape token: the
+// surface is rendered around this component, hence the global rule.
+.account-edit-dialog {
+  --mat-dialog-container-shape: var(--radius-modal);
+}
+
+.account-edit__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--grey-200);
+}
+.account-edit__kicker {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pumas-gold-text);
+}
+// Material's dialog title padding and baseline strut are reset: the name
+// lines up with the kicker and the email, like the events dialogs.
+.account-edit__title.mat-mdc-dialog-title {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  &::before {
+    display: none;
+  }
+}
+.account-edit__meta {
+  margin: var(--space-1) 0 0;
+  color: var(--grey-700);
+  font: var(--mat-sys-body-small);
+}
+
+.account-edit__banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--mat-sys-error-container);
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  &--info {
+    border-left-color: var(--info);
+  }
+  &--inline {
+    margin-bottom: 0;
+  }
+}
+// Always-present live region (announced when the warning appears in it):
+// `display: contents` removes it from the layout, so empty it creates no gap.
+.account-edit__live {
+  display: contents;
+}
+
+.account-edit__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.account-edit__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+  @media (min-width: 600px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.account-edit__roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  legend {
+    padding: 0 var(--space-1);
+    color: var(--grey-700);
+    span {
+      color: var(--grey-400);
+      font-weight: 400;
+    }
+  }
+  mat-checkbox {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+.account-edit__help {
+  display: block;
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+.account-edit__note {
+  margin: var(--space-2) 0 0;
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+
+.account-edit__actions.mat-mdc-dialog-actions {
+  background: var(--grey-50);
+  padding: var(--space-4) var(--space-6);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+// Mobile: "Supprimer" (and its note) on their own line, "Annuler" and
+// "Enregistrer" side by side underneath.
+@media (max-width: 520px) {
+  .account-edit__actions .account-edit__delete,
+  .account-edit__actions .account-edit__help {
+    flex: 1 1 100%;
+  }
+}
+// Full-screen dialog (compact): the content grows so the grey actions bar
+// reaches the bottom of the screen instead of leaving a strip under it.
+@media (max-width: 959.98px) {
+  app-account-edit-dialog.mat-mdc-dialog-component-host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .account-edit__content.mat-mdc-dialog-content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+}
+.account-edit__spacer {
+  flex: 1;
+}
+// Destructive text button: set through Material's token, a plain `color`
+// loses to the `.mat-mdc-button` rule depending on style injection order.
+.account-edit__delete {
+  --mat-button-text-label-text-color: var(--loss);
+}

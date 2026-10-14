@@ -9,6 +9,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
@@ -35,6 +36,7 @@ import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
 @Component({
   selector: 'app-reference-data-players',
   imports: [
+    MatTooltip,
     ReactiveFormsModule,
     Page,
     MatButtonModule,

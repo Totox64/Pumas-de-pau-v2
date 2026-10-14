@@ -1,12 +1,12 @@
-<div class="besoin" [formGroup]="form">
+<div class="need" [formGroup]="form">
   @for (post of posts; track post) {
   <fieldset
-    class="besoin__line"
+    class="need__line"
     [formGroupName]="post"
     [attr.data-post]="post"
     (focusout)="touched()"
   >
-    <legend class="besoin__legend">{{ postLabels[post].plural }}</legend>
+    <legend class="need__legend">{{ postLabels[post].plural }}</legend>
     <mat-form-field appearance="outline" subscriptSizing="dynamic"
       ><mat-label>Nombre</mat-label>
       <mat-select formControlName="count">
@@ -23,7 +23,7 @@
     </mat-form-field>
   </fieldset>
   }
-  <p class="besoin__hint">
+  <p class="need__hint">
     Nombre à 0 : aucun officiel demandé sur ce poste, le niveau est effacé. Un
     niveau 2 couvre les postes de niveau 1 du même poste.
   </p>

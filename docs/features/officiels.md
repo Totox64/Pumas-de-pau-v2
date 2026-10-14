@@ -209,10 +209,12 @@ pas de bloc officiels. Pour un match dont le volet officiels est à valider
 (indicateur du volet, `validated` du détail), un bandeau « Officiels à valider »
 (icône `pending_actions`) remplace le bloc « Ma réponse » et indique à l'admin
 d'ajuster puis valider le besoin ; l'`officiel-admin` y édite le besoin
-(`app-officiels-besoin-champs`) et le bouton affiche « Valider le besoin » tant
+(`app-officials-need-fields`) et le bouton affiche « Valider le besoin » tant
 que le volet est à valider, « Enregistrer » ensuite
 (`PUT /events/:id/officiels/besoin`). Actions : Modifier/Supprimer (éditable), Présent/
-Absent avec choix du poste si plusieurs sont éligibles (`officiel`),
+Absent avec choix du poste si plusieurs sont éligibles (`officiel`) — sans
+poste éligible, le bloc « Ma réponse » l'explique (aucun officiel demandé sur
+ce match, ou diplômes insuffisants) et n'affiche pas les boutons —,
 Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`officiel-admin`). Les erreurs serveur sont mappées par code
 (`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
@@ -221,11 +223,12 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 Composants partagés (`apps/web/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
-  personnel (`myStatus` : à-répondre/présent/absent/retenu/non-retenu) et son
-  libellé (`myStatusLabel`, poste précisé une fois présent, ex. « Présent ·
-  Arbitre »), filtres statut/effectif, ligne d'effectif compacte
-  (`officialsLine`), icône et libellé « À valider » (`PENDING_ICON`,
-  `PENDING_LABEL`) et filtre Effectif `a-valider`.
+  personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
+  `not-retained`) et son libellé (`myStatusLabel`, poste précisé une fois
+  présent, ex. « Présent · Arbitre »), filtres statut/effectif, ligne
+  d'effectif compacte (`officialsLine`), icône et libellé « À valider »
+  (`PENDING_ICON`, `PENDING_LABEL`) et filtre Effectif `a-valider` (valeur
+  d'URL, `EVENTS_STAFFING_PENDING` du contrat).
 - `official-status.ts`/`.scss` (`app-official-status`) : pastille du statut
   personnel — icône `MY_STATUS_ICONS` + `myStatusLabel`, fond plein aux
   couleurs sémantiques (à répondre `--pending`, présent `--win`, absent
@@ -233,16 +236,16 @@ Composants partagés (`apps/web/src/app/shared/officials/`) :
   match) ; partagée à l'identique par la vue Liste des événements (lignes
   desktop et cartes compact), la carte du jour sélectionné de la vue Mois
   (compact) et le bloc « Ma réponse » de la modale de consultation.
-- `_statut-couleurs.scss` : source unique statut → couleurs, consommée par la
+- `_status-colors.scss` : source unique statut → couleurs, consommée par la
   pastille et par les points de la grille mensuelle compacte (même code
   couleur partout ; point gris moyen pour « non retenu »).
-- `officiels-besoin-champs.ts`/`.html` : champ de formulaire réutilisable
+- `officials-need-fields.ts`/`.html` : champ de formulaire réutilisable
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
 
 Page Événements (`events.ts`) : filtres **Statut** (à un `officiel`, sur
 son propre statut) et **Effectif** (à l'`officiel-admin`, sur
-`à valider`/`insuffisant`/`complet`/`verrouillé`/`non-verrouillé`) sont portés par le
+`a-valider`/`insufficient`/`complete`/`locked`/`unlocked`) sont portés par le
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
 type restent en chips inline sur desktop) ; un compteur « À répondre · n »
 accompagne le ⋮ pour un `officiel`, et « À valider · n » pour un
@@ -254,8 +257,8 @@ peut lui être proposé), sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu) comme en liste, un match affiche une seule icône
 Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
 par la liste et le mois) : le statut personnel de l'officiel en priorité
-(`MY_STATUS_ICONS` : à-répondre `help`, présent `check_circle`, absent
-`cancel`, retenu `verified`, non retenu `remove_circle`), sinon « à valider »
+(`MY_STATUS_ICONS` : `to-answer` `help`, `present` `check_circle`, `absent`
+`cancel`, `retained` `verified`, `not-retained` `remove_circle`), sinon « à valider »
 (`pending_actions`, état global `pendingFacets`), sinon le verrou (`lock`),
 sinon l'effectif insuffisant (`warning`).
 
@@ -263,18 +266,18 @@ Page Comptes (`apps/web/src/app/pages/accounts/`) : un `officiel-admin` sans
 `bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
 sans les actions d'édition complète ; seule action disponible,
 `compte-diplomes-dialog.ts` (`PUT /users/:id/diplomas`). Le dialogue
-d'édition complet (`compte-edit-dialog.ts`, réservé `bureau-admin`) porte en
+d'édition complet (`account-edit-dialog.ts`, réservé `bureau-admin`) porte en
 plus les cases `officiel`/`officiel-admin` et, si `officiel` est coché, les
 cases à cocher par diplôme (`OFFICIAL_DIPLOMAS`), enregistrées par un second
 appel dédié (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
-par défaut » (`app-officiels-besoin-champs`) sur la création/édition d'une
+par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
 Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
-`officiel-admin` (`canSeeComptes`), entrée « Événements » visible aussi à
-`officiel`/`officiel-admin` (`canSeeEvenements`).
+`officiel-admin` (`canSeeAccounts`), entrée « Événements » visible aussi à
+`officiel`/`officiel-admin` (`canSeeEvents`).
 
 ## Comment l'utiliser
 - **Répondre à un match** : se connecter avec un compte portant `officiel`,
@@ -375,10 +378,10 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
 - Front : `apps/web/src/app/pages/events/event-consultation-dialog.ts`,
   `apps/web/src/app/pages/events/event-dialog.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `compte-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
+  `account-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
   `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officials/` (`officials-display.ts`,
-  `officiels-besoin-champs.ts`, `official-status.ts`),
+  `officials-need-fields.ts`, `official-status.ts`),
   `apps/web/src/app/app.routes.ts`,
   `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre

@@ -192,7 +192,7 @@ describe('EventsMonth — compact', () => {
       [
         at('a', 10, 'entrainement'),
         at('b', 12, 'entrainement'),
-        at('c', 14, 'match', A_REPONDRE),
+        at('c', 14, 'match', TO_ANSWER),
       ],
       true,
     );
@@ -201,7 +201,7 @@ describe('EventsMonth — compact', () => {
       cell?.querySelectorAll('[data-testid="dot"]') ?? [],
     );
     expect(dots.map((d) => d.getAttribute('data-status'))).toEqual([
-      'a-repondre',
+      'to-answer',
       null,
       null,
     ]);
@@ -215,7 +215,7 @@ describe('EventsMonth — compact', () => {
         at('b', 12, 'match'),
         at('c', 14, 'match'),
         at('d', 16, 'match'),
-        at('e', 18, 'match', A_REPONDRE),
+        at('e', 18, 'match', TO_ANSWER),
       ],
       true,
     );
@@ -223,14 +223,14 @@ describe('EventsMonth — compact', () => {
     const dots = Array.from(
       cell?.querySelectorAll('[data-testid="dot"]') ?? [],
     );
-    // e (to answer) then a (first in input order, training).
+    // e (à répondre) then a (first in input order, training).
     expect(
       dots.map((d) => [
         d.getAttribute('data-status'),
         d.getAttribute('data-type'),
       ]),
     ).toEqual([
-      ['a-repondre', 'match'],
+      ['to-answer', 'match'],
       [null, 'entrainement'],
     ]);
     expect(
@@ -258,7 +258,7 @@ const SUMMARY = {
   mine: null,
 };
 
-const A_REPONDRE: Partial<EventListItemDto> = {
+const TO_ANSWER: Partial<EventListItemDto> = {
   officials: {
     ...SUMMARY,
     mine: {

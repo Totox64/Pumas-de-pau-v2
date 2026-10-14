@@ -292,6 +292,66 @@ describe('Events — vue par défaut et chargement', () => {
   });
 });
 
+describe('Events — mois vide', () => {
+  const emptyMonth = (el: HTMLElement) =>
+    el.querySelector('[data-testid="empty-month"]') as HTMLElement;
+
+  it('sur le mois courant : invitation à créer, sans « Revenir à aujourd’hui »', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain(
+      'Cliquez sur un jour de la grille',
+    );
+    expect(emptyMonth(el).textContent).not.toContain('Revenir à aujourd');
+  });
+
+  it('sur un autre mois : propose « Revenir à aujourd’hui »', () => {
+    const { http, c, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    c['setMonth']('2026-10');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain('Revenir à aujourd');
+  });
+
+  it('en compact, invite à toucher un jour puis le bouton « Nouvel événement »', () => {
+    const { http, c, el, fixture } = setup({ compact: true });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    c['setView']('mois');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).toContain(
+      'Touchez un jour de la grille, puis le bouton «\u00a0Nouvel événement\u00a0»',
+    );
+  });
+
+  it('pour un officiel qui ne crée pas d’événement : pas d’invitation à créer', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel'],
+      diplomas: ['AF1'],
+      teams: TEAMS.map((t) => ({ ...t, editable: false })),
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(emptyMonth(el).textContent).not.toContain('un jour de la grille');
+  });
+});
+
 describe('Events — navigation, filtres, dialogues', () => {
   it('changer de mois recharge la fenêtre ; passer en liste puis « Passé » charge 12 mois antichronologiques', () => {
     const { http, c, fixture } = setup();
@@ -304,7 +364,7 @@ describe('Events — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-10-01&to=2026-10-31')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriod']('passe');
+    c['setPeriod']('past');
     fixture.detectChanges();
     // A single reload: the effect only sees the final state (list + past).
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
@@ -323,7 +383,7 @@ describe('Events — navigation, filtres, dialogues', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [] });
     c['setView']('liste');
-    c['setPeriod']('passe');
+    c['setPeriod']('past');
     fixture.detectChanges();
     http.expectOne('/api/events?from=2025-09-21&to=2026-09-20').flush({
       events: [
@@ -379,7 +439,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     http.expectNone((r) => r.url.startsWith('/api/events?'));
   });
 
-  it('« Nouvel événement » ouvre le dialogue en création avec les équipes ; un clic sur un jour (desktop) pré-remplit la date', () => {
+  it('« Nouvel événement » ouvre le dialogue en création avec les équipes (desktop : ancré en haut, hauteur plafonnée) ; un clic sur un jour (desktop) pré-remplit la date', () => {
     const { http, c, dialogOpen } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -389,6 +449,8 @@ describe('Events — navigation, filtres, dialogues', () => {
       expect.anything(),
       expect.objectContaining({
         data: expect.objectContaining({ mode: 'create', teams: TEAMS }),
+        position: { top: '6vh' },
+        maxHeight: '88vh',
       }),
     );
     c['onDayClick']('2026-09-26');
@@ -417,7 +479,7 @@ describe('Events — navigation, filtres, dialogues', () => {
     expect(c['selectedDay']()).toBe('2026-09-26');
   });
 
-  it('compact : le FAB de création pré-remplit le jour sélectionné, ou part du jour courant sans sélection', () => {
+  it('compact : le FAB de création pré-remplit le jour sélectionné, ou part du jour courant sans sélection ; plein écran sans ancre ni plafond', () => {
     const { http, el, dialogOpen, fixture } = setup({
       compact: true,
       storedView: 'mois',
@@ -435,8 +497,12 @@ describe('Events — navigation, filtres, dialogues', () => {
           mode: 'create',
           initialDate: undefined,
         }),
+        height: '100dvh',
       }),
     );
+    const compactConfig = dialogOpen.mock.lastCall?.[1];
+    expect(compactConfig).not.toHaveProperty('position');
+    expect(compactConfig).not.toHaveProperty('maxHeight');
     fixture.componentInstance['onDayClick']('2026-09-26');
     fixture.detectChanges();
     fab().click();
@@ -537,6 +603,35 @@ describe('Events — navigation, filtres, dialogues', () => {
 });
 
 describe('Events — bouton de filtres ⋮', () => {
+  it('desktop : sans filtre actif, « Toutes » et « Tous » apparaissent sélectionnés', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    const selected = Array.from(
+      el.querySelectorAll('mat-chip-option.mat-mdc-chip-selected'),
+    ).map((c) => c.textContent?.trim());
+    expect(selected).toEqual(['Toutes', 'Tous']);
+  });
+
+  it('desktop : un clic sur « Toutes » déjà sélectionné le laisse sélectionné', () => {
+    const { http, el, fixture } = setup();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    const all = Array.from(el.querySelectorAll('mat-chip-option')).find(
+      (c) => c.textContent?.trim() === 'Toutes',
+    ) as HTMLElement;
+    (all.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(all.classList).toContain('mat-mdc-chip-selected');
+    expect(all.querySelector('button')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
   it('desktop sans rôle officiel : pas de ⋮, filtres équipe/type en ligne', () => {
     const { http, el } = setup();
     http
@@ -574,8 +669,8 @@ describe('Events — bouton de filtres ⋮', () => {
       showType: false,
     });
     expect(config.height).toBeUndefined();
-    config.data.onStaffing('verrouille');
-    expect(c['filterStaffing']()).toBe('verrouille');
+    config.data.onStaffing('locked');
+    expect(c['filterStaffing']()).toBe('locked');
   });
 
   it('desktop : la pastille ⋮ ne reflète que statut/effectif (équipe/type sont visibles en ligne)', () => {
@@ -586,7 +681,7 @@ describe('Events — bouton de filtres ⋮', () => {
     c['filterTeam'].set('t1');
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters-active"]')).toBeNull();
-    c['filterStaffing'].set('complet');
+    c['filterStaffing'].set('complete');
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters-active"]')).not.toBeNull();
   });
@@ -737,7 +832,7 @@ describe('Events — officiels', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="filters"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
-    c['setFilterStaffing']('verrouille');
+    c['setFilterStaffing']('locked');
     expect(c['visible']().map((i) => i.event.id)).toEqual(['m2']);
   });
 
@@ -995,7 +1090,7 @@ describe('Evenements — liens profonds (DF-010)', () => {
       .flush({ events: [] });
     expect(admin.c['filterStaffing']()).toBe('a-valider');
     expect(admin.c['view']()).toBe('liste');
-    expect(admin.c['period']()).toBe('a-venir');
+    expect(admin.c['period']()).toBe('upcoming');
     expect(localStorage.getItem('evenements.vue')).toBeNull();
     expect(nav).toHaveBeenCalledWith(
       [],
