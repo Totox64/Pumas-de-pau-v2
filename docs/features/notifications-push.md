@@ -247,14 +247,16 @@ PushNotification { type: string; title: string; body: string; url?: string }
 C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) :
 - `userIds` sont **résolus par l'appelant** (le service ne fait aucune
   requête de portée/périmètre) ; liste vide → aucun envoi.
-- Charge les abonnements des `userIds` (`listSubscriptionsOfUsers`, un compte
-  peut porter plusieurs appareils), lus par lots d'au plus 100 identifiants
-  liés (`D1_MAX_BOUND_PARAMETERS`, limite de la plateforme D1), dépose **une
-  ligne `push_outbox` par appareil** (`enqueueDeliveries`, un `batch` D1, 25
-  lignes par `INSERT`), puis lance un premier vidage (`drainOutbox`) dans la
-  même promesse.
-- **Ne rejette jamais** : un échec de lecture des abonnements, de dépôt ou de
-  vidage est loggé (`console.error`) et l'appel se termine normalement —
+- Dépose **une ligne `push_outbox` par appareil** des `userIds` (un compte
+  peut porter plusieurs appareils) par un `INSERT … SELECT` lu directement
+  dans `push_subscriptions` (`enqueueDeliveries`) : pas de lecture préalable,
+  donc un abonnement supprimé entre-temps ne fait échouer aucun autre
+  destinataire. Les identifiants sont découpés par lots de 97 (`D1_MAX_BOUND_PARAMETERS`
+  moins 3 paramètres de payload et d'horodatage), un `INSERT` par lot, tous
+  dans un seul `batch` D1 ; `next_attempt_at` et `created_at` portent l'heure
+  du Worker. Aucun abonnement trouvé → retour sans vidage ; sinon premier
+  vidage (`drainOutbox`) dans la même promesse.
+- **Ne rejette jamais** : un échec de dépôt ou de vidage est loggé (`console.error`) et l'appel se termine normalement —
   contrat attendu par un appelant `waitUntil` (une exception non gérée dans
   `waitUntil` n'a aucun endroit où atterrir).
 - À appeler via `runInBackground(c, ...)` (`waitUntil`), jamais sur le chemin
@@ -277,14 +279,18 @@ tout de suite) et le Cron Trigger (`apps/api/src/scheduled.ts`, handler
 purge). Un vidage traite au plus **un lot de 40 lignes** (`OUTBOX_BATCH_SIZE`,
 sous la limite de ~50 sous-requêtes, marge pour D1) :
 1. **Réclamation atomique** (`claimDue`) : un `UPDATE … RETURNING` pose
-   `claimed_at` sur les 40 plus anciennes lignes échues (`next_attempt_at`
-   passée, non réclamées ou réclamées depuis plus de 2 min,
-   `CLAIM_TIMEOUT_MS`), puis jointure avec les clés de l'abonnement. Deux
-   vidages concurrents ne réclament jamais la même ligne.
+   `claimed_at` et incrémente `attempts` sur les 40 lignes échues les plus
+   anciennes (`next_attempt_at` passée, non réclamées ou réclamées depuis plus
+   de 2 min, `CLAIM_TIMEOUT_MS`), triées par `(next_attempt_at, id)` pour
+   utiliser l'index d'échéance, puis jointure avec les clés de l'abonnement.
+   **Chaque réclamation compte comme une tentative.** Deux vidages concurrents
+   ne réclament jamais la même ligne.
 2. **Garde-fous par ligne** : ligne jetée si l'endpoint appartient désormais à
    un autre compte que le destinataire du dépôt (navigateur partagé :
    jamais d'envoi à un autre compte) ; ligne abandonnée (loggée) si son
-   payload est illisible.
+   payload est illisible ; ligne abandonnée (loggée) si elle a déjà été
+   réclamée plus de 7 fois (`OUTBOX_MAX_ATTEMPTS`), c'est-à-dire par des
+   vidages interrompus avant leur solde.
 3. **Envoi en parallèle** (`deliver`, `push/transport.ts`) : un `fetch` par
    appareil, borné à 10 s (`PUSH_FETCH_TIMEOUT_MS`), sans redirection suivie,
    endpoint revalidé contre la liste blanche avant chaque envoi (second garde
@@ -297,13 +303,13 @@ sous la limite de ~50 sous-requêtes, marge pour D1) :
 | `delivered` | 2xx | ligne supprimée |
 | `gone` | 404 / 410 | abonnement supprimé (lignes en cascade). Jamais sur `403` (clé VAPID refusée : rotation ou clé mal posée), classé `permanent` |
 | `permanent` | 3xx (redirection refusée), 4xx hors 429, endpoint hors liste blanche, chiffrement impossible | ligne supprimée |
-| `transient` | 429, 5xx, erreur réseau, timeout | rejeu : `attempts + 1`, `claimed_at` libéré, `next_attempt_at` = maintenant + 1 min × 4^n |
+| `transient` | 429, 5xx, erreur réseau, timeout | rejeu : `claimed_at` libéré, `next_attempt_at` = maintenant + 1 min × 4^(`attempts` - 1) |
 
    Le backoff (`RETRY_BASE_MS` = 1 min, `RETRY_FACTOR` = 4) donne des
-   rejeux à 1 min, 4 min, 16 min, ~1 h, ~4 h 15 puis ~17 h. Dès que le
-   prochain rejeu dépasserait 24 h après le dépôt (`OUTBOX_MAX_AGE_MS`,
-   aligné sur le TTL push), la ligne est abandonnée (loggée) : 7 tentatives
-   au plus.
+   rejeux à 1 min, 4 min, 16 min, ~1 h, ~4 h 15 puis ~17 h après les
+   tentatives 1 à 6. Dès que le prochain rejeu dépasserait 24 h après le
+   dépôt (`OUTBOX_MAX_AGE_MS`, aligné sur le TTL push), la ligne est
+   abandonnée (loggée) : 7 tentatives au plus, interruptions comprises.
 5. **Purge** (Cron seulement, `purgeExpired`) : les lignes de plus de 24 h
    disparaissent, filet de sécurité.
 
@@ -410,7 +416,7 @@ d'éviction). Le comptage étant lu hors du `batch`, deux `PUT` concurrents
 d'endpoints nouveaux pour un même compte peuvent dépasser le plafond d'un
 appareil, résorbé au `PUT` suivant (borne anti-abus souple). La suppression
 d'un compte purge ses abonnements en cascade.
-Index sur `user_id` (lecture par `listSubscriptionsOfUsers`).
+Index sur `user_id` (dépôt de la file, lecture par `listSubscriptionsOfUsers`).
 
 ### File d'envoi (`migrations/0009_push_outbox.sql`)
 Table `push_outbox` : une ligne = un envoi en attente vers un appareil.
@@ -421,7 +427,8 @@ notification, jamais de donnée identifiante de mineur), `attempts`,
 `next_attempt_at` (disponibilité, backoff), `claimed_at` (réclamation en
 cours, `NULL` = libre), `created_at` (horizon de 24 h). Horodatages ISO 8601
 UTC avec millisecondes, comparables comme du texte. Index sur
-`(next_attempt_at, claimed_at)` (réclamation) et `endpoint`. La suppression
+`(next_attempt_at, claimed_at)` (réclamation, triée par échéance), `endpoint`
+et `created_at` (purge). La suppression
 d'un abonnement ou d'un compte emporte ses lignes en cascade.
 
 ### Configuration — clés VAPID par environnement
@@ -494,10 +501,12 @@ DT-003, au même titre que `SESSION_SECRET`).
   plus 40 par minute (en plus du premier lot de l'émetteur). Un broadcast
   très large s'écoule sur plusieurs minutes ; si le budget CPU de 10 ms d'une
   invocation Cron déborde, `OUTBOX_BATCH_SIZE` est le seul levier à baisser.
-- **Livraison au moins une fois** (point de vigilance, décision humaine en
-  attente) : une réclamation orpheline (vidage interrompu avant le solde du
-  lot) est reprise après 2 min sans compter comme tentative, donc une ligne
-  déjà livrée peut être renvoyée à l'appareil (doublon de notification).
+- **Livraison au moins une fois, 7 fois au plus** : un vidage interrompu
+  après ses envois mais avant le solde du lot (limite CPU ou `waitUntil`,
+  D1 en échec) laisse ses lignes réclamées ; elles sont reprises après 2 min
+  et renvoyées (doublon de notification possible), chaque reprise comptant
+  comme une tentative. Au-delà de 7 réclamations, la ligne est abandonnée
+  (loggée) sans envoi.
 - **Rejeu borné à 24 h** : une ligne non livrée après 7 tentatives ou 24 h
   après son dépôt est abandonnée (loggée) sans notification à personne.
 - **Vérification uniquement manuelle sur un environnement déployé** : en
