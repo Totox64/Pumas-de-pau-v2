@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -90,6 +90,11 @@ function sameDiplomas(
  * errors mapped by code: on the field (`VALIDATION_ERROR`,
  * `LICENCE_ALREADY_USED`, `NOT_FOUND`) or in a banner (`LAST_ADMIN_FORBIDDEN`,
  * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input is never lost.
+ *
+ * `encapsulation: None`: the charter corner styles the Material dialog
+ * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
+ * component's view; its styles ship with this lazy dialog instead of the
+ * global `styles.scss` (DT-022), under the unique `account-edit` prefix.
  */
 @Component({
   selector: 'app-account-edit-dialog',
@@ -105,6 +110,7 @@ function sameDiplomas(
   ],
   templateUrl: './account-edit-dialog.html',
   styleUrl: './account-edit-dialog.scss',
+  encapsulation: ViewEncapsulation.None,
 })
 export class AccountEditDialog {
   protected readonly data = inject<AccountEditDialogData>(MAT_DIALOG_DATA);

@@ -40,18 +40,6 @@ body {
   height: 100%;
 }
 
-// Accounts dialog: charter corner (`--radius-modal`), Material does not
-// expose this radius by default.
-.account-dialog .mat-mdc-dialog-surface {
-  border-radius: var(--radius-modal);
-}
-// Events filters dialog (compact, full screen): the surface fills the whole
-// `100dvh` pane (instead of being centred at the content height), so the
-// actions bar stuck by the component reaches the bottom of the screen.
-.ev-filters-dialog .mat-mdc-dialog-surface {
-  height: 100%;
-}
-
 // Scrollable dialog content: thin scrollbar in the charter neutrals instead
 // of the platform one (arrows, wide grey track) inside rounded surfaces.
 .mat-mdc-dialog-content {

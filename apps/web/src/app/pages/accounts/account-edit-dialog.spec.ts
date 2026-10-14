@@ -181,11 +181,11 @@ describe('AccountEditDialog', () => {
     const live = warning?.parentElement;
     expect(live?.getAttribute('role')).toBe('status');
     expect(
-      live?.previousElementSibling?.classList.contains('edit__roles'),
+      live?.previousElementSibling?.classList.contains('account-edit__roles'),
     ).toBe(true);
-    expect(live?.nextElementSibling?.classList.contains('edit__roles')).toBe(
-      true,
-    );
+    expect(
+      live?.nextElementSibling?.classList.contains('account-edit__roles'),
+    ).toBe(true);
     // Back to the initial role set: the warning disappears.
     c['form'].controls.roles.controls.coach.setValue(true);
     fixture.detectChanges();

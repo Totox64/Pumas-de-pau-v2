@@ -4,6 +4,8 @@
 // Material host mixins (`filter-chips`, `standard-cards`) are included at the
 // root of a component stylesheet: the hosts (`mat-chip-option`, `mat-card`…)
 // sit in the component template, so the emulated encapsulation reaches them.
+// Under `ViewEncapsulation.None`, include them under the component tag
+// instead, or they would apply app-wide.
 // Element mixins (`text-link`) are included inside the element's own rule.
 
 // Filter chips: active in black / white, inactive on `--grey-50` with a

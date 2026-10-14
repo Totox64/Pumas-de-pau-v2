@@ -1,11 +1,11 @@
 <!-- account-edit-dialog.html -->
-<header class="edit__head">
+<header class="account-edit__head">
   <div>
-    <p class="edit__kicker">Modifier le compte</p>
-    <h2 mat-dialog-title class="edit__title">
+    <p class="account-edit__kicker">Modifier le compte</p>
+    <h2 mat-dialog-title class="account-edit__title">
       {{ data.account.firstName }} {{ data.account.lastName }}
     </h2>
-    <p class="edit__meta">
+    <p class="account-edit__meta">
       {{ data.isSelf ? 'Votre compte' : data.account.email + ' · email non
       modifiable' }}
     </p>
@@ -15,11 +15,11 @@
   </button>
 </header>
 
-<mat-dialog-content>
+<mat-dialog-content class="account-edit__content">
   @if (banner(); as b) {
   <div
-    class="edit__banner"
-    [class.edit__banner--info]="b.tone === 'info'"
+    class="account-edit__banner"
+    [class.account-edit__banner--info]="b.tone === 'info'"
     role="alert"
     data-testid="banner"
   >
@@ -30,8 +30,13 @@
     }
   </div>
   }
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="edit__form">
-    <div class="edit__row">
+  <form
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    novalidate
+    class="account-edit__form"
+  >
+    <div class="account-edit__row">
       <mat-form-field appearance="outline"
         ><mat-label>Nom</mat-label
         ><input matInput formControlName="lastName" /> @if
@@ -45,7 +50,7 @@
         <mat-error>Le prénom est obligatoire.</mat-error> }</mat-form-field
       >
     </div>
-    <div class="edit__row">
+    <div class="account-edit__row">
       <mat-form-field appearance="outline"
         ><mat-label>Date de naissance</mat-label
         ><input matInput type="date" formControlName="birthDate" />
@@ -92,28 +97,28 @@
         <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select
       >
     </mat-form-field>
-    <fieldset class="edit__roles" formGroupName="roles">
+    <fieldset class="account-edit__roles" formGroupName="roles">
       <legend>Rôles <span>— plusieurs possibles, ou aucun</span></legend>
       @for (r of roles; track r) {
       <mat-checkbox [formControlName]="r"
         ><strong
           >{{ r === 'bureau-admin' ? 'Bureau admin' : roleLabel(r) }}</strong
         >
-        <span class="edit__help"
+        <span class="account-edit__help"
           >{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer
           votre propre rôle bureau admin. Demandez à un autre membre du bureau.'
           : roleHelp[r] }}</span
         ></mat-checkbox
       >
       }
-      <p class="edit__note">
+      <p class="account-edit__note">
         Un changement de rôles s’applique à la prochaine connexion du membre.
       </p>
     </fieldset>
-    <div role="status" class="edit__live">
+    <div role="status" class="account-edit__live">
       @if (rolesChangedForSelf()) {
       <div
-        class="edit__banner edit__banner--info edit__banner--inline"
+        class="account-edit__banner account-edit__banner--info account-edit__banner--inline"
         data-testid="self-roles-warning"
       >
         <strong>Vous modifiez vos propres rôles</strong
@@ -124,25 +129,25 @@
       </div>
       }
     </div>
-    <fieldset class="edit__roles" formGroupName="diplomas">
+    <fieldset class="account-edit__roles" formGroupName="diplomas">
       <legend>
         Diplômes <span>— n'ouvrent un accès qu'avec le rôle Officiel</span>
       </legend>
       @for (d of diplomas; track d.code) {
       <mat-checkbox [formControlName]="d.code"
         ><strong>{{ d.short }}</strong
-        ><span class="edit__help">{{ d.label }}</span></mat-checkbox
+        ><span class="account-edit__help">{{ d.label }}</span></mat-checkbox
       >
       }
     </fieldset>
   </form>
 </mat-dialog-content>
 
-<mat-dialog-actions class="edit__actions">
+<mat-dialog-actions class="account-edit__actions">
   <button
     mat-button
     type="button"
-    class="edit__delete"
+    class="account-edit__delete"
     data-testid="delete"
     [disabled]="data.isSelf"
     (click)="askDelete()"
@@ -150,11 +155,11 @@
     Supprimer ce compte
   </button>
   @if (data.isSelf) {
-  <span class="edit__help"
+  <span class="account-edit__help"
     >La suppression est désactivée sur votre propre compte.</span
   >
   }
-  <span class="edit__spacer"></span>
+  <span class="account-edit__spacer"></span>
   <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
   <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">
     Enregistrer

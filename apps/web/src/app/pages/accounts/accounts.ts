@@ -312,7 +312,7 @@ export class Accounts implements OnInit {
           maxWidth: '100vw',
           height: compact ? '100dvh' : undefined,
           ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
-          panelClass: 'account-dialog',
+          panelClass: 'account-edit-dialog',
           autoFocus: 'first-tabbable',
         },
       )
