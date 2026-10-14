@@ -10,6 +10,8 @@ import {
 } from './outbox';
 import { deliver, pushServiceOrigin, type PushNotification } from './transport';
 
+export type { PushNotification } from './transport';
+
 /**
  * Push outbox orchestration (spec 2026-10-11, DT-043). Emitters call
  * `sendPush`: rows are enqueued then a first batch leaves at once; the Cron
@@ -113,7 +115,7 @@ export async function drainOutbox(
         // Claimed too many times without ever being settled (interrupted
         // drains): stop resending.
         console.error(
-          `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives interrompues (${origin})`,
+          `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives, la dernière interrompue (${origin})`,
         );
         done.push(row.id);
         summary.abandoned += 1;

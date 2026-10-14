@@ -6,7 +6,10 @@ import type { PushNotification } from './transport';
  * One row = one pending delivery to one device. Timestamps are ISO 8601 UTC
  * with milliseconds (`toISOString()`), lexicographically comparable with the
  * `strftime` defaults of the schema. SQL strings are reproduced verbatim by
- * the fake D1 (`testing/fake-bindings.ts`): change both together.
+ * the fake D1 (`testing/fake-bindings.ts`): change both together. The outbox
+ * reads and deletes `push_subscriptions` rows directly (enqueue `INSERT …
+ * SELECT`, claim join, `gone` purge) because these must be single D1
+ * statements: a change to the subscriptions schema must be mirrored here.
  */
 
 /** Deliveries per drain: 40 external fetches, under the free tier's 50
@@ -59,7 +62,7 @@ const placeholders = (n: number): string => Array(n).fill('?').join(', ');
 /**
  * One row per device of `userIds`, due immediately, inserted straight from
  * the subscriptions table (a subscription deleted meanwhile cannot break the
- * FK). Timestamps come from the Worker clock, like every comparison. Returns
+ * FK). `userIds` are deduplicated first. Timestamps come from the Worker clock, like every comparison. Returns
  * the number of rows created.
  */
 export async function enqueueDeliveries(
@@ -69,13 +72,14 @@ export async function enqueueDeliveries(
   now: Date,
 ): Promise<number> {
   if (userIds.length === 0) return 0;
+  const uniqueUserIds = [...new Set(userIds)];
   const payload = JSON.stringify(notification);
   const nowIso = now.toISOString();
   // 3 bound parameters besides the ids: payload and the two timestamps.
   const chunkSize = D1_MAX_BOUND_PARAMETERS - 3;
   const statements: D1PreparedStatement[] = [];
-  for (let i = 0; i < userIds.length; i += chunkSize) {
-    const chunk = userIds.slice(i, i + chunkSize);
+  for (let i = 0; i < uniqueUserIds.length; i += chunkSize) {
+    const chunk = uniqueUserIds.slice(i, i + chunkSize);
     statements.push(
       db
         .prepare(

@@ -6,7 +6,7 @@ import {
   genererClesAbonnement,
   genererClesVapid,
 } from '../testing/push-keys';
-import { listSubscriptionsOfUsers, upsertSubscription } from './subscriptions';
+import { upsertSubscription } from './subscriptions';
 import {
   deliver,
   sendToSubscriptions,
@@ -51,10 +51,8 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
       userId,
       ...keys,
     });
-    const [row] = await listSubscriptionsOfUsers(
-      fake as unknown as D1Database,
-      [userId],
-    );
+    const row = fake.pushSubscriptions.find((r) => r.endpoint === endpoint);
+    if (!row) throw new Error(`subscription not stored: ${endpoint}`);
     return row;
   }
 

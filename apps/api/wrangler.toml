@@ -52,7 +52,7 @@ VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 # ── Cron Trigger : vidage de la file push (push_outbox, DT-043) chaque
 #    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
 #    [env.staging] (un Cron par env, 5 par compte en free tier). Tick a vide
-#    = une requete D1 sans ligne. En local : `wrangler dev --test-scheduled`
+#    = deux requetes D1 (reclamation, purge). En local : `wrangler dev --test-scheduled`
 #    puis GET http://localhost:8787/__scheduled?cron=*+*+*+*+*
 [triggers]
 crons = ["* * * * *"]

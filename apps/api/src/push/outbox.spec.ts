@@ -101,6 +101,15 @@ describe('push_outbox (repository)', () => {
     expect(fake.pushOutbox).toHaveLength(150);
   });
 
+  it('enqueueDeliveries : un compte listé deux fois (au-delà de 97 ids) = une ligne par abonnement, pas deux', async () => {
+    const others = Array.from({ length: 100 }, (_, i) => `x${i}`);
+
+    const count = await enqueue(['u1', ...others, 'u1']);
+
+    expect(count).toBe(3);
+    expect(fake.pushOutbox).toHaveLength(3);
+  });
+
   it('enqueueDeliveries : liste vide = aucune requête', async () => {
     const prepare = vi.spyOn(fake, 'prepare');
     await expect(enqueue([])).resolves.toBe(0);

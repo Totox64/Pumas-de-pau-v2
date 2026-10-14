@@ -1,12 +1,10 @@
 import { vi } from 'vitest';
 import { FakeD1Database } from '../testing/fake-bindings';
 import {
-  D1_MAX_BOUND_PARAMETERS,
   MAX_SUBSCRIPTIONS_PER_ACCOUNT,
   deleteSubscriptionByEndpoint,
   deleteSubscriptionOfUser,
   getSubscription,
-  listSubscriptionsOfUsers,
   upsertSubscription,
 } from './subscriptions';
 
@@ -24,7 +22,7 @@ const sub = (endpoint: string, userId: string) => ({
 
 describe('push/subscriptions (repository D1)', () => {
   it('upsert : crée puis réassigne un endpoint à un autre compte', async () => {
-    const { d1 } = db();
+    const { d1, fake } = db();
     await upsertSubscription(
       d1,
       sub('https://fcm.googleapis.com/fcm/send/1', 'u1'),
@@ -39,34 +37,7 @@ describe('push/subscriptions (repository D1)', () => {
       'https://fcm.googleapis.com/fcm/send/1',
     );
     expect(row?.user_id).toBe('u2');
-    await expect(listSubscriptionsOfUsers(d1, ['u1'])).resolves.toEqual([]);
-  });
-
-  it('liste les abonnements de plusieurs utilisateurs (multi-appareils)', async () => {
-    const { d1 } = db();
-    await upsertSubscription(
-      d1,
-      sub('https://fcm.googleapis.com/fcm/send/a', 'u1'),
-    );
-    await upsertSubscription(
-      d1,
-      sub('https://fcm.googleapis.com/fcm/send/b', 'u1'),
-    );
-    await upsertSubscription(
-      d1,
-      sub('https://fcm.googleapis.com/fcm/send/c', 'u2'),
-    );
-    await upsertSubscription(
-      d1,
-      sub('https://fcm.googleapis.com/fcm/send/d', 'u3'),
-    );
-
-    const rows = await listSubscriptionsOfUsers(d1, ['u1', 'u2']);
-    expect(rows.map((r) => r.endpoint).sort()).toEqual([
-      'https://fcm.googleapis.com/fcm/send/a',
-      'https://fcm.googleapis.com/fcm/send/b',
-      'https://fcm.googleapis.com/fcm/send/c',
-    ]);
+    expect(fake.pushSubscriptions.some((r) => r.user_id === 'u1')).toBe(false);
   });
 
   it('deleteSubscriptionOfUser ne supprime pas l’abonnement d’un autre compte', async () => {
@@ -135,30 +106,6 @@ describe('push/subscriptions (repository D1)', () => {
     await fake.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
 
     expect(fake.pushSubscriptions).toHaveLength(0);
-  });
-
-  it('lit par lots de ≤ 100 paramètres liés (limite D1)', async () => {
-    const { d1, fake } = db();
-    const ids = Array.from({ length: 250 }, (_, i) => `u${i}`);
-    for (const id of ids) {
-      await upsertSubscription(
-        d1,
-        sub(`https://fcm.googleapis.com/fcm/send/${id}`, id),
-      );
-    }
-    const prepare = vi.spyOn(fake, 'prepare');
-
-    const rows = await listSubscriptionsOfUsers(d1, ids);
-
-    expect(D1_MAX_BOUND_PARAMETERS).toBe(100);
-    expect(rows).toHaveLength(250);
-    const queries = prepare.mock.calls.map(([sql]) => sql);
-    expect(queries).toHaveLength(3);
-    for (const sql of queries) {
-      expect((sql.match(/\?/g) ?? []).length).toBeLessThanOrEqual(
-        D1_MAX_BOUND_PARAMETERS,
-      );
-    }
   });
 });
 

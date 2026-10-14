@@ -371,6 +371,21 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       ]);
     });
 
+    it('une ligne réclamée au-delà du plafond est soldée sans envoi', async () => {
+      await enqueue(1);
+      fake.pushOutbox[0].attempts = OUTBOX_MAX_ATTEMPTS;
+
+      const summary = await drainOutbox(env);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(summary).toMatchObject({ abandoned: 1 });
+      expect(fake.pushOutbox).toEqual([]);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0]).toEqual([
+        `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives, la dernière interrompue (https://fcm.googleapis.com)`,
+      ]);
+    });
+
     it('une réclamation orpheline compte comme tentative : 7 envois au plus même si le solde échoue toujours', async () => {
       await enqueue(1);
       vi.spyOn(fake, 'batch').mockRejectedValue(new Error('d1 down'));
@@ -382,7 +397,7 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(OUTBOX_MAX_ATTEMPTS);
       expect(errorSpy.mock.calls.flat().map(String)).toContain(
-        `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives interrompues (https://fcm.googleapis.com)`,
+        `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives, la dernière interrompue (https://fcm.googleapis.com)`,
       );
     });
 

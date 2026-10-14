@@ -1,8 +1,7 @@
 import { eventsUrl, type Role } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
-import { sendPush } from '../push/send';
-import type { PushNotification } from '../push/transport';
+import { sendPush, type PushNotification } from '../push/send';
 import { reserveKvSlot } from '../push/kv-window';
 
 /**

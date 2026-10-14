@@ -104,23 +104,3 @@ export async function deleteSubscriptionByEndpoint(
     .bind(endpoint)
     .run();
 }
-
-/** Subscriptions of `userIds`, read in chunks of {@link D1_MAX_BOUND_PARAMETERS}. */
-export async function listSubscriptionsOfUsers(
-  db: D1Database,
-  userIds: readonly string[],
-): Promise<PushSubscriptionRow[]> {
-  const rows: PushSubscriptionRow[] = [];
-  for (let i = 0; i < userIds.length; i += D1_MAX_BOUND_PARAMETERS) {
-    const chunk = userIds.slice(i, i + D1_MAX_BOUND_PARAMETERS);
-    const placeholders = chunk.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT * FROM push_subscriptions WHERE user_id IN (${placeholders})`,
-      )
-      .bind(...chunk)
-      .all<PushSubscriptionRow>();
-    rows.push(...results);
-  }
-  return rows;
-}

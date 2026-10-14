@@ -379,14 +379,6 @@ export class FakeStatement {
           .map((r) => ({ endpoint: r.endpoint })) as T[],
       };
     }
-    if (sql.startsWith('SELECT * FROM push_subscriptions WHERE user_id IN')) {
-      const ids = a as string[];
-      return {
-        results: db.pushSubscriptions.filter((r) =>
-          ids.includes(r.user_id),
-        ) as T[],
-      };
-    }
     // ── push_outbox ──────────────────────────────────────────────────────
     if (
       sql.startsWith(
