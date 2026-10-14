@@ -706,15 +706,15 @@ courant**, pas l'historique du raisonnement.
   (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/
   réseau rejouent en backoff 1 min × 4^(n-1) jusqu'à 24 h après le dépôt : 7
   tentatives au plus, interruptions comprises ; le Cron purge au-delà de 24 h.
-  Endpoint passé à un autre compte : ligne jetée. Auto-test hors file.
+  Endpoint passé à un autre compte : ligne jetée ; auto-test hors file.
 - **Pourquoi** : 50 sous-requêtes externes par invocation en free tier (DT-002) :
   un émetteur broadcast ne tient pas dans une requête entrante ; Queues payantes.
 - **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ;
   Cron seul (un envoi unique attendrait 1 min) ; une ligne par compte (budget de
   fetchs imprécis) ; barème de retry fixe (horizon décorrélé du TTL).
-- **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/
-  jour/env (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser
-  `OUTBOX_BATCH_SIZE`) ; index d'échéance et `created_at` ; payload en clair en D1 (UE, non nominatif).
+- **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/jour/env
+  (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; index
+  d'échéance et `created_at` ; payload en clair en D1 (UE, jamais nominatif de mineur, DF-008).
 
 ---
 
