@@ -48,9 +48,11 @@
 // the very bottom of the viewport (otherwise short content would float in the
 // middle). Material caps the content at 65vh: lifted, so the content really
 // fills the full-screen pane. Desktop keeps the Material cap, like the other
-// dialogs (same breakpoint as `account-edit-dialog.scss`).
+// dialogs (same breakpoint as `account-edit-dialog.scss`). The host carries
+// Material's class so the rule outweighs its `display: contents` whatever the
+// style injection order.
 @media (max-width: 959.98px) {
-  :host {
+  :host(.mat-mdc-dialog-component-host) {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
