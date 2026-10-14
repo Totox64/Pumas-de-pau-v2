@@ -2,7 +2,7 @@ import type { PushSubscriptionRow } from './subscriptions';
 import type { PushNotification } from './transport';
 
 /**
- * D1 repository of the push outbox (raw SQL, DT-004; spec 2026-10-11, DT-042).
+ * D1 repository of the push outbox (raw SQL, DT-004; spec 2026-10-11, DT-043).
  * One row = one pending delivery to one device. Timestamps are ISO 8601 UTC
  * with milliseconds (`toISOString()`), lexicographically comparable with the
  * `strftime` defaults of the schema. SQL strings are reproduced verbatim by

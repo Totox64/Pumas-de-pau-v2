@@ -1,0 +1,197 @@
+import {
+  EVENT_ERROR_CODES,
+  EVENTS_QUERY_PARAMS,
+  EVENT_TYPES,
+  checkEventTimes,
+  eventsUrl,
+  isEventType,
+  parseOfficialsRequirementInput,
+  pendingFacets,
+  validLocalDate,
+  validLocalDateTime,
+  type MatchEventDto,
+  type TrainingEventDto,
+} from './events';
+import { REFERENTIEL_ERROR_CODES } from './referentiel';
+
+describe('EVENT_TYPES / isEventType', () => {
+  it('connaît exactement match et entrainement', () => {
+    expect(EVENT_TYPES).toEqual(['match', 'entrainement']);
+    expect(isEventType('match')).toBe(true);
+    expect(isEventType('entrainement')).toBe(true);
+    expect(isEventType('tournoi')).toBe(false);
+    expect(isEventType(null)).toBe(false);
+  });
+});
+
+describe('validLocalDate', () => {
+  it('accepte une date calendaire réelle', () => {
+    expect(validLocalDate('2026-09-21')).toBe('2026-09-21');
+    expect(validLocalDate('2028-02-29')).toBe('2028-02-29');
+  });
+  it('refuse format, jour inexistant et non-string', () => {
+    expect(validLocalDate('2026-9-21')).toBeNull();
+    expect(validLocalDate('2026-02-30')).toBeNull();
+    expect(validLocalDate('2026-13-01')).toBeNull();
+    expect(validLocalDate(20260921)).toBeNull();
+    expect(validLocalDate('2026-09-21T18:00')).toBeNull();
+  });
+});
+
+describe('validLocalDateTime', () => {
+  it('accepte YYYY-MM-DDTHH:mm réel', () => {
+    expect(validLocalDateTime('2026-09-21T18:00')).toBe('2026-09-21T18:00');
+    expect(validLocalDateTime('2026-09-21T00:00')).toBe('2026-09-21T00:00');
+    expect(validLocalDateTime('2026-09-21T23:59')).toBe('2026-09-21T23:59');
+  });
+  it('refuse 31 février, 24:00, secondes, suffixe Z, non-string', () => {
+    expect(validLocalDateTime('2026-02-31T18:00')).toBeNull();
+    expect(validLocalDateTime('2026-09-21T24:00')).toBeNull();
+    expect(validLocalDateTime('2026-09-21T18:60')).toBeNull();
+    expect(validLocalDateTime('2026-09-21T18:00:00')).toBeNull();
+    expect(validLocalDateTime('2026-09-21T18:00Z')).toBeNull();
+    expect(validLocalDateTime(undefined)).toBeNull();
+  });
+});
+
+describe('checkEventTimes', () => {
+  it('fin = début refusée, fin le lendemain acceptée', () => {
+    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T18:00', null)).toBe(
+      'END_NOT_AFTER_START',
+    );
+    expect(checkEventTimes('2026-09-21T18:00', '2026-09-21T17:00', null)).toBe(
+      'END_NOT_AFTER_START',
+    );
+    expect(
+      checkEventTimes('2026-09-21T18:00', '2026-09-22T01:00', null),
+    ).toBeNull();
+  });
+  it('rdv = début accepté, rdv après début refusé, rdv null accepté', () => {
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T18:00',
+      ),
+    ).toBeNull();
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T17:40',
+      ),
+    ).toBeNull();
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T19:30',
+        '2026-09-21T18:01',
+      ),
+    ).toBe('MEETING_AFTER_START');
+    expect(
+      checkEventTimes('2026-09-21T18:00', '2026-09-21T19:30', null),
+    ).toBeNull();
+  });
+  it('signale la fin avant le rendez-vous', () => {
+    expect(
+      checkEventTimes(
+        '2026-09-21T18:00',
+        '2026-09-21T18:00',
+        '2026-09-21T19:00',
+      ),
+    ).toBe('END_NOT_AFTER_START');
+  });
+});
+
+describe('REFERENTIEL_ERROR_CODES', () => {
+  it('expose TEAM_HAS_EVENTS', () => {
+    expect(REFERENTIEL_ERROR_CODES.TEAM_HAS_EVENTS).toBe('TEAM_HAS_EVENTS');
+  });
+});
+
+describe('codes d’erreur officiels', () => {
+  it('expose MATCH_LOCKED, MATCH_STARTED, NOT_ELIGIBLE, NOT_A_MATCH', () => {
+    expect(EVENT_ERROR_CODES).toMatchObject({
+      MATCH_LOCKED: 'MATCH_LOCKED',
+      MATCH_STARTED: 'MATCH_STARTED',
+      NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+      NOT_A_MATCH: 'NOT_A_MATCH',
+    });
+  });
+});
+
+const MATCH: MatchEventDto = {
+  id: 'e1',
+  teamId: 't1',
+  type: 'match',
+  title: null,
+  startsAt: '2026-09-26T13:00',
+  endsAt: '2026-09-26T15:00',
+  meetingAt: null,
+  location: null,
+  notes: null,
+  officials: {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  },
+  locked: false,
+  lockedAt: null,
+  officialsValidatedAt: null,
+  createdAt: '',
+  updatedAt: '',
+};
+
+describe('pendingFacets', () => {
+  it('un match sans validation du besoin porte le volet officials en attente', () => {
+    expect(pendingFacets(MATCH)).toEqual(['officials']);
+  });
+  it('un match validé et un entraînement ne portent aucun volet en attente', () => {
+    expect(
+      pendingFacets({
+        ...MATCH,
+        officialsValidatedAt: '2026-09-20T10:00:00.000Z',
+      }),
+    ).toEqual([]);
+    const training: TrainingEventDto = {
+      ...MATCH,
+      type: 'entrainement',
+    } as TrainingEventDto;
+    expect(pendingFacets(training)).toEqual([]);
+  });
+});
+
+describe('parseOfficialsRequirementInput', () => {
+  it('accepte { officials } valide, refuse un corps sans officials ou invalide', () => {
+    expect(
+      parseOfficialsRequirementInput({ officials: MATCH.officials }),
+    ).toEqual({ officials: MATCH.officials });
+    expect(parseOfficialsRequirementInput({})).toBeNull();
+    expect(parseOfficialsRequirementInput(null)).toBeNull();
+    expect(
+      parseOfficialsRequirementInput({
+        officials: {
+          arbitre: { count: 1, minLevel: null },
+          scoreur: { count: 0, minLevel: null },
+        },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('eventsUrl', () => {
+  it('lien vers un évènement et vers la liste filtrée « à valider »', () => {
+    expect(eventsUrl({ eventId: 'abc' })).toBe('/evenements?evenement=abc');
+    expect(eventsUrl({ staffing: 'a-valider' })).toBe(
+      '/evenements?effectif=a-valider',
+    );
+    expect(EVENTS_QUERY_PARAMS).toEqual({
+      event: 'evenement',
+      staffing: 'effectif',
+    });
+  });
+  it('encode un id contenant des caractères réservés', () => {
+    expect(eventsUrl({ eventId: 'a b&c' })).toBe(
+      '/evenements?evenement=a%20b%26c',
+    );
+  });
+});

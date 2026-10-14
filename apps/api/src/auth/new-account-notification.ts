@@ -15,7 +15,7 @@ import { UserRepository } from './users';
  *   construction), nor the KV key, nor the logs.
  * - Scheduled via `runInBackground` (`http/background-task.ts`) by
  *   `routes/auth.ts`: **never rejects** (an unhandled exception inside
- *   `waitUntil` has nowhere to land), queued in the push outbox (DT-042): transient failures are retried, the emitter still never rejects.
+ *   `waitUntil` has nowhere to land), queued in the push outbox (DT-043): transient failures are retried, the emitter still never rejects.
  * - Anti-burst window: `register` is public, a burst of registrations must
  *   not become a burst of pushes. About one send per
  *   {@link NEW_ACCOUNT_MIN_INTERVAL_MS}, timestamped in the `CACHE` KV (same

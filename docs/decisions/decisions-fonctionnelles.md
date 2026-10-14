@@ -128,29 +128,31 @@ pas l'historique du raisonnement.
   est un jeu distinct, inhérent à l'administration des comptes, et reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
-- 2026-09-22 · actée · liens : DF-001, DF-003, DF-006, DT-032, DT-034, DT-035 · arbitrage humain
+- 2026-09-22 · actée · liens : DF-001, DF-003, DF-006, DF-010, DT-032, DT-034, DT-035 · arbitrage humain
 - **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (AF1, AF2, SF1, SF2, UC
   Règle) ; un niveau N couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC
   Règle n'ouvre aucun poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum ×
-  nombre), copié du défaut de l'équipe à la création. Un officiel voit les matchs où il est éligible
-  ou a répondu, et répond Présent sur **un seul** poste ou Absent, jusqu'au verrouillage et avant le
-  début du match. L'`officiel-admin` voit tous les matchs, gère les diplômes des officiels depuis
-  `/comptes`, et verrouille par match des présents encore éligibles, plus ou moins que le besoin ;
-  déverrouillage possible, réponses conservées. Un match verrouillé fige besoin, type et
-  suppression. Effectif insuffisant signalé quand un poste n'est pas couvert (présents avant verrou,
-  retenus après).
+  nombre), **proposé** depuis le défaut de l'équipe à la création et **validé par
+  l'`officiel-admin`** (DF-010) ; lui seul le modifie ensuite. Un officiel voit les matchs au
+  besoin validé où il est éligible ou a répondu, et répond Présent sur **un seul** poste ou
+  Absent, jusqu'au verrouillage et avant le début du match. L'`officiel-admin` voit tous les
+  matchs, gère les diplômes des officiels depuis `/comptes`, et verrouille par match (besoin
+  validé requis) des présents encore éligibles, plus ou moins que le besoin ; déverrouillage
+  possible, réponses conservées. Un match verrouillé fige besoin, type et suppression. Effectif
+  insuffisant signalé quand un poste n'est pas couvert (présents avant verrou, retenus après).
 - **Pourquoi** : le club doit pourvoir chaque match en officiels diplômés et tracer qui officie,
   sans exposer les réponses hors de l'admin.
 - **Écarté** : référentiel de diplômes géré en base (YAGNI) ; plusieurs niveaux par poste sur un
-  match (l'admin choisit au verrouillage) ; retenir un silencieux ou un absent ; notifications.
+  match (l'admin choisit au verrouillage) ; retenir un silencieux ou un absent ; besoin fixé par
+  le coach ou le bureau (ce n'est pas leur rôle, DF-010).
 - **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
   des réponses réservé à l'admin ; péremption des diplômes hors périmètre (colonne réservée).
 
 ### [DF-008] Notifications push opt-in
-- 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DT-006, DT-038 · arbitrage humain
-- **Décision** : socle de notifications push dont le seul émetteur métier est la
-  notification du bureau à l'inscription (DF-009) ; DF-007 reste inchangé, aucun
-  événement officiel (DF-007) ne déclenche d'envoi. Opt-in explicite par appareil depuis
+- 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
+- **Décision** : socle de notifications push dont les émetteurs métier sont la
+  notification du bureau à l'inscription (DF-009) et les deux notifications du volet
+  officiels des matchs (DF-010). Opt-in explicite par appareil depuis
   `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion désabonne
   aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de nominatif
   de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
@@ -160,7 +162,7 @@ pas l'historique du raisonnement.
   un appareil partagé, le compte suivant ne doit pas recevoir les notifications du
   précédent.
 - **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
-  avoir plusieurs appareils) ; catégories filtrables (YAGNI, un seul émetteur).
+  avoir plusieurs appareils) ; catégories filtrables (YAGNI, émetteurs peu nombreux et ciblés).
 - **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et
   n'a pas de granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
 
@@ -183,3 +185,24 @@ pas l'historique du raisonnement.
 - **Impact** : un compte arrivé dans la fenêtre d'un précédent déjà traité n'est vu
   qu'au prochain passage sur `/comptes` ; `officiel-admin` n'est pas notifié (ne peut
   pas attribuer de rôle) ; destinataires résolus à l'envoi ; ni retry ni rappel.
+
+### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
+- 2026-10-11 · actée · liens : DF-007, DF-008, DT-032, DT-034, DT-035, DT-038, DT-042 · arbitrage humain
+- **Décision** : un évènement est découpé en **volets**, chacun rattaché à un rôle propriétaire,
+  seul à le voir à la création et à le valider ensuite ; un volet non validé rend l'évènement
+  « à valider ». Premier volet : officiels d'un match, propriétaire `officiel-admin` seul (un
+  `bureau-admin` sans ce rôle ne le voit pas). À la création par un non-propriétaire, le serveur
+  recopie le défaut de l'équipe (0 × 0 sinon) comme proposition ; l'admin la valide d'un geste.
+  Un match à valider est invisible des officiels ; verrou et réponse y sont refusés. Le volet
+  reste validé quoi que modifie le coach ; seul le passage en entraînement le supprime. Push,
+  sans titre libre, pour un match à venir seulement : « Officiels à valider » aux `officiel-admin`
+  (hors appelant), au plus un par fenêtre de 10 min, clic vers `/evenements` filtré « À valider » ;
+  « Match à pourvoir » aux officiels éligibles (hors appelant) à la première validation d'un
+  besoin non vide, clic vers le match. Pas de dévalidation.
+- **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; d'autres volets suivront.
+- **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour en
+  « à valider » sur modification du coach ; une notification admin par match (rafale) ;
+  notification générique aux officiels ; re-notification au changement de besoin.
+- **Impact** : matchs existants réputés validés ; le coach ne règle pas le besoin ; un besoin
+  0 × 0 validé ne notifie personne ; « match à pourvoir » passe par la file d'envoi push
+  (DT-043) : 40 appareils servis aussitôt, les suivants dans la minute.

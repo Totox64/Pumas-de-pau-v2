@@ -5,7 +5,7 @@ import { scheduled } from './scheduled';
 
 vi.mock('./push/send', () => ({ drainOutbox: vi.fn() }));
 
-describe('handler scheduled (Cron Trigger, DT-042)', () => {
+describe('handler scheduled (Cron Trigger, DT-043)', () => {
   const drainMock = vi.mocked(drainOutbox);
   const env = {} as Bindings;
   const controller = {

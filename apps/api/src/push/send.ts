@@ -14,7 +14,7 @@ import {
 import { deliver, pushServiceOrigin, type PushNotification } from './transport';
 
 /**
- * Push outbox orchestration (spec 2026-10-11, DT-042). Emitters call
+ * Push outbox orchestration (spec 2026-10-11, DT-043). Emitters call
  * `sendPush`: rows are enqueued then a first batch leaves at once; the Cron
  * (`scheduled.ts`) drains the rest every minute. Neither function ever
  * rejects (`waitUntil` and scheduled handler contracts).

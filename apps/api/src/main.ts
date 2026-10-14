@@ -3,7 +3,7 @@
  *
  * Cloudflare loads the `default` export (module Worker format): `fetch` is
  * the Hono instance, `scheduled` the Cron Trigger handler (push outbox,
- * DT-042). The real Worker is bundled and deployed by **wrangler**
+ * DT-043). The real Worker is bundled and deployed by **wrangler**
  * (`wrangler dev` / `deploy`), never by Terraform (DT-003 boundary). The
  * `nx build api` target only validates the TypeScript compilation in CI.
  */

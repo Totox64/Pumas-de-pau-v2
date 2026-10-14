@@ -1,16 +1,17 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   AUTH_ERROR_CODES,
-  EVENEMENTS_ERROR_CODES,
+  EMPTY_REQUIREMENT,
+  EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
   OFFICIAL_POSTS,
   checkEventTimes,
   isEventType,
   parseLockRequest,
+  parseOfficialsRequirementInput,
   parseRequirement,
   parseResponse,
-  sameRequirement,
   validLocalDate,
   validLocalDateTime,
 } from '@pumas/shared-contracts';
@@ -19,8 +20,12 @@ import type {
   EventListItemDto,
   EventTeamDto,
   EventsQuery,
+  MatchEventDto,
+  OfficialsRequirement,
+  TeamDto,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { runInBackground } from '../http/background-task';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAnyRole } from '../middleware/auth';
@@ -36,20 +41,23 @@ import {
   type OfficialsIndex,
 } from '../evenements/access';
 import { nowLocal } from '../evenements/clock';
-import { EventRepository } from '../evenements/events';
+import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
+import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { OfficialResponseRepository } from '../evenements/official-responses';
+import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Événements sportifs (spec 2026-09-21 ; besoin en officiels, spec
- * 2026-09-22). Les routes sont ouvertes aux **quatre rôles** (coach,
- * bureau-admin, officiel, officiel-admin, indépendants, DT-032) ; l'union des
- * périmètres est résolue à chaque requête par `resolveAccess` (`scope.ts`) et
- * appliquée **côté serveur** (DT-006) via les projections pures d'`access.ts`.
+ * Sports events (spec 2026-09-21; officials requirement, spec 2026-09-22;
+ * facets validated by role, spec 2026-10-11 / DT-042). Routes are open to the
+ * **four independent roles** (coach, bureau-admin, officiel, officiel-admin,
+ * DT-032); the union of scopes is resolved on every request by
+ * `resolveAccess` (`scope.ts`) and enforced **server side** (DT-006) through
+ * the pure projections of `access.ts`.
  */
 
-/** Officiels du club (comptes `officiel` + diplômes), index par id — chargés une fois par requête. */
+/** Club officials (`officiel` accounts + diplomas), indexed by id — loaded once per request. */
 async function loadOfficials(db: D1Database): Promise<OfficialsIndex> {
   return indexOfficials(
     (await new UserRepository(db).listOfficials()).map((u) => ({
@@ -61,12 +69,40 @@ async function loadOfficials(db: D1Database): Promise<OfficialsIndex> {
   );
 }
 
-/** Un compte officiel / officiel-admin voit toutes les équipes du club (noms non personnels). */
+/** An officiel / officiel-admin account sees every club team (names are not personal data). */
 function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
 }
 
-/** Jours inclusifs entre deux dates `YYYY-MM-DD` déjà validées (`from` ≤ `to`). */
+/** Proposal for a non-owner creator: the team default, else 0 × 0 (facet pending). */
+function teamProposal(team: TeamDto): OfficialsRequirement {
+  return team.officialDefaults ?? EMPTY_REQUIREMENT;
+}
+
+/**
+ * Schedules the right emitter after a match was written (never on the response
+ * path), chosen by the **officials facet** itself: pending → its owners
+ * (officiel-admin) are asked to validate; validated → eligible officials.
+ * A pending match already started stays pending but triggers no push (nothing
+ * left to validate in time).
+ */
+function notifyAfterMatchWrite(
+  c: Context<AppEnv>,
+  event: MatchEventDto,
+  teamName: string,
+  callerId: string,
+): void {
+  if (event.officialsValidatedAt === null) {
+    if (event.startsAt > nowLocal())
+      runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
+  } else
+    runInBackground(
+      c,
+      notifyEligibleOfficialsOfOpenMatch(c.env, event, teamName, callerId),
+    );
+}
+
+/** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
 function windowDays(from: string, to: string): number {
   const utcMs = (d: string) =>
     Date.UTC(
@@ -77,7 +113,7 @@ function windowDays(from: string, to: string): number {
   return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
 }
 
-/** Parse `from` / `to` / `teamId` / `type` ; `null` si la fenêtre est absente, invalide ou trop large. */
+/** Parses `from` / `to` / `teamId` / `type`; `null` when the window is missing, invalid or too wide. */
 function parseQuery(
   params: Record<string, string | undefined>,
 ): EventsQuery | null {
@@ -101,8 +137,8 @@ function parseQuery(
 }
 
 /**
- * Chaîne optionnelle : `null`/absent → `null`, string → trim (vide → `null`),
- * dépassant `max` caractères ou non-string → invalide (`undefined`).
+ * Optional string: `null`/missing → `null`, string → trimmed (empty → `null`),
+ * longer than `max` characters or not a string → invalid (`undefined`).
  */
 function optionalText(value: unknown, max: number): string | null | undefined {
   if (value === null || value === undefined) return null;
@@ -112,8 +148,15 @@ function optionalText(value: unknown, max: number): string | null | undefined {
   return t.length <= max ? t : undefined;
 }
 
-/** Valide un `EventInput` complet (format + règles temporelles) ; `null` si invalide. */
-function parseInput(body: unknown): EventInput | null {
+/**
+ * Validates a full `EventInput` (format + time rules); `null` when invalid.
+ * `officials` is only accepted on a match and when `allowOfficials` (creation);
+ * on update the requirement goes through `/officiels/besoin`.
+ */
+function parseInput(
+  body: unknown,
+  options: { allowOfficials: boolean },
+): EventInput | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
   const teamId =
@@ -142,6 +185,8 @@ function parseInput(body: unknown): EventInput | null {
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
   const base = { teamId, title, startsAt, endsAt, meetingAt, location, notes };
   if (type === 'match') {
+    if (b['officials'] === undefined) return { ...base, type: 'match' };
+    if (!options.allowOfficials) return null;
     const officials = parseRequirement(b['officials']);
     if (!officials) return null;
     return { ...base, type: 'match', officials };
@@ -171,7 +216,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Fenêtre from/to (YYYY-MM-DD) requise, filtres invalides.',
       );
     const access = await resolveAccess(c.env.DB, c.get('session'));
@@ -183,7 +228,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
     }
@@ -223,7 +268,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const own = event
       ? await new OfficialResponseRepository(c.env.DB).listForEvent(id)
       : [];
-    // Inexistant OU invisible → même 404 (pas d'oracle d'existence).
+    // Missing OR invisible → same 404 (no existence oracle).
     if (
       !event ||
       !canSee(
@@ -235,7 +280,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -243,7 +288,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     return c.json(
@@ -259,13 +304,138 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
-  .post('/events', anyRole, async (c) => {
-    const input = parseInput(await readJson(c));
+  .put('/events/:id/officiels/besoin', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    if (!access.officialsAdmin)
+      return error(
+        c,
+        403,
+        AUTH_ERROR_CODES.FORBIDDEN,
+        'Rôle officiel-admin requis.',
+      );
+    const events = new EventRepository(c.env.DB);
+    const event = await events.findById(id);
+    // Missing OR invisible (training outside the editable scope) → same 404.
+    if (!event || !canSee(access, event, undefined))
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    if (event.type !== 'match')
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
+        'Un entraînement ne porte pas d’officiels.',
+      );
+    const input = parseOfficialsRequirementInput(await readJson(c));
     if (!input)
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
+        'Besoin invalide.',
+      );
+    // Lock and "first validation" are decided atomically by the write itself
+    // (a concurrent lock or validation since the read above is honoured).
+    const outcome = await events.validateOfficials(
+      id,
+      input.officials,
+      access.userId,
+    );
+    if (outcome === 'locked')
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
+        'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin.',
+      );
+    const updated = outcome === 'missing' ? null : await events.findById(id);
+    if (!updated || updated.type !== 'match')
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    if (outcome === 'first') {
+      const team = await new TeamRepository(c.env.DB).findById(updated.teamId);
+      // Unknown team: skip the push rather than send a nameless notification.
+      if (team)
+        runInBackground(
+          c,
+          notifyEligibleOfficialsOfOpenMatch(
+            c.env,
+            updated,
+            team.name,
+            access.userId,
+          ),
+        );
+    }
+    const responses = new OfficialResponseRepository(c.env.DB);
+    return c.json(
+      {
+        event: updated,
+        officials: buildDetail(
+          access,
+          updated,
+          await responses.listForEvent(id),
+          await loadOfficials(c.env.DB),
+          nowLocal(),
+        ),
+      },
+      200,
+    );
+  })
+  .get('/events/:id', anyRole, async (c) => {
+    const id = c.req.param('id');
+    const event = await new EventRepository(c.env.DB).findById(id);
+    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const own = event
+      ? await new OfficialResponseRepository(c.env.DB).listForEvent(id)
+      : [];
+    // Missing OR invisible (a pending match for an official included) → same
+    // 404 (no existence oracle).
+    if (
+      !event ||
+      !canSee(
+        access,
+        event,
+        own.find((r) => r.user_id === access.userId),
+      )
+    )
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    const item: EventListItemDto = {
+      event,
+      editable: isEditable(access, event),
+      officials:
+        event.type === 'match'
+          ? buildSummary(
+              access,
+              event,
+              own,
+              await loadOfficials(c.env.DB),
+              nowLocal(),
+            )
+          : null,
+    };
+    return c.json(item, 200);
+  })
+  .post('/events', anyRole, async (c) => {
+    const input = parseInput(await readJson(c), { allowOfficials: true });
+    if (!input)
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
     const access = await resolveAccess(c.env.DB, c.get('session'));
@@ -273,17 +443,31 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
-    if (!(await new TeamRepository(c.env.DB).findById(input.teamId)))
-      return error(
-        c,
-        404,
-        EVENEMENTS_ERROR_CODES.NOT_FOUND,
-        'Équipe introuvable.',
-      );
-    const event = await new EventRepository(c.env.DB).create(input);
+    const team = await new TeamRepository(c.env.DB).findById(input.teamId);
+    if (!team)
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+    // Officials facet (DF-010): an officiel-admin may set the requirement and
+    // the match is born validated; anyone else gets the team default as a
+    // proposal, pending validation.
+    let seed: MatchOfficialsSeed | null = null;
+    if (input.type === 'match') {
+      if (input.officials) {
+        if (!access.officialsAdmin)
+          return error(
+            c,
+            403,
+            AUTH_ERROR_CODES.FORBIDDEN,
+            'Rôle officiel-admin requis pour renseigner le besoin en officiels.',
+          );
+        seed = { requirement: input.officials, validatedBy: access.userId };
+      } else seed = { requirement: teamProposal(team), validatedBy: null };
+    }
+    const event = await new EventRepository(c.env.DB).create(input, seed);
+    if (event.type === 'match')
+      notifyAfterMatchWrite(c, event, team.name, access.userId);
     return c.json({ event }, 201);
   })
   .put('/events/:id', anyRole, async (c) => {
@@ -291,63 +475,66 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
     const access = await resolveAccess(c.env.DB, c.get('session'));
-    // Inexistant OU hors périmètre → même 404, avant tout parsing du corps : ne
-    // pas révéler l'existence d'un événement d'une autre équipe (oracle).
+    // Missing OR out of scope → same 404, before any body parsing: never reveal
+    // that another team's event exists (oracle).
     if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
-    const input = parseInput(await readJson(c));
+    const input = parseInput(await readJson(c), { allowOfficials: false });
     if (!input)
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
-    // Match verrouillé : le besoin et le type sont figés (les retenus en dépendent) ;
-    // horaires, lieu et notes restent modifiables. Déverrouiller d'abord.
-    if (
-      existing.type === 'match' &&
-      existing.locked &&
-      (input.type !== 'match' ||
-        !sameRequirement(existing.officials, input.officials))
-    ) {
+    // Locked match: the type is frozen (retained officials depend on it);
+    // times, place and notes stay editable. Unlock first.
+    if (existing.type === 'match' && existing.locked && input.type !== 'match')
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
-        'Match verrouillé : déverrouillez la liste des officiels avant de changer le besoin ou le type.',
+        EVENT_ERROR_CODES.MATCH_LOCKED,
+        'Match verrouillé : déverrouillez la liste des officiels avant de changer le type.',
       );
-    }
-    // Déplacer vers une équipe hors périmètre : refus explicite (pas une fuite
-    // d'existence, l'événement visé étant déjà dans le périmètre de l'appelant).
+    // Moving to an out-of-scope team: explicit refusal (no existence leak, the
+    // target event already being in the caller's scope).
     if (!inScope(access.teamScope, input.teamId))
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN,
+        EVENT_ERROR_CODES.TEAM_FORBIDDEN,
         'Équipe hors de votre périmètre.',
       );
-    if (!(await new TeamRepository(c.env.DB).findById(input.teamId)))
-      return error(
-        c,
-        404,
-        EVENEMENTS_ERROR_CODES.NOT_FOUND,
-        'Équipe introuvable.',
-      );
-    const event = await events.update(id, input);
+    const team = await new TeamRepository(c.env.DB).findById(input.teamId);
+    if (!team)
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+    // A training turned into a match gets the team proposal (pending); a
+    // pending match moved to another team gets the new team's proposal. A
+    // validated match keeps its requirement whatever the team.
+    const becomesMatch = input.type === 'match' && existing.type !== 'match';
+    const pendingTeamChange =
+      input.type === 'match' &&
+      existing.type === 'match' &&
+      existing.officialsValidatedAt === null &&
+      existing.teamId !== input.teamId;
+    const proposal =
+      becomesMatch || pendingTeamChange ? teamProposal(team) : null;
+    const event = await events.update(id, input, proposal);
     if (!event)
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
+    if (becomesMatch && event.type === 'match')
+      notifyAfterMatchWrite(c, event, team.name, access.userId);
     return c.json({ event }, 200);
   })
   .delete('/events/:id', anyRole, async (c) => {
@@ -355,12 +542,12 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
     const access = await resolveAccess(c.env.DB, c.get('session'));
-    // Inexistant OU hors périmètre → même 404 (oracle d'existence, cf. PUT).
+    // Missing OR out of scope → same 404 (existence oracle, see PUT).
     if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -368,7 +555,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Match verrouillé : déverrouillez la liste des officiels avant de supprimer.',
       );
     }
@@ -395,7 +582,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     }
@@ -403,22 +590,29 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
+      );
+    if (event.officialsValidatedAt === null)
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        'Le besoin en officiels n’est pas encore validé.',
       );
     const input = parseResponse(await readJson(c));
     if (!input)
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Réponse invalide.',
       );
     if (event.locked)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'La liste des officiels est arrêtée.',
       );
     const now = nowLocal();
@@ -426,7 +620,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_STARTED,
+        EVENT_ERROR_CODES.MATCH_STARTED,
         'Le match a commencé.',
       );
     if (
@@ -436,7 +630,7 @@ export const eventsRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        EVENEMENTS_ERROR_CODES.NOT_ELIGIBLE,
+        EVENT_ERROR_CODES.NOT_ELIGIBLE,
         'Vos diplômes ne vous rendent pas éligible sur ce poste.',
       );
     }
@@ -467,40 +661,47 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const responses = new OfficialResponseRepository(c.env.DB);
     const event = await events.findById(id);
-    // Inexistant OU invisible (entraînement hors périmètre éditable) → même
-    // 404, comme les routes de lecture (pas d'oracle d'existence).
+    // Missing OR invisible (training outside the editable scope) → same 404,
+    // like the read routes (no existence oracle).
     if (!event || !canSee(access, event, undefined))
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (event.type !== 'match')
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
+      );
+    if (event.officialsValidatedAt === null)
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        'Validez le besoin en officiels avant de verrouiller.',
       );
     const input = parseLockRequest(await readJson(c));
     if (!input)
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Sélection invalide.',
       );
     if (event.locked)
       return error(
         c,
         409,
-        EVENEMENTS_ERROR_CODES.MATCH_LOCKED,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
         'Déjà verrouillé : déverrouillez avant de modifier la sélection.',
       );
     const own = await responses.listForEvent(id);
     const officials = await loadOfficials(c.env.DB);
-    // Seuls des présents encore éligibles, sur le poste qu'ils ont choisi.
+    // Only attendees still eligible, on the post they chose.
     for (const post of OFFICIAL_POSTS) {
       for (const userId of input.retained[post]) {
         const row = own.find((r) => r.user_id === userId);
@@ -512,7 +713,7 @@ export const eventsRoute = new Hono<AppEnv>()
           return error(
             c,
             400,
-            EVENEMENTS_ERROR_CODES.VALIDATION_ERROR,
+            EVENT_ERROR_CODES.VALIDATION_ERROR,
             'Un officiel retenu n’est plus présent ou éligible sur ce poste.',
           );
         }
@@ -546,20 +747,20 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const responses = new OfficialResponseRepository(c.env.DB);
     const event = await events.findById(id);
-    // Inexistant OU invisible (entraînement hors périmètre éditable) → même
-    // 404, comme les routes de lecture (pas d'oracle d'existence).
+    // Missing OR invisible (training outside the editable scope) → same 404,
+    // like the read routes (no existence oracle).
     if (!event || !canSee(access, event, undefined))
       return error(
         c,
         404,
-        EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
     if (event.type !== 'match')
       return error(
         c,
         400,
-        EVENEMENTS_ERROR_CODES.NOT_A_MATCH,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
         'Un entraînement ne porte pas d’officiels.',
       );
     await responses.unlock(id);
