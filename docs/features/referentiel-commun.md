@@ -73,8 +73,9 @@ l'effectif de son équipe **sans re-saisie ailleurs** (2ᵉ critère
 d'acceptation US-002). Le roster multi-équipes (US-008, à venir) pourra
 introduire une table de liaison sans casser ce schéma. Une équipe porte
 aussi un **besoin par défaut en officiels** (`TeamDto.officialDefaults`,
-satellite `team_official_defaults`, `null` = pas de défaut), copié dans le
-formulaire à la création d'un match de cette équipe — voir
+satellite `team_official_defaults`, `null` = pas de défaut), **proposé par le
+serveur** comme besoin à la création d'un match de cette équipe puis validé par
+l'`officiel-admin` (seul son dialogue de création le pré-remplit) — voir
 [`officiels.md`](officiels.md).
 
 Une catégorie et une équipe peuvent aussi être référencées par un **compte**

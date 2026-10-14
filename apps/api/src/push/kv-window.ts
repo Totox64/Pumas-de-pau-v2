@@ -1,6 +1,7 @@
 /**
- * Anti-burst window in KV, shared by the push emitters (self-test,
- * new account). Neutral module of the push foundation: it knows no emitter.
+ * Anti-burst window in KV, shared by the push emitters (self-test, new
+ * account, pending match `match-a-valider`). Neutral module of the push
+ * foundation: it knows no emitter.
  *
  * Returns `true` if a send is allowed now (and timestamps the reservation
  * under `key`), `false` otherwise. Never rejects.

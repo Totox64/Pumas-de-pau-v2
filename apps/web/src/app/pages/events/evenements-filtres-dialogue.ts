@@ -13,11 +13,11 @@ import {
   MY_STATUS_ORDER,
   STAFFING_FILTER_LABELS,
   STAFFING_FILTER_ORDER,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   StaffingFilter,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 
 export interface EvenementsFiltresData {
   readonly teams: readonly EventTeamDto[];

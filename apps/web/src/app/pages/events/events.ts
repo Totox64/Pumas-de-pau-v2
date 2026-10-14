@@ -14,7 +14,11 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
+  EVENT_ERROR_CODES,
+  EVENTS_QUERY_PARAMS,
+  EVENTS_STAFFING_PENDING,
   hasRole,
   type EventDto,
   type EventListItemDto,
@@ -23,15 +27,16 @@ import {
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { apiErrorCode } from '../../core/http/api-error';
+import { EventsService } from '../../core/events/events.service';
 import {
   matchesStaffing,
   myStatus,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   StaffingFilter,
-} from '../../shared/officiels/officiels-affichage';
+} from '../../shared/officials/officials-display';
 import {
   dateOf,
   formatMonthName,
@@ -43,27 +48,31 @@ import {
   upcomingWindow,
 } from './calendrier';
 import {
-  EvenementConsultationDialogue,
-  type EvenementConsultationData,
-  type EvenementConsultationResult,
-} from './evenement-consultation-dialogue';
+  EventConsultationDialog,
+  type EventConsultationData,
+  type EventConsultationResult,
+} from './event-consultation-dialog';
 import {
-  EvenementDialogue,
-  type EvenementDialogueData,
-  type EvenementDialogueResult,
-} from './evenement-dialogue';
+  EventDialog,
+  type EventDialogData,
+  type EventDialogResult,
+} from './event-dialog';
 import {
   EvenementsFiltresDialogue,
   type EvenementsFiltresData,
 } from './evenements-filtres-dialogue';
 import { Page } from '../../shared/page/page';
-import { EvenementsListe } from './evenements-liste';
-import { EvenementsMois } from './evenements-mois';
+import { EventsList } from './events-list';
+import { EventsMonth } from './events-month';
 
 type View = 'liste' | 'mois';
 type Period = 'a-venir' | 'passe';
 
 const VIEW_KEY = 'evenements.vue';
+
+/** Event ids are `crypto.randomUUID()` values (8-4-4-4-12 hex, case-insensitive). */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readStoredView(): View | null {
   try {
@@ -98,19 +107,26 @@ function storeView(view: View): void {
     MatDialogModule,
     MatIconModule,
     MatSnackBarModule,
-    EvenementsListe,
-    EvenementsMois,
+    EventsList,
+    EventsMonth,
     Page,
   ],
   templateUrl: './events.html',
   styleUrl: './events.scss',
 })
 export class Events {
-  private readonly eventsApi = inject(EvenementsService);
+  private readonly eventsApi = inject(EventsService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** Why a deep-linked event could not be opened: gone / not visible, or a failed request. */
+  protected readonly deepLinkNotice = signal<'missing' | 'failed' | null>(null);
+  /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
+  private readonly pendingConsult = signal<EventListItemDto | null>(null);
 
   protected readonly today = todayLocal();
   protected readonly isBureauAdmin = computed(() =>
@@ -212,6 +228,16 @@ export class Events {
       ).length,
   );
 
+  /**
+   * Matches whose **officials facet** is pending (the facet's own indicator,
+   * same reading as the Effectif filter `a-valider`): counter next to the ⋮
+   * for an officiel-admin, the facet owner.
+   */
+  protected readonly pendingCounter = computed(
+    () =>
+      this.events().filter((i) => i.officials && !i.officials.validated).length,
+  );
+
   /** Loaded window: the displayed month, or the next / past 12 months in list view. */
   private readonly window = computed(() =>
     this.view() === 'mois'
@@ -276,6 +302,15 @@ export class Events {
         this.teamsLoaded.set(true);
       },
     });
+    this.applyDeepLink();
+    effect(() => {
+      const item = this.pendingConsult();
+      if (!item || !this.teamsLoaded()) return;
+      untracked(() => {
+        this.pendingConsult.set(null);
+        this.openConsult(item);
+      });
+    });
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
     effect(() => {
       const w = this.window();
@@ -283,6 +318,50 @@ export class Events {
       untracked(() => {
         if (ready) this.load(w);
       });
+    });
+  }
+
+  /**
+   * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
+   * one event (month view, its month), `?effectif=a-valider` preselects the
+   * staffing filter (officiel-admin only). Both are removed from the URL once
+   * read so a reload does not replay them. An `?evenement=` value that is not
+   * a UUID is shown as a missing event without calling the API.
+   */
+  private applyDeepLink(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const eventId = params.get(EVENTS_QUERY_PARAMS.event);
+    const staffing = params.get(EVENTS_QUERY_PARAMS.staffing);
+    if (!eventId && !staffing) return;
+    if (staffing === EVENTS_STAFFING_PENDING && this.isOfficialAdmin()) {
+      this.filterStaffing.set(EVENTS_STAFFING_PENDING);
+      // The pending matches are mostly upcoming: land on the upcoming list
+      // rather than an empty current month (view preference left untouched).
+      this.chosenView.set('liste');
+      this.period.set('a-venir');
+    }
+    void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    if (!eventId) return;
+    // A value that cannot be an event id is treated as a missing event,
+    // without any request.
+    if (!UUID_PATTERN.test(eventId)) {
+      this.deepLinkNotice.set('missing');
+      return;
+    }
+    this.eventsApi.get(eventId).subscribe({
+      next: (item) => {
+        // The stored view preference is left untouched (no storeView).
+        this.chosenView.set('mois');
+        this.setMonth(monthOf(dateOf(item.event.startsAt)));
+        this.pendingConsult.set(item);
+      },
+      error: (err: unknown) => {
+        this.deepLinkNotice.set(
+          apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND
+            ? 'missing'
+            : 'failed',
+        );
+      },
     });
   }
 
@@ -400,21 +479,23 @@ export class Events {
   /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
   protected openConsult(item: EventListItemDto): void {
     const compact = this.isCompact();
-    const data: EvenementConsultationData = {
+    const data: EventConsultationData = {
       item,
       teamName: this.teamName(item.event.teamId),
     };
     this.dialog
       .open<
-        EvenementConsultationDialogue,
-        EvenementConsultationData,
-        EvenementConsultationResult
-      >(EvenementConsultationDialogue, {
+        EventConsultationDialog,
+        EventConsultationData,
+        EventConsultationResult
+      >(EventConsultationDialog, {
         data,
         width: compact ? '100vw' : '640px',
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
         autoFocus: 'first-tabbable',
+        // Escape / backdrop are handled by the dialog itself (they report `changed`).
+        disableClose: true,
       })
       .afterClosed()
       .subscribe((result) => {
@@ -440,19 +521,16 @@ export class Events {
     });
   }
 
-  private open(data: EvenementDialogueData): void {
+  private open(data: EventDialogData): void {
     const compact = this.isCompact();
     this.dialog
-      .open<EvenementDialogue, EvenementDialogueData, EvenementDialogueResult>(
-        EvenementDialogue,
-        {
-          data,
-          width: compact ? '100vw' : '640px',
-          maxWidth: '100vw',
-          height: compact ? '100dvh' : undefined,
-          autoFocus: 'first-tabbable',
-        },
-      )
+      .open<EventDialog, EventDialogData, EventDialogResult>(EventDialog, {
+        data,
+        width: compact ? '100vw' : '640px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        autoFocus: 'first-tabbable',
+      })
       .afterClosed()
       .subscribe((result) => this.applyResult(result, data.event));
   }
@@ -464,7 +542,7 @@ export class Events {
    * server-side, `EVENT_NOT_FOUND`).
    */
   private applyResult(
-    result: EvenementDialogueResult | undefined,
+    result: EventDialogResult | undefined,
     edited?: EventDto,
   ): void {
     if (!result) return;

@@ -1,4 +1,4 @@
-import type { DiplomaCode } from './officiels';
+import type { DiplomaCode } from './officials';
 
 /**
  * Contrat d'authentification & d'autorisation partagé front (`apps/web`) ↔

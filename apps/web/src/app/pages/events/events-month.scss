@@ -1,0 +1,298 @@
+@use '../../shared/officials/statut-couleurs';
+
+.month {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.month__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4);
+  border-bottom: 1px solid var(--grey-200);
+}
+.month__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  justify-content: space-between;
+  .month:not(.month--compact) & {
+    flex: 0;
+    justify-content: flex-start;
+  }
+}
+.month__today-btn {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-card);
+  padding: 7px 14px;
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+.month__title {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  .month--compact & {
+    font-size: 16px;
+  }
+}
+.month__year {
+  color: var(--grey-400);
+  font-weight: 500;
+}
+.month__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+}
+.month__weekday {
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-label);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey-400);
+  .month--compact & {
+    text-align: center;
+    padding: var(--space-2) 0;
+  }
+}
+.month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.month__cell {
+  min-height: 124px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-right: 1px solid var(--grey-50);
+  border-bottom: 1px solid var(--grey-50);
+  cursor: pointer;
+  &--out {
+    background: var(--grey-50);
+    cursor: default;
+    .month__num {
+      color: var(--grey-400);
+    }
+  }
+  &--today {
+    box-shadow: inset 0 2px 0 var(--pumas-gold);
+    .month__num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--black);
+      color: var(--white);
+    }
+  }
+  &--selected {
+    background: var(--pumas-gold-pale);
+    box-shadow: inset 0 0 0 1.5px var(--pumas-gold);
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .month--compact & {
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-card);
+  }
+  .month--compact &--today {
+    box-shadow: none;
+    background: var(--black);
+    .month__num {
+      color: var(--white);
+      width: auto;
+      height: auto;
+      background: none;
+    }
+  }
+  .month--compact &--selected {
+    background: var(--pumas-gold-pale);
+    box-shadow: inset 0 0 0 1.5px var(--pumas-gold);
+  }
+  // Selected current day: the pale gold background replaces the black, the
+  // number takes the colour of the other selected days (white would be
+  // unreadable there).
+  .month--compact &--today.month__cell--selected .month__num {
+    color: var(--grey-700);
+  }
+}
+.month__num {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+.month__pill {
+  all: unset;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--pumas-gold-pale);
+  color: var(--pumas-gold-text);
+  border: 1px solid var(--pumas-gold-light);
+  &--match {
+    background: var(--black);
+    color: var(--pumas-gold);
+    border-color: var(--black);
+    font-weight: 600;
+  }
+  &[data-status] {
+    border-color: var(--pumas-gold);
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+// Fixed-size square glyph (not `inline`: `.mat-icon-inline` inherits the
+// chip's height/width and clipped the icon in its `overflow: hidden`).
+.month__state {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+// 7 px dots (pages-officiels mockup): readable status colour, and a
+// `--space-1` (4 px) gap so the outlines in the current day's cell do not touch.
+.month__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+// "+N": the day's events without a dot (detail in the day card).
+.month__more {
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 7px;
+  color: var(--grey-700);
+  .month__cell--today:not(.month__cell--selected) & {
+    color: var(--white);
+  }
+}
+.month__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pumas-gold);
+  &--match {
+    background: var(--black);
+  }
+  // Black background of the current day (not selected): dots without status
+  // in gold to stay visible; when selected, the pale gold background keeps the
+  // normal colours. Status dots keep their colour (outline below).
+  .month__cell--today:not(.month__cell--selected) &:not([data-status]) {
+    background: var(--pumas-gold);
+  }
+  // Personal status: same colours as the `app-official-status` badge.
+  @each $status, $c in statut-couleurs.$couleurs {
+    &[data-status='#{$status}'] {
+      background: statut-couleurs.get($status, point);
+    }
+  }
+  // Current day's cell (black background in compact): white outline so the
+  // dark dots ("retenu" black, "absent" red) stay visible.
+  .month__cell--today:not(.month__cell--selected) &[data-status] {
+    box-shadow: 0 0 0 1px var(--white);
+  }
+}
+.month__detail {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--grey-200);
+}
+.month__detail-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.month__empty {
+  margin: 0;
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+.month__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.month__card {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  &--match {
+    box-shadow: inset 3px 0 0 var(--black);
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+.month__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.month__time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.month__label {
+  font-weight: 600;
+}
+.month__badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: var(--pumas-gold-pale);
+  color: var(--pumas-gold-text);
+  border: 1px solid var(--pumas-gold-light);
+  &--match {
+    background: var(--black);
+    color: var(--pumas-gold);
+    border-color: var(--black);
+  }
+}

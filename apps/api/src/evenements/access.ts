@@ -21,13 +21,14 @@ import type { OfficialResponseRow } from './official-responses';
 import { inScope, type CallerAccess } from './scope';
 
 /**
- * Projections **pures** de l'accès aux événements et aux officiels (spec § 5) :
- * qui voit quoi, qui édite, qui compte. Aucune D1 ici : les routes chargent
- * événements, réponses et officiels puis appellent ces fonctions. C'est le
- * seul endroit où la visibilité nominative est décidée (DT-006, RGPD).
+ * **Pure** projections of access to events and officials (spec § 5, facet
+ * validation: spec 2026-10-11 § 6): who sees what, who edits, who counts. No D1
+ * here: routes load events, responses and officials, then call these
+ * functions. This is the only place where named visibility is decided
+ * (DT-006, GDPR).
  */
 
-/** Officiel connu du club : compte portant `officiel`, avec ses diplômes. */
+/** Official known to the club: account holding `officiel`, with diplomas. */
 export interface OfficialRecord {
   readonly id: string;
   readonly firstName: string;
@@ -54,7 +55,11 @@ export function callerEligiblePosts(
   return access.official ? eligiblePosts(access.official, event.officials) : [];
 }
 
-/** Éditable, ou (match et admin officiels), ou (match et officiel [éligible ou ayant répondu]). */
+/**
+ * Editable, or (match and officials admin), or (match with a **validated**
+ * officials facet and an official eligible on a post or who already
+ * answered). A pending facet hides the match from officials (DF-010).
+ */
 export function canSee(
   access: CallerAccess,
   event: EventDto,
@@ -64,6 +69,7 @@ export function canSee(
   if (event.type !== 'match') return false;
   if (access.officialsAdmin) return true;
   if (!access.official) return false;
+  if (event.officialsValidatedAt === null) return false;
   return (
     callerEligiblePosts(access, event).length > 0 || myResponse !== undefined
   );
@@ -75,7 +81,7 @@ export function toMyResponse(row: OfficialResponseRow): MyResponseDto {
     : { response: 'absent' };
 }
 
-/** Présent **encore éligible** sur son poste : compte pour l'effectif et reste retenable. */
+/** Present and **still eligible** on their post: counts toward staffing and stays selectable. */
 export function isEligiblePresent(
   row: OfficialResponseRow,
   event: MatchEventDto,
@@ -94,10 +100,10 @@ export function isEligiblePresent(
 }
 
 /**
- * Présents : encore éligibles sur leur poste. Retenus : la sélection figée par
- * le verrou, comptée telle quelle (comme la liste nominative de `buildDetail`),
- * même si un diplôme a été retiré depuis ; seul un compte qui n'est plus
- * officiel en sort.
+ * Present: still eligible on their post. Retained: the selection frozen by the
+ * lock, counted as is (like the named list of `buildDetail`), even if a
+ * diploma was removed since; only an account that is no longer an official
+ * drops out.
  */
 export function countsFor(
   event: MatchEventDto,
@@ -117,7 +123,7 @@ export function countsFor(
   return counts;
 }
 
-/** Retenu au verrou et toujours officiel du club : figé, sans relire l'éligibilité. */
+/** Retained at lock time and still a club official: frozen, eligibility not re-read. */
 function isRetained(
   row: OfficialResponseRow,
   event: MatchEventDto,
@@ -143,7 +149,11 @@ export function buildMine(
     eligiblePosts: posts,
     response: myResponse ? toMyResponse(myResponse) : null,
     retained: myResponse?.retained === 1,
-    canRespond: posts.length > 0 && !event.locked && event.startsAt > nowLocal,
+    canRespond:
+      posts.length > 0 &&
+      event.officialsValidatedAt !== null &&
+      !event.locked &&
+      event.startsAt > nowLocal,
   };
 }
 
@@ -157,6 +167,7 @@ export function buildSummary(
   const mine = responses.find((r) => r.user_id === access.userId);
   const counts = countsFor(event, responses, officials);
   return {
+    validated: event.officialsValidatedAt !== null,
     requirement: event.officials,
     locked: event.locked,
     lockedAt: event.lockedAt,
@@ -174,7 +185,7 @@ const byName = (a: OfficialRecord, b: OfficialRecord): number =>
   a.lastName.localeCompare(b.lastName, 'fr') ||
   a.firstName.localeCompare(b.firstName, 'fr');
 
-/** Retenus nominatifs seulement une fois verrouillé ; candidats pour le seul officiel-admin. */
+/** Named retained officials only once locked; candidates for the officials admin only. */
 export function buildDetail(
   access: CallerAccess,
   event: MatchEventDto,

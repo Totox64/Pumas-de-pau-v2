@@ -527,37 +527,39 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-09-22) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-10-11) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
 - **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
-  rendez-vous, titre, lieu, notes) ; contrat `evenements.ts` en union discriminée sur `type`, champs
+  rendez-vous, titre, lieu, notes) ; contrat `events.ts` en union discriminée sur `type`, champs
   scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
   autre entité (officiels) dans un **satellite 1:1** (`match_officials`). Dates en **heure locale
   sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
   `officiel` ou `officiel-admin` (`requireAnyRole`) ; périmètres résolus à chaque requête par
   `resolveAccess` et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
-  visibles par éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; lecture par
-  fenêtre `from`/`to` obligatoire ; suppression d'équipe avec événements refusée (`409
-  TEAM_HAS_EVENTS`) ; grille mois maison.
+  au volet officiels validé, visibles par éligibilité ou réponse (officiel), tous les matchs
+  (officiel-admin) ; lecture par fenêtre `from`/`to` obligatoire, `GET /events/:id` et liens
+  profonds `/evenements?evenement=<id>` / `?effectif=a-valider` (émis par `eventsUrl`) ;
+  suppression d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure) ; aucun
   champ propre aux matchs n'existe encore (YAGNI) ; un rattachement fait par le bureau doit prendre
   effet sans reconnexion ; budget de bundle DT-022.
 - **Écarté** : tables satellites par **type** d'événement (rien à y mettre) ou colonne JSON ; UTC
-  (conversions et pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier
-  (poids, thème à surcharger).
+  (pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier (poids, thème).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
   récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
-- 2026-09-22 · actée · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034 · arbitrage humain
-- **Décision** : contrat `officiels.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
+- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
+- **Décision** : contrat `officials.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
   effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
   élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
-  `match_officials` (besoin + `locked_at`), `event_official_responses` (PK match + compte = un seul
-  poste ; `retained` posé/effacé avec le verrou). `resolveAccess` résout à chaque requête équipes
-  éditables, niveaux détenus et admin ; `access.ts` (fonctions pures) décide visibilité, comptages
-  et projection nominative. `GET /events` renvoie des items (`event`, `editable`, résumé non
-  nominatif) ; `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤`
-  maintenant Europe/Paris (`nowLocal`).
+  `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ; besoin
+  du client accepté par `POST /events` d'un `officiel-admin` et `PUT /events/:id/officiels/besoin`,
+  sinon proposé par le serveur ; `PUT /events/:id` ne le porte pas), `event_official_responses`
+  (PK match + compte = un seul poste ; `retained` posé/effacé avec le verrou). `resolveAccess`
+  résout à chaque requête équipes éditables, niveaux détenus et admin ; `access.ts` (fonctions
+  pures) décide visibilité, comptages et projection nominative. `GET /events` renvoie des items
+  (`event`, `editable`, résumé non nominatif) ; `GET /events/:id/officiels` projette par rôle.
+  Réponse refusée dès `startsAt ≤` maintenant Europe/Paris (`nowLocal`).
 - **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
   nominatives : un point unique de projection côté API.
 - **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
@@ -601,7 +603,7 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-10-11) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
@@ -617,9 +619,9 @@ courant**, pas l'historique du raisonnement.
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
   posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
   partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
-- **Impact** : ~50 sous-requêtes par requête = escalade au 1er émetteur broadcast (piste
-  `push_outbox` + Cron) ; nouveau push service = liste à étendre ; `/notifications` lazy
-  (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
+- **Impact** : ~50 sous-requêtes/requête : « Match à pourvoir » best effort, surplus perdu (DF-010,
+  DT-042), `push_outbox` + Cron différé ; nouveau push service = liste à étendre ;
+  `/notifications` lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
@@ -675,6 +677,26 @@ courant**, pas l'historique du raisonnement.
   la charte (`docs/features/theme-club.md` §D/§E) décrit l'anatomie ; les gates
   bloquent une page qui ne suit pas le modèle.
 
+### [DT-042] Convention « volet » d'évènement : satellite porteur de sa validation
+- 2026-10-11 · actée · liens : DF-010, DT-004, DT-006, DT-013, DT-034, DT-035, DT-038 · arbitrage humain
+- **Décision** : un volet = un id dans `EVENT_FACETS` (contrat), un rôle propriétaire, un
+  satellite 1:1 portant ses données **et** `validated_at`/`validated_by` (`NULL` = à valider), une
+  proposition serveur à la création par un non-propriétaire, une route de validation dédiée, et
+  une branche dans `pendingFacets(event)` — fonction **pure** du contrat, seul calcul de l'état
+  global « à valider » (badge de l'évènement), jamais stocké ; l'interface du propriétaire
+  (filtre, compteur, bandeau, choix du push) et l'API lisent l'indicateur du volet (officiels :
+  `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du corps de
+  `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
+  `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
+- **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
+  `status` sur `events` n'aurait rien à exploiter aujourd'hui.
+- **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
+  `status` sur `events` (ne dit pas quel volet attend qui) ; `validated_by` exposé au contrat.
+- **Impact** : fake D1 étendu par requêtes exactes ; un volet futur touche contrat, migration,
+  `pendingFacets`, fenêtre de consultation, sa route et l'interface de son propriétaire.
+  « Match à pourvoir » reste best effort sous la limite d'environ 50 sous-requêtes (DT-038) :
+  au-delà, envois perdus et logués ; `push_outbox` + Cron différé (arbitrage 2026-10-11).
+
 ---
 
 ## Points ouverts / différés
@@ -690,3 +712,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Dette → DT-023, non traitée |
+| PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |

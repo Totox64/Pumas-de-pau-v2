@@ -24,8 +24,8 @@ import { apiErrorCode } from '../../../core/http/api-error';
 import { ReferentielService } from '../../../core/referentiel/referentiel.service';
 import { Page } from '../../../shared/page/page';
 import { REFERENCE_DATA_BREADCRUMB } from '../reference-data-breadcrumb';
-import { OfficielsBesoinChamps } from '../../../shared/officiels/officiels-besoin-champs';
-import { requirementSummary } from '../../../shared/officiels/officiels-affichage';
+import { OfficielsBesoinChamps } from '../../../shared/officials/officiels-besoin-champs';
+import { requirementSummary } from '../../../shared/officials/officials-display';
 
 /**
  * **bureau-admin** screen: CRUD of teams, attached to a category (US-002,

@@ -70,7 +70,7 @@ required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 des champs éditables **hors diplômes** (remplacement complet, pas de PATCH
 partiel) ; `UpdateDiplomasRequest` (`PUT /users/:id/diplomas`) est le seul
 chemin d'écriture des diplômes, sur les codes de
-[`libs/shared-contracts/src/lib/officiels.ts`](../../libs/shared-contracts/src/lib/officiels.ts)
+[`libs/shared-contracts/src/lib/officials.ts`](../../libs/shared-contracts/src/lib/officials.ts)
 (voir [`officiels.md`](officiels.md)). Les dates de naissance (`ageAt`,
 `isMinorAt`, `validBirthDate`) sont factorisées dans
 `libs/shared-contracts/src/lib/birth-date.ts`, module neutre partagé avec le
@@ -297,7 +297,7 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
   `libs/shared-contracts/src/lib/birth-date.ts`,
-  `libs/shared-contracts/src/lib/officiels.ts`.
+  `libs/shared-contracts/src/lib/officials.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
   `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,

@@ -39,7 +39,7 @@ import {
 } from '../../core/accounts/account-filters';
 import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
-import { diplomaShort } from '../../shared/officiels/officiels-affichage';
+import { diplomaShort } from '../../shared/officials/officials-display';
 import {
   CompteEditDialog,
   type CompteEditDialogData,

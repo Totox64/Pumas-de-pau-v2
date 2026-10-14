@@ -4,17 +4,21 @@
 Un socle Web Push opt-in par appareil : un compte connecté active ou
 désactive les notifications de son navigateur depuis `/notifications` et un
 service interne (`envoyerPush`) permet aux émetteurs métier d'y envoyer du
-contenu ; le premier émetteur prévient les `bureau-admin` de chaque nouvelle
-inscription.
+contenu ; trois émetteurs métier l'utilisent : « nouveau compte » (vers les
+`bureau-admin`), « Officiels à valider » (vers les `officiel-admin`) et
+« Match à pourvoir » (vers les officiels éligibles).
 
 ## Pourquoi
 Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
 métier héritent des règles plutôt que de les improviser
 ([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
-Le premier émetteur répond au besoin du bureau d'être alerté qu'un compte
+Le premier émetteur métier répond au besoin du bureau d'être alerté qu'un compte
 attend ses rôles
-([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)).
-S'appuie sur l'exception encadrée à l'autorisation-tout-côté-serveur
+([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)) ;
+les deux suivants servent le volet officiels des matchs
+([DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)) : prévenir l'`officiel-admin` qu'un
+besoin attend sa validation, puis les officiels éligibles qu'un match est
+ouvert aux réponses. S'appuie sur l'exception encadrée à l'autorisation-tout-côté-serveur
 ([DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur) :
 le contenu est chiffré de bout en bout avant transit, seul l'endpoint/IP/
 horodatage sont visibles du push service, potentiellement hors UE) et sur le
@@ -275,8 +279,12 @@ C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) 
 - **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
   sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
   émetteur broadcast (tous les comptes, par ex.) devra être arbitré à son
-  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Le premier
-  émetteur ne cible que les `bureau-admin`, un petit groupe.
+  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Volume des
+  émetteurs actuels : « nouveau compte » et « Officiels à valider » ne ciblent
+  que les `bureau-admin` / `officiel-admin` (petits groupes, une fenêtre
+  anti-rafale chacun) ; « Match à pourvoir » cible les officiels éligibles d'un
+  match, borné par les diplômes. Au-delà d'environ 50 envois pour une même
+  validation, le surplus est perdu : seuil accepté (DF-010, DT-038).
 - `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
   la brique interne utilisée aussi par la route `POST /push/test`.
 
@@ -311,12 +319,41 @@ aussi.
   loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
   que `envoyerPush`).
 
+### Émetteurs du volet officiels (DF-010, DT-042)
+Deux émetteurs dans `apps/api/src/evenements/`, même posture que le précédent
+(contenu sans titre libre, lancés via `runInBackground`, jamais rejetés,
+destinataires exclus de l'appelant) :
+- **« Officiels à valider »** (`pending-match-notification.ts`,
+  `notifyOfficialsAdminsOfPendingMatch`) : type `match-a-valider`, texte fixe
+  et anonyme, `url` `eventsUrl({ staffing: 'a-valider' })`
+  (`/evenements?effectif=a-valider`). Déclenché à la création d'un match par un
+  non-`officiel-admin` (ou au passage d'un entraînement en match), **uniquement si
+  le match est à venir** (`startsAt` après maintenant) : un match à valider déjà
+  commencé reste à valider sans push. Destinataires :
+  les `officiel-admin` hors appelant ; **fenêtre anti-rafale de 10 min**
+  (`PENDING_MATCH_MIN_INTERVAL_MS`, clé KV `push-match-a-valider:dernier-envoi`,
+  `reserveKvSlot`), consommée seulement s'il existe au moins un destinataire.
+- **« Match à pourvoir »** (`match-open-notification.ts`,
+  `notifyEligibleOfficialsOfOpenMatch`) : type `match-a-pourvoir`, corps
+  « Match <équipe> · <date> à <heure> — répondez présent ou absent. »
+  (équipe et date seulement, **jamais le titre libre** saisi par un coach),
+  `url` `eventsUrl({ eventId })` (`/evenements?evenement=<id>`). Déclenché à la
+  **première validation** d'un besoin par `PUT /events/:id/officiels/besoin`, ou à
+  la création d'un match par un `officiel-admin` (né validé), uniquement si le
+  besoin est non vide et le match à venir. Destinataires : les comptes `officiel`
+  éligibles sur au moins un poste demandé (`eligiblePosts`), hors appelant ;
+  pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
+  par match). Pas de re-notification quand le besoin est modifié ensuite.
+Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
+voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
+
 ### Règle de contenu (DF-006/DF-008)
 Jamais de nominatif de mineur dans `titre`/`corps` d'une `NotificationPush` —
 prolonge la règle déjà actée pour l'affichage public
 ([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
 non vérifiée mécaniquement : à respecter par construction dans chaque
-émetteur (le payload du premier est fixe et anonyme).
+émetteur (les payloads sont fixes, ou limités à l'équipe et à la date pour
+« Match à pourvoir »).
 
 ### Données (`migrations/0007_push.sql`)
 Table unique `push_subscriptions` : `endpoint` (clé primaire, l'URL du push
@@ -381,14 +418,25 @@ DT-003, au même titre que `SESSION_SECRET`).
   icône, puis revenir sur `/notifications`.
 - **Recevoir l'alerte « nouveau compte »** : être `bureau-admin` et avoir
   activé les notifications sur au moins un appareil ; aucune autre action.
+  Même principe pour « Officiels à valider » (`officiel-admin`) et « Match à
+  pourvoir » (`officiel` éligible).
 - **Émettre depuis un module métier** : résoudre les `userId`
   concernés, construire un `NotificationPush { type, titre, corps, url? }`
   sans nominatif de mineur, puis
   `runInBackground(c, envoyerPush(c.env, userIds, notif))`.
 
 ## Périmètre & limites connues
-- **Un seul émetteur métier** : « nouveau compte » vers les `bureau-admin`
-  (DF-009) ; `envoyerPush` est aussi appelé par `POST /push/test`.
+- **Trois émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009),
+  « Officiels à valider » (`officiel-admin`) et « Match à pourvoir »
+  (officiels éligibles), ces deux derniers étant ceux de DF-010 ;
+  `envoyerPush` est aussi appelé par `POST /push/test`.
+- **« Match à pourvoir » best effort au-delà d'environ 50 envois** : au-delà de
+  cette limite par validation (free tier, DT-038), le surplus de destinataires
+  n'est pas notifié, ce que le stakeholder a accepté (DF-010).
+- **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
+  valide de nombreux matchs d'affilée envoie une notification par match aux
+  éligibles ; un besoin 0 × 0 validé ne notifie personne, et un changement de
+  besoin après la première validation ne re-notifie pas.
 - **Alerte « nouveau compte » best effort** : au plus une notification par
   fenêtre de 10 min (KV à cohérence éventuelle, donc une fenêtre franchie de
   justesse reste possible) ; un `bureau-admin` sans appareil abonné n'est pas
@@ -441,7 +489,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
   (règle de contenu prolongée),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
-  (émetteur métier candidat, non branché).
+  (règles métier des officiels),
+  [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
+  (volet officiels : notifications « Officiels à valider » et « Match à pourvoir »).
 - Décisions techniques :
   [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
   (choix d'implémentation, TTL, purge, limite free tier),
@@ -451,6 +501,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   (page `/notifications` lazy, menu de compte différé),
   [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),
+  [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)
+  (émetteurs d'un volet hors chemin de réponse, sans titre libre),
   [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)
   (Worker, limite free tier), [DT-009](../decisions/decisions-techniques.md#dt-009-pwa-et-mobile-first-obligatoires)
   (service worker ngsw, pas de SW custom),
@@ -462,7 +514,11 @@ DT-003, au même titre que `SESSION_SECRET`).
   exactes des clés, intervalle de l'auto-test `PUSH_TEST_MIN_INTERVAL_MS`,
   codes d'erreur).
 - Contrat partagé (URL de la notification) :
-  `libs/shared-contracts/src/lib/accounts.ts` (`accountsUrl`).
+  `libs/shared-contracts/src/lib/accounts.ts` (`accountsUrl`),
+  `libs/shared-contracts/src/lib/events.ts` (`eventsUrl`).
+- Back (volet officiels) : `apps/api/src/evenements/pending-match-notification.ts`,
+  `apps/api/src/evenements/match-open-notification.ts`,
+  `apps/api/src/routes/events.ts` (déclenchement).
 - Back : `apps/api/src/auth/new-account-notification.ts` (premier
   émetteur), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
   anti-rafale KV), `apps/api/src/http/background-task.ts`
