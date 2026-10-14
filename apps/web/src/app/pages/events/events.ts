@@ -468,7 +468,6 @@ export class Events {
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
         ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
-        panelClass: compact ? 'ev-filters-dialog' : undefined,
         autoFocus: 'first-tabbable',
       },
     );

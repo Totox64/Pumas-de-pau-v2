@@ -124,9 +124,9 @@ et les actions restent visibles au lieu de sortir de l'écran. Les petits
 dialogues fixes (confirmations, « Diplômes ») restent centrés. Contenu
 défilant avec un ascenseur fin aux neutres de la charte (`styles.scss`). La
 surface propre à un dialogue (`panelClass` : rayon `--radius-modal` de
-l'édition de compte, hauteur pleine des filtres en compact) est stylée par le
-dialogue lui-même, en `ViewEncapsulation.None` sous un préfixe BEM unique
-(`account-edit__`, `ev-filters__`), pas dans `styles.scss` (DT-022).
+l'édition de compte) est stylée par le dialogue lui-même, en
+`ViewEncapsulation.None` sous un préfixe BEM unique (`account-edit__`), pas
+dans `styles.scss` (DT-022).
 
 **Formulaires** — champ : rayon 2 px, bordure `1px solid #D4D2CA`, fond blanc,
 texte 15 px, padding 12/14 px.

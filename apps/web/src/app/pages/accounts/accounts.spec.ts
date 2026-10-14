@@ -392,6 +392,8 @@ describe('Comptes (page bureau-admin)', () => {
         data: expect.objectContaining({ account: ACCOUNTS[0], isSelf: false }),
         position: { top: '6vh' },
         maxHeight: '88vh',
+        // Must match the `.account-edit-dialog` rule of the dialog stylesheet.
+        panelClass: 'account-edit-dialog',
       }),
     );
     fixture.detectChanges();

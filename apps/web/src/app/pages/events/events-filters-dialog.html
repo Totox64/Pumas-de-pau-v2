@@ -1,7 +1,7 @@
-<header class="ev-filters__head">
+<header class="dlg__head">
   <div>
-    <p class="ev-filters__kicker">Filtres</p>
-    <h2 mat-dialog-title class="ev-filters__title">
+    <p class="dlg__kicker">Filtres</p>
+    <h2 mat-dialog-title class="dlg__title">
       {{ data.showTeam ? 'Statut, effectif et équipe' : 'Statut et effectif' }}
     </h2>
   </div>
@@ -10,10 +10,10 @@
   </button>
 </header>
 
-<mat-dialog-content class="ev-filters__content">
+<mat-dialog-content>
   @if (data.showStatus) {
-  <div class="ev-filters__group">
-    <span class="ev-filters__label">Mon statut</span>
+  <div class="filters__group">
+    <span class="filters__label">Mon statut</span>
     <mat-chip-listbox
       aria-label="Filtrer par statut"
       [value]="status() ?? allChip"
@@ -32,8 +32,8 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showStaffing) {
-  <div class="ev-filters__group">
-    <span class="ev-filters__label">Effectif</span>
+  <div class="filters__group">
+    <span class="filters__label">Effectif</span>
     <mat-chip-listbox
       aria-label="Filtrer par effectif"
       [value]="staffing() ?? allChip"
@@ -52,8 +52,8 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showTeam) {
-  <div class="ev-filters__group">
-    <span class="ev-filters__label">Équipe</span>
+  <div class="filters__group">
+    <span class="filters__label">Équipe</span>
     <mat-chip-listbox
       aria-label="Filtrer par équipe"
       [value]="team() ?? allChip"
@@ -72,8 +72,8 @@
     </mat-chip-listbox>
   </div>
   } @if (data.showType) {
-  <div class="ev-filters__group">
-    <span class="ev-filters__label">Type</span>
+  <div class="filters__group">
+    <span class="filters__label">Type</span>
     <mat-chip-listbox
       aria-label="Filtrer par type"
       [value]="type() ?? allChip"

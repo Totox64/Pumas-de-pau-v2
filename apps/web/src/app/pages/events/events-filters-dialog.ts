@@ -1,4 +1,4 @@
-import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import {
@@ -47,19 +47,14 @@ export interface EventsFiltersDialogData {
  * compact mode it carries all the filters (design screen 05); on desktop, only
  * status / staffing (team and type stay as inline chips). Applied live: each
  * tap is reported via `onStatus` / `onStaffing` / `onTeam` / `onType`; the
- * "Fermer" button only closes.
- *
- * `encapsulation: None`: the compact full-screen layout styles the Material
- * dialog surface (`panelClass: 'ev-filters-dialog'`), which lies outside this
- * component's view; its styles ship with this lazy dialog instead of the
- * global `styles.scss` (DT-022), under the unique `ev-filters` prefix.
+ * "Fermer" button only closes. Same style as the input dialog (`dlg__*`
+ * shell).
  */
 @Component({
   selector: 'app-events-filters-dialog',
   imports: [MatButtonModule, MatChipsModule, MatDialogModule, MatIconModule],
   templateUrl: './events-filters-dialog.html',
   styleUrl: './events-filters-dialog.scss',
-  encapsulation: ViewEncapsulation.None,
 })
 export class EventsFiltersDialog {
   protected readonly data = inject<EventsFiltersDialogData>(MAT_DIALOG_DATA);
