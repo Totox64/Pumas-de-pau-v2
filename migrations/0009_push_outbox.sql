@@ -22,4 +22,5 @@ CREATE TABLE push_outbox (
 );
 CREATE INDEX idx_push_outbox_due ON push_outbox (next_attempt_at, claimed_at);
 CREATE INDEX idx_push_outbox_endpoint ON push_outbox (endpoint);
+CREATE INDEX idx_push_outbox_user_id ON push_outbox (user_id);
 CREATE INDEX idx_push_outbox_created ON push_outbox (created_at);

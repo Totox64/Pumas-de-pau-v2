@@ -512,8 +512,19 @@ export class FakeStatement {
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
+      // push_outbox cascades both from users (user_id) and from the deleted
+      // subscriptions (endpoint), which may carry rows enqueued for another
+      // account before a shared-browser reassignment.
+      const endpoints = new Set(
+        db.pushSubscriptions
+          .filter((r) => r.user_id === id)
+          .map((r) => r.endpoint),
+      );
       removeAll(db.pushSubscriptions, (r) => r.user_id === id);
-      removeAll(db.pushOutbox, (r) => r.user_id === id);
+      removeAll(
+        db.pushOutbox,
+        (r) => r.user_id === id || endpoints.has(r.endpoint),
+      );
       return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────

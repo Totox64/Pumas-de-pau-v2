@@ -206,4 +206,4 @@ pas l'historique du raisonnement.
   notification générique aux officiels ; re-notification au changement de besoin.
 - **Impact** : matchs existants réputés validés ; le coach ne règle pas le besoin ; un besoin
   0 × 0 validé ne notifie personne ; « match à pourvoir » passe par la file d'envoi push
-  (DT-043) : 40 appareils servis aussitôt, les suivants dans la minute.
+  (DT-043) : jusqu'à 40 appareils aussitôt, puis 40 par minute.

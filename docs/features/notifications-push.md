@@ -427,9 +427,9 @@ notification, jamais de donnée identifiante de mineur), `attempts`,
 `next_attempt_at` (disponibilité, backoff), `claimed_at` (réclamation en
 cours, `NULL` = libre), `created_at` (horizon de 24 h). Horodatages ISO 8601
 UTC avec millisecondes, comparables comme du texte. Index sur
-`(next_attempt_at, claimed_at)` (réclamation, triée par échéance), `endpoint`
-et `created_at` (purge). La suppression
-d'un abonnement ou d'un compte emporte ses lignes en cascade.
+`(next_attempt_at, claimed_at)` (réclamation, triée par échéance), `created_at`
+(purge), `endpoint` et `user_id` (cascades). La suppression d'un abonnement ou
+d'un compte emporte ses lignes en cascade.
 
 ### Configuration — clés VAPID par environnement
 Trois bindings Worker (`apps/api/src/bindings.ts`) : `VAPID_PUBLIC_KEY`,

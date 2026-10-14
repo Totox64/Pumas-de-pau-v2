@@ -286,6 +286,20 @@ describe('push_outbox (repository)', () => {
     expect(fake.pushOutbox).toEqual([]);
   });
 
+  it('cascade du fake : la suppression d’un compte emporte aussi les lignes déposées pour un autre sur ses appareils', async () => {
+    await enqueue();
+    // Shared browser: device 2 reassigned to u2 after the enqueue for u1.
+    fake.pushSubscriptions[1].user_id = 'u2';
+
+    await db.prepare('DELETE FROM users WHERE id = ?').bind('u2').run();
+
+    // D1: users → push_subscriptions (u2's device) → push_outbox (by endpoint).
+    expect(fake.pushOutbox.map((r) => r.endpoint)).toEqual([
+      'https://fcm.googleapis.com/fcm/send/1',
+      'https://fcm.googleapis.com/fcm/send/3',
+    ]);
+  });
+
   it('cascade conditionnelle : la désinscription par son propriétaire emporte les lignes de l’endpoint', async () => {
     await enqueue();
 
