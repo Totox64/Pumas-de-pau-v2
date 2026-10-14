@@ -16,20 +16,32 @@ export function fromChip<T>(value: T | typeof ALL_CHIP | undefined): T | null {
 }
 
 /**
- * A click on the already selected "all" chip deselects it in Material; put
- * the selection back, so "Tous" stays selected (and announced as such)
- * whenever no filter is active. `allValue` is the value of the screen's
- * "all" chip: `ALL_CHIP` when the state codes "no filter" as `null` (paired
- * with `fromChip`), or a contract value such as the accounts filter `'tous'`.
- * Returns `true` when the selection was put back (the event then carries no
- * filter change).
+ * A click on the already selected chip of a single-choice listbox deselects
+ * it in Material; put `selected` back, for a listbox that must always keep a
+ * chip selected (e.g. a sort key). Returns `true` when the selection was put
+ * back (the event then carries no change).
+ */
+export function keepChipSelected(
+  event: MatChipListboxChange,
+  selected: unknown,
+): boolean {
+  if (event.value !== undefined) return false;
+  event.source.value = selected;
+  return true;
+}
+
+/**
+ * `keepChipSelected` for the "all" chip of a filter: "Tous" stays selected
+ * (and announced as such) whenever no filter is active, while deselecting an
+ * active filter still returns to "no filter". `allValue` is the value of the
+ * screen's "all" chip: `ALL_CHIP` when the state codes "no filter" as `null`
+ * (paired with `fromChip`), or a contract value such as the accounts filter
+ * `'tous'`.
  */
 export function keepAllChipSelected(
   event: MatChipListboxChange,
   allActive: boolean,
   allValue: unknown = ALL_CHIP,
 ): boolean {
-  if (event.value !== undefined || !allActive) return false;
-  event.source.value = allValue;
-  return true;
+  return allActive && keepChipSelected(event, allValue);
 }

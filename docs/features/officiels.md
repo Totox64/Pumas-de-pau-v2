@@ -172,8 +172,8 @@ serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
 officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
 pas de bloc officiels. Actions : Modifier/Supprimer (éditable), Présent/
 Absent avec choix du poste si plusieurs sont éligibles (`officiel`) — sans
-poste éligible (diplômes insuffisants pour ce match), le bloc « Ma réponse »
-l'explique et n'affiche pas les boutons —,
+poste éligible, le bloc « Ma réponse » l'explique (aucun officiel demandé sur
+ce match, ou diplômes insuffisants) et n'affiche pas les boutons —,
 Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`officiel-admin`). Les erreurs serveur sont mappées par code
 (`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,

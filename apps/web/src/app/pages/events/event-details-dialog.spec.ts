@@ -12,10 +12,11 @@ import {
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import type {
-  EventListItemDto,
-  MatchOfficialsDetailDto,
-  OfficialCandidateDto,
+import {
+  EMPTY_REQUIREMENT,
+  type EventListItemDto,
+  type MatchOfficialsDetailDto,
+  type OfficialCandidateDto,
 } from '@pumas/shared-contracts';
 import {
   EventDetailsDialog,
@@ -300,6 +301,24 @@ describe('EventDetailsDialog — officiel', () => {
       'Vos diplômes ne correspondent à aucun poste demandé sur ce match.',
     );
     expect(mine.textContent).not.toContain('Modifiable');
+  });
+
+  it('aucun officiel demandé : le dit, sans mettre en cause les diplômes', () => {
+    const { el } = setup(
+      {},
+      {
+        ...DETAIL,
+        requirement: EMPTY_REQUIREMENT,
+        staffing: 'none',
+        mine: { ...MINE, eligiblePosts: [], canRespond: false },
+      },
+    );
+    const mine = el.querySelector('[data-testid="mine"]') as HTMLElement;
+    expect(mine.querySelector('[data-testid="present"]')).toBeNull();
+    expect(mine.textContent).toContain(
+      'Aucun officiel n’est demandé sur ce match.',
+    );
+    expect(mine.textContent).not.toContain('Vos diplômes');
   });
 
   it('verrouillé : boutons retirés, « Vous êtes retenu » et liste des retenus ; commencé : boutons désactivés avec la raison', () => {

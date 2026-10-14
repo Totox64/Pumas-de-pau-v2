@@ -41,7 +41,10 @@ import {
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
-import { keepAllChipSelected } from '../../shared/chips/filter-chip';
+import {
+  keepAllChipSelected,
+  keepChipSelected,
+} from '../../shared/chips/filter-chip';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { type Crumb, Page } from '../../shared/page/page';
 import { ReferentielService } from '../../core/referentiel/referentiel.service';
@@ -269,7 +272,7 @@ export class Accounts implements OnInit {
 
   /** A click on the already selected key chip must not deselect it. */
   protected onSortKeyChange(event: MatChipListboxChange): void {
-    if (keepAllChipSelected(event, true, this.sortKey())) return;
+    if (keepChipSelected(event, this.sortKey())) return;
     this.setSort(event.value as SortKey);
   }
 

@@ -140,6 +140,10 @@ export class EventDetailsDialog {
     return d ? staffingLabel(d) : null;
   });
   protected readonly mine = computed(() => this.detail()?.mine ?? null);
+  /** The match asks for no official at all (server-computed `staffing`). */
+  protected readonly noPostRequested = computed(
+    () => this.detail()?.staffing === 'none',
+  );
   protected readonly myStatus = computed(() => {
     const d = this.detail();
     return d ? myStatus(d) : null;

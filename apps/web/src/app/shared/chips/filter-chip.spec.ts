@@ -1,5 +1,10 @@
 import type { MatChipListboxChange } from '@angular/material/chips';
-import { ALL_CHIP, fromChip, keepAllChipSelected } from './filter-chip';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+  keepChipSelected,
+} from './filter-chip';
 
 function changeEvent(value: unknown): MatChipListboxChange {
   return { value, source: { value } } as unknown as MatChipListboxChange;
@@ -13,6 +18,20 @@ describe('fromChip', () => {
 
   it('une autre puce rend sa valeur', () => {
     expect(fromChip('match')).toBe('match');
+  });
+});
+
+describe('keepChipSelected', () => {
+  it('reclic sur la puce sélectionnée : la resélectionne et le signale', () => {
+    const event = changeEvent(undefined);
+    expect(keepChipSelected(event, 'licence')).toBe(true);
+    expect(event.source.value).toBe('licence');
+  });
+
+  it('sélection d’une autre puce : ne touche à rien', () => {
+    const event = changeEvent('age');
+    expect(keepChipSelected(event, 'licence')).toBe(false);
+    expect(event.source.value).toBe('age');
   });
 });
 

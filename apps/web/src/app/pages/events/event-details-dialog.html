@@ -59,6 +59,8 @@
       La liste est arrêtée par l'admin officiels. Votre réponse n'est plus
       modifiable.
     </p>
+    } @else if (noPostRequested()) {
+    <p class="details__muted">Aucun officiel n’est demandé sur ce match.</p>
     } @else if (m.eligiblePosts.length === 0) {
     <p class="details__muted">
       Vos diplômes ne correspondent à aucun poste demandé sur ce match.
