@@ -31,7 +31,7 @@ dans une seule requête entrante
 ([DT-043](../decisions/decisions-techniques.md#dt-043-file-denvoi-push--push_outbox-d1--cron-trigger),
 [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)).
 Le budget de bundle front
-([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb))
+([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb))
 conditionne deux choix de chargement différé décrits ci-dessous.
 
 ## Comment ça marche
@@ -247,8 +247,8 @@ PushNotification { type: string; title: string; body: string; url?: string }
 C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) :
 - `userIds` sont **résolus par l'appelant** (le service ne fait aucune
   requête de portée/périmètre) ; liste vide → aucun envoi.
-- Dépose **une ligne `push_outbox` par appareil** des `userIds` (un compte
-  peut porter plusieurs appareils) par un `INSERT … SELECT` lu directement
+- Dépose **une ligne `push_outbox` par appareil** des `userIds` (dédoublonnés
+  avant le dépôt ; un compte peut porter plusieurs appareils) par un `INSERT … SELECT` lu directement
   dans `push_subscriptions` (`enqueueDeliveries`) : pas de lecture préalable,
   donc un abonnement supprimé entre-temps ne fait échouer aucun autre
   destinataire. Les identifiants sont découpés par lots de 97 (`D1_MAX_BOUND_PARAMETERS`
@@ -328,8 +328,8 @@ au bout de 2 min.
 seul en local : le déclencher à la main par
 `GET http://localhost:8787/__scheduled?cron=*+*+*+*+*`. Le `[triggers]` de
 `wrangler.toml` est hérité par `[env.dev]` et `[env.staging]` (un Cron par
-environnement, 5 par compte en free tier) ; un tick à vide coûte une requête
-D1 sans ligne.
+environnement, 5 par compte en free tier) ; un tick à vide coûte deux requêtes
+D1 (réclamation, purge).
 
 ### Premier émetteur : nouveau compte (`apps/api/src/auth/new-account-notification.ts`)
 `notifyBoardOfNewAccount(env)` prévient les `bureau-admin` qu'un compte
@@ -416,7 +416,7 @@ d'éviction). Le comptage étant lu hors du `batch`, deux `PUT` concurrents
 d'endpoints nouveaux pour un même compte peuvent dépasser le plafond d'un
 appareil, résorbé au `PUT` suivant (borne anti-abus souple). La suppression
 d'un compte purge ses abonnements en cascade.
-Index sur `user_id` (dépôt de la file, lecture par `listSubscriptionsOfUsers`).
+Index sur `user_id` (sous-requête du dépôt `INSERT … SELECT`).
 
 ### File d'envoi (`migrations/0009_push_outbox.sql`)
 Table `push_outbox` : une ligne = un envoi en attente vers un appareil.
@@ -558,7 +558,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (choix d'implémentation, TTL, purge, limite free tier),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
-  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb)
+  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb)
   (page `/notifications` lazy, menu de compte différé),
   [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),

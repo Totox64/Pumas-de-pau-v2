@@ -65,7 +65,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - **Parcours de compte en deux temps** (DT-005) : auto-inscription libre avec
   identité obligatoire, puis attribution des rôles par un `bureau-admin`
   depuis la page comptes. L'inscription prévient les `bureau-admin` par
-  notification push (best effort, une par fenêtre de 10 min, payload anonyme,
+  notification push (par la file d'envoi, une par fenêtre de 10 min, payload anonyme,
   envoyée hors du chemin de réponse via `runInBackground` : `201`/`400`/`409`
   inchangés — DF-009, détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas
   d'auto-élévation de privilège : un nouveau compte démarre toujours

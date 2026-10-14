@@ -167,9 +167,9 @@ pas l'historique du raisonnement.
   n'a pas de granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
-- 2026-10-07 · actée · liens : DF-008, DT-032, DT-038 · arbitrage humain
+- 2026-10-07 · actée · liens : DF-008, DT-032, DT-038, DT-043 · arbitrage humain
 - **Décision** : chaque inscription (`POST /auth/register`) notifie en push tous les
-  comptes `bureau-admin`, hors du chemin de réponse et best effort. Contenu fixe et
+  comptes `bureau-admin`, hors du chemin de réponse, par la file d'envoi push (DT-043). Contenu fixe et
   anonyme (aucun prénom, nom, email ni âge) ; le clic ouvre `/comptes` filtrée sur
   « Sans rôle ». Environ une notification par fenêtre de 10 min, consommée seulement
   s'il existe au moins un destinataire ; KV en échec = pas d'envoi. L'inscrit lit
@@ -184,10 +184,11 @@ pas l'historique du raisonnement.
   garantie).
 - **Impact** : un compte arrivé dans la fenêtre d'un précédent déjà traité n'est vu
   qu'au prochain passage sur `/comptes` ; `officiel-admin` n'est pas notifié (ne peut
-  pas attribuer de rôle) ; destinataires résolus à l'envoi ; ni retry ni rappel.
+  pas attribuer de rôle) ; destinataires résolus au dépôt ; pas de rappel (échecs d'envoi transitoires
+  rejoués par la file, DT-043).
 
 ### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
-- 2026-10-11 · actée · liens : DF-007, DF-008, DT-032, DT-034, DT-035, DT-038, DT-042 · arbitrage humain
+- 2026-10-11 · actée · liens : DF-007, DF-008, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043 · arbitrage humain
 - **Décision** : un évènement est découpé en **volets**, chacun rattaché à un rôle propriétaire,
   seul à le voir à la création et à le valider ensuite ; un volet non validé rend l'évènement
   « à valider ». Premier volet : officiels d'un match, propriétaire `officiel-admin` seul (un

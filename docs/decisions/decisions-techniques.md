@@ -607,8 +607,7 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
-  TTL 24 h ; `sendPush` ne rejette jamais ; lectures D1 par lots de 100. D1
-  `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
+  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
   purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
   manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
   sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
@@ -696,7 +695,7 @@ courant**, pas l'historique du raisonnement.
   Les émetteurs du volet passent par la file d'envoi push (DT-043).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DF-008, DF-009 · arbitrage humain
+- 2026-10-11 · actée · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DF-008, DF-009, DF-010 · arbitrage humain
 - **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
   appareil, par `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis
   vident un premier lot dans leur `waitUntil` ; un Cron Trigger (`* * * * *`,
