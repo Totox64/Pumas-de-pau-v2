@@ -14,10 +14,11 @@ import {
   CLAIM_TIMEOUT_MS,
   OUTBOX_BATCH_SIZE,
   OUTBOX_MAX_AGE_MS,
+  OUTBOX_MAX_ATTEMPTS,
   enqueueDeliveries,
 } from './outbox';
 import { drainOutbox, sendPush } from './send';
-import { listSubscriptionsOfUsers, upsertSubscription } from './subscriptions';
+import { upsertSubscription } from './subscriptions';
 import type { PushNotification } from './transport';
 
 const T0 = new Date('2026-10-11T10:00:00.000Z');
@@ -126,17 +127,31 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       expect(prepare).not.toHaveBeenCalled();
     });
 
-    it('D1 en échec à la lecture des abonnements : loggé, ne rejette pas', async () => {
-      vi.spyOn(fake, 'prepare').mockImplementation(() => {
-        throw new Error('d1 down');
-      });
+    it('un destinataire dont l’abonnement a disparu n’empêche pas les autres', async () => {
+      await subscribe('https://fcm.googleapis.com/fcm/send/a', 'u1');
+      await subscribe('https://fcm.googleapis.com/fcm/send/b', 'u2');
+      await db
+        .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?')
+        .bind('https://fcm.googleapis.com/fcm/send/b')
+        .run();
 
-      await expect(
-        sendPush(env, ['u1'], notification),
-      ).resolves.toBeUndefined();
+      await sendPush(env, ['u1', 'u2'], notification);
 
-      expect(fetchMock).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://fcm.googleapis.com/fcm/send/a',
+      );
+      expect(fake.pushOutbox).toEqual([]);
+    });
+
+    it('dépôt direct depuis les abonnements, à l’heure du Worker', async () => {
+      await subscribe('https://fcm.googleapis.com/fcm/send/a', 'u1');
+      fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+
+      await sendPush(env, ['u1'], notification);
+
+      expect(fake.pushOutbox).toHaveLength(1);
+      expect(fake.pushOutbox[0].created_at).toBe(T0.toISOString());
     });
 
     it('D1 en échec au dépôt : loggé, pas de vidage, ne rejette pas', async () => {
@@ -149,17 +164,14 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
       expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0][0]).toBe('push-outbox: dépôt impossible');
     });
   });
 
   describe('drainOutbox', () => {
     async function enqueue(count: number): Promise<void> {
       const userIds = await subscribeMany(count);
-      await enqueueDeliveries(
-        db,
-        await listSubscriptionsOfUsers(db, userIds),
-        notification,
-      );
+      await enqueueDeliveries(db, userIds, notification, new Date());
     }
 
     it('file vide : aucun fetch, résumé à zéro, rien de loggé', async () => {
@@ -239,9 +251,13 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       async (status) => {
         await subscribe('https://fcm.googleapis.com/fcm/send/mort', 'u1');
         await subscribe('https://fcm.googleapis.com/fcm/send/vif', 'u1');
-        const subs = await listSubscriptionsOfUsers(db, ['u1']);
-        await enqueueDeliveries(db, subs, notification);
-        await enqueueDeliveries(db, subs, { ...notification, type: 'autre' });
+        await enqueueDeliveries(db, ['u1'], notification, new Date());
+        await enqueueDeliveries(
+          db,
+          ['u1'],
+          { ...notification, type: 'autre' },
+          new Date(),
+        );
         fake.pushOutbox[2].next_attempt_at = new Date(
           T0.getTime() + MINUTE,
         ).toISOString();
@@ -347,7 +363,27 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       expect(attemptsAt).toEqual([0, 1, 5, 21, 85, 341, 1365]);
       expect(fake.pushOutbox).toEqual([]);
       expect(fetchMock).toHaveBeenCalledTimes(7);
-      expect(errorSpy.mock.calls.flat().join(' ')).toContain('abandon');
+      const abandons = errorSpy.mock.calls
+        .map(([message]) => String(message))
+        .filter((message) => message.includes('abandon'));
+      expect(abandons).toEqual([
+        'push-outbox: abandon après 7 tentatives (https://fcm.googleapis.com)',
+      ]);
+    });
+
+    it('une réclamation orpheline compte comme tentative : 7 envois au plus même si le solde échoue toujours', async () => {
+      await enqueue(1);
+      vi.spyOn(fake, 'batch').mockRejectedValue(new Error('d1 down'));
+
+      for (let i = 0; i < 12; i++) {
+        vi.setSystemTime(new Date(T0.getTime() + i * (CLAIM_TIMEOUT_MS + 1)));
+        await expect(drainOutbox(env)).resolves.toBeDefined();
+      }
+
+      expect(fetchMock).toHaveBeenCalledTimes(OUTBOX_MAX_ATTEMPTS);
+      expect(errorSpy.mock.calls.flat().map(String)).toContain(
+        `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives interrompues (https://fcm.googleapis.com)`,
+      );
     });
 
     it('réclamation orpheline : ignorée pendant 2 min, reprise ensuite', async () => {
@@ -388,11 +424,7 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
         'https://fcm.googleapis.com/fcm/send/appareil-secret-42',
         'u1',
       );
-      await enqueueDeliveries(
-        db,
-        await listSubscriptionsOfUsers(db, ['u1']),
-        notification,
-      );
+      await enqueueDeliveries(db, ['u1'], notification, new Date());
       fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
 
       for (let i = 0; i < 7; i++) {

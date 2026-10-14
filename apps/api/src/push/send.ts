@@ -3,14 +3,11 @@ import {
   claimDue,
   enqueueDeliveries,
   nextAttemptAt,
+  OUTBOX_MAX_ATTEMPTS,
   purgeExpired,
   settle,
   type ClaimedDelivery,
 } from './outbox';
-import {
-  listSubscriptionsOfUsers,
-  type PushSubscriptionRow,
-} from './subscriptions';
 import { deliver, pushServiceOrigin, type PushNotification } from './transport';
 
 /**
@@ -35,8 +32,9 @@ export interface DrainOptions {
 
 /**
  * Emitters' contract: the caller resolves the `userId`s (the foundation
- * makes no scope query). One outbox row per device, then an immediate drain
- * in the same promise (the caller is already outside the response path).
+ * makes no scope query). One outbox row per device, inserted straight from
+ * the subscriptions table, then an immediate drain in the same promise (the
+ * caller is already outside the response path).
  */
 export async function sendPush(
   env: Bindings,
@@ -44,20 +42,15 @@ export async function sendPush(
   notification: PushNotification,
 ): Promise<void> {
   if (userIds.length === 0) return;
-  let subscriptions: PushSubscriptionRow[];
+  const now = new Date();
+  let enqueued: number;
   try {
-    subscriptions = await listSubscriptionsOfUsers(env.DB, userIds);
-  } catch (cause) {
-    console.error('push: lecture des abonnements impossible', cause);
-    return;
-  }
-  if (subscriptions.length === 0) return;
-  try {
-    await enqueueDeliveries(env.DB, subscriptions, notification);
+    enqueued = await enqueueDeliveries(env.DB, userIds, notification, now);
   } catch (cause) {
     console.error('push-outbox: dépôt impossible', cause);
     return;
   }
+  if (enqueued === 0) return;
   await drainOutbox(env);
 }
 
@@ -116,6 +109,16 @@ export async function drainOutbox(
         summary.abandoned += 1;
         return;
       }
+      if (row.attempts > OUTBOX_MAX_ATTEMPTS) {
+        // Claimed too many times without ever being settled (interrupted
+        // drains): stop resending.
+        console.error(
+          `push-outbox: abandon après ${OUTBOX_MAX_ATTEMPTS} tentatives interrompues (${origin})`,
+        );
+        done.push(row.id);
+        summary.abandoned += 1;
+        return;
+      }
       const notification = parseNotification(row.payload);
       if (notification === null) {
         console.error(
@@ -145,7 +148,7 @@ export async function drainOutbox(
           const next = nextAttemptAt(row, now);
           if (next === null) {
             console.error(
-              `push-outbox: abandon après ${row.attempts + 1} tentatives (${origin})`,
+              `push-outbox: abandon après ${row.attempts} tentatives (${origin})`,
             );
             done.push(row.id);
             summary.abandoned += 1;

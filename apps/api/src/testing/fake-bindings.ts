@@ -125,7 +125,8 @@ function now(): string {
 
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
- * callers read it (match_officials validation); elsewhere it is omitted.
+ * callers read it (match_officials validation, push outbox enqueue);
+ * elsewhere it is omitted.
  */
 interface FakeRunResult {
   success: true;
@@ -389,7 +390,7 @@ export class FakeStatement {
     // ── push_outbox ──────────────────────────────────────────────────────
     if (
       sql.startsWith(
-        'UPDATE push_outbox SET claimed_at = ? WHERE id IN ( SELECT id FROM push_outbox WHERE next_attempt_at <= ? AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY id LIMIT ? ) RETURNING id',
+        'UPDATE push_outbox SET claimed_at = ?, attempts = attempts + 1 WHERE id IN ( SELECT id FROM push_outbox WHERE next_attempt_at <= ? AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY next_attempt_at, id LIMIT ? ) RETURNING id',
       )
     ) {
       const [claimedAt, nowIso, staleIso, limit] = a as [
@@ -404,9 +405,15 @@ export class FakeStatement {
             r.next_attempt_at <= nowIso &&
             (r.claimed_at === null || r.claimed_at < staleIso),
         )
-        .sort((x, y) => x.id - y.id)
+        .sort(
+          (x, y) =>
+            x.next_attempt_at.localeCompare(y.next_attempt_at) || x.id - y.id,
+        )
         .slice(0, limit);
-      for (const r of due) r.claimed_at = claimedAt;
+      for (const r of due) {
+        r.claimed_at = claimedAt;
+        r.attempts += 1;
+      }
       return { results: due.map((r) => ({ id: r.id })) as T[] };
     }
     if (
@@ -972,22 +979,26 @@ export class FakeStatement {
     // ── push_outbox ──────────────────────────────────────────────────────
     if (
       sql.startsWith(
-        'INSERT INTO push_outbox (endpoint, user_id, payload) VALUES',
+        'INSERT INTO push_outbox (endpoint, user_id, payload, next_attempt_at, created_at) SELECT endpoint, user_id, ?, ?, ? FROM push_subscriptions WHERE user_id IN (',
       )
     ) {
-      for (let i = 0; i < a.length; i += 3) {
+      const [payload, nextAttemptAt, createdAt, ...userIds] = a as string[];
+      const subscriptions = db.pushSubscriptions.filter((s) =>
+        userIds.includes(s.user_id),
+      );
+      for (const s of subscriptions) {
         db.pushOutbox.push({
           id: db.nextOutboxId++,
-          endpoint: a[i] as string,
-          user_id: a[i + 1] as string,
-          payload: a[i + 2] as string,
+          endpoint: s.endpoint,
+          user_id: s.user_id,
+          payload,
           attempts: 0,
-          next_attempt_at: ts,
+          next_attempt_at: nextAttemptAt,
           claimed_at: null,
-          created_at: ts,
+          created_at: createdAt,
         });
       }
-      return { success: true };
+      return { success: true, meta: { changes: subscriptions.length } };
     }
     if (sql.startsWith('DELETE FROM push_outbox WHERE id IN (')) {
       const ids = a as number[];
@@ -996,12 +1007,11 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'UPDATE push_outbox SET attempts = attempts + 1, claimed_at = NULL, next_attempt_at = ? WHERE id IN (',
+        'UPDATE push_outbox SET claimed_at = NULL, next_attempt_at = ? WHERE id IN (',
       )
     ) {
       const [nextAttemptAt, ...ids] = a as [string, ...number[]];
       for (const r of db.pushOutbox.filter((r) => ids.includes(r.id))) {
-        r.attempts += 1;
         r.claimed_at = null;
         r.next_attempt_at = nextAttemptAt;
       }
