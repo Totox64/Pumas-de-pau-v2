@@ -1,5 +1,5 @@
 // Génère une paire VAPID (ECDSA P-256) au format base64url attendu par le
-// protocole Web Push (RFC 8292) et par `apps/api/src/push/envoyer.ts`.
+// protocole Web Push (RFC 8292) et par `apps/api/src/push/transport.ts`.
 //
 // Usage — une paire par environnement (dev, staging), à lancer une seule fois :
 //   node apps/api/tools/generer-cles-vapid.mjs

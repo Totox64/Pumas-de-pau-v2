@@ -1,14 +1,19 @@
 /**
- * Point d'entrée du Worker `api` (Hono unique — DT-011, SOCLE-T03).
+ * Entry point of the `api` Worker (single Hono Worker, DT-011, SOCLE-T03).
  *
- * Cloudflare charge l'export `default` (format module Worker) : une instance
- * Hono expose un `fetch` compatible et sert donc directement de handler. Le
- * Worker réel est bundlé/déployé par **wrangler** (`wrangler dev` / `deploy`),
- * jamais par Terraform (frontière DT-003). La cible `nx build api` ne sert, elle,
- * qu'à valider la compilation TypeScript en CI.
+ * Cloudflare loads the `default` export (module Worker format): `fetch` is
+ * the Hono instance, `scheduled` the Cron Trigger handler (push outbox,
+ * DT-043). The real Worker is bundled and deployed by **wrangler**
+ * (`wrangler dev` / `deploy`), never by Terraform (DT-003 boundary). The
+ * `nx build api` target only validates the TypeScript compilation in CI.
  */
 import { createApp } from './app';
+import type { Bindings } from './bindings';
+import { scheduled } from './scheduled';
 
 const app = createApp();
 
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled,
+} satisfies ExportedHandler<Bindings>;

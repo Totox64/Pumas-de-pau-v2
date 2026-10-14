@@ -7,7 +7,7 @@ import {
 import type { MatchEventDto } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
-import { envoyerPush, type NotificationPush } from '../push/envoyer';
+import { sendPush, type PushNotification } from '../push/send';
 import { nowLocal } from './clock';
 
 /**
@@ -38,11 +38,11 @@ export function formatMatchStart(startsAt: string): string {
 export function matchOpenNotification(
   event: MatchEventDto,
   teamName: string,
-): NotificationPush {
+): PushNotification {
   return {
     type: 'match-a-pourvoir',
-    titre: 'Match à pourvoir',
-    corps: `Match ${teamName} · ${formatMatchStart(event.startsAt)} — répondez présent ou absent.`,
+    title: 'Match à pourvoir',
+    body: `Match ${teamName} · ${formatMatchStart(event.startsAt)} — répondez présent ou absent.`,
     url: eventsUrl({ eventId: event.id }),
   };
 }
@@ -73,7 +73,7 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   if (recipients.length === 0) return;
 
   try {
-    await envoyerPush(env, recipients, matchOpenNotification(event, teamName));
+    await sendPush(env, recipients, matchOpenNotification(event, teamName));
   } catch (cause) {
     console.error('push-match-a-pourvoir: envoi en échec', cause);
   }

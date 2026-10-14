@@ -8,7 +8,7 @@ import {
   type MockInstance,
 } from 'vitest';
 import type { Bindings } from '../bindings';
-import { envoyerPush } from '../push/envoyer';
+import { sendPush } from '../push/send';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import {
@@ -18,7 +18,7 @@ import {
   notifyOfficialsAdminsOfPendingMatch,
 } from './pending-match-notification';
 
-vi.mock('../push/envoyer', () => ({ envoyerPush: vi.fn() }));
+vi.mock('../push/send', () => ({ sendPush: vi.fn() }));
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -27,7 +27,7 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
   let cache: FakeKVNamespace;
   let env: Bindings;
   let errorSpy: MockInstance;
-  const sendPushMock = vi.mocked(envoyerPush);
+  const sendPushMock = vi.mocked(sendPush);
 
   beforeEach(() => {
     db = new FakeD1Database();
@@ -73,8 +73,8 @@ describe('notifyOfficialsAdminsOfPendingMatch (DF-010)', () => {
     expect(notification).toBe(PENDING_MATCH_NOTIFICATION);
     expect(notification).toEqual({
       type: 'match-a-valider',
-      titre: 'Officiels à valider',
-      corps: 'Des matchs attendent la validation de leur besoin en officiels.',
+      title: 'Officiels à valider',
+      body: 'Des matchs attendent la validation de leur besoin en officiels.',
       url: '/evenements?effectif=a-valider',
     });
   });

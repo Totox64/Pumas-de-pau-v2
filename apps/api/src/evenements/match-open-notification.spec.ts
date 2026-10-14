@@ -9,7 +9,7 @@ import {
 } from 'vitest';
 import type { Bindings } from '../bindings';
 import type { MatchEventDto } from '@pumas/shared-contracts';
-import { envoyerPush } from '../push/envoyer';
+import { sendPush } from '../push/send';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import {
@@ -18,7 +18,7 @@ import {
   notifyEligibleOfficialsOfOpenMatch,
 } from './match-open-notification';
 
-vi.mock('../push/envoyer', () => ({ envoyerPush: vi.fn() }));
+vi.mock('../push/send', () => ({ sendPush: vi.fn() }));
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 const MATCH: MatchEventDto = {
@@ -55,9 +55,8 @@ describe('formatMatchStart / matchOpenNotification', () => {
   it('contenu sans le titre libre : équipe, date, lien vers le match', () => {
     expect(matchOpenNotification(MATCH, 'U15')).toEqual({
       type: 'match-a-pourvoir',
-      titre: 'Match à pourvoir',
-      corps:
-        'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
+      title: 'Match à pourvoir',
+      body: 'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
       url: '/evenements?evenement=e1',
     });
     expect(JSON.stringify(matchOpenNotification(MATCH, 'U15'))).not.toContain(
@@ -70,7 +69,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   let db: FakeD1Database;
   let env: Bindings;
   let errorSpy: MockInstance;
-  const sendPushMock = vi.mocked(envoyerPush);
+  const sendPushMock = vi.mocked(sendPush);
 
   beforeEach(() => {
     db = new FakeD1Database();

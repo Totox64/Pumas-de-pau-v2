@@ -603,12 +603,11 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-10-11) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-10-11) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
-  ngsw, pas de service worker custom. Best effort via `waitUntil`, sans retry, TTL
-  24 h ; `envoyerPush` ne rejette jamais ; lectures D1 par lots de 100. D1
-  `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
+  ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
+  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
   purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
   manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
   sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
@@ -619,9 +618,8 @@ courant**, pas l'historique du raisonnement.
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
   posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
   partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
-- **Impact** : ~50 sous-requêtes/requête : « Match à pourvoir » best effort, surplus perdu (DF-010,
-  DT-042), `push_outbox` + Cron différé ; nouveau push service = liste à étendre ;
-  `/notifications` lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
+- **Impact** : nouveau push service = liste à étendre ; `/notifications` lazy (DT-022) ;
+  après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
@@ -694,8 +692,28 @@ courant**, pas l'historique du raisonnement.
   `status` sur `events` (ne dit pas quel volet attend qui) ; `validated_by` exposé au contrat.
 - **Impact** : fake D1 étendu par requêtes exactes ; un volet futur touche contrat, migration,
   `pendingFacets`, fenêtre de consultation, sa route et l'interface de son propriétaire.
-  « Match à pourvoir » reste best effort sous la limite d'environ 50 sous-requêtes (DT-038) :
-  au-delà, envois perdus et logués ; `push_outbox` + Cron différé (arbitrage 2026-10-11).
+  Les émetteurs du volet passent par la file d'envoi push (DT-043).
+
+### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
+- 2026-10-11 · actée · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DF-008, DF-009, DF-010 · arbitrage humain
+- **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
+  appareil, par `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis
+  vident un premier lot dans leur `waitUntil` ; un Cron Trigger (`* * * * *`,
+  handler `scheduled`) vide le reste. Lot de 40 réclamé par échéance puis id
+  (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
+  (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs
+  (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/
+  réseau rejouent en backoff 1 min × 4^(n-1) jusqu'à 24 h après le dépôt : 7
+  tentatives au plus, interruptions comprises ; le Cron purge au-delà de 24 h.
+  Endpoint passé à un autre compte : ligne jetée ; auto-test hors file.
+- **Pourquoi** : 50 sous-requêtes externes par invocation en free tier (DT-002) :
+  un émetteur broadcast ne tient pas dans une requête entrante ; Queues payantes.
+- **Écarté** : Queues (payant) ; alarme de Durable Object (un composant de plus) ;
+  Cron seul (un envoi unique attendrait 1 min) ; une ligne par compte (budget de
+  fetchs imprécis) ; barème de retry fixe (horizon décorrélé du TTL).
+- **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/jour/env
+  (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; index
+  d'échéance et `created_at` ; payload en clair en D1 (UE, jamais nominatif de mineur, DF-008).
 
 ---
 

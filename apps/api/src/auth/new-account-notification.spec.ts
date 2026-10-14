@@ -8,7 +8,7 @@ import {
   type MockInstance,
 } from 'vitest';
 import type { Bindings } from '../bindings';
-import { envoyerPush } from '../push/envoyer';
+import { sendPush } from '../push/send';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import {
   NEW_ACCOUNT_LAST_SENT_KEY,
@@ -20,8 +20,8 @@ import { UserRepository } from './users';
 
 // The push foundation is mocked (Vitest hoists `vi.mock` above the imports):
 // we test recipient resolution and the anti-burst window, not the encryption
-// (covered by envoyer.spec.ts).
-vi.mock('../push/envoyer', () => ({ envoyerPush: vi.fn() }));
+// (covered by transport.spec.ts).
+vi.mock('../push/send', () => ({ sendPush: vi.fn() }));
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -30,7 +30,7 @@ describe('notifyBoardOfNewAccount (DF-009)', () => {
   let cache: FakeKVNamespace;
   let env: Bindings;
   let errorSpy: MockInstance;
-  const sendPushMock = vi.mocked(envoyerPush);
+  const sendPushMock = vi.mocked(sendPush);
 
   beforeEach(() => {
     db = new FakeD1Database();
@@ -78,9 +78,8 @@ describe('notifyBoardOfNewAccount (DF-009)', () => {
     expect(notification).toBe(NEW_ACCOUNT_NOTIFICATION);
     expect(notification).toEqual({
       type: 'nouveau-compte',
-      titre: 'Nouveau compte à activer',
-      corps:
-        'Un nouveau compte attend ses rôles. Attribuez-lui ses accès depuis la page Comptes.',
+      title: 'Nouveau compte à activer',
+      body: 'Un nouveau compte attend ses rôles. Attribuez-lui ses accès depuis la page Comptes.',
       url: '/comptes?filtre=sans-role',
     });
   });
@@ -168,7 +167,7 @@ describe('notifyBoardOfNewAccount (DF-009)', () => {
     expect(errorSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('envoyerPush qui rejette (contre son contrat) : l’émetteur résout quand même', async () => {
+  it('sendPush qui rejette (contre son contrat) : l’émetteur résout quand même', async () => {
     await createAccount('a1@x.fr', ['bureau-admin']);
     sendPushMock.mockRejectedValue(new Error('boom'));
 

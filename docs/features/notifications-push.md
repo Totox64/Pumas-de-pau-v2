@@ -3,10 +3,11 @@
 ## Résumé
 Un socle Web Push opt-in par appareil : un compte connecté active ou
 désactive les notifications de son navigateur depuis `/notifications` et un
-service interne (`envoyerPush`) permet aux émetteurs métier d'y envoyer du
-contenu ; trois émetteurs métier l'utilisent : « nouveau compte » (vers les
-`bureau-admin`), « Officiels à valider » (vers les `officiel-admin`) et
-« Match à pourvoir » (vers les officiels éligibles).
+service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; trois émetteurs
+métier l'utilisent : « nouveau compte » (vers les `bureau-admin`),
+« Officiels à valider » (vers les `officiel-admin`) et « Match à pourvoir »
+(vers les officiels éligibles).
 
 ## Pourquoi
 Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
@@ -24,8 +25,13 @@ le contenu est chiffré de bout en bout avant transit, seul l'endpoint/IP/
 horodatage sont visibles du push service, potentiellement hors UE) et sur le
 choix d'implémentation
 ([DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)).
+La file d'envoi (`push_outbox` + Cron) répond à la limite free tier de ~50
+sous-requêtes externes par invocation, qui interdit d'envoyer un broadcast
+dans une seule requête entrante
+([DT-043](../decisions/decisions-techniques.md#dt-043-file-denvoi-push--push_outbox-d1--cron-trigger),
+[DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)).
 Le budget de bundle front
-([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb))
+([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb))
 conditionne deux choix de chargement différé décrits ci-dessous.
 
 ## Comment ça marche
@@ -36,8 +42,10 @@ conditionne deux choix de chargement différé décrits ci-dessous.
 2. La page demande la permission navigateur puis crée un abonnement
    `PushSubscription` (ngsw), qu'elle enregistre côté serveur.
 3. Un émetteur métier résout les `userId` concernés puis appelle
-   `envoyerPush(env, userIds, notif)`, qui va chercher leurs abonnements en
-   base et pousse best effort à chacun (exemple : § Premier émetteur).
+   `sendPush(env, userIds, notification)`, qui dépose une ligne par appareil
+   abonné dans `push_outbox` puis vide un premier lot ; le Cron vide le reste
+   chaque minute et rejoue les échecs transitoires (§ Service d'émission,
+   exemple : § Premier émetteur).
 4. Le navigateur affiche la notification via `ngsw-worker.js` (pas de
    service worker custom) au clic sur laquelle il route vers `notif.url`.
 
@@ -182,7 +190,7 @@ borné à ses propres appareils) :
 | `GET /push/cle-publique` | Renvoie `{ publicKey: VAPID_PUBLIC_KEY }` de l'environnement courant. |
 | `PUT /push/abonnement` | Upsert de l'abonnement (`endpoint`, `p256dh`, `auth`) pour le compte courant ; réassigne un `endpoint` déjà connu (navigateur partagé : le dernier compte qui active gagne l'appareil), et plafonne le compte à 10 appareils (§ Données). `204`. `400 VALIDATION_ERROR` si le corps est invalide. |
 | `DELETE /push/abonnement` | Supprime l'abonnement `{ endpoint }`, borné au compte courant (idempotent, `204` même si rien à supprimer). `400 VALIDATION_ERROR` si le corps est invalide. |
-| `POST /push/test` | Envoie une notification de test (« Notifications activées ») à l'appareil `{ endpoint }` de l'appelant, au plus une fois toutes les 10 s (`PUSH_TEST_MIN_INTERVAL_MS`) par compte (§ Limite serveur de l'auto-test). `202` (best effort, accepté ≠ garanti), envoyé via `waitUntil` hors du chemin de réponse. `404 PUSH_SUBSCRIPTION_NOT_FOUND` si l'endpoint est inconnu ou appartient à un autre compte (pas d'oracle d'existence). `429 PUSH_TEST_RATE_LIMITED` si l'intervalle n'est pas écoulé. `400 VALIDATION_ERROR` si le corps est invalide. |
+| `POST /push/test` | Envoie une notification de test (« Notifications activées ») à l'appareil `{ endpoint }` de l'appelant, au plus une fois toutes les 10 s (`PUSH_TEST_MIN_INTERVAL_MS`) par compte (§ Limite serveur de l'auto-test). `202` (best effort, accepté ≠ garanti), envoyé via `waitUntil` hors du chemin de réponse et hors file `push_outbox`. `404 PUSH_SUBSCRIPTION_NOT_FOUND` si l'endpoint est inconnu ou appartient à un autre compte (pas d'oracle d'existence). `429 PUSH_TEST_RATE_LIMITED` si l'intervalle n'est pas écoulé. `400 VALIDATION_ERROR` si le corps est invalide. |
 
 Toutes les routes exigent une session (`401` sinon). Validation d'entrée
 partagée (`libs/shared-contracts/src/lib/push.ts`, gardes `isValidPushEndpoint`,
@@ -231,62 +239,97 @@ cohérence éventuelle) ; refus par défaut sur échec de lecture, valeur illisi
 ou échec d'écriture ; TTL jamais inférieur à l'intervalle ni à 60 s ; les logs
 ne contiennent jamais la clé (elle peut porter un identifiant de compte).
 
-### Service d'émission — le contrat pour les émetteurs (`apps/api/src/push/envoyer.ts`)
+### Service d'émission — le contrat pour les émetteurs (`apps/api/src/push/send.ts`)
 ```
-envoyerPush(env: Bindings, userIds: readonly string[], notif: NotificationPush): Promise<void>
+sendPush(env: Bindings, userIds: readonly string[], notification: PushNotification): Promise<void>
+PushNotification { type: string; title: string; body: string; url?: string }
 ```
 C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) :
 - `userIds` sont **résolus par l'appelant** (le service ne fait aucune
   requête de portée/périmètre) ; liste vide → aucun envoi.
-- Charge tous les abonnements des `userIds` (`listSubscriptionsOfUsers`, un
-  compte peut porter plusieurs appareils), lus par lots d'au plus 100
-  identifiants liés (`D1_MAX_PARAMETRES_LIES`, limite de la plateforme D1),
-  puis pousse à chacun via `Promise.allSettled` (un échec par appareil
-  n'affecte pas les autres).
-- **Ne rejette jamais** : un échec de lecture D1 (ex. base indisponible) est
-  loggé (`console.error`) et l'appel se termine normalement, jamais rejeté —
+- Dépose **une ligne `push_outbox` par appareil** des `userIds` (dédoublonnés
+  avant le dépôt ; un compte peut porter plusieurs appareils) par un `INSERT … SELECT` lu directement
+  dans `push_subscriptions` (`enqueueDeliveries`) : pas de lecture préalable,
+  donc un abonnement supprimé entre-temps ne fait échouer aucun autre
+  destinataire. Les identifiants sont découpés par lots de 97 (`D1_MAX_BOUND_PARAMETERS`
+  moins 3 paramètres de payload et d'horodatage), un `INSERT` par lot, tous
+  dans un seul `batch` D1 ; `next_attempt_at` et `created_at` portent l'heure
+  du Worker. Aucun abonnement trouvé → retour sans vidage ; sinon premier
+  vidage (`drainOutbox`) dans la même promesse.
+- **Ne rejette jamais** : un échec de dépôt ou de vidage est loggé (`console.error`) et l'appel se termine normalement —
   contrat attendu par un appelant `waitUntil` (une exception non gérée dans
   `waitUntil` n'a aucun endroit où atterrir).
-- Best effort, sans retry : à appeler via `runInBackground(c, ...)`
-  (`waitUntil`), jamais sur le chemin de réponse HTTP.
-- TTL explicite 24 h (`options.ttl`, `buildPushPayload`) — la lib
-  `@block65/webcrypto-web-push` applique par défaut 60 s si omis,
-  insuffisant pour un appareil hors-ligne/en veille.
-- Aucune redirection suivie (`fetch(..., { redirect: 'manual' })`) : seul
-  l'hôte validé à l'entrée (liste blanche, § API) est jamais contacté ; une
-  réponse `3xx` est traitée comme un échec (loggée), l'abonnement est
-  conservé (une redirection n'est pas une preuve que l'appareil est mort).
-- Endpoint revalidé contre la liste blanche avant chaque envoi
-  (`isValidPushEndpoint`) : second garde anti-SSRF au cas où un autre writer
-  contournerait la validation du `PUT` ; un endpoint hors liste n'est jamais
-  contacté (loggé, ligne conservée).
-- Purge automatique d'un abonnement mort : réponse `404`/`410` du push
-  service → `deleteSubscriptionByEndpoint`. Jamais sur `403` (clé VAPID
-  refusée, cas d'une rotation ou d'une clé privée mal posée) : loggé,
-  abonnement conservé (§ Configuration, point 4).
-- Logs d'échec (`console.error`) sans jamais l'endpoint complet — seule son
-  origine (`new URL(endpoint).origin`), un endpoint entier étant un
-  pseudo-identifiant d'appareil (RGPD, DT-006) ; une erreur d'envoi est
-  réduite à son nom et son message, endpoint masqué s'il y figure.
-- Contenu (`NotificationPush { type, titre, corps, url? }`) chiffré de bout
-  en bout (RFC 8291) avant transit ; payload au format `ngsw`
-  (`notification.title/body/icon/badge/data`, avec `onActionClick` si `url`
-  est fourni) — affichage et clic gérés entièrement par `ngsw-worker.js`,
-  aucun service worker custom. `icon` est le logo couleur du corps de la
-  notification ; `badge` (`/icons/badge-96x96.png`, blason blanc sur fond
-  transparent) est l'icône de la barre d'état Android, qui n'en lit que
-  l'opacité.
-- **Point d'escalade connu** : la limite free tier Cloudflare Worker d'~50
-  sous-requêtes par requête entrante (`waitUntil` compris) s'applique — un
-  émetteur broadcast (tous les comptes, par ex.) devra être arbitré à son
-  arrivée (piste connue : `push_outbox` + Cron Trigger, DT-038). Volume des
-  émetteurs actuels : « nouveau compte » et « Officiels à valider » ne ciblent
-  que les `bureau-admin` / `officiel-admin` (petits groupes, une fenêtre
-  anti-rafale chacun) ; « Match à pourvoir » cible les officiels éligibles d'un
-  match, borné par les diplômes. Au-delà d'environ 50 envois pour une même
-  validation, le surplus est perdu : seuil accepté (DF-010, DT-038).
-- `envoyerAuxAbonnements` (variante bas niveau, abonnements déjà résolus) est
-  la brique interne utilisée aussi par la route `POST /push/test`.
+- À appeler via `runInBackground(c, ...)` (`waitUntil`), jamais sur le chemin
+  de réponse HTTP.
+- Contenu chiffré de bout en bout (RFC 8291) avant transit ; payload au
+  format `ngsw` (`notification.title/body/icon/badge/data`, avec
+  `onActionClick` si `url` est fourni) — affichage et clic gérés entièrement
+  par `ngsw-worker.js`, aucun service worker custom. `icon` est le logo
+  couleur du corps de la notification ; `badge` (`/icons/badge-96x96.png`,
+  blason blanc sur fond transparent) est l'icône de la barre d'état Android,
+  qui n'en lit que l'opacité.
+- `sendToSubscriptions` (`push/transport.ts`, abonnements déjà résolus, **hors
+  file**, une seule tentative, purge d'un abonnement mort, autres échecs
+  seulement loggés) est utilisé par la route `POST /push/test`.
+
+#### La file `push_outbox` et son vidage (`apps/api/src/push/outbox.ts`, `send.ts`)
+Deux déclencheurs appellent le même `drainOutbox` : l'émetteur (premier lot,
+tout de suite) et le Cron Trigger (`apps/api/src/scheduled.ts`, handler
+`scheduled` de `apps/api/src/main.ts`, `* * * * *`, qui vide aussi un lot et
+purge). Un vidage traite au plus **un lot de 40 lignes** (`OUTBOX_BATCH_SIZE`,
+sous la limite de ~50 sous-requêtes, marge pour D1) :
+1. **Réclamation atomique** (`claimDue`) : un `UPDATE … RETURNING` pose
+   `claimed_at` et incrémente `attempts` sur les 40 lignes échues les plus
+   anciennes (`next_attempt_at` passée, non réclamées ou réclamées depuis plus
+   de 2 min, `CLAIM_TIMEOUT_MS`), triées par `(next_attempt_at, id)` pour
+   utiliser l'index d'échéance, puis jointure avec les clés de l'abonnement.
+   **Chaque réclamation compte comme une tentative.** Deux vidages concurrents
+   ne réclament jamais la même ligne.
+2. **Garde-fous par ligne** : ligne jetée si l'endpoint appartient désormais à
+   un autre compte que le destinataire du dépôt (navigateur partagé :
+   jamais d'envoi à un autre compte) ; ligne abandonnée (loggée) si son
+   payload est illisible ; ligne abandonnée (loggée) si elle a déjà été
+   réclamée plus de 7 fois (`OUTBOX_MAX_ATTEMPTS`), c'est-à-dire par des
+   vidages interrompus avant leur solde.
+3. **Envoi en parallèle** (`deliver`, `push/transport.ts`) : un `fetch` par
+   appareil, borné à 10 s (`PUSH_FETCH_TIMEOUT_MS`), sans redirection suivie,
+   endpoint revalidé contre la liste blanche avant chaque envoi (second garde
+   anti-SSRF), TTL push explicite 24 h (la lib `@block65/webcrypto-web-push`
+   applique 60 s si omis).
+4. **Solde du lot** (`settle`, un `batch` D1) selon l'issue :
+
+| Issue | Cas | Effet |
+|---|---|---|
+| `delivered` | 2xx | ligne supprimée |
+| `gone` | 404 / 410 | abonnement supprimé (lignes en cascade). Jamais sur `403` (clé VAPID refusée : rotation ou clé mal posée), classé `permanent` |
+| `permanent` | 3xx (redirection refusée), 4xx hors 429, endpoint hors liste blanche, chiffrement impossible | ligne supprimée |
+| `transient` | 429, 5xx, erreur réseau, timeout | rejeu : `claimed_at` libéré, `next_attempt_at` = maintenant + 1 min × 4^(`attempts` - 1) |
+
+   Le backoff (`RETRY_BASE_MS` = 1 min, `RETRY_FACTOR` = 4) donne des
+   rejeux à 1 min, 4 min, 16 min, ~1 h, ~4 h 15 puis ~17 h après les
+   tentatives 1 à 6. Dès que le prochain rejeu dépasserait 24 h après le
+   dépôt (`OUTBOX_MAX_AGE_MS`, aligné sur le TTL push), la ligne est
+   abandonnée (loggée) : 7 tentatives au plus, interruptions comprises.
+5. **Purge** (Cron seulement, `purgeExpired`) : les lignes de plus de 24 h
+   disparaissent, filet de sécurité.
+
+Un vidage retourne un `DrainSummary` (`claimed`, `delivered`, `retried`,
+`abandoned`) et émet une ligne `console.log` de synthèse lorsque des lignes
+ont été réclamées, en plus des lignes `console.error` par échec. Les logs ne
+contiennent jamais l'endpoint complet — seule son origine
+(`new URL(endpoint).origin`), un endpoint entier étant un pseudo-identifiant
+d'appareil (RGPD, DT-006) ; une erreur d'envoi est réduite à son nom et son
+message, endpoint masqué s'il y figure. Un échec de réclamation ou de solde
+est loggé sans rejeter ; au solde manqué, les lignes réclamées sont reprises
+au bout de 2 min.
+
+#### Dev local
+`nx run api:dev` lance `wrangler dev --test-scheduled`. Le Cron ne tourne pas
+seul en local : le déclencher à la main par
+`GET http://localhost:8787/__scheduled?cron=*+*+*+*+*`. Le `[triggers]` de
+`wrangler.toml` est hérité par `[env.dev]` et `[env.staging]` (un Cron par
+environnement, 5 par compte en free tier) ; un tick à vide coûte deux requêtes
+D1 (réclamation, purge).
 
 ### Premier émetteur : nouveau compte (`apps/api/src/auth/new-account-notification.ts`)
 `notifyBoardOfNewAccount(env)` prévient les `bureau-admin` qu'un compte
@@ -299,7 +342,7 @@ jamais `500` faute de contexte. L'auto-test (`POST /push/test`) l'utilise
 aussi.
 - **Destinataires** : tous les comptes `bureau-admin`
   (`UserRepository.idsWithRole`) ; ils reçoivent la notification sur leurs
-  appareils abonnés, via `envoyerPush`.
+  appareils abonnés, via `sendPush`.
 - **Payload fixe et anonyme** : type `nouveau-compte`, titre « Nouveau compte
   à activer », corps « Un nouveau compte attend ses rôles. Attribuez-lui ses
   accès depuis la page Comptes. » (constante `NEW_ACCOUNT_NOTIFICATION`),
@@ -317,7 +360,7 @@ aussi.
   s'il existe au moins un destinataire (un bureau encore vide n'ouvre pas de fenêtre).
 - **Dégradation** : KV en échec ou valeur lue illisible → pas d'envoi,
   loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
-  que `envoyerPush`).
+  que `sendPush`).
 
 ### Émetteurs du volet officiels (DF-010, DT-042)
 Deux émetteurs dans `apps/api/src/evenements/`, même posture que le précédent
@@ -348,7 +391,7 @@ Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.
 voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
 
 ### Règle de contenu (DF-006/DF-008)
-Jamais de nominatif de mineur dans `titre`/`corps` d'une `NotificationPush` —
+Jamais de nominatif de mineur dans `title`/`body` d'une `PushNotification` —
 prolonge la règle déjà actée pour l'affichage public
 ([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
 non vérifiée mécaniquement : à respecter par construction dans chaque
@@ -359,7 +402,7 @@ non vérifiée mécaniquement : à respecter par construction dans chaque
 Table unique `push_subscriptions` : `endpoint` (clé primaire, l'URL du push
 service), `user_id` (`REFERENCES users(id) ON DELETE CASCADE`), `p256dh`,
 `auth`, `created_at`. Un utilisateur porte N abonnements (N appareils/
-navigateurs), plafonnés à **10** (`MAX_ABONNEMENTS_PAR_COMPTE`,
+navigateurs), plafonnés à **10** (`MAX_SUBSCRIPTIONS_PER_ACCOUNT`,
 `apps/api/src/push/subscriptions.ts`) : au-delà, `upsertSubscription` évince
 d'abord le(s) plus ancien(s) abonnement(s) du compte (par `created_at`
 croissant) avant d'insérer le nouveau, évictions et upsert dans un même
@@ -373,7 +416,20 @@ d'éviction). Le comptage étant lu hors du `batch`, deux `PUT` concurrents
 d'endpoints nouveaux pour un même compte peuvent dépasser le plafond d'un
 appareil, résorbé au `PUT` suivant (borne anti-abus souple). La suppression
 d'un compte purge ses abonnements en cascade.
-Index sur `user_id` (lecture par `listSubscriptionsOfUsers`).
+Index sur `user_id` (sous-requête du dépôt `INSERT … SELECT`).
+
+### File d'envoi (`migrations/0009_push_outbox.sql`)
+Table `push_outbox` : une ligne = un envoi en attente vers un appareil.
+`endpoint` (`REFERENCES push_subscriptions ON DELETE CASCADE`), `user_id`
+(destinataire au dépôt, `REFERENCES users ON DELETE CASCADE`, comparé au
+propriétaire courant de l'endpoint au vidage), `payload` (JSON de la
+notification, jamais de donnée identifiante de mineur), `attempts`,
+`next_attempt_at` (disponibilité, backoff), `claimed_at` (réclamation en
+cours, `NULL` = libre), `created_at` (horizon de 24 h). Horodatages ISO 8601
+UTC avec millisecondes, comparables comme du texte. Index sur
+`(next_attempt_at, claimed_at)` (réclamation, triée par échéance), `created_at`
+(purge), `endpoint` et `user_id` (cascades). La suppression d'un abonnement ou
+d'un compte emporte ses lignes en cascade.
 
 ### Configuration — clés VAPID par environnement
 Trois bindings Worker (`apps/api/src/bindings.ts`) : `VAPID_PUBLIC_KEY`,
@@ -421,18 +477,16 @@ DT-003, au même titre que `SESSION_SECRET`).
   Même principe pour « Officiels à valider » (`officiel-admin`) et « Match à
   pourvoir » (`officiel` éligible).
 - **Émettre depuis un module métier** : résoudre les `userId`
-  concernés, construire un `NotificationPush { type, titre, corps, url? }`
+  concernés, construire un `PushNotification { type, title, body, url? }`
   sans nominatif de mineur, puis
-  `runInBackground(c, envoyerPush(c.env, userIds, notif))`.
+  `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
 - **Trois émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009),
   « Officiels à valider » (`officiel-admin`) et « Match à pourvoir »
-  (officiels éligibles), ces deux derniers étant ceux de DF-010 ;
-  `envoyerPush` est aussi appelé par `POST /push/test`.
-- **« Match à pourvoir » best effort au-delà d'environ 50 envois** : au-delà de
-  cette limite par validation (free tier, DT-038), le surplus de destinataires
-  n'est pas notifié, ce que le stakeholder a accepté (DF-010).
+  (officiels éligibles), ces deux derniers étant ceux de DF-010 ; tous passent
+  par la file. L'auto-test `POST /push/test` n'utilise pas la file
+  (`sendToSubscriptions`, envoi direct).
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
   valide de nombreux matchs d'affilée envoie une notification par match aux
   éligibles ; un besoin 0 × 0 validé ne notifie personne, et un changement de
@@ -440,14 +494,21 @@ DT-003, au même titre que `SESSION_SECRET`).
 - **Alerte « nouveau compte » best effort** : au plus une notification par
   fenêtre de 10 min (KV à cohérence éventuelle, donc une fenêtre franchie de
   justesse reste possible) ; un `bureau-admin` sans appareil abonné n'est pas
-  prévenu, et un échec KV supprime l'envoi sans retry.
+  prévenu, et un échec KV supprime l'envoi (la réservation de fenêtre n'est pas rejouée).
 - **Pas de catégories de notification filtrables** : seul un champ `type`
   transite dans le payload, non exposé à l'utilisateur (différé, DF-008).
-- **Limite free tier ~50 sous-requêtes/requête entrante** (Cloudflare
-  Worker, `waitUntil` compris) : un émetteur broadcast à grande échelle
-  devra être arbitré à son arrivée (DT-038).
-- **Pas de retry** : un échec d'envoi (réseau, push service en erreur autre
-  que 404/410) est seulement loggé, jamais rejoué.
+- **Débit de la file** : un vidage traite 40 lignes ; le Cron en vide donc au
+  plus 40 par minute (en plus du premier lot de l'émetteur). Un broadcast
+  très large s'écoule sur plusieurs minutes ; si le budget CPU de 10 ms d'une
+  invocation Cron déborde, `OUTBOX_BATCH_SIZE` est le seul levier à baisser.
+- **Livraison au moins une fois, 7 fois au plus** : un vidage interrompu
+  après ses envois mais avant le solde du lot (limite CPU ou `waitUntil`,
+  D1 en échec) laisse ses lignes réclamées ; elles sont reprises après 2 min
+  et renvoyées (doublon de notification possible), chaque reprise comptant
+  comme une tentative. Au-delà de 7 réclamations, la ligne est abandonnée
+  (loggée) sans envoi.
+- **Rejeu borné à 24 h** : une ligne non livrée après 7 tentatives ou 24 h
+  après son dépôt est abandonnée (loggée) sans notification à personne.
 - **Vérification uniquement manuelle sur un environnement déployé** : en
   `ng serve`, le service worker est désactivé, donc `SwPush.isEnabled` est
   `false` et l'état retombe sur `non-supporte` — seul un déploiement
@@ -497,7 +558,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (choix d'implémentation, TTL, purge, limite free tier),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
-  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front-maximumwarning-670-kb)
+  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb)
   (page `/notifications` lazy, menu de compte différé),
   [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),
@@ -526,11 +587,16 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground`), `apps/api/src/auth/users.ts` (`idsWithRole`),
   `apps/api/src/routes/push.ts` (limite de l'auto-test en KV
   `CACHE`), `apps/api/src/push/subscriptions.ts` (repository D1, plafond de
-  10 appareils, éviction du plus ancien), `apps/api/src/push/envoyer.ts`
-  (`envoyerPush`, `envoyerAuxAbonnements`, redirections refusées),
+  10 appareils, éviction du plus ancien), `apps/api/src/push/send.ts`
+  (`sendPush`, `drainOutbox`), `apps/api/src/push/outbox.ts` (dépôt,
+  réclamation, solde, purge, backoff), `apps/api/src/push/transport.ts`
+  (`PushNotification`, `deliver`, `sendToSubscriptions`),
+  `apps/api/src/scheduled.ts` (handler Cron), `apps/api/src/main.ts`
+  (export `fetch` + `scheduled`), `apps/api/src/testing/fake-bindings.ts`
+  (D1 factice de la file),
   `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,
   `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
-  `infra/terraform/README.md`.
+  `migrations/0009_push_outbox.sql`, `infra/terraform/README.md`.
 - Front : `apps/web/src/app/core/push/push.service.ts`
   (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
   `desabonnerLocalement`),

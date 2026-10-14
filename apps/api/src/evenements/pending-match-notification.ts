@@ -1,7 +1,7 @@
 import { eventsUrl, type Role } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
-import { envoyerPush, type NotificationPush } from '../push/envoyer';
+import { sendPush, type PushNotification } from '../push/send';
 import { reserveKvSlot } from '../push/kv-window';
 
 /**
@@ -17,10 +17,10 @@ import { reserveKvSlot } from '../push/kv-window';
  *   resolved before the window: with nobody to notify, nothing is consumed;
  * - never rejects (scheduled via `runInBackground`).
  */
-export const PENDING_MATCH_NOTIFICATION: NotificationPush = {
+export const PENDING_MATCH_NOTIFICATION: PushNotification = {
   type: 'match-a-valider',
-  titre: 'Officiels à valider',
-  corps: 'Des matchs attendent la validation de leur besoin en officiels.',
+  title: 'Officiels à valider',
+  body: 'Des matchs attendent la validation de leur besoin en officiels.',
   url: eventsUrl({ staffing: 'a-valider' }),
 };
 
@@ -54,7 +54,7 @@ export async function notifyOfficialsAdminsOfPendingMatch(
   if (!allowed) return;
 
   try {
-    await envoyerPush(env, recipients, PENDING_MATCH_NOTIFICATION);
+    await sendPush(env, recipients, PENDING_MATCH_NOTIFICATION);
   } catch (cause) {
     console.error('push-match-a-valider: envoi en échec', cause);
   }

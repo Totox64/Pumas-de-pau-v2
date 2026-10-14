@@ -11,7 +11,7 @@ import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { runInBackground } from '../http/background-task';
 import { requireAuth } from '../middleware/auth';
-import { envoyerAuxAbonnements, type NotificationPush } from '../push/envoyer';
+import { sendToSubscriptions, type PushNotification } from '../push/transport';
 import { reserveKvSlot } from '../push/kv-window';
 import {
   deleteSubscriptionOfUser,
@@ -28,10 +28,10 @@ import {
 export const pushRoute = new Hono<AppEnv>();
 
 /** Self-test content (mockup screen 05). Nothing identifying (DF). */
-const TEST_NOTIFICATION: NotificationPush = {
+const TEST_NOTIFICATION: PushNotification = {
   type: 'test',
-  titre: 'Notifications activées',
-  corps: 'Cet appareil recevra les notifications du club.',
+  title: 'Notifications activées',
+  body: 'Cet appareil recevra les notifications du club.',
   url: '/notifications',
 };
 
@@ -124,7 +124,7 @@ pushRoute.post('/push/test', requireAuth, async (c) => {
   // is not guaranteed (the front end displays it as is, screen 03).
   runInBackground(
     c,
-    envoyerAuxAbonnements(c.env, [subscription], TEST_NOTIFICATION),
+    sendToSubscriptions(c.env, [subscription], TEST_NOTIFICATION),
   );
   return c.body(null, 202);
 });

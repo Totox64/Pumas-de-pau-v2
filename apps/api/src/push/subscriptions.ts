@@ -1,16 +1,16 @@
 /**
- * Repository D1 des abonnements Web Push (SQL brut, DT-004). Un abonnement =
- * un navigateur/appareil ; l'`endpoint` est la clé. L'upsert réassigne un
- * endpoint existant au compte courant (navigateur partagé : le dernier
- * connecté qui active gagne l'appareil) et plafonne chaque compte à
- * {@link MAX_ABONNEMENTS_PAR_COMPTE} appareils.
+ * D1 repository of the Web Push subscriptions (raw SQL, DT-004). One
+ * subscription = one browser/device, keyed by `endpoint`. The upsert
+ * reassigns a known endpoint to the current account (shared browser: the last
+ * signed-in user who enables wins the device) and caps each account at
+ * {@link MAX_SUBSCRIPTIONS_PER_ACCOUNT} devices.
  */
 
-/** Plafond d'abonnements par compte : au-delà, le plus ancien est évincé. */
-export const MAX_ABONNEMENTS_PAR_COMPTE = 10;
+/** Subscriptions cap per account: beyond it, the oldest is evicted. */
+export const MAX_SUBSCRIPTIONS_PER_ACCOUNT = 10;
 
-/** Paramètres liés maximum par requête D1 (limite de la plateforme). */
-export const D1_MAX_PARAMETRES_LIES = 100;
+/** Maximum bound parameters per D1 query (platform limit). */
+export const D1_MAX_BOUND_PARAMETERS = 100;
 export interface PushSubscriptionRow {
   endpoint: string;
   user_id: string;
@@ -20,23 +20,22 @@ export interface PushSubscriptionRow {
 }
 
 /**
- * Enregistre (ou réassigne) un abonnement. Un endpoint **nouveau pour ce
- * compte** (création ou réassignation depuis un autre compte) évince d'abord
- * les plus anciens abonnements du compte au-delà du plafond (suppression
- * bornée à ce compte) ; la réassignation remet `created_at` à neuf
- * (l'appareil est neuf pour ce compte). Évictions + upsert en un seul
- * `batch` (transaction D1). Le comptage est lu hors du `batch` : deux PUT
- * concurrents d'endpoints nouveaux pour un même compte peuvent dépasser
- * le plafond d'un appareil, résorbé au PUT suivant (borne anti-abus souple,
- * pas un contrôle de sécurité).
+ * Registers (or reassigns) a subscription. An endpoint **new for this
+ * account** (creation or reassignment from another account) first evicts the
+ * account's oldest subscriptions beyond the cap (deletion bounded to this
+ * account); reassignment resets `created_at` (the device is new for this
+ * account). Evictions + upsert in a single `batch` (D1 transaction). The
+ * count is read outside the `batch`: two concurrent PUTs of new endpoints for
+ * the same account may exceed the cap by one device, absorbed by the next PUT
+ * (soft anti-abuse bound, not a security control).
  */
 export async function upsertSubscription(
   db: D1Database,
   sub: { endpoint: string; userId: string; p256dh: string; auth: string },
 ): Promise<void> {
-  const existant = await getSubscription(db, sub.endpoint);
+  const existing = await getSubscription(db, sub.endpoint);
   const evictions: D1PreparedStatement[] = [];
-  if (existant?.user_id !== sub.userId) {
+  if (existing?.user_id !== sub.userId) {
     const { results } = await db
       .prepare(
         `SELECT endpoint FROM push_subscriptions WHERE user_id = ?
@@ -44,10 +43,10 @@ export async function upsertSubscription(
       )
       .bind(sub.userId)
       .all<{ endpoint: string }>();
-    const enTrop = results.length - (MAX_ABONNEMENTS_PAR_COMPTE - 1);
-    for (const { endpoint } of results.slice(0, Math.max(0, enTrop))) {
-      // Bornée au compte : un endpoint réassigné à un autre compte entre la
-      // lecture et le batch (PUT concurrent) n'est jamais supprimé.
+    const excess = results.length - (MAX_SUBSCRIPTIONS_PER_ACCOUNT - 1);
+    for (const { endpoint } of results.slice(0, Math.max(0, excess))) {
+      // Bounded to the account: an endpoint reassigned to another account
+      // between the read and the batch (concurrent PUT) is never deleted.
       evictions.push(
         db
           .prepare(
@@ -81,7 +80,7 @@ export async function getSubscription(
     .first<PushSubscriptionRow>();
 }
 
-/** Désabonnement à l'initiative de l'utilisateur : borné à son compte. */
+/** User-initiated unsubscription: bounded to their account. */
 export async function deleteSubscriptionOfUser(
   db: D1Database,
   endpoint: string,
@@ -95,7 +94,7 @@ export async function deleteSubscriptionOfUser(
     .run();
 }
 
-/** Purge serveur d'un abonnement mort (push service en 404/410). */
+/** Server-side purge of a dead subscription (push service 404/410). */
 export async function deleteSubscriptionByEndpoint(
   db: D1Database,
   endpoint: string,
@@ -104,24 +103,4 @@ export async function deleteSubscriptionByEndpoint(
     .prepare('DELETE FROM push_subscriptions WHERE endpoint = ?')
     .bind(endpoint)
     .run();
-}
-
-/** Abonnements de `userIds`, lus par lots de {@link D1_MAX_PARAMETRES_LIES}. */
-export async function listSubscriptionsOfUsers(
-  db: D1Database,
-  userIds: readonly string[],
-): Promise<PushSubscriptionRow[]> {
-  const lignes: PushSubscriptionRow[] = [];
-  for (let i = 0; i < userIds.length; i += D1_MAX_PARAMETRES_LIES) {
-    const lot = userIds.slice(i, i + D1_MAX_PARAMETRES_LIES);
-    const placeholders = lot.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT * FROM push_subscriptions WHERE user_id IN (${placeholders})`,
-      )
-      .bind(...lot)
-      .all<PushSubscriptionRow>();
-    lignes.push(...results);
-  }
-  return lignes;
 }
