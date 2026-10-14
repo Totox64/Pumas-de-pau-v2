@@ -40,7 +40,7 @@
   flex: 1;
 }
 
-.details__type {
+.cons__type {
   padding: 3px 9px;
   border-radius: 999px;
   font-family: var(--font-label);
@@ -57,7 +57,7 @@
     border-color: var(--black);
   }
 }
-.details__lock {
+.cons__lock {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -66,15 +66,15 @@
   text-transform: none;
   letter-spacing: 0;
 }
-.details__when {
+.cons__when {
   margin: var(--space-2) 0 0;
   font-weight: 500;
 }
-.details__where {
+.cons__where {
   margin: 2px 0 0;
   color: var(--grey-700);
 }
-.details__content {
+.cons__content {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -82,28 +82,28 @@
 }
 // Breathing room below the last block ("Ma réponse" in particular) before the
 // actions divider; doubled class to win over the Material padding.
-.details__content.mat-mdc-dialog-content {
+.cons__content.mat-mdc-dialog-content {
   padding-bottom: var(--space-6);
 }
-.details__section {
+.cons__section {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
-.details__mine {
+.cons__mine {
   padding: var(--space-4);
   background: var(--pumas-gold-pale);
   border: 1px solid var(--pumas-gold-light);
   border-radius: var(--radius-card);
 }
-.details__row {
+.cons__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.details__h {
+.cons__h {
   margin: 0;
   font-family: var(--font-label);
   font-size: 12px;
@@ -112,13 +112,13 @@
   text-transform: uppercase;
   color: var(--grey-700);
 }
-.details__notes {
+.cons__notes {
   margin: 0;
   white-space: pre-line;
 }
 // Framed table on a white background, light grey header (pages-officiels
 // mockup, screen 02); `separate` so the frame's rounding applies.
-.details__table {
+.cons__table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -149,17 +149,17 @@
     }
   }
 }
-.details__count {
+.cons__count {
   font-weight: 700;
   color: var(--pumas-gold-text);
   font-variant-numeric: tabular-nums;
 }
-.details__name {
+.cons__name {
   display: inline-block;
   margin-right: var(--space-2);
   font-weight: 600;
 }
-.details__staffing {
+.cons__staffing {
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--font-label);
@@ -176,7 +176,7 @@
     background: var(--pumas-gold-pale);
   }
 }
-.details__retained {
+.cons__retained {
   margin: 0;
   padding: var(--space-3) var(--space-4);
   background: var(--black);
@@ -185,17 +185,17 @@
   font-weight: 700;
 }
 // Post selector: two equal, square segments on a white background (mockup).
-.details__field {
+.cons__field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.details__label {
+.cons__label {
   font-size: 13px;
   font-weight: 600;
   color: var(--grey-700);
 }
-.details__posts {
+.cons__posts {
   display: flex;
   max-width: 320px;
   --mat-button-toggle-shape: var(--radius-input);
@@ -207,12 +207,12 @@
     flex: 1;
   }
 }
-.details__hint {
+.cons__hint {
   margin: 0;
   font-size: 12px;
   color: var(--pumas-gold-text);
 }
-.details__answers {
+.cons__answers {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
@@ -221,12 +221,12 @@
     flex: 1;
   }
 }
-.details__post {
+.cons__post {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-.details__candidates {
+.cons__candidates {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -236,7 +236,7 @@
   border-radius: var(--radius-card);
   background: var(--white);
 }
-.details__candidate {
+.cons__candidate {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -254,18 +254,18 @@
   }
   @media (max-width: 520px) {
     grid-template-columns: 1fr auto;
-    .details__chips,
-    .details__answer {
+    .cons__chips,
+    .cons__answer {
       grid-column: 1 / -1;
     }
   }
 }
-.details__chips {
+.cons__chips {
   display: flex;
   gap: var(--space-1);
   flex-wrap: wrap;
 }
-.details__chip {
+.cons__chip {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--grey-50);
@@ -273,11 +273,11 @@
   color: var(--grey-700);
   font-size: 12px;
 }
-.details__answer {
+.cons__answer {
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
-.details__banner {
+.cons__banner {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -290,22 +290,22 @@
     box-shadow: inset 3px 0 0 var(--loss);
   }
 }
-.details__code {
+.cons__code {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
 }
-.details__muted {
+.cons__muted {
   margin: 0;
   font: var(--mat-sys-body-small);
   color: var(--grey-700);
 }
-.details__nowrap {
+.cons__nowrap {
   white-space: nowrap;
 }
 // Footer: the staffing summary on its own line (first in the DOM, so the
 // reading order matches the display), then "Supprimer" and the actions on
 // one row.
-.details__lock-summary {
+.cons__lock-summary {
   flex: 1 1 100%;
 }
 // Mobile: "Fermer" duplicates the header close button, so it is dropped
@@ -315,14 +315,28 @@
   .dlg__actions {
     gap: var(--space-2) var(--space-3);
   }
-  .details__close--redundant {
+  .cons__close--redundant {
     display: none;
   }
-  .details__lock-action {
+  .cons__lock-action {
     flex: 1 1 100%;
   }
-  .details__answers button {
+  .cons__answers button {
     padding-inline: var(--space-3);
     white-space: nowrap;
   }
+}
+.cons__banner--pending {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  background: var(--pending);
+  color: var(--ink);
+  border-color: var(--pending);
+  box-shadow: none;
+}
+.cons__requirement {
+  display: grid;
+  gap: 12px;
 }

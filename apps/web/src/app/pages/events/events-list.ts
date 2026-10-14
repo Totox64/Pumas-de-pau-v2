@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
+  eventStateIcon,
   myStatus,
   officialsLine as officialsLineOf,
 } from '../../shared/officials/officials-display';
@@ -69,14 +70,7 @@ export class EventsList {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /** A single icon: the lock takes precedence over insufficient staffing; none if complete / no requirement / personal status present. */
-  protected readonly iconOf = (
-    i: EventListItemDto,
-  ): 'lock' | 'warning' | null => {
-    if (!i.officials || this.statusOf(i)) return null;
-    if (i.officials.locked) return 'lock';
-    return i.officials.staffing === 'insufficient' ? 'warning' : null;
-  };
+  protected readonly iconOf = eventStateIcon;
   protected readonly officialsLine = (i: EventListItemDto): string =>
     i.officials ? officialsLineOf(i.officials) : '';
 }

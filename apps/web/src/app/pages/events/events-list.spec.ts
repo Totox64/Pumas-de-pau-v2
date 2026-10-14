@@ -96,7 +96,7 @@ describe('EventsList', () => {
     expect(
       el.querySelectorAll('[data-testid="row"][data-type="match"]'),
     ).toHaveLength(1);
-    // Clicking opens the details view (read-only), not editing: the aria-label must reflect it.
+    // Click opens the consultation (read-only), not editing: the aria-label must reflect it.
     expect(
       el.querySelector('[data-testid="row"]')?.getAttribute('aria-label'),
     ).toContain('Consulter');
@@ -133,6 +133,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -157,6 +158,7 @@ describe('EventsList — officiels', () => {
             ...SUMMARY,
             locked: true,
             lockedAt: 'x',
+            validated: true,
             staffing: 'complete',
             counts: {
               arbitre: { present: 2, retained: 2 },
@@ -203,5 +205,36 @@ describe('EventsList — officiels', () => {
     expect(chip?.textContent).toContain('À répondre');
     expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
     expect(row.querySelectorAll('mat-icon')).toHaveLength(1);
+  });
+});
+
+describe('EventsList — à valider', () => {
+  const pendingItem = item(
+    { id: 'p', type: 'match', officialsValidatedAt: null } as Partial<EventDto>,
+    { officials: { ...SUMMARY, validated: false, locked: true } },
+  );
+
+  it('le badge suit l’état global de l’évènement (pendingFacets), pas l’indicateur du volet', () => {
+    const { el } = setupWith([
+      item(
+        {
+          id: 'g',
+          type: 'match',
+          officialsValidatedAt: null,
+        } as Partial<EventDto>,
+        { officials: { ...SUMMARY, validated: true, locked: true } },
+      ),
+    ]);
+    expect(el.querySelector('.list__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+  });
+
+  it('match à valider : icône pending_actions (prime sur le verrou et l’effectif), ligne « Officiels : À valider »', () => {
+    const { el } = setupWith([pendingItem]);
+    expect(el.querySelector('.list__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+    expect(el.textContent).toContain('Officiels : À valider');
   });
 });

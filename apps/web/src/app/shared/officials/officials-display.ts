@@ -1,20 +1,23 @@
 import {
+  EVENTS_STAFFING_PENDING,
   OFFICIAL_POSTS,
   diplomaByCode,
   diplomaForLevel,
+  pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   DiplomaCode,
+  EventListItemDto,
   MatchOfficialsSummaryDto,
   OfficialPost,
   OfficialsRequirement,
 } from '@pumas/shared-contracts';
 
 /**
- * **Pure** labels for the officials domain on the web side (pages-officiels
- * design): positions, diplomas, need summary, personal status, staffing,
- * filters. No Angular dependency: testable in isolation, shared by the Events,
- * Accounts and Teams pages.
+ * **Pure** labels of the officials domain on the web side (pages-officiels
+ * design): posts, diplomas, requirement summary, personal status, staffing,
+ * filters. No Angular dependency: testable in isolation, shared by the
+ * Events, Accounts and Teams pages.
  */
 export const POST_LABELS: Readonly<
   Record<OfficialPost, { singular: string; plural: string }>
@@ -36,11 +39,10 @@ export function levelCode(post: OfficialPost, level: number): string {
   return diplomaForLevel(post, level)?.short ?? String(level);
 }
 
-/** "2 AF1 · 1 SF2"; "—" when there is no need. */
-export function requirementSummary(requirement: OfficialsRequirement): string {
-  const parts = OFFICIAL_POSTS.filter((p) => requirement[p].count > 0).map(
-    (p) =>
-      `${requirement[p].count} ${levelCode(p, requirement[p].minLevel as number)}`,
+/** "2 AF1 · 1 SF2"; "—" without a requirement. */
+export function requirementSummary(req: OfficialsRequirement): string {
+  const parts = OFFICIAL_POSTS.filter((p) => req[p].count > 0).map(
+    (p) => `${req[p].count} ${levelCode(p, req[p].minLevel as number)}`,
   );
   return parts.length ? parts.join(' · ') : '—';
 }
@@ -64,7 +66,7 @@ export const MY_STATUS_ORDER: readonly MyStatus[] = [
   'not-retained',
 ];
 
-/** Material icon of the personal status (month grid chip, `app-official-status` badge). */
+/** Material icon of the personal status (monthly grid chip, `app-official-status` badge). */
 export const MY_STATUS_ICONS = {
   'to-answer': 'help',
   present: 'check_circle',
@@ -75,17 +77,17 @@ export const MY_STATUS_ICONS = {
 
 export type MyStatusIcon = (typeof MY_STATUS_ICONS)[MyStatus];
 
-/** Caller's personal status; `null` without an official role, or without an eligible position nor response. */
+/** Caller's personal status; `null` without an official role, without eligible post nor answer, or while the officials facet is pending. */
 export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
-  const mine = s.mine;
-  if (!mine) return null;
-  if (!mine.response) return mine.eligiblePosts.length > 0 ? 'to-answer' : null;
-  if (mine.response.response === 'absent') return 'absent';
-  if (s.locked) return mine.retained ? 'retained' : 'not-retained';
+  const m = s.mine;
+  if (!m || !s.validated) return null;
+  if (!m.response) return m.eligiblePosts.length > 0 ? 'to-answer' : null;
+  if (m.response.response === 'absent') return 'absent';
+  if (s.locked) return m.retained ? 'retained' : 'not-retained';
   return 'present';
 }
 
-/** "Présent · Arbitre" once present (position specified), otherwise the status label; `null` without status. */
+/** "Présent · Arbitre" once present (post given), else the status label; `null` without status. */
 export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
   const status = myStatus(s);
   if (!status) return null;
@@ -95,11 +97,37 @@ export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
     : MY_STATUS_LABELS[status];
 }
 
+/** Icon and label of a match whose officials facet is still pending (DF-010). */
+export const PENDING_ICON = 'pending_actions';
+export const PENDING_LABEL = 'À valider';
+
+/** State icon of an event row (list and month views). */
+export type EventStateIcon = typeof PENDING_ICON | 'lock' | 'warning';
+
+/**
+ * One state icon per event: none when the caller has a personal status (its
+ * chip is shown instead), then the event's global "à valider" state
+ * (`pendingFacets`, any facet), then lock, then insufficient staffing.
+ */
+export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
+  const s = item.officials;
+  if (s && myStatus(s)) return null;
+  if (pendingFacets(item.event).length > 0) return PENDING_ICON;
+  if (!s) return null;
+  if (s.locked) return 'lock';
+  return s.staffing === 'insufficient' ? 'warning' : null;
+}
+
 export type StaffingFilter =
-  'insufficient' | 'complete' | 'locked' | 'unlocked';
+  | typeof EVENTS_STAFFING_PENDING
+  | 'insufficient'
+  | 'complete'
+  | 'locked'
+  | 'unlocked';
 
 export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   {
+    [EVENTS_STAFFING_PENDING]: PENDING_LABEL,
     insufficient: 'Insuffisant',
     complete: 'Complet',
     locked: 'Verrouillé',
@@ -107,6 +135,7 @@ export const STAFFING_FILTER_LABELS: Readonly<Record<StaffingFilter, string>> =
   };
 
 export const STAFFING_FILTER_ORDER: readonly StaffingFilter[] = [
+  EVENTS_STAFFING_PENDING,
   'insufficient',
   'complete',
   'locked',
@@ -118,10 +147,12 @@ export function matchesStaffing(
   f: StaffingFilter,
 ): boolean {
   switch (f) {
+    case EVENTS_STAFFING_PENDING:
+      return !s.validated;
     case 'insufficient':
-      return s.staffing === 'insufficient';
+      return s.validated && s.staffing === 'insufficient';
     case 'complete':
-      return s.staffing === 'complete';
+      return s.validated && s.staffing === 'complete';
     case 'locked':
       return s.locked;
     case 'unlocked':
@@ -129,15 +160,17 @@ export function matchesStaffing(
   }
 }
 
-/** Staffing badge; `null` if the match requires no official. */
+/** Staffing badge; `null` while the facet is pending or when no official is requested. */
 export function staffingLabel(s: MatchOfficialsSummaryDto): string | null {
+  if (!s.validated) return null;
   if (s.staffing === 'insufficient') return 'Effectif insuffisant';
   if (s.staffing === 'complete') return 'Effectif complet';
   return null;
 }
 
-/** "1/2 arbitres · 0/1 scoreur", or "Liste arrêtée · 2 arbitres, 1 scoreur" once locked; empty without need. */
+/** "À valider" while pending; "1/2 arbitres · 0/1 scoreur", or "Liste arrêtée · 2 arbitres, 1 scoreur" once locked; empty without a requirement. */
 export function officialsLine(s: MatchOfficialsSummaryDto): string {
+  if (!s.validated) return PENDING_LABEL;
   const posts = OFFICIAL_POSTS.filter((p) => s.requirement[p].count > 0);
   if (posts.length === 0) return '';
   if (s.locked) {

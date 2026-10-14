@@ -10,9 +10,11 @@ import { MatIconModule } from '@angular/material/icon';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
+  eventStateIcon,
   myStatus,
 } from '../../shared/officials/officials-display';
 import type {
+  EventStateIcon,
   MyStatus,
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
@@ -157,18 +159,11 @@ export class EventsMonth {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
-  /** Match state icon: the lock takes precedence over insufficient staffing; none if complete / no requirement / personal status (carried by the `app-official-status` pill or `pillIconOf`). */
-  protected readonly iconOf = (
-    i: EventListItemDto,
-  ): 'lock' | 'warning' | null => {
-    if (!i.officials || this.statusOf(i)) return null;
-    if (i.officials.locked) return 'lock';
-    return i.officials.staffing === 'insufficient' ? 'warning' : null;
-  };
-  /** Desktop pill (no badge): a single icon, personal status takes precedence over lock / staffing. */
+  protected readonly iconOf = eventStateIcon;
+  /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | 'lock' | 'warning' | null => {
+  ): MyStatusIcon | EventStateIcon | null => {
     const status = this.statusOf(i);
     return status ? MY_STATUS_ICONS[status] : this.iconOf(i);
   };

@@ -249,6 +249,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -381,6 +382,7 @@ describe('EventsMonth — officiels', () => {
             ...SUMMARY,
             locked: true,
             lockedAt: 'x',
+            validated: true,
             mine: mine('present', true),
           },
         },
@@ -497,5 +499,50 @@ describe('EventsMonth — style de la grille compacte', () => {
     expect(scss).toMatch(
       /\.month__cell--today:not\(\.month__cell--selected\) &\[data-status\] \{\s*box-shadow: 0 0 0 1px var\(--white\);/,
     );
+  });
+});
+
+describe('EventsMonth — à valider', () => {
+  const pendingItem = item(
+    {
+      id: 'p',
+      type: 'match',
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+      officialsValidatedAt: null,
+    } as Partial<EventDto>,
+    { officials: { ...SUMMARY, validated: false, locked: true } },
+  );
+
+  it('le badge suit l’état global de l’évènement (pendingFacets), pas l’indicateur du volet', () => {
+    const { el } = setupWith([
+      item(
+        {
+          id: 'g',
+          type: 'match',
+          startsAt: '2026-09-26T13:00',
+          endsAt: '2026-09-26T15:00',
+          officialsValidatedAt: null,
+        } as Partial<EventDto>,
+        { officials: { ...SUMMARY, validated: true, locked: true } },
+      ),
+    ]);
+    const pill = el.querySelector(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    expect(pill?.querySelector('.month__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+  });
+
+  it('match à valider : icône pending_actions (prime sur le verrou et l’effectif)', () => {
+    const { el } = setupWith([pendingItem]);
+    const pill = el.querySelector(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    expect(pill?.querySelector('.month__state')?.textContent?.trim()).toBe(
+      'pending_actions',
+    );
+    expect(pill?.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 });

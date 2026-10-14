@@ -1,14 +1,14 @@
 name: CI
 
-# Pipeline CI (SOCLE-T05) : lint + test + build via Nx affected, plus deux gates
-# de FORME offline : Prettier (`prettier --check`, code, DT-036) et Terraform
-# (`fmt -check`).
-# Doit rester exécutable SANS AUCUN secret (aucune étape de déploiement ici,
-# voir cd.yml). Frontière DT-003 : ce workflow ne réalise AUCUN apply infra ni
-# déploiement (wrangler) — uniquement build/lint/test et les vérifs de formatage
-# (lecture seule, sans credentials). Le `fmt -check` vit ici (gate PR)
-# plutôt que dans le chemin d'apply de _terraform.yml, pour qu'un drift de format
-# ne bloque pas une livraison staging (DT-025 : apply auto, chemin bloquant).
+# CI pipeline (SOCLE-T05): lint + test + build via Nx affected, the tests of the
+# CI's own shell scripts, plus two offline FORMAT gates: Prettier
+# (`prettier --check`, code, DT-036) and Terraform (`fmt -check`).
+# Must stay runnable WITHOUT ANY secret (no deployment step here, see cd.yml).
+# DT-003 boundary: this workflow performs NO infra apply nor deployment
+# (wrangler) — only build/lint/test and format checks (read-only, no
+# credentials). The `fmt -check` lives here (PR gate) rather than in the apply
+# path of _terraform.yml, so that a format drift does not block a staging
+# delivery (DT-025: automatic apply, blocking path).
 
 on:
   pull_request:
@@ -22,9 +22,9 @@ concurrency:
 
 permissions:
   contents: read
-  # `nrwl/nx-set-shas` interroge l'API GitHub (workflow runs) pour trouver le
-  # dernier run reussi servant de base au `nx affected`. Sans ce droit, l'appel
-  # renvoie 403 « Resource not accessible by integration » et la CI echoue.
+  # `nrwl/nx-set-shas` queries the GitHub API (workflow runs) to find the last
+  # successful run used as the `nx affected` base. Without this permission the
+  # call returns 403 "Resource not accessible by integration" and the CI fails.
   actions: read
 
 jobs:
@@ -35,8 +35,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # Historique complet requis par `nx affected` / nx-set-shas pour
-          # comparer contre la base (branche par défaut du repo = main).
+          # Full history required by `nx affected` / nx-set-shas to compare
+          # against the base (repository default branch = main).
           fetch-depth: 0
 
       - name: Derive Nx base/head SHAs for affected commands
@@ -44,7 +44,7 @@ jobs:
         with:
           main-branch-name: main
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (store cache + install)
         uses: ./.github/actions/setup-pnpm
 
       - name: Lint (nx affected)
@@ -56,10 +56,22 @@ jobs:
       - name: Build (nx affected)
         run: pnpm exec nx affected -t build --parallel=3
 
-  # Gate de forme Prettier (offline, sans secret) : miroir applicatif du gate
-  # Terraform fmt. `--check` échoue si un fichier n'est pas au format Prettier
-  # (DT-036). Le hook pre-commit (lint-staged) formate en local ; ce job est le
-  # filet non contournable au niveau PR.
+  # Tests of the shell scripts under .github/scripts/ (offline, no secret,
+  # git + jq from the runner image), outside the Nx graph.
+  ci-scripts:
+    name: CI scripts tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: claude-review-scope tests
+        run: .github/scripts/claude-review-scope.test.sh
+
+  # Prettier format gate (offline, no secret): application counterpart of the
+  # Terraform fmt gate. `--check` fails when a file is not Prettier-formatted
+  # (DT-036). The pre-commit hook (lint-staged) formats locally; this job is the
+  # non-bypassable safety net at PR level.
   prettier-check:
     name: Prettier --check
     runs-on: ubuntu-latest
@@ -67,15 +79,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (store cache + install)
         uses: ./.github/actions/setup-pnpm
 
       - name: Prettier --check
         run: pnpm exec prettier --check .
 
-  # Gate de forme Terraform (offline, sans secret) : le `fmt -check` vit ici (gate
-  # PR) et non dans le chemin d'apply de _terraform.yml, pour qu'un drift de forme
-  # soit détecté au niveau PR sans bloquer une livraison staging (DT-025).
+  # Terraform format gate (offline, no secret): the `fmt -check` lives here (PR
+  # gate) and not in the apply path of _terraform.yml, so that a format drift is
+  # caught at PR level without blocking a staging delivery (DT-025).
   terraform-fmt:
     name: Terraform fmt -check
     runs-on: ubuntu-latest
@@ -86,13 +98,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Terraform (CLI épinglée)
+      - name: Setup Terraform (pinned CLI)
         uses: hashicorp/setup-terraform@v3
         with:
-          # Aligner avec TF_VERSION de _terraform.yml / deploy-infra.yml : `fmt`
-          # peut normaliser différemment selon la version, ce gate doit refléter
-          # celle du chemin d'apply. (GitHub Actions ne partage pas d'env entre
-          # workflows → épinglage répété, à bumper ensemble.)
+          # Keep aligned with TF_VERSION of _terraform.yml / deploy-infra.yml:
+          # `fmt` may normalize differently across versions, and this gate must
+          # match the apply path. (GitHub Actions shares no env between
+          # workflows → repeated pin, to bump together.)
           terraform_version: '1.10.5'
           terraform_wrapper: false
 

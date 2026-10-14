@@ -1,9 +1,12 @@
 import {
   EMPTY_REQUIREMENT,
+  type EventListItemDto,
+  type MatchEventDto,
   type MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
+  eventStateIcon,
   formatLockedAt,
   matchesStaffing,
   myStatus,
@@ -11,6 +14,8 @@ import {
   officialsLine,
   requirementSummary,
   staffingLabel,
+  STAFFING_FILTER_LABELS,
+  STAFFING_FILTER_ORDER,
 } from './officials-display';
 
 const REQ = {
@@ -23,6 +28,7 @@ const sum = (
   requirement: REQ,
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient',
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -137,6 +143,22 @@ describe('officials-display', () => {
     ).toBe('not-retained');
   });
 
+  it('myStatus : null tant que le volet officiels est à valider, même avec des postes éligibles', () => {
+    expect(
+      myStatus(
+        sum({
+          validated: false,
+          mine: {
+            eligiblePosts: ['arbitre'],
+            response: null,
+            retained: false,
+            canRespond: false,
+          },
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it('myStatusLabel : libellé du statut, poste précisé une fois présent ; null sans statut', () => {
     const mine = {
       eligiblePosts: ['arbitre' as const],
@@ -192,5 +214,95 @@ describe('officials-display', () => {
     expect(formatLockedAt('2026-09-22T16:42:00.000Z')).toMatch(
       /^22\/09 à \d{2}:\d{2}$/,
     );
+  });
+});
+
+describe('volet à valider', () => {
+  const pending = sum({ validated: false, staffing: 'insufficient' });
+  it('officialsLine et staffingLabel', () => {
+    expect(officialsLine(pending)).toBe('À valider');
+    expect(staffingLabel(pending)).toBeNull();
+    expect(staffingLabel(sum({ validated: true }))).toBe(
+      'Effectif insuffisant',
+    );
+  });
+  it('filtre Effectif : a-valider en tête, insuffisant/complet exigent la validation', () => {
+    expect(STAFFING_FILTER_ORDER[0]).toBe('a-valider');
+    expect(STAFFING_FILTER_LABELS['a-valider']).toBe('À valider');
+    expect(matchesStaffing(pending, 'a-valider')).toBe(true);
+    expect(matchesStaffing(pending, 'insufficient')).toBe(false);
+    expect(matchesStaffing(sum({ validated: true }), 'a-valider')).toBe(false);
+  });
+});
+
+describe('eventStateIcon : statut personnel > état global « à valider » > verrou > effectif insuffisant', () => {
+  const match = (validatedAt: string | null): MatchEventDto => ({
+    id: 'm',
+    teamId: 't',
+    type: 'match',
+    title: null,
+    startsAt: '2026-09-26T13:00',
+    endsAt: '2026-09-26T15:00',
+    meetingAt: null,
+    location: null,
+    notes: null,
+    createdAt: '',
+    updatedAt: '',
+    officials: REQ,
+    locked: false,
+    lockedAt: null,
+    officialsValidatedAt: validatedAt,
+  });
+  const row = (
+    event: EventListItemDto['event'],
+    officials: MatchOfficialsSummaryDto | null,
+  ): EventListItemDto => ({ event, editable: false, officials });
+  const VALIDATED = '2026-09-01T10:00:00.000Z';
+  const answered = {
+    eligiblePosts: ['arbitre' as const],
+    response: { response: 'present' as const, post: 'arbitre' as const },
+    retained: false,
+    canRespond: true,
+  };
+
+  it('un statut personnel l’emporte (aucune icône d’état), même verrouillé', () => {
+    expect(
+      eventStateIcon(
+        row(match(VALIDATED), sum({ mine: answered, locked: true })),
+      ),
+    ).toBeNull();
+  });
+
+  it('état global « à valider » (pendingFacets) avant verrou et effectif', () => {
+    expect(
+      eventStateIcon(row(match(null), sum({ validated: false, locked: true }))),
+    ).toBe('pending_actions');
+  });
+
+  it('puis verrou, puis effectif insuffisant, sinon rien', () => {
+    expect(eventStateIcon(row(match(VALIDATED), sum({ locked: true })))).toBe(
+      'lock',
+    );
+    expect(eventStateIcon(row(match(VALIDATED), sum({})))).toBe('warning');
+    expect(
+      eventStateIcon(row(match(VALIDATED), sum({ staffing: 'complete' }))),
+    ).toBeNull();
+  });
+
+  it('entraînement : aucune icône', () => {
+    const training: EventListItemDto['event'] = {
+      id: 'e',
+      teamId: 't',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2026-09-26T18:00',
+      endsAt: '2026-09-26T19:30',
+      meetingAt: null,
+      location: null,
+      notes: null,
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(eventStateIcon(row(training, null))).toBeNull();
   });
 });

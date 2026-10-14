@@ -23,6 +23,8 @@ function make() {
     scoreurs_count: 1,
     scoreurs_min_level: 1,
     locked_at: null,
+    validated_at: '2026-09-01T10:00:00.000Z',
+    validated_by: null,
   });
   return {
     db,

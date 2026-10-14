@@ -9,7 +9,7 @@ import {
   type EventDto,
   type EventInput,
 } from '@pumas/shared-contracts';
-import { EvenementsService } from './evenements.service';
+import { EventsService } from './events.service';
 
 const EVENT: EventDto = {
   id: 'e1',
@@ -26,6 +26,7 @@ const EVENT: EventDto = {
   officials: EMPTY_REQUIREMENT,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
 };
 const INPUT: EventInput = {
   teamId: 't1',
@@ -44,12 +45,12 @@ function setup() {
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    service: TestBed.inject(EvenementsService),
+    service: TestBed.inject(EventsService),
     http: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('EvenementsService', () => {
+describe('EventsService', () => {
   it('listTeams déballe { teams }', () => {
     const { service, http } = setup();
     let teams: unknown;
@@ -124,6 +125,7 @@ describe('EvenementsService', () => {
       requirement: EMPTY_REQUIREMENT,
       locked: false,
       lockedAt: null,
+      validated: true,
       staffing: 'none',
       counts: {
         arbitre: { present: 0, retained: 0 },
@@ -159,5 +161,69 @@ describe('EvenementsService', () => {
       .expectOne({ method: 'DELETE', url: '/api/events/e1/officiels/verrou' })
       .flush({ officials: detail });
     expect(got).toEqual(detail);
+  });
+
+  it('encode l’id dans chaque segment :id (un id venu de l’URL ne sort jamais de /events/)', () => {
+    const { service, http } = setup();
+    const id = '../players/x';
+    const enc = '..%2Fplayers%2Fx';
+    const requirement = EMPTY_REQUIREMENT;
+    service.get(id).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/events/${enc}` });
+    service.update(id, INPUT).subscribe();
+    http.expectOne({ method: 'PUT', url: `/api/events/${enc}` });
+    service.remove(id).subscribe();
+    http.expectOne({ method: 'DELETE', url: `/api/events/${enc}` });
+    service.officials(id).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/events/${enc}/officiels` });
+    service.respond(id, { response: 'absent' }).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/reponse`,
+    });
+    service.lock(id, { retained: { arbitre: [], scoreur: [] } }).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/verrou`,
+    });
+    service.unlock(id).subscribe();
+    http.expectOne({
+      method: 'DELETE',
+      url: `/api/events/${enc}/officiels/verrou`,
+    });
+    service.validateOfficials(id, requirement).subscribe();
+    http.expectOne({
+      method: 'PUT',
+      url: `/api/events/${enc}/officiels/besoin`,
+    });
+    http.verify();
+  });
+
+  it('get : GET /events/:id, corps = item', () => {
+    const { service, http } = setup();
+    let got: unknown;
+    service.get('e1').subscribe((i) => (got = i));
+    const req = http.expectOne('/api/events/e1');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.withCredentials).toBe(true);
+    const item = { event: EVENT, editable: true, officials: null };
+    req.flush(item);
+    expect(got).toEqual(item);
+  });
+
+  it('validateOfficials : PUT /events/:id/officiels/besoin { officials }, déballe officials', () => {
+    const { service, http } = setup();
+    const requirement = {
+      arbitre: { count: 1, minLevel: 1 },
+      scoreur: { count: 0, minLevel: null },
+    };
+    let got: unknown;
+    service.validateOfficials('e1', requirement).subscribe((d) => (got = d));
+    const call = http.expectOne('/api/events/e1/officiels/besoin');
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.withCredentials).toBe(true);
+    expect(call.request.body).toEqual({ officials: requirement });
+    call.flush({ event: EVENT, officials: { validated: true } });
+    expect(got).toEqual({ validated: true });
   });
 });

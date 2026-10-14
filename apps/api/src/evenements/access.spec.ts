@@ -28,6 +28,7 @@ const MATCH: MatchEventDto = {
   officials: REQ,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
   createdAt: '',
   updatedAt: '',
 };
@@ -144,10 +145,10 @@ describe('countsFor / isEligiblePresent', () => {
       row('claire', null, 'absent'),
       row('inconnu', 'arbitre', 'present'),
     ];
-    expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 requis
-    expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // plus officiel
+    expect(isEligiblePresent(rows[2], MATCH, officials)).toBe(false); // SF1 < SF2 required
+    expect(isEligiblePresent(rows[4], MATCH, officials)).toBe(false); // no longer an official
     expect(countsFor(MATCH, rows, officials)).toEqual({
-      arbitre: { present: 2, retained: 0 }, // `retained` n'a de sens que verrouillé
+      arbitre: { present: 2, retained: 0 }, // `retained` only makes sense once locked
       scoreur: { present: 0, retained: 0 },
     });
   });
@@ -156,8 +157,8 @@ describe('countsFor / isEligiblePresent', () => {
     const locked = { ...MATCH, locked: true, lockedAt: 'x' };
     const rows = [
       row('helene', 'arbitre', 'present', 1),
-      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2 : plus éligible depuis le verrou
-      row('inconnu', 'arbitre', 'present', 1), // n'est plus officiel : hors liste
+      row('thomas', 'scoreur', 'present', 1), // SF1 < SF2: no longer eligible since the lock
+      row('inconnu', 'arbitre', 'present', 1), // no longer an official: off the list
     ];
     const counts = countsFor(locked, rows, officials);
     expect(counts).toEqual({
@@ -184,6 +185,7 @@ describe('buildSummary', () => {
       NOW,
     );
     expect(s).toEqual({
+      validated: true,
       requirement: REQ,
       locked: false,
       lockedAt: null,
@@ -291,5 +293,60 @@ describe('buildDetail', () => {
       eligiblePosts: [],
       response: { response: 'absent' },
     });
+  });
+});
+
+const PENDING: MatchEventDto = { ...MATCH, officialsValidatedAt: null };
+
+describe('canSee — volet officiels à valider', () => {
+  const official: CallerAccess = {
+    userId: 'helene',
+    teamScope: new Set(),
+    officialsAdmin: false,
+    official: { arbitre: 2, scoreur: null },
+  };
+  const admin: CallerAccess = {
+    ...official,
+    userId: 'oa',
+    officialsAdmin: true,
+    official: null,
+  };
+  const editor: CallerAccess = {
+    ...official,
+    userId: 'coach',
+    teamScope: new Set(['t1']),
+    official: null,
+  };
+
+  it('officiel éligible : invisible tant que le volet est à valider, visible une fois validé', () => {
+    expect(canSee(official, PENDING, undefined)).toBe(false);
+    expect(canSee(official, MATCH, undefined)).toBe(true);
+  });
+  it('officiel-admin et éditeur voient le match à valider', () => {
+    expect(canSee(admin, PENDING, undefined)).toBe(true);
+    expect(canSee(editor, PENDING, undefined)).toBe(true);
+  });
+  it('officiel ayant répondu sur un match redevenu à valider : invisible (le volet prime)', () => {
+    expect(canSee(official, PENDING, row('helene', 'arbitre', 'present'))).toBe(
+      false,
+    );
+  });
+});
+
+describe('buildSummary / buildMine — validated', () => {
+  const both: CallerAccess = {
+    userId: 'helene',
+    teamScope: new Set(),
+    officialsAdmin: true,
+    official: { arbitre: 2, scoreur: null },
+  };
+  it('validated reflète le volet ; canRespond est faux tant que non validé', () => {
+    const pending = buildSummary(both, PENDING, [], officials, NOW);
+    expect(pending.validated).toBe(false);
+    expect(pending.mine?.canRespond).toBe(false);
+    expect(pending.mine?.eligiblePosts).toEqual(['arbitre']);
+    const ok = buildSummary(both, MATCH, [], officials, NOW);
+    expect(ok.validated).toBe(true);
+    expect(ok.mine?.canRespond).toBe(true);
   });
 });

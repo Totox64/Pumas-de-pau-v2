@@ -13,6 +13,7 @@ import {
   type EventDto,
   type EventTeamDto,
 } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventDialog, type EventDialogData } from './event-dialog';
 
 const TEAMS: EventTeamDto[] = [
@@ -62,9 +63,13 @@ const EVENT: EventDto = {
   officials: EMPTY_REQUIREMENT,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
 };
 
-function setup(data: Partial<EventDialogData> = {}) {
+function setup(
+  data: Partial<EventDialogData> = {},
+  roles: string[] = ['coach'],
+) {
   const close = vi.fn();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -84,6 +89,14 @@ function setup(data: Partial<EventDialogData> = {}) {
         },
       },
       { provide: MatDialogRef, useValue: { close } },
+      {
+        provide: AuthService,
+        useValue: {
+          roles: () => roles,
+          currentUser: () => null,
+          isAuthenticated: () => true,
+        },
+      },
     ],
   });
   const fixture = TestBed.createComponent(EventDialog);
@@ -119,7 +132,7 @@ describe('EventDialog — création', () => {
     ] as const) {
       const ctrl = c['form'].controls[name];
       ctrl.setValue('');
-      expect(ctrl.hasError('maxlength')).toBe(false); // vide → valide (serveur stocke null)
+      expect(ctrl.hasError('maxlength')).toBe(false); // empty -> valid (server stores null)
       ctrl.setValue('x'.repeat(max + 1));
       expect(ctrl.hasError('maxlength')).toBe(true);
       ctrl.setValue('x'.repeat(max));
@@ -219,10 +232,8 @@ describe('EventDialog — édition', () => {
     c['save']();
     const req = http.expectOne('/api/events/e1');
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toMatchObject({
-      type: 'match',
-      officials: EMPTY_REQUIREMENT,
-    });
+    expect(req.request.body.type).toBe('match');
+    expect('officials' in req.request.body).toBe(false);
     req.flush({ event: { ...EVENT, startsAt: '2026-09-26T14:00' } });
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
@@ -258,6 +269,7 @@ describe('EventDialog — édition', () => {
 });
 
 describe('EventDialog — officiels', () => {
+  const ADMIN = ['coach', 'officiel-admin'];
   const DEF = {
     arbitre: { count: 2, minLevel: 1 },
     scoreur: { count: 1, minLevel: 1 },
@@ -269,7 +281,7 @@ describe('EventDialog — officiels', () => {
   });
 
   it('en entraînement la section est absente ; en match sans défaut elle est dépliée à 0 × 0', () => {
-    const { c, fixture, el } = setup();
+    const { c, fixture, el } = setup({}, ADMIN);
     expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
     c['form'].controls.type.setValue('match');
     fixture.detectChanges();
@@ -279,7 +291,7 @@ describe('EventDialog — officiels', () => {
   });
 
   it('création : choisir une équipe à défaut copie le défaut et replie le panneau avec résumé « 2 AF1 · 1 SF1 — défaut U15 » ; tant que la section n’est pas touchée, changer d’équipe re-copie', () => {
-    const { c, fixture, el } = setup();
+    const { c, fixture, el } = setup({}, ADMIN);
     c['form'].controls.type.setValue('match');
     c['form'].controls.teamId.setValue('t2');
     fixture.detectChanges();
@@ -303,8 +315,8 @@ describe('EventDialog — officiels', () => {
     });
   });
 
-  it('envoie officials dans le corps d’un match, jamais pour un entraînement', () => {
-    const { c, http } = setup();
+  it('admin officiels : envoie officials dans le corps d’un match créé', () => {
+    const { c, http } = setup({}, ADMIN);
     c['form'].controls.type.setValue('match');
     c['form'].controls.teamId.setValue('t2');
     c['save']();
@@ -315,47 +327,125 @@ describe('EventDialog — officiels', () => {
     });
   });
 
-  it('édition d’un match verrouillé : panneau déplié (non atteignable au clic, en-tête désactivé) avec mention, « Supprimer » désactivé, corps avec le besoin inchangé', () => {
-    const { c, el, http } = setup({
-      mode: 'edit',
-      event: {
-        ...EVENT,
-        officials: DEF,
-        locked: true,
-        lockedAt: '2026-09-22T16:42:00.000Z',
+  it('édition d’un match verrouillé : mention de verrou, type et « Supprimer » désactivés, aucun panneau, officials absent du PUT', () => {
+    const { c, el, http } = setup(
+      {
+        mode: 'edit',
+        event: {
+          ...EVENT,
+          officials: DEF,
+          locked: true,
+          lockedAt: '2026-09-22T16:42:00.000Z',
+        },
       },
-    });
-    expect(c['form'].controls.officials.disabled).toBe(true);
-    // The panel is disabled (header not clickable): only a programmatic
-    // expansion at initialisation makes the notice and the frozen requirement
-    // reachable. `mat-expanded` reflects the state actually rendered by Material.
-    expect(c['expanded']()).toBe(true);
+      ['bureau-admin', 'officiel-admin'],
+    );
+    expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
     expect(
-      el
-        .querySelector('[data-testid="officials-panel"]')
-        ?.classList.contains('mat-expanded'),
-    ).toBe(true);
-    expect(el.textContent).toContain('La liste des officiels est verrouillée');
+      el.querySelector('[data-testid="officials-locked"]')?.textContent,
+    ).toContain('La liste des officiels est verrouillée');
+    expect(c['form'].controls.type.disabled).toBe(true);
     expect(
       (el.querySelector('[data-testid="delete"]') as HTMLButtonElement)
         .disabled,
     ).toBe(true);
     c['save']();
+    const body = http.expectOne(`/api/events/${EVENT.id}`).request.body;
+    expect('officials' in body).toBe(false);
+  });
+});
+
+describe('EventDialog — volet officiels (DF-010)', () => {
+  function pickType(
+    fixture: { detectChanges(): void },
+    c: EventDialog,
+    type: 'match' | 'entrainement',
+  ) {
+    c['form'].controls.type.setValue(type);
+    fixture.detectChanges();
+  }
+  function save(fixture: {
+    nativeElement: HTMLElement;
+    detectChanges(): void;
+  }) {
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '[data-testid="save"]',
+      ) as HTMLButtonElement
+    ).click();
+  }
+
+  it('coach, création d’un match : pas de panneau officiels, ligne d’information, officials absent du POST', () => {
+    const { c, fixture, el, http } = setup({}, ['coach']);
+    pickType(fixture, c, 'match');
+    expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
     expect(
-      http.expectOne(`/api/events/${EVENT.id}`).request.body,
-    ).toMatchObject({ officials: DEF });
+      el.querySelector('[data-testid="officials-pending-hint"]')?.textContent,
+    ).toContain('sera proposé à l’admin officiels pour validation');
+    save(fixture);
+    const req = http.expectOne('/api/events');
+    expect(req.request.body.type).toBe('match');
+    expect('officials' in req.request.body).toBe(false);
   });
 
-  it('édition d’un match non verrouillé : panneau replié par défaut', () => {
-    const { c, el } = setup({
-      mode: 'edit',
-      event: { ...EVENT, officials: DEF, locked: false },
-    });
-    expect(c['expanded']()).toBe(false);
+  it('coach + officiel-admin, création : panneau pré-rempli depuis le défaut d’équipe, officials envoyé', () => {
+    const { c, fixture, el, http } = setup({}, ['coach', 'officiel-admin']);
+    c['form'].controls.teamId.setValue('t2');
+    pickType(fixture, c, 'match');
+    expect(el.querySelector('[data-testid="officials-panel"]')).not.toBeNull();
+    save(fixture);
+    expect(http.expectOne('/api/events').request.body.officials).toEqual(
+      TEAMS[1].officialDefaults,
+    );
+  });
+
+  it('édition d’un entraînement passé en match : ligne d’information « à valider » comme en création, y compris pour un officiel-admin (sans panneau)', () => {
+    const training: EventDto = {
+      id: 'e2',
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+      meetingAt: null,
+      location: null,
+      notes: null,
+      createdAt: '',
+      updatedAt: '',
+    };
+    const hint = '[data-testid="officials-pending-hint"]';
+    const coach = setup({ mode: 'edit', event: training }, ['coach']);
+    expect(coach.el.querySelector(hint)).toBeNull();
+    pickType(coach.fixture, coach.c, 'match');
+    expect(coach.el.querySelector(hint)?.textContent).toContain(
+      'sera proposé à l’admin officiels pour validation',
+    );
+    const admin = setup({ mode: 'edit', event: training }, [
+      'coach',
+      'officiel-admin',
+    ]);
+    expect(admin.el.querySelector(hint)).toBeNull();
+    pickType(admin.fixture, admin.c, 'match');
     expect(
-      el
-        .querySelector('[data-testid="officials-panel"]')
-        ?.classList.contains('mat-expanded'),
-    ).toBe(false);
+      admin.el.querySelector('[data-testid="officials-panel"]'),
+    ).toBeNull();
+    expect(admin.el.querySelector(hint)?.textContent).toContain(
+      'sera à valider dans la fenêtre de consultation',
+    );
+    const match = setup({ mode: 'edit', event: EVENT }, ['coach']);
+    expect(match.el.querySelector(hint)).toBeNull();
+  });
+
+  it('édition d’un match, même admin : aucun panneau officiels, officials absent du PUT', () => {
+    const { fixture, el, http } = setup({ mode: 'edit', event: EVENT }, [
+      'bureau-admin',
+      'officiel-admin',
+    ]);
+    expect(el.querySelector('[data-testid="officials-panel"]')).toBeNull();
+    save(fixture);
+    expect('officials' in http.expectOne('/api/events/e1').request.body).toBe(
+      false,
+    );
   });
 });

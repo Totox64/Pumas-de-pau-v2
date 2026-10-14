@@ -112,14 +112,13 @@
         [attr.maxlength]="textMax.notes"
       ></textarea>
     </mat-form-field>
-    @if (type() === 'match') {
+    @if (showOfficials()) {
     <mat-expansion-panel
       class="dlg__span dlg__officials"
       data-testid="officials-panel"
       [expanded]="expanded()"
       (opened)="expanded.set(true); markOfficialsTouched()"
       (closed)="expanded.set(false)"
-      [disabled]="locked"
     >
       <mat-expansion-panel-header>
         <mat-panel-title>Officiels</mat-panel-title>
@@ -127,24 +126,25 @@
           >{{ officialsSummary() }}</mat-panel-description
         >
       </mat-expansion-panel-header>
-      @if (locked) {
-      <p class="dlg__locked" data-testid="officials-locked">
-        La liste des officiels est verrouillée. Déverrouillez-la pour changer le
-        besoin, le type ou supprimer le match. Horaires, lieu et notes restent
-        modifiables.
-      </p>
-      } @else {
       <app-officials-need-fields
         formControlName="officials"
         (focusin)="markOfficialsTouched()"
       />
-      @if (data.mode === 'create') {
       <p class="dlg__hint">
-        Le changement d'équipe reprend son défaut tant que la section n'a pas
-        été ouverte et modifiée.
+        Vous êtes admin officiels : le besoin est validé dès la création. Le
+        changement d'équipe reprend son défaut tant que la section n'a pas été
+        ouverte et modifiée.
       </p>
-      } }
     </mat-expansion-panel>
+    } @else if (showPendingHint()) {
+    <p class="dlg__span dlg__hint" data-testid="officials-pending-hint">
+      <mat-icon inline>{{ pendingIcon }}</mat-icon> {{ pendingHintText }}
+    </p>
+    } @else if (data.mode === 'edit' && locked) {
+    <p class="dlg__span dlg__locked" data-testid="officials-locked">
+      La liste des officiels est verrouillée : le type et la suppression du
+      match sont bloqués. Horaires, lieu et notes restent modifiables.
+    </p>
     }
   </form>
   @if (banner(); as b) {

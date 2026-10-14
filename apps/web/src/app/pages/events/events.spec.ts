@@ -7,7 +7,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type {
@@ -80,6 +85,7 @@ const SUMMARY = {
   },
   locked: false,
   lockedAt: null,
+  validated: true,
   staffing: 'insufficient' as const,
   counts: {
     arbitre: { present: 1, retained: 0 },
@@ -94,6 +100,8 @@ interface Options {
   teams?: EventTeamDto[];
   storedView?: string | null;
   diplomas?: string[];
+  queryParams?: Record<string, string>;
+  flushTeams?: boolean;
 }
 
 function setup({
@@ -102,6 +110,8 @@ function setup({
   teams = TEAMS,
   storedView = null,
   diplomas,
+  queryParams = {},
+  flushTeams = true,
 }: Options = {}) {
   vi.useFakeTimers({ now: new Date(2026, 8, 21, 10, 0, 0), toFake: ['Date'] });
   localStorage.clear();
@@ -116,6 +126,12 @@ function setup({
       provideHttpClientTesting(),
       provideNoopAnimations(),
       provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap(queryParams) },
+        },
+      },
       {
         provide: AuthService,
         useValue: {
@@ -134,8 +150,10 @@ function setup({
   const fixture = TestBed.createComponent(Events);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/events/teams').flush({ teams });
-  fixture.detectChanges();
+  if (flushTeams) {
+    http.expectOne('/api/events/teams').flush({ teams });
+    fixture.detectChanges();
+  }
   return {
     fixture,
     http,
@@ -756,6 +774,7 @@ describe('Events — officiels', () => {
     expect(dialogOpen).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
+        disableClose: true,
         data: expect.objectContaining({
           item: expect.objectContaining({
             event: expect.objectContaining({ id: 'm1' }),
@@ -838,5 +857,255 @@ describe('Events — officiels', () => {
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
+  });
+});
+
+describe('officiel-admin — « À valider »', () => {
+  const pending = item(
+    {
+      id: 'p',
+      type: 'match',
+      startsAt: '2026-09-27T13:00',
+      endsAt: '2026-09-27T15:00',
+      officialsValidatedAt: null,
+    } as Partial<EventDto>,
+    { editable: false, officials: { ...SUMMARY, validated: false } },
+  );
+  const ok = item(
+    {
+      id: 'o',
+      type: 'match',
+      startsAt: '2026-09-28T13:00',
+      endsAt: '2026-09-28T15:00',
+    },
+    { editable: false, officials: { ...SUMMARY, validated: true } },
+  );
+
+  it('compteur « À valider · n » à côté du ⋮', () => {
+    const { http, el, fixture } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="pending-counter"]')?.textContent,
+    ).toContain('À valider · 1');
+  });
+
+  it('filtre Effectif « a-valider » ne garde que les matchs au volet à valider', () => {
+    const { http, fixture, c } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    c['setFilterStaffing']('a-valider');
+    fixture.detectChanges();
+    expect(c['visible']().map((i: EventListItemDto) => i.event.id)).toEqual([
+      'p',
+    ]);
+  });
+
+  it('compteur « À valider » : lit l’indicateur du volet officiels (comme le filtre Effectif), pas l’état global de l’évènement', () => {
+    const facetPending = item(
+      {
+        id: 'f',
+        type: 'match',
+        startsAt: '2026-09-29T13:00',
+        endsAt: '2026-09-29T15:00',
+        officialsValidatedAt: '2026-09-01T10:00:00.000Z',
+      } as Partial<EventDto>,
+      { editable: false, officials: { ...SUMMARY, validated: false } },
+    );
+    const { http, el, fixture } = setup({ roles: ['officiel-admin'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [facetPending, ok] });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="pending-counter"]')?.textContent,
+    ).toContain('À valider · 1');
+  });
+
+  it('un coach ne voit pas le compteur', () => {
+    const { http, el, fixture } = setup({ roles: ['coach'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pending-counter"]')).toBeNull();
+  });
+});
+
+describe('Evenements — liens profonds (DF-010)', () => {
+  const DEEP_ID = '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f';
+  const GHOST_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+  const target = item(
+    {
+      id: DEEP_ID,
+      type: 'match',
+      startsAt: '2026-11-07T15:00',
+      endsAt: '2026-11-07T17:00',
+    },
+    { officials: { ...SUMMARY, validated: true } },
+  );
+
+  it('?evenement=<id> : charge l’évènement, se cale sur son mois en vue Mois, ouvre la consultation, nettoie l’URL', () => {
+    const nav = vi.spyOn(Router.prototype, 'navigate');
+    nav.mockResolvedValue(true);
+    const { http, fixture, dialogOpen, c } = setup({
+      roles: ['officiel'],
+      queryParams: { evenement: DEEP_ID },
+    });
+    http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
+    fixture.detectChanges();
+    expect(c['month']()).toBe('2026-11');
+    expect(c['view']()).toBe('mois');
+    http
+      .expectOne('/api/events?from=2026-11-01&to=2026-11-30')
+      .flush({ events: [target] });
+    fixture.detectChanges();
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(dialogOpen.mock.calls[0][1].data.item.event.id).toBe(DEEP_ID);
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+    expect(nav).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    nav.mockRestore();
+  });
+
+  it('?evenement=<id> : la consultation attend les équipes et reçoit le nom de l’équipe', () => {
+    vi.spyOn(Router.prototype, 'navigate').mockResolvedValue(true);
+    const { http, fixture, dialogOpen } = setup({
+      queryParams: { evenement: DEEP_ID },
+      flushTeams: false,
+    });
+    http.expectOne(`/api/events/${DEEP_ID}`).flush(target);
+    fixture.detectChanges();
+    expect(dialogOpen).not.toHaveBeenCalled();
+    http.expectOne('/api/events/teams').flush({ teams: TEAMS });
+    fixture.detectChanges();
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(dialogOpen.mock.calls[0][1].data.teamName).toBe('U13');
+  });
+
+  it('?evenement inconnu ou invisible : 404 → message non bloquant, page utilisable, paramètre retiré de l’URL', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
+    const { http, fixture, el, dialogOpen } = setup({
+      queryParams: { evenement: GHOST_ID },
+    });
+    http
+      .expectOne(`/api/events/${GHOST_ID}`)
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="deep-link-missing"]')?.textContent,
+    ).toContain('n’est plus disponible');
+    expect(dialogOpen).not.toHaveBeenCalled();
+    expect(el.querySelector('app-events-month')).not.toBeNull();
+    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
+      '2 événements',
+    );
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    (
+      el.querySelector(
+        '[data-testid="deep-link-missing"] button',
+      ) as HTMLElement | null
+    )?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="deep-link-missing"]')).toBeNull();
+    navigate.mockRestore();
+  });
+
+  it('?evenement : erreur 500 → message générique non bloquant, aucun dialogue', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
+    const { http, fixture, el, dialogOpen } = setup({
+      queryParams: { evenement: GHOST_ID },
+    });
+    http
+      .expectOne(`/api/events/${GHOST_ID}`)
+      .flush(
+        { error: { code: 'INTERNAL', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    const notice = el.querySelector('[data-testid="deep-link-failed"]');
+    expect(notice?.textContent).toContain('Impossible d’ouvrir l’évènement');
+    expect(el.querySelector('[data-testid="deep-link-missing"]')).toBeNull();
+    expect(dialogOpen).not.toHaveBeenCalled();
+    (notice?.querySelector('button') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="deep-link-failed"]')).toBeNull();
+    navigate.mockRestore();
+  });
+
+  it('?evenement=.. (pas un UUID) : aucun appel HTTP, message non bloquant, paramètre retiré de l’URL', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
+    const { http, fixture, el, dialogOpen } = setup({
+      queryParams: { evenement: '..' },
+    });
+    http.expectNone((r) => r.url.startsWith('/api/events/.'));
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="deep-link-missing"]')?.textContent,
+    ).toContain('n’est plus disponible');
+    expect(dialogOpen).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    http.verify();
+    navigate.mockRestore();
+  });
+
+  it('?effectif=a-valider : filtre pré-sélectionné et liste à venir (préférence de vue intacte) pour un officiel-admin, ignoré pour un coach', () => {
+    const nav = vi.spyOn(Router.prototype, 'navigate');
+    nav.mockResolvedValue(true);
+    const admin = setup({
+      roles: ['officiel-admin'],
+      queryParams: { effectif: 'a-valider' },
+    });
+    admin.http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    expect(admin.c['filterStaffing']()).toBe('a-valider');
+    expect(admin.c['view']()).toBe('liste');
+    expect(admin.c['period']()).toBe('upcoming');
+    expect(localStorage.getItem('evenements.vue')).toBeNull();
+    expect(nav).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {}, replaceUrl: true }),
+    );
+    TestBed.resetTestingModule();
+    const coach = setup({
+      roles: ['coach'],
+      queryParams: { effectif: 'a-valider' },
+    });
+    coach.http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    expect(coach.c['filterStaffing']()).toBeNull();
+    expect(coach.c['view']()).toBe('mois');
+    nav.mockRestore();
   });
 });

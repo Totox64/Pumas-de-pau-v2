@@ -22,10 +22,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
   EMPTY_REQUIREMENT,
-  EVENEMENTS_ERROR_CODES,
+  EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_TYPES,
   checkEventTimes,
+  hasRole,
   sameRequirement,
   validLocalDateTime,
   type EventDto,
@@ -34,10 +35,14 @@ import {
   type EventType,
   type OfficialsRequirement,
 } from '@pumas/shared-contracts';
-import { EvenementsService } from '../../core/evenements/evenements.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
-import { requirementSummary } from '../../shared/officials/officials-display';
+import {
+  PENDING_ICON,
+  requirementSummary,
+} from '../../shared/officials/officials-display';
 import {
   addMinutes,
   dateOf,
@@ -47,9 +52,9 @@ import {
   typeLabel,
 } from './calendrier';
 import {
-  EvenementDeleteDialog,
-  type EvenementDeleteDialogData,
-} from './evenement-delete-dialog';
+  EventDeleteDialog,
+  type EventDeleteDialogData,
+} from './event-delete-dialog';
 
 export interface EventDialogData {
   readonly mode: 'create' | 'edit';
@@ -122,11 +127,13 @@ function meetingBeforeStart(
 }
 
 /**
- * Event create / edit dialog (design screen 03). A single `POST /events` or
- * `PUT /events/:id` (full replacement). Server errors are mapped by code in a
- * banner; the user's input is never lost. Dates are entered with native
- * `datetime-local`: the value is already in the contract format
- * (`YYYY-MM-DDTHH:mm`), no timezone conversion.
+ * Create / edit dialog for an event (design screen 03). A single
+ * `POST /events` or `PUT /events/:id` (full replacement). Server errors are
+ * mapped by code into a banner; the input is never lost. Dates use native
+ * `datetime-local`: the value already matches the contract format
+ * (`YYYY-MM-DDTHH:mm`), with no timezone conversion. The officials requirement
+ * is only editable by an `officiel-admin`, at creation; otherwise the server
+ * applies the team default as a pending proposal (DF-010).
  */
 @Component({
   selector: 'app-event-dialog',
@@ -150,8 +157,9 @@ export class EventDialog {
   private readonly ref =
     inject<MatDialogRef<EventDialog, EventDialogResult>>(MatDialogRef);
   private readonly dialog = inject(MatDialog);
-  private readonly eventsService = inject(EvenementsService);
+  private readonly eventsApi = inject(EventsService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly auth = inject(AuthService);
 
   protected readonly types = EVENT_TYPES;
   protected readonly typeLabel = typeLabel;
@@ -168,6 +176,35 @@ export class EventDialog {
   /** Create mode: changing team re-copies the default until the section has been touched. */
   private officialsTouched = this.data.mode === 'edit';
   protected readonly expanded = signal(false);
+  /** Only an `officiel-admin` sets the officials requirement, and only at creation (DF-010). */
+  private readonly isOfficialsAdmin = hasRole(
+    this.auth.roles(),
+    'officiel-admin',
+  );
+  protected readonly showOfficials = computed(
+    () =>
+      this.type() === 'match' &&
+      this.data.mode === 'create' &&
+      this.isOfficialsAdmin,
+  );
+  protected readonly pendingIcon = PENDING_ICON;
+  /**
+   * The match will be born "à valider" (team proposal): at creation by a
+   * non-`officiel-admin` (the admin gets the officials panel instead), or when
+   * editing turns a training into a match, whoever the caller is (the server
+   * makes the facet pending for an `officiel-admin` too).
+   */
+  protected readonly showPendingHint = computed(
+    () =>
+      this.type() === 'match' &&
+      this.data.event?.type !== 'match' &&
+      !this.showOfficials(),
+  );
+  /** Hint wording: an `officiel-admin` editing the event validates the requirement from the consultation dialog. */
+  protected readonly pendingHintText =
+    this.data.mode === 'edit' && this.isOfficialsAdmin
+      ? 'Le besoin en officiels sera à valider dans la fenêtre de consultation.'
+      : 'Le besoin en officiels sera proposé à l’admin officiels pour validation.';
 
   protected readonly form = this.fb.group({
     teamId: [
@@ -196,13 +233,11 @@ export class EventDialog {
       this.data.event?.notes ?? '',
       [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
     ],
-    officials: this.fb.control<OfficialsRequirement>({
-      value:
-        this.data.event?.type === 'match'
-          ? this.data.event.officials
-          : EMPTY_REQUIREMENT,
-      disabled: this.locked,
-    }),
+    officials: this.fb.control<OfficialsRequirement>(
+      this.data.event?.type === 'match'
+        ? this.data.event.officials
+        : EMPTY_REQUIREMENT,
+    ),
   });
 
   /** Length bounds of free-text fields (`maxlength` attribute, input cap). */
@@ -249,12 +284,6 @@ export class EventDialog {
     if (this.data.mode === 'create') {
       this.applyTeamDefault(teamId.value);
       teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
-    } else {
-      // A disabled (locked) panel can no longer be opened by clicking its
-      // header (Material ignores the toggle when `disabled`): it must therefore
-      // start expanded so the frozen requirement and the lock message stay
-      // visible, otherwise they are never reachable.
-      this.expanded.set(this.locked);
     }
     if (this.locked) type.disable();
   }
@@ -307,7 +336,9 @@ export class EventDialog {
       notes: text(raw.notes),
     };
     if (raw.type === 'match') {
-      return { ...base, type: 'match', officials: raw.officials };
+      return this.showOfficials()
+        ? { ...base, type: 'match', officials: raw.officials }
+        : { ...base, type: 'match' };
     }
     return { ...base, type: 'entrainement' };
   }
@@ -322,8 +353,8 @@ export class EventDialog {
     const input = this.toInput();
     const call =
       this.data.mode === 'edit' && this.data.event
-        ? this.eventsService.update(this.data.event.id, input)
-        : this.eventsService.create(input);
+        ? this.eventsApi.update(this.data.event.id, input)
+        : this.eventsApi.create(input);
     call.subscribe({
       next: (event) => {
         this.saving.set(false);
@@ -344,17 +375,17 @@ export class EventDialog {
     reload?: boolean;
   } {
     switch (code) {
-      case EVENEMENTS_ERROR_CODES.TEAM_FORBIDDEN:
+      case EVENT_ERROR_CODES.TEAM_FORBIDDEN:
         return { text: 'Cette équipe ne fait pas partie de votre périmètre.' };
-      case EVENEMENTS_ERROR_CODES.NOT_FOUND:
+      case EVENT_ERROR_CODES.NOT_FOUND:
         return { text: "Cette équipe n'existe plus dans le référentiel." };
-      case EVENEMENTS_ERROR_CODES.VALIDATION_ERROR:
+      case EVENT_ERROR_CODES.VALIDATION_ERROR:
         return { text: 'Le serveur a refusé la saisie. Vérifiez les dates.' };
-      case EVENEMENTS_ERROR_CODES.EVENT_NOT_FOUND:
+      case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
         return { text: "Cet événement n'existe plus.", reload: true };
-      case EVENEMENTS_ERROR_CODES.MATCH_LOCKED:
+      case EVENT_ERROR_CODES.MATCH_LOCKED:
         return {
-          text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le besoin ou le type.',
+          text: 'La liste des officiels est verrouillée : déverrouillez-la pour changer le type.',
         };
       default:
         return { text: "L'enregistrement a échoué. Réessayez." };
@@ -372,13 +403,13 @@ export class EventDialog {
   protected askDelete(): void {
     const event = this.data.event;
     if (!event) return;
-    const data: EvenementDeleteDialogData = {
+    const data: EventDeleteDialogData = {
       event,
       teamName: this.data.teamName(event.teamId),
     };
     this.dialog
-      .open<EvenementDeleteDialog, EvenementDeleteDialogData, boolean>(
-        EvenementDeleteDialog,
+      .open<EventDeleteDialog, EventDeleteDialogData, boolean>(
+        EventDeleteDialog,
         { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
       )
       .afterClosed()

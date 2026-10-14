@@ -8,7 +8,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import { EMPTY_REQUIREMENT, type EventDto } from '@pumas/shared-contracts';
-import { EvenementDeleteDialog } from './evenement-delete-dialog';
+import { EventDeleteDialog } from './event-delete-dialog';
 
 const EVENT: EventDto = {
   id: 'e1',
@@ -25,12 +25,13 @@ const EVENT: EventDto = {
   officials: EMPTY_REQUIREMENT,
   locked: false,
   lockedAt: null,
+  officialsValidatedAt: '2026-09-01T10:00:00.000Z',
 };
 
 function setup() {
   const close = vi.fn();
   TestBed.configureTestingModule({
-    imports: [EvenementDeleteDialog],
+    imports: [EventDeleteDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -39,7 +40,7 @@ function setup() {
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
-  const fixture = TestBed.createComponent(EvenementDeleteDialog);
+  const fixture = TestBed.createComponent(EventDeleteDialog);
   fixture.detectChanges();
   return {
     fixture,
@@ -49,7 +50,7 @@ function setup() {
   };
 }
 
-describe('EvenementDeleteDialog', () => {
+describe('EventDeleteDialog', () => {
   it('résume l’événement (type, libellé, date, équipe, lieu)', () => {
     const { el } = setup();
     const text = el.textContent ?? '';
@@ -94,6 +95,6 @@ describe('EvenementDeleteDialog', () => {
       );
     fixture.detectChanges();
     expect(close).toHaveBeenCalledWith(true);
-    expect(el.querySelector('.del__error')).toBeNull(); // aucune erreur inline affichée
+    expect(el.querySelector('.del__error')).toBeNull(); // no inline error displayed
   });
 });

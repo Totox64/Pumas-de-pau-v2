@@ -10,7 +10,7 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import {
   EMPTY_REQUIREMENT,
@@ -19,9 +19,9 @@ import {
   type OfficialCandidateDto,
 } from '@pumas/shared-contracts';
 import {
-  EventDetailsDialog,
-  type EventDetailsDialogData,
-} from './event-details-dialog';
+  EventConsultationDialog,
+  type EventConsultationData,
+} from './event-consultation-dialog';
 
 const REQ = {
   arbitre: { count: 2, minLevel: 1 },
@@ -41,6 +41,7 @@ const MATCH: EventListItemDto = {
     officials: REQ,
     locked: false,
     lockedAt: null,
+    officialsValidatedAt: '2026-09-01T10:00:00.000Z',
     createdAt: '',
     updatedAt: '',
   },
@@ -49,6 +50,7 @@ const MATCH: EventListItemDto = {
     requirement: REQ,
     locked: false,
     lockedAt: null,
+    validated: true,
     staffing: 'insufficient',
     counts: {
       arbitre: { present: 1, retained: 0 },
@@ -93,14 +95,16 @@ const CANDIDATES: OfficialCandidateDto[] = [
 ];
 
 function setup(
-  data: Partial<EventDetailsDialogData> = {},
+  data: Partial<EventConsultationData> = {},
   detail: MatchOfficialsDetailDto | null = DETAIL,
 ) {
   const close = vi.fn();
+  const backdropClick$ = new Subject<MouseEvent>();
+  const keydownEvents$ = new Subject<KeyboardEvent>();
   const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    imports: [EventDetailsDialog],
+    imports: [EventConsultationDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -109,11 +113,18 @@ function setup(
         provide: MAT_DIALOG_DATA,
         useValue: { item: MATCH, teamName: 'U15', ...data },
       },
-      { provide: MatDialogRef, useValue: { close } },
+      {
+        provide: MatDialogRef,
+        useValue: {
+          close,
+          backdropClick: () => backdropClick$,
+          keydownEvents: () => keydownEvents$,
+        },
+      },
     ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(EventDetailsDialog);
+  const fixture = TestBed.createComponent(EventConsultationDialog);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   if (detail) {
@@ -125,12 +136,14 @@ function setup(
     c: fixture.componentInstance,
     http,
     close,
+    backdropClick$,
+    keydownEvents$,
     dialogOpen,
     el: fixture.nativeElement as HTMLElement,
   };
 }
 
-describe('EventDetailsDialog — commun', () => {
+describe('EventConsultationDialog — commun', () => {
   it('affiche libellé, équipe, date, horaires, RDV, lieu, besoin et badge d’effectif ; charge le détail à l’ouverture', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Pumas U15 – Stade Nayais');
@@ -197,7 +210,7 @@ describe('EventDetailsDialog — commun', () => {
   });
 });
 
-describe('EventDetailsDialog — officiel', () => {
+describe('EventConsultationDialog — officiel', () => {
   const MINE = {
     eligiblePosts: ['arbitre', 'scoreur'] as const,
     response: null,
@@ -239,6 +252,29 @@ describe('EventDetailsDialog — officiel', () => {
     });
     c['close']();
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('Échap ou clic sur le fond après un changement : fermeture en changed ; sans changement : undefined', () => {
+    const escape = new KeyboardEvent('keydown', { key: 'Escape' });
+    const changedEsc = setup();
+    changedEsc.c['changed'] = true;
+    changedEsc.keydownEvents$.next(escape);
+    expect(changedEsc.close).toHaveBeenCalledWith({ kind: 'changed' });
+
+    const changedBackdrop = setup();
+    changedBackdrop.c['changed'] = true;
+    changedBackdrop.backdropClick$.next(new MouseEvent('click'));
+    expect(changedBackdrop.close).toHaveBeenCalledWith({ kind: 'changed' });
+
+    const untouched = setup();
+    untouched.keydownEvents$.next(escape);
+    untouched.backdropClick$.next(new MouseEvent('click'));
+    expect(untouched.close).toHaveBeenCalledTimes(2);
+    expect(untouched.close).toHaveBeenCalledWith(undefined);
+
+    const other = setup();
+    other.keydownEvents$.next(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(other.close).not.toHaveBeenCalled();
   });
 
   it('chip de statut : icône + libellé, poste précisé une fois présent', () => {
@@ -392,7 +428,7 @@ describe('EventDetailsDialog — officiel', () => {
   });
 });
 
-describe('EventDetailsDialog — admin officiels', () => {
+describe('EventConsultationDialog — admin officiels', () => {
   const ADMIN: MatchOfficialsDetailDto = {
     ...DETAIL,
     admin: { candidates: CANDIDATES },
@@ -476,5 +512,229 @@ describe('EventDetailsDialog — admin officiels', () => {
       'Un officiel retenu n’est plus présent',
     );
     http.expectOne('/api/events/e1/officiels').flush({ officials: ADMIN });
+  });
+});
+
+const PENDING_ITEM: EventListItemDto = {
+  ...MATCH,
+  event: {
+    ...MATCH.event,
+    officialsValidatedAt: null,
+  } as EventListItemDto['event'],
+  officials: {
+    ...MATCH.officials!,
+    validated: false,
+    staffing: 'insufficient',
+  },
+};
+const PENDING_DETAIL: MatchOfficialsDetailDto = {
+  ...DETAIL,
+  validated: false,
+  admin: { candidates: [] },
+};
+const VALIDATED_ADMIN_DETAIL: MatchOfficialsDetailDto = {
+  ...DETAIL,
+  admin: { candidates: CANDIDATES },
+};
+
+describe('volet officiels à valider (DF-010)', () => {
+  it('éditeur : bandeau « Officiels à valider », pas de ligne d’effectif, pas de formulaire', () => {
+    const { el } = setup(
+      { item: { ...PENDING_ITEM, editable: true } },
+      { ...PENDING_DETAIL, admin: null },
+    );
+    expect(
+      el.querySelector('[data-testid="pending-banner"]')?.textContent,
+    ).toContain('Officiels à valider');
+    expect(el.querySelector('[data-testid="staffing"]')).toBeNull();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+  });
+
+  it('officiel-admin : formulaire pré-rempli, « Valider le besoin » → PUT …/officiels/besoin, fenêtre validée, résultat changed', () => {
+    const { el, http, fixture, close } = setup(
+      { item: PENDING_ITEM },
+      PENDING_DETAIL,
+    );
+    expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    // While pending, no lock action: "Fermer" stays the only action, even on mobile.
+    expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
+    expect(
+      el
+        .querySelector('.cons__close')
+        ?.classList.contains('cons__close--redundant'),
+    ).toBe(false);
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    const req = http.expectOne('/api/events/e1/officiels/besoin');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ officials: REQ });
+    req.flush({
+      event: {
+        ...PENDING_ITEM.event,
+        officialsValidatedAt: '2026-09-21T10:00:00.000Z',
+      },
+      officials: VALIDATED_ADMIN_DETAIL,
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pending-banner"]')).toBeNull();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    expect(el.querySelector('[data-testid="lock"]')).not.toBeNull();
+    (
+      el.querySelector(
+        'mat-dialog-actions button[mat-stroked-button]',
+      ) as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('officiel-admin, match validé : « Modifier le besoin » ouvre le formulaire, « Enregistrer » envoie, « Annuler » referme ; désactivé si verrouillé', () => {
+    const { el, http, fixture } = setup(
+      { item: MATCH },
+      VALIDATED_ADMIN_DETAIL,
+    );
+    const edit = el.querySelector(
+      '[data-testid="edit-requirement"]',
+    ) as HTMLButtonElement;
+    expect(edit.disabled).toBe(false);
+    edit.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    (
+      el.querySelector(
+        '[data-testid="cancel-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+    (
+      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush({ event: MATCH.event, officials: VALIDATED_ADMIN_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
+
+    const locked = setup(
+      { item: MATCH },
+      {
+        ...VALIDATED_ADMIN_DETAIL,
+        locked: true,
+        lockedAt: '2026-09-20T10:00:00.000Z',
+      },
+    );
+    expect(
+      (
+        locked.el.querySelector(
+          '[data-testid="edit-requirement"]',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('erreurs mappées : OFFICIALS_NOT_VALIDATED sur le verrou, MATCH_LOCKED sur la validation', () => {
+    const { el, http, fixture } = setup({ item: PENDING_ITEM }, PENDING_DETAIL);
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'MATCH_LOCKED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'arrêtée',
+    );
+
+    const v = setup({ item: MATCH }, VALIDATED_ADMIN_DETAIL);
+    (v.el.querySelector('[data-testid="lock"]') as HTMLButtonElement).click();
+    v.http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush(
+        { error: { code: 'OFFICIALS_NOT_VALIDATED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    v.http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    v.fixture.detectChanges();
+    expect(v.el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Validez d’abord le besoin',
+    );
+  });
+
+  it('besoin refusé (VALIDATION_ERROR) : message propre au besoin, pas celui du verrouillage', () => {
+    const { el, http, fixture } = setup({ item: PENDING_ITEM }, PENDING_DETAIL);
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: '' } },
+        { status: 400, statusText: 'Bad' },
+      );
+    http
+      .expectOne('/api/events/e1/officiels')
+      .flush({ officials: PENDING_DETAIL });
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="banner"]')?.textContent;
+    expect(banner).toContain('Besoin invalide');
+    expect(banner).toContain('nombre et le niveau minimum');
+    expect(banner).not.toContain('Un officiel retenu');
+  });
+
+  it('échec de la validation : le formulaire d’édition ne se rouvre pas après déverrouillage', () => {
+    const { el, http, fixture } = setup(
+      { item: MATCH },
+      VALIDATED_ADMIN_DETAIL,
+    );
+    (
+      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    (
+      el.querySelector(
+        '[data-testid="validate-requirement"]',
+      ) as HTMLButtonElement
+    ).click();
+    http
+      .expectOne('/api/events/e1/officiels/besoin')
+      .flush(
+        { error: { code: 'MATCH_LOCKED' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne('/api/events/e1/officiels').flush({
+      officials: {
+        ...VALIDATED_ADMIN_DETAIL,
+        locked: true,
+        lockedAt: '2026-09-20T10:00:00.000Z',
+      },
+    });
+    fixture.detectChanges();
+    (el.querySelector('[data-testid="unlock"]') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/events/e1/officiels/verrou')
+      .flush({ officials: VALIDATED_ADMIN_DETAIL });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
   });
 });
