@@ -120,7 +120,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   });
 
   it('éligibilité sur les diplômes effectifs à la date du jour : un périmé n’est plus destinataire, une date manquante l’est', async () => {
-    db.diplomas.find((d) => d.code === 'AF2_B')!.validity_years = 2;
+    db.setValidityYears('AF2_B', 2);
     const expired = await official('expired@x.fr', []);
     db.userDiplomas.push({
       user_id: expired,

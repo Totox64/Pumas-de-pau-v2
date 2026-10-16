@@ -29,7 +29,7 @@ export function inScope(scope: TeamScope, teamId: string): boolean {
   return scope === 'all' || scope.has(teamId);
 }
 
-/** The caller's three scopes (officials spec § 5), resolved on every request. */
+/** The caller's three scopes (union, DT-035), resolved on every request. */
 export interface CallerAccess {
   readonly userId: string;
   readonly teamScope: TeamScope;

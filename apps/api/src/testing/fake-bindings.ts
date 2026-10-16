@@ -2,6 +2,7 @@ import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
 } from '@pumas/shared-contracts';
+import type { DiplomaCode } from '@pumas/shared-contracts';
 
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
@@ -163,6 +164,13 @@ export class FakeD1Database {
   readonly pushSubscriptions: PushSubscriptionFakeRow[] = [];
   readonly pushOutbox: PushOutboxFakeRow[] = [];
   nextOutboxId = 1;
+
+  /** Test setup: sets the validity duration of one seeded diploma. */
+  setValidityYears(code: DiplomaCode, years: number | null): void {
+    const row = this.diplomas.find((r) => r.code === code);
+    if (!row) throw new Error(`Unknown diploma: ${code}`);
+    row.validity_years = years;
+  }
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());

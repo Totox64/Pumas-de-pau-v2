@@ -4,15 +4,15 @@ import type {
   HeldDiplomaDto,
   ValidityYears,
 } from '@pumas/shared-contracts';
-import { todayLocal } from '../evenements/clock';
+import { todayLocal } from '../time/clock';
 import { DiplomaRepository } from './diplomas';
 
 /**
  * The **only** place where held diplomas are filtered down to the ones that
- * still count (officials spec § 3.6): every right derived from diplomas
- * (visibility, answers, candidates, push recipients, `UserDto.diplomas`)
- * goes through {@link EffectiveDiplomas.codes}. Durations are read once per
- * request (DT-035) and evaluated at the club date, never the match date.
+ * still count (DF-011): every right derived from diplomas (visibility,
+ * answers, candidates, push recipients, `UserDto.diplomas`) goes through
+ * {@link EffectiveDiplomas.codes}. Durations are read once per request
+ * (DT-044) and evaluated at the club date, never the match date.
  */
 export class EffectiveDiplomas {
   private constructor(

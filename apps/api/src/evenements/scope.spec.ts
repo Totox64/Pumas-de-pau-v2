@@ -107,8 +107,8 @@ describe('resolveAccess', () => {
 
   it('niveaux détenus calculés sur les diplômes effectifs : un périmé ne compte plus, une date manquante compte', async () => {
     const db = new FakeD1Database();
-    db.diplomas.find((d) => d.code === 'AF2_B')!.validity_years = 2;
-    db.diplomas.find((d) => d.code === 'SF1')!.validity_years = 2;
+    db.setValidityYears('AF2_B', 2);
+    db.setValidityYears('SF1', 2);
     db.userDiplomas.push(
       { user_id: 'u1', diploma: 'AF1', obtained_at: null },
       { user_id: 'u1', diploma: 'AF2_B', obtained_at: '2020-01-01' },

@@ -482,10 +482,10 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
-  `official-responses.ts`, `events.ts`, `clock.ts`, `pending-match-notification.ts`,
-  `match-open-notification.ts`), `apps/api/src/officiels/requirement-rows.ts`,
+  `official-responses.ts`, `events.ts`, `pending-match-notification.ts`,
+  `match-open-notification.ts`), `apps/api/src/time/clock.ts`,
   `apps/api/src/officials/` (`diplomas.ts`, `effective-diplomas.ts`,
-  `overview.ts`), `apps/api/src/routes/events.ts`,
+  `overview.ts`, `requirement-rows.ts`), `apps/api/src/routes/events.ts`,
   `apps/api/src/routes/officials.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,

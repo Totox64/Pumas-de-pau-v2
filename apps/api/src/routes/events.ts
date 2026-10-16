@@ -40,7 +40,7 @@ import {
   isEligiblePresent,
   type OfficialsIndex,
 } from '../evenements/access';
-import { nowLocal } from '../evenements/clock';
+import { nowLocal } from '../time/clock';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { OfficialResponseRepository } from '../evenements/official-responses';

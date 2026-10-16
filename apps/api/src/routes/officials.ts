@@ -9,7 +9,7 @@ import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { UserRepository } from '../auth/users';
-import { todayLocal } from '../evenements/clock';
+import { todayLocal } from '../time/clock';
 import { requireRole } from '../middleware/auth';
 import { DiplomaRepository } from '../officials/diplomas';
 import { buildOverview } from '../officials/overview';

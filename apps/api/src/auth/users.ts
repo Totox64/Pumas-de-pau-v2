@@ -142,6 +142,11 @@ export function toAccountDto(
   };
 }
 
+/** Officiel-admin scope: accounts holding the `officiel` role or at least one diploma. */
+export function inOfficialsScope(user: UserRecord): boolean {
+  return user.roles.includes('officiel') || user.diplomas.length > 0;
+}
+
 /** Row of the accounts page as seen by an `officiel-admin` (no birth date, licence, teams or roles). */
 export function toOfficialAccountDto(user: UserRecord): OfficialAccountDto {
   return {
@@ -405,11 +410,9 @@ export class UserRepository {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
   }
 
-  /** Officiel-admin scope: accounts holding the `officiel` role or at least one diploma. */
+  /** Accounts in the officiel-admin scope ({@link inOfficialsScope}). */
   async listOfficialsScope(): Promise<UserRecord[]> {
-    return (await this.list()).filter(
-      (u) => u.roles.includes('officiel') || u.diplomas.length > 0,
-    );
+    return (await this.list()).filter(inOfficialsScope);
   }
 
   private async hydrate(row: UserRow): Promise<UserRecord> {

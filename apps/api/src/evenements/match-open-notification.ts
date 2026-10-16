@@ -9,7 +9,7 @@ import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { sendPush, type PushNotification } from '../push/send';
-import { nowLocal } from './clock';
+import { nowLocal } from '../time/clock';
 
 /**
  * Push emitter (DF-010): the officials facet of a match was just validated,

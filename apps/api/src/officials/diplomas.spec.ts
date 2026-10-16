@@ -6,7 +6,7 @@ import { DiplomaRepository } from './diplomas';
 describe('DiplomaRepository — durées de validité', () => {
   it('lit les durées de la table diplomas, toutes les clés du contrat présentes', async () => {
     const db = new FakeD1Database();
-    db.diplomas.find((d) => d.code === 'AF1')!.validity_years = 5;
+    db.setValidityYears('AF1', 5);
     const years = await new DiplomaRepository(
       db as unknown as D1Database,
     ).validityYears();
@@ -40,7 +40,7 @@ describe('DiplomaRepository — durées de validité', () => {
     expect(await repo.replaceValidityYears(next)).toEqual(next);
     expect(batch).toHaveBeenCalledTimes(1);
     expect(batch.mock.calls[0][0]).toHaveLength(DIPLOMA_CODES.length);
-    expect(db.diplomas.find((d) => d.code === 'AF1')!.validity_years).toBe(3);
+    expect(db.diplomas.find((d) => d.code === 'AF1')?.validity_years).toBe(3);
     expect(await repo.validityYears()).toEqual(next);
   });
 

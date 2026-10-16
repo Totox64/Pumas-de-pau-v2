@@ -1708,16 +1708,16 @@ describe('volet à valider — verrou et réponse refusés', () => {
   });
 });
 
-describe('diplômes périmés (spec 2026-10-16)', () => {
+describe('diplômes périmés', () => {
   const ONE_UMPIRE = {
     arbitre: { count: 1, minLevel: 1 },
     scoreur: { count: 0, minLevel: null },
   };
   const FUTURE_WINDOW = '/api/events?from=2099-09-01&to=2099-09-30';
 
-  it('un officiel dont le seul diplôme arbitre est périmé ne voit plus le match, 403 NOT_ELIGIBLE s’il répond, n’est plus candidat ; une date manquante reste éligible', async () => {
+  it('un officiel dont le seul diplôme arbitre est périmé ne voit plus le match, 403 NOT_ELIGIBLE s’il répond, n’est plus candidat ni retenable au verrouillage ; une date manquante reste éligible', async () => {
     const h = harness();
-    h.db.diplomas.find((d) => d.code === 'AF1')!.validity_years = 2;
+    h.db.setValidityYears('AF1', 2);
     const m = await h.events.create(
       { ...INPUT, type: 'match', ...FUTURE },
       validated(ONE_UMPIRE),
@@ -1734,10 +1734,10 @@ describe('diplômes périmés (spec 2026-10-16)', () => {
       ).events.map((i) => i.event.id);
     const candidates = async () =>
       (
-        await body<{ officials: MatchOfficialsDetailDto }>(
-          await oa(`/api/events/${m.id}/officiels`),
-        )
-      ).officials.admin!.candidates;
+        await body<{
+          officials: { admin: NonNullable<MatchOfficialsDetailDto['admin']> };
+        }>(await oa(`/api/events/${m.id}/officiels`))
+      ).officials.admin.candidates;
 
     expect(await listed(a.cli)).toEqual([]);
     expect((await a.cli(`/api/events/${m.id}`)).status).toBe(404);
@@ -1775,6 +1775,19 @@ describe('diplômes périmés (spec 2026-10-16)', () => {
       await oa(`/api/events/${m.id}/officiels`),
     );
     expect(detail.officials.counts.arbitre.present).toBe(0);
+
+    // Present but no longer eligible: A cannot be retained at lock.
+    const lock = await oa(
+      `/api/events/${m.id}/officiels/verrou`,
+      json('PUT', { retained: { arbitre: [a.id], scoreur: [] } }),
+    );
+    expect(lock.status).toBe(400);
+    expect((await body<{ error: { code: string } }>(lock)).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+    expect(h.db.matchOfficials.find((r) => r.event_id === m.id)).toMatchObject({
+      locked_at: null,
+    });
   });
 
   it('/auth/me expose les diplômes effectifs (périmé exclu)', async () => {

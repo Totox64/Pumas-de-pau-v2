@@ -17,12 +17,12 @@ import { readJson } from '../http/request';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  inOfficialsScope,
   toAccountDto,
   toOfficialAccountDto,
 } from '../auth/users';
-import type { UserRecord } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
-import { todayLocal } from '../evenements/clock';
+import { todayLocal } from '../time/clock';
 import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
@@ -80,11 +80,6 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
     teamIds: [...new Set(teamIds as string[])],
     roles: [...new Set(roles as Role[])],
   };
-}
-
-/** Officiel-admin scope: `officiel` role or at least one diploma. */
-function inOfficialsScope(u: UserRecord): boolean {
-  return hasRole(u.roles, 'officiel') || u.diplomas.length > 0;
 }
 
 export const usersRoute = new Hono<AppEnv>()

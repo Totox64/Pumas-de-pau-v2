@@ -324,8 +324,9 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`).
 - Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
-  (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`, `clock.ts`,
+  (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`,
   `pending-match-notification.ts`, `match-open-notification.ts`),
+  `apps/api/src/time/clock.ts`,
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.

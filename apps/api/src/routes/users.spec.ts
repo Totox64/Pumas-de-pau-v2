@@ -278,7 +278,7 @@ describe('PUT /users/:id', () => {
   });
 });
 
-describe('/users — périmètre officiel-admin (spec officiels)', () => {
+describe('/users — périmètre officiel-admin', () => {
   it('GET /users : bureau-admin reçoit scope all avec diplômes ; officiel-admin seul ne reçoit que les officiels, sans naissance ni licence', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);

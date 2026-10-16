@@ -11,7 +11,7 @@ import {
   requirementParams,
   toRequirement,
   type RequirementColumns,
-} from '../officiels/requirement-rows';
+} from '../officials/requirement-rows';
 
 /**
  * D1 access to the `events` table (events spec 2026-09-21) and to its 1:1

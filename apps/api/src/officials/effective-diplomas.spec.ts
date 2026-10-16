@@ -4,7 +4,7 @@ import { EffectiveDiplomas } from './effective-diplomas';
 describe('EffectiveDiplomas', () => {
   it('charge les durées depuis la table diplomas et filtre les périmés à la date du jour', async () => {
     const db = new FakeD1Database();
-    db.diplomas.find((d) => d.code === 'AF1')!.validity_years = 3;
+    db.setValidityYears('AF1', 3);
     const eff = await EffectiveDiplomas.load(
       db as unknown as D1Database,
       '2026-10-16',
@@ -21,7 +21,7 @@ describe('EffectiveDiplomas', () => {
 
   it('un diplôme expirant le jour même compte encore', async () => {
     const db = new FakeD1Database();
-    db.diplomas.find((d) => d.code === 'AF1')!.validity_years = 3;
+    db.setValidityYears('AF1', 3);
     const eff = await EffectiveDiplomas.load(
       db as unknown as D1Database,
       '2026-10-16',
