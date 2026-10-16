@@ -219,7 +219,7 @@ export class AccountEditDialog {
       this.form.markAllAsTouched();
       return;
     }
-    // The future date is already flagged on its field; the server would refuse it.
+    // An invalid obtained date (future or incomplete) is already flagged on its field; the server would refuse it.
     if (this.diplomaFields().hasInvalidDate()) return;
     this.banner.set(null);
     this.saving.set(true);
