@@ -29,7 +29,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/accounts/comptes.service';
+import { AccountsService } from '../../core/accounts/accounts.service';
 import {
   countWithoutRole,
   matchesFilter,
@@ -55,10 +55,10 @@ import {
   type AccountEditDialogResult,
 } from './account-edit-dialog';
 import {
-  CompteDiplomesDialog,
-  type CompteDiplomesDialogData,
-  type CompteDiplomesDialogResult,
-} from './compte-diplomes-dialog';
+  AccountDiplomasDialog,
+  type AccountDiplomasDialogData,
+  type AccountDiplomasDialogResult,
+} from './account-diplomas-dialog';
 
 /**
  * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
@@ -106,7 +106,7 @@ export class Accounts implements OnInit {
   protected readonly bureauBreadcrumb: readonly Crumb[] = [
     { label: 'Bureau admin', link: '/bureau-admin' },
   ];
-  private readonly accountsService = inject(ComptesService);
+  private readonly accountsService = inject(AccountsService);
   private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
@@ -371,10 +371,10 @@ export class Accounts implements OnInit {
   protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
     this.dialog
       .open<
-        CompteDiplomesDialog,
-        CompteDiplomesDialogData,
-        CompteDiplomesDialogResult
-      >(CompteDiplomesDialog, {
+        AccountDiplomasDialog,
+        AccountDiplomasDialogData,
+        AccountDiplomasDialogResult
+      >(AccountDiplomasDialog, {
         data: { account },
         maxWidth: '520px',
         autoFocus: 'first-tabbable',

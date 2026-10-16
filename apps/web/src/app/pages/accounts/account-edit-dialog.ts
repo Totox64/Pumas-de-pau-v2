@@ -35,7 +35,7 @@ import {
 } from '@pumas/shared-contracts';
 import { map, of, type Observable } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/accounts/comptes.service';
+import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import {
   CompteDeleteDialog,
@@ -125,7 +125,7 @@ export class AccountEditDialog {
       MatDialogRef,
     );
   private readonly dialog = inject(MatDialog);
-  private readonly accountsService = inject(ComptesService);
+  private readonly accountsService = inject(AccountsService);
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly roles = ROLES;

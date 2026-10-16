@@ -13,10 +13,10 @@ import {
   type DiplomaCode,
   type HeldDiplomaDto,
 } from '@pumas/shared-contracts';
-import { ComptesService } from '../../core/accounts/comptes.service';
+import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 
-export interface CompteDiplomesDialogData {
+export interface AccountDiplomasDialogData {
   readonly account: {
     readonly id: string;
     readonly firstName: string;
@@ -25,7 +25,7 @@ export interface CompteDiplomesDialogData {
   };
 }
 
-export type CompteDiplomesDialogResult =
+export type AccountDiplomasDialogResult =
   { readonly diplomas: HeldDiplomaDto[] } | { readonly stale: true };
 
 /**
@@ -34,7 +34,7 @@ export type CompteDiplomesDialogResult =
  * Already known obtained dates are kept for the diplomas that stay checked.
  */
 @Component({
-  selector: 'app-compte-diplomes-dialog',
+  selector: 'app-account-diplomas-dialog',
   imports: [MatButtonModule, MatCheckboxModule, MatDialogModule, MatIconModule],
   template: `
     <header class="dip__head">
@@ -133,13 +133,13 @@ export type CompteDiplomesDialogResult =
     }
   `,
 })
-export class CompteDiplomesDialog {
-  protected readonly data = inject<CompteDiplomesDialogData>(MAT_DIALOG_DATA);
+export class AccountDiplomasDialog {
+  protected readonly data = inject<AccountDiplomasDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<CompteDiplomesDialog, CompteDiplomesDialogResult>>(
+    inject<MatDialogRef<AccountDiplomasDialog, AccountDiplomasDialogResult>>(
       MatDialogRef,
     );
-  private readonly comptes = inject(ComptesService);
+  private readonly accounts = inject(AccountsService);
 
   protected readonly diplomas = OFFICIAL_DIPLOMAS;
   protected readonly selected = signal<DiplomaCode[]>(
@@ -166,7 +166,7 @@ export class CompteDiplomesDialog {
         this.data.account.diplomas.find((h) => h.code === d.code)?.obtainedAt ??
         null,
     }));
-    this.comptes.updateDiplomas(this.data.account.id, held).subscribe({
+    this.accounts.updateDiplomas(this.data.account.id, held).subscribe({
       next: (diplomas) => this.ref.close({ diplomas }),
       error: (err: unknown) => {
         this.saving.set(false);

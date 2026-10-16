@@ -9,7 +9,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AUTH_ERROR_CODES, type AccountDto } from '@pumas/shared-contracts';
-import { ComptesService } from '../../core/accounts/comptes.service';
+import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 
 export interface CompteDeleteDialogData {
@@ -128,7 +128,7 @@ export class CompteDeleteDialog {
   protected readonly data = inject<CompteDeleteDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
     inject<MatDialogRef<CompteDeleteDialog, boolean>>(MatDialogRef);
-  private readonly comptes = inject(ComptesService);
+  private readonly comptes = inject(AccountsService);
 
   protected readonly confirmWord = CONFIRM_WORD;
   protected readonly confirmation = signal('');

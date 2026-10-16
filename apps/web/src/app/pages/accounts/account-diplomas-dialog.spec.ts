@@ -7,12 +7,12 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import { CompteDiplomesDialog } from './compte-diplomes-dialog';
+import { AccountDiplomasDialog } from './account-diplomas-dialog';
 
 function setup() {
   const close = vi.fn();
   TestBed.configureTestingModule({
-    imports: [CompteDiplomesDialog],
+    imports: [AccountDiplomasDialog],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
@@ -34,7 +34,7 @@ function setup() {
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
-  const fixture = TestBed.createComponent(CompteDiplomesDialog);
+  const fixture = TestBed.createComponent(AccountDiplomasDialog);
   fixture.detectChanges();
   return {
     fixture,
@@ -45,7 +45,7 @@ function setup() {
   };
 }
 
-describe('CompteDiplomesDialog', () => {
+describe('AccountDiplomasDialog', () => {
   it('coche les diplômes détenus, liste les quatorze avec libellés, enregistre via PUT /users/:id/diplomas en gardant les dates connues et ferme avec le résultat', () => {
     const { c, el, http, close } = setup();
     expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);

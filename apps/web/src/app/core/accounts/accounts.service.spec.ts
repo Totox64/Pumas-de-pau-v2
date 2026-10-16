@@ -4,19 +4,19 @@ import {
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ComptesService } from './comptes.service';
+import { AccountsService } from './accounts.service';
 
 function setup() {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    svc: TestBed.inject(ComptesService),
+    svc: TestBed.inject(AccountsService),
     http: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('ComptesService', () => {
+describe('AccountsService', () => {
   it('liste (enveloppe entière), met à jour et supprime via /api/users', () => {
     const { svc, http } = setup();
     let listed: unknown;

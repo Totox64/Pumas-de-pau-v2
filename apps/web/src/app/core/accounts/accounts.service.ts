@@ -12,7 +12,7 @@ import { API_BASE_URL } from '../auth/api-base-url';
 
 /** Client of `GET/PUT/DELETE /users` (accounts page, bureau-admin and officiel-admin). */
 @Injectable({ providedIn: 'root' })
-export class ComptesService {
+export class AccountsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 

@@ -501,7 +501,7 @@ describe('Comptes — périmètre officiel-admin', () => {
     expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
   });
 
-  it('« Diplômes » ouvre CompteDiplomesDialog et fusionne le résultat', () => {
+  it('« Diplômes » ouvre AccountDiplomasDialog et fusionne le résultat', () => {
     const dialogOpen = vi.fn().mockReturnValue({
       afterClosed: () => of({ diplomas: [{ code: 'AF1', obtainedAt: null }] }),
     });
