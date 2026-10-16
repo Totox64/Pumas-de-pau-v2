@@ -56,7 +56,7 @@ personnels.
 
 Le statut « mineur » n'est **pas stocké** en base : il est **dérivé de
 `birthDate` à la lecture** (`isMinorAt`, seuil `MINOR_AGE_THRESHOLD = 18`,
-années révolues à la date du club Europe/Paris, module partagé
+années révolues à la date du club Europe/Paris, [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes), module partagé
 `libs/shared-contracts/src/lib/birth-date.ts`)
 — un booléen figé dériverait dans le temps.
 
