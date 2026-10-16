@@ -375,8 +375,9 @@ export class UserRepository {
 
   /**
    * Replaces the held diplomas and their obtained dates (batch: clear +
-   * inserts; on a duplicated code the last entry wins, as in
-   * `parseHeldDiplomas`). `null` if the account does not exist.
+   * inserts). `parseHeldDiplomas` already rejects a repeated code; as a
+   * defence, the last entry wins here (one row per code in the primary key).
+   * `null` if the account does not exist.
    */
   async replaceDiplomas(
     userId: string,

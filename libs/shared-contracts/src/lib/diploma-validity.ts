@@ -107,7 +107,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Reads `body.diplomas`: unique known codes, valid dates; sorted by contract. */
+/** Reads `body.diplomas`: known codes, each at most once, valid dates; sorted by contract. */
 export function parseHeldDiplomas(
   body: unknown,
   today: string,
@@ -116,6 +116,7 @@ export function parseHeldDiplomas(
   const byCode = new Map<DiplomaCode, HeldDiplomaDto>();
   for (const item of body['diplomas'] as unknown[]) {
     if (!isRecord(item) || !isDiplomaCode(item['code'])) return null;
+    if (byCode.has(item['code'])) return null;
     const raw = item['obtainedAt'];
     let obtainedAt: string | null = null;
     if (raw !== null) {

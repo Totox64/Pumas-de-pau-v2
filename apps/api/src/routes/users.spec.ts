@@ -386,7 +386,6 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
         diplomas: [
           { code: 'SF1', obtainedAt: null },
           { code: 'AF1', obtainedAt: null },
-          { code: 'AF1', obtainedAt: null },
         ],
       }),
     );
@@ -446,7 +445,7 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
     expect(h.kv.size).toBe(before + 4);
   });
 
-  it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future ou ancienne forme', async () => {
+  it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future, code répété ou ancienne forme', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
@@ -491,6 +490,19 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
         )
       ).status,
     ).toBe(400);
+    const repeated = await admin(
+      `/api/users/${officiel}/diplomas`,
+      json('PUT', {
+        diplomas: [
+          { code: 'AF1', obtainedAt: '2024-01-01' },
+          { code: 'AF1', obtainedAt: null },
+        ],
+      }),
+    );
+    expect(repeated.status).toBe(400);
+    expect(
+      ((await repeated.json()) as { error: { code: string } }).error.code,
+    ).toBe('VALIDATION_ERROR');
     expect(h.db.userDiplomas).toContainEqual({
       user_id: officiel,
       diploma: 'AF1',

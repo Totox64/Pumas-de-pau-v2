@@ -73,13 +73,12 @@ describe('diploma-validity', () => {
     expect(validObtainedDate('16/10/2026', '2026-10-16')).toBeNull();
   });
 
-  it('parseHeldDiplomas : dédoublonne, trie, refuse code inconnu / date future / forme invalide', () => {
+  it('parseHeldDiplomas : trie, refuse code répété / code inconnu / date future / forme invalide', () => {
     expect(
       parseHeldDiplomas(
         {
           diplomas: [
             { code: 'SF1', obtainedAt: null },
-            { code: 'AF1', obtainedAt: '2023-03-14' },
             { code: 'AF1', obtainedAt: '2023-03-14' },
           ],
         },
@@ -89,6 +88,17 @@ describe('diploma-validity', () => {
       { code: 'AF1', obtainedAt: '2023-03-14' },
       { code: 'SF1', obtainedAt: null },
     ]);
+    expect(
+      parseHeldDiplomas(
+        {
+          diplomas: [
+            { code: 'AF1', obtainedAt: '2023-03-14' },
+            { code: 'AF1', obtainedAt: null },
+          ],
+        },
+        '2026-10-16',
+      ),
+    ).toBeNull();
     expect(parseHeldDiplomas({ diplomas: ['AF1'] }, '2026-10-16')).toBeNull();
     expect(
       parseHeldDiplomas(
