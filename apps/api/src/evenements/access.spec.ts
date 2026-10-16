@@ -39,7 +39,12 @@ const TRAINING: TrainingEventDto = {
 } as TrainingEventDto;
 const NOW = '2026-09-20T10:00';
 const officials = indexOfficials([
-  { id: 'helene', firstName: 'Hélène', lastName: 'Bidart', diplomas: ['AF2'] },
+  {
+    id: 'helene',
+    firstName: 'Hélène',
+    lastName: 'Bidart',
+    diplomas: ['AF2_B'],
+  },
   {
     id: 'jm',
     firstName: 'Jean-Marc',

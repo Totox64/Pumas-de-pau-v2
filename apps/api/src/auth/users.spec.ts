@@ -192,23 +192,23 @@ describe('UserRepository — diplômes', () => {
       teamIds: [],
       roles: ['officiel', 'joueur'],
     });
-    await repo.replaceDiplomas(a.id, ['AF2']);
+    await repo.replaceDiplomas(a.id, ['AF2_B']);
     await repo.replaceDiplomas(b.id, ['SF1']);
     const all = await repo.list();
     expect(all.map((u) => [u.email, u.diplomas])).toEqual([
-      ['a@x.fr', ['AF2']],
+      ['a@x.fr', ['AF2_B']],
       ['b@x.fr', ['SF1']],
     ]);
     expect((await repo.listOfficials()).map((u) => u.email)).toEqual([
       'a@x.fr',
     ]);
-    expect(toAccountDto(all[0]).diplomas).toEqual(['AF2']);
+    expect(toAccountDto(all[0]).diplomas).toEqual(['AF2_B']);
     expect(toOfficialAccountDto(all[0])).toEqual({
       id: a.id,
       email: 'a@x.fr',
       firstName: 'Sophie',
       lastName: 'Bidegain',
-      diplomas: ['AF2'],
+      diplomas: ['AF2_B'],
     });
   });
 });

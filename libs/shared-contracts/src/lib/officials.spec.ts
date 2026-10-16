@@ -1,8 +1,9 @@
 import {
   EMPTY_REQUIREMENT,
-  OFFICIAL_DIPLOMAS,
+  DIPLOMA_CODES,
+  REQUIREMENT_MAX_LEVEL,
   computeStaffing,
-  diplomaForLevel,
+  diplomaByCode,
   eligiblePosts,
   heldLevel,
   heldLevels,
@@ -25,37 +26,67 @@ const counts = (a: [number, number], s: [number, number]) => ({
 });
 
 describe('diplômes codés', () => {
-  it('liste AF1/AF2 (arbitre 1, 2), SF1/SF2 (scoreur 1, 2), UC_REGLE sans poste ni niveau', () => {
-    expect(OFFICIAL_DIPLOMAS.map((d) => d.code)).toEqual([
+  it('liste les quatorze diplômes FFBS dans l’ordre du contrat, avec poste, niveau et filière', () => {
+    expect(DIPLOMA_CODES).toEqual([
+      'UC_REGLE',
+      'AJ',
       'AF1',
-      'AF2',
+      'AF2_B',
+      'AF2_S',
+      'AF3_B',
+      'AF3_S',
+      'AI',
       'SF1',
       'SF2',
-      'UC_REGLE',
+      'OS',
+      'DFA',
+      'EF1',
+      'CQP',
     ]);
-    expect(OFFICIAL_DIPLOMAS.find((d) => d.code === 'AF2')).toMatchObject({
+    expect(diplomaByCode('AJ')).toMatchObject({
+      post: 'arbitre',
+      level: 1,
+      track: 'umpire',
+      short: 'AJ',
+    });
+    expect(diplomaByCode('AF2_S')).toMatchObject({
       post: 'arbitre',
       level: 2,
-      short: 'AF2',
+      short: 'AF2 S',
     });
-    expect(OFFICIAL_DIPLOMAS.find((d) => d.code === 'UC_REGLE')).toMatchObject({
+    expect(diplomaByCode('AI')).toMatchObject({ post: 'arbitre', level: 4 });
+    expect(diplomaByCode('UC_REGLE')).toMatchObject({
       post: null,
       level: null,
-      short: 'UC Règle',
+      short: 'UC Règles',
+      track: 'core',
+    });
+    expect(diplomaByCode('OS')).toMatchObject({ post: null, track: 'scorer' });
+    expect(diplomaByCode('DFA')).toMatchObject({
+      post: null,
+      track: 'coaching',
+      label: 'Diplôme fédéral d’animateur',
     });
     expect(isDiplomaCode('SF1')).toBe(true);
-    expect(isDiplomaCode('BF1')).toBe(false);
+    expect(isDiplomaCode('AF2')).toBe(false);
   });
 
-  it('levelsForPost et diplomaForLevel', () => {
+  it('les niveaux de besoin restent 1 et 2 ; un AF3 couvre un besoin arbitre 2', () => {
+    expect(REQUIREMENT_MAX_LEVEL).toBe(2);
     expect(levelsForPost('arbitre')).toEqual([1, 2]);
     expect(levelsForPost('scoreur')).toEqual([1, 2]);
-    expect(diplomaForLevel('scoreur', 2)?.code).toBe('SF2');
-    expect(diplomaForLevel('scoreur', 3)).toBeNull();
+    expect(heldLevel(['AF3_B'], 'arbitre')).toBe(3);
+    expect(isEligible(['AI'], 'arbitre', 2)).toBe(true);
+    expect(
+      parseRequirement({
+        arbitre: { count: 1, minLevel: 3 },
+        scoreur: { count: 0, minLevel: null },
+      }),
+    ).toBeNull();
   });
 
   it('heldLevel : niveau max détenu par poste ; UC Règle ne compte pas', () => {
-    expect(heldLevel(['AF1', 'AF2', 'UC_REGLE'], 'arbitre')).toBe(2);
+    expect(heldLevel(['AF1', 'AF2_B', 'UC_REGLE'], 'arbitre')).toBe(2);
     expect(heldLevel(['AF1', 'SF1'], 'scoreur')).toBe(1);
     expect(heldLevel(['UC_REGLE'], 'arbitre')).toBeNull();
     expect(heldLevels(['AF1', 'SF2'])).toEqual({ arbitre: 1, scoreur: 2 });
@@ -63,9 +94,9 @@ describe('diplômes codés', () => {
   });
 
   it('isEligible : hiérarchie dans le poste, jamais entre postes', () => {
-    expect(isEligible(['AF2'], 'arbitre', 1)).toBe(true);
+    expect(isEligible(['AF2_B'], 'arbitre', 1)).toBe(true);
     expect(isEligible(['AF1'], 'arbitre', 2)).toBe(false);
-    expect(isEligible(['AF2'], 'scoreur', 1)).toBe(false);
+    expect(isEligible(['AF2_B'], 'scoreur', 1)).toBe(false);
     expect(isEligible([], 'scoreur', 1)).toBe(false);
   });
 

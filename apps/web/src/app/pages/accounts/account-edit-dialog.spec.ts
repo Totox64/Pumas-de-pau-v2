@@ -99,11 +99,20 @@ describe('AccountEditDialog', () => {
         'bureau-admin': false,
       },
       diplomas: {
+        UC_REGLE: false,
+        AJ: false,
         AF1: false,
-        AF2: false,
+        AF2_B: false,
+        AF2_S: false,
+        AF3_B: false,
+        AF3_S: false,
+        AI: false,
         SF1: false,
         SF2: false,
-        UC_REGLE: false,
+        OS: false,
+        DFA: false,
+        EF1: false,
+        CQP: false,
       },
     });
     c['form'].controls.licenceNumber.setValue(null);
@@ -292,22 +301,31 @@ describe('AccountEditDialog', () => {
     });
     close.mockClear();
     c['form'].controls.diplomas.setValue({
+      UC_REGLE: false,
+      AJ: false,
       AF1: true,
-      AF2: true,
+      AF2_B: true,
+      AF2_S: false,
+      AF3_B: false,
+      AF3_S: false,
+      AI: false,
       SF1: false,
       SF2: false,
-      UC_REGLE: false,
+      OS: false,
+      DFA: false,
+      EF1: false,
+      CQP: false,
     });
     c['save']();
     http
       .expectOne('/api/users/a')
       .flush({ account: { ...ACCOUNT, diplomas: ['AF1'] } });
     const req = http.expectOne('/api/users/a/diplomas');
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2'] });
-    req.flush({ diplomas: ['AF1', 'AF2'] });
+    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2_B'] });
+    req.flush({ diplomas: ['AF1', 'AF2_B'] });
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: ['AF1', 'AF2'] }),
+      account: expect.objectContaining({ diplomas: ['AF1', 'AF2_B'] }),
     });
   });
 

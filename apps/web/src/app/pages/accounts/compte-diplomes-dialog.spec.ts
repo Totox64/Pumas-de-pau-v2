@@ -45,17 +45,17 @@ function setup() {
 describe('CompteDiplomesDialog', () => {
   it('coche les diplômes détenus, liste les cinq avec libellés, enregistre via PUT /users/:id/diplomas et ferme avec le résultat', () => {
     const { c, el, http, close } = setup();
-    expect(el.querySelectorAll('mat-checkbox')).toHaveLength(5);
+    expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);
     expect(el.textContent).toContain('Arbitre fédéral 1');
-    expect(el.textContent).toContain('UC Règle');
+    expect(el.textContent).toContain('UC Règles');
     expect(c['selected']()).toEqual(['AF1', 'SF1']);
-    c['toggle']('AF2', true);
+    c['toggle']('AF2_B', true);
     c['toggle']('SF1', false);
     c['save']();
     const req = http.expectOne('/api/users/o1/diplomas');
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2'] });
-    req.flush({ diplomas: ['AF1', 'AF2'] });
-    expect(close).toHaveBeenCalledWith({ diplomas: ['AF1', 'AF2'] });
+    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2_B'] });
+    req.flush({ diplomas: ['AF1', 'AF2_B'] });
+    expect(close).toHaveBeenCalledWith({ diplomas: ['AF1', 'AF2_B'] });
   });
 
   it('USER_NOT_FOUND ferme en stale ; autre erreur affiche un message', () => {

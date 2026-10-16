@@ -16,6 +16,7 @@ import {
   staffingLabel,
   STAFFING_FILTER_LABELS,
   STAFFING_FILTER_ORDER,
+  levelCode,
 } from './officials-display';
 
 const REQ = {
@@ -39,6 +40,14 @@ const sum = (
 });
 
 describe('officials-display', () => {
+  it('levelCode : AF1/AF2 et SF1/SF2 pour les niveaux de besoin, niveau brut sinon', () => {
+    expect(levelCode('arbitre', 1)).toBe('AF1');
+    expect(levelCode('arbitre', 2)).toBe('AF2');
+    expect(levelCode('scoreur', 1)).toBe('SF1');
+    expect(levelCode('scoreur', 2)).toBe('SF2');
+    expect(levelCode('arbitre', 3)).toBe('3');
+  });
+
   it('requirementSummary : codes de niveau, postes à 0 omis, tiret sans besoin', () => {
     expect(requirementSummary(REQ)).toBe('2 AF1 · 1 SF2');
     expect(

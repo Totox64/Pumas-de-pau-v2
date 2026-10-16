@@ -3,7 +3,7 @@
  * DF-003 (officials workstream in the MVP). Published in `libs/shared-contracts`
  * (DT-013 boundary). Single source of truth for:
  * - the **coded** list of diplomas (`OFFICIAL_DIPLOMAS`) and their post /
- *   level — adding a diploma = one PR (contract + migration `CHECK`);
+ *   level — adding a diploma = one PR (contract + migration `diplomas`);
  * - the hierarchy: a diploma of level N covers any post of level ≤ N of the
  *   **same** post, never the other post (`heldLevel`, `isEligible`);
  * - the shape of a match / team-default **requirement** (`OfficialsRequirement`,
@@ -23,31 +23,87 @@ export function isOfficialPost(value: unknown): value is OfficialPost {
   );
 }
 
+export const DIPLOMA_TRACKS = ['core', 'umpire', 'scorer', 'coaching'] as const;
+
+/** Display group of a diploma. */
+export type DiplomaTrack = (typeof DIPLOMA_TRACKS)[number];
+
 export interface OfficialDiploma {
   readonly code: string;
-  /** Short label shown in a chip (« AF1 », « UC Règle »). */
+  /** Short label shown in a chip (« AF1 », « UC Règles »). */
   readonly short: string;
   readonly label: string;
-  /** Post opened by the diploma; `null` = informative prerequisite (UC Règle). */
+  /** Post opened by the diploma; `null` = opens no post (prerequisite, scoring entry, coaching). */
   readonly post: OfficialPost | null;
   readonly level: number | null;
+  readonly track: DiplomaTrack;
 }
 
-/** Coded list, ordered for display. */
+/** Coded FFBS list, ordered for display. */
 export const OFFICIAL_DIPLOMAS = [
+  {
+    code: 'UC_REGLE',
+    short: 'UC Règles',
+    label: 'Unité de compétence Règles (prérequis, n’ouvre aucun poste)',
+    post: null,
+    level: null,
+    track: 'core',
+  },
+  {
+    code: 'AJ',
+    short: 'AJ',
+    label: 'Arbitre jeunes',
+    post: 'arbitre',
+    level: 1,
+    track: 'umpire',
+  },
   {
     code: 'AF1',
     short: 'AF1',
     label: 'Arbitre fédéral 1',
     post: 'arbitre',
     level: 1,
+    track: 'umpire',
   },
   {
-    code: 'AF2',
-    short: 'AF2',
-    label: 'Arbitre fédéral 2',
+    code: 'AF2_B',
+    short: 'AF2 B',
+    label: 'Arbitre fédéral 2 baseball',
     post: 'arbitre',
     level: 2,
+    track: 'umpire',
+  },
+  {
+    code: 'AF2_S',
+    short: 'AF2 S',
+    label: 'Arbitre fédéral 2 softball',
+    post: 'arbitre',
+    level: 2,
+    track: 'umpire',
+  },
+  {
+    code: 'AF3_B',
+    short: 'AF3 B',
+    label: 'Arbitre fédéral 3 baseball',
+    post: 'arbitre',
+    level: 3,
+    track: 'umpire',
+  },
+  {
+    code: 'AF3_S',
+    short: 'AF3 S',
+    label: 'Arbitre fédéral 3 softball',
+    post: 'arbitre',
+    level: 3,
+    track: 'umpire',
+  },
+  {
+    code: 'AI',
+    short: 'AI',
+    label: 'Arbitre international',
+    post: 'arbitre',
+    level: 4,
+    track: 'umpire',
   },
   {
     code: 'SF1',
@@ -55,6 +111,7 @@ export const OFFICIAL_DIPLOMAS = [
     label: 'Scoreur fédéral 1',
     post: 'scoreur',
     level: 1,
+    track: 'scorer',
   },
   {
     code: 'SF2',
@@ -62,13 +119,39 @@ export const OFFICIAL_DIPLOMAS = [
     label: 'Scoreur fédéral 2',
     post: 'scoreur',
     level: 2,
+    track: 'scorer',
   },
   {
-    code: 'UC_REGLE',
-    short: 'UC Règle',
-    label: 'Prérequis aux diplômes d’arbitre, n’ouvre aucun poste',
+    code: 'OS',
+    short: 'OS',
+    label: 'Opérateur de saisie',
     post: null,
     level: null,
+    track: 'scorer',
+  },
+  {
+    code: 'DFA',
+    short: 'DFA',
+    label: 'Diplôme fédéral d’animateur',
+    post: null,
+    level: null,
+    track: 'coaching',
+  },
+  {
+    code: 'EF1',
+    short: 'EF1',
+    label: 'Entraîneur fédéral 1',
+    post: null,
+    level: null,
+    track: 'coaching',
+  },
+  {
+    code: 'CQP',
+    short: 'CQP',
+    label: 'CQP Technicien sportif baseball-softball',
+    post: null,
+    level: null,
+    track: 'coaching',
   },
 ] as const satisfies readonly OfficialDiploma[];
 
@@ -89,7 +172,10 @@ export function diplomaByCode(code: DiplomaCode): OfficialDiploma {
   return OFFICIAL_DIPLOMAS.find((d) => d.code === code) as OfficialDiploma;
 }
 
-/** Existing levels of a post, sorted ascending (minimum-level selectors). */
+/** Highest level a match / team-default requirement can ask for, whatever the diploma levels. */
+export const REQUIREMENT_MAX_LEVEL = 2;
+
+/** Requirement levels of a post, sorted ascending (minimum-level selectors). */
 export function levelsForPost(post: OfficialPost): readonly number[] {
   return [
     ...new Set(
@@ -97,16 +183,9 @@ export function levelsForPost(post: OfficialPost): readonly number[] {
         (d) => d.level as number,
       ),
     ),
-  ].sort((a, b) => a - b);
-}
-
-export function diplomaForLevel(
-  post: OfficialPost,
-  level: number,
-): OfficialDiploma | null {
-  return (
-    OFFICIAL_DIPLOMAS.find((d) => d.post === post && d.level === level) ?? null
-  );
+  ]
+    .filter((level) => level <= REQUIREMENT_MAX_LEVEL)
+    .sort((a, b) => a - b);
 }
 
 /** Highest level held for a post, `null` without a diploma for that post. */

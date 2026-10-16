@@ -153,7 +153,7 @@ const OFFICIALS: OfficialAccountDto[] = [
     email: 'h.bidart@x.fr',
     firstName: 'Hélène',
     lastName: 'Bidart',
-    diplomas: ['AF2', 'UC_REGLE'],
+    diplomas: ['AF2_B', 'UC_REGLE'],
   },
   {
     id: 'o2',
@@ -462,7 +462,7 @@ describe('Comptes (page bureau-admin)', () => {
     const rows = Array.from(el.querySelectorAll('[data-testid="account-row"]'));
     const sallaberry = rows.find((r) => r.textContent?.includes('Sallaberry'));
     expect(sallaberry?.textContent).toContain('AF1');
-    expect(sallaberry?.textContent).toContain('UC Règle');
+    expect(sallaberry?.textContent).toContain('UC Règles');
     const aguirre = rows.find(
       (r) =>
         r.textContent?.includes('Aguirre') &&

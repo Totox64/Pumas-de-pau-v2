@@ -1011,7 +1011,7 @@ describe('GET /events — union des périmètres', () => {
     const { cli } = await loginOfficial(
       h,
       'oa@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel-admin', 'coach'],
       ['t1'],
     );
@@ -1376,7 +1376,7 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
         scoreur: { count: 1, minLevel: 2 },
       }),
     );
-    const a = await loginOfficial(h, 'a@x.fr', ['AF2']);
+    const a = await loginOfficial(h, 'a@x.fr', ['AF2_B']);
     const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
     const s = await loginOfficial(h, 's@x.fr', ['SF1']);
     const silent = await loginOfficial(h, 'z@x.fr', ['AF1']);
@@ -1682,7 +1682,7 @@ describe('volet à valider — verrou et réponse refusés', () => {
     const { cli: both } = await loginOfficial(
       h,
       'both@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel-admin'],
     );
     const answer = await both(
@@ -1693,7 +1693,7 @@ describe('volet à valider — verrou et réponse refusés', () => {
     expect((await body<{ error: { code: string } }>(answer)).error.code).toBe(
       'OFFICIALS_NOT_VALIDATED',
     );
-    const { cli: alone } = await loginOfficial(h, 'alone@x.fr', ['AF2']);
+    const { cli: alone } = await loginOfficial(h, 'alone@x.fr', ['AF2_B']);
     expect(
       (
         await alone(

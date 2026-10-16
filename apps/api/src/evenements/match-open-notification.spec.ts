@@ -101,12 +101,12 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   }
 
   it('cible les officiels éligibles sur un poste du besoin, sauf l’appelant ; ignore les autres', async () => {
-    const af2 = await official('af2@x.fr', ['AF2']);
+    const af2 = await official('af2@x.fr', ['AF2_B']);
     await official('af1@x.fr', ['AF1']); // insufficient level
     await official('sf2@x.fr', ['SF2']); // post not requested
     const self = await official(
       'self@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel', 'officiel-admin'],
     );
     await official('nodiploma@x.fr', []);
@@ -120,7 +120,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   });
 
   it('aucun envoi : besoin 0 × 0, match déjà commencé, aucun éligible', async () => {
-    await official('af2@x.fr', ['AF2']);
+    await official('af2@x.fr', ['AF2_B']);
     const empty = {
       ...MATCH,
       officials: {
@@ -151,7 +151,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   });
 
   it('ne rejette jamais (D1 en échec, envoi en échec)', async () => {
-    await official('af2@x.fr', ['AF2']);
+    await official('af2@x.fr', ['AF2_B']);
     sendPushMock.mockRejectedValueOnce(new Error('boom'));
     await expect(
       notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW),

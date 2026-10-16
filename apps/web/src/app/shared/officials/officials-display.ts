@@ -2,7 +2,6 @@ import {
   EVENTS_STAFFING_PENDING,
   OFFICIAL_POSTS,
   diplomaByCode,
-  diplomaForLevel,
   pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
@@ -34,9 +33,14 @@ export function diplomaShort(code: DiplomaCode): string {
   return diplomaByCode(code).short;
 }
 
-/** "AF1" for (arbitre, 1); the raw level if no diploma carries it. */
+const LEVEL_CODES: Record<OfficialPost, Record<number, string>> = {
+  arbitre: { 1: 'AF1', 2: 'AF2' },
+  scoreur: { 1: 'SF1', 2: 'SF2' },
+};
+
+/** "AF1" for (arbitre, 1); the raw level for an unknown requirement level. */
 export function levelCode(post: OfficialPost, level: number): string {
-  return diplomaForLevel(post, level)?.short ?? String(level);
+  return LEVEL_CODES[post][level] ?? String(level);
 }
 
 /** "2 AF1 · 1 SF2"; "—" without a requirement. */
