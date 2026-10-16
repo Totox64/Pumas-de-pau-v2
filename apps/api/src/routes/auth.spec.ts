@@ -1,4 +1,6 @@
+import { vi } from 'vitest';
 import { createApp } from '../app';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 
@@ -203,6 +205,25 @@ describe('POST /auth/login', () => {
     expect(
       ((await res.json()) as { user: { diplomas: string[] } }).user.diplomas,
     ).toEqual(['AJ']);
+  });
+
+  it('échec de lecture des durées de validité : ni session ni cookie', async () => {
+    const h = harness();
+    await register(h, 'fail@example.com');
+    const sessions = h.env.SESSIONS as unknown as FakeKVNamespace;
+    const before = sessions.size;
+    const load = vi
+      .spyOn(EffectiveDiplomas, 'load')
+      .mockRejectedValueOnce(new Error('D1 indisponible'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const res = await login(h, 'fail@example.com');
+
+    load.mockRestore();
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(sessions.size).toBe(before);
   });
 
   it('rejette un mauvais mot de passe (401 INVALID_CREDENTIALS)', async () => {

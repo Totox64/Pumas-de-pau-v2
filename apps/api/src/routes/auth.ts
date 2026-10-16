@@ -163,9 +163,10 @@ export const authRoute = new Hono<AppEnv>()
       );
     }
 
+    // Loaded before the session: a failure leaves no session and no cookie.
+    const effective = await EffectiveDiplomas.load(c.env.DB);
     const sessionId = await createSession(c.env.SESSIONS, user);
     await setSessionCookie(c, sessionId);
-    const effective = await EffectiveDiplomas.load(c.env.DB);
     return c.json(
       { user: toUserDto(user, effective.codes(user.diplomas)) },
       200,
