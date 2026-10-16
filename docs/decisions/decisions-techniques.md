@@ -479,7 +479,7 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-09-22) · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-09-22) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
   `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
@@ -547,18 +547,18 @@ courant**, pas l'historique du raisonnement.
   récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
-- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
-- **Décision** : contrat `officials.ts` (liste des diplômes codée avec poste/niveau, durée en base : DT-044 ; hiérarchie, besoin,
-  effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
-  élargi), `user_diplomas`, satellites 1:1 `team_official_defaults` et
+- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
+- **Décision** : contrat `officials.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
+  effectif, DTO de réponse/verrou ; durée en base : DT-044) partagé front/API. Migration 0006 :
+  `user_roles` recréée (CHECK élargi), `user_diplomas`, satellites 1:1 `team_official_defaults` et
   `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ; besoin
-  du client accepté par `POST /events` d'un `officiel-admin` et `PUT /events/:id/officiels/besoin`,
-  sinon proposé par le serveur ; `PUT /events/:id` ne le porte pas), `event_official_responses`
-  (PK match + compte = un seul poste ; `retained` posé/effacé avec le verrou). `resolveAccess`
-  résout à chaque requête équipes éditables, niveaux détenus et admin ; `access.ts` (fonctions
-  pures) décide visibilité, comptages et projection nominative. `GET /events` renvoie des items
-  (`event`, `editable`, résumé non nominatif) ; `GET /events/:id/officiels` projette par rôle.
-  Réponse refusée dès `startsAt ≤` maintenant Europe/Paris (`nowLocal`).
+  du client accepté par `POST /events` d'un `officiel-admin` et
+  `PUT /events/:id/officiels/besoin`, sinon proposé par le serveur ; `PUT /events/:id` ne le porte
+  pas), `event_official_responses` (PK match + compte = un seul poste ; `retained` posé/effacé
+  avec le verrou). `resolveAccess` résout à chaque requête équipes éditables, niveaux détenus et
+  admin ; `access.ts` (fonctions pures) décide visibilité, comptages et projection nominative.
+  `GET /events` renvoie des items (`event`, `editable`, résumé non nominatif) ;
+  `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤ nowLocal()`.
 - **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
   nominatives : un point unique de projection côté API.
 - **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
@@ -718,15 +718,16 @@ courant**, pas l'historique du raisonnement.
 ### [DT-044] Diplômes : table `diplomas` amorcée, date d'obtention, diplômes effectifs
 - 2026-10-16 · actée · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain
 - **Décision** : migration 0010 : table `diplomas` (code contraint par `CHECK`, colonne
-  `validity_years`) amorcée avec les quatorze codes FFBS et les durées connues ; `user_diplomas`
-  recréée avec `obtained_at` et une FK vers `diplomas`, sans `expires_at`, `AF2` converti en
-  `AF2_B`. Le contrat garde la liste codée (poste, niveau, filière) et les règles pures
-  (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration. Côté API, `EffectiveDiplomas`
-  (chargé une fois par requête, date du club) est le **seul** point qui retire les diplômes
-  périmés ; `resolveAccess`, les candidats, la notification « Match à pourvoir » et `/auth/me`
-  passent par lui. `GET /officiels` et `PUT /officiels/durees-validite` (`officiel-admin`) ;
-  activité calculée par requête sur les retenus des matchs verrouillés, jamais stockée. Sélecteurs
-  de besoin plafonnés (`REQUIREMENT_MAX_LEVEL = 2`).
+  `validity_years` : entier de 1 à 99 ou vide) amorcée avec les 14 codes FFBS et les durées
+  connues ; `user_diplomas` recréée avec `obtained_at` et une FK vers `diplomas`, `AF2` converti
+  en `AF2_B` ; la validité est calculée à la lecture, jamais stockée. Le contrat garde la liste
+  codée (poste, niveau, filière), la borne `VALIDITY_YEARS_MAX` et les règles pures
+  (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration (concordance testée). Côté
+  API, `EffectiveDiplomas` (chargé une fois par requête, date du club) est le **seul** point qui
+  retire les diplômes périmés ; `resolveAccess`, les candidats, la notification « Match à
+  pourvoir » et `/auth/me` passent par lui. `GET /officiels` et `PUT /officiels/durees-validite`
+  (`officiel-admin`) ; activité calculée par requête sur les retenus des matchs verrouillés,
+  jamais stockée. Sélecteurs de besoin plafonnés (`REQUIREMENT_MAX_LEVEL = 2`).
 - **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite
   qu'un appelant oublie la péremption.
 - **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`

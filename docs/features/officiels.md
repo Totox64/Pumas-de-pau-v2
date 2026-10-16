@@ -75,9 +75,9 @@ Stockés par compte dans `user_diplomas` (donnée **personnelle** par jointure,
 jamais servie au public) avec une **date d'obtention** optionnelle
 (`obtained_at`, `YYYY-MM-DD`, écrasée à chaque renouvellement, sans
 historique). La table `diplomas` (une ligne par code) joue le rôle d'enum et
-porte la **durée de validité** en années (`validity_years`, vide = sans
-péremption), pré-remplie avec les durées FFBS connues et réglable par
-l'`officiel-admin` ([DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)). Hiérarchie **dans** le poste seulement : un
+porte la **durée de validité** en années (`validity_years`, entier de 1 à
+99, vide = sans péremption), pré-remplie avec les durées FFBS connues et
+réglable par l'`officiel-admin` ([DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)). Hiérarchie **dans** le poste seulement : un
 niveau détenu N couvre tout besoin de niveau ≤ N du **même** poste
 (`heldLevel`, `isEligible`) — un `AF2_B` ne couvre jamais un besoin scoreur.
 
@@ -227,7 +227,7 @@ seul, `requireRole` côté serveur) :
 | Endpoint | Effet |
 |----------|-------|
 | `GET /officiels` | `OfficialsOverviewResponse` : `referenceYear` (année civile précédant la date du jour, Europe/Paris), `validityYears` (durée par code, `null` = sans péremption) et `people[]` triées nom/prénom, chacune `{ id, firstName, lastName, isOfficial, diplomas[] }`. Chaque diplôme porte `code`, `obtainedAt`, `active` (`null` pour un diplôme sans poste), `validity` (`valid` / `invalid` / `missing-date`) et `expiresAt`. Les personnes sans diplôme sont exclues. |
-| `PUT /officiels/durees-validite` | Remplacement complet `{ validityYears }` : toutes les clés requises, entier ≥ 1 ou `null`, sinon `400 VALIDATION_ERROR` ; renvoie les durées enregistrées. Effet immédiat sur l'éligibilité. |
+| `PUT /officiels/durees-validite` | Remplacement complet `{ validityYears }` : toutes les clés requises, entier de 1 à 99 ou `null`, sinon `400 VALIDATION_ERROR` ; renvoie les durées enregistrées. Effet immédiat sur l'éligibilité. |
 
 **Activité** : un diplôme à poste est actif si la personne a été **retenue**
 sur un match **verrouillé** dont la date tombe dans l'année de référence, au
@@ -359,9 +359,9 @@ personne qui détient un diplôme à poste sans le rôle `officiel` porte le tag
 chargement, erreur (réessayer) et vide (renvoi vers Comptes). Un clic sur une
 personne ouvre `AccountDiplomasDialog` pour compléter une date ou renouveler,
 puis recharge la liste. Le bouton « Durées de validité » ouvre
-`validity-years-dialog.ts` : un champ en années par diplôme (vide = sans
-péremption), enregistré par un seul `PUT`, avec une note rappelant l'effet
-immédiat sur l'éligibilité. L'écran ne modifie rien lui-même.
+`validity-years-dialog.ts` : un champ en années par diplôme (entier de 1 à
+99, vide = sans péremption), enregistré par un seul `PUT`, avec une note
+rappelant l'effet immédiat sur l'éligibilité. L'écran ne modifie rien lui-même.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officials-need-fields`) sur la création/édition d'une
@@ -396,7 +396,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   (`officiel-admin`) ; cliquer une personne pour compléter une date manquante
   ou renouveler un diplôme.
 - **Régler la durée de validité d'un diplôme** : `/officiels`, bouton
-  « Durées de validité » (années ; vide = sans péremption).
+  « Durées de validité » (1 à 99 ans ; vide = sans péremption).
 - **Attribuer le rôle `officiel`/`officiel-admin`** : `/comptes`, réservé
   `bureau-admin` (dialogue d'édition complet).
 
