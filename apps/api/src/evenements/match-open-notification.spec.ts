@@ -119,6 +119,28 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     expect(notification).toEqual(matchOpenNotification(MATCH, 'U15'));
   });
 
+  it('éligibilité sur les diplômes effectifs à la date du jour : un périmé n’est plus destinataire, une date manquante l’est', async () => {
+    db.diplomas.find((d) => d.code === 'AF2_B')!.validity_years = 2;
+    const expired = await official('expired@x.fr', []);
+    db.userDiplomas.push({
+      user_id: expired,
+      diploma: 'AF2_B',
+      obtained_at: '2024-09-19',
+    });
+    const fresh = await official('fresh@x.fr', []);
+    db.userDiplomas.push({
+      user_id: fresh,
+      diploma: 'AF2_B',
+      obtained_at: '2024-09-20',
+    });
+    const undated = await official('undated@x.fr', ['AF2_B']);
+
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+
+    const [, ids] = sendPushMock.mock.calls[0];
+    expect([...ids].sort()).toEqual([fresh, undated].sort());
+  });
+
   it('aucun envoi : besoin 0 × 0, match déjà commencé, aucun éligible', async () => {
     await official('af2@x.fr', ['AF2_B']);
     const empty = {

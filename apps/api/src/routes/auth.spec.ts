@@ -182,6 +182,29 @@ describe('POST /auth/login', () => {
     expect(setCookie).toMatch(/SameSite=Lax/i);
   });
 
+  it('renvoie les diplômes effectifs (périmé exclu, date manquante gardée)', async () => {
+    const h = harness();
+    const created = (await (await register(h, 'dip@example.com')).json()) as {
+      user: { id: string; diplomas: string[] };
+    };
+    expect(created.user.diplomas).toEqual([]);
+    const db = h.env.DB as unknown as FakeD1Database;
+    db.userDiplomas.push(
+      {
+        user_id: created.user.id,
+        diploma: 'UC_REGLE',
+        obtained_at: '2000-01-01',
+      },
+      { user_id: created.user.id, diploma: 'AJ', obtained_at: null },
+    );
+
+    const res = await login(h, 'dip@example.com');
+
+    expect(
+      ((await res.json()) as { user: { diplomas: string[] } }).user.diplomas,
+    ).toEqual(['AJ']);
+  });
+
   it('rejette un mauvais mot de passe (401 INVALID_CREDENTIALS)', async () => {
     const h = harness();
     await register(h, 'user@example.com');

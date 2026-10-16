@@ -2,6 +2,7 @@ import { hasRole, heldLevels } from '@pumas/shared-contracts';
 import type { HeldLevels } from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
+import type { EffectiveDiplomas } from '../officials/effective-diplomas';
 import type { TeamScope } from './events';
 
 export type { TeamScope } from './events';
@@ -34,19 +35,20 @@ export interface CallerAccess {
   readonly teamScope: TeamScope;
   /** `officiel-admin` role: every match, assignment. */
   readonly officialsAdmin: boolean;
-  /** `officiel` role: held levels per post; `null` without the role. */
+  /** `officiel` role: levels per post of the effective diplomas; `null` without the role. */
   readonly official: HeldLevels | null;
 }
 
 export async function resolveAccess(
   db: D1Database,
   session: SessionData,
+  effective: EffectiveDiplomas,
 ): Promise<CallerAccess> {
   const teamScope = await resolveTeamScope(db, session);
   const official = hasRole(session.roles, 'officiel')
     ? heldLevels(
-        (await new UserRepository(db).diplomasOf(session.userId)).map(
-          (d) => d.code,
+        effective.codes(
+          await new UserRepository(db).diplomasOf(session.userId),
         ),
       )
     : null;

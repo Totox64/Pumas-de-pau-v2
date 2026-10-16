@@ -1,6 +1,7 @@
 import { DIPLOMA_CODES, ageAt, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
+  DiplomaCode,
   HeldDiplomaDto,
   OfficialAccountDto,
   Role,
@@ -97,9 +98,14 @@ function toRecord(
   };
 }
 
-/** Current profile; `rolesOverride` = roles frozen in the session (`/auth/me`). */
+/**
+ * Current profile; `effectiveDiplomas` = the caller's effective diplomas
+ * (`EffectiveDiplomas.codes`), `rolesOverride` = roles frozen in the session
+ * (`/auth/me`).
+ */
 export function toUserDto(
   user: UserRecord,
+  effectiveDiplomas: readonly DiplomaCode[],
   rolesOverride?: readonly Role[],
 ): UserDto {
   return {
@@ -109,7 +115,7 @@ export function toUserDto(
     lastName: user.lastName,
     birthDate: user.birthDate,
     roles: rolesOverride ? [...rolesOverride] : [...user.roles],
-    diplomas: user.diplomas.map((d) => d.code),
+    diplomas: [...effectiveDiplomas],
     createdAt: user.createdAt,
   };
 }
