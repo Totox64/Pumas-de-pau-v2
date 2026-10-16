@@ -229,10 +229,13 @@ describe('officials-display', () => {
     expect(matchesStaffing(sum({ staffing: 'none' }), 'complete')).toBe(false);
   });
 
-  it('formatLockedAt : « 22/09 à 18:42 » en heure locale du navigateur', () => {
-    expect(formatLockedAt('2026-09-22T16:42:00.000Z')).toMatch(
-      /^22\/09 à \d{2}:\d{2}$/,
-    );
+  it('formatLockedAt : « 22/09 à 18:42 » en heure de Paris (été, UTC+2)', () => {
+    expect(formatLockedAt('2026-09-22T16:42:00.000Z')).toBe('22/09 à 18:42');
+  });
+
+  it('formatLockedAt : le jour bascule à Paris (UTC+1 en hiver)', () => {
+    expect(formatLockedAt('2026-12-31T23:42:00.000Z')).toBe('01/01 à 00:42');
+    expect(formatLockedAt('2026-09-23T22:42:00.000Z')).toBe('24/09 à 00:42');
   });
 });
 
