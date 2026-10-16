@@ -68,7 +68,8 @@ utilisée pour grouper l'affichage), son poste et son niveau :
 
 L'appli ne distingue pas baseball et softball : les variantes B/S d'un même
 niveau ouvrent le même poste au même niveau. Les **niveaux de besoin** d'un
-match ou d'un défaut d'équipe restent 1 et 2 (`REQUIREMENT_LEVELS`) ; un
+match ou d'un défaut d'équipe restent 1 et 2 (`REQUIREMENT_MAX_LEVEL = 2`,
+libellés dans `REQUIREMENT_LEVEL_CODES`) ; un
 diplôme de niveau 3 ou 4 couvre tout besoin arbitre.
 
 Stockés par compte dans `user_diplomas` (donnée **personnelle** par jointure,
