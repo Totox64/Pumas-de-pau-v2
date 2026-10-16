@@ -342,8 +342,8 @@ donne un DFA à un coach), enregistré par un second appel dédié
 partagent le composant `app-diploma-fields`
 (`shared/officials/diploma-fields.ts`) : diplômes groupés par filière
 (`diplomasByTrack`), une case par diplôme et, pour chaque diplôme coché, un
-champ **date d'obtention** optionnel (pas dans le futur ; décocher efface la
-date). Les services HTTP sont `AccountsService`
+champ **date d'obtention** optionnel (pas dans le futur, jugé à la date du
+club Europe/Paris comme l'API ; décocher efface la date). Les services HTTP sont `AccountsService`
 (`core/accounts/accounts.service.ts`) et `OfficialsAdminService`
 (`core/officials/officials-admin.service.ts`, `GET /officiels` et
 `PUT /officiels/durees-validite`).

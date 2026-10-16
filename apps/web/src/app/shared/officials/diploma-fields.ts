@@ -12,10 +12,20 @@ import {
 } from '@pumas/shared-contracts';
 import { diplomasByTrack } from './officials-display';
 
-/** Browser local date, `YYYY-MM-DD`. */
-function browserToday(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/**
+ * Today's club date (`Europe/Paris`), `YYYY-MM-DD`: the date the API validates
+ * obtained dates against, whatever the browser's time zone.
+ */
+function clubToday(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 /** A filled obtained date that is not a real, non-future `YYYY-MM-DD` date. */
@@ -131,7 +141,7 @@ function invalidDate(value: string | null, today: string): boolean {
 })
 export class DiplomaFields {
   readonly held = model<HeldDiplomaDto[]>([]);
-  readonly today = input<string>(browserToday());
+  readonly today = input<string>(clubToday());
 
   /** At least one checked diploma carries a date after `today`. */
   readonly hasFutureDate = computed<boolean>(() =>

@@ -136,4 +136,31 @@ describe('DiplomaFields', () => {
       { code: 'SF1', obtainedAt: null },
     ]);
   });
+
+  it('sans date fournie, « aujourd’hui » est la date du club (Europe/Paris), pas celle du navigateur', () => {
+    vi.useFakeTimers({
+      now: new Date('2026-10-16T12:00:00Z'),
+      toFake: ['Date'],
+    });
+    // Browser ahead of Paris (e.g. UTC+14): its local calendar already says the 17th.
+    vi.spyOn(Date.prototype, 'getDate').mockReturnValue(17);
+    try {
+      TestBed.configureTestingModule({
+        imports: [DiplomaFields],
+        providers: [provideNoopAnimations()],
+      });
+      const fixture = TestBed.createComponent(DiplomaFields);
+      fixture.componentRef.setInput('held', [
+        { code: 'AF1', obtainedAt: null },
+      ]);
+      fixture.detectChanges();
+      const input = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="date-AF1"]',
+      ) as HTMLInputElement;
+      expect(input.max).toBe('2026-10-16');
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
 });
