@@ -7,3 +7,4 @@ export * from './lib/events';
 export * from './lib/officials';
 export * from './lib/push';
 export * from './lib/accounts';
+export * from './lib/diploma-validity';
