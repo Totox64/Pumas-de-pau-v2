@@ -24,10 +24,10 @@ export type AccountDiplomasDialogResult =
   { readonly diplomas: HeldDiplomaDto[] } | { readonly stale: true };
 
 /**
- * "Diplômes" dialog of an account (pages-administration-officiels design,
- * screen 04): the diplomas grouped by track, each checked one with its
- * optional obtained date (`app-diploma-fields`), saved by a single
- * `PUT /users/:id/diplomas`. Opened from Accounts and from the Officials page.
+ * "Diplômes" dialog of an account: the diplomas grouped by track, each
+ * checked one with its optional obtained date (`app-diploma-fields`), saved
+ * by a single `PUT /users/:id/diplomas`. Opened from Accounts and from the
+ * Officials page.
  */
 @Component({
   selector: 'app-account-diplomas-dialog',

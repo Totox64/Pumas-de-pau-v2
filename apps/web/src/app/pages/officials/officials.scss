@@ -1,7 +1,7 @@
 @use '../../shared/styles/components' as charter;
 
-// Officials overview (pages-administration-officiels design, screens 01, 02,
-// 05). Validity colours: status tokens only (`--win`, `--loss`, `--pending`).
+// Officials overview (DF-011). Validity colours: status tokens only (`--win`,
+// `--loss`, `--pending`).
 .officials__table,
 .officials__skeleton,
 .officials__empty {
@@ -120,7 +120,7 @@ td {
   text-align: right;
   --mat-button-text-label-text-color: var(--pumas-gold-text);
 }
-// Compact (screen 05): four columns, no horizontal scroll, the date under
+// Compact (< 960 px): four columns, no horizontal scroll, the date under
 // the validity; the person cell is the tap target.
 .officials__table--compact {
   table-layout: fixed;

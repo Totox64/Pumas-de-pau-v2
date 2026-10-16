@@ -1,6 +1,7 @@
 import {
   EMPTY_REQUIREMENT,
   DIPLOMA_CODES,
+  REQUIREMENT_LEVEL_CODES,
   REQUIREMENT_MAX_LEVEL,
   computeStaffing,
   diplomaByCode,
@@ -71,8 +72,12 @@ describe('diplômes codés', () => {
     expect(isDiplomaCode('AF2')).toBe(false);
   });
 
-  it('les niveaux de besoin restent 1 et 2 ; un AF3 couvre un besoin arbitre 2', () => {
+  it('les niveaux de besoin restent 1 et 2, libellés AF1/AF2 et SF1/SF2 ; un AF3 couvre un besoin arbitre 2', () => {
     expect(REQUIREMENT_MAX_LEVEL).toBe(2);
+    expect(REQUIREMENT_LEVEL_CODES).toEqual({
+      arbitre: ['AF1', 'AF2'],
+      scoreur: ['SF1', 'SF2'],
+    });
     expect(levelsForPost('arbitre')).toEqual([1, 2]);
     expect(levelsForPost('scoreur')).toEqual([1, 2]);
     expect(heldLevel(['AF3_B'], 'arbitre')).toBe(3);

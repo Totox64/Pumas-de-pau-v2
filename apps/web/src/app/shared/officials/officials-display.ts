@@ -3,6 +3,7 @@ import {
   DIPLOMA_TRACKS,
   OFFICIAL_DIPLOMAS,
   OFFICIAL_POSTS,
+  REQUIREMENT_LEVEL_CODES,
   diplomaByCode,
   pendingFacets,
 } from '@pumas/shared-contracts';
@@ -40,14 +41,9 @@ export function diplomaShort(code: DiplomaCode): string {
   return diplomaByCode(code).short;
 }
 
-const LEVEL_CODES: Record<OfficialPost, Record<number, string>> = {
-  arbitre: { 1: 'AF1', 2: 'AF2' },
-  scoreur: { 1: 'SF1', 2: 'SF2' },
-};
-
 /** "AF1" for (arbitre, 1); the raw level for an unknown requirement level. */
 export function levelCode(post: OfficialPost, level: number): string {
-  return LEVEL_CODES[post][level] ?? String(level);
+  return REQUIREMENT_LEVEL_CODES[post][level - 1] ?? String(level);
 }
 
 /** "2 AF1 · 1 SF2"; "—" without a requirement. */

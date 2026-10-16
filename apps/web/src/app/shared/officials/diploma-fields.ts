@@ -24,10 +24,10 @@ function invalidDate(value: string | null, today: string): boolean {
 }
 
 /**
- * Diploma checkboxes with their optional obtained date (design
- * pages-administration-officiels, screen 04), grouped by track. Shared by the
- * Accounts "Diplômes" dialog and the full account edit dialog. Unchecking a
- * diploma drops it with its date; the emitted list follows the contract order.
+ * Diploma checkboxes with their optional obtained date, grouped by track.
+ * Shared by the Accounts "Diplômes" dialog and the full account edit dialog.
+ * Unchecking a diploma drops it with its date; the emitted list follows the
+ * contract order.
  */
 @Component({
   selector: 'app-diploma-fields',

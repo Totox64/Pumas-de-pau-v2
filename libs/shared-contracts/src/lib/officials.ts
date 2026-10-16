@@ -175,6 +175,22 @@ export function diplomaByCode(code: DiplomaCode): OfficialDiploma {
 /** Highest level a match / team-default requirement can ask for, whatever the diploma levels. */
 export const REQUIREMENT_MAX_LEVEL = 2;
 
+/** Tuple of `N` items of type `T`. */
+type Tuple<N extends number, T, Acc extends T[] = []> = Acc['length'] extends N
+  ? Acc
+  : Tuple<N, T, [...Acc, T]>;
+
+/**
+ * Display code of each requirement level per post, one per level from 1 to
+ * {@link REQUIREMENT_MAX_LEVEL} (index 0 = level 1).
+ */
+export const REQUIREMENT_LEVEL_CODES: Readonly<
+  Record<OfficialPost, Readonly<Tuple<typeof REQUIREMENT_MAX_LEVEL, string>>>
+> = {
+  arbitre: ['AF1', 'AF2'],
+  scoreur: ['SF1', 'SF2'],
+};
+
 /** Requirement levels of a post, sorted ascending (minimum-level selectors). */
 export function levelsForPost(post: OfficialPost): readonly number[] {
   return [

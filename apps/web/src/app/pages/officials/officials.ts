@@ -36,16 +36,15 @@ import {
   type ValidityYearsDialogResult,
 } from './validity-years-dialog';
 
-/** Placeholder lines of the loading state (design screen 02). */
+/** Placeholder lines of the loading state. */
 const SKELETON_WIDTHS = ['70%', '45%', '60%', '50%'] as const;
 
 /**
- * **Officials** screen of the `officiel-admin` (pages-administration-officiels
- * design, screens 01, 02 and 05): read-only overview of `GET /officiels`, one
- * row per person × diploma, name and first name merged over the person's
- * rows (native table, `rowspan`). Order as served by the API. A click on a
- * person opens the Accounts "Diplômes" dialog, then reloads the list; the
- * header button opens the validity durations dialog.
+ * **Officials** screen of the `officiel-admin` (DF-011): read-only overview
+ * of `GET /officiels`, one row per person × diploma, name and first name
+ * merged over the person's rows (native table, `rowspan`). Order as served
+ * by the API. A click on a person opens the Accounts "Diplômes" dialog, then
+ * reloads the list; the header button opens the validity durations dialog.
  */
 @Component({
   selector: 'app-officials',
