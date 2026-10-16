@@ -482,7 +482,7 @@ describe('Comptes — périmètre officiel-admin', () => {
   it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
     const { el } = setupOfficials();
     expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '2 comptes portant le rôle officiel',
+      '2 comptes officiels ou diplômés',
     );
     // The sort arrow is a ligature icon: its text is not part of the label.
     const headers = Array.from(el.querySelectorAll('thead th')).map((th) =>

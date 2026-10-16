@@ -232,7 +232,7 @@ describe('PUT /users/:id', () => {
     // admin@x.fr is now the last one; a second admin tries to demote them
     const secondId = await seed(h.repo, 'second@x.fr', ['bureau-admin']);
     const second = await loginAs(h, 'second@x.fr');
-    await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second n'est plus admin en base mais sa session l'est encore
+    await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second is no longer admin in the database but its session still is
     const adminRow = await h.repo.findByEmail('admin@x.fr');
     if (!adminRow) throw new Error('admin@x.fr introuvable après seed');
     const me = adminRow.id;
@@ -323,6 +323,43 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
       { code: 'AF1', obtainedAt: '2024-05-01' },
       { code: 'SF1', obtainedAt: null },
     ]);
+  });
+
+  it('officiel-admin : voit et édite les comptes avec rôle officiel OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404 / absent', async () => {
+    const h = harness();
+    await seed(h.repo, 'off@x.fr', ['officiel']);
+    const coach = await seed(h.repo, 'coach@x.fr', ['coach']);
+    await h.repo.replaceDiplomas(coach, [
+      { code: 'DFA', obtainedAt: '2023-06-11' },
+    ]);
+    const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
+    await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
+    const oa = await loginAs(h, 'oa@x.fr');
+    const list = (await (await oa('/api/users')).json()) as {
+      accounts: { email: string }[];
+    };
+    expect(list.accounts.map((a) => a.email).sort()).toEqual([
+      'coach@x.fr',
+      'off@x.fr',
+    ]);
+    expect(
+      (
+        await oa(
+          `/api/users/${coach}/diplomas`,
+          json('PUT', {
+            diplomas: [{ code: 'DFA', obtainedAt: '2024-06-11' }],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await oa(
+          `/api/users/${joueur}/diplomas`,
+          json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it('GET /users : 403 pour un officiel simple', async () => {

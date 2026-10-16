@@ -79,8 +79,8 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  *   filters (preselectable via `?filtre=`, e.g. `sans-role` from the "new
  *   account" notification); edit and delete through a **row dialog**; a
  *   Diplômes column after Rôles.
- * - `officiel-admin` (`scope: 'officiels'`): list reduced to the official
- *   accounts, without birth date or licence; the only action is the Diplômes
+ * - `officiel-admin` (`scope: 'officiels'`): list reduced to the official or
+ *   diploma-holder accounts, without birth date or licence; the only action is the Diplômes
  *   dialog (design screen 07).
  */
 @Component({

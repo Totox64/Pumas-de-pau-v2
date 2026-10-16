@@ -404,6 +404,13 @@ export class UserRepository {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
   }
 
+  /** Officiel-admin scope: accounts holding the `officiel` role or at least one diploma. */
+  async listOfficialsScope(): Promise<UserRecord[]> {
+    return (await this.list()).filter(
+      (u) => u.roles.includes('officiel') || u.diplomas.length > 0,
+    );
+  }
+
   private async hydrate(row: UserRow): Promise<UserRecord> {
     const [
       { results: roleRows },

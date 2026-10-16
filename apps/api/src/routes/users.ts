@@ -20,6 +20,7 @@ import {
   toAccountDto,
   toOfficialAccountDto,
 } from '../auth/users';
+import type { UserRecord } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
 import { todayLocal } from '../evenements/clock';
 import { requireAnyRole, requireRole } from '../middleware/auth';
@@ -27,9 +28,9 @@ import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Accounts page: `bureau-admin` (everything) or `officiel-admin` (`officiel`
- * accounts, diplomas only). List, full replacement of the editable fields,
- * deletion. **Server-side** safeguards: (a) the caller can neither drop their
+ * Accounts page: `bureau-admin` (everything) or `officiel-admin` (accounts
+ * with the `officiel` role or at least one diploma, diplomas only). List, full
+ * replacement of the editable fields, deletion. **Server-side** safeguards: (a) the caller can neither drop their
  * own `bureau-admin` nor delete themselves; (b) never zero `bureau-admin`.
  * Check (b) runs before the write (DT-005 volumes: a race between two
  * simultaneous admins is accepted).
@@ -81,13 +82,18 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
   };
 }
 
+/** Officiel-admin scope: `officiel` role or at least one diploma. */
+function inOfficialsScope(u: UserRecord): boolean {
+  return hasRole(u.roles, 'officiel') || u.diplomas.length > 0;
+}
+
 export const usersRoute = new Hono<AppEnv>()
   .get(
     '/users',
     requireAnyRole('bureau-admin', 'officiel-admin'),
     async (c) => {
       const users = new UserRepository(c.env.DB);
-      // An officiel-admin without bureau-admin only sees the officials,
+      // An officiel-admin without bureau-admin only sees the officials and diploma holders,
       // projected without superfluous data (GDPR): SERVER-side filtering,
       // never client-side.
       const body: UsersListResponse = hasRole(
@@ -100,7 +106,9 @@ export const usersRoute = new Hono<AppEnv>()
           }
         : {
             scope: 'officiels',
-            accounts: (await users.listOfficials()).map(toOfficialAccountDto),
+            accounts: (await users.listOfficialsScope()).map(
+              toOfficialAccountDto,
+            ),
           };
       return c.json(body, 200);
     },
@@ -208,13 +216,13 @@ export const usersRoute = new Hono<AppEnv>()
       const id = c.req.param('id');
       const users = new UserRepository(c.env.DB);
       const existing = await users.findById(id);
-      // Outside bureau-admin, a target that is not an official is
+      // Outside bureau-admin, a target outside the officials scope is
       // indistinguishable from a missing account (no existence oracle on the
       // other accounts).
       if (
         !existing ||
         (!hasRole(c.get('session').roles, 'bureau-admin') &&
-          !hasRole(existing.roles, 'officiel'))
+          !inOfficialsScope(existing))
       ) {
         return error(
           c,
