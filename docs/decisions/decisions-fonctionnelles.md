@@ -76,8 +76,7 @@ pas l'historique du raisonnement.
   composante C est livrable mais non bloquante pour la démo ; périmètre candidat à un découpage
   en deux incréments ; l'écran Événements (coach ou bureau-admin, périmètre par équipes
   rattachées) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
-  match, réponse, verrouillage — DF-007) ; la péremption des diplômes et les champs adversaire
-  / score restent à venir.
+  match, réponse, verrouillage — DF-007) ; les champs adversaire / score restent à venir.
 
 ### [DF-004] Droits RGPD au MVP : exercice des droits par process manuel
 - 2026-08-16 · actée · liens : DF-001, DT-006
@@ -128,9 +127,9 @@ pas l'historique du raisonnement.
   est un jeu distinct, inhérent à l'administration des comptes, et reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
-- 2026-09-22 · actée · liens : DF-001, DF-003, DF-006, DF-010, DT-032, DT-034, DT-035 · arbitrage humain
-- **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (AF1, AF2, SF1, SF2, UC
-  Règle) ; un niveau N couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC
+- 2026-09-22 · actée · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
+- **Décision** : un officiel (rôle `officiel`) porte des diplômes codés (nomenclature FFBS,
+  DF-011) ; un niveau N couvre les postes de niveau ≤ N du même poste, jamais l'autre poste ; UC
   Règle n'ouvre aucun poste. Un match porte un besoin (arbitres et scoreurs : niveau minimum ×
   nombre), **proposé** depuis le défaut de l'équipe à la création et **validé par
   l'`officiel-admin`** (DF-010) ; lui seul le modifie ensuite. Un officiel voit les matchs au
@@ -142,11 +141,11 @@ pas l'historique du raisonnement.
   insuffisant signalé quand un poste n'est pas couvert (présents avant verrou, retenus après).
 - **Pourquoi** : le club doit pourvoir chaque match en officiels diplômés et tracer qui officie,
   sans exposer les réponses hors de l'admin.
-- **Écarté** : référentiel de diplômes géré en base (YAGNI) ; plusieurs niveaux par poste sur un
+- **Écarté** : liste des diplômes éditable dans l'appli (l'éligibilité reste du code) ; plusieurs niveaux par poste sur un
   match (l'admin choisit au verrouillage) ; retenir un silencieux ou un absent ; besoin fixé par
   le coach ou le bureau (ce n'est pas leur rôle, DF-010).
 - **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
-  des réponses réservé à l'admin ; péremption des diplômes hors périmètre (colonne réservée).
+  des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push opt-in
 - 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
@@ -207,3 +206,23 @@ pas l'historique du raisonnement.
 - **Impact** : matchs existants réputés validés ; le coach ne règle pas le besoin ; un besoin
   0 × 0 validé ne notifie personne ; « match à pourvoir » passe par la file d'envoi push
   (DT-043) : jusqu'à 40 appareils aussitôt, puis 40 par minute.
+
+### [DF-011] Officiels : vue d'ensemble des diplômes, activité annuelle, validité réglable
+- 2026-10-16 · actée · liens : DF-003, DF-007, DT-032, DT-035, DT-044 · arbitrage humain
+- **Décision** : écran `/officiels` réservé à l'`officiel-admin`, une ligne par personne × diplôme
+  pour **toute** personne ayant au moins un diplôme, rôle `officiel` ou non. Colonnes : actif
+  (retenu sur un match verrouillé de l'année civile précédente, au poste ouvert par le diplôme),
+  dernière obtention (saisie par l'admin dans les dialogues de Comptes, écrasée à chaque
+  renouvellement, sans historique), validité (durée en années par diplôme, réglable dans l'appli,
+  vide = sans péremption). Un diplôme non valide ne rend plus éligible ; une date manquante est
+  signalée mais reste éligible. Périmètre de l'`officiel-admin` : rôle `officiel` ou au moins un
+  diplôme ; le premier diplôme d'un compte hors rôle reste attribué par le `bureau-admin`. Diplômes
+  étendus à la nomenclature FFBS (arbitrage, scorage, encadrement), baseball et softball non
+  distingués ; niveaux de besoin d'un match inchangés (1 et 2).
+- **Pourquoi** : l'admin ne voyait ni qui officie réellement ni les recyclages à prévoir ; le club
+  suit aussi les diplômes de ses coachs.
+- **Écarté** : écran limité aux comptes `officiel` ; validité informative ; saison sportive ou 12
+  mois glissants ; historique des obtentions ; saisie par l'officiel ; présent devenu inéligible
+  repassant absent (existant conservé).
+- **Impact** : durées « conditionnées à l'activité » (AF1/AF2/AF3, SF1/SF2/OS) vides, à régler par
+  l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour, pas à celle du match.

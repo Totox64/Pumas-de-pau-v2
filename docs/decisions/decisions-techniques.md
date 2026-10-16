@@ -485,7 +485,7 @@ courant**, pas l'historique du raisonnement.
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` ouverte à `officiel-admin` :
-  liste restreinte aux comptes `officiel` (nom, prénom, email, diplômes), écriture limitée à `PUT
+  liste restreinte aux comptes `officiel` ou diplômés (nom, prénom, email, diplômes), écriture limitée à `PUT
   /users/:id/diplomas`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
   d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et la suppression
   révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
@@ -548,9 +548,9 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
-- **Décision** : contrat `officials.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
+- **Décision** : contrat `officials.ts` (liste des diplômes codée avec poste/niveau, durée en base : DT-044 ; hiérarchie, besoin,
   effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
-  élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
+  élargi), `user_diplomas`, satellites 1:1 `team_official_defaults` et
   `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ; besoin
   du client accepté par `POST /events` d'un `officiel-admin` et `PUT /events/:id/officiels/besoin`,
   sinon proposé par le serveur ; `PUT /events/:id` ne le porte pas), `event_official_responses`
@@ -714,6 +714,25 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/jour/env
   (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; index
   d'échéance et `created_at` ; payload en clair en D1 (UE, jamais nominatif de mineur, DF-008).
+
+### [DT-044] Diplômes : table `diplomas` amorcée, date d'obtention, diplômes effectifs
+- 2026-10-16 · actée · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain
+- **Décision** : migration 0010 : table `diplomas` (code contraint par `CHECK`, colonne
+  `validity_years`) amorcée avec les quatorze codes FFBS et les durées connues ; `user_diplomas`
+  recréée avec `obtained_at` et une FK vers `diplomas`, sans `expires_at`, `AF2` converti en
+  `AF2_B`. Le contrat garde la liste codée (poste, niveau, filière) et les règles pures
+  (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration. Côté API, `EffectiveDiplomas`
+  (chargé une fois par requête, date du club) est le **seul** point qui retire les diplômes
+  périmés ; `resolveAccess`, les candidats, la notification « Match à pourvoir » et `/auth/me`
+  passent par lui. `GET /officiels` et `PUT /officiels/durees-validite` (`officiel-admin`) ;
+  activité calculée par requête sur les retenus des matchs verrouillés, jamais stockée. Sélecteurs
+  de besoin plafonnés (`REQUIREMENT_MAX_LEVEL = 2`).
+- **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite
+  qu'un appelant oublie la péremption.
+- **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`
+  stocké par compte (divergerait du réglage) ; validité en session.
+- **Impact** : `UserRecord.diplomas` porte les dates ; fake D1 étendu ; volumétrie club (overview
+  en mémoire par requête).
 
 ---
 
