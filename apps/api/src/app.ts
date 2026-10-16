@@ -9,19 +9,18 @@ import { pushRoute } from './routes/push';
 import { officialsRoute } from './routes/officials';
 
 /**
- * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
+ * Factory for the `api` Worker's Hono application (single Worker, DT-011).
  *
- * Point d'assemblage central du back : monte les routers de `routes/` et les
- * middlewares transverses de `middleware/` (autorisation par rôles
- * indépendants, US001-BACK, DT-006 — le front ne fait jamais foi). Exposée
- * comme fabrique pour être instanciée proprement dans les tests.
+ * Central assembly point of the back end: mounts the routers from `routes/`
+ * and the cross-cutting middlewares from `middleware/` (authorization through
+ * independent roles, US001-BACK, DT-006: the front end is never trusted).
+ * Exposed as a factory so tests can instantiate it cleanly.
  *
- * `basePath('/api')` (DT-024, US018-T02) : toutes les routes sont servies
- * sous `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
- * `/api/push/*`) — topologie **same-origin**, le Worker répondant à
- * `${app_hostname}/api/*` derrière la même origine publique que le front
- * (Cloudflare Pages). Aucun CORS, cookie de session `SameSite=Lax` conservé
- * (DT-021).
+ * `basePath('/api')` (DT-024, US018-T02): every route is served under
+ * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
+ * `/api/push/*`, `/api/officiels/*`), a **same-origin** topology: the Worker
+ * answers `${app_hostname}/api/*` behind the same public origin as the front
+ * end (Cloudflare Pages). No CORS, `SameSite=Lax` session cookie kept (DT-021).
  */
 export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>().basePath('/api');
