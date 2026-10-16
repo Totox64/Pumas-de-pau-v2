@@ -50,8 +50,10 @@ function invalidDate(value: string | null, today: string): boolean {
               (change)="toggle(d.code, $event.checked)"
               [attr.data-code]="d.code"
             >
-              <strong class="diploma-fields__short">{{ d.short }}</strong>
-              <span class="diploma-fields__label">{{ d.label }}</span>
+              <span class="diploma-fields__text">
+                <strong>{{ d.short }}</strong>
+                <span class="diploma-fields__label">{{ d.label }}</span>
+              </span>
             </mat-checkbox>
             @if (isHeld(d.code)) {
               <mat-form-field
@@ -110,10 +112,13 @@ function invalidDate(value: string | null, today: string): boolean {
       flex: 1 1 220px;
       min-width: 0;
     }
-    .diploma-fields__short {
-      display: inline-block;
-      min-width: 4.75rem;
-      white-space: nowrap;
+    /* Fixed code column, wide enough for the longest short code
+       (« UC Règles »): every label starts at the same x, in every group. */
+    .diploma-fields__text {
+      display: grid;
+      grid-template-columns: 6rem minmax(0, 1fr);
+      column-gap: var(--space-2);
+      align-items: baseline;
     }
     .diploma-fields__label {
       color: var(--grey-700);
