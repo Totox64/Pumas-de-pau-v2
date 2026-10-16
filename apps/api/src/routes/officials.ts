@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  clubToday,
   parseValidityYears,
   referenceYear,
 } from '@pumas/shared-contracts';
@@ -9,7 +10,6 @@ import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { UserRepository } from '../auth/users';
-import { todayLocal } from '../time/clock';
 import { requireRole } from '../middleware/auth';
 import { DiplomaRepository } from '../officials/diplomas';
 import { buildOverview } from '../officials/overview';
@@ -17,7 +17,7 @@ import { buildOverview } from '../officials/overview';
 /** Officials screen (`officiel-admin`): overview and validity durations. */
 export const officialsRoute = new Hono<AppEnv>()
   .get('/officiels', requireRole('officiel-admin'), async (c) => {
-    const today = todayLocal();
+    const today = clubToday();
     const diplomas = new DiplomaRepository(c.env.DB);
     const [users, years, activity] = await Promise.all([
       new UserRepository(c.env.DB).list(),

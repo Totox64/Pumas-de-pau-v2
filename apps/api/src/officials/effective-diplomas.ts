@@ -1,10 +1,9 @@
-import { effectiveDiplomaCodes } from '@pumas/shared-contracts';
+import { clubToday, effectiveDiplomaCodes } from '@pumas/shared-contracts';
 import type {
   DiplomaCode,
   HeldDiplomaDto,
   ValidityYears,
 } from '@pumas/shared-contracts';
-import { todayLocal } from '../time/clock';
 import { DiplomaRepository } from './diplomas';
 
 /** Loads the effective diplomas on demand (see {@link EffectiveDiplomas.lazy}). */
@@ -26,7 +25,7 @@ export class EffectiveDiplomas {
 
   static async load(
     db: D1Database,
-    today: string = todayLocal(),
+    today: string = clubToday(),
   ): Promise<EffectiveDiplomas> {
     return new EffectiveDiplomas(
       await new DiplomaRepository(db).validityYears(),

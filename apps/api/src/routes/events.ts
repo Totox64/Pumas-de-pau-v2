@@ -7,6 +7,7 @@ import {
   EVENT_WINDOW_MAX_DAYS,
   OFFICIAL_POSTS,
   checkEventTimes,
+  clubNow,
   isEventType,
   parseLockRequest,
   parseOfficialsRequirementInput,
@@ -40,7 +41,6 @@ import {
   isEligiblePresent,
   type OfficialsIndex,
 } from '../evenements/access';
-import { nowLocal } from '../time/clock';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { OfficialResponseRepository } from '../evenements/official-responses';
@@ -120,7 +120,7 @@ function notifyAfterMatchWrite(
   callerId: string,
 ): void {
   if (event.officialsValidatedAt === null) {
-    if (event.startsAt > nowLocal())
+    if (event.startsAt > clubNow())
       runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
   } else
     runInBackground(
@@ -265,7 +265,7 @@ export const eventsRoute = new Hono<AppEnv>()
       await new OfficialResponseRepository(c.env.DB).listAll()
     ).filter((r) => ids.has(r.event_id));
     const officials = await loadOfficials(c.env.DB, effective);
-    const now = nowLocal();
+    const now = clubNow();
     const items: EventListItemDto[] = [];
     for (const event of events) {
       const own = responses.filter((r) => r.event_id === event.id);
@@ -325,7 +325,7 @@ export const eventsRoute = new Hono<AppEnv>()
           event,
           own,
           await loadOfficials(c.env.DB, effective),
-          nowLocal(),
+          clubNow(),
         ),
       },
       200,
@@ -411,7 +411,7 @@ export const eventsRoute = new Hono<AppEnv>()
           updated,
           await responses.listForEvent(id),
           await loadOfficials(c.env.DB, effective),
-          nowLocal(),
+          clubNow(),
         ),
       },
       200,
@@ -450,7 +450,7 @@ export const eventsRoute = new Hono<AppEnv>()
               event,
               own,
               await loadOfficials(c.env.DB, effective),
-              nowLocal(),
+              clubNow(),
             )
           : null,
     };
@@ -642,7 +642,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.MATCH_LOCKED,
         'La liste des officiels est arrêtée.',
       );
-    const now = nowLocal();
+    const now = clubNow();
     if (event.startsAt <= now)
       return error(
         c,
@@ -755,7 +755,7 @@ export const eventsRoute = new Hono<AppEnv>()
           locked,
           await responses.listForEvent(id),
           officials,
-          nowLocal(),
+          clubNow(),
         ),
       },
       200,
@@ -799,7 +799,7 @@ export const eventsRoute = new Hono<AppEnv>()
           unlocked,
           await responses.listForEvent(id),
           await loadOfficials(c.env.DB, effective),
-          nowLocal(),
+          clubNow(),
         ),
       },
       200,

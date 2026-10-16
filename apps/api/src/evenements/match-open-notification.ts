@@ -1,5 +1,6 @@
 import {
   OFFICIAL_POSTS,
+  clubNow,
   eligiblePosts,
   eventsUrl,
   heldLevels,
@@ -9,7 +10,6 @@ import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { sendPush, type PushNotification } from '../push/send';
-import { nowLocal } from '../time/clock';
 
 /**
  * Push emitter (DF-010): the officials facet of a match was just validated,
@@ -54,7 +54,7 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   event: MatchEventDto,
   teamName: string,
   excludeUserId: string,
-  now: string = nowLocal(),
+  now: string = clubNow(),
 ): Promise<void> {
   const requested = OFFICIAL_POSTS.some((p) => event.officials[p].count > 0);
   if (!requested || event.startsAt <= now) return;

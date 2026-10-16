@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  clubToday,
   hasRole,
   isRole,
   parseHeldDiplomas,
@@ -22,7 +23,6 @@ import {
   toOfficialAccountDto,
 } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
-import { todayLocal } from '../time/clock';
 import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
@@ -226,7 +226,7 @@ export const usersRoute = new Hono<AppEnv>()
           'Compte introuvable.',
         );
       }
-      const diplomas = parseHeldDiplomas(await readJson(c), todayLocal());
+      const diplomas = parseHeldDiplomas(await readJson(c), clubToday());
       if (!diplomas)
         return error(
           c,
