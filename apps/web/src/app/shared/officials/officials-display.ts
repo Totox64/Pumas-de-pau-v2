@@ -1,15 +1,22 @@
 import {
   EVENTS_STAFFING_PENDING,
+  DIPLOMA_TRACKS,
+  OFFICIAL_DIPLOMAS,
   OFFICIAL_POSTS,
   diplomaByCode,
   pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   DiplomaCode,
+  DiplomaTrack,
+  DiplomaValidity,
   EventListItemDto,
   MatchOfficialsSummaryDto,
+  OfficialDiploma,
   OfficialPost,
   OfficialsRequirement,
+  OverviewDiplomaDto,
+  OverviewPersonDto,
 } from '@pumas/shared-contracts';
 
 /**
@@ -201,4 +208,79 @@ export function formatLockedAt(iso: string): string {
     hourCycle: 'h23',
   }).format(d);
   return `${day} à ${time}`;
+}
+
+export const TRACK_LABELS: Readonly<Record<DiplomaTrack, string>> = {
+  core: 'Socle',
+  umpire: 'Arbitrage',
+  scorer: 'Scorage',
+  coaching: 'Encadrement',
+};
+
+/** Diplomas grouped by track, in contract track order; empty tracks omitted. */
+export function diplomasByTrack(): readonly {
+  track: DiplomaTrack;
+  label: string;
+  diplomas: readonly OfficialDiploma[];
+}[] {
+  return DIPLOMA_TRACKS.map((track) => ({
+    track,
+    label: TRACK_LABELS[track],
+    diplomas: OFFICIAL_DIPLOMAS.filter((d) => d.track === track),
+  })).filter((g) => g.diplomas.length > 0);
+}
+
+export const VALIDITY_LABELS: Readonly<Record<DiplomaValidity, string>> = {
+  valid: 'Valide',
+  invalid: 'Non valide',
+  'missing-date': 'Date manquante',
+};
+
+/** "2026-03-07" -> "07/03/2026". */
+export function formatIsoDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** Detail line of a diploma validity, given the configured validity duration. */
+export function validityDetail(
+  d: OverviewDiplomaDto,
+  years: number | null,
+): string {
+  if (d.validity === 'invalid' && d.expiresAt) {
+    return `expiré le ${formatIsoDate(d.expiresAt)}`;
+  }
+  if (d.validity === 'missing-date') {
+    return `durée ${years} ${years === 1 ? 'an' : 'ans'}`;
+  }
+  return d.expiresAt
+    ? `jusqu’au ${formatIsoDate(d.expiresAt)}`
+    : 'sans péremption';
+}
+
+/** Short variant of the validity detail for compact (mobile) rows. */
+export function validityDetailCompact(d: OverviewDiplomaDto): string {
+  if (d.obtainedAt) {
+    return d.validity === 'invalid' && d.expiresAt
+      ? `exp. ${formatIsoDate(d.expiresAt)}`
+      : `obt. ${formatIsoDate(d.obtainedAt)}`;
+  }
+  return d.validity === 'missing-date' ? 'à compléter' : 'pas de date';
+}
+
+/** Activity of a held diploma; empty when not applicable (`null`). */
+export function activityLabel(
+  active: boolean | null,
+  compact: boolean,
+): string {
+  if (active === null) return '';
+  if (active) return compact ? 'Oui' : 'Actif';
+  return compact ? 'Non' : 'Inactif';
+}
+
+/** Holds a post diploma without the official role. */
+export function needsOfficialRole(p: OverviewPersonDto): boolean {
+  return (
+    !p.isOfficial && p.diplomas.some((d) => diplomaByCode(d.code).post !== null)
+  );
 }

@@ -3,6 +3,8 @@ import {
   type EventListItemDto,
   type MatchEventDto,
   type MatchOfficialsSummaryDto,
+  type OverviewDiplomaDto,
+  type OverviewPersonDto,
 } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
@@ -17,6 +19,14 @@ import {
   STAFFING_FILTER_LABELS,
   STAFFING_FILTER_ORDER,
   levelCode,
+  TRACK_LABELS,
+  diplomasByTrack,
+  VALIDITY_LABELS,
+  formatIsoDate,
+  validityDetail,
+  validityDetailCompact,
+  activityLabel,
+  needsOfficialRole,
 } from './officials-display';
 
 const REQ = {
@@ -313,5 +323,105 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
       updatedAt: '',
     };
     expect(eventStateIcon(row(training, null))).toBeNull();
+  });
+});
+
+const od = (p: Partial<OverviewDiplomaDto>): OverviewDiplomaDto => ({
+  code: 'AF1',
+  obtainedAt: '2020-03-01',
+  active: null,
+  validity: 'valid',
+  expiresAt: null,
+  ...p,
+});
+
+describe('officials administration labels', () => {
+  it('labels the tracks', () => {
+    expect(TRACK_LABELS).toEqual({
+      core: 'Socle',
+      umpire: 'Arbitrage',
+      scorer: 'Scorage',
+      coaching: 'Encadrement',
+    });
+  });
+
+  it('groups diplomas by track in contract order, omitting empty tracks', () => {
+    const groups = diplomasByTrack();
+    expect(groups.map((g) => g.track)).toEqual([
+      'core',
+      'umpire',
+      'scorer',
+      'coaching',
+    ]);
+    expect(groups[0].label).toBe('Socle');
+    expect(groups.every((g) => g.diplomas.length > 0)).toBe(true);
+    expect(groups.flatMap((g) => g.diplomas.map((d) => d.code))).toContain(
+      'AF2_B',
+    );
+  });
+
+  it('labels the validity states', () => {
+    expect(VALIDITY_LABELS).toEqual({
+      valid: 'Valide',
+      invalid: 'Non valide',
+      'missing-date': 'Date manquante',
+    });
+  });
+
+  it('formats an ISO date as dd/MM/yyyy', () => {
+    expect(formatIsoDate('2026-03-07')).toBe('07/03/2026');
+  });
+
+  it('details the validity', () => {
+    expect(
+      validityDetail(od({ validity: 'invalid', expiresAt: '2025-01-31' }), 5),
+    ).toBe('expiré le 31/01/2025');
+    expect(
+      validityDetail(od({ validity: 'missing-date', obtainedAt: null }), 3),
+    ).toBe('durée 3 ans');
+    expect(
+      validityDetail(od({ validity: 'missing-date', obtainedAt: null }), 1),
+    ).toBe('durée 1 an');
+    expect(validityDetail(od({ expiresAt: '2030-03-01' }), 10)).toBe(
+      'jusqu’au 01/03/2030',
+    );
+    expect(validityDetail(od({}), null)).toBe('sans péremption');
+  });
+
+  it('details the validity compactly', () => {
+    expect(
+      validityDetailCompact(
+        od({ validity: 'invalid', expiresAt: '2025-01-31' }),
+      ),
+    ).toBe('exp. 31/01/2025');
+    expect(validityDetailCompact(od({}))).toBe('obt. 01/03/2020');
+    expect(
+      validityDetailCompact(od({ validity: 'missing-date', obtainedAt: null })),
+    ).toBe('à compléter');
+    expect(validityDetailCompact(od({ obtainedAt: null }))).toBe('pas de date');
+  });
+
+  it('labels the activity', () => {
+    expect(activityLabel(null, false)).toBe('');
+    expect(activityLabel(true, false)).toBe('Actif');
+    expect(activityLabel(true, true)).toBe('Oui');
+    expect(activityLabel(false, false)).toBe('Inactif');
+    expect(activityLabel(false, true)).toBe('Non');
+  });
+
+  it('flags people with a post diploma but no official role', () => {
+    const person = (
+      isOfficial: boolean,
+      code: OverviewDiplomaDto['code'],
+    ): OverviewPersonDto => ({
+      id: 'u',
+      firstName: 'A',
+      lastName: 'B',
+      isOfficial,
+      diplomas: [od({ code })],
+    });
+    expect(needsOfficialRole(person(false, 'AF1'))).toBe(true);
+    expect(needsOfficialRole(person(true, 'AF1'))).toBe(false);
+    expect(needsOfficialRole(person(false, 'DFA'))).toBe(false);
   });
 });
