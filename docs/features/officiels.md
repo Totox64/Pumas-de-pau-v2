@@ -266,8 +266,15 @@ FFBS connues : `UC_REGLE` 2 ans, `AJ` 4, `AI` 3, `DFA` 4, `EF1` 4, les autres
 sans péremption) et recrée `user_diplomas` : `diploma` devient une clé
 étrangère vers `diplomas(code)`, la colonne `obtained_at` est ajoutée (vide
 pour les lignes existantes, rien n'est inventé) ; les lignes `AF2` deviennent
-`AF2_B` (club baseball). Ajouter un diplôme reste une PR (contrat + `CHECK` de
-`diplomas` + ligne d'amorçage).
+`AF2_B` (club baseball). Ajouter un diplôme reste une PR : le contrat
+(`OFFICIAL_DIPLOMAS`, durée par défaut éventuelle) et une **nouvelle**
+migration (la 0010, déjà appliquée, ne se modifie pas). Le `CHECK` de
+`diplomas.code` ne s'élargit qu'en **reconstruisant** la table ; elle est
+référencée par la clé étrangère de `user_diplomas`, d'où la procédure
+`PRAGMA defer_foreign_keys = true` de [`migrations/README.md`](../../migrations/README.md),
+en conservant les durées déjà réglées et en insérant la ligne du nouveau code.
+La spec de concordance `apps/api/src/officials/diplomas-migration.spec.ts`,
+calée sur la 0010, doit alors suivre la nouvelle migration.
 
 ## Écran front
 `apps/web/src/app/pages/events/event-consultation-dialog.ts` est la
@@ -451,7 +458,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   des retenus n'est plus présent/éligible, seulement qu'il faut revérifier
   la sélection.
 - **Liste des diplômes codée** dans `shared-contracts` (poste, niveau, filière)
-  avec `CHECK` de migration : ajouter un diplôme est une PR ; seule la durée
+  avec `CHECK` de migration : ajouter un diplôme est une PR (contrat + migration
+  reconstruisant `diplomas`, voir plus haut) ; seule la durée
   de validité est réglable dans l'appli (DT-044).
 - **`resolveTeamScope` vide hors `coach`/`bureau-admin`** : un `officiel`/
   `officiel-admin` sans l'un de ces deux rôles n'édite aucun événement,

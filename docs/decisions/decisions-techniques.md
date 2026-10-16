@@ -732,8 +732,9 @@ courant**, pas l'historique du raisonnement.
   qu'un appelant oublie la péremption.
 - **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`
   stocké par compte (divergerait du réglage) ; validité en session.
-- **Impact** : `UserRecord.diplomas` porte les dates ; fake D1 étendu ; volumétrie club (overview
-  en mémoire par requête).
+- **Impact** : `UserRecord.diplomas` porte les dates ; fake D1 étendu ; overview en mémoire par
+  requête (volumétrie club) ; un nouveau diplôme impose une migration qui reconstruit `diplomas`
+  (référencée par FK : `defer_foreign_keys`) et le suivi de la spec de concordance.
 
 ---
 
