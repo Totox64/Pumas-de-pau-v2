@@ -536,6 +536,27 @@ describe.each([
       expect(fixture.nativeElement.textContent).not.toContain('Bureau admin');
     });
 
+    it('n’affiche « Officiels » que pour un officiel-admin, après « Comptes »', async () => {
+      configureShell({ compact, user: ADMIN });
+      let fixture = await render();
+      expect(q(fixture, '[data-testid="nav-officials"]')).toBeFalsy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIAL });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-officials"]')).toBeFalsy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIAL_ADMIN });
+      fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-officials"]');
+      expect(link?.getAttribute('href')).toBe('/officiels');
+      expect(link?.textContent?.trim()).toBe('Officiels');
+      expect(
+        q(fixture, '[data-testid="nav-accounts"]')?.nextElementSibling,
+      ).toBe(link);
+    });
+
     it('affiche « Événements » pour un coach, un bureau-admin, un officiel et un officiel-admin, pas pour un visiteur ni un compte sans rôle', async () => {
       configureShell({ compact });
       let fixture = await render();

@@ -8,7 +8,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
-import type { UserDto } from '@pumas/shared-contracts';
+import { DEFAULT_VALIDITY_YEARS, type UserDto } from '@pumas/shared-contracts';
 import { appRoutes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
 
@@ -262,6 +262,43 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       id: 'u9',
       roles: ['joueur'],
     });
+    expect(router.url).toBe('/access-denied');
+  });
+
+  it('(f) /officiels est ouvert à un officiel-admin, fermé à un bureau-admin seul', async () => {
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/officiels', {
+      ...COACH,
+      id: 'u12',
+      roles: ['officiel-admin'],
+    });
+    expect(router.url).toBe('/officiels');
+    httpMock.expectOne('/api/officiels').flush({
+      referenceYear: 2025,
+      validityYears: DEFAULT_VALIDITY_YEARS,
+      people: [],
+    });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/officiels',
+      ADMIN,
+    );
     expect(router.url).toBe('/access-denied');
   });
 

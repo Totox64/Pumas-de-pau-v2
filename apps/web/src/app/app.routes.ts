@@ -14,7 +14,8 @@ import { roleGuard } from './core/auth/role.guard';
  * - `roleGuard(role)` routes: `/espace-coach` needs `coach`, `/bureau-admin`
  *   needs `bureau-admin`, `/comptes` needs `bureau-admin` **or**
  *   `officiel-admin`, `/evenements` needs `coach`, `bureau-admin`, `officiel`
- *   **or** `officiel-admin` (a list, aligned with `requireAnyRole` on the API).
+ *   **or** `officiel-admin` (a list, aligned with `requireAnyRole` on the API),
+ *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
  *   (`roleGuard('bureau-admin')`), and `/referentiel/equipes/:id/effectif`,
@@ -104,6 +105,15 @@ export const appRoutes: Route[] = [
     canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])],
     loadComponent: () =>
       import('./pages/accounts/accounts').then((m) => m.Accounts),
+  },
+  {
+    // Officials overview (diplomas, activity, validity), aligned with
+    // `requireRole('officiel-admin')` on the API.
+    path: 'officiels',
+    title: 'Officiels',
+    canActivate: [roleGuard('officiel-admin')],
+    loadComponent: () =>
+      import('./pages/officials/officials').then((m) => m.Officials),
   },
   {
     path: 'referentiel',
