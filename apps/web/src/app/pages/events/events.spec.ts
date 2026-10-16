@@ -102,6 +102,7 @@ interface Options {
   diplomas?: string[];
   queryParams?: Record<string, string>;
   flushTeams?: boolean;
+  now?: Date;
 }
 
 function setup({
@@ -112,8 +113,9 @@ function setup({
   diplomas,
   queryParams = {},
   flushTeams = true,
+  now = new Date('2026-09-21T10:00:00+02:00'),
 }: Options = {}) {
-  vi.useFakeTimers({ now: new Date(2026, 8, 21, 10, 0, 0), toFake: ['Date'] });
+  vi.useFakeTimers({ now, toFake: ['Date'] });
   localStorage.clear();
   if (storedView) localStorage.setItem('evenements.vue', storedView);
   const dialogOpen = vi
@@ -164,7 +166,35 @@ function setup({
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+/**
+ * Browser ahead of Paris (UTC+14) on 2026-09-30T11:00Z: its local calendar
+ * already says 1 October 01:00, while it is 30 September 13:00 at the club.
+ */
+function browserAheadOfParis(): Date {
+  vi.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2026);
+  vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(9);
+  vi.spyOn(Date.prototype, 'getDate').mockReturnValue(1);
+  return new Date('2026-09-30T11:00:00Z');
+}
+
+describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', () => {
+  it('desktop : le mois affiché par défaut est celui du club, pas celui du navigateur', () => {
+    const { http } = setup({ now: browserAheadOfParis() });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+  });
+
+  it('liste : la fenêtre « À venir » part de la date du club', () => {
+    const { http } = setup({ now: browserAheadOfParis(), storedView: 'liste' });
+    http
+      .expectOne('/api/events?from=2026-09-30&to=2027-09-30')
+      .flush({ events: [] });
+  });
 });
 
 describe('Events — vue par défaut et chargement', () => {

@@ -19,6 +19,7 @@ import {
   EVENT_ERROR_CODES,
   EVENTS_QUERY_PARAMS,
   EVENTS_STAFFING_PENDING,
+  clubToday,
   hasRole,
   type EventDto,
   type EventListItemDto,
@@ -44,9 +45,8 @@ import {
   monthBounds,
   monthOf,
   pastWindow,
-  todayLocal,
   upcomingWindow,
-} from './calendrier';
+} from './calendar';
 import {
   EventConsultationDialog,
   type EventConsultationData,
@@ -134,7 +134,7 @@ export class Events {
   /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
   private readonly pendingConsult = signal<EventListItemDto | null>(null);
 
-  protected readonly today = todayLocal();
+  protected readonly today = clubToday();
   protected readonly isBureauAdmin = computed(() =>
     hasRole(this.auth.roles(), 'bureau-admin'),
   );

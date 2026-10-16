@@ -17,7 +17,7 @@ import {
   timeOf,
   typeLabel,
   typeLabelShort,
-} from './calendrier';
+} from './calendar';
 
 /**
  * Chronological list grouped by day (design screens 02 / 05). Purely

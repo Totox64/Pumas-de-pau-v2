@@ -6,27 +6,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import {
   OFFICIAL_DIPLOMAS,
+  clubToday,
   validObtainedDate,
   type DiplomaCode,
   type HeldDiplomaDto,
 } from '@pumas/shared-contracts';
 import { diplomasByTrack } from './officials-display';
-
-/**
- * Today's club date (`Europe/Paris`), `YYYY-MM-DD`: the date the API validates
- * obtained dates against, whatever the browser's time zone.
- */
-function clubToday(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('fr-FR', {
-    timeZone: 'Europe/Paris',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
 
 /** A filled obtained date that is not a real, non-future `YYYY-MM-DD` date. */
 function invalidDate(value: string | null, today: string): boolean {

@@ -26,6 +26,7 @@ import {
   EVENT_TEXT_MAX,
   EVENT_TYPES,
   checkEventTimes,
+  clubToday,
   hasRole,
   sameRequirement,
   validLocalDateTime,
@@ -48,9 +49,8 @@ import {
   dateOf,
   eventLabel,
   formatDayFull,
-  todayLocal,
   typeLabel,
-} from './calendrier';
+} from './calendar';
 import {
   EventDeleteDialog,
   type EventDeleteDialogData,
@@ -220,7 +220,7 @@ export class EventDialog {
     ],
     startsAt: [
       this.data.event?.startsAt ??
-        `${this.data.initialDate ?? todayLocal()}T18:00`,
+        `${this.data.initialDate ?? clubToday()}T18:00`,
       [Validators.required, localDateTimeValidator],
     ],
     endsAt: ['', [Validators.required, localDateTimeValidator, endsAfterStart]],
