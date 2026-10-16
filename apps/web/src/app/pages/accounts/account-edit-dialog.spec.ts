@@ -252,11 +252,12 @@ describe('AccountEditDialog', () => {
     c['save']();
     http.expectNone('/api/users/a');
     const dipl = http.expectOne('/api/users/a/diplomas');
-    expect(dipl.request.body).toEqual({ diplomas: ['AF1'] });
-    dipl.flush({ diplomas: ['AF1'] });
+    const held = [{ code: 'AF1', obtainedAt: null }] as const;
+    expect(dipl.request.body).toEqual({ diplomas: held });
+    dipl.flush({ diplomas: held });
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: held } });
     expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
   });
 
@@ -285,19 +286,20 @@ describe('AccountEditDialog', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
 
-  it('enregistre les diplômes via un second appel seulement s’ils changent', () => {
+  it('enregistre les diplômes via un second appel seulement s’ils changent, en gardant les dates connues', () => {
+    const held = [{ code: 'AF1', obtainedAt: '2023-03-14' }] as const;
     const { fixture, http, close } = setup(false, vi.fn(), {
-      diplomas: ['AF1'],
+      diplomas: held,
     });
     const c = fixture.componentInstance;
     c['save']();
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, diplomas: held } });
     http.expectNone('/api/users/a/diplomas');
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: ['AF1'] }),
+      account: expect.objectContaining({ diplomas: held }),
     });
     close.mockClear();
     c['form'].controls.diplomas.setValue({
@@ -319,13 +321,17 @@ describe('AccountEditDialog', () => {
     c['save']();
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, diplomas: held } });
     const req = http.expectOne('/api/users/a/diplomas');
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2_B'] });
-    req.flush({ diplomas: ['AF1', 'AF2_B'] });
+    const next = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'AF2_B', obtainedAt: null },
+    ];
+    expect(req.request.body).toEqual({ diplomas: next });
+    req.flush({ diplomas: next });
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: ['AF1', 'AF2_B'] }),
+      account: expect.objectContaining({ diplomas: next }),
     });
   });
 

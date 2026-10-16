@@ -1,7 +1,7 @@
 /**
- * « Maintenant » en heure locale du club (`Europe/Paris`), au format des dates
- * d'événement (`YYYY-MM-DDTHH:mm`, DT-034), comparable en texte à `startsAt`.
- * `Intl` est disponible dans le runtime Worker.
+ * "Now" in the club's local time (`Europe/Paris`), in the event date format
+ * (`YYYY-MM-DDTHH:mm`, DT-034), comparable as text with `startsAt`. `Intl` is
+ * available in the Worker runtime.
  */
 export function nowLocal(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('fr-FR', {
@@ -16,4 +16,9 @@ export function nowLocal(now: Date = new Date()): string {
   const get = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((p) => p.type === type)?.value ?? '00';
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+}
+
+/** Today's club date (`Europe/Paris`) as `YYYY-MM-DD`: "today" for business rules. */
+export function todayLocal(now: Date = new Date()): string {
+  return nowLocal(now).slice(0, 10);
 }

@@ -182,7 +182,10 @@ async function loginOfficial(
     teamIds,
     roles: ['officiel', ...extraRoles],
   });
-  await h.users.replaceDiplomas(u.id, diplomas);
+  await h.users.replaceDiplomas(
+    u.id,
+    diplomas.map((code) => ({ code, obtainedAt: null })),
+  );
   const cli = h.client();
   await cli(
     '/api/auth/login',

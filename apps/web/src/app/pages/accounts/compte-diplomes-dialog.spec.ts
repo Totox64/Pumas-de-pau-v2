@@ -24,7 +24,10 @@ function setup() {
             id: 'o1',
             firstName: 'Jean-Marc',
             lastName: 'Etchegaray',
-            diplomas: ['AF1', 'SF1'],
+            diplomas: [
+              { code: 'AF1', obtainedAt: '2023-03-14' },
+              { code: 'SF1', obtainedAt: null },
+            ],
           },
         },
       },
@@ -43,7 +46,7 @@ function setup() {
 }
 
 describe('CompteDiplomesDialog', () => {
-  it('coche les diplômes détenus, liste les cinq avec libellés, enregistre via PUT /users/:id/diplomas et ferme avec le résultat', () => {
+  it('coche les diplômes détenus, liste les quatorze avec libellés, enregistre via PUT /users/:id/diplomas en gardant les dates connues et ferme avec le résultat', () => {
     const { c, el, http, close } = setup();
     expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);
     expect(el.textContent).toContain('Arbitre fédéral 1');
@@ -53,9 +56,13 @@ describe('CompteDiplomesDialog', () => {
     c['toggle']('SF1', false);
     c['save']();
     const req = http.expectOne('/api/users/o1/diplomas');
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2_B'] });
-    req.flush({ diplomas: ['AF1', 'AF2_B'] });
-    expect(close).toHaveBeenCalledWith({ diplomas: ['AF1', 'AF2_B'] });
+    const saved = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'AF2_B', obtainedAt: null },
+    ];
+    expect(req.request.body).toEqual({ diplomas: saved });
+    req.flush({ diplomas: saved });
+    expect(close).toHaveBeenCalledWith({ diplomas: saved });
   });
 
   it('USER_NOT_FOUND ferme en stale ; autre erreur affiche un message', () => {

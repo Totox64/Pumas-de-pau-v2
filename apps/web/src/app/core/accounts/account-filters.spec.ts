@@ -83,7 +83,7 @@ describe('officiels (périmètre officiel-admin)', () => {
     email: 'o@x.fr',
     firstName: 'Hélène',
     lastName: 'Bidart',
-    diplomas: ['AF2_B'],
+    diplomas: [{ code: 'AF2_B', obtainedAt: null }],
     ...p,
   });
   it('matchesOfficialSearch sur nom, prénom, email, sans accents', () => {

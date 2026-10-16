@@ -11,6 +11,7 @@ import {
   AUTH_ERROR_CODES,
   OFFICIAL_DIPLOMAS,
   type DiplomaCode,
+  type HeldDiplomaDto,
 } from '@pumas/shared-contracts';
 import { ComptesService } from '../../core/accounts/comptes.service';
 import { apiErrorCode } from '../../core/http/api-error';
@@ -20,16 +21,17 @@ export interface CompteDiplomesDialogData {
     readonly id: string;
     readonly firstName: string;
     readonly lastName: string;
-    readonly diplomas: readonly DiplomaCode[];
+    readonly diplomas: readonly HeldDiplomaDto[];
   };
 }
 
 export type CompteDiplomesDialogResult =
-  { readonly diplomas: DiplomaCode[] } | { readonly stale: true };
+  { readonly diplomas: HeldDiplomaDto[] } | { readonly stale: true };
 
 /**
- * Dialogue « Diplômes » d'un officiel (design écran 07, périmètre
- * officiel-admin) : cinq cases, un seul `PUT /users/:id/diplomas`.
+ * "Diplômes" dialog of an official (design screen 07, officiel-admin scope):
+ * one checkbox per contract diploma, a single `PUT /users/:id/diplomas`.
+ * Already known obtained dates are kept for the diplomas that stay checked.
  */
 @Component({
   selector: 'app-compte-diplomes-dialog',
@@ -140,9 +142,9 @@ export class CompteDiplomesDialog {
   private readonly comptes = inject(ComptesService);
 
   protected readonly diplomas = OFFICIAL_DIPLOMAS;
-  protected readonly selected = signal<DiplomaCode[]>([
-    ...this.data.account.diplomas,
-  ]);
+  protected readonly selected = signal<DiplomaCode[]>(
+    this.data.account.diplomas.map((h) => h.code),
+  );
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -155,11 +157,16 @@ export class CompteDiplomesDialog {
   protected save(): void {
     this.saving.set(true);
     this.errorMessage.set(null);
-    // Ordre du contrat (OFFICIAL_DIPLOMAS) pour un corps stable.
-    const ordered = OFFICIAL_DIPLOMAS.map((d) => d.code).filter((c) =>
-      this.selected().includes(c),
-    );
-    this.comptes.updateDiplomas(this.data.account.id, ordered).subscribe({
+    // Contract order (OFFICIAL_DIPLOMAS) for a stable body.
+    const held: HeldDiplomaDto[] = OFFICIAL_DIPLOMAS.filter((d) =>
+      this.selected().includes(d.code),
+    ).map((d) => ({
+      code: d.code,
+      obtainedAt:
+        this.data.account.diplomas.find((h) => h.code === d.code)?.obtainedAt ??
+        null,
+    }));
+    this.comptes.updateDiplomas(this.data.account.id, held).subscribe({
       next: (diplomas) => this.ref.close({ diplomas }),
       error: (err: unknown) => {
         this.saving.set(false);

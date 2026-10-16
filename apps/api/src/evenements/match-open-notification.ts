@@ -63,7 +63,10 @@ export async function notifyEligibleOfficialsOfOpenMatch(
       .filter(
         (u) =>
           u.id !== excludeUserId &&
-          eligiblePosts(heldLevels(u.diplomas), event.officials).length > 0,
+          eligiblePosts(
+            heldLevels(u.diplomas.map((d) => d.code)),
+            event.officials,
+          ).length > 0,
       )
       .map((u) => u.id);
   } catch (cause) {

@@ -78,8 +78,8 @@
               @if (o.diplomas.length === 0) {
               <span class="accounts__no-role">Aucun diplôme</span> } @else {
               <span class="accounts__chips"
-                >@for (d of o.diplomas; track d) {
-                <span class="accounts__chip">{{ diplomaShort(d) }}</span>
+                >@for (d of o.diplomas; track d.code) {
+                <span class="accounts__chip">{{ diplomaShort(d.code) }}</span>
                 }</span
               >
               }
@@ -136,8 +136,8 @@
               @if (o.diplomas.length === 0) {
               <span class="accounts__no-role">Aucun diplôme</span> } @else {
               <span class="accounts__chips"
-                >@for (d of o.diplomas; track d) {
-                <span class="accounts__chip">{{ diplomaShort(d) }}</span>
+                >@for (d of o.diplomas; track d.code) {
+                <span class="accounts__chip">{{ diplomaShort(d.code) }}</span>
                 }</span
               >
               }
@@ -403,8 +403,8 @@
   <span class="accounts__no-role">Aucun diplôme</span>
   } @else {
   <span class="accounts__chips">
-    @for (d of a.diplomas; track d) {
-    <span class="accounts__chip">{{ diplomaShort(d) }}</span> }
+    @for (d of a.diplomas; track d.code) {
+    <span class="accounts__chip">{{ diplomaShort(d.code) }}</span> }
   </span>
   }
 </ng-template>

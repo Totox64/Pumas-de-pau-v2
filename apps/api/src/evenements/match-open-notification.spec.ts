@@ -96,7 +96,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     });
     for (const role of roles) db.userRoles.push({ user_id: user.id, role });
     for (const diploma of diplomas)
-      db.userDiplomas.push({ user_id: user.id, diploma });
+      db.userDiplomas.push({ user_id: user.id, diploma, obtained_at: null });
     return user.id;
   }
 

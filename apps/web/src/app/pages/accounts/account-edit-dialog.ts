@@ -28,6 +28,7 @@ import {
   type AccountDto,
   type CategoryDto,
   type DiplomaCode,
+  type HeldDiplomaDto,
   type Role,
   type TeamDto,
   type UpdateAccountRequest,
@@ -76,12 +77,17 @@ function integerOrNull(
     : { integer: true };
 }
 
-/** Same set of diplomas, order ignored. */
+/** Same diplomas with the same obtained dates, order ignored. */
 function sameDiplomas(
-  a: readonly DiplomaCode[],
-  b: readonly DiplomaCode[],
+  a: readonly HeldDiplomaDto[],
+  b: readonly HeldDiplomaDto[],
 ): boolean {
-  return a.length === b.length && a.every((c) => b.includes(c));
+  return (
+    a.length === b.length &&
+    a.every((x) =>
+      b.some((y) => y.code === x.code && y.obtainedAt === x.obtainedAt),
+    )
+  );
 }
 
 /**
@@ -169,7 +175,7 @@ export class AccountEditDialog {
       Object.fromEntries(
         OFFICIAL_DIPLOMAS.map((d) => [
           d.code,
-          this.data.account.diplomas.includes(d.code),
+          this.data.account.diplomas.some((h) => h.code === d.code),
         ]),
       ) as Record<DiplomaCode, boolean>,
     ),
@@ -238,9 +244,15 @@ export class AccountEditDialog {
     };
   }
 
-  private nextDiplomas(): DiplomaCode[] {
+  /** Checked diplomas in contract order, each keeping its known obtained date. */
+  private nextDiplomas(): HeldDiplomaDto[] {
     const raw = this.form.getRawValue();
-    return OFFICIAL_DIPLOMAS.map((d) => d.code).filter((c) => raw.diplomas[c]);
+    return OFFICIAL_DIPLOMAS.filter((d) => raw.diplomas[d.code]).map((d) => ({
+      code: d.code,
+      obtainedAt:
+        this.data.account.diplomas.find((h) => h.code === d.code)?.obtainedAt ??
+        null,
+    }));
   }
 
   private accountFailed(err: unknown): void {

@@ -73,7 +73,10 @@ const ACCOUNTS = [
     categoryId: null,
     teamIds: [],
     roles: [],
-    diplomas: ['AF1', 'UC_REGLE'],
+    diplomas: [
+      { code: 'UC_REGLE', obtainedAt: null },
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+    ],
   }),
 ];
 
@@ -153,7 +156,10 @@ const OFFICIALS: OfficialAccountDto[] = [
     email: 'h.bidart@x.fr',
     firstName: 'Hélène',
     lastName: 'Bidart',
-    diplomas: ['AF2_B', 'UC_REGLE'],
+    diplomas: [
+      { code: 'UC_REGLE', obtainedAt: null },
+      { code: 'AF2_B', obtainedAt: null },
+    ],
   },
   {
     id: 'o2',
@@ -496,9 +502,9 @@ describe('Comptes — périmètre officiel-admin', () => {
   });
 
   it('« Diplômes » ouvre CompteDiplomesDialog et fusionne le résultat', () => {
-    const dialogOpen = vi
-      .fn()
-      .mockReturnValue({ afterClosed: () => of({ diplomas: ['AF1'] }) });
+    const dialogOpen = vi.fn().mockReturnValue({
+      afterClosed: () => of({ diplomas: [{ code: 'AF1', obtainedAt: null }] }),
+    });
     const { el, fixture } = setupOfficials(dialogOpen);
     (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
     fixture.detectChanges();

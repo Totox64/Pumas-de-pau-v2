@@ -64,7 +64,7 @@ async function loadOfficials(db: D1Database): Promise<OfficialsIndex> {
       id: u.id,
       firstName: u.firstName,
       lastName: u.lastName,
-      diplomas: u.diplomas,
+      diplomas: u.diplomas.map((d) => d.code),
     })),
   );
 }

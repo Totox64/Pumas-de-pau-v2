@@ -52,11 +52,15 @@ describe('ComptesService', () => {
   it('updateDiplomas envoie PUT /users/:id/diplomas et déballe { diplomas }', () => {
     const { svc, http } = setup();
     let got: unknown;
-    svc.updateDiplomas('a', ['AF1', 'SF1']).subscribe((d) => (got = d));
+    const held = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'SF1', obtainedAt: null },
+    ] as const;
+    svc.updateDiplomas('a', held).subscribe((d) => (got = d));
     const req = http.expectOne({ method: 'PUT', url: '/api/users/a/diplomas' });
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'SF1'] });
+    expect(req.request.body).toEqual({ diplomas: held });
     expect(req.request.withCredentials).toBe(true);
-    req.flush({ diplomas: ['AF1', 'SF1'] });
-    expect(got).toEqual(['AF1', 'SF1']);
+    req.flush({ diplomas: held });
+    expect(got).toEqual(held);
   });
 });

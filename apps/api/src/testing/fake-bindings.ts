@@ -1,8 +1,13 @@
+import {
+  DEFAULT_VALIDITY_YEARS,
+  OFFICIAL_DIPLOMAS,
+} from '@pumas/shared-contracts';
+
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
- * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
@@ -74,6 +79,11 @@ export interface EventRow {
 interface UserDiplomaRow {
   user_id: string;
   diploma: string;
+  obtained_at: string | null;
+}
+interface DiplomaRow {
+  code: string;
+  validity_years: number | null;
 }
 export interface OfficialDefaultsRow {
   team_id: string;
@@ -141,6 +151,11 @@ export class FakeD1Database {
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
+  /** Seeded like migration 0010: every contract diploma with its default duration. */
+  readonly diplomas: DiplomaRow[] = OFFICIAL_DIPLOMAS.map((d) => ({
+    code: d.code,
+    validity_years: DEFAULT_VALIDITY_YEARS[d.code],
+  }));
   readonly userDiplomas: UserDiplomaRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
@@ -329,24 +344,33 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+        'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
     ) {
       const rows = db.userDiplomas
         .filter((r) => r.user_id === a[0])
-        .map((r) => ({ diploma: r.diploma }))
+        .map((r) => ({ diploma: r.diploma, obtained_at: r.obtained_at }))
         .sort((x, y) => x.diploma.localeCompare(y.diploma));
       return { results: rows as T[] };
     }
     if (
       sql.startsWith(
-        'SELECT user_id, diploma FROM user_diplomas ORDER BY diploma',
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
       )
     ) {
       return {
         results: [...db.userDiplomas].sort((x, y) =>
           x.diploma.localeCompare(y.diploma),
         ) as T[],
+      };
+    }
+    if (
+      sql.startsWith('SELECT code, validity_years FROM diplomas ORDER BY code')
+    ) {
+      return {
+        results: [...db.diplomas]
+          .sort((x, y) => x.code.localeCompare(y.code))
+          .map((r) => ({ ...r })) as T[],
       };
     }
     if (sql.startsWith('SELECT * FROM team_official_defaults')) {
@@ -732,14 +756,34 @@ export class FakeStatement {
       removeAll(db.userDiplomas, (r) => r.user_id === a[0]);
       return { success: true };
     }
-    if (sql.startsWith('INSERT INTO user_diplomas')) {
-      const [userId, diploma] = a as [string, string];
+    if (
+      sql.startsWith(
+        'INSERT INTO user_diplomas (user_id, diploma, obtained_at) VALUES (?, ?, ?)',
+      )
+    ) {
+      const [userId, diploma, obtainedAt] = a as [
+        string,
+        string,
+        string | null,
+      ];
       if (
         !db.userDiplomas.some(
           (r) => r.user_id === userId && r.diploma === diploma,
         )
       )
-        db.userDiplomas.push({ user_id: userId, diploma });
+        db.userDiplomas.push({
+          user_id: userId,
+          diploma,
+          obtained_at: obtainedAt,
+        });
+      return { success: true };
+    }
+    if (
+      sql.startsWith('UPDATE diplomas SET validity_years = ? WHERE code = ?')
+    ) {
+      const [years, code] = a as [number | null, string];
+      const row = db.diplomas.find((r) => r.code === code);
+      if (row) row.validity_years = years;
       return { success: true };
     }
     if (sql.startsWith('INSERT INTO team_official_defaults')) {

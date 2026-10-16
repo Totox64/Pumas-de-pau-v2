@@ -1,7 +1,7 @@
-import { ageAt, isDiplomaCode, isRole } from '@pumas/shared-contracts';
+import { DIPLOMA_CODES, ageAt, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
-  DiplomaCode,
+  HeldDiplomaDto,
   OfficialAccountDto,
   Role,
   UpdateAccountRequest,
@@ -24,7 +24,8 @@ export interface UserRecord {
   readonly categoryId: string | null;
   readonly roles: Role[];
   readonly teamIds: string[];
-  readonly diplomas: DiplomaCode[];
+  /** Held diplomas with their obtained date, in contract order. */
+  readonly diplomas: HeldDiplomaDto[];
   readonly password: StoredPassword;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -55,11 +56,25 @@ interface UserRow {
   updated_at: string;
 }
 
+interface UserDiplomaRow {
+  diploma: string;
+  obtained_at: string | null;
+}
+
+/** Known diplomas of the rows, sorted in contract order (`DIPLOMA_CODES`). */
+function toHeldDiplomas(rows: readonly UserDiplomaRow[]): HeldDiplomaDto[] {
+  const byCode = new Map(rows.map((r) => [r.diploma, r.obtained_at]));
+  return DIPLOMA_CODES.filter((code) => byCode.has(code)).map((code) => ({
+    code,
+    obtainedAt: byCode.get(code) ?? null,
+  }));
+}
+
 function toRecord(
   row: UserRow,
   roles: Role[],
   teamIds: string[],
-  diplomas: DiplomaCode[],
+  diplomas: HeldDiplomaDto[],
 ): UserRecord {
   return {
     id: row.id,
@@ -94,7 +109,7 @@ export function toUserDto(
     lastName: user.lastName,
     birthDate: user.birthDate,
     roles: rolesOverride ? [...rolesOverride] : [...user.roles],
-    diplomas: [...user.diplomas],
+    diplomas: user.diplomas.map((d) => d.code),
     createdAt: user.createdAt,
   };
 }
@@ -220,8 +235,10 @@ export class UserRepository {
         .prepare('SELECT user_id, team_id FROM user_teams')
         .all<{ user_id: string; team_id: string }>(),
       this.db
-        .prepare('SELECT user_id, diploma FROM user_diplomas ORDER BY diploma')
-        .all<{ user_id: string; diploma: string }>(),
+        .prepare(
+          'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
+        )
+        .all<UserDiplomaRow & { user_id: string }>(),
     ]);
     const rolesBy = new Map<string, Role[]>();
     for (const r of roleRows) {
@@ -231,20 +248,18 @@ export class UserRepository {
     const teamsBy = new Map<string, string[]>();
     for (const t of teamRows)
       teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
-    const diplomasBy = new Map<string, DiplomaCode[]>();
-    for (const d of diplomaRows) {
-      if (isDiplomaCode(d.diploma))
-        diplomasBy.set(d.user_id, [
-          ...(diplomasBy.get(d.user_id) ?? []),
-          d.diploma,
-        ]);
-    }
+    const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
+    for (const d of diplomaRows)
+      diplomaRowsBy.set(d.user_id, [
+        ...(diplomaRowsBy.get(d.user_id) ?? []),
+        d,
+      ]);
     return rows.map((row) =>
       toRecord(
         row,
         rolesBy.get(row.id) ?? [],
         teamsBy.get(row.id) ?? [],
-        diplomasBy.get(row.id) ?? [],
+        toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
       ),
     );
   }
@@ -341,32 +356,38 @@ export class UserRepository {
     return true;
   }
 
-  /** Diplomas of an account, sorted by code (read on every request, never from the session). */
-  async diplomasOf(userId: string): Promise<DiplomaCode[]> {
+  /** Held diplomas of an account, in contract order (read on every request, never from the session). */
+  async diplomasOf(userId: string): Promise<HeldDiplomaDto[]> {
     const { results } = await this.db
       .prepare(
-        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+        'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
       .bind(userId)
-      .all<{ diploma: string }>();
-    return results.map((r) => r.diploma).filter(isDiplomaCode);
+      .all<UserDiplomaRow>();
+    return toHeldDiplomas(results);
   }
 
-  /** Replaces the diplomas (batch: clear + inserts). `null` if the account does not exist. */
+  /**
+   * Replaces the held diplomas and their obtained dates (batch: clear +
+   * inserts; on a duplicated code the last entry wins, as in
+   * `parseHeldDiplomas`). `null` if the account does not exist.
+   */
   async replaceDiplomas(
     userId: string,
-    codes: readonly DiplomaCode[],
-  ): Promise<DiplomaCode[] | null> {
+    held: readonly HeldDiplomaDto[],
+  ): Promise<HeldDiplomaDto[] | null> {
     if (!(await this.findById(userId))) return null;
-    const unique = [...new Set(codes)];
+    const unique = [...new Map(held.map((d) => [d.code, d])).values()];
     await this.db.batch([
       this.db
         .prepare('DELETE FROM user_diplomas WHERE user_id = ?')
         .bind(userId),
-      ...unique.map((code) =>
+      ...unique.map((d) =>
         this.db
-          .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
-          .bind(userId, code),
+          .prepare(
+            'INSERT INTO user_diplomas (user_id, diploma, obtained_at) VALUES (?, ?, ?)',
+          )
+          .bind(userId, d.code, d.obtainedAt),
       ),
     ]);
     return this.diplomasOf(userId);
@@ -393,18 +414,17 @@ export class UserRepository {
         .all<{ team_id: string }>(),
       this.db
         .prepare(
-          'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+          'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
         )
         .bind(row.id)
-        .all<{ diploma: string }>(),
+        .all<UserDiplomaRow>(),
     ]);
     const roles = roleRows.map((r) => r.role).filter(isRole);
-    const diplomas = diplomaRows.map((d) => d.diploma).filter(isDiplomaCode);
     return toRecord(
       row,
       roles,
       teamRows.map((t) => t.team_id),
-      diplomas,
+      toHeldDiplomas(diplomaRows),
     );
   }
 }

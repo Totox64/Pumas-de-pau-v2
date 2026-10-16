@@ -69,8 +69,8 @@ describe('resolveAccess', () => {
     const db = new FakeD1Database();
     db.userTeams.push({ user_id: 'u1', team_id: 't1' });
     db.userDiplomas.push(
-      { user_id: 'u1', diploma: 'AF2_B' },
-      { user_id: 'u1', diploma: 'UC_REGLE' },
+      { user_id: 'u1', diploma: 'AF2_B', obtained_at: null },
+      { user_id: 'u1', diploma: 'UC_REGLE', obtained_at: null },
     );
     const access = await resolveAccess(db as unknown as D1Database, {
       userId: 'u1',
