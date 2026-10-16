@@ -6,7 +6,7 @@ describe('birth-date (module neutre partagé auth ↔ référentiel)', () => {
   it('calcule l’âge en années révolues', () => {
     expect(ageAt('1998-03-14', NOW)).toBe(28);
     expect(ageAt('2011-11-28', NOW)).toBe(14);
-    expect(ageAt('2008-09-07', NOW)).toBe(17); // anniversaire demain
+    expect(ageAt('2008-09-07', NOW)).toBe(17); // birthday tomorrow
   });
 
   it('compte l’âge à la date du club (Europe/Paris), pas à la date UTC', () => {
