@@ -320,8 +320,12 @@ accompagne le ⋮ pour un `officiel`, et « À valider · n » pour un
 `officiel-admin`, desktop comme mobile ; le lien de la notification « Officiels
 à valider » (`/evenements?effectif=a-valider`) ouvre la liste « À venir »
 filtrée sur « À valider » (voir [`evenements.md`](evenements.md)) ; un `officiel`
-sans diplôme et sans autre rôle éditeur voit un état dédié (aucun match ne
-peut lui être proposé), sans ⋮ ni compteur sur desktop. Dans la grille
+sans diplôme effectif (aucun enregistré, ou tous périmés) et sans autre
+rôle éditeur continue de voir les matchs où il a déjà répondu ; quand la
+fenêtre chargée n'en contient aucun, un état dédié « Aucun match ne vous
+attend » (diplômes non enregistrés ou plus valides) remplace la liste ou le
+message de mois vide, la navigation mois / À venir–Passé restant disponible,
+sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu) comme en liste, un match affiche une seule icône
 Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
 par la liste et le mois) : le statut personnel de l'officiel en priorité

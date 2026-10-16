@@ -158,6 +158,8 @@ export class Events {
   protected readonly teamsLoaded = signal(false);
   protected readonly teamsError = signal(false);
   protected readonly events = signal<EventListItemDto[]>([]);
+  /** A window's events have been received at least once (no empty state before). */
+  private readonly eventsLoaded = signal(false);
   protected readonly loading = signal(false);
   protected readonly loadError = signal(false);
 
@@ -213,20 +215,38 @@ export class Events {
   protected readonly myDiplomas = computed(
     () => this.auth.currentUser()?.diplomas ?? [],
   );
-  /** ⋮ button: all filters in compact; on desktop, only when it carries status/staffing (and a match can be offered). */
-  protected readonly showFiltersButton = computed(
-    () =>
-      !this.noTeams() &&
-      (this.isCompact() ||
-        ((this.isOfficial() || this.isOfficialAdmin()) && !this.noDiplomas())),
-  );
-  /** Official without diplomas who creates/manages nothing else: no match can be offered to them. */
-  protected readonly noDiplomas = computed(
+  /**
+   * Official without any effective diploma (none recorded, or all expired)
+   * who creates/manages nothing else: no new match can be offered to them,
+   * but the matches they already answered stay visible (DF-011).
+   */
+  protected readonly withoutDiploma = computed(
     () =>
       this.isOfficial() &&
       this.myDiplomas().length === 0 &&
       !this.canEdit() &&
       !this.isOfficialAdmin(),
+  );
+  /** ⋮ button: all filters in compact; on desktop, only when it carries status/staffing (and a match is shown or can be offered). */
+  protected readonly showFiltersButton = computed(
+    () =>
+      !this.noTeams() &&
+      (this.isCompact() ||
+        ((this.isOfficial() || this.isOfficialAdmin()) &&
+          !(this.withoutDiploma() && this.events().length === 0))),
+  );
+  /**
+   * Dedicated state of an official without diploma, once the window is loaded
+   * and holds no event visible to them: it replaces the empty grid message /
+   * the list, the month and period navigation staying available.
+   */
+  protected readonly noDiplomas = computed(
+    () =>
+      this.withoutDiploma() &&
+      this.eventsLoaded() &&
+      !this.loading() &&
+      !this.loadError() &&
+      this.events().length === 0,
   );
 
   /** Number of matches the official still has to answer: counter next to the ⋮. */
@@ -388,6 +408,7 @@ export class Events {
       next: (events) => {
         if (this.isStaleWindow(w)) return;
         this.events.set(events);
+        this.eventsLoaded.set(true);
         this.loading.set(false);
       },
       error: () => {

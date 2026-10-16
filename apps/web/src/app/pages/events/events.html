@@ -98,15 +98,6 @@
         équipe pour créer et suivre des événements.' }}
       </p>
     </div>
-    } @else if (noDiplomas()) {
-    <div class="ev__state" data-testid="no-diplomas">
-      <span class="ev__kicker">Officiel sans diplôme</span>
-      <h2 class="ev__state-title">Aucun match ne vous attend</h2>
-      <p>
-        Vos diplômes ne sont pas encore enregistrés. Contactez l'admin officiels
-        pour être éligible aux matchs.
-      </p>
-    </div>
     } @else {
     <div class="ev__filters" role="group" aria-label="Filtres">
       <span class="ev__filter-label">Équipe</span>
@@ -186,7 +177,7 @@
       (select)="openConsult($event)"
       (dayClick)="onDayClick($event)"
     />
-    @if (emptyMonth()) { @if (emptyMonthFiltered()) {
+    @if (emptyMonth() && !noDiplomas()) { @if (emptyMonthFiltered()) {
     <div class="ev__state" data-testid="empty-month-filtered">
       <span class="ev__kicker">Filtre actif</span>
       <h2 class="ev__state-title">Aucun événement ne correspond au filtre</h2>
@@ -242,7 +233,7 @@
     </div>
     @if (loading()) {
     <p class="ev__loading">Chargement…</p>
-    }
+    } @if (!(withoutDiploma() && events().length === 0)) {
     <app-events-list
       [events]="visible()"
       [today]="today"
@@ -250,6 +241,15 @@
       [compact]="isCompact()"
       (select)="openConsult($event)"
     />
+    } } @if (noDiplomas()) {
+    <div class="ev__state" data-testid="no-diplomas">
+      <span class="ev__kicker">Officiel sans diplôme</span>
+      <h2 class="ev__state-title">Aucun match ne vous attend</h2>
+      <p>
+        Vos diplômes ne sont pas enregistrés ou ne sont plus valides. Contactez
+        l'admin officiels pour être éligible aux matchs.
+      </p>
+    </div>
     } } @if (isCompact() && !noTeams() && canEdit()) {
     <div class="ev__fab">
       <button
