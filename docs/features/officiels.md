@@ -357,7 +357,8 @@ partagent le composant `app-diploma-fields`
 champ **date d'obtention** optionnel (pas dans le futur, jugé à la date du
 club Europe/Paris comme l'API ; une saisie incomplète ou invalide est
 signalée « Date incomplète ou invalide. », bloque l'enregistrement et
-n'efface pas la date connue ; décocher efface la date). Les services HTTP sont `AccountsService`
+n'efface pas la date connue ; vider le champ retire la date ; décocher l'efface aussi). Les
+services HTTP sont `AccountsService`
 (`core/accounts/accounts.service.ts`) et `OfficialsAdminService`
 (`core/officials/officials-admin.service.ts`, `GET /officiels` et
 `PUT /officiels/durees-validite`).

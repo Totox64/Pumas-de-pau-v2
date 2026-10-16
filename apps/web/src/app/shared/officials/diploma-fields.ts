@@ -205,8 +205,7 @@ export class DiplomaFields {
   }
 
   /**
-   * Reads the field's native `validity.badInput` (also on blur: a partial
-   * entry in an empty field fires no value change) and records it.
+   * Reads the field's native `validity.badInput` and records it.
    */
   protected checkBadInput(code: DiplomaCode, field: HTMLInputElement): boolean {
     const bad = field.validity.badInput;
