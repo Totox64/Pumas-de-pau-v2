@@ -17,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
   DIPLOMA_CODES,
+  VALIDITY_YEARS_MAX,
   type DiplomaCode,
   type ValidityYears,
 } from '@pumas/shared-contracts';
@@ -32,19 +33,22 @@ export type ValidityYearsDialogResult = {
   readonly validityYears: ValidityYears;
 };
 
-/** A whole number of at least 1, or empty (no expiry). */
+/** A whole number from 1 to {@link VALIDITY_YEARS_MAX}, or empty (no expiry). */
 function wholeYears(control: AbstractControl): ValidationErrors | null {
   const value: unknown = control.value;
   if (value === null || value === '') return null;
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= VALIDITY_YEARS_MAX
     ? null
     : { years: true };
 }
 
 /**
- * "Durées de validité" dialog (pages-administration-officiels design,
- * screen 03): one validity duration in years per diploma, empty meaning no
- * expiry, saved by a single replacing `PUT /officiels/durees-validite`.
+ * "Durées de validité" dialog: one validity duration in years per diploma,
+ * empty meaning no expiry, saved by a single replacing
+ * `PUT /officiels/durees-validite` (DF-011).
  */
 @Component({
   selector: 'app-validity-years-dialog',
@@ -91,6 +95,7 @@ function wholeYears(control: AbstractControl): ValidationErrors | null {
                   matInput
                   type="number"
                   min="1"
+                  max="99"
                   step="1"
                   [formControl]="controls[d.code]"
                   [errorStateMatcher]="liveErrors"
@@ -98,9 +103,7 @@ function wholeYears(control: AbstractControl): ValidationErrors | null {
                   [attr.data-testid]="'years-' + d.code"
                 />
                 <span matTextSuffix>ans</span>
-                <mat-error
-                  >Un nombre entier d'au moins 1 an, ou vide.</mat-error
-                >
+                <mat-error>Un nombre entier de 1 à 99 ans, ou vide.</mat-error>
               </mat-form-field>
             </div>
           }

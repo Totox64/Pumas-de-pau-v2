@@ -11,6 +11,9 @@ export interface HeldDiplomaDto {
   readonly obtainedAt: string | null;
 }
 
+/** Upper bound of a validity duration, in years (lower bound: 1). */
+export const VALIDITY_YEARS_MAX = 99;
+
 /** Validity duration in years per diploma; `null` means it never expires. */
 export type ValidityYears = Readonly<Record<DiplomaCode, number | null>>;
 
@@ -28,13 +31,20 @@ export const DEFAULT_VALIDITY_YEARS = Object.fromEntries(
 
 export type DiplomaValidity = 'valid' | 'invalid' | 'missing-date';
 
+/** Last date with a four-digit year: string comparison stays valid up to it. */
+const LAST_ISO_DATE = '9999-12-31';
+
 /**
  * Adds whole years to an ISO date, keeping day and month; 29 February falls
- * back to 28 February in non-leap target years.
+ * back to 28 February in non-leap target years. A result beyond year 9999
+ * is capped at {@link LAST_ISO_DATE} (never throws, never an extended year).
  */
 export function addYears(date: string, years: number): string {
   const [y, m, d] = date.split('-').map(Number);
   const result = new Date(Date.UTC(y + years, m - 1, d));
+  if (Number.isNaN(result.getTime()) || result.getUTCFullYear() > 9999) {
+    return LAST_ISO_DATE;
+  }
   if (result.getUTCMonth() !== m - 1) {
     result.setUTCDate(0); // overflowed into next month: last day of target month
   }
@@ -117,7 +127,19 @@ export function parseHeldDiplomas(
   return DIPLOMA_CODES.flatMap((code) => byCode.get(code) ?? []);
 }
 
-/** Reads `body.validityYears`: every key required, integer >= 1 or `null`. */
+function isValidityYears(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= VALIDITY_YEARS_MAX
+  );
+}
+
+/**
+ * Reads `body.validityYears`: every key required, integer from 1 to
+ * {@link VALIDITY_YEARS_MAX} or `null`.
+ */
 export function parseValidityYears(body: unknown): ValidityYears | null {
   if (!isRecord(body) || !isRecord(body['validityYears'])) return null;
   const raw = body['validityYears'];
@@ -126,7 +148,7 @@ export function parseValidityYears(body: unknown): ValidityYears | null {
     if (!(code in raw)) return null;
     const v = raw[code];
     if (v === null) result[code] = null;
-    else if (typeof v === 'number' && Number.isInteger(v) && v >= 1) {
+    else if (isValidityYears(v)) {
       result[code] = v;
     } else return null;
   }

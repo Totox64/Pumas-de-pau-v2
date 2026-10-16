@@ -69,8 +69,18 @@ describe('ValidityYearsDialog', () => {
     expect(save().disabled).toBe(false);
     type('AI', '0');
     expect(el.querySelector('mat-error')?.textContent).toContain(
-      "Un nombre entier d'au moins 1 an, ou vide.",
+      'Un nombre entier de 1 à 99 ans, ou vide.',
     );
+    expect(save().disabled).toBe(true);
+  });
+
+  it('accepte 99, refuse 100 ; le champ porte min=1 et max=99', () => {
+    const { type, input, save } = setup();
+    expect(input('AI').min).toBe('1');
+    expect(input('AI').max).toBe('99');
+    type('AI', '99');
+    expect(save().disabled).toBe(false);
+    type('AI', '100');
     expect(save().disabled).toBe(true);
   });
 

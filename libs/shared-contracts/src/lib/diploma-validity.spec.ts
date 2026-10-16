@@ -1,5 +1,6 @@
 import {
   DEFAULT_VALIDITY_YEARS,
+  VALIDITY_YEARS_MAX,
   addYears,
   diplomaValidity,
   effectiveDiplomaCodes,
@@ -14,6 +15,14 @@ describe('diploma-validity', () => {
     expect(addYears('2023-09-03', 2)).toBe('2025-09-03');
     expect(addYears('2024-02-29', 1)).toBe('2025-02-28');
     expect(addYears('2024-02-29', 4)).toBe('2028-02-29');
+  });
+
+  it('addYears : ne lève jamais et ne produit jamais une année étendue', () => {
+    expect(addYears('2020-01-01', VALIDITY_YEARS_MAX)).toBe('2119-01-01');
+    expect(addYears('2020-01-01', 8000)).toBe('9999-12-31');
+    expect(() => addYears('2020-01-01', 300000)).not.toThrow();
+    expect(addYears('2020-01-01', 300000)).toBe('9999-12-31');
+    expect(addYears('2020-01-01', Number.MAX_SAFE_INTEGER)).toBe('9999-12-31');
   });
 
   it('diplomaValidity : sans durée valide ; valide jusqu’au jour d’échéance inclus ; non valide après ; date manquante', () => {
@@ -95,7 +104,7 @@ describe('diploma-validity', () => {
     ).toBeNull();
   });
 
-  it('parseValidityYears : toutes les clés, entier ≥ 1 ou null', () => {
+  it('parseValidityYears : toutes les clés, entier de 1 à 99 ou null', () => {
     expect(
       parseValidityYears({ validityYears: DEFAULT_VALIDITY_YEARS }),
     ).toEqual(DEFAULT_VALIDITY_YEARS);
@@ -109,7 +118,21 @@ describe('diploma-validity', () => {
         validityYears: { ...DEFAULT_VALIDITY_YEARS, AI: 2.5 },
       }),
     ).toBeNull();
-    const { CQP: _omit, ...partial } = DEFAULT_VALIDITY_YEARS;
+    expect(VALIDITY_YEARS_MAX).toBe(99);
+    expect(
+      parseValidityYears({
+        validityYears: { ...DEFAULT_VALIDITY_YEARS, AI: 99 },
+      }),
+    ).toEqual({ ...DEFAULT_VALIDITY_YEARS, AI: 99 });
+    expect(
+      parseValidityYears({
+        validityYears: { ...DEFAULT_VALIDITY_YEARS, AI: 100 },
+      }),
+    ).toBeNull();
+    const partial: Record<string, number | null> = {
+      ...DEFAULT_VALIDITY_YEARS,
+    };
+    delete partial['CQP'];
     expect(parseValidityYears({ validityYears: partial })).toBeNull();
   });
 });

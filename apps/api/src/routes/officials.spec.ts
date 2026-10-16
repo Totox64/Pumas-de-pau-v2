@@ -136,7 +136,7 @@ describe('/officiels', () => {
     ).toBe(403);
   });
 
-  it('PUT /officiels/durees-validite : 401 anonyme, 400 si clé manquante, non entier ou corps JSON invalide', async () => {
+  it('PUT /officiels/durees-validite : 401 anonyme, 400 si clé manquante, non entier, au-delà de 99 ans ou corps JSON invalide', async () => {
     const h = harness();
     await seed(h, 'oa@x.fr', 'Zed', ['officiel-admin']);
     const url = '/api/officiels/durees-validite';
@@ -157,6 +157,7 @@ describe('/officiels', () => {
     const bodies: RequestInit[] = [
       json('PUT', { validityYears: missing }),
       json('PUT', { validityYears: { ...DEFAULT_VALIDITY_YEARS, AI: 2.5 } }),
+      json('PUT', { validityYears: { ...DEFAULT_VALIDITY_YEARS, AI: 100 } }),
       {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
