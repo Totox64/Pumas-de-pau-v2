@@ -1,0 +1,139 @@
+import { Component, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import type { HeldDiplomaDto } from '@pumas/shared-contracts';
+import { DiplomaFields } from './diploma-fields';
+
+@Component({
+  imports: [DiplomaFields],
+  template: `<app-diploma-fields [(held)]="held" today="2026-10-16" />`,
+})
+class Host {
+  readonly held = signal<HeldDiplomaDto[]>([]);
+  readonly fields = viewChild.required(DiplomaFields);
+}
+
+function setup(held: HeldDiplomaDto[] = []) {
+  TestBed.configureTestingModule({
+    imports: [Host],
+    providers: [provideNoopAnimations()],
+  });
+  const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.held.set(held);
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const checkbox = (code: string) =>
+    el.querySelector(
+      `mat-checkbox[data-code="${code}"] input`,
+    ) as HTMLInputElement | null;
+  const dateInput = (code: string) =>
+    el.querySelector(`[data-testid="date-${code}"]`) as HTMLInputElement | null;
+  const typeDate = (code: string, value: string) => {
+    const input = dateInput(code) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  };
+  const click = (code: string) => {
+    checkbox(code)?.click();
+    fixture.detectChanges();
+  };
+  return {
+    fixture,
+    el,
+    host: fixture.componentInstance,
+    checkbox,
+    dateInput,
+    typeDate,
+    click,
+  };
+}
+
+describe('DiplomaFields', () => {
+  it('affiche les quatorze diplômes groupés en quatre filières, avec code court et libellé', () => {
+    const { el } = setup();
+    expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);
+    const groups = Array.from(el.querySelectorAll('[role="group"]'));
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Socle',
+      'Arbitrage',
+      'Scorage',
+      'Encadrement',
+    ]);
+    expect(groups[1].querySelector('[data-code="AF1"]')?.textContent).toContain(
+      'Arbitre fédéral 1',
+    );
+    expect(
+      groups[1].querySelector('[data-code="AF1"] strong')?.textContent,
+    ).toContain('AF1');
+    // No date field for an unchecked diploma.
+    expect(el.querySelector('input[type="date"]')).toBeNull();
+  });
+
+  it('cocher AF1 ajoute { code: AF1, obtainedAt: null } dans l’ordre du contrat et montre sa date', () => {
+    const { host, click, dateInput } = setup([
+      { code: 'SF1', obtainedAt: null },
+    ]);
+    click('AF1');
+    expect(host.held()).toEqual([
+      { code: 'AF1', obtainedAt: null },
+      { code: 'SF1', obtainedAt: null },
+    ]);
+    const input = dateInput('AF1');
+    expect(input?.type).toBe('date');
+    expect(input?.max).toBe('2026-10-16');
+    expect(input?.value).toBe('');
+  });
+
+  it('saisir une date met à jour obtainedAt ; l’effacer la remet à null', () => {
+    const { host, typeDate, dateInput } = setup([
+      { code: 'AF1', obtainedAt: null },
+    ]);
+    typeDate('AF1', '2023-03-14');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
+    expect(host.fields().hasFutureDate()).toBe(false);
+    typeDate('AF1', '');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: null }]);
+    expect(dateInput('AF1')?.value).toBe('');
+  });
+
+  it('pré-remplit la date connue d’un diplôme détenu', async () => {
+    const { fixture, dateInput, checkbox } = setup([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+    ]);
+    await fixture.whenStable();
+    expect(checkbox('AF1')?.checked).toBe(true);
+    expect(checkbox('SF1')?.checked).toBe(false);
+    expect(dateInput('AF1')?.value).toBe('2023-03-14');
+  });
+
+  it('une date après aujourd’hui lève hasFutureDate et affiche l’erreur', () => {
+    const { host, el, typeDate } = setup([{ code: 'SF1', obtainedAt: null }]);
+    typeDate('SF1', '2027-03-12');
+    expect(host.fields().hasFutureDate()).toBe(true);
+    expect(el.querySelector('mat-error')?.textContent).toContain(
+      'La date ne peut pas être dans le futur.',
+    );
+    typeDate('SF1', '2026-10-16');
+    expect(host.fields().hasFutureDate()).toBe(false);
+    expect(el.querySelector('mat-error')).toBeNull();
+  });
+
+  it('décocher retire le diplôme et efface sa date', () => {
+    const { host, click, dateInput } = setup([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'SF1', obtainedAt: '2027-01-01' },
+    ]);
+    expect(host.fields().hasFutureDate()).toBe(true);
+    click('SF1');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
+    expect(host.fields().hasFutureDate()).toBe(false);
+    expect(dateInput('SF1')).toBeNull();
+    click('SF1');
+    expect(host.held()).toEqual([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'SF1', obtainedAt: null },
+    ]);
+  });
+});

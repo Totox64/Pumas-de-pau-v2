@@ -369,6 +369,7 @@ export class Accounts implements OnInit {
    * officiel-admin): only `openEdit` (bureau-admin) gives access to the other
    * fields, this button only ever touches the diplomas. */
   protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
+    const compact = this.isCompact();
     this.dialog
       .open<
         AccountDiplomasDialog,
@@ -376,7 +377,10 @@ export class Accounts implements OnInit {
         AccountDiplomasDialogResult
       >(AccountDiplomasDialog, {
         data: { account },
-        maxWidth: '520px',
+        width: compact ? '100vw' : '560px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         autoFocus: 'first-tabbable',
       })
       .afterClosed()

@@ -1,4 +1,10 @@
-import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import {
+  Component,
+  ViewEncapsulation,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -21,13 +27,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
   AUTH_ERROR_CODES,
-  OFFICIAL_DIPLOMAS,
   ROLES,
   ageAt,
   validBirthDate,
   type AccountDto,
   type CategoryDto,
-  type DiplomaCode,
   type HeldDiplomaDto,
   type Role,
   type TeamDto,
@@ -37,6 +41,7 @@ import { map, of, type Observable } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { DiplomaFields } from '../../shared/officials/diploma-fields';
 import {
   CompteDeleteDialog,
   type CompteDeleteDialogData,
@@ -105,6 +110,7 @@ function sameDiplomas(
 @Component({
   selector: 'app-account-edit-dialog',
   imports: [
+    DiplomaFields,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -129,7 +135,6 @@ export class AccountEditDialog {
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly roles = ROLES;
-  protected readonly diplomas = OFFICIAL_DIPLOMAS;
   protected readonly roleLabel = roleLabel;
   protected readonly roleHelp: Record<Role, string> = {
     joueur:
@@ -171,15 +176,12 @@ export class AccountEditDialog {
         disabled: this.data.isSelf,
       }),
     }),
-    diplomas: this.fb.group(
-      Object.fromEntries(
-        OFFICIAL_DIPLOMAS.map((d) => [
-          d.code,
-          this.data.account.diplomas.some((h) => h.code === d.code),
-        ]),
-      ) as Record<DiplomaCode, boolean>,
-    ),
   });
+  /** Checked diplomas with their obtained dates, bound to `app-diploma-fields`. */
+  protected readonly held = signal<HeldDiplomaDto[]>([
+    ...this.data.account.diplomas,
+  ]);
+  protected readonly diplomaFields = viewChild.required(DiplomaFields);
 
   /** True if the caller edits their own account and the role set changes:
    * `bureau-admin` is locked for oneself so it alone cannot move, but any
@@ -217,6 +219,8 @@ export class AccountEditDialog {
       this.form.markAllAsTouched();
       return;
     }
+    // The future date is already flagged on its field; the server would refuse it.
+    if (this.diplomaFields().hasFutureDate()) return;
     this.banner.set(null);
     this.saving.set(true);
     if (this.rolesChangedForSelf()) {
@@ -244,17 +248,6 @@ export class AccountEditDialog {
     };
   }
 
-  /** Checked diplomas in contract order, each keeping its known obtained date. */
-  private nextDiplomas(): HeldDiplomaDto[] {
-    const raw = this.form.getRawValue();
-    return OFFICIAL_DIPLOMAS.filter((d) => raw.diplomas[d.code]).map((d) => ({
-      code: d.code,
-      obtainedAt:
-        this.data.account.diplomas.find((h) => h.code === d.code)?.obtainedAt ??
-        null,
-    }));
-  }
-
   private accountFailed(err: unknown): void {
     this.saving.set(false);
     this.showError(apiErrorCode(err));
@@ -265,7 +258,7 @@ export class AccountEditDialog {
    * On success, the dialog closes and asks the page to log out. */
   private saveSelfRoles(): void {
     const id = this.data.account.id;
-    const next = this.nextDiplomas();
+    const next = this.held();
     const diplomas$: Observable<unknown> = sameDiplomas(
       next,
       this.data.account.diplomas,
@@ -293,7 +286,7 @@ export class AccountEditDialog {
    * only write path for diplomas), sent **only if** the diplomas changed, to
    * avoid a superfluous write on every edit. */
   private saveDiplomasIfChanged(account: AccountDto): void {
-    const next = this.nextDiplomas();
+    const next = this.held();
     if (sameDiplomas(next, this.data.account.diplomas)) {
       this.saving.set(false);
       this.ref.close({ kind: 'updated', account });

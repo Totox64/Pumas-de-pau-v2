@@ -46,23 +46,65 @@ function setup() {
 }
 
 describe('AccountDiplomasDialog', () => {
-  it('coche les diplômes détenus, liste les quatorze avec libellés, enregistre via PUT /users/:id/diplomas en gardant les dates connues et ferme avec le résultat', () => {
-    const { c, el, http, close } = setup();
+  it('pré-remplit les diplômes détenus et leurs dates, puis enregistre via PUT /users/:id/diplomas et ferme avec le résultat', async () => {
+    const { fixture, el, http, close } = setup();
+    await fixture.whenStable();
+    expect(el.querySelector('app-diploma-fields')).not.toBeNull();
     expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);
-    expect(el.textContent).toContain('Arbitre fédéral 1');
-    expect(el.textContent).toContain('UC Règles');
-    expect(c['selected']()).toEqual(['AF1', 'SF1']);
-    c['toggle']('AF2_B', true);
-    c['toggle']('SF1', false);
-    c['save']();
+    expect(
+      (el.querySelector('[data-code="AF1"] input') as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(
+      (el.querySelector('[data-testid="date-AF1"]') as HTMLInputElement).value,
+    ).toBe('2023-03-14');
+    expect(
+      (el.querySelector('[data-testid="date-SF1"]') as HTMLInputElement).value,
+    ).toBe('');
+    (el.querySelector('[data-testid="save"]') as HTMLButtonElement).click();
     const req = http.expectOne('/api/users/o1/diplomas');
     const saved = [
       { code: 'AF1', obtainedAt: '2023-03-14' },
-      { code: 'AF2_B', obtainedAt: null },
+      { code: 'SF1', obtainedAt: null },
     ];
     expect(req.request.body).toEqual({ diplomas: saved });
     req.flush({ diplomas: saved });
     expect(close).toHaveBeenCalledWith({ diplomas: saved });
+  });
+
+  it('envoie les cases et dates modifiées dans l’ordre du contrat', () => {
+    const { fixture, el, http } = setup();
+    (el.querySelector('[data-code="AF2_B"] input') as HTMLInputElement).click();
+    (el.querySelector('[data-code="SF1"] input') as HTMLInputElement).click();
+    fixture.detectChanges();
+    const date = el.querySelector(
+      '[data-testid="date-AF2_B"]',
+    ) as HTMLInputElement;
+    date.value = '2024-06-01';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el.querySelector('[data-testid="save"]') as HTMLButtonElement).click();
+    expect(http.expectOne('/api/users/o1/diplomas').request.body).toEqual({
+      diplomas: [
+        { code: 'AF1', obtainedAt: '2023-03-14' },
+        { code: 'AF2_B', obtainedAt: '2024-06-01' },
+      ],
+    });
+  });
+
+  it('désactive Enregistrer tant qu’une date est dans le futur', () => {
+    const { fixture, el } = setup();
+    const save = el.querySelector('[data-testid="save"]') as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    const date = el.querySelector(
+      '[data-testid="date-SF1"]',
+    ) as HTMLInputElement;
+    date.value = '2999-01-01';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(save.disabled).toBe(true);
+    expect(el.querySelector('mat-error')?.textContent).toContain(
+      'La date ne peut pas être dans le futur.',
+    );
   });
 
   it('USER_NOT_FOUND ferme en stale ; autre erreur affiche un message', () => {

@@ -221,7 +221,7 @@ export const TRACK_LABELS: Readonly<Record<DiplomaTrack, string>> = {
 export function diplomasByTrack(): readonly {
   track: DiplomaTrack;
   label: string;
-  diplomas: readonly OfficialDiploma[];
+  diplomas: readonly (OfficialDiploma & { readonly code: DiplomaCode })[];
 }[] {
   return DIPLOMA_TRACKS.map((track) => ({
     track,

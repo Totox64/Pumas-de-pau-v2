@@ -514,6 +514,8 @@ describe('Comptes — périmètre officiel-admin', () => {
         data: expect.objectContaining({
           account: expect.objectContaining({ id: 'o1' }),
         }),
+        width: '560px',
+        position: { top: '6vh' },
       }),
     );
     expect(

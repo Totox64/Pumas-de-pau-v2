@@ -129,16 +129,11 @@
       </div>
       }
     </div>
-    <fieldset class="account-edit__roles" formGroupName="diplomas">
+    <fieldset class="account-edit__roles">
       <legend>
         Diplômes <span>— n'ouvrent un accès qu'avec le rôle Officiel</span>
       </legend>
-      @for (d of diplomas; track d.code) {
-      <mat-checkbox [formControlName]="d.code"
-        ><strong>{{ d.short }}</strong
-        ><span class="account-edit__help">{{ d.label }}</span></mat-checkbox
-      >
-      }
+      <app-diploma-fields [(held)]="held" />
     </fieldset>
   </form>
 </mat-dialog-content>
@@ -161,7 +156,13 @@
   }
   <span class="account-edit__spacer"></span>
   <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
-  <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="save"
+    [disabled]="saving() || diplomaFields().hasFutureDate()"
+    (click)="save()"
+  >
     Enregistrer
   </button>
 </mat-dialog-actions>
