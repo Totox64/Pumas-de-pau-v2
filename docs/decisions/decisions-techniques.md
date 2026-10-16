@@ -543,8 +543,8 @@ courant**, pas l'historique du raisonnement.
   un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
 - **Écarté** : satellites par **type** (rien à y mettre) ou JSON ; UTC (pièges DST) ; date du
   navigateur (diverge de l'API) ; équipes en session (figées au login) ; bibliothèque calendrier.
-- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
-  récurrence, statut annulé, vue joueur restent à venir ; officiels : DT-035.
+- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
+  `birth-date.ts` (âge, mineur, date de naissance) ; récurrence, statut annulé, vue joueur restent à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
@@ -723,9 +723,10 @@ courant**, pas l'historique du raisonnement.
   en `AF2_B` ; la validité est calculée à la lecture, jamais stockée. Le contrat garde la liste
   codée (poste, niveau, filière), la borne `VALIDITY_YEARS_MAX` et les règles pures
   (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration (concordance testée). Côté
-  API, `EffectiveDiplomas` (chargé à la demande, au plus une fois par requête, date du club)
-  est le **seul** point qui retire les diplômes périmés ; `resolveAccess`, les candidats, la
-  notification « Match à pourvoir » et `/auth/me` passent par lui. `GET /officiels` et
+  API, `EffectiveDiplomas` (chargé à la demande, date du club ; le chargeur de requête lit au plus une fois par requête, la
+  notification « Match à pourvoir » en arrière-plan charge le sien) est le **seul** point qui
+  retire les diplômes périmés ; `resolveAccess`, les candidats, cette notification et `/auth/me`
+  passent par lui. `GET /officiels` et
   `PUT /officiels/durees-validite` (`officiel-admin`) ; activité calculée par requête sur les
   retenus des matchs verrouillés, jamais stockée. Niveau de besoin max `REQUIREMENT_MAX_LEVEL = 2`.
 - **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite

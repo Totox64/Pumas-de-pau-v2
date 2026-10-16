@@ -13,9 +13,10 @@ export type EffectiveDiplomasLoader = () => Promise<EffectiveDiplomas>;
  * The **only** place where held diplomas are filtered down to the ones that
  * still count (DF-011): every right derived from diplomas (visibility,
  * answers, candidates, push recipients, `UserDto.diplomas`) goes through
- * {@link EffectiveDiplomas.codes}. Durations are read at most once per
- * request, only when needed ({@link EffectiveDiplomas.lazy}, DT-044), and
- * evaluated at the club date, never the match date.
+ * {@link EffectiveDiplomas.codes}. The request loader reads durations at
+ * most once per request, only when needed ({@link EffectiveDiplomas.lazy},
+ * DT-044); the background "open match" notification loads its own.
+ * Evaluated at the club date, never the match date.
  */
 export class EffectiveDiplomas {
   private constructor(
