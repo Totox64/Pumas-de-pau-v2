@@ -63,7 +63,7 @@ function invalidDate(value: string | null, today: string): boolean {
                   [max]="today()"
                   [ngModel]="obtainedAt(d.code) ?? ''"
                   (ngModelChange)="setDate(d.code, $event, dateInput)"
-                  (blur)="checkBadInput(d.code, dateInput)"
+                  (blur)="syncOnBlur(d.code, dateInput)"
                   [errorStateMatcher]="dateErrors[d.code]"
                   [attr.aria-label]="'Date d’obtention ' + d.short"
                   [attr.data-testid]="'date-' + d.code"
@@ -190,6 +190,18 @@ export class DiplomaFields {
         h.code === code ? { code, obtainedAt: value || null } : h,
       ),
     );
+  }
+
+  /**
+   * On blur, re-reads the field: a partial entry in an empty field fires no
+   * value change, and clearing the last segments of a flagged field fires no
+   * input event either, so an empty, valid field must clear the held date.
+   */
+  protected syncOnBlur(code: DiplomaCode, field: HTMLInputElement): void {
+    if (this.checkBadInput(code, field)) return;
+    if (field.value === '' && this.obtainedAt(code) !== null) {
+      this.setDate(code, '', field);
+    }
   }
 
   /**

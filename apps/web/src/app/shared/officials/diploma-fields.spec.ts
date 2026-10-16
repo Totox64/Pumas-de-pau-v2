@@ -162,6 +162,26 @@ describe('DiplomaFields', () => {
     expect(host.fields().hasInvalidDate()).toBe(false);
   });
 
+  it('une saisie vidée sans événement input (Chrome) est résolue à la sortie du champ : date effacée, plus d’erreur', () => {
+    const { host, typeBadDate, dateInput, fixture, el } = setup([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+    ]);
+    typeBadDate('AF1', 'input');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
+    expect(host.fields().hasInvalidDate()).toBe(true);
+    const input = dateInput('AF1') as HTMLInputElement;
+    Object.defineProperty(input, 'validity', {
+      configurable: true,
+      value: { badInput: false },
+    });
+    input.value = '';
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: null }]);
+    expect(host.fields().hasInvalidDate()).toBe(false);
+    expect(el.querySelector('mat-error')).toBeNull();
+  });
+
   it('décocher retire le diplôme et efface sa date', () => {
     const { host, click, dateInput } = setup([
       { code: 'AF1', obtainedAt: '2023-03-14' },
@@ -179,30 +199,36 @@ describe('DiplomaFields', () => {
     ]);
   });
 
-  it('sans date fournie, « aujourd’hui » est la date du club (Europe/Paris), pas celle du navigateur', () => {
-    vi.useFakeTimers({
-      now: new Date('2026-10-16T12:00:00Z'),
-      toFake: ['Date'],
-    });
-    // Browser ahead of Paris (e.g. UTC+14): its local calendar already says the 17th.
-    vi.spyOn(Date.prototype, 'getDate').mockReturnValue(17);
-    try {
-      TestBed.configureTestingModule({
-        imports: [DiplomaFields],
-        providers: [provideNoopAnimations()],
-      });
-      const fixture = TestBed.createComponent(DiplomaFields);
-      fixture.componentRef.setInput('held', [
-        { code: 'AF1', obtainedAt: null },
-      ]);
-      fixture.detectChanges();
-      const input = (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="date-AF1"]',
-      ) as HTMLInputElement;
-      expect(input.max).toBe('2026-10-16');
-    } finally {
-      vi.restoreAllMocks();
-      vi.useRealTimers();
-    }
+  it('sans date fournie, « aujourd’hui » est la date du club (Europe/Paris), pas celle du navigateur ni UTC', () => {
+    const maxFor = (now: string) => {
+      vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+      // Browser far ahead of Paris: its local calendar says the 17th.
+      vi.spyOn(Date.prototype, 'getDate').mockReturnValue(17);
+      try {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+          imports: [DiplomaFields],
+          providers: [provideNoopAnimations()],
+        });
+        const fixture = TestBed.createComponent(DiplomaFields);
+        fixture.componentRef.setInput('held', [
+          { code: 'AF1', obtainedAt: null },
+        ]);
+        fixture.detectChanges();
+        return (
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="date-AF1"]',
+          ) as HTMLInputElement
+        ).max;
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    };
+    expect(maxFor('2026-10-16T12:00:00Z')).toBe('2026-10-16');
+    // 00:30 in Paris (CEST): already the 17th while UTC says the 16th.
+    expect(maxFor('2026-10-16T22:30:00Z')).toBe('2026-10-17');
+    // 00:30 in Paris (CET, the night of the spring DST change).
+    expect(maxFor('2026-03-28T23:30:00Z')).toBe('2026-03-29');
   });
 });
