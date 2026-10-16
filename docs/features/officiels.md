@@ -153,7 +153,7 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
 4. **Réponse** (`PUT /events/:id/officiels/reponse`) : un `officiel` répond
    présent sur **un** poste où il est éligible, ou absent — refusé si le
    match est verrouillé (`409 MATCH_LOCKED`) ou a commencé
-   (`409 MATCH_STARTED`, comparaison à `nowLocal()`, heure Europe/Paris) ou
+   (`409 MATCH_STARTED`, comparaison à `clubNow()`, heure Europe/Paris) ou
    s'il n'est pas éligible sur le poste demandé (`403 NOT_ELIGIBLE`) ; refusée
    aussi tant que le volet est à valider (`409 OFFICIALS_NOT_VALIDATED`,
    `canRespond` faux).
@@ -495,12 +495,13 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   (fake D1 unique).
 - Contrat partagé : `libs/shared-contracts/src/lib/officials.ts`,
   `libs/shared-contracts/src/lib/diploma-validity.ts` (validité, aperçu),
+  `libs/shared-contracts/src/lib/club-time.ts` (date du club, `clubToday`),
   `libs/shared-contracts/src/lib/events.ts` (union `MatchEventDto`),
   `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
   `official-responses.ts`, `events.ts`, `pending-match-notification.ts`,
-  `match-open-notification.ts`), `apps/api/src/time/clock.ts`,
+  `match-open-notification.ts`),
   `apps/api/src/officials/` (`diplomas.ts`, `effective-diplomas.ts`,
   `overview.ts`, `requirement-rows.ts`), `apps/api/src/routes/events.ts`,
   `apps/api/src/routes/officials.ts`, `apps/api/src/routes/users.ts`,

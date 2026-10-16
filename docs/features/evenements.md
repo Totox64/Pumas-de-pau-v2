@@ -61,7 +61,12 @@ bandeau de consultation, choix de l'émetteur push.
 Le format « heure locale sans fuseau » est un choix assumé (DT-034) : un
 entraînement à 18 h reste 18 h au changement d'heure, sans conversion ni
 piège DST ; les valeurs sont comparables directement en texte (tri
-lexicographique). `validLocalDate`/`validLocalDateTime` (module partagé)
+lexicographique). « Aujourd'hui » et « maintenant » sont la date et l'heure
+du club (Europe/Paris), quel que soit le fuseau du navigateur : `clubToday` /
+`clubNow` (`libs/shared-contracts/src/lib/club-time.ts`) servent à l'API
+(match commencé, notifications) comme à l'écran (mois affiché par défaut,
+fenêtres « À venir » / « Passé », « Revenir à aujourd'hui », jour proposé à
+la création). `validLocalDate`/`validLocalDateTime` (module partagé)
 valident le format et rejettent les dates calendaires impossibles ;
 `checkEventTimes(startsAt, endsAt, meetingAt)` applique les deux règles
 temporelles (`END_NOT_AFTER_START`, `MEETING_AFTER_START`), réutilisée à
@@ -152,7 +157,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». |
 | `event-delete-dialog.ts` | Dialogue de confirmation de suppression (accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer »). |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
-| `calendrier.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge/le fuseau du navigateur hors `todayLocal`) partagés par la page et ses sous-composants. |
+| `calendar.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge ni le fuseau du navigateur) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
 - **Deux vues** : grille « Mois » (navigation mois par mois ; en compact,
@@ -322,11 +327,11 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
   (budget de bundle, pas de bibliothèque calendrier).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
-  (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`).
+  (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
+  `libs/shared-contracts/src/lib/club-time.ts` (`clubNow`, `clubToday`).
 - Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
   (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`,
   `pending-match-notification.ts`, `match-open-notification.ts`),
-  `apps/api/src/time/clock.ts`,
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.
@@ -334,7 +339,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   `apps/web/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-delete-dialog.ts`,
-  `events-filters-dialog.ts`, `calendrier.ts`),
+  `events-filters-dialog.ts`, `calendar.ts`),
   `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
   (entrée de menu).

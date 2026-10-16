@@ -56,7 +56,8 @@ personnels.
 
 Le statut « mineur » n'est **pas stocké** en base : il est **dérivé de
 `birthDate` à la lecture** (`isMinorAt`, seuil `MINOR_AGE_THRESHOLD = 18`,
-années révolues, module partagé `libs/shared-contracts/src/lib/birth-date.ts`)
+années révolues à la date du club Europe/Paris, module partagé
+`libs/shared-contracts/src/lib/birth-date.ts`)
 — un booléen figé dériverait dans le temps.
 
 ## Les 3 entités & le rattachement
@@ -104,7 +105,8 @@ Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
 
 **Validation des dates de naissance** (`validBirthDate`, module partagé
 `birth-date.ts`) : format ISO strict `YYYY-MM-DD`, round-trip ISO (rejette les
-dates calendaires impossibles, ex. `2015-02-30`), pas de date future, âge
+dates calendaires impossibles, ex. `2015-02-30`), pas postérieure à la date
+du club, âge
 plausible (≤ 150 ans) — durci suite à un finding du gate qualité, et réutilisé
 tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 

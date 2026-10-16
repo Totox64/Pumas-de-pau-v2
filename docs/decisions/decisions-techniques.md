@@ -526,25 +526,25 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-10-11) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
-- **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
-  rendez-vous, titre, lieu, notes) ; contrat `events.ts` en union discriminée sur `type`, champs
-  scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
-  autre entité (officiels) dans un **satellite 1:1** (`match_officials`). Dates en **heure locale
-  sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
-  `officiel` ou `officiel-admin` (`requireAnyRole`) ; périmètres résolus à chaque requête par
-  `resolveAccess` et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
-  au volet officiels validé, visibles par éligibilité ou réponse (officiel), tous les matchs
-  (officiel-admin) ; lecture par fenêtre `from`/`to` obligatoire, `GET /events/:id` et liens
-  profonds `/evenements?evenement=<id>` / `?effectif=a-valider` (émis par `eventsUrl`) ;
-  suppression d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
-- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure) ; aucun
-  champ propre aux matchs n'existe encore (YAGNI) ; un rattachement fait par le bureau doit prendre
-  effet sans reconnexion ; budget de bundle DT-022.
-- **Écarté** : tables satellites par **type** d'événement (rien à y mettre) ou colonne JSON ; UTC
-  (pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier (poids, thème).
+- 2026-09-21 · actée (révisée 2026-10-17) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
+- **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
+  titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
+  colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
+  **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
+  et « maintenant » sont la date et l'heure du club (Europe/Paris) partout, API comme web, via le
+  seul helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`). Accès `coach`, `bureau-admin`,
+  `officiel` ou `officiel-admin` ; périmètres résolus à chaque requête (`resolveAccess`) et
+  **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels
+  validé visibles par éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre
+  `from`/`to` obligatoire, `GET /events/:id`, liens profonds `/evenements?evenement=<id>` /
+  `?effectif=a-valider` (`eventsUrl`) ; équipe avec événements non supprimable
+  (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
+- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
+  un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
+- **Écarté** : satellites par **type** (rien à y mettre) ou JSON ; UTC (pièges DST) ; date du
+  navigateur (diverge de l'API) ; équipes en session (figées au login) ; bibliothèque calendrier.
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
-  récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
+  récurrence, statut annulé, vue joueur restent à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
@@ -558,7 +558,7 @@ courant**, pas l'historique du raisonnement.
   avec le verrou). `resolveAccess` résout à chaque requête équipes éditables, niveaux détenus et
   admin ; `access.ts` (fonctions pures) décide visibilité, comptages et projection nominative.
   `GET /events` renvoie des items (`event`, `editable`, résumé non nominatif) ;
-  `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤ nowLocal()`.
+  `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤ clubNow()`.
 - **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
   nominatives : un point unique de projection côté API.
 - **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
