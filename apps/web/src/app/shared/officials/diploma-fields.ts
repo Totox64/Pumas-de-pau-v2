@@ -165,13 +165,13 @@ export class DiplomaFields {
 
   protected readonly groups = diplomasByTrack();
   protected readonly dateErrors = Object.fromEntries(
-    OFFICIAL_DIPLOMAS.map(({ code }) => [
+    OFFICIAL_DIPLOMAS.map(({ code }): [DiplomaCode, ErrorStateMatcher] => [
       code,
       {
         isErrorState: (control) =>
           this.badInput().has(code) ||
           invalidDate(control?.value ?? null, this.today()),
-      } satisfies ErrorStateMatcher,
+      },
     ]),
   ) as Record<DiplomaCode, ErrorStateMatcher>;
 
