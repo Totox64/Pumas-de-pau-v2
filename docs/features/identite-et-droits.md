@@ -29,7 +29,7 @@ plusieurs ou aucun (source de vérité :
 | `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
 | `coach` | Accède en plus aux écrans de gestion d'équipe et à l'effectif nominatif. |
 | `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
-| `officiel-admin` | Accède à la page comptes en périmètre réduit (diplômes des officiels) et gère l'affectation des officiels sur les matchs. |
+| `officiel-admin` | Accède à la page comptes en périmètre réduit (diplômes des officiels et des diplômés), à l'écran `/officiels` (vue d'ensemble des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
@@ -331,4 +331,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-16

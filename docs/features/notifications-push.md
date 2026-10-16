@@ -384,7 +384,8 @@ destinataires exclus de l'appelant) :
   **première validation** d'un besoin par `PUT /events/:id/officiels/besoin`, ou à
   la création d'un match par un `officiel-admin` (né validé), uniquement si le
   besoin est non vide et le match à venir. Destinataires : les comptes `officiel`
-  éligibles sur au moins un poste demandé (`eligiblePosts`), hors appelant ;
+  éligibles sur au moins un poste demandé (`eligiblePosts`, calculé sur les
+  diplômes non périmés), hors appelant ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
   par match). Pas de re-notification quand le besoin est modifié ensuite.
 Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
@@ -620,4 +621,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-non-installee` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-16

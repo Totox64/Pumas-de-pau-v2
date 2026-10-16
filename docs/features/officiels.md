@@ -6,7 +6,9 @@ rendent éligible et y répond **présent sur un poste** ou **absent** ; un
 `officiel-admin` **valide** le besoin de chaque match (proposé à la création
 depuis le défaut d'équipe), gère les diplômes des officiels et **verrouille** la
 liste des retenus. Tant que le besoin n'est pas validé, le match est « à valider »
-et invisible des officiels.
+et invisible des officiels. Un écran `/officiels`, réservé à l'`officiel-admin`,
+donne la vue d'ensemble des diplômes du club (activité, date d'obtention,
+validité) ; un diplôme **périmé** ne rend plus éligible.
 
 ## Pourquoi
 Réalise les deux chantiers officiels (liste + diplômes ; affectation aux
@@ -32,6 +34,11 @@ Cohérent avec
 le nominatif des réponses n'est jamais public, réservé à l'admin (candidats)
 ou révélé une fois verrouillé (retenus).
 
+L'écran Officiels répond à un besoin de suivi : savoir qui a réellement
+officié, qui doit renouveler un diplôme fédéral (durées de validité variables)
+et pour qui une date manque, y compris pour les diplômes d'encadrement des
+coachs ([DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable), modèle [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)).
+
 ## Les rôles (indépendants, sans hiérarchie)
 Cinq rôles au total, cumulables, sans hiérarchie
 ([`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
@@ -39,7 +46,7 @@ Cinq rôles au total, cumulables, sans hiérarchie
 | Rôle | Accès |
 |------|-------|
 | `officiel` | Voit les matchs **au besoin validé** où il est éligible ou a déjà répondu ; répond présent (un poste) ou absent. |
-| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, gère les diplômes des officiels depuis `/comptes`, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
+| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, gère les diplômes des officiels depuis `/comptes`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
 
 `officiel` et `officiel-admin` ne se supposent pas l'un l'autre, et ne
 donnent accès ni à `coach` ni à `bureau-admin` : un `officiel-admin` seul ne
@@ -47,17 +54,53 @@ voit ni le référentiel ni l'effectif nominatif des équipes.
 
 ## Le modèle : diplômes, besoin, effectif
 
-### Diplômes (liste codée)
+### Diplômes (liste codée, durée en base)
 `libs/shared-contracts/src/lib/officials.ts` (`OFFICIAL_DIPLOMAS`) porte la
-liste **codée en dur** (pas de référentiel en base, choix YAGNI acté par
-DT-035) : `AF1`/`AF2` (poste arbitre, niveaux 1/2), `SF1`/`SF2` (poste
-scoreur, niveaux 1/2), `UC_REGLE` (prérequis informatif, `post: null`,
-n'ouvre aucun poste). Stockés par compte dans `user_diplomas` (donnée
-**personnelle** par jointure, jamais servie au public), colonne `expires_at`
-réservée (péremption non implémentée). Hiérarchie **dans** le poste
-seulement : un niveau détenu N couvre tout besoin de niveau ≤ N du **même**
-poste (`heldLevel`, `isEligible`) — un `AF2` ne couvre jamais un besoin
-scoreur.
+liste codée selon la nomenclature FFBS, soit **14 codes**, chacun avec son
+libellé, sa **filière** (`track` : `core`, `umpire`, `scorer`, `coaching`,
+utilisée pour grouper l'affichage), son poste et son niveau :
+- socle : `UC_REGLE` (prérequis informatif, sans poste) ;
+- arbitrage (poste arbitre) : `AJ` et `AF1` (niveau 1), `AF2_B`/`AF2_S`
+  (niveau 2), `AF3_B`/`AF3_S` (niveau 3), `AI` (niveau 4) ;
+- scorage : `SF1` (poste scoreur, niveau 1), `SF2` (niveau 2), `OS`
+  (opérateur de saisie, sans poste) ;
+- encadrement (sans poste) : `DFA`, `EF1`, `CQP`.
+
+L'appli ne distingue pas baseball et softball : les variantes B/S d'un même
+niveau ouvrent le même poste au même niveau. Les **niveaux de besoin** d'un
+match ou d'un défaut d'équipe restent 1 et 2 (`REQUIREMENT_LEVELS`) ; un
+diplôme de niveau 3 ou 4 couvre tout besoin arbitre.
+
+Stockés par compte dans `user_diplomas` (donnée **personnelle** par jointure,
+jamais servie au public) avec une **date d'obtention** optionnelle
+(`obtained_at`, `YYYY-MM-DD`, écrasée à chaque renouvellement, sans
+historique). La table `diplomas` (une ligne par code) joue le rôle d'enum et
+porte la **durée de validité** en années (`validity_years`, vide = sans
+péremption), pré-remplie avec les durées FFBS connues et réglable par
+l'`officiel-admin` ([DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)). Hiérarchie **dans** le poste seulement : un
+niveau détenu N couvre tout besoin de niveau ≤ N du **même** poste
+(`heldLevel`, `isEligible`) — un `AF2_B` ne couvre jamais un besoin scoreur.
+
+### Validité et diplômes effectifs
+`libs/shared-contracts/src/lib/diploma-validity.ts` porte des fonctions pures,
+partagées par l'API et le web. `diplomaValidity(obtainedAt, validityYears,
+today)` renvoie un état et la date d'expiration :
+- durée vide : **valide** ;
+- durée définie et date d'obtention saisie : **valide** si `obtenue + durée ≥
+  aujourd'hui`, sinon **non valide** ;
+- durée définie et date absente : **date manquante**, affichée comme telle
+  mais **traitée comme valide pour l'éligibilité** (régler une durée n'exclut
+  personne tant que les dates ne sont pas saisies).
+
+La validité est évaluée à la **date du jour** (heure du club, Europe/Paris),
+jamais à la date du match, et relue à chaque requête. La classe
+`EffectiveDiplomas` (`apps/api/src/officials/effective-diplomas.ts`) est le
+**seul point** qui retire les diplômes périmés des diplômes détenus : visibilité
+des matchs, réponse, candidats et verrouillage, notification « Match à
+pourvoir » et `UserDto.diplomas` (`/auth/me`) lisent tous les diplômes
+effectifs. Un match déjà verrouillé reste intouché ; un présent devenu
+inéligible reste affiché présent, n'est plus compté et ne peut plus changer sa
+réponse.
 
 ### Besoin (`OfficialsRequirement`)
 Par poste (`arbitre`/`scoreur`), un couple `{ count, minLevel }` (`count = 0`
@@ -134,7 +177,7 @@ rattachements peuvent changer sans reconnexion) :
 |-------|---------|
 | `teamScope` | Équipes **éditables** : `'all'` (bureau-admin), `user_teams` (coach), vide sinon (un officiel/officiel-admin n'édite aucun événement). |
 | `officialsAdmin` | `true` si le rôle `officiel-admin` est porté. |
-| `official` | Niveaux détenus par poste (`heldLevels`, lus depuis `user_diplomas`) si le rôle `officiel` est porté, sinon `null`. |
+| `official` | Niveaux détenus par poste (`heldLevels`, calculés sur les **diplômes effectifs**, voir plus haut) si le rôle `officiel` est porté, sinon `null`. |
 
 `GET /events/teams` (sélecteur/filtre d'équipe) renvoie, en plus des équipes
 éditables, **toutes les équipes** du club à un `officiel`/`officiel-admin`
@@ -144,18 +187,22 @@ rattachements peuvent changer sans reconnexion) :
 `GET /users` projette selon l'appelant
 (`UsersListResponse`, filtrage **serveur**, RGPD) :
 - `bureau-admin` → `{ scope: 'all', accounts: AccountDto[] }` (tous les
-  comptes, tous les champs, inchangé).
+  comptes, tous les champs).
 - `officiel-admin` sans `bureau-admin` → `{ scope: 'officiels', accounts:
-  OfficialAccountDto[] }` : **seuls les comptes portant `officiel`**,
-  réduits à `id`, `email`, `firstName`, `lastName`, `diplomas` — ni
-  naissance, ni licence, ni équipes, ni rôles.
+  OfficialAccountDto[] }` : les comptes portant `officiel` **ou ayant au
+  moins un diplôme** (coachs titulaires d'un DFA compris), réduits à `id`,
+  `email`, `firstName`, `lastName`, `diplomas` (code et date d'obtention) —
+  ni naissance, ni licence, ni équipes, ni rôles.
 
 Seule écriture ouverte à `officiel-admin` : `PUT /users/:id/diplomas`
-(remplacement complet des diplômes, `requireAnyRole('bureau-admin',
-'officiel-admin')`), sans révocation de session (l'éligibilité est relue à
-chaque requête, pas figée au login). Un `officiel-admin` ciblant un compte
-qui n'est pas `officiel` reçoit `404 USER_NOT_FOUND` (pas d'oracle
-d'existence sur les comptes hors de son périmètre). Voir aussi
+(remplacement complet, corps `{ diplomas: [{ code, obtainedAt }] }`,
+`requireAnyRole('bureau-admin', 'officiel-admin')`), sans révocation de
+session (l'éligibilité est relue à chaque requête, pas figée au login). Un
+`officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni
+diplômé) reçoit `404 USER_NOT_FOUND` (pas d'oracle d'existence) : il ne peut
+donc pas attribuer un **premier** diplôme à un compte sans rôle `officiel`
+(réservé au `bureau-admin`), mais peut retirer le dernier diplôme d'un tel
+compte, qui sort alors de son périmètre. Voir aussi
 [`comptes.md`](comptes.md).
 
 ## Contrat d'API
@@ -174,6 +221,20 @@ ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
 | `PUT /events/:id/officiels/verrou` | Verrouille (`officiel-admin` requis) ; `404 EVENT_NOT_FOUND` si inexistant ou invisible (entraînement hors périmètre éditable) ; `400 VALIDATION_ERROR` si un retenu n'est plus présent/éligible ; `409 MATCH_LOCKED` si déjà verrouillé ; `409 OFFICIALS_NOT_VALIDATED` si le volet est à valider. |
 | `DELETE /events/:id/officiels/verrou` | Déverrouille (`officiel-admin` requis ; même `404` que le verrouillage) ; réponses conservées, `retained` effacé. |
 
+Routes de l'écran Officiels (`apps/api/src/routes/officials.ts`, `officiel-admin`
+seul, `requireRole` côté serveur) :
+
+| Endpoint | Effet |
+|----------|-------|
+| `GET /officiels` | `OfficialsOverviewResponse` : `referenceYear` (année civile précédant la date du jour, Europe/Paris), `validityYears` (durée par code, `null` = sans péremption) et `people[]` triées nom/prénom, chacune `{ id, firstName, lastName, isOfficial, diplomas[] }`. Chaque diplôme porte `code`, `obtainedAt`, `active` (`null` pour un diplôme sans poste), `validity` (`valid` / `invalid` / `missing-date`) et `expiresAt`. Les personnes sans diplôme sont exclues. |
+| `PUT /officiels/durees-validite` | Remplacement complet `{ validityYears }` : toutes les clés requises, entier ≥ 1 ou `null`, sinon `400 VALIDATION_ERROR` ; renvoie les durées enregistrées. Effet immédiat sur l'éligibilité. |
+
+**Activité** : un diplôme à poste est actif si la personne a été **retenue**
+sur un match **verrouillé** dont la date tombe dans l'année de référence, au
+poste que ce diplôme ouvre (l'activité est par poste, pas par niveau). Calcul
+serveur à la lecture (`apps/api/src/officials/overview.ts`), jamais stocké ;
+un match déverrouillé ne compte plus.
+
 Codes d'erreur ajoutés à `EVENT_ERROR_CODES` : `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED` (voir
 [`evenements.md`](evenements.md) pour les codes déjà existants).
@@ -190,7 +251,7 @@ sur un match verrouillé (`409 MATCH_LOCKED`) ; `PUT /events/:id` rejette un cha
 `migrations/0006_officiels.sql` (voir commentaire d'en-tête pour le détail) :
 `user_roles` recréée avec un `CHECK` élargi à `officiel`/`officiel-admin`
 (SQLite ne modifie pas un `CHECK` en place) ; `user_diplomas` (diplômes d'un
-compte, `expires_at` réservé) ; `team_official_defaults` et `match_officials`
+compte) ; `team_official_defaults` et `match_officials`
 (satellites 1:1, colonnes de besoin identiques + `locked_at` sur le second) ;
 `event_official_responses` (PK `(event_id, user_id)`, `CHECK` couplant
 `response`/`post`/`retained`). `match_officials` est rétro-rempli à 0 × 0
@@ -198,7 +259,14 @@ pour les matchs déjà existants. `migrations/0008_evenements_validation.sql` aj
 `validated_at` et `validated_by` (FK `users`, `ON DELETE SET NULL`) à
 `match_officials` ; les lignes existantes sont **réputées validées** à la date de
 création de leur évènement, aucun match ne disparaît de la vue des officiels au
-déploiement.
+déploiement. `migrations/0010_officiels_validite.sql` ajoute la table
+`diplomas` (`code` + `validity_years`, amorcée avec les 14 codes et les durées
+FFBS connues : `UC_REGLE` 2 ans, `AJ` 4, `AI` 3, `DFA` 4, `EF1` 4, les autres
+sans péremption) et recrée `user_diplomas` : `diploma` devient une clé
+étrangère vers `diplomas(code)`, la colonne `obtained_at` est ajoutée (vide
+pour les lignes existantes, rien n'est inventé) ; les lignes `AF2` deviennent
+`AF2_B` (club baseball). Ajouter un diplôme reste une PR (contrat + `CHECK` de
+`diplomas` + ligne d'amorçage).
 
 ## Écran front
 `apps/web/src/app/pages/events/event-consultation-dialog.ts` est la
@@ -263,19 +331,44 @@ par la liste et le mois) : le statut personnel de l'officiel en priorité
 sinon l'effectif insuffisant (`warning`).
 
 Page Comptes (`apps/web/src/app/pages/accounts/`) : un `officiel-admin` sans
-`bureau-admin` voit une liste réduite aux officiels (`scope: 'officiels'`),
-sans les actions d'édition complète ; seule action disponible,
-`compte-diplomes-dialog.ts` (`PUT /users/:id/diplomas`). Le dialogue
-d'édition complet (`account-edit-dialog.ts`, réservé `bureau-admin`) porte en
-plus les cases `officiel`/`officiel-admin` et, si `officiel` est coché, les
-cases à cocher par diplôme (`OFFICIAL_DIPLOMAS`), enregistrées par un second
-appel dédié (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`.
+`bureau-admin` voit une liste réduite (`scope: 'officiels'` : comptes
+`officiel` ou diplômés), sans les actions d'édition complète ; seule action
+disponible, `account-diplomas-dialog.ts` (`PUT /users/:id/diplomas`). Le
+dialogue d'édition complet (`account-edit-dialog.ts`, réservé `bureau-admin`)
+porte en plus les cases `officiel`/`officiel-admin` et le bloc diplômes,
+affiché **quel que soit le rôle** du compte (c'est ainsi que le `bureau-admin`
+donne un DFA à un coach), enregistré par un second appel dédié
+(`saveDiplomasIfChanged`) distinct de `PUT /users/:id`. Les deux dialogues
+partagent le composant `app-diploma-fields`
+(`shared/officials/diploma-fields.ts`) : diplômes groupés par filière
+(`diplomasByTrack`), une case par diplôme et, pour chaque diplôme coché, un
+champ **date d'obtention** optionnel (pas dans le futur ; décocher efface la
+date). Les services HTTP sont `AccountsService`
+(`core/accounts/accounts.service.ts`) et `OfficialsAdminService`
+(`core/officials/officials-admin.service.ts`, `GET /officiels` et
+`PUT /officiels/durees-validite`).
+
+Écran Officiels (`apps/web/src/app/pages/officials/`, route `/officiels`
+gardée par `roleGuard('officiel-admin')`, `app-page` d'en-tête) : tableau
+natif, une ligne par personne × diplôme, nom et prénom fusionnés sur les
+lignes d'une même personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif
+(avec l'année de référence ; vide pour un diplôme sans poste), Dernière
+obtention (`dd/MM/yyyy`) et Valide / Non valide / Date manquante. Une
+personne qui détient un diplôme à poste sans le rôle `officiel` porte le tag
+« Sans rôle Officiel ». Même tableau sur mobile (colonnes compactées). États
+chargement, erreur (réessayer) et vide (renvoi vers Comptes). Un clic sur une
+personne ouvre `AccountDiplomasDialog` pour compléter une date ou renouveler,
+puis recharge la liste. Le bouton « Durées de validité » ouvre
+`validity-years-dialog.ts` : un champ en années par diplôme (vide = sans
+péremption), enregistré par un seul `PUT`, avec une note rappelant l'effet
+immédiat sur l'éligibilité. L'écran ne modifie rien lui-même.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
-Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
+Shell (`app.html`/`app.ts`) : entrée de menu « Officiels » (desktop et mobile)
+visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
 `officiel-admin` (`canSeeAccounts`), entrée « Événements » visible aussi à
 `officiel`/`officiel-admin` (`canSeeEvents`).
 
@@ -296,15 +389,30 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
   présents éligibles à retenir par poste, « Verrouiller » (ou
   « Déverrouiller »).
-- **Attribuer/modifier des diplômes** : `/comptes` (`bureau-admin` ou
-  `officiel-admin`), ouvrir le dialogue diplômes du compte officiel visé.
+- **Attribuer/modifier des diplômes et leur date d'obtention** : `/comptes`
+  (`bureau-admin` ou `officiel-admin`), ouvrir le dialogue diplômes du compte
+  visé, cocher le diplôme et saisir sa date.
+- **Suivre l'activité et la validité des diplômes** : `/officiels`
+  (`officiel-admin`) ; cliquer une personne pour compléter une date manquante
+  ou renouveler un diplôme.
+- **Régler la durée de validité d'un diplôme** : `/officiels`, bouton
+  « Durées de validité » (années ; vide = sans péremption).
 - **Attribuer le rôle `officiel`/`officiel-admin`** : `/comptes`, réservé
   `bureau-admin` (dialogue d'édition complet).
 
 ## Périmètre & limites connues
-- **Péremption des diplômes hors périmètre** : `user_diplomas.expires_at`
-  est une colonne réservée, ni lue ni écrite par cette version (DF-007,
-  DT-035).
+- **Éligibilité évaluée à la date du jour**, jamais à la date du match : un
+  diplôme qui expire entre l'ouverture d'un match et sa date rend inéligible
+  dès son expiration. Régler une durée s'applique immédiatement.
+- **Date manquante tolérée** : un diplôme à durée définie sans date reste
+  éligible (visible « Date manquante » sur l'écran Officiels).
+- **Pas d'historique des obtentions**, de pièces justificatives, de rappel
+  avant péremption ni de règles de recyclage FFBS ; l'écran Officiels n'a ni
+  filtre, ni recherche, ni export.
+- **Baseball et softball non distingués** : les variantes B/S d'un niveau
+  ouvrent le même poste ; pas de poste « opérateur de saisie » ; niveaux de
+  besoin limités à 1 et 2. Les diplômes OJ B5, OF1 B5 et CTF ne sont pas codés.
+- **Activité des coachs** non suivie (diplômes sans poste : cellule vide).
 - **Un seul niveau minimum par poste et par match** : pas de besoin
   hétérogène (ex. deux arbitres de niveaux différents sur un même match) ;
   c'est l'admin qui choisit qui retenir au verrouillage.
@@ -333,9 +441,9 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (`400 VALIDATION_ERROR` générique) : le front ne distingue pas *lequel*
   des retenus n'est plus présent/éligible, seulement qu'il faut revérifier
   la sélection.
-- **Diplômes codés en dur** dans `shared-contracts` (pas de référentiel en
-  base) : ajouter un diplôme est une PR (contrat + `CHECK` de migration),
-  choix YAGNI assumé (DT-035).
+- **Liste des diplômes codée** dans `shared-contracts` (poste, niveau, filière)
+  avec `CHECK` de migration : ajouter un diplôme est une PR ; seule la durée
+  de validité est réglable dans l'appli (DT-044).
 - **`resolveTeamScope` vide hors `coach`/`bureau-admin`** : un `officiel`/
   `officiel-admin` sans l'un de ces deux rôles n'édite aucun événement,
   même les siens.
@@ -350,6 +458,8 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (nominatif restreint, cohérence),
   [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volet officiels validé par l'`officiel-admin`),
+  [DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable)
+  (écran Officiels, activité, validité),
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
   (push).
 - Décisions techniques :
@@ -360,25 +470,34 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
   (événements, satellite),
   [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
-  (modèle détaillé), [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
+  (modèle détaillé), [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)
+  (table `diplomas`, date d'obtention, diplômes effectifs),
+  [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur), [DT-028](../decisions/decisions-techniques.md#dt-028-fake-d1-de-test-unique-référentiel--socle)
   (fake D1 unique).
 - Contrat partagé : `libs/shared-contracts/src/lib/officials.ts`,
+  `libs/shared-contracts/src/lib/diploma-validity.ts` (validité, aperçu),
   `libs/shared-contracts/src/lib/events.ts` (union `MatchEventDto`),
   `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
   `official-responses.ts`, `events.ts`, `clock.ts`, `pending-match-notification.ts`,
   `match-open-notification.ts`), `apps/api/src/officiels/requirement-rows.ts`,
-  `apps/api/src/routes/events.ts`, `apps/api/src/routes/users.ts`,
+  `apps/api/src/officials/` (`diplomas.ts`, `effective-diplomas.ts`,
+  `overview.ts`), `apps/api/src/routes/events.ts`,
+  `apps/api/src/routes/officials.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
-  `migrations/0008_evenements_validation.sql`.
+  `migrations/0008_evenements_validation.sql`,
+  `migrations/0010_officiels_validite.sql`.
 - Front : `apps/web/src/app/pages/events/event-consultation-dialog.ts`,
   `apps/web/src/app/pages/events/event-dialog.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `compte-diplomes-dialog.ts`),
+  `account-edit-dialog.ts`, `account-diplomas-dialog.ts`),
+  `apps/web/src/app/pages/officials/` (`officials.ts`,
+  `validity-years-dialog.ts`), `apps/web/src/app/core/accounts/accounts.service.ts`,
+  `apps/web/src/app/core/officials/officials-admin.service.ts`,
   `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
   `apps/web/src/app/shared/officials/` (`officials-display.ts`,
   `officials-need-fields.ts`, `official-status.ts`),
@@ -391,4 +510,4 @@ Shell (`app.html`/`app.ts`) : entrée de menu « Comptes » visible aussi à
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-16

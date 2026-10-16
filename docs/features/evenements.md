@@ -274,7 +274,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
   le contrat, le schéma ou l'écran livrés ici. Les limites propres aux
-  officiels (péremption des diplômes, notifications…) sont dans
+  officiels (validité des diplômes, notifications…) sont dans
   [`officiels.md`](officiels.md).
 - Filtres équipe/type de l'écran appliqués **côté client** sur la fenêtre
   déjà chargée (pas de nouvelle requête réseau au changement de filtre) —
@@ -344,4 +344,4 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-16
