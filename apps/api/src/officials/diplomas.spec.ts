@@ -43,4 +43,64 @@ describe('DiplomaRepository — durées de validité', () => {
     expect(db.diplomas.find((d) => d.code === 'AF1')!.validity_years).toBe(3);
     expect(await repo.validityYears()).toEqual(next);
   });
+
+  it('retainedPostsByUser : retenu sur match verrouillé de l’année seulement (bornes incluse/exclue, déverrouillé ignoré)', async () => {
+    const db = new FakeD1Database();
+    const ev = (id: string, startsAt: string) =>
+      db.events.push({
+        id,
+        team_id: 't',
+        type: 'match',
+        title: null,
+        starts_at: startsAt,
+        ends_at: startsAt,
+        meeting_at: null,
+        location: null,
+        notes: null,
+        created_at: '',
+        updated_at: '',
+      });
+    const lock = (eventId: string, lockedAt: string | null) =>
+      db.matchOfficials.push({
+        event_id: eventId,
+        arbitres_count: 1,
+        arbitres_min_level: null,
+        scoreurs_count: 1,
+        scoreurs_min_level: null,
+        locked_at: lockedAt,
+        validated_at: null,
+        validated_by: null,
+      });
+    const resp = (
+      eventId: string,
+      userId: string,
+      post: string,
+      retained: number,
+    ) =>
+      db.officialResponses.push({
+        event_id: eventId,
+        user_id: userId,
+        post,
+        response: 'available',
+        retained,
+        updated_at: '',
+      });
+    ev('e1', '2025-01-01T10:00');
+    lock('e1', 'x');
+    resp('e1', 'u1', 'arbitre', 1);
+    ev('e2', '2026-01-01T00:00');
+    lock('e2', 'x');
+    resp('e2', 'u1', 'scoreur', 1);
+    ev('e3', '2025-06-01T10:00');
+    lock('e3', null);
+    resp('e3', 'u2', 'arbitre', 1);
+    ev('e4', '2025-07-01T10:00');
+    lock('e4', 'x');
+    resp('e4', 'u2', 'arbitre', 0);
+    const map = await new DiplomaRepository(
+      db as unknown as D1Database,
+    ).retainedPostsByUser(2025);
+    expect([...(map.get('u1') ?? [])]).toEqual(['arbitre']);
+    expect(map.has('u2')).toBe(false);
+  });
 });

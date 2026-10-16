@@ -373,6 +373,34 @@ export class FakeStatement {
           .map((r) => ({ ...r })) as T[],
       };
     }
+    if (
+      sql.startsWith(
+        'SELECT DISTINCT r.user_id, r.post FROM event_official_responses r JOIN match_officials m',
+      )
+    ) {
+      const seen = new Set<string>();
+      const results: { user_id: string; post: string }[] = [];
+      for (const r of db.officialResponses) {
+        const event = db.events.find((e) => e.id === r.event_id);
+        const locked = db.matchOfficials.find(
+          (m) => m.event_id === r.event_id,
+        )?.locked_at;
+        if (
+          r.retained !== 1 ||
+          r.post === null ||
+          !locked ||
+          !event ||
+          event.starts_at < (a[0] as string) ||
+          event.starts_at >= (a[1] as string)
+        )
+          continue;
+        const key = `${r.user_id}|${r.post}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({ user_id: r.user_id, post: r.post });
+      }
+      return { results: results as T[] };
+    }
     if (sql.startsWith('SELECT * FROM team_official_defaults')) {
       return { results: [...db.teamOfficialDefaults] as T[] };
     }

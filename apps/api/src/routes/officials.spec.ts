@@ -1,0 +1,138 @@
+import { createApp } from '../app';
+import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
+import type { AppEnv } from '../bindings';
+import { UserRepository } from '../auth/users';
+import { hashPassword } from '../auth/password';
+import { DEFAULT_VALIDITY_YEARS } from '@pumas/shared-contracts';
+import type { OfficialsOverviewResponse, Role } from '@pumas/shared-contracts';
+
+function harness() {
+  const app = createApp();
+  const db = new FakeD1Database();
+  const env = {
+    DB: db,
+    SESSIONS: new FakeKVNamespace(),
+    SESSION_SECRET: 'test-secret-please-change',
+  } as unknown as AppEnv['Bindings'];
+  function client() {
+    let cookie = '';
+    return async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const headers = new Headers(init.headers);
+      if (cookie) headers.set('cookie', cookie);
+      const res = await app.request(path, { ...init, headers }, env);
+      const setCookie = res.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(';')[0];
+      return res;
+    };
+  }
+  return { client, repo: new UserRepository(env.DB) };
+}
+
+function json(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+async function seed(
+  h: ReturnType<typeof harness>,
+  email: string,
+  lastName: string,
+  roles: Role[],
+): Promise<string> {
+  const u = await h.repo.create({
+    email,
+    password: await hashPassword('password123'),
+    firstName: 'Sophie',
+    lastName,
+    birthDate: '1987-07-02',
+  });
+  await h.repo.updateAccount(u.id, {
+    firstName: 'Sophie',
+    lastName,
+    birthDate: '1987-07-02',
+    licenceNumber: null,
+    categoryId: null,
+    teamIds: [],
+    roles,
+  });
+  return u.id;
+}
+
+async function loginAs(h: ReturnType<typeof harness>, email: string) {
+  const cli = h.client();
+  await cli(
+    '/api/auth/login',
+    json('POST', { email, password: 'password123' }),
+  );
+  return cli;
+}
+
+describe('/officiels', () => {
+  it('401 anonyme, 403 bureau-admin et officiel, 200 officiel-admin avec people triées', async () => {
+    const h = harness();
+    await seed(h, 'ba@x.fr', 'Ba', ['bureau-admin']);
+    await seed(h, 'o@x.fr', 'Oo', ['officiel']);
+    await seed(h, 'oa@x.fr', 'Zed', ['officiel-admin']);
+    const b = await seed(h, 'b@x.fr', 'Bernard', ['officiel']);
+    const a = await seed(h, 'a@x.fr', 'Arnaud', ['coach']);
+    await h.repo.replaceDiplomas(b, [{ code: 'AF1', obtainedAt: null }]);
+    await h.repo.replaceDiplomas(a, [{ code: 'DFA', obtainedAt: null }]);
+
+    expect((await h.client()('/api/officiels')).status).toBe(401);
+    expect((await (await loginAs(h, 'ba@x.fr'))('/api/officiels')).status).toBe(
+      403,
+    );
+    expect((await (await loginAs(h, 'o@x.fr'))('/api/officiels')).status).toBe(
+      403,
+    );
+
+    const res = await (await loginAs(h, 'oa@x.fr'))('/api/officiels');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as OfficialsOverviewResponse;
+    expect(body.validityYears).toEqual(DEFAULT_VALIDITY_YEARS);
+    expect(body.people.map((p) => p.lastName)).toEqual(['Arnaud', 'Bernard']);
+    expect(body.people.map((p) => p.isOfficial)).toEqual([false, true]);
+  });
+
+  it('PUT /officiels/durees-validite : 200 et relecture, 400 si invalide, 403 pour un officiel', async () => {
+    const h = harness();
+    await seed(h, 'o@x.fr', 'Oo', ['officiel']);
+    await seed(h, 'oa@x.fr', 'Zed', ['officiel-admin']);
+    const oa = await loginAs(h, 'oa@x.fr');
+    const next = { ...DEFAULT_VALIDITY_YEARS, AI: 5 };
+
+    const res = await oa(
+      '/api/officiels/durees-validite',
+      json('PUT', { validityYears: next }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ validityYears: next });
+    const body = (await (
+      await oa('/api/officiels')
+    ).json()) as OfficialsOverviewResponse;
+    expect(body.validityYears.AI).toBe(5);
+
+    const bad = await oa(
+      '/api/officiels/durees-validite',
+      json('PUT', { validityYears: { ...next, AI: 0 } }),
+    );
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+
+    expect(
+      (
+        await (
+          await loginAs(h, 'o@x.fr')
+        )(
+          '/api/officiels/durees-validite',
+          json('PUT', { validityYears: next }),
+        )
+      ).status,
+    ).toBe(403);
+  });
+});

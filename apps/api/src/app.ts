@@ -6,6 +6,7 @@ import { usersRoute } from './routes/users';
 import { referentielRoute } from './routes/referentiel';
 import { eventsRoute } from './routes/events';
 import { pushRoute } from './routes/push';
+import { officialsRoute } from './routes/officials';
 
 /**
  * Fabrique l'application Hono du Worker `api` (Worker unique — DT-011).
@@ -31,6 +32,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', referentielRoute);
   app.route('/', eventsRoute);
   app.route('/', pushRoute);
+  app.route('/', officialsRoute);
 
   return app;
 }
