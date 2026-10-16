@@ -160,7 +160,7 @@
     mat-flat-button
     type="button"
     data-testid="save"
-    [disabled]="saving() || diplomaFields().hasFutureDate()"
+    [disabled]="saving() || diplomaFields().hasInvalidDate()"
     (click)="save()"
   >
     Enregistrer

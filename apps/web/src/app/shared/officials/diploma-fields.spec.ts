@@ -35,6 +35,17 @@ function setup(held: HeldDiplomaDto[] = []) {
     input.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
   };
+  /** Native `<input type="date">` holding an incomplete / invalid entry: `value` reads ''. */
+  const typeBadDate = (code: string, event: 'input' | 'blur') => {
+    const input = dateInput(code) as HTMLInputElement;
+    Object.defineProperty(input, 'validity', {
+      configurable: true,
+      value: { badInput: true },
+    });
+    input.value = '';
+    input.dispatchEvent(new Event(event));
+    fixture.detectChanges();
+  };
   const click = (code: string) => {
     checkbox(code)?.click();
     fixture.detectChanges();
@@ -46,6 +57,7 @@ function setup(held: HeldDiplomaDto[] = []) {
     checkbox,
     dateInput,
     typeDate,
+    typeBadDate,
     click,
   };
 }
@@ -92,7 +104,7 @@ describe('DiplomaFields', () => {
     ]);
     typeDate('AF1', '2023-03-14');
     expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
-    expect(host.fields().hasFutureDate()).toBe(false);
+    expect(host.fields().hasInvalidDate()).toBe(false);
     typeDate('AF1', '');
     expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: null }]);
     expect(dateInput('AF1')?.value).toBe('');
@@ -108,16 +120,46 @@ describe('DiplomaFields', () => {
     expect(dateInput('AF1')?.value).toBe('2023-03-14');
   });
 
-  it('une date après aujourd’hui lève hasFutureDate et affiche l’erreur', () => {
+  it('une date après aujourd’hui lève hasInvalidDate et affiche l’erreur', () => {
     const { host, el, typeDate } = setup([{ code: 'SF1', obtainedAt: null }]);
     typeDate('SF1', '2027-03-12');
-    expect(host.fields().hasFutureDate()).toBe(true);
+    expect(host.fields().hasInvalidDate()).toBe(true);
     expect(el.querySelector('mat-error')?.textContent).toContain(
       'La date ne peut pas être dans le futur.',
     );
     typeDate('SF1', '2026-10-16');
-    expect(host.fields().hasFutureDate()).toBe(false);
+    expect(host.fields().hasInvalidDate()).toBe(false);
     expect(el.querySelector('mat-error')).toBeNull();
+  });
+
+  it('une saisie incomplète ou invalide n’efface pas la date connue : erreur affichée et hasInvalidDate levé', () => {
+    const { host, el, typeBadDate, typeDate, dateInput } = setup([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+    ]);
+    typeBadDate('AF1', 'input');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
+    expect(host.fields().hasInvalidDate()).toBe(true);
+    expect(el.querySelector('mat-error')?.textContent).toContain(
+      'Date incomplète ou invalide.',
+    );
+    Object.defineProperty(dateInput('AF1') as HTMLInputElement, 'validity', {
+      configurable: true,
+      value: { badInput: false },
+    });
+    typeDate('AF1', '2024-05-02');
+    expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2024-05-02' }]);
+    expect(host.fields().hasInvalidDate()).toBe(false);
+    expect(el.querySelector('mat-error')).toBeNull();
+  });
+
+  it('une saisie partielle dans un champ vide est détectée à la sortie du champ ; décocher la retire', () => {
+    const { host, typeBadDate, click } = setup([
+      { code: 'SF1', obtainedAt: null },
+    ]);
+    typeBadDate('SF1', 'blur');
+    expect(host.fields().hasInvalidDate()).toBe(true);
+    click('SF1');
+    expect(host.fields().hasInvalidDate()).toBe(false);
   });
 
   it('décocher retire le diplôme et efface sa date', () => {
@@ -125,10 +167,10 @@ describe('DiplomaFields', () => {
       { code: 'AF1', obtainedAt: '2023-03-14' },
       { code: 'SF1', obtainedAt: '2027-01-01' },
     ]);
-    expect(host.fields().hasFutureDate()).toBe(true);
+    expect(host.fields().hasInvalidDate()).toBe(true);
     click('SF1');
     expect(host.held()).toEqual([{ code: 'AF1', obtainedAt: '2023-03-14' }]);
-    expect(host.fields().hasFutureDate()).toBe(false);
+    expect(host.fields().hasInvalidDate()).toBe(false);
     expect(dateInput('SF1')).toBeNull();
     click('SF1');
     expect(host.held()).toEqual([

@@ -220,7 +220,7 @@ export class AccountEditDialog {
       return;
     }
     // The future date is already flagged on its field; the server would refuse it.
-    if (this.diplomaFields().hasFutureDate()) return;
+    if (this.diplomaFields().hasInvalidDate()) return;
     this.banner.set(null);
     this.saving.set(true);
     if (this.rolesChangedForSelf()) {

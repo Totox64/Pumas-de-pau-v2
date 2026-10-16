@@ -65,7 +65,7 @@ export type AccountDiplomasDialogResult =
         mat-flat-button
         type="button"
         data-testid="save"
-        [disabled]="saving() || fields.hasFutureDate()"
+        [disabled]="saving() || fields.hasInvalidDate()"
         (click)="save()"
       >
         Enregistrer

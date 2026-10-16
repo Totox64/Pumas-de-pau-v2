@@ -1,4 +1,4 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, input, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -72,16 +72,22 @@ function invalidDate(value: string | null, today: string): boolean {
                 class="diploma-fields__date"
               >
                 <input
+                  #dateInput
                   matInput
                   type="date"
                   [max]="today()"
                   [ngModel]="obtainedAt(d.code) ?? ''"
-                  (ngModelChange)="setDate(d.code, $event)"
-                  [errorStateMatcher]="futureDate"
+                  (ngModelChange)="setDate(d.code, $event, dateInput)"
+                  (blur)="checkBadInput(d.code, dateInput)"
+                  [errorStateMatcher]="dateErrors[d.code]"
                   [attr.aria-label]="'Date d’obtention ' + d.short"
                   [attr.data-testid]="'date-' + d.code"
                 />
-                <mat-error>La date ne peut pas être dans le futur.</mat-error>
+                <mat-error>{{
+                  badInput().has(d.code)
+                    ? 'Date incomplète ou invalide.'
+                    : 'La date ne peut pas être dans le futur.'
+                }}</mat-error>
               </mat-form-field>
             }
           </div>
@@ -143,16 +149,31 @@ export class DiplomaFields {
   readonly held = model<HeldDiplomaDto[]>([]);
   readonly today = input<string>(clubToday());
 
-  /** At least one checked diploma carries a date after `today`. */
-  readonly hasFutureDate = computed<boolean>(() =>
-    this.held().some((h) => invalidDate(h.obtainedAt, this.today())),
+  /**
+   * Checked diplomas whose date field holds an incomplete or invalid entry
+   * (native `validity.badInput`): the browser then reports an empty value,
+   * which must neither erase the known date nor be saved as "no date".
+   */
+  protected readonly badInput = signal<ReadonlySet<DiplomaCode>>(new Set());
+
+  /** At least one checked diploma carries a date after `today`, or an unreadable entry. */
+  readonly hasInvalidDate = computed<boolean>(
+    () =>
+      this.badInput().size > 0 ||
+      this.held().some((h) => invalidDate(h.obtainedAt, this.today())),
   );
 
   protected readonly groups = diplomasByTrack();
-  protected readonly futureDate: ErrorStateMatcher = {
-    isErrorState: (control) =>
-      invalidDate(control?.value ?? null, this.today()),
-  };
+  protected readonly dateErrors = Object.fromEntries(
+    OFFICIAL_DIPLOMAS.map(({ code }) => [
+      code,
+      {
+        isErrorState: (control) =>
+          this.badInput().has(code) ||
+          invalidDate(control?.value ?? null, this.today()),
+      } satisfies ErrorStateMatcher,
+    ]),
+  ) as Record<DiplomaCode, ErrorStateMatcher>;
 
   protected isHeld(code: DiplomaCode): boolean {
     return this.held().some((h) => h.code === code);
@@ -164,6 +185,7 @@ export class DiplomaFields {
 
   protected toggle(code: DiplomaCode, checked: boolean): void {
     if (checked === this.isHeld(code)) return;
+    if (!checked) this.markBadInput(code, false);
     this.emit(
       checked
         ? [...this.held(), { code, obtainedAt: null }]
@@ -171,12 +193,36 @@ export class DiplomaFields {
     );
   }
 
-  protected setDate(code: DiplomaCode, value: string): void {
+  /** An unreadable entry keeps the known date and is flagged instead. */
+  protected setDate(
+    code: DiplomaCode,
+    value: string,
+    field: HTMLInputElement,
+  ): void {
+    if (this.checkBadInput(code, field)) return;
     this.emit(
       this.held().map((h) =>
         h.code === code ? { code, obtainedAt: value || null } : h,
       ),
     );
+  }
+
+  /**
+   * Reads the field's native `validity.badInput` (also on blur: a partial
+   * entry in an empty field fires no value change) and records it.
+   */
+  protected checkBadInput(code: DiplomaCode, field: HTMLInputElement): boolean {
+    const bad = field.validity.badInput;
+    this.markBadInput(code, bad);
+    return bad;
+  }
+
+  private markBadInput(code: DiplomaCode, bad: boolean): void {
+    if (this.badInput().has(code) === bad) return;
+    const next = new Set(this.badInput());
+    if (bad) next.add(code);
+    else next.delete(code);
+    this.badInput.set(next);
   }
 
   /** Emits the list in contract order (`OFFICIAL_DIPLOMAS`), for a stable body. */
