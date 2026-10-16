@@ -45,4 +45,19 @@ describe('EffectiveDiplomas', () => {
       vi.useRealTimers();
     }
   });
+
+  it('lazy : ne lit la table qu’au premier appel, puis renvoie la même instance', async () => {
+    const db = new FakeD1Database();
+    const prepare = vi.spyOn(db, 'prepare');
+    const load = EffectiveDiplomas.lazy(
+      db as unknown as D1Database,
+      '2026-10-16',
+    );
+    expect(prepare).not.toHaveBeenCalled();
+    const [first, second] = await Promise.all([load(), load()]);
+    expect(first).toBe(second);
+    expect(await load()).toBe(first);
+    expect(first.today).toBe('2026-10-16');
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
 });

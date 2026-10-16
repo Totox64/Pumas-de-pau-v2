@@ -46,7 +46,10 @@ import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-not
 import { OfficialResponseRepository } from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
-import { EffectiveDiplomas } from '../officials/effective-diplomas';
+import {
+  EffectiveDiplomas,
+  type EffectiveDiplomasLoader,
+} from '../officials/effective-diplomas';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
@@ -59,11 +62,15 @@ import { TeamRepository } from '../referentiel/teams';
  * through the pure projections of `access.ts`.
  */
 
-/** Effective diplomas and the caller's access, both resolved once per request. */
+/**
+ * The caller's access, and a memoized loader of the effective diplomas: they
+ * are read at most once per request, only when the caller is an `officiel` or
+ * the route needs the club officials.
+ */
 async function resolveRequest(
   c: Context<AppEnv>,
-): Promise<{ access: CallerAccess; effective: EffectiveDiplomas }> {
-  const effective = await EffectiveDiplomas.load(c.env.DB);
+): Promise<{ access: CallerAccess; effective: EffectiveDiplomasLoader }> {
+  const effective = EffectiveDiplomas.lazy(c.env.DB);
   return {
     access: await resolveAccess(c.env.DB, c.get('session'), effective),
     effective,
@@ -73,10 +80,14 @@ async function resolveRequest(
 /** Club officials (`officiel` accounts + effective diplomas), indexed by id — loaded once per request. */
 async function loadOfficials(
   db: D1Database,
-  effective: EffectiveDiplomas,
+  loadEffective: EffectiveDiplomasLoader,
 ): Promise<OfficialsIndex> {
+  const [accounts, effective] = await Promise.all([
+    new UserRepository(db).listOfficials(),
+    loadEffective(),
+  ]);
   return indexOfficials(
-    (await new UserRepository(db).listOfficials()).map((u) => ({
+    accounts.map((u) => ({
       id: u.id,
       firstName: u.firstName,
       lastName: u.lastName,

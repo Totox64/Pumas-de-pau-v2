@@ -265,6 +265,32 @@ describe('GET /events/teams', () => {
   });
 });
 
+describe('/events — diplômes effectifs chargés à la demande', () => {
+  const diplomaReads = (prepare: { mock: { calls: unknown[][] } }) =>
+    prepare.mock.calls.filter(([sql]) => String(sql).includes('FROM diplomas'))
+      .length;
+
+  it('coach : GET /events/teams et POST /events ne lisent pas la table diplomas', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const prepare = vi.spyOn(h.db, 'prepare');
+    expect((await coach('/api/events/teams')).status).toBe(200);
+    expect(
+      (await coach('/api/events', json('POST', { ...INPUT, ...FUTURE })))
+        .status,
+    ).toBe(201);
+    expect(diplomaReads(prepare)).toBe(0);
+  });
+
+  it('officiel : GET /events lit la table diplomas une seule fois (accès + officiels du club)', async () => {
+    const h = harness();
+    const { cli } = await loginOfficial(h, 'o@x.fr', ['AF1']);
+    const prepare = vi.spyOn(h.db, 'prepare');
+    expect((await cli(WINDOW)).status).toBe(200);
+    expect(diplomaReads(prepare)).toBe(1);
+  });
+});
+
 describe('GET /events', () => {
   async function seedEvents(h: ReturnType<typeof harness>) {
     const a = await h.events.create(

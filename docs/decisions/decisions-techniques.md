@@ -723,11 +723,11 @@ courant**, pas l'historique du raisonnement.
   en `AF2_B` ; la validité est calculée à la lecture, jamais stockée. Le contrat garde la liste
   codée (poste, niveau, filière), la borne `VALIDITY_YEARS_MAX` et les règles pures
   (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration (concordance testée). Côté
-  API, `EffectiveDiplomas` (chargé une fois par requête, date du club) est le **seul** point qui
-  retire les diplômes périmés ; `resolveAccess`, les candidats, la notification « Match à
-  pourvoir » et `/auth/me` passent par lui. `GET /officiels` et `PUT /officiels/durees-validite`
-  (`officiel-admin`) ; activité calculée par requête sur les retenus des matchs verrouillés,
-  jamais stockée. Sélecteurs de besoin plafonnés (`REQUIREMENT_MAX_LEVEL = 2`).
+  API, `EffectiveDiplomas` (chargé à la demande, au plus une fois par requête, date du club)
+  est le **seul** point qui retire les diplômes périmés ; `resolveAccess`, les candidats, la
+  notification « Match à pourvoir » et `/auth/me` passent par lui. `GET /officiels` et
+  `PUT /officiels/durees-validite` (`officiel-admin`) ; activité calculée par requête sur les
+  retenus des matchs verrouillés, jamais stockée. Niveau de besoin max `REQUIREMENT_MAX_LEVEL = 2`.
 - **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite
   qu'un appelant oublie la péremption.
 - **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`

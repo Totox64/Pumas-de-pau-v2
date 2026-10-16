@@ -73,7 +73,7 @@ describe('resolveAccess', () => {
       { user_id: 'u1', diploma: 'AF2_B', obtained_at: null },
       { user_id: 'u1', diploma: 'UC_REGLE', obtained_at: null },
     );
-    const effective = await EffectiveDiplomas.load(
+    const effective = EffectiveDiplomas.lazy(
       db as unknown as D1Database,
       '2026-10-16',
     );
@@ -117,8 +117,20 @@ describe('resolveAccess', () => {
     const access = await resolveAccess(
       db as unknown as D1Database,
       { userId: 'u1', email: 'x', roles: ['officiel'] },
-      await EffectiveDiplomas.load(db as unknown as D1Database, '2026-10-16'),
+      EffectiveDiplomas.lazy(db as unknown as D1Database, '2026-10-16'),
     );
     expect(access.official).toEqual({ arbitre: 1, scoreur: 1 });
+  });
+
+  it('sans rôle officiel, ne charge pas les diplômes effectifs', async () => {
+    const db = new FakeD1Database();
+    const load = vi.fn();
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'u1', email: 'x', roles: ['coach', 'officiel-admin'] },
+      load,
+    );
+    expect(access.official).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 });
