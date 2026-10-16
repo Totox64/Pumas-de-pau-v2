@@ -74,10 +74,10 @@ describe('ValidityYearsDialog', () => {
     expect(save().disabled).toBe(true);
   });
 
-  it('accepte 99, refuse 100 ; le champ porte min=1 et max=99', () => {
+  it('accepte 99, refuse 100 ; champ texte à clavier numérique', () => {
     const { type, input, save } = setup();
-    expect(input('AI').min).toBe('1');
-    expect(input('AI').max).toBe('99');
+    expect(input('AI').type).toBe('text');
+    expect(input('AI').inputMode).toBe('numeric');
     type('AI', '99');
     expect(save().disabled).toBe(false);
     type('AI', '100');
@@ -89,6 +89,18 @@ describe('ValidityYearsDialog', () => {
     type('AI', '1.5');
     expect(save().disabled).toBe(true);
   });
+
+  it.each(['4a', '-', '2e', '+3', '3 ans'])(
+    'refuse une saisie non numérique (%s) au lieu de l’enregistrer « sans péremption »',
+    (value) => {
+      const { type, el, save } = setup();
+      type('AI', value);
+      expect(el.querySelector('mat-error')?.textContent).toContain(
+        'Un nombre entier de 1 à 99 ans, ou vide.',
+      );
+      expect(save().disabled).toBe(true);
+    },
+  );
 
   it('enregistre toutes les clés (null pour les vides) puis ferme avec le résultat', () => {
     const { type, save, http, close } = setup();

@@ -33,16 +33,22 @@ export type ValidityYearsDialogResult = {
   readonly validityYears: ValidityYears;
 };
 
-/** A whole number from 1 to {@link VALIDITY_YEARS_MAX}, or empty (no expiry). */
-function wholeYears(control: AbstractControl): ValidationErrors | null {
-  const value: unknown = control.value;
-  if (value === null || value === '') return null;
-  return typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= 1 &&
-    value <= VALIDITY_YEARS_MAX
-    ? null
-    : { years: true };
+/**
+ * Reads a typed duration: empty → `null` (no expiry), a whole number from 1
+ * to {@link VALIDITY_YEARS_MAX} → that number, anything else → `undefined`
+ * (invalid). Parsed by hand from a text field: a native number field reports
+ * an unparsable entry (« 4a », « - », « 2e ») as empty, i.e. "no expiry".
+ */
+function parseYears(raw: string): number | null | undefined {
+  const text = raw.trim();
+  if (text === '') return null;
+  if (!/^\d+$/.test(text)) return undefined;
+  const years = Number(text);
+  return years >= 1 && years <= VALIDITY_YEARS_MAX ? years : undefined;
+}
+
+function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
+  return parseYears(control.value) === undefined ? { years: true } : null;
 }
 
 /**
@@ -93,17 +99,19 @@ function wholeYears(control: AbstractControl): ValidationErrors | null {
               >
                 <input
                   matInput
-                  type="number"
-                  min="1"
-                  max="99"
-                  step="1"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
                   [formControl]="controls[d.code]"
                   [errorStateMatcher]="liveErrors"
                   [attr.aria-label]="'Durée de validité ' + d.short"
                   [attr.data-testid]="'years-' + d.code"
                 />
                 <span matTextSuffix>ans</span>
-                <mat-error>Un nombre entier de 1 à 99 ans, ou vide.</mat-error>
+                <mat-error
+                  >Un nombre entier de 1 à {{ yearsMax }} ans, ou
+                  vide.</mat-error
+                >
               </mat-form-field>
             </div>
           }
@@ -228,14 +236,16 @@ export class ValidityYearsDialog {
   private readonly officials = inject(OfficialsAdminService);
 
   protected readonly groups = diplomasByTrack();
+  protected readonly yearsMax = VALIDITY_YEARS_MAX;
   protected readonly controls = Object.fromEntries(
     DIPLOMA_CODES.map((code) => [
       code,
-      new FormControl<number | null>(this.data.validityYears[code], {
+      new FormControl<string>(String(this.data.validityYears[code] ?? ''), {
+        nonNullable: true,
         validators: wholeYears,
       }),
     ]),
-  ) as Record<DiplomaCode, FormControl<number | null>>;
+  ) as Record<DiplomaCode, FormControl<string>>;
   /** Validation on typing, without waiting for the field to be touched. */
   protected readonly liveErrors: ErrorStateMatcher = {
     isErrorState: (control) => !!control?.invalid,
@@ -250,7 +260,10 @@ export class ValidityYearsDialog {
   protected save(): void {
     if (this.invalid()) return;
     const validityYears = Object.fromEntries(
-      DIPLOMA_CODES.map((code) => [code, this.controls[code].value]),
+      DIPLOMA_CODES.map((code) => [
+        code,
+        parseYears(this.controls[code].value),
+      ]),
     ) as ValidityYears;
     this.saving.set(true);
     this.errorMessage.set(null);

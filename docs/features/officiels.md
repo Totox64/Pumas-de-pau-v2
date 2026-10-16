@@ -361,8 +361,10 @@ personne qui détient un diplôme à poste sans le rôle `officiel` porte le tag
 chargement, erreur (réessayer) et vide (renvoi vers Comptes). Un clic sur une
 personne ouvre `AccountDiplomasDialog` pour compléter une date ou renouveler,
 puis recharge la liste. Le bouton « Durées de validité » ouvre
-`validity-years-dialog.ts` : un champ en années par diplôme (entier de 1 à
-99, vide = sans péremption), enregistré par un seul `PUT`, avec une note
+`validity-years-dialog.ts` : un champ en années par diplôme (champ texte à
+clavier numérique, entier de 1 à `VALIDITY_YEARS_MAX` = 99, vide = sans
+péremption ; toute autre saisie est une erreur qui bloque l'enregistrement),
+enregistré par un seul `PUT`, avec une note
 rappelant l'effet immédiat sur l'éligibilité. L'écran ne modifie rien lui-même.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
