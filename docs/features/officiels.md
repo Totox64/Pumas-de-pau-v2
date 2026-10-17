@@ -201,10 +201,11 @@ session (l'éligibilité est relue à chaque requête, pas figée au login). Un
 `404 USER_NOT_FOUND` (pas d'oracle d'existence). Un coach, déjà dans le
 périmètre, reçoit donc directement son premier diplôme. Depuis l'interface, un
 autre compte n'y entre qu'en recevant le rôle `officiel` ou `coach`, que le
-`bureau-admin` donne sur `/comptes`. L'`officiel-admin` peut retirer le dernier diplôme d'un compte
-qui n'a aucun de ces deux rôles : ce compte sort alors de son périmètre. Le
-`bureau-admin` est autorisé sur l'API sans limite de périmètre, mais n'a pas
-d'écran de saisie (`/officiels` est réservé à l'`officiel-admin`).
+`bureau-admin` donne sur `/comptes`. L'`officiel-admin` peut retirer le
+dernier diplôme d'un compte qui n'a aucun de ces deux rôles : ce compte sort
+alors de son périmètre. Le `bureau-admin` est autorisé sur l'API sans limite de
+périmètre, mais n'a pas d'écran de saisie (`/officiels` est réservé à
+l'`officiel-admin`).
 
 ## Contrat d'API
 `libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,
