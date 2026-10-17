@@ -99,7 +99,6 @@ describe('AccountEditDialog', () => {
         'bureau-admin': false,
       },
     });
-    expect(c['held']()).toEqual([]);
     c['form'].controls.licenceNumber.setValue(null);
     c['save']();
     const req = http.expectOne('/api/users/a');
@@ -164,7 +163,7 @@ describe('AccountEditDialog', () => {
     );
   });
 
-  it('avertit dès qu’un de ses propres rôles change, entre Rôles et Diplômes', () => {
+  it('avertit dès qu’un de ses propres rôles change, sous les rôles', () => {
     const { fixture, el } = setup(true);
     const c = fixture.componentInstance;
     expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
@@ -177,9 +176,7 @@ describe('AccountEditDialog', () => {
     expect(
       live?.previousElementSibling?.classList.contains('account-edit__roles'),
     ).toBe(true);
-    expect(
-      live?.nextElementSibling?.classList.contains('account-edit__roles'),
-    ).toBe(true);
+    expect(live?.nextElementSibling).toBeNull();
     // Back to the initial role set: the warning disappears.
     c['form'].controls.roles.controls.coach.setValue(true);
     fixture.detectChanges();
@@ -229,40 +226,6 @@ describe('AccountEditDialog', () => {
     });
   });
 
-  it('enregistre ses diplômes avant ses propres rôles, dont le PUT révoque la session', () => {
-    const { fixture, http, close } = setup(true);
-    const c = fixture.componentInstance;
-    c['form'].controls.roles.controls.coach.setValue(false);
-    c['held'].set([{ code: 'AF1', obtainedAt: null }]);
-    c['save']();
-    http.expectNone('/api/users/a');
-    const dipl = http.expectOne('/api/users/a/diplomas');
-    const held = [{ code: 'AF1', obtainedAt: null }] as const;
-    expect(dipl.request.body).toEqual({ diplomas: held });
-    dipl.flush({ diplomas: held });
-    http
-      .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: held } });
-    expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
-  });
-
-  it('n’envoie pas ses propres rôles si ses diplômes échouent', () => {
-    const { fixture, http, el, close } = setup(true);
-    const c = fixture.componentInstance;
-    c['form'].controls.roles.controls.coach.setValue(false);
-    c['held'].set([{ code: 'AF1', obtainedAt: null }]);
-    c['save']();
-    http
-      .expectOne('/api/users/a/diplomas')
-      .flush(null, { status: 500, statusText: 'Server Error' });
-    http.expectNone('/api/users/a');
-    fixture.detectChanges();
-    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
-      'Diplômes non enregistrés',
-    );
-    expect(close).not.toHaveBeenCalled();
-  });
-
   it('délègue la suppression au dialogue dédié et ferme sur succès', () => {
     const deleteOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
     const { fixture, close } = setup(false, deleteOpen);
@@ -271,96 +234,22 @@ describe('AccountEditDialog', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
 
-  it('enregistre les diplômes via un second appel seulement s’ils changent, en gardant les dates connues', () => {
+  it('n’offre aucune saisie de diplômes : seul PUT /users/:id part, les diplômes renvoyés par le serveur sont conservés', () => {
     const held = [{ code: 'AF1', obtainedAt: '2023-03-14' }] as const;
-    const { fixture, http, close } = setup(false, vi.fn(), {
-      diplomas: held,
-    });
-    const c = fixture.componentInstance;
-    c['save']();
-    http
-      .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: held } });
-    http.expectNone('/api/users/a/diplomas');
-    expect(close).toHaveBeenCalledWith({
-      kind: 'updated',
-      account: expect.objectContaining({ diplomas: held }),
-    });
-    close.mockClear();
-    c['held'].set([
-      { code: 'AF1', obtainedAt: '2023-03-14' },
-      { code: 'AF2_B', obtainedAt: null },
-    ]);
-    c['save']();
-    http
-      .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: held } });
-    const req = http.expectOne('/api/users/a/diplomas');
-    const next = [
-      { code: 'AF1', obtainedAt: '2023-03-14' },
-      { code: 'AF2_B', obtainedAt: null },
-    ];
-    expect(req.request.body).toEqual({ diplomas: next });
-    req.flush({ diplomas: next });
-    expect(close).toHaveBeenCalledWith({
-      kind: 'updated',
-      account: expect.objectContaining({ diplomas: next }),
-    });
-  });
-
-  it('affiche le bloc diplômes (cases + dates) pour un compte sans rôle officiel, avec la note sur le rôle Officiel', () => {
-    const { el } = setup();
-    const block = el.querySelector('app-diploma-fields');
-    expect(block).not.toBeNull();
-    expect(block?.querySelectorAll('mat-checkbox')).toHaveLength(14);
-    expect(el.textContent).toContain(
-      "n'ouvrent un accès qu'avec le rôle Officiel",
-    );
-  });
-
-  it('changer seulement une date d’obtention déclenche PUT /users/:id/diplomas', async () => {
-    const held = [{ code: 'DFA', obtainedAt: '2023-03-14' }] as const;
     const { fixture, http, el, close } = setup(false, vi.fn(), {
       diplomas: held,
     });
-    await fixture.whenStable();
-    const date = el.querySelector(
-      '[data-testid="date-DFA"]',
-    ) as HTMLInputElement;
-    expect(date.value).toBe('2023-03-14');
-    date.value = '2025-09-01';
-    date.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    expect(el.querySelector('app-diploma-fields')).toBeNull();
+    expect(el.querySelectorAll('form legend')).toHaveLength(1);
     fixture.componentInstance['save']();
-    http
-      .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: held } });
-    const req = http.expectOne('/api/users/a/diplomas');
-    const next = [{ code: 'DFA', obtainedAt: '2025-09-01' }];
-    expect(req.request.body).toEqual({ diplomas: next });
-    req.flush({ diplomas: next });
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body).not.toHaveProperty('diplomas');
+    req.flush({ account: { ...ACCOUNT, diplomas: held } });
+    http.expectNone('/api/users/a/diplomas');
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: next }),
+      account: { ...ACCOUNT, diplomas: held },
     });
-  });
-
-  it('n’envoie rien tant qu’une date d’obtention est dans le futur', () => {
-    const { fixture, http, el } = setup(false, vi.fn(), {
-      diplomas: [{ code: 'DFA', obtainedAt: null }],
-    });
-    const date = el.querySelector(
-      '[data-testid="date-DFA"]',
-    ) as HTMLInputElement;
-    date.value = '2999-01-01';
-    date.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(
-      (el.querySelector('[data-testid="save"]') as HTMLButtonElement).disabled,
-    ).toBe(true);
-    fixture.componentInstance['save']();
-    http.expectNone('/api/users/a');
-    http.expectNone('/api/users/a/diplomas');
   });
 
   it('le bouton du bandeau USER_NOT_FOUND ferme en signalant que la liste est périmée', () => {

@@ -2,8 +2,8 @@
 
 ## Résumé
 Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
-**tous les comptes** inscrits (identité, licence, catégorie, équipes, rôles,
-diplômes) et peut en supprimer un. Le modèle de droits
+**tous les comptes** inscrits (identité, licence, catégorie, équipes, rôles ;
+diplômes affichés en lecture seule) et peut en supprimer un. Le modèle de droits
 est fait de **rôles indépendants et cumulables** (`joueur` / `coach` /
 `officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
 hiérarchique unique.
@@ -15,8 +15,8 @@ pas, et donnait implicitement au bureau des accès coach qu'il n'avait pas
 forcément. Cette feature lève aussi la réserve DF-005 (attribution des rôles
 réservée à l'API, sans écran) et porte la révision de DF-001 (le cadre du MVP
 passe de 4 cercles à `public` + rôles cumulables). Les diplômes des
-officiels (DF-007) restent saisissables par l'`officiel-admin`, mais depuis
-l'écran `/officiels` et non depuis cette page (DF-011). Décision de fond :
+officiels (DF-007) se saisissent uniquement depuis l'écran `/officiels` de
+l'`officiel-admin` (DF-011) ; cette page les affiche en lecture seule. Décision de fond :
 [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin).
 Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
 [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
@@ -154,19 +154,16 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   compris après une reconnexion (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
-  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et
-  le bloc diplômes, affiché quel que soit le rôle : une case par diplôme et,
-  pour chaque diplôme coché, une date d'obtention optionnelle, via le
-  composant partagé `app-diploma-fields`) ; la case `bureau-admin` est
-  désactivée sur son propre compte. Si l'appelant modifie un de ses propres
+  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**) ;
+  la case `bureau-admin` est désactivée sur son propre compte. Les diplômes
+  ne s'y saisissent pas. L'enregistrement fait un seul `PUT /users/:id`.
+  Si l'appelant modifie un de ses propres
   rôles (`bureau-admin` étant verrouillé pour soi), un encadré « Vous
-  modifiez vos propres rôles » s'affiche entre les blocs Rôles et Diplômes
-  dès la case cochée/décochée (disparaît si le set de rôles revient à
-  l'initial) ; « Enregistrer » envoie directement, sans confirmation
-  supplémentaire. À l'enregistrement, si ses diplômes ont aussi changé, ils
-  sont envoyés **avant** le `PUT /users/:id`, qui révoque sa propre session
-  (DT-032) : si l'envoi des diplômes échoue, rien n'est envoyé (bandeau «
-  Diplômes non enregistrés — Rien n'a été enregistré »). Au succès, le
+  modifiez vos propres rôles » s'affiche sous le bloc Rôles, dernier élément
+  du formulaire, dès la case cochée/décochée (disparaît si le set de rôles
+  revient à l'initial) ; « Enregistrer » envoie directement, sans
+  confirmation supplémentaire. Ce `PUT /users/:id` révoque sa propre session
+  (DT-032) : au succès, le
   dialogue ferme avec `{ kind: 'self-roles-updated' }` ; la page appelle
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
@@ -176,10 +173,10 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
   `CompteDeleteDialog`, qui exige de **saisir le mot `SUPPRIMER`** pour
   activer le bouton de confirmation ; le bouton supprimer est également
-  désactivé sur son propre compte. La modale « Diplômes » à date d'obtention
-  (`AccountDiplomasDialog`) n'est pas ouverte d'ici : elle vit dans
-  `pages/officials/` et s'ouvre depuis l'écran `/officiels` — voir
-  [`officiels.md`](officiels.md).
+  désactivé sur son propre compte. La liste affiche les diplômes de chaque
+  compte en chips, en lecture seule ; la saisie (modale
+  `AccountDiplomasDialog` à date d'obtention) vit dans `pages/officials/` et
+  s'ouvre depuis l'écran `/officiels` — voir [`officiels.md`](officiels.md).
 - `pages/bureau-admin-hub/` : hub de l'espace bureau, deux cartes de
   navigation (`shared/nav-card/`) vers Référentiel et Comptes (pas de fetch),
   en-tête `app-page`.
@@ -201,7 +198,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
 |---|---|---|---|
 | `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`. | `200` |
 | `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
-| `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; l'attribution d'un premier diplôme à un tel compte reste au `bureau-admin`. | `200 { diplomas }` |
+| `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
 | `DELETE /users/:id` | `bureau-admin` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
@@ -216,8 +213,8 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | `LAST_ADMIN_FORBIDDEN` | 409 | L'opération (retrait du rôle ou suppression) laisserait zéro compte `bureau-admin`. |
 
 `PUT /users/:id` porte l'ensemble des champs éditables hors diplômes, rôles
-compris ; `PUT /users/:id/diplomas` est le second et seul autre chemin
-d'écriture (détail dans [`officiels.md`](officiels.md)).
+compris ; `PUT /users/:id/diplomas` est le seul autre chemin d'écriture, utilisé
+par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 
 ## Garde-fous serveur (non contournables par le front)
 - **Pas d'auto-retrait de `bureau-admin`, pas d'auto-suppression** : un
@@ -248,9 +245,9 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   ouvrir « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
 - **Gérer les diplômes des officiels et leurs dates d'obtention** : en
   `officiel-admin`, ouvrir « Officiels » (`/officiels`) puis la modale
-  Diplômes de la personne — voir [`officiels.md`](officiels.md) ; en
-  `bureau-admin`, dans le dialogue d'édition d'un compte sur `/comptes`. Les
-  deux écrivent `PUT /users/:id/diplomas`.
+  Diplômes de la personne — voir [`officiels.md`](officiels.md). Pour qu'un
+  compte sans diplôme y figure, lui donner d'abord le rôle `officiel` ou
+  `coach` sur `/comptes`.
 - **Attribuer ou retirer un rôle** (réservé `bureau-admin`) : ouvrir le
   compte concerné, cocher/décocher un rôle, enregistrer — le compte visé
   perd immédiatement ses sessions actives si ses rôles changent, et reçoit
@@ -315,8 +312,6 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
   `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`, `compte-delete-dialog.ts`),
-  `apps/web/src/app/pages/officials/account-diplomas-dialog.ts`,
-  `apps/web/src/app/shared/officials/diploma-fields.ts`,
   `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,

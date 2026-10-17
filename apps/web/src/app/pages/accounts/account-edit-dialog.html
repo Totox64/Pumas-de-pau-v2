@@ -129,12 +129,6 @@
       </div>
       }
     </div>
-    <fieldset class="account-edit__roles">
-      <legend>
-        Diplômes <span>— n'ouvrent un accès qu'avec le rôle Officiel</span>
-      </legend>
-      <app-diploma-fields [(held)]="held" />
-    </fieldset>
   </form>
 </mat-dialog-content>
 
@@ -160,7 +154,7 @@
     mat-flat-button
     type="button"
     data-testid="save"
-    [disabled]="saving() || diplomaFields().hasInvalidDate()"
+    [disabled]="saving()"
     (click)="save()"
   >
     Enregistrer

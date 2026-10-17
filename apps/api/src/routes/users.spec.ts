@@ -312,13 +312,14 @@ describe('/users — périmètre officiel-admin', () => {
     );
   });
 
-  it('officiel-admin : édite les diplômes des comptes avec rôle officiel OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404', async () => {
+  it('officiel-admin : édite les diplômes des comptes avec rôle officiel ou coach OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
     const coach = await seed(h.repo, 'coach@x.fr', ['coach']);
     await h.repo.replaceDiplomas(coach, [
       { code: 'DFA', obtainedAt: '2023-06-11' },
     ]);
+    const newCoach = await seed(h.repo, 'nc@x.fr', ['coach']);
     const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     const oa = await loginAs(h, 'oa@x.fr');
@@ -343,6 +344,14 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
+          `/api/users/${newCoach}/diplomas`,
+          json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await oa(
           `/api/users/${joueur}/diplomas`,
           json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
         )
@@ -358,7 +367,7 @@ describe('/users — périmètre officiel-admin', () => {
     );
   });
 
-  it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur les seuls officiels (404 sinon), sans révoquer les sessions', async () => {
+  it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur son seul périmètre (404 sinon), sans révoquer les sessions', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
     const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);

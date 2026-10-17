@@ -141,9 +141,14 @@ export function toAccountDto(
   };
 }
 
-/** Officiel-admin scope: accounts holding the `officiel` role or at least one diploma. */
+/** Officiel-admin scope: accounts holding the `officiel` or `coach` role
+ * (coaches hold coaching diplomas such as the DFA) or at least one diploma. */
 export function inOfficialsScope(user: UserRecord): boolean {
-  return user.roles.includes('officiel') || user.diplomas.length > 0;
+  return (
+    user.roles.includes('officiel') ||
+    user.roles.includes('coach') ||
+    user.diplomas.length > 0
+  );
 }
 
 export class EmailAlreadyUsedError extends Error {
@@ -393,7 +398,8 @@ export class UserRepository {
     return this.diplomasOf(userId);
   }
 
-  /** Accounts holding the `officiel` role (officiel-admin scope, candidates for a match). */
+  /** Accounts holding the `officiel` role: candidates for a match (the
+   * officiel-admin scope is the wider {@link inOfficialsScope}). */
   async listOfficials(): Promise<UserRecord[]> {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
   }

@@ -71,7 +71,7 @@ async function loginAs(h: ReturnType<typeof harness>, email: string) {
 }
 
 describe('/officiels', () => {
-  it('401 anonyme, 403 bureau-admin et officiel, 200 officiel-admin avec people triées, officiels sans diplôme compris', async () => {
+  it('401 anonyme, 403 bureau-admin et officiel, 200 officiel-admin avec people triées, officiels et coachs sans diplôme compris', async () => {
     const h = harness();
     await seed(h, 'ba@x.fr', 'Ba', ['bureau-admin']);
     await seed(h, 'o@x.fr', 'Oo', ['officiel']);
@@ -80,6 +80,8 @@ describe('/officiels', () => {
     const a = await seed(h, 'a@x.fr', 'Arnaud', ['coach']);
     await h.repo.replaceDiplomas(b, [{ code: 'AF1', obtainedAt: null }]);
     await h.repo.replaceDiplomas(a, [{ code: 'DFA', obtainedAt: null }]);
+    await seed(h, 'c@x.fr', 'Coach', ['coach']);
+    await seed(h, 'j@x.fr', 'Joueur', ['joueur']);
 
     expect((await h.client()('/api/officiels')).status).toBe(401);
     expect((await (await loginAs(h, 'ba@x.fr'))('/api/officiels')).status).toBe(
@@ -96,10 +98,17 @@ describe('/officiels', () => {
     expect(body.people.map((p) => p.lastName)).toEqual([
       'Arnaud',
       'Bernard',
+      'Coach',
       'Oo',
     ]);
-    expect(body.people.map((p) => p.isOfficial)).toEqual([false, true, true]);
+    expect(body.people.map((p) => p.isOfficial)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
     expect(body.people[2].diplomas).toEqual([]);
+    expect(body.people[3].diplomas).toEqual([]);
     // Minimal projection (GDPR, possible minors): no email, birth date, licence, teams or roles.
     for (const person of body.people) {
       expect(Object.keys(person).sort()).toEqual([

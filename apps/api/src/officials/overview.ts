@@ -14,9 +14,9 @@ import { inOfficialsScope, type UserRecord } from '../auth/users';
 
 /**
  * Officials screen projection: every account of the officiel-admin scope
- * ({@link inOfficialsScope}: `officiel` role or at least one diploma, so an
- * official without a diploma is listed with none), each diploma with its
- * validity at `today` and whether the person was
+ * ({@link inOfficialsScope}: `officiel` or `coach` role or at least one
+ * diploma, so an official or a coach without a diploma is listed with none),
+ * each diploma with its validity at `today` and whether the person was
  * retained on its post during the reference year (`null` when the diploma
  * opens no post).
  */
