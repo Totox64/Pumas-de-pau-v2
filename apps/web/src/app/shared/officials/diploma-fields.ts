@@ -23,7 +23,7 @@ function invalidDate(value: string | null, today: string): boolean {
  * Diploma checkboxes with their optional obtained date, grouped by track;
  * each row shows the short code, the full name in a tooltip (hover / focus,
  * and tap: Material's touch gestures are off so the code stays scrollable).
- * Shared by the Accounts "Diplômes" dialog and the full account edit dialog.
+ * Shared by the Officials "Diplômes" dialog and the Accounts edit dialog.
  * Unchecking a diploma drops it with its date; the emitted list follows the
  * contract order.
  */
