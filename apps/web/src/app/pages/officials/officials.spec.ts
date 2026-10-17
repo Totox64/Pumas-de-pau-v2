@@ -222,12 +222,12 @@ describe('Officiels (écran officiel-admin)', () => {
     expect(people(el)).toHaveLength(3);
   });
 
-  it('sans officiel ni diplôme : état vide, sans lien vers Comptes', () => {
+  it('sans officiel, coach ni diplôme : état vide, sans lien vers Comptes', () => {
     const { el, flush } = setup();
     flush({ ...OVERVIEW, people: [] });
-    expect(el.textContent).toContain('Aucun officiel ni diplôme');
+    expect(el.textContent).toContain('Aucun officiel, coach ni diplôme');
     expect(el.textContent).toContain(
-      'Le bureau désigne les officiels en leur attribuant le rôle Officiel.',
+      'Le bureau attribue les rôles Officiel et Coach.',
     );
     expect(el.querySelector('a[href="/comptes"]')).toBeNull();
     expect(el.querySelector('table')).toBeNull();

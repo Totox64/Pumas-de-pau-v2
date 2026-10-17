@@ -29,9 +29,10 @@ import { TeamRepository } from '../referentiel/teams';
 /**
  * Accounts page, `bureau-admin` only: list, full replacement of the editable
  * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
- * (accounts with the `officiel` role or at least one diploma), from the
- * officials page. **Server-side** safeguards: (a) the caller can neither drop
- * their own `bureau-admin` nor delete themselves; (b) never zero `bureau-admin`.
+ * (accounts with the `officiel` or `coach` role or at least one diploma),
+ * from the officials page. **Server-side** safeguards: (a) the caller can
+ * neither drop their own `bureau-admin` nor delete themselves; (b) never zero
+ * `bureau-admin`.
  * Check (b) runs before the write (DT-005 volumes: a race between two
  * simultaneous admins is accepted).
  */

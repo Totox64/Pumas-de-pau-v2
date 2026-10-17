@@ -1,10 +1,4 @@
-import {
-  Component,
-  ViewEncapsulation,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -32,16 +26,14 @@ import {
   validBirthDate,
   type AccountDto,
   type CategoryDto,
-  type HeldDiplomaDto,
   type Role,
   type TeamDto,
   type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
-import { map, of, type Observable } from 'rxjs';
+import { map } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { DiplomaFields } from '../../shared/officials/diploma-fields';
 import {
   CompteDeleteDialog,
   type CompteDeleteDialogData,
@@ -82,19 +74,6 @@ function integerOrNull(
     : { integer: true };
 }
 
-/** Same diplomas with the same obtained dates, order ignored. */
-function sameDiplomas(
-  a: readonly HeldDiplomaDto[],
-  b: readonly HeldDiplomaDto[],
-): boolean {
-  return (
-    a.length === b.length &&
-    a.every((x) =>
-      b.some((y) => y.code === x.code && y.obtainedAt === x.obtainedAt),
-    )
-  );
-}
-
 /**
  * Account edit dialog (design screen 03): 560 px panel on desktop, full
  * screen on mobile. A single `PUT /users/:id` (full replacement). Server
@@ -110,7 +89,6 @@ function sameDiplomas(
 @Component({
   selector: 'app-account-edit-dialog',
   imports: [
-    DiplomaFields,
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
@@ -143,7 +121,7 @@ export class AccountEditDialog {
     officiel:
       'Voit les matchs où ses diplômes le rendent éligible et y répond présent ou absent.',
     'officiel-admin':
-      'Voit tous les matchs, gère les diplômes des officiels, verrouille les officiels retenus.',
+      'Voit tous les matchs, gère les diplômes des officiels et des coachs, verrouille les officiels retenus.',
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
@@ -177,12 +155,6 @@ export class AccountEditDialog {
       }),
     }),
   });
-  /** Checked diplomas with their obtained dates, bound to `app-diploma-fields`. */
-  protected readonly held = signal<HeldDiplomaDto[]>([
-    ...this.data.account.diplomas,
-  ]);
-  protected readonly diplomaFields = viewChild.required(DiplomaFields);
-
   /** True if the caller edits their own account and the role set changes:
    * `bureau-admin` is locked for oneself so it alone cannot move, but any
    * other change revokes their sessions on the server (DT-032). Shows the
@@ -219,19 +191,22 @@ export class AccountEditDialog {
       this.form.markAllAsTouched();
       return;
     }
-    // An invalid obtained date (future or incomplete) is already flagged on
-    // its field; the server would refuse it.
-    if (this.diplomaFields().hasInvalidDate()) return;
     this.banner.set(null);
     this.saving.set(true);
-    if (this.rolesChangedForSelf()) {
-      this.saveSelfRoles();
-      return;
-    }
+    // Changing one's own roles revokes the current session (DT-032): the page
+    // must log the caller out instead of just refreshing the row.
+    const selfRoles = this.rolesChangedForSelf();
     this.accountsService
       .update(this.data.account.id, this.accountBody())
       .subscribe({
-        next: (account) => this.saveDiplomasIfChanged(account),
+        next: (account) => {
+          this.saving.set(false);
+          this.ref.close(
+            selfRoles
+              ? { kind: 'self-roles-updated' }
+              : { kind: 'updated', account },
+          );
+        },
         error: (err: unknown) => this.accountFailed(err),
       });
   }
@@ -252,61 +227,6 @@ export class AccountEditDialog {
   private accountFailed(err: unknown): void {
     this.saving.set(false);
     this.showError(apiErrorCode(err));
-  }
-
-  /** The `PUT` of one's own roles revokes the current session (DT-032): the
-   * diplomas are therefore sent **first**, while the session is still valid.
-   * On success, the dialog closes and asks the page to log out. */
-  private saveSelfRoles(): void {
-    const id = this.data.account.id;
-    const next = this.held();
-    const diplomas$: Observable<unknown> = sameDiplomas(
-      next,
-      this.data.account.diplomas,
-    )
-      ? of(null)
-      : this.accountsService.updateDiplomas(id, next);
-    diplomas$.subscribe({
-      next: () =>
-        this.accountsService.update(id, this.accountBody()).subscribe({
-          next: () => this.ref.close({ kind: 'self-roles-updated' }),
-          error: (err: unknown) => this.accountFailed(err),
-        }),
-      error: () => {
-        this.saving.set(false);
-        this.banner.set({
-          tone: 'error',
-          title: 'Diplômes non enregistrés',
-          text: 'Rien n’a été enregistré. Réessayez.',
-        });
-      },
-    });
-  }
-
-  /** Second call, distinct from `update()` (`PUT /users/:id/diplomas` — the
-   * only write path for diplomas), sent **only if** the diplomas changed, to
-   * avoid a superfluous write on every edit. */
-  private saveDiplomasIfChanged(account: AccountDto): void {
-    const next = this.held();
-    if (sameDiplomas(next, this.data.account.diplomas)) {
-      this.saving.set(false);
-      this.ref.close({ kind: 'updated', account });
-      return;
-    }
-    this.accountsService.updateDiplomas(account.id, next).subscribe({
-      next: (diplomas) => {
-        this.saving.set(false);
-        this.ref.close({ kind: 'updated', account: { ...account, diplomas } });
-      },
-      error: () => {
-        this.saving.set(false);
-        this.banner.set({
-          tone: 'error',
-          title: 'Diplômes non enregistrés',
-          text: 'Le compte est enregistré, mais pas ses diplômes. Réessayez.',
-        });
-      },
-    });
   }
 
   protected askDelete(): void {

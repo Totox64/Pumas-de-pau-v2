@@ -485,8 +485,8 @@ courant**, pas l'historique du raisonnement.
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
-  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`
-  ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
+  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
+  `coach` ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
   `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles
   (`PUT`) et la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le

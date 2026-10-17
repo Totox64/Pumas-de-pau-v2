@@ -51,10 +51,11 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 
 L'attribution des rôles se fait via `PUT /users/:id` (voir
 [`comptes.md`](comptes.md)) : remplacement complet des champs éditables d'un
-compte, dont `roles`, réservé `bureau-admin`. Les diplômes d'un compte
-`officiel` sont un chemin d'écriture distinct, `PUT /users/:id/diplomas`
-(`bureau-admin` **ou** `officiel-admin`, périmètre officiels pour ce dernier —
-voir [`officiels.md`](officiels.md)).
+compte, dont `roles`, réservé `bureau-admin`. Les diplômes d'un compte sont
+un chemin d'écriture distinct, `PUT /users/:id/diplomas` (`bureau-admin`
+**ou** `officiel-admin`, périmètre officiels pour ce dernier : rôle `officiel`
+ou `coach`, ou au moins un diplôme), appelé depuis l'écran `/officiels` — voir
+[`officiels.md`](officiels.md).
 
 Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `INVALID_CREDENTIALS`, `EMAIL_ALREADY_USED`, `UNAUTHENTICATED`, `FORBIDDEN`,
