@@ -686,6 +686,8 @@ courant**, pas l'historique du raisonnement.
   `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du corps de
   `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
   `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
+  Un évènement se lit par `GET /events/:id` et des liens profonds `/evenements?evenement=<id>` /
+  `?effectif=a-valider`, émis par `eventsUrl` (push, notifications).
 - **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
   `status` sur `events` n'aurait rien à exploiter aujourd'hui.
 - **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
