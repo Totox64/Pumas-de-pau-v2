@@ -67,8 +67,9 @@ du club (Europe/Paris), quel que soit le fuseau du navigateur : `clubToday` /
 (match commencé, notifications) comme à l'écran (mois affiché par défaut,
 fenêtres « À venir » / « Passé », « Revenir à aujourd'hui », jour proposé à
 la création) ; les instants UTC affichés (heure de verrouillage) passent par
-`clubNow`, donc en heure de Paris et non celle du navigateur. `validLocalDate`/`validLocalDateTime` (module partagé)
-valident le format et rejettent les dates calendaires impossibles ;
+`clubNow`, donc en heure de Paris et non celle du navigateur.
+`validLocalDate`/`validLocalDateTime` (module partagé) valident le format et
+rejettent les dates calendaires impossibles ;
 `checkEventTimes(startsAt, endsAt, meetingAt)` applique les deux règles
 temporelles (`END_NOT_AFTER_START`, `MEETING_AFTER_START`), réutilisée à
 l'identique côté API (validation serveur) et côté front (validateurs de
