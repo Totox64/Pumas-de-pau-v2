@@ -19,11 +19,10 @@ export default defineConfig(() => ({
     environment: 'jsdom',
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     setupFiles: ['src/test-setup.ts'],
-    // Non-Paris zone for the web test workers only (not the config process, so
-    // root runs, build and serve keep their zone): a regression to
-    // browser-local time fails everywhere. Forks, because worker threads
-    // ignore a TZ set after startup.
-    pool: 'forks',
+    // Pin a non-Paris zone for the web test workers only (other projects and
+    // root runs keep theirs). Overrides Analog's vmThreads default: thread
+    // pools do not apply env.TZ to ICU. vmForks does, at the same speed.
+    pool: 'vmForks',
     env: { TZ: 'Pacific/Kiritimati' },
     reporters: ['default'],
     coverage: {
