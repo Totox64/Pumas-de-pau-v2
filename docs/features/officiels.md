@@ -199,9 +199,9 @@ session (l'éligibilité est relue à chaque requête, pas figée au login). Un
 `officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni
 `coach`, ni diplômé : un joueur sans diplôme par exemple) reçoit
 `404 USER_NOT_FOUND` (pas d'oracle d'existence). Un coach, déjà dans le
-périmètre, reçoit donc directement son premier diplôme. Un autre compte n'y
-entre qu'en recevant le rôle `officiel` ou `coach`, que le `bureau-admin` donne
-sur `/comptes`. L'`officiel-admin` peut retirer le dernier diplôme d'un compte
+périmètre, reçoit donc directement son premier diplôme. Depuis l'interface, un
+autre compte n'y entre qu'en recevant le rôle `officiel` ou `coach`, que le
+`bureau-admin` donne sur `/comptes`. L'`officiel-admin` peut retirer le dernier diplôme d'un compte
 qui n'a aucun de ces deux rôles : ce compte sort alors de son périmètre. Le
 `bureau-admin` est autorisé sur l'API sans limite de périmètre, mais n'a pas
 d'écran de saisie (`/officiels` est réservé à l'`officiel-admin`).
