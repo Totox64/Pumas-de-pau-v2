@@ -21,7 +21,8 @@ export default defineConfig(() => ({
     setupFiles: ['src/test-setup.ts'],
     // Pin a non-Paris zone for the web test workers only (other projects and
     // root runs keep theirs). Overrides Analog's vmThreads default: thread
-    // pools do not apply env.TZ to ICU. vmForks does, at the same speed.
+    // pools do not apply env.TZ to ICU; vmForks does. Guarded by
+    // src/test-environment.spec.ts.
     pool: 'vmForks',
     env: { TZ: 'Pacific/Kiritimati' },
     reporters: ['default'],
