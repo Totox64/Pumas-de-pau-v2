@@ -312,26 +312,26 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
-### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
-- 2026-08-17 · actée (révisée 2026-10-11) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
-  `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
-  en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
-  (lazy-loading, imports Material standalone ciblés, `@defer (on idle)` des
-  usages du shell : menu de compte, tooltips des badges). Style partagé
-  par des écrans lazy : mixin inclus par ces écrans ; `styles.scss` ne garde
-  que les règles de base Material (boutons, bascules, focus, contenu de
-  dialogue) ; overlay stylé par un écran lazy : `ViewEncapsulation.None` et
-  préfixe BEM unique.
+### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
+- 2026-08-17 · actée (révisée 2026-10-17) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/web/project.json` : initial `maximumWarning` **670 kB**,
+  `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Tout
+  relèvement est justifié en revue et escaladé s'il traduit une dérive ;
+  priorité aux mitigations (lazy-loading, imports Material ciblés,
+  `@defer (on idle)` du menu de compte et des tooltips du shell). Style
+  partagé par des écrans lazy : mixin inclus par ces écrans ; `styles.scss`
+  ne garde que les règles de base Material ; overlay stylé par un écran
+  lazy : `ViewEncapsulation.None` et préfixe BEM unique.
 - **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
-  du shell) et runtime `@defer` dans l'initial ; le shell garde Material.
-- **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
-  importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
-  `title` natif pour le tooltip (aucun détail au tap mobile) ; shell en
-  éléments natifs (arbitrage : Material partout).
-- **Impact** : initial ~602 kB, marge ~68 kB ; dette assumée ~75 kB
-  `MatNavList` + Forms ; vigilance sur tout import Material ou style global
-  initial ; `libs/shared-contracts` en `"sideEffects": false`.
+  du shell) et runtime `@defer` dans l'initial ; six feuilles d'écrans lazy
+  dépassaient 4 kB (jusqu'à 5,8 kB), l'avertissement ne signalait plus rien.
+- **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
+  `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au
+  tap mobile) ; shell en éléments natifs (arbitrage : Material partout).
+- **Impact** : initial ~603 kB, marge ~67 kB ; dette assumée ~75 kB
+  `MatNavList` + Forms et styles dupliqués entre écrans lazy (en-têtes de
+  dialogue, barre de filtres) à factoriser en mixins ; `libs/shared-contracts`
+  en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9

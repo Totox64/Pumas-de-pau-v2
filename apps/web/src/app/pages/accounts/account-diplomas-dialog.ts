@@ -51,10 +51,6 @@ export type AccountDiplomasDialogResult =
     </header>
     <mat-dialog-content class="dip__content">
       <app-diploma-fields [(held)]="held" #fields />
-      <p class="dip__note">
-        Un diplôme n'ouvre un accès qu'avec le rôle Officiel. Un niveau 2 couvre
-        les postes de niveau 1 du même poste.
-      </p>
       @if (errorMessage()) {
         <p class="dip__error" role="alert">{{ errorMessage() }}</p>
       }
@@ -116,11 +112,6 @@ export type AccountDiplomasDialogResult =
         flex: 1 1 auto;
         max-height: none;
       }
-    }
-    .dip__note {
-      margin: var(--space-2) 0 0;
-      font: var(--mat-sys-body-small);
-      color: var(--grey-400);
     }
     .dip__error {
       margin: 0;

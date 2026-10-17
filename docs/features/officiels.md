@@ -59,7 +59,7 @@ voit ni le référentiel ni l'effectif nominatif des équipes.
 liste codée selon la nomenclature FFBS, soit **14 codes**, chacun avec son
 libellé, sa **filière** (`track` : `core`, `umpire`, `scorer`, `coaching`,
 utilisée pour grouper l'affichage), son poste et son niveau :
-- socle : `UC_REGLE` (prérequis informatif, sans poste) ;
+- socle : `UC_REGLE` (« Unité de compétence Règles », prérequis informatif, sans poste) ;
 - arbitrage (poste arbitre) : `AJ` et `AF1` (niveau 1), `AF2_B`/`AF2_S`
   (niveau 2), `AF3_B`/`AF3_S` (niveau 3), `AI` (niveau 4) ;
 - scorage : `SF1` (poste scoreur, niveau 1), `SF2` (niveau 2), `OS`
@@ -353,8 +353,10 @@ donne un DFA à un coach), enregistré par un second appel dédié
 (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`. Les deux dialogues
 partagent le composant `app-diploma-fields`
 (`shared/officials/diploma-fields.ts`) : diplômes groupés par filière
-(`diplomasByTrack`), une case par diplôme et, pour chaque diplôme coché, un
-champ **date d'obtention** optionnel (pas dans le futur, jugé à la date du
+(`diplomasByTrack`) ; chaque ligne affiche une case à cocher (aria-label
+« sigle, nom complet »), le sigle seul (nom complet en infobulle au survol, au
+focus et au tap) et, pour un diplôme coché, un champ **date d'obtention**
+optionnel sur toute la largeur restante (pas dans le futur, jugé à la date du
 club Europe/Paris comme l'API ; une saisie incomplète ou invalide est
 signalée « Date incomplète ou invalide. », bloque l'enregistrement et
 n'efface pas la date connue ; vider le champ retire la date ; décocher l'efface aussi). Les
@@ -370,15 +372,33 @@ lignes d'une même personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif
 (avec l'année de référence ; vide pour un diplôme sans poste), Dernière
 obtention (`dd/MM/yyyy`) et Valide / Non valide / Date manquante. Une
 personne qui détient un diplôme à poste sans le rôle `officiel` porte le tag
-« Sans rôle Officiel ». Même tableau sur mobile (colonnes compactées). États
-chargement, erreur (réessayer) et vide (renvoi vers Comptes). Un clic sur une
-personne ouvre `AccountDiplomasDialog` pour compléter une date ou renouveler,
-puis recharge la liste. Le bouton « Durées de validité » ouvre
+« Sans rôle Officiel » (« Sans rôle Off. » en compact ; calculé sur la
+personne entière, pas sur les lignes restant sous filtre). La colonne Action porte un bouton icône crayon
+« Modifier les diplômes de <Prénom> <Nom> » (infobulle = aria-label) ; la ligne
+elle-même n'est pas cliquable. En compact (< 960 px), tableau réduit à
+Personne/Diplôme/Actif/Validité (la validité n'y affiche que le statut) : toucher la
+personne ou une de ses lignes ouvre la modale. États
+chargement, erreur (réessayer) et vide (renvoi vers Comptes).
+**Filtres** (`officials-filters.ts`, état de la page côté client, non
+persistés) appliqués par ligne personne × diplôme et combinés en ET (une
+personne sans ligne restante est masquée) : Validité (Toutes / Valide / Non
+valide / Date manquante), Actif (Tous / Actif / Inactif ; « Inactif » exclut
+les diplômes sans poste, activité non applicable) et Diplômes (sélection
+multiple en OU, groupée par filière). Desktop : barre de chips et liste
+déroulante « Diplômes » au-dessus du tableau. Compact (< 960 px) : bouton
+« Filtres » (pastille or si un filtre est actif) à côté de « Durées de
+validité », ouvrant `officials-filters-dialog.ts` en plein écran, appliqué en
+direct (« Fermer » ferme seulement). Sans résultat : « Aucun diplôme ne
+correspond aux filtres » et bouton « Réinitialiser les filtres ». Le bouton crayon
+(desktop) ou le tap sur la personne (compact) ouvre `AccountDiplomasDialog` avec
+la personne complète, tous ses diplômes même sous filtre, pour compléter une
+date ou renouveler, puis recharge la liste. Le bouton « Durées de validité » ouvre
 `validity-years-dialog.ts` : un champ en années par diplôme (champ texte à
 clavier numérique, entier de 1 à `VALIDITY_YEARS_MAX` = 99, vide = sans
 péremption ; toute autre saisie est une erreur qui bloque l'enregistrement),
-enregistré par un seul `PUT`, avec une note
-rappelant l'effet immédiat sur l'éligibilité. L'écran ne modifie rien lui-même.
+chaque ligne n'affichant que le sigle du diplôme (nom complet en infobulle au
+survol, au focus et au tap), enregistré par un seul `PUT` ; l'effet sur
+l'éligibilité est immédiat. L'écran ne modifie rien lui-même.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officials-need-fields`) sur la création/édition d'une
@@ -410,8 +430,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   (`bureau-admin` ou `officiel-admin`), ouvrir le dialogue diplômes du compte
   visé, cocher le diplôme et saisir sa date.
 - **Suivre l'activité et la validité des diplômes** : `/officiels`
-  (`officiel-admin`) ; cliquer une personne pour compléter une date manquante
-  ou renouveler un diplôme.
+  (`officiel-admin`) ; bouton crayon de la personne (tap sur la personne en compact)
+  pour compléter une date manquante ou renouveler un diplôme.
 - **Régler la durée de validité d'un diplôme** : `/officiels`, bouton
   « Durées de validité » (1 à 99 ans ; vide = sans péremption).
 - **Attribuer le rôle `officiel`/`officiel-admin`** : `/comptes`, réservé
@@ -425,7 +445,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   éligible (visible « Date manquante » sur l'écran Officiels).
 - **Pas d'historique des obtentions**, de pièces justificatives, de rappel
   avant péremption ni de règles de recyclage FFBS ; l'écran Officiels n'a ni
-  filtre, ni recherche, ni export.
+  recherche, ni export, et ses filtres ne sont pas mémorisés.
 - **Baseball et softball non distingués** : les variantes B/S d'un niveau
   ouvrent le même poste ; pas de poste « opérateur de saisie » ; niveaux de
   besoin limités à 1 et 2. Les diplômes OJ B5, OF1 B5 et CTF ne sont pas codés.
@@ -529,4 +549,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-10-16
+2026-10-17

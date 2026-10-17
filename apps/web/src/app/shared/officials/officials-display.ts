@@ -246,16 +246,6 @@ export function validityDetail(
     : 'sans péremption';
 }
 
-/** Short variant of the validity detail for compact (mobile) rows. */
-export function validityDetailCompact(d: OverviewDiplomaDto): string {
-  if (d.obtainedAt) {
-    return d.validity === 'invalid' && d.expiresAt
-      ? `exp. ${formatIsoDate(d.expiresAt)}`
-      : `obt. ${formatIsoDate(d.obtainedAt)}`;
-  }
-  return d.validity === 'missing-date' ? 'à compléter' : 'pas de date';
-}
-
 /** Activity of a held diploma; empty when not applicable (`null`). */
 export function activityLabel(
   active: boolean | null,

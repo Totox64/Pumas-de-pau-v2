@@ -46,6 +46,11 @@ function setup() {
 }
 
 describe('AccountDiplomasDialog', () => {
+  it('sans note de bas de dialogue', () => {
+    const { el } = setup();
+    expect(el.textContent).not.toContain('rôle Officiel');
+  });
+
   it('pré-remplit les diplômes détenus et leurs dates, puis enregistre via PUT /users/:id/diplomas et ferme avec le résultat', async () => {
     const { fixture, el, http, close } = setup();
     await fixture.whenStable();

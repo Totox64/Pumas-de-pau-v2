@@ -2,27 +2,37 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import {
   diplomaByCode,
   type DiplomaCode,
+  type DiplomaValidity,
   type OfficialsOverviewResponse,
   type OverviewPersonDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { OfficialsAdminService } from '../../core/officials/officials-admin.service';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import {
   VALIDITY_LABELS,
   activityLabel,
   diplomaShort,
+  diplomasByTrack,
   formatIsoDate,
   needsOfficialRole,
   validityDetail,
-  validityDetailCompact,
 } from '../../shared/officials/officials-display';
 import { Page } from '../../shared/page/page';
 import {
@@ -30,6 +40,17 @@ import {
   type AccountDiplomasDialogData,
   type AccountDiplomasDialogResult,
 } from '../accounts/account-diplomas-dialog';
+import {
+  NO_FILTERS,
+  VALIDITY_FILTER_ORDER,
+  filterPeople,
+  hasActiveFilters,
+  type OfficialsFilters,
+} from './officials-filters';
+import {
+  OfficialsFiltersDialog,
+  type OfficialsFiltersDialogData,
+} from './officials-filters-dialog';
 import {
   ValidityYearsDialog,
   type ValidityYearsDialogData,
@@ -43,12 +64,24 @@ const SKELETON_WIDTHS = ['70%', '45%', '60%', '50%'] as const;
  * **Officials** screen of the `officiel-admin` (DF-011): read-only overview
  * of `GET /officiels`, one row per person × diploma, name and first name
  * merged over the person's rows (native table, `rowspan`). Order as served
- * by the API. A click on a person opens the Accounts "Diplômes" dialog, then
- * reloads the list; the header button opens the validity durations dialog.
+ * by the API. The row's pencil (desktop) or a tap on the person (compact)
+ * opens the Accounts "Diplômes" dialog, then reloads the list; the header button opens the validity durations dialog.
+ * Filters (validity, activity, diplomas) narrow the person × diploma rows:
+ * inline on desktop, in a full-screen dialog in compact mode.
  */
 @Component({
   selector: 'app-officials',
-  imports: [Page, RouterLink, MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [
+    Page,
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatSelectModule,
+    MatTooltipModule,
+  ],
   templateUrl: './officials.html',
   styleUrl: './officials.scss',
 })
@@ -63,8 +96,12 @@ export class Officials implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly people = computed(() => this.overview()?.people ?? []);
-  protected readonly diplomaCount = computed(() =>
-    this.people().reduce((sum, p) => sum + p.diplomas.length, 0),
+  protected readonly filters = signal<OfficialsFilters>(NO_FILTERS);
+  protected readonly filtersActive = computed(() =>
+    hasActiveFilters(this.filters()),
+  );
+  protected readonly visiblePeople = computed(() =>
+    filterPeople(this.people(), this.filters()),
   );
 
   /** Below 960 px (shell compact format): compacted table, full-screen dialogs. */
@@ -82,7 +119,11 @@ export class Officials implements OnInit {
   protected readonly formatIsoDate = formatIsoDate;
   protected readonly needsOfficialRole = needsOfficialRole;
   protected readonly validityDetail = validityDetail;
-  protected readonly validityDetailCompact = validityDetailCompact;
+  protected readonly diplomaGroups = diplomasByTrack();
+  protected readonly validityOrder = VALIDITY_FILTER_ORDER;
+  protected readonly allChip = ALL_CHIP;
+  protected readonly fromChip = fromChip;
+  protected readonly keepAllChipSelected = keepAllChipSelected;
 
   ngOnInit(): void {
     this.load();
@@ -108,13 +149,42 @@ export class Officials implements OnInit {
     return this.auth.currentUser()?.id === person.id;
   }
 
+  protected editLabel(person: OverviewPersonDto): string {
+    return `Modifier les diplômes de ${person.firstName} ${person.lastName}`;
+  }
+
   protected diplomaLabel(code: DiplomaCode): string {
     return diplomaByCode(code).label;
   }
 
-  /** "personne" / "personnes": French plural from 2 on. */
-  protected plural(count: number, word: string): string {
-    return count > 1 ? `${word}s` : word;
+  protected setValidity(validity: DiplomaValidity | null): void {
+    this.filters.update((f) => ({ ...f, validity }));
+  }
+
+  protected setActive(active: boolean | null): void {
+    this.filters.update((f) => ({ ...f, active }));
+  }
+
+  protected setDiplomas(diplomas: readonly DiplomaCode[]): void {
+    this.filters.update((f) => ({ ...f, diplomas }));
+  }
+
+  protected resetFilters(): void {
+    this.filters.set(NO_FILTERS);
+  }
+
+  /** "AF1, SF1": the select trigger lists the short codes. */
+  protected selectedDiplomas(): string {
+    return this.filters().diplomas.map(diplomaShort).join(', ');
+  }
+
+  /** Compact filter dialog, applied live. */
+  protected openFilters(): void {
+    const data: OfficialsFiltersDialogData = {
+      filters: this.filters(),
+      onChange: (filters) => this.filters.set(filters),
+    };
+    this.dialog.open(OfficialsFiltersDialog, { data, ...this.dialogLayout() });
   }
 
   /** Accounts "Diplômes" dialog; any result (saved or stale) reloads the list. */

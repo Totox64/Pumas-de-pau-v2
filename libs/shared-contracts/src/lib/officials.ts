@@ -44,7 +44,7 @@ export const OFFICIAL_DIPLOMAS = [
   {
     code: 'UC_REGLE',
     short: 'UC Règles',
-    label: 'Unité de compétence Règles (prérequis, n’ouvre aucun poste)',
+    label: 'Unité de compétence Règles',
     post: null,
     level: null,
     track: 'core',

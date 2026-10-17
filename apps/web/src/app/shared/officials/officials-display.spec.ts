@@ -24,7 +24,6 @@ import {
   VALIDITY_LABELS,
   formatIsoDate,
   validityDetail,
-  validityDetailCompact,
   activityLabel,
   needsOfficialRole,
 } from './officials-display';
@@ -392,19 +391,6 @@ describe('officials administration labels', () => {
       'jusqu’au 01/03/2030',
     );
     expect(validityDetail(od({}), null)).toBe('sans péremption');
-  });
-
-  it('details the validity compactly', () => {
-    expect(
-      validityDetailCompact(
-        od({ validity: 'invalid', expiresAt: '2025-01-31' }),
-      ),
-    ).toBe('exp. 31/01/2025');
-    expect(validityDetailCompact(od({}))).toBe('obt. 01/03/2020');
-    expect(
-      validityDetailCompact(od({ validity: 'missing-date', obtainedAt: null })),
-    ).toBe('à compléter');
-    expect(validityDetailCompact(od({ obtainedAt: null }))).toBe('pas de date');
   });
 
   it('labels the activity', () => {

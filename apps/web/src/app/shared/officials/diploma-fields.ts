@@ -4,6 +4,7 @@ import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   OFFICIAL_DIPLOMAS,
   clubToday,
@@ -19,14 +20,22 @@ function invalidDate(value: string | null, today: string): boolean {
 }
 
 /**
- * Diploma checkboxes with their optional obtained date, grouped by track.
+ * Diploma checkboxes with their optional obtained date, grouped by track;
+ * each row shows the short code, the full name in a tooltip (hover / focus,
+ * and tap: Material's touch gestures are off so the code stays scrollable).
  * Shared by the Accounts "Diplômes" dialog and the full account edit dialog.
  * Unchecking a diploma drops it with its date; the emitted list follows the
  * contract order.
  */
 @Component({
   selector: 'app-diploma-fields',
-  imports: [FormsModule, MatCheckboxModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormsModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatTooltipModule,
+  ],
   template: `
     @for (group of groups; track group.track) {
       <div
@@ -40,16 +49,22 @@ function invalidDate(value: string | null, today: string): boolean {
         @for (d of group.diplomas; track d.code) {
           <div class="diploma-fields__row">
             <mat-checkbox
-              class="diploma-fields__check"
               [checked]="isHeld(d.code)"
               (change)="toggle(d.code, $event.checked)"
+              [aria-label]="d.short + ', ' + d.label"
               [attr.data-code]="d.code"
+            />
+            <button
+              type="button"
+              class="diploma-fields__short"
+              #tooltip="matTooltip"
+              [matTooltip]="d.label"
+              matTooltipTouchGestures="off"
+              [attr.data-testid]="'diploma-' + d.code"
+              (click)="tooltip.show()"
             >
-              <span class="diploma-fields__text">
-                <strong>{{ d.short }}</strong>
-                <span class="diploma-fields__label">{{ d.label }}</span>
-              </span>
-            </mat-checkbox>
+              {{ d.short }}
+            </button>
             @if (isHeld(d.code)) {
               <mat-form-field
                 appearance="outline"
@@ -99,34 +114,45 @@ function invalidDate(value: string | null, today: string): boolean {
       text-transform: uppercase;
       color: var(--grey-400);
     }
+    /* Checkbox, code column wide enough for the longest short code
+       (« UC Règles »), then the date field: full width in compact, a fixed
+       width at the end of the row on desktop. */
     .diploma-fields__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: auto 6rem minmax(0, 1fr);
       align-items: center;
-      gap: var(--space-1) var(--space-3);
-      min-height: 44px;
+      column-gap: var(--space-2);
+      min-height: 56px;
+      padding: var(--space-1) 0;
     }
     .diploma-fields__row + .diploma-fields__row {
       border-top: 1px solid var(--grey-200);
     }
-    .diploma-fields__check {
-      flex: 1 1 220px;
-      min-width: 0;
+    .diploma-fields__short {
+      all: unset;
+      justify-self: start;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: help;
+      text-decoration: underline dotted var(--grey-400);
+      text-underline-offset: 4px;
     }
-    /* Fixed code column, wide enough for the longest short code
-       (« UC Règles »): every label starts at the same x, in every group. */
-    .diploma-fields__text {
-      display: grid;
-      grid-template-columns: 6rem minmax(0, 1fr);
-      column-gap: var(--space-2);
-      align-items: baseline;
-    }
-    .diploma-fields__label {
-      color: var(--grey-700);
+    .diploma-fields__short:focus-visible {
+      outline: var(--focus-ring);
     }
     .diploma-fields__date {
-      flex: 0 0 160px;
-      margin-left: auto;
+      width: 100%;
+      --mat-form-field-container-height: 44px;
+      --mat-form-field-container-vertical-padding: 10px;
+      --mat-form-field-outlined-container-shape: 8px;
+      --mat-form-field-outlined-outline-color: var(--grey-200);
+    }
+    @media (min-width: 960px) {
+      .diploma-fields__date {
+        width: 220px;
+        justify-self: end;
+      }
     }
   `,
 })

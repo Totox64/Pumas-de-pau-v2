@@ -6,7 +6,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { DIPLOMA_CODES, type ValidityYears } from '@pumas/shared-contracts';
+import { By } from '@angular/platform-browser';
+import { MatTooltip } from '@angular/material/tooltip';
+import {
+  DIPLOMA_CODES,
+  diplomaByCode,
+  type ValidityYears,
+} from '@pumas/shared-contracts';
 import { vi } from 'vitest';
 import { ValidityYearsDialog } from './validity-years-dialog';
 
@@ -62,6 +68,28 @@ describe('ValidityYearsDialog', () => {
     expect(input('AF1').value).toBe('');
     expect(el.textContent).toContain('Durées de validité');
     expect(el.textContent).toContain('Arbitrage');
+  });
+
+  it('affiche le sigle seul, le nom complet en tooltip ouvert au tap', () => {
+    const { fixture, el } = setup();
+    const short = el.querySelector(
+      '[data-testid="diploma-AI"]',
+    ) as HTMLButtonElement;
+    expect(short.textContent?.trim()).toBe('AI');
+    expect(el.textContent).not.toContain(diplomaByCode('AI').label);
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="diploma-AI"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe(diplomaByCode('AI').label);
+    expect(tooltip.touchGestures).toBe('off');
+    const show = vi.spyOn(tooltip, 'show');
+    short.click();
+    expect(show).toHaveBeenCalled();
+  });
+
+  it('sans note de bas de dialogue', () => {
+    const { el } = setup();
+    expect(el.textContent).not.toContain('immédiatement');
   });
 
   it('refuse 0 : erreur affichée et Enregistrer désactivé', () => {

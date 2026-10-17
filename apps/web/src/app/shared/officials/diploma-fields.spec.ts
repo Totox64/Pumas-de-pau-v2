@@ -1,6 +1,9 @@
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { vi } from 'vitest';
 import type { HeldDiplomaDto } from '@pumas/shared-contracts';
 import { DiplomaFields } from './diploma-fields';
 
@@ -63,8 +66,8 @@ function setup(held: HeldDiplomaDto[] = []) {
 }
 
 describe('DiplomaFields', () => {
-  it('affiche les quatorze diplômes groupés en quatre filières, avec code court et libellé', () => {
-    const { el } = setup();
+  it('affiche les quatorze diplômes groupés en quatre filières, sigle seul et nom complet en infobulle', () => {
+    const { el, fixture } = setup();
     expect(el.querySelectorAll('mat-checkbox')).toHaveLength(14);
     const groups = Array.from(el.querySelectorAll('[role="group"]'));
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
@@ -73,12 +76,24 @@ describe('DiplomaFields', () => {
       'Scorage',
       'Encadrement',
     ]);
-    expect(groups[1].querySelector('[data-code="AF1"]')?.textContent).toContain(
-      'Arbitre fédéral 1',
-    );
     expect(
-      groups[1].querySelector('[data-code="AF1"] strong')?.textContent,
-    ).toContain('AF1');
+      groups[1]
+        .querySelector('mat-checkbox[data-code="AF1"] input')
+        ?.getAttribute('aria-label'),
+    ).toBe('AF1, Arbitre fédéral 1');
+    const short = el.querySelector(
+      '[data-testid="diploma-AF1"]',
+    ) as HTMLButtonElement;
+    expect(short.textContent?.trim()).toBe('AF1');
+    expect(el.textContent).not.toContain('Arbitre fédéral 1');
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="diploma-AF1"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Arbitre fédéral 1');
+    expect(tooltip.touchGestures).toBe('off');
+    const show = vi.spyOn(tooltip, 'show');
+    short.click();
+    expect(show).toHaveBeenCalled();
     // No date field for an unchecked diploma.
     expect(el.querySelector('input[type="date"]')).toBeNull();
   });

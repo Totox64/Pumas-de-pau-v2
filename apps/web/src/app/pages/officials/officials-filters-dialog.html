@@ -1,0 +1,87 @@
+<header class="dlg__head">
+  <div>
+    <p class="dlg__kicker">Filtres</p>
+    <h2 mat-dialog-title class="dlg__title">Validité, activité et diplômes</h2>
+  </div>
+  <button mat-icon-button type="button" aria-label="Fermer" (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
+</header>
+
+<mat-dialog-content>
+  <div class="filters__group">
+    <span class="filters__label">Validité</span>
+    <mat-chip-listbox
+      aria-label="Filtrer par validité"
+      data-testid="filter-validity"
+      [value]="filters().validity ?? allChip"
+      (change)="
+        keepAllChipSelected($event, filters().validity === null) ||
+          pickValidity(fromChip($event.value))
+      "
+    >
+      <mat-chip-option
+        [value]="allChip"
+        [selected]="filters().validity === null"
+        >Toutes</mat-chip-option
+      >
+      @for (v of validityOrder; track v) {
+      <mat-chip-option [value]="v" [selected]="filters().validity === v"
+        >{{ validityLabels[v] }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+  </div>
+  <div class="filters__group">
+    <span class="filters__label">Activité</span>
+    <mat-chip-listbox
+      aria-label="Filtrer par activité"
+      data-testid="filter-active"
+      [value]="filters().active ?? allChip"
+      (change)="
+        keepAllChipSelected($event, filters().active === null) ||
+          pickActive(fromChip($event.value))
+      "
+    >
+      <mat-chip-option [value]="allChip" [selected]="filters().active === null"
+        >Tous</mat-chip-option
+      >
+      @for (a of [true, false]; track a) {
+      <mat-chip-option [value]="a" [selected]="filters().active === a"
+        >{{ activityLabel(a, false) }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+  </div>
+  <div class="filters__group" data-testid="filter-diplomas">
+    <span class="filters__label">Diplômes</span>
+    @for (group of groups; track group.track) {
+    <span class="filters__track">{{ group.label }}</span>
+    <mat-chip-listbox
+      multiple
+      [attr.aria-label]="'Filtrer par diplôme : ' + group.label"
+      (change)="pickTrackDiplomas(trackCodes(group), $event.value)"
+    >
+      @for (d of group.diplomas; track d.code) {
+      <mat-chip-option
+        [value]="d.code"
+        [selected]="filters().diplomas.includes(d.code)"
+        [attr.aria-label]="d.short + ', ' + d.label"
+        >{{ d.short }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+    }
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="close-filters"
+    (click)="close()"
+  >
+    Fermer
+  </button>
+</mat-dialog-actions>

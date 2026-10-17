@@ -15,6 +15,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   DIPLOMA_CODES,
   VALIDITY_YEARS_MAX,
@@ -65,6 +66,7 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatTooltipModule,
   ],
   template: `
     <header class="vy__head">
@@ -90,8 +92,20 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
           <span class="vy__track" aria-hidden="true">{{ group.label }}</span>
           @for (d of group.diplomas; track d.code) {
             <div class="vy__row">
-              <strong class="vy__short">{{ d.short }}</strong>
-              <span class="vy__label">{{ d.label }}</span>
+              <!-- Full name on hover / focus, and on tap: Material's touch
+                   gestures (long press, touch-action: none) are off so the
+                   code stays scrollable on touch screens. -->
+              <button
+                type="button"
+                class="vy__short"
+                #tooltip="matTooltip"
+                [matTooltip]="d.label"
+                matTooltipTouchGestures="off"
+                [attr.data-testid]="'diploma-' + d.code"
+                (click)="tooltip.show()"
+              >
+                {{ d.short }}
+              </button>
               <mat-form-field
                 appearance="outline"
                 subscriptSizing="dynamic"
@@ -104,10 +118,12 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
                   autocomplete="off"
                   [formControl]="controls[d.code]"
                   [errorStateMatcher]="liveErrors"
-                  [attr.aria-label]="'Durée de validité ' + d.short"
+                  [attr.aria-label]="
+                    'Durée de validité ' + d.short + ', ' + d.label
+                  "
                   [attr.data-testid]="'years-' + d.code"
                 />
-                <span matTextSuffix>ans</span>
+                <span matTextSuffix class="vy__unit">ans</span>
                 <mat-error
                   >Un nombre entier de 1 à {{ yearsMax }} ans, ou
                   vide.</mat-error
@@ -117,9 +133,6 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
           }
         </div>
       }
-      <p class="vy__note">
-        Le réglage s'applique immédiatement à l'éligibilité des officiels.
-      </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-stroked-button type="button" mat-dialog-close>Annuler</button>
@@ -193,33 +206,55 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
       text-transform: uppercase;
       color: var(--grey-400);
     }
+    /* Code column wide enough for « UC Règles », then the field: full width
+       in compact, a fixed width at the end of the row on desktop. */
     .vy__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 6rem minmax(0, 1fr);
       align-items: center;
-      gap: var(--space-1) var(--space-3);
-      min-height: 44px;
+      column-gap: var(--space-3);
+      min-height: 56px;
+      padding: var(--space-1) 0;
     }
     .vy__row + .vy__row {
       border-top: 1px solid var(--grey-200);
     }
     .vy__short {
-      min-width: 4.75rem;
+      all: unset;
+      justify-self: start;
+      font-size: 15px;
+      font-weight: 700;
       white-space: nowrap;
+      cursor: help;
+      text-decoration: underline dotted var(--grey-400);
+      text-underline-offset: 4px;
     }
-    .vy__label {
-      flex: 1 1 160px;
-      min-width: 0;
-      color: var(--grey-700);
+    .vy__short:focus-visible {
+      outline: var(--focus-ring);
     }
+    /* 44 px field, right-aligned tabular figures next to a discreet unit. */
     .vy__years {
-      flex: 0 0 120px;
-      margin-left: auto;
+      width: 100%;
+      --mat-form-field-container-height: 44px;
+      --mat-form-field-container-vertical-padding: 10px;
+      --mat-form-field-outlined-container-shape: 8px;
+      --mat-form-field-outlined-outline-color: var(--grey-200);
     }
-    .vy__note {
-      margin: var(--space-2) 0 0;
-      font: var(--mat-sys-body-small);
-      color: var(--grey-400);
+    @media (min-width: 960px) {
+      .vy__years {
+        width: 180px;
+        justify-self: end;
+      }
+    }
+    .vy__years input {
+      text-align: right;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .vy__unit {
+      padding-left: var(--space-1);
+      font-size: 13px;
+      color: var(--grey-700);
     }
     .vy__error {
       margin: 0;

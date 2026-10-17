@@ -5,6 +5,8 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -17,6 +19,8 @@ import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { AccountDiplomasDialog } from '../accounts/account-diplomas-dialog';
 import { Officials } from './officials';
+import { NO_FILTERS } from './officials-filters';
+import { OfficialsFiltersDialog } from './officials-filters-dialog';
 import { ValidityYearsDialog } from './validity-years-dialog';
 
 const OVERVIEW: OfficialsOverviewResponse = {
@@ -142,13 +146,11 @@ describe('Officiels (écran officiel-admin)', () => {
     expect(blocks[0].textContent).toContain('Hélène');
   });
 
-  it('résume le nombre de personnes et de diplômes, et titre la colonne Actif avec l’année de référence', () => {
+  it('sans résumé en tête, titre la colonne Actif avec l’année de référence', () => {
     const { el, flush } = setup();
     flush();
-    expect(el.textContent).toContain('3 personnes, 4 diplômes');
-    expect(el.textContent).toContain(
-      'Actif = retenu sur un match verrouillé en 2025 au poste du diplôme',
-    );
+    expect(el.querySelector('[data-testid="summary"]')).toBeNull();
+    expect(el.textContent).not.toContain('3 personnes');
     const headers = Array.from(el.querySelectorAll('th')).map((th) =>
       th.textContent?.trim(),
     );
@@ -232,7 +234,7 @@ describe('Officiels (écran officiel-admin)', () => {
     expect(el.querySelector('table')).toBeNull();
   });
 
-  it('« Diplômes » ouvre le dialogue de Comptes avec les diplômes détenus, puis recharge la liste', () => {
+  it('le crayon ouvre le dialogue de Comptes avec les diplômes détenus, puis recharge la liste', () => {
     const dialogOpen = vi.fn().mockReturnValue({
       afterClosed: () => of({ diplomas: [] }),
     });
@@ -262,14 +264,35 @@ describe('Officiels (écran officiel-admin)', () => {
     flush();
   });
 
-  it('un clic sur une ligne de la personne ouvre aussi le dialogue ; « stale » recharge', () => {
+  it('desktop : bouton crayon nommé par personne, avec infobulle ; la ligne n’est pas cliquable', () => {
+    const dialogOpen = vi.fn();
+    const { el, flush, fixture } = setup({ dialogOpen });
+    flush();
+    const edit = people(el)[0].querySelector<HTMLButtonElement>(
+      '[data-testid="diplomas"]',
+    );
+    expect(edit?.textContent?.trim()).toBe('edit');
+    expect(edit?.getAttribute('aria-label')).toBe(
+      'Modifier les diplômes de Hélène Bidart',
+    );
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="diplomas"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Modifier les diplômes de Hélène Bidart');
+    people(el)[0]
+      .querySelector<HTMLElement>('[data-testid="diploma-row"]')
+      ?.click();
+    expect(dialogOpen).not.toHaveBeenCalled();
+  });
+
+  it('« stale » au retour du dialogue recharge la liste', () => {
     const dialogOpen = vi.fn().mockReturnValue({
       afterClosed: () => of({ stale: true }),
     });
     const { el, flush } = setup({ dialogOpen });
     flush();
     people(el)[2]
-      .querySelector<HTMLElement>('[data-testid="diploma-row"]')
+      .querySelector<HTMLButtonElement>('[data-testid="diplomas"]')
       ?.click();
     expect(dialogOpen).toHaveBeenCalledWith(
       AccountDiplomasDialog,
@@ -315,13 +338,160 @@ describe('Officiels (écran officiel-admin)', () => {
     flush();
   });
 
+  describe('filtres', () => {
+    const rows = (el: HTMLElement) =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>('[data-testid="diploma-row"]'),
+      );
+    const chip = (el: HTMLElement, group: string, label: string) =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          `[data-testid="filter-${group}"] mat-chip-option`,
+        ),
+      ).find((c) => c.textContent?.trim() === label);
+    const clickChip = (el: HTMLElement, group: string, label: string) =>
+      chip(el, group, label)
+        ?.querySelector<HTMLButtonElement>('button')
+        ?.click();
+
+    it('validité : ne garde que les lignes du statut choisi', () => {
+      const { el, flush, fixture } = setup();
+      flush();
+      expect(
+        Array.from(
+          el.querySelectorAll(
+            '[data-testid="filter-validity"] mat-chip-option',
+          ),
+        ).map((c) => c.textContent?.trim()),
+      ).toEqual(['Toutes', 'Valide', 'Non valide', 'Date manquante']);
+      clickChip(el, 'validity', 'Non valide');
+      fixture.detectChanges();
+      expect(rows(el).map((r) => r.getAttribute('data-validity'))).toEqual([
+        'invalid',
+      ]);
+      expect(people(el)).toHaveLength(1);
+      expect(
+        people(el)[0].querySelector('td[rowspan]')?.getAttribute('rowspan'),
+      ).toBe('1');
+    });
+
+    it('actif : « Inactif » ne garde que les diplômes à poste non exercés', () => {
+      const { el, flush, fixture } = setup();
+      flush();
+      clickChip(el, 'active', 'Inactif');
+      fixture.detectChanges();
+      expect(people(el)).toHaveLength(1);
+      expect(people(el)[0].textContent).toContain('Pucheu');
+    });
+
+    it('diplômes : sélection multiple dans la liste déroulante', () => {
+      const { el, flush, fixture } = setup();
+      flush();
+      el.querySelector<HTMLElement>(
+        '[data-testid="filter-diplomas"] .mat-mdc-select-trigger',
+      )?.click();
+      fixture.detectChanges();
+      const option = (code: string) =>
+        document.querySelector<HTMLElement>(
+          `[data-testid="diploma-option-${code}"]`,
+        );
+      option('DFA')?.click();
+      option('SF1')?.click();
+      fixture.detectChanges();
+      expect(
+        people(el).map((p) => p.querySelector('.officials__name')?.textContent),
+      ).toEqual(['Garat', 'Pucheu']);
+    });
+
+    it('sous filtre, le dialogue Diplômes reçoit tous les diplômes de la personne et le tag reste celui de la personne', () => {
+      const dialogOpen = vi.fn().mockReturnValue({
+        afterClosed: () => of(undefined),
+      });
+      const { el, flush, fixture } = setup({ dialogOpen });
+      flush();
+      clickChip(el, 'validity', 'Non valide');
+      fixture.detectChanges();
+      expect(rows(el)).toHaveLength(1);
+      people(el)[0]
+        .querySelector<HTMLButtonElement>('[data-testid="diplomas"]')
+        ?.click();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        AccountDiplomasDialog,
+        expect.objectContaining({
+          data: {
+            account: expect.objectContaining({
+              id: 'u-bidart',
+              diplomas: [
+                { code: 'UC_REGLE', obtainedAt: '2023-09-03' },
+                { code: 'AF2_B', obtainedAt: '2019-04-12' },
+              ],
+            }),
+          },
+        }),
+      );
+    });
+
+    it('le tag « Sans rôle Officiel » décrit la personne, pas les lignes filtrées', () => {
+      const { el, flush, fixture } = setup();
+      flush({
+        ...OVERVIEW,
+        people: [
+          {
+            id: 'u-etxe',
+            firstName: 'Ana',
+            lastName: 'Etxe',
+            isOfficial: false,
+            diplomas: [
+              {
+                code: 'AF1',
+                obtainedAt: '2020-01-01',
+                active: false,
+                validity: 'valid',
+                expiresAt: null,
+              },
+              {
+                code: 'DFA',
+                obtainedAt: '2010-01-01',
+                active: null,
+                validity: 'invalid',
+                expiresAt: '2014-01-01',
+              },
+            ],
+          },
+        ],
+      });
+      clickChip(el, 'validity', 'Non valide');
+      fixture.detectChanges();
+      expect(rows(el)).toHaveLength(1);
+      expect(people(el)[0].textContent).toContain('Sans rôle Officiel');
+    });
+
+    it('aucune ligne : état vide filtré, « Réinitialiser » rend tout le tableau', () => {
+      const { el, flush, fixture } = setup();
+      flush();
+      clickChip(el, 'validity', 'Date manquante');
+      fixture.detectChanges();
+      const empty = el.querySelector('[data-testid="empty-filtered"]');
+      expect(empty?.textContent).toContain(
+        'Aucun diplôme ne correspond aux filtres',
+      );
+      expect(el.querySelector('table')).toBeNull();
+      empty?.querySelector<HTMLButtonElement>('button')?.click();
+      fixture.detectChanges();
+      expect(people(el)).toHaveLength(3);
+      expect(
+        chip(el, 'validity', 'Toutes')?.classList.contains(
+          'mat-mdc-chip-selected',
+        ),
+      ).toBe(true);
+    });
+  });
+
   describe('format compact', () => {
-    it('compacte le tableau : Personne, code court, Oui / Non, validité et date abrégée', () => {
+    it('compacte le tableau : Personne, code court, Oui / Non, validité seule, sans date', () => {
       const { el, flush } = setup({ compact: true });
       flush();
-      expect(el.textContent).toContain(
-        'Actif = a officié en 2025 au poste du diplôme.',
-      );
+      expect(el.querySelector('[data-testid="summary"]')).toBeNull();
       const headers = Array.from(el.querySelectorAll('th')).map((th) =>
         th.textContent?.trim(),
       );
@@ -338,9 +508,50 @@ describe('Officiels (écran officiel-admin)', () => {
         row.querySelector('[data-testid="activity"]')?.textContent?.trim();
       expect(activity(rows[1])).toBe('Oui');
       expect(activity(rows[3])).toBe('Non');
-      expect(rows[0].textContent).toContain('exp. 03/09/2025');
+      expect(rows[0].textContent).toContain('Non valide');
+      expect(rows[0].textContent).not.toContain('03/09/2025');
       expect(rows[0].textContent).not.toContain('Unité de compétence');
-      expect(rows[3].textContent).toContain('pas de date');
+    });
+
+    it('« Filtres » ouvre le dialogue plein écran, appliqué en direct, pastille si actif', () => {
+      const dialogOpen = vi.fn().mockReturnValue({
+        afterClosed: () => of(undefined),
+      });
+      const { el, flush, fixture } = setup({ dialogOpen, compact: true });
+      flush();
+      expect(el.querySelector('[data-testid="filter-validity"]')).toBeNull();
+      const button = el.querySelector<HTMLButtonElement>(
+        '[data-testid="filters"]',
+      );
+      expect(button?.textContent).toContain('Filtres');
+      expect(el.querySelector('[data-testid="filters-active"]')).toBeNull();
+      button?.click();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        OfficialsFiltersDialog,
+        expect.objectContaining({
+          width: '100vw',
+          height: '100dvh',
+          data: expect.objectContaining({ filters: NO_FILTERS }),
+        }),
+      );
+      const { data } = dialogOpen.mock.calls[0][1];
+      data.onChange({ ...NO_FILTERS, active: true });
+      fixture.detectChanges();
+      expect(people(el)).toHaveLength(1);
+      expect(el.querySelector('[data-testid="filters-active"]')).toBeTruthy();
+      expect(button?.getAttribute('aria-label')).toBe('Filtres (actifs)');
+    });
+
+    it('le tap sur une ligne de la personne ouvre aussi le dialogue', () => {
+      const dialogOpen = vi.fn().mockReturnValue({
+        afterClosed: () => of(undefined),
+      });
+      const { el, flush } = setup({ dialogOpen, compact: true });
+      flush();
+      people(el)[0]
+        .querySelectorAll<HTMLElement>('[data-testid="diploma-row"]')[1]
+        ?.click();
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
     });
 
     it('le tap sur la personne ouvre le dialogue Diplômes en plein écran', () => {
