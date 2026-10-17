@@ -7,6 +7,7 @@ import {
   EVENT_WINDOW_MAX_DAYS,
   OFFICIAL_POSTS,
   checkEventTimes,
+  clubNow,
   isEventType,
   parseLockRequest,
   parseOfficialsRequirementInput,
@@ -40,12 +41,15 @@ import {
   isEligiblePresent,
   type OfficialsIndex,
 } from '../evenements/access';
-import { nowLocal } from '../evenements/clock';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { OfficialResponseRepository } from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
+import {
+  EffectiveDiplomas,
+  type EffectiveDiplomasLoader,
+} from '../officials/effective-diplomas';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
@@ -53,18 +57,41 @@ import { TeamRepository } from '../referentiel/teams';
  * facets validated by role, spec 2026-10-11 / DT-042). Routes are open to the
  * **four independent roles** (coach, bureau-admin, officiel, officiel-admin,
  * DT-032); the union of scopes is resolved on every request by
- * `resolveAccess` (`scope.ts`) and enforced **server side** (DT-006) through
- * the pure projections of `access.ts`.
+ * `resolveAccess` (`scope.ts`, on the effective diplomas of
+ * `officials/effective-diplomas.ts`) and enforced **server side** (DT-006)
+ * through the pure projections of `access.ts`.
  */
 
-/** Club officials (`officiel` accounts + diplomas), indexed by id — loaded once per request. */
-async function loadOfficials(db: D1Database): Promise<OfficialsIndex> {
+/**
+ * The caller's access, and a memoized loader of the effective diplomas: they
+ * are read at most once per request, only when the caller is an `officiel` or
+ * the route needs the club officials.
+ */
+async function resolveRequest(
+  c: Context<AppEnv>,
+): Promise<{ access: CallerAccess; effective: EffectiveDiplomasLoader }> {
+  const effective = EffectiveDiplomas.lazy(c.env.DB);
+  return {
+    access: await resolveAccess(c.env.DB, c.get('session'), effective),
+    effective,
+  };
+}
+
+/** Club officials (`officiel` accounts + effective diplomas), indexed by id — loaded once per request. */
+async function loadOfficials(
+  db: D1Database,
+  loadEffective: EffectiveDiplomasLoader,
+): Promise<OfficialsIndex> {
+  const [accounts, effective] = await Promise.all([
+    new UserRepository(db).listOfficials(),
+    loadEffective(),
+  ]);
   return indexOfficials(
-    (await new UserRepository(db).listOfficials()).map((u) => ({
+    accounts.map((u) => ({
       id: u.id,
       firstName: u.firstName,
       lastName: u.lastName,
-      diplomas: u.diplomas,
+      diplomas: effective.codes(u.diplomas),
     })),
   );
 }
@@ -93,7 +120,7 @@ function notifyAfterMatchWrite(
   callerId: string,
 ): void {
   if (event.officialsValidatedAt === null) {
-    if (event.startsAt > nowLocal())
+    if (event.startsAt > clubNow())
       runInBackground(c, notifyOfficialsAdminsOfPendingMatch(c.env, callerId));
   } else
     runInBackground(
@@ -204,7 +231,7 @@ const anyRole = requireAnyRole(
 
 export const eventsRoute = new Hono<AppEnv>()
   .get('/events/teams', anyRole, async (c) => {
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access } = await resolveRequest(c);
     const teams: EventTeamDto[] = (await new TeamRepository(c.env.DB).list())
       .filter((t) => seesAllTeams(access) || inScope(access.teamScope, t.id))
       .map((t) => ({ ...t, editable: inScope(access.teamScope, t.id) }));
@@ -219,7 +246,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Fenêtre from/to (YYYY-MM-DD) requise, filtres invalides.',
       );
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     if (
       query.teamId &&
       !seesAllTeams(access) &&
@@ -237,8 +264,8 @@ export const eventsRoute = new Hono<AppEnv>()
     const responses = (
       await new OfficialResponseRepository(c.env.DB).listAll()
     ).filter((r) => ids.has(r.event_id));
-    const officials = await loadOfficials(c.env.DB);
-    const now = nowLocal();
+    const officials = await loadOfficials(c.env.DB, effective);
+    const now = clubNow();
     const items: EventListItemDto[] = [];
     for (const event of events) {
       const own = responses.filter((r) => r.event_id === event.id);
@@ -264,7 +291,7 @@ export const eventsRoute = new Hono<AppEnv>()
   .get('/events/:id/officiels', anyRole, async (c) => {
     const id = c.req.param('id');
     const event = await new EventRepository(c.env.DB).findById(id);
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     const own = event
       ? await new OfficialResponseRepository(c.env.DB).listForEvent(id)
       : [];
@@ -297,8 +324,8 @@ export const eventsRoute = new Hono<AppEnv>()
           access,
           event,
           own,
-          await loadOfficials(c.env.DB),
-          nowLocal(),
+          await loadOfficials(c.env.DB, effective),
+          clubNow(),
         ),
       },
       200,
@@ -306,7 +333,7 @@ export const eventsRoute = new Hono<AppEnv>()
   })
   .put('/events/:id/officiels/besoin', anyRole, async (c) => {
     const id = c.req.param('id');
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
       return error(
         c,
@@ -383,8 +410,8 @@ export const eventsRoute = new Hono<AppEnv>()
           access,
           updated,
           await responses.listForEvent(id),
-          await loadOfficials(c.env.DB),
-          nowLocal(),
+          await loadOfficials(c.env.DB, effective),
+          clubNow(),
         ),
       },
       200,
@@ -393,7 +420,7 @@ export const eventsRoute = new Hono<AppEnv>()
   .get('/events/:id', anyRole, async (c) => {
     const id = c.req.param('id');
     const event = await new EventRepository(c.env.DB).findById(id);
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     const own = event
       ? await new OfficialResponseRepository(c.env.DB).listForEvent(id)
       : [];
@@ -422,8 +449,8 @@ export const eventsRoute = new Hono<AppEnv>()
               access,
               event,
               own,
-              await loadOfficials(c.env.DB),
-              nowLocal(),
+              await loadOfficials(c.env.DB, effective),
+              clubNow(),
             )
           : null,
     };
@@ -438,7 +465,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access } = await resolveRequest(c);
     if (!inScope(access.teamScope, input.teamId))
       return error(
         c,
@@ -474,7 +501,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access } = await resolveRequest(c);
     // Missing OR out of scope → same 404, before any body parsing: never reveal
     // that another team's event exists (oracle).
     if (!existing || !inScope(access.teamScope, existing.teamId)) {
@@ -541,7 +568,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access } = await resolveRequest(c);
     // Missing OR out of scope → same 404 (existence oracle, see PUT).
     if (!existing || !inScope(access.teamScope, existing.teamId)) {
       return error(
@@ -564,7 +591,7 @@ export const eventsRoute = new Hono<AppEnv>()
   })
   .put('/events/:id/officiels/reponse', anyRole, async (c) => {
     const id = c.req.param('id');
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     if (!access.official)
       return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel requis.');
     const events = new EventRepository(c.env.DB);
@@ -615,7 +642,7 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.MATCH_LOCKED,
         'La liste des officiels est arrêtée.',
       );
-    const now = nowLocal();
+    const now = clubNow();
     if (event.startsAt <= now)
       return error(
         c,
@@ -641,7 +668,7 @@ export const eventsRoute = new Hono<AppEnv>()
           access,
           event,
           await responses.listForEvent(id),
-          await loadOfficials(c.env.DB),
+          await loadOfficials(c.env.DB, effective),
           now,
         ),
       },
@@ -650,7 +677,7 @@ export const eventsRoute = new Hono<AppEnv>()
   })
   .put('/events/:id/officiels/verrou', anyRole, async (c) => {
     const id = c.req.param('id');
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
       return error(
         c,
@@ -700,7 +727,7 @@ export const eventsRoute = new Hono<AppEnv>()
         'Déjà verrouillé : déverrouillez avant de modifier la sélection.',
       );
     const own = await responses.listForEvent(id);
-    const officials = await loadOfficials(c.env.DB);
+    const officials = await loadOfficials(c.env.DB, effective);
     // Only attendees still eligible, on the post they chose.
     for (const post of OFFICIAL_POSTS) {
       for (const userId of input.retained[post]) {
@@ -728,7 +755,7 @@ export const eventsRoute = new Hono<AppEnv>()
           locked,
           await responses.listForEvent(id),
           officials,
-          nowLocal(),
+          clubNow(),
         ),
       },
       200,
@@ -736,7 +763,7 @@ export const eventsRoute = new Hono<AppEnv>()
   })
   .delete('/events/:id/officiels/verrou', anyRole, async (c) => {
     const id = c.req.param('id');
-    const access = await resolveAccess(c.env.DB, c.get('session'));
+    const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
       return error(
         c,
@@ -771,8 +798,8 @@ export const eventsRoute = new Hono<AppEnv>()
           access,
           unlocked,
           await responses.listForEvent(id),
-          await loadOfficials(c.env.DB),
-          nowLocal(),
+          await loadOfficials(c.env.DB, effective),
+          clubNow(),
         ),
       },
       200,

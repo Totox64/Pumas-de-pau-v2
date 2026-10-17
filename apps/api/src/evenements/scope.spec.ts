@@ -1,4 +1,5 @@
 import { FakeD1Database } from '../testing/fake-bindings';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { inScope, resolveAccess, resolveTeamScope } from './scope';
 
 describe('resolveTeamScope / inScope', () => {
@@ -69,30 +70,67 @@ describe('resolveAccess', () => {
     const db = new FakeD1Database();
     db.userTeams.push({ user_id: 'u1', team_id: 't1' });
     db.userDiplomas.push(
-      { user_id: 'u1', diploma: 'AF2' },
-      { user_id: 'u1', diploma: 'UC_REGLE' },
+      { user_id: 'u1', diploma: 'AF2_B', obtained_at: null },
+      { user_id: 'u1', diploma: 'UC_REGLE', obtained_at: null },
     );
-    const access = await resolveAccess(db as unknown as D1Database, {
-      userId: 'u1',
-      email: 'x',
-      roles: ['coach', 'officiel', 'officiel-admin'],
-    });
+    const effective = EffectiveDiplomas.lazy(
+      db as unknown as D1Database,
+      '2026-10-16',
+    );
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      {
+        userId: 'u1',
+        email: 'x',
+        roles: ['coach', 'officiel', 'officiel-admin'],
+      },
+      effective,
+    );
     expect(access).toEqual({
       userId: 'u1',
       teamScope: new Set(['t1']),
       officialsAdmin: true,
       official: { arbitre: 2, scoreur: null },
     });
-    const plain = await resolveAccess(db as unknown as D1Database, {
-      userId: 'u1',
-      email: 'x',
-      roles: ['joueur'],
-    });
+    const plain = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'u1', email: 'x', roles: ['joueur'] },
+      effective,
+    );
     expect(plain).toEqual({
       userId: 'u1',
       teamScope: new Set(),
       officialsAdmin: false,
       official: null,
     });
+  });
+
+  it('niveaux détenus calculés sur les diplômes effectifs : un périmé ne compte plus, une date manquante compte', async () => {
+    const db = new FakeD1Database();
+    db.setValidityYears('AF2_B', 2);
+    db.setValidityYears('SF1', 2);
+    db.userDiplomas.push(
+      { user_id: 'u1', diploma: 'AF1', obtained_at: null },
+      { user_id: 'u1', diploma: 'AF2_B', obtained_at: '2020-01-01' },
+      { user_id: 'u1', diploma: 'SF1', obtained_at: null },
+    );
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'u1', email: 'x', roles: ['officiel'] },
+      EffectiveDiplomas.lazy(db as unknown as D1Database, '2026-10-16'),
+    );
+    expect(access.official).toEqual({ arbitre: 1, scoreur: 1 });
+  });
+
+  it('sans rôle officiel, ne charge pas les diplômes effectifs', async () => {
+    const db = new FakeD1Database();
+    const load = vi.fn();
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'u1', email: 'x', roles: ['coach', 'officiel-admin'] },
+      load,
+    );
+    expect(access.official).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 });

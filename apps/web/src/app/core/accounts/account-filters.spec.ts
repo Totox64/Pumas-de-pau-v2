@@ -1,11 +1,9 @@
-import type { AccountDto, OfficialAccountDto } from '@pumas/shared-contracts';
+import type { AccountDto } from '@pumas/shared-contracts';
 import {
   countWithoutRole,
   matchesFilter,
-  matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
-  sortOfficials,
 } from './account-filters';
 
 const base: AccountDto = {
@@ -74,35 +72,5 @@ describe('account-filters', () => {
   });
   it('compte les comptes sans rôle', () => {
     expect(countWithoutRole([base, accented, none])).toBe(1);
-  });
-});
-
-describe('officiels (périmètre officiel-admin)', () => {
-  const o = (p: Partial<OfficialAccountDto>): OfficialAccountDto => ({
-    id: 'o',
-    email: 'o@x.fr',
-    firstName: 'Hélène',
-    lastName: 'Bidart',
-    diplomas: ['AF2'],
-    ...p,
-  });
-  it('matchesOfficialSearch sur nom, prénom, email, sans accents', () => {
-    expect(matchesOfficialSearch(o({}), 'helene')).toBe(true);
-    expect(matchesOfficialSearch(o({}), 'bid')).toBe(true);
-    expect(matchesOfficialSearch(o({}), 'zz')).toBe(false);
-  });
-  it('sortOfficials par nom puis prénom, sens inversable', () => {
-    const list = [
-      o({ id: '1', lastName: 'Moreau', firstName: 'Claire' }),
-      o({ id: '2', lastName: 'Bidart', firstName: 'Hélène' }),
-    ];
-    expect(sortOfficials(list, 'lastName', 'asc').map((x) => x.id)).toEqual([
-      '2',
-      '1',
-    ]);
-    expect(sortOfficials(list, 'lastName', 'desc').map((x) => x.id)).toEqual([
-      '1',
-      '2',
-    ]);
   });
 });

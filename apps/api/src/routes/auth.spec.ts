@@ -1,4 +1,6 @@
+import { vi } from 'vitest';
 import { createApp } from '../app';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 
@@ -180,6 +182,48 @@ describe('POST /auth/login', () => {
     expect(setCookie).toMatch(/HttpOnly/i);
     expect(setCookie).toMatch(/Secure/i);
     expect(setCookie).toMatch(/SameSite=Lax/i);
+  });
+
+  it('renvoie les diplômes effectifs (périmé exclu, date manquante gardée)', async () => {
+    const h = harness();
+    const created = (await (await register(h, 'dip@example.com')).json()) as {
+      user: { id: string; diplomas: string[] };
+    };
+    expect(created.user.diplomas).toEqual([]);
+    const db = h.env.DB as unknown as FakeD1Database;
+    db.userDiplomas.push(
+      {
+        user_id: created.user.id,
+        diploma: 'UC_REGLE',
+        obtained_at: '2000-01-01',
+      },
+      { user_id: created.user.id, diploma: 'AJ', obtained_at: null },
+    );
+
+    const res = await login(h, 'dip@example.com');
+
+    expect(
+      ((await res.json()) as { user: { diplomas: string[] } }).user.diplomas,
+    ).toEqual(['AJ']);
+  });
+
+  it('échec de lecture des durées de validité : ni session ni cookie', async () => {
+    const h = harness();
+    await register(h, 'fail@example.com');
+    const sessions = h.env.SESSIONS as unknown as FakeKVNamespace;
+    const before = sessions.size;
+    const load = vi
+      .spyOn(EffectiveDiplomas, 'load')
+      .mockRejectedValueOnce(new Error('D1 indisponible'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const res = await login(h, 'fail@example.com');
+
+    load.mockRestore();
+    log.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(sessions.size).toBe(before);
   });
 
   it('rejette un mauvais mot de passe (401 INVALID_CREDENTIALS)', async () => {

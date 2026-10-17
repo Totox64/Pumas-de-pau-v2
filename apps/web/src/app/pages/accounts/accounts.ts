@@ -18,26 +18,21 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
-  hasRole,
   isAccountFilter,
   type AccountDto,
   type AccountFilter,
   type CategoryDto,
-  type OfficialAccountDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
-import { ComptesService } from '../../core/accounts/comptes.service';
+import { AccountsService } from '../../core/accounts/accounts.service';
 import {
   countWithoutRole,
   matchesFilter,
-  matchesOfficialSearch,
   matchesSearch,
   sortAccounts,
-  sortOfficials,
-  type OfficialSortKey,
   type SortDir,
   type SortKey,
 } from '../../core/accounts/account-filters';
@@ -54,11 +49,6 @@ import {
   type AccountEditDialogData,
   type AccountEditDialogResult,
 } from './account-edit-dialog';
-import {
-  CompteDiplomesDialog,
-  type CompteDiplomesDialogData,
-  type CompteDiplomesDialogResult,
-} from './compte-diplomes-dialog';
 
 /**
  * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
@@ -72,16 +62,11 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
 };
 
 /**
- * **Accounts** page, open at two scopes reflected from `GET /users`
- * (`UsersListResponse.scope`, GDPR filtering on the server side, DT-006):
- * - `bureau-admin` (`scope: 'all'`): all accounts listed (desktop table,
- *   mobile cards, design screens 02/06), header sorting, search, role
- *   filters (preselectable via `?filtre=`, e.g. `sans-role` from the "new
- *   account" notification); edit and delete through a **row dialog**; a
- *   Diplômes column after Rôles.
- * - `officiel-admin` (`scope: 'officiels'`): list reduced to the official
- *   accounts, without birth date or licence; the only action is the Diplômes
- *   dialog (design screen 07).
+ * **Accounts** page of the `bureau-admin` (`GET /users`): all accounts listed
+ * (desktop table, mobile cards, design screens 02/06), header sorting,
+ * search, role filters (preselectable via `?filtre=`, e.g. `sans-role` from
+ * the "new account" notification); edit and delete through a **row dialog**;
+ * a Diplômes column after Rôles.
  */
 @Component({
   selector: 'app-accounts',
@@ -106,7 +91,7 @@ export class Accounts implements OnInit {
   protected readonly bureauBreadcrumb: readonly Crumb[] = [
     { label: 'Bureau admin', link: '/bureau-admin' },
   ];
-  private readonly accountsService = inject(ComptesService);
+  private readonly accountsService = inject(AccountsService);
   private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
@@ -115,9 +100,7 @@ export class Accounts implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly scope = signal<'all' | 'officiels'>('all');
   protected readonly accounts = signal<AccountDto[]>([]);
-  protected readonly officials = signal<OfficialAccountDto[]>([]);
   protected readonly categories = signal<CategoryDto[]>([]);
   protected readonly teams = signal<TeamDto[]>([]);
   protected readonly loading = signal(true);
@@ -144,10 +127,9 @@ export class Accounts implements OnInit {
   );
 
   /**
-   * Cards instead of the full accounts table (`all` scope) below 1200 px: it
-   * needs about 1130 px, so a narrower screen would hide the last columns
-   * (roles, diplomas, edit action) behind a horizontal scroll. The 4-column
-   * officials table keeps the compact breakpoint.
+   * Cards instead of the accounts table below 1200 px: it needs about
+   * 1130 px, so a narrower screen would hide the last columns (roles,
+   * diplomas, edit action) behind a horizontal scroll.
    */
   protected readonly useCards = toSignal(
     this.breakpoints
@@ -163,15 +145,6 @@ export class Accounts implements OnInit {
           matchesFilter(a, this.filter()) && matchesSearch(a, this.search()),
       ),
       this.sortKey(),
-      this.sortDir(),
-    ),
-  );
-  protected readonly visibleOfficials = computed(() =>
-    sortOfficials(
-      this.officials().filter((o) => matchesOfficialSearch(o, this.search())),
-      this.sortKey() === 'firstName'
-        ? 'firstName'
-        : ('lastName' as OfficialSortKey),
       this.sortDir(),
     ),
   );
@@ -193,37 +166,29 @@ export class Accounts implements OnInit {
     );
     if (isAccountFilter(filterParam)) this.filter.set(filterParam);
     this.loadAccounts();
-    // An officiel-admin without the bureau-admin role has no access to the
-    // referential (categories/teams): the reduced list (`scope: 'officiels'`)
-    // does not need it anyway.
-    if (hasRole(this.auth.roles(), 'bureau-admin')) {
-      this.referentialService.listCategories().subscribe({
-        next: (c) => this.categories.set(c),
-        error: () =>
-          this.errorMessage.set(
-            'Impossible de charger les catégories du référentiel.',
-          ),
-      });
-      this.referentialService.listTeams().subscribe({
-        next: (t) => this.teams.set(t),
-        error: () =>
-          this.errorMessage.set(
-            'Impossible de charger les équipes du référentiel.',
-          ),
-      });
-    }
+    this.referentialService.listCategories().subscribe({
+      next: (c) => this.categories.set(c),
+      error: () =>
+        this.errorMessage.set(
+          'Impossible de charger les catégories du référentiel.',
+        ),
+    });
+    this.referentialService.listTeams().subscribe({
+      next: (t) => this.teams.set(t),
+      error: () =>
+        this.errorMessage.set(
+          'Impossible de charger les équipes du référentiel.',
+        ),
+    });
   }
 
-  /** `GET /users`, projected by the server according to the caller (`scope`):
-   * initial load (`ngOnInit`) and forced reload when a dialog reports that
-   * the local list is stale (account deleted in the meantime by another
-   * member — `USER_NOT_FOUND`). */
+  /** `GET /users`: initial load (`ngOnInit`) and forced reload when a dialog
+   * reports that the local list is stale (account deleted in the meantime by
+   * another member — `USER_NOT_FOUND`). */
   private loadAccounts(): void {
     this.accountsService.list().subscribe({
       next: (res) => {
-        this.scope.set(res.scope);
-        if (res.scope === 'all') this.accounts.set([...res.accounts]);
-        else this.officials.set([...res.accounts]);
+        this.accounts.set([...res.accounts]);
         this.loading.set(false);
       },
       error: () => {
@@ -363,35 +328,6 @@ export class Accounts implements OnInit {
         toLogin();
       },
     });
-  }
-
-  /** "Diplômes" dialog, shared by both scopes (bureau-admin and
-   * officiel-admin): only `openEdit` (bureau-admin) gives access to the other
-   * fields, this button only ever touches the diplomas. */
-  protected openDiplomas(account: OfficialAccountDto | AccountDto): void {
-    this.dialog
-      .open<
-        CompteDiplomesDialog,
-        CompteDiplomesDialogData,
-        CompteDiplomesDialogResult
-      >(CompteDiplomesDialog, {
-        data: { account },
-        maxWidth: '520px',
-        autoFocus: 'first-tabbable',
-      })
-      .afterClosed()
-      .subscribe((result) => {
-        if (!result) return;
-        if ('stale' in result) {
-          this.loadAccounts();
-          return;
-        }
-        this.officials.update((list) =>
-          list.map((o) =>
-            o.id === account.id ? { ...o, diplomas: result.diplomas } : o,
-          ),
-        );
-      });
   }
 
   protected readonly diplomaShort = diplomaShort;

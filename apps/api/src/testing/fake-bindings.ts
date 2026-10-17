@@ -1,8 +1,14 @@
+import {
+  DEFAULT_VALIDITY_YEARS,
+  OFFICIAL_DIPLOMAS,
+} from '@pumas/shared-contracts';
+import type { DiplomaCode } from '@pumas/shared-contracts';
+
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
- * `events` + `user_diplomas` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
@@ -74,6 +80,11 @@ export interface EventRow {
 interface UserDiplomaRow {
   user_id: string;
   diploma: string;
+  obtained_at: string | null;
+}
+interface DiplomaRow {
+  code: string;
+  validity_years: number | null;
 }
 export interface OfficialDefaultsRow {
   team_id: string;
@@ -141,6 +152,11 @@ export class FakeD1Database {
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
+  /** Seeded like migration 0010: every contract diploma with its default duration. */
+  readonly diplomas: DiplomaRow[] = OFFICIAL_DIPLOMAS.map((d) => ({
+    code: d.code,
+    validity_years: DEFAULT_VALIDITY_YEARS[d.code],
+  }));
   readonly userDiplomas: UserDiplomaRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
@@ -148,6 +164,13 @@ export class FakeD1Database {
   readonly pushSubscriptions: PushSubscriptionFakeRow[] = [];
   readonly pushOutbox: PushOutboxFakeRow[] = [];
   nextOutboxId = 1;
+
+  /** Test setup: sets the validity duration of one seeded diploma. */
+  setValidityYears(code: DiplomaCode, years: number | null): void {
+    const row = this.diplomas.find((r) => r.code === code);
+    if (!row) throw new Error(`Unknown diploma: ${code}`);
+    row.validity_years = years;
+  }
 
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
@@ -329,18 +352,18 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+        'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
     ) {
       const rows = db.userDiplomas
         .filter((r) => r.user_id === a[0])
-        .map((r) => ({ diploma: r.diploma }))
+        .map((r) => ({ diploma: r.diploma, obtained_at: r.obtained_at }))
         .sort((x, y) => x.diploma.localeCompare(y.diploma));
       return { results: rows as T[] };
     }
     if (
       sql.startsWith(
-        'SELECT user_id, diploma FROM user_diplomas ORDER BY diploma',
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
       )
     ) {
       return {
@@ -348,6 +371,43 @@ export class FakeStatement {
           x.diploma.localeCompare(y.diploma),
         ) as T[],
       };
+    }
+    if (
+      sql.startsWith('SELECT code, validity_years FROM diplomas ORDER BY code')
+    ) {
+      return {
+        results: [...db.diplomas]
+          .sort((x, y) => x.code.localeCompare(y.code))
+          .map((r) => ({ ...r })) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
+        'SELECT DISTINCT r.user_id, r.post FROM event_official_responses r JOIN match_officials m',
+      )
+    ) {
+      const seen = new Set<string>();
+      const results: { user_id: string; post: string }[] = [];
+      for (const r of db.officialResponses) {
+        const event = db.events.find((e) => e.id === r.event_id);
+        const locked = db.matchOfficials.find(
+          (m) => m.event_id === r.event_id,
+        )?.locked_at;
+        if (
+          r.retained !== 1 ||
+          r.post === null ||
+          !locked ||
+          !event ||
+          event.starts_at < (a[0] as string) ||
+          event.starts_at >= (a[1] as string)
+        )
+          continue;
+        const key = `${r.user_id}|${r.post}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({ user_id: r.user_id, post: r.post });
+      }
+      return { results: results as T[] };
     }
     if (sql.startsWith('SELECT * FROM team_official_defaults')) {
       return { results: [...db.teamOfficialDefaults] as T[] };
@@ -732,14 +792,34 @@ export class FakeStatement {
       removeAll(db.userDiplomas, (r) => r.user_id === a[0]);
       return { success: true };
     }
-    if (sql.startsWith('INSERT INTO user_diplomas')) {
-      const [userId, diploma] = a as [string, string];
+    if (
+      sql.startsWith(
+        'INSERT INTO user_diplomas (user_id, diploma, obtained_at) VALUES (?, ?, ?)',
+      )
+    ) {
+      const [userId, diploma, obtainedAt] = a as [
+        string,
+        string,
+        string | null,
+      ];
       if (
         !db.userDiplomas.some(
           (r) => r.user_id === userId && r.diploma === diploma,
         )
       )
-        db.userDiplomas.push({ user_id: userId, diploma });
+        db.userDiplomas.push({
+          user_id: userId,
+          diploma,
+          obtained_at: obtainedAt,
+        });
+      return { success: true };
+    }
+    if (
+      sql.startsWith('UPDATE diplomas SET validity_years = ? WHERE code = ?')
+    ) {
+      const [years, code] = a as [number | null, string];
+      const row = db.diplomas.find((r) => r.code === code);
+      if (row) row.validity_years = years;
       return { success: true };
     }
     if (sql.startsWith('INSERT INTO team_official_defaults')) {

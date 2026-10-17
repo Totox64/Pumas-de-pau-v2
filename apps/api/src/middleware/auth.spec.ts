@@ -24,6 +24,7 @@ function userWithRoles(roles: Role[]): UserRecord {
     categoryId: null,
     roles,
     teamIds: [],
+    diplomas: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     password: { hash: 'h', salt: 's', iterations: 100 },

@@ -123,6 +123,24 @@ describe('EventDialog — création', () => {
     expect(el.textContent).toContain('Samedi 26 septembre 2026');
   });
 
+  it('sans jour choisi, le début est à 18:00 à la date du club (Europe/Paris), pas celle du navigateur', () => {
+    vi.useFakeTimers({
+      now: new Date('2026-09-30T11:00:00Z'),
+      toFake: ['Date'],
+    });
+    // Browser ahead of Paris (UTC+14): its local calendar already says 1 October.
+    vi.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2026);
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(9);
+    vi.spyOn(Date.prototype, 'getDate').mockReturnValue(1);
+    try {
+      const { c } = setup({ initialDate: undefined });
+      expect(c['form'].getRawValue().startsAt).toBe('2026-09-30T18:00');
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it('borne la longueur des champs texte libres (title/location/notes)', () => {
     const { c } = setup();
     for (const [name, max] of [

@@ -96,17 +96,17 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     });
     for (const role of roles) db.userRoles.push({ user_id: user.id, role });
     for (const diploma of diplomas)
-      db.userDiplomas.push({ user_id: user.id, diploma });
+      db.userDiplomas.push({ user_id: user.id, diploma, obtained_at: null });
     return user.id;
   }
 
   it('cible les officiels éligibles sur un poste du besoin, sauf l’appelant ; ignore les autres', async () => {
-    const af2 = await official('af2@x.fr', ['AF2']);
+    const af2 = await official('af2@x.fr', ['AF2_B']);
     await official('af1@x.fr', ['AF1']); // insufficient level
     await official('sf2@x.fr', ['SF2']); // post not requested
     const self = await official(
       'self@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel', 'officiel-admin'],
     );
     await official('nodiploma@x.fr', []);
@@ -119,8 +119,30 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     expect(notification).toEqual(matchOpenNotification(MATCH, 'U15'));
   });
 
+  it('éligibilité sur les diplômes effectifs à la date du jour : un périmé n’est plus destinataire, une date manquante l’est', async () => {
+    db.setValidityYears('AF2_B', 2);
+    const expired = await official('expired@x.fr', []);
+    db.userDiplomas.push({
+      user_id: expired,
+      diploma: 'AF2_B',
+      obtained_at: '2024-09-19',
+    });
+    const fresh = await official('fresh@x.fr', []);
+    db.userDiplomas.push({
+      user_id: fresh,
+      diploma: 'AF2_B',
+      obtained_at: '2024-09-20',
+    });
+    const undated = await official('undated@x.fr', ['AF2_B']);
+
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+
+    const [, ids] = sendPushMock.mock.calls[0];
+    expect([...ids].sort()).toEqual([fresh, undated].sort());
+  });
+
   it('aucun envoi : besoin 0 × 0, match déjà commencé, aucun éligible', async () => {
-    await official('af2@x.fr', ['AF2']);
+    await official('af2@x.fr', ['AF2_B']);
     const empty = {
       ...MATCH,
       officials: {
@@ -151,7 +173,7 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   });
 
   it('ne rejette jamais (D1 en échec, envoi en échec)', async () => {
-    await official('af2@x.fr', ['AF2']);
+    await official('af2@x.fr', ['AF2_B']);
     sendPushMock.mockRejectedValueOnce(new Error('boom'));
     await expect(
       notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW),

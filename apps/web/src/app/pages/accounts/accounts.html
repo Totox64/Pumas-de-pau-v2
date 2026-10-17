@@ -1,20 +1,9 @@
 <!-- apps/web/src/app/pages/accounts/accounts.html -->
-<app-page
-  heading="Comptes"
-  [breadcrumb]="scope() === 'all' ? bureauBreadcrumb : []"
-  [kicker]="scope() === 'all' ? undefined : 'Officiels'"
->
-  @if (scope() === 'all') {
+<app-page heading="Comptes" [breadcrumb]="bureauBreadcrumb">
   <p pageSummary data-testid="summary">
     {{ accounts().length }} comptes · <strong>{{ withoutRole() }}</strong> sans
     rôle
   </p>
-  } @else {
-  <p pageSummary data-testid="summary">
-    {{ officials().length }} comptes portant le rôle officiel · vous gérez leurs
-    diplômes
-  </p>
-  }
   <mat-form-field
     pageActions
     appearance="outline"
@@ -33,7 +22,6 @@
   </mat-form-field>
 
   <div class="accounts">
-    @if (scope() === 'all') {
     <mat-chip-listbox
       class="accounts__filters"
       aria-label="Filtrer par rôle"
@@ -46,118 +34,11 @@
       >
       }
     </mat-chip-listbox>
-    } @if (errorMessage()) {
+    @if (errorMessage()) {
     <p class="accounts__error" role="alert">{{ errorMessage() }}</p>
     } @else if (loading()) {
     <p>Chargement…</p>
-    } @else if (scope() === 'officiels') { @if (visibleOfficials().length === 0)
-    {
-    <p class="accounts__empty">Aucun compte ne correspond.</p>
-    } @else if (isCompact()) {
-    <ul class="accounts__cards">
-      @for (o of visibleOfficials(); track o.id) {
-      <li class="accounts__card" data-testid="account-row">
-        <div class="accounts__card-head">
-          <div>
-            <div class="accounts__name">{{ o.lastName }} {{ o.firstName }}</div>
-            <div class="accounts__email">{{ o.email }}</div>
-          </div>
-          <button
-            mat-stroked-button
-            type="button"
-            data-testid="diplomas"
-            (click)="openDiplomas(o)"
-          >
-            Diplômes
-          </button>
-        </div>
-        <dl class="accounts__card-grid">
-          <div>
-            <dt>Diplômes</dt>
-            <dd>
-              @if (o.diplomas.length === 0) {
-              <span class="accounts__no-role">Aucun diplôme</span> } @else {
-              <span class="accounts__chips"
-                >@for (d of o.diplomas; track d) {
-                <span class="accounts__chip">{{ diplomaShort(d) }}</span>
-                }</span
-              >
-              }
-            </dd>
-          </div>
-        </dl>
-      </li>
-      }
-    </ul>
-    } @else {
-    <div class="accounts__table-wrap">
-      <table class="accounts__table">
-        <thead>
-          <tr>
-            <th [attr.aria-sort]="ariaSort('lastName')">
-              <button
-                type="button"
-                class="accounts__sort"
-                (click)="setSort('lastName')"
-              >
-                Nom@if (sortIcon('lastName'); as icon) {
-                <mat-icon class="accounts__sort-icon" aria-hidden="true"
-                  >{{ icon }}</mat-icon
-                >
-                }
-              </button>
-            </th>
-            <th [attr.aria-sort]="ariaSort('firstName')">
-              <button
-                type="button"
-                class="accounts__sort"
-                (click)="setSort('firstName')"
-              >
-                Prénom@if (sortIcon('firstName'); as icon) {
-                <mat-icon class="accounts__sort-icon" aria-hidden="true"
-                  >{{ icon }}</mat-icon
-                >
-                }
-              </button>
-            </th>
-            <th>Diplômes</th>
-            <th class="accounts__actions">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (o of visibleOfficials(); track o.id) {
-          <tr data-testid="account-row">
-            <td><div class="accounts__name">{{ o.lastName }}</div></td>
-            <td>
-              <div>{{ o.firstName }}</div>
-              <div class="accounts__email">{{ o.email }}</div>
-            </td>
-            <td>
-              @if (o.diplomas.length === 0) {
-              <span class="accounts__no-role">Aucun diplôme</span> } @else {
-              <span class="accounts__chips"
-                >@for (d of o.diplomas; track d) {
-                <span class="accounts__chip">{{ diplomaShort(d) }}</span>
-                }</span
-              >
-              }
-            </td>
-            <td class="accounts__actions">
-              <button
-                mat-stroked-button
-                type="button"
-                data-testid="diplomas"
-                (click)="openDiplomas(o)"
-              >
-                Diplômes
-              </button>
-            </td>
-          </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    } } @else if (visible().length === 0) {
+    } @else if (visible().length === 0) {
     <p class="accounts__empty">Aucun compte ne correspond.</p>
     } @else if (useCards()) {
     <div class="accounts__sort-bar" data-testid="sort-bar">
@@ -403,8 +284,8 @@
   <span class="accounts__no-role">Aucun diplôme</span>
   } @else {
   <span class="accounts__chips">
-    @for (d of a.diplomas; track d) {
-    <span class="accounts__chip">{{ diplomaShort(d) }}</span> }
+    @for (d of a.diplomas; track d.code) {
+    <span class="accounts__chip">{{ diplomaShort(d.code) }}</span> }
   </span>
   }
 </ng-template>

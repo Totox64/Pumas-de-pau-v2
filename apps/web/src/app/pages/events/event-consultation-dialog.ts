@@ -45,7 +45,7 @@ import {
   formatDayFull,
   timeOf,
   typeLabel,
-} from './calendrier';
+} from './calendar';
 import {
   EventDeleteDialog,
   type EventDeleteDialogData,

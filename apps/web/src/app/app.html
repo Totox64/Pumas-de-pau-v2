@@ -61,7 +61,6 @@
       >
         Bureau admin
       </a>
-      } @if (canSeeAccounts()) {
       <a
         mat-list-item
         routerLink="/comptes"
@@ -71,6 +70,17 @@
         (click)="closeDrawer()"
       >
         Comptes
+      </a>
+      } @if (isOfficialAdmin()) {
+      <a
+        mat-list-item
+        routerLink="/officiels"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-officials"
+        (click)="closeDrawer()"
+      >
+        Officiels
       </a>
       }
     </mat-nav-list>
@@ -191,7 +201,6 @@
           >
             Bureau admin
           </a>
-          } @if (canSeeAccounts()) {
           <a
             routerLink="/comptes"
             routerLinkActive="app-shell__nav-link--active"
@@ -200,6 +209,16 @@
             data-testid="nav-accounts"
           >
             Comptes
+          </a>
+          } @if (isOfficialAdmin()) {
+          <a
+            routerLink="/officiels"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-officials"
+          >
+            Officiels
           </a>
           }
         </nav>

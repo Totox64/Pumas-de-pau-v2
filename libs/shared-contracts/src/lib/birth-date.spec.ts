@@ -6,7 +6,21 @@ describe('birth-date (module neutre partagé auth ↔ référentiel)', () => {
   it('calcule l’âge en années révolues', () => {
     expect(ageAt('1998-03-14', NOW)).toBe(28);
     expect(ageAt('2011-11-28', NOW)).toBe(14);
-    expect(ageAt('2008-09-07', NOW)).toBe(17); // anniversaire demain
+    expect(ageAt('2008-09-07', NOW)).toBe(17); // birthday tomorrow
+  });
+
+  it('compte l’âge à la date du club (Europe/Paris), pas à la date UTC', () => {
+    // 2026-09-06T22:30Z is already 7 September at 00:30 in Paris: the 18th birthday.
+    const parisMidnightPast = new Date('2026-09-06T22:30:00Z');
+    expect(ageAt('2008-09-07', parisMidnightPast)).toBe(18);
+    expect(isMinorAt('2008-09-07', parisMidnightPast)).toBe(false);
+    expect(ageAt('2008-09-07', new Date('2026-09-06T21:59:00Z'))).toBe(17);
+  });
+
+  it('accepte une naissance le jour même du club, refuse le lendemain', () => {
+    const parisMidnightPast = new Date('2026-09-06T22:30:00Z');
+    expect(validBirthDate('2026-09-07', parisMidnightPast)).toBe('2026-09-07');
+    expect(validBirthDate('2026-09-08', parisMidnightPast)).toBeNull();
   });
 
   it('dérive le statut mineur', () => {

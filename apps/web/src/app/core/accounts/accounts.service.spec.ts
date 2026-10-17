@@ -4,30 +4,27 @@ import {
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ComptesService } from './comptes.service';
+import { AccountsService } from './accounts.service';
 
 function setup() {
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   return {
-    svc: TestBed.inject(ComptesService),
+    svc: TestBed.inject(AccountsService),
     http: TestBed.inject(HttpTestingController),
   };
 }
 
-describe('ComptesService', () => {
+describe('AccountsService', () => {
   it('liste (enveloppe entière), met à jour et supprime via /api/users', () => {
     const { svc, http } = setup();
     let listed: unknown;
     svc.list().subscribe((v) => (listed = v));
     http
       .expectOne({ method: 'GET', url: '/api/users' })
-      .flush({ scope: 'all', accounts: [{ id: 'a', diplomas: [] }] });
-    expect(listed).toEqual({
-      scope: 'all',
-      accounts: [{ id: 'a', diplomas: [] }],
-    });
+      .flush({ accounts: [{ id: 'a', diplomas: [] }] });
+    expect(listed).toEqual({ accounts: [{ id: 'a', diplomas: [] }] });
     svc
       .update('a', {
         firstName: 'S',
@@ -52,11 +49,15 @@ describe('ComptesService', () => {
   it('updateDiplomas envoie PUT /users/:id/diplomas et déballe { diplomas }', () => {
     const { svc, http } = setup();
     let got: unknown;
-    svc.updateDiplomas('a', ['AF1', 'SF1']).subscribe((d) => (got = d));
+    const held = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'SF1', obtainedAt: null },
+    ] as const;
+    svc.updateDiplomas('a', held).subscribe((d) => (got = d));
     const req = http.expectOne({ method: 'PUT', url: '/api/users/a/diplomas' });
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'SF1'] });
+    expect(req.request.body).toEqual({ diplomas: held });
     expect(req.request.withCredentials).toBe(true);
-    req.flush({ diplomas: ['AF1', 'SF1'] });
-    expect(got).toEqual(['AF1', 'SF1']);
+    req.flush({ diplomas: held });
+    expect(got).toEqual(held);
   });
 });

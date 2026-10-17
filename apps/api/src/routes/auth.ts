@@ -13,6 +13,7 @@ import {
   type UserRecord,
 } from '../auth/users';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { createSession, destroySession } from '../auth/session';
 import {
   clearSessionCookie,
@@ -129,7 +130,9 @@ export const authRoute = new Hono<AppEnv>()
     // path and outside the creation `try` (only creation is interpreted
     // there), never affects the 201 (the emitter never rejects).
     runInBackground(c, notifyBoardOfNewAccount(c.env));
-    return c.json({ user: toUserDto(user) }, 201);
+    // A new account holds no diploma: nothing to filter, no extra read that
+    // could fail after the account was created.
+    return c.json({ user: toUserDto(user, []) }, 201);
   })
   .post('/auth/login', async (c) => {
     const creds = parseCredentials(await readJson(c));
@@ -160,9 +163,14 @@ export const authRoute = new Hono<AppEnv>()
       );
     }
 
+    // Loaded before the session: a failure leaves no session and no cookie.
+    const effective = await EffectiveDiplomas.load(c.env.DB);
     const sessionId = await createSession(c.env.SESSIONS, user);
     await setSessionCookie(c, sessionId);
-    return c.json({ user: toUserDto(user) }, 200);
+    return c.json(
+      { user: toUserDto(user, effective.codes(user.diplomas)) },
+      200,
+    );
   })
   .post('/auth/logout', async (c) => {
     const sessionId = await readSessionCookie(c);
@@ -189,5 +197,11 @@ export const authRoute = new Hono<AppEnv>()
     // The exposed roles are the ones **in force** (frozen in the session), not
     // necessarily the current roles in the DB, consistent with "reflected at
     // the next session" (US-001 criterion).
-    return c.json({ user: toUserDto(user, session.roles) }, 200);
+    const effective = await EffectiveDiplomas.load(c.env.DB);
+    return c.json(
+      {
+        user: toUserDto(user, effective.codes(user.diplomas), session.roles),
+      },
+      200,
+    );
   });

@@ -102,6 +102,7 @@ interface Options {
   diplomas?: string[];
   queryParams?: Record<string, string>;
   flushTeams?: boolean;
+  now?: Date;
 }
 
 function setup({
@@ -112,8 +113,9 @@ function setup({
   diplomas,
   queryParams = {},
   flushTeams = true,
+  now = new Date('2026-09-21T10:00:00+02:00'),
 }: Options = {}) {
-  vi.useFakeTimers({ now: new Date(2026, 8, 21, 10, 0, 0), toFake: ['Date'] });
+  vi.useFakeTimers({ now, toFake: ['Date'] });
   localStorage.clear();
   if (storedView) localStorage.setItem('evenements.vue', storedView);
   const dialogOpen = vi
@@ -164,7 +166,35 @@ function setup({
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+/**
+ * Browser ahead of Paris (UTC+14) on 2026-09-30T11:00Z: its local calendar
+ * already says 1 October 01:00, while it is 30 September 13:00 at the club.
+ */
+function browserAheadOfParis(): Date {
+  vi.spyOn(Date.prototype, 'getFullYear').mockReturnValue(2026);
+  vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(9);
+  vi.spyOn(Date.prototype, 'getDate').mockReturnValue(1);
+  return new Date('2026-09-30T11:00:00Z');
+}
+
+describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', () => {
+  it('desktop : le mois affiché par défaut est celui du club, pas celui du navigateur', () => {
+    const { http } = setup({ now: browserAheadOfParis() });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+  });
+
+  it('liste : la fenêtre « À venir » part de la date du club', () => {
+    const { http } = setup({ now: browserAheadOfParis(), storedView: 'liste' });
+    http
+      .expectOne('/api/events?from=2026-09-30&to=2027-09-30')
+      .flush({ events: [] });
+  });
 });
 
 describe('Events — vue par défaut et chargement', () => {
@@ -784,17 +814,68 @@ describe('Events — officiels', () => {
     );
   });
 
-  it('officiel sans diplôme et sans autre périmètre : état « Aucun match ne vous attend », sans ⋮ ni compteur sur desktop', () => {
-    const { el } = setup({
+  it('officiel sans diplôme effectif et sans autre périmètre, aucun match visible : état « Aucun match ne vous attend » une fois chargé, navigation conservée, sans ⋮ ni compteur sur desktop', () => {
+    const { http, el, fixture } = setup({
       roles: ['officiel'],
       diplomas: [],
       teams: TEAMS.map((t) => ({ ...t, editable: false })),
     });
-    expect(
-      el.querySelector('[data-testid="no-diplomas"]')?.textContent,
-    ).toContain('Aucun match ne vous attend');
+    // While loading: neither the state (no flicker) nor the ⋮.
+    expect(el.querySelector('[data-testid="no-diplomas"]')).toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')).toBeNull();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    const state = el.querySelector('[data-testid="no-diplomas"]');
+    expect(state?.textContent).toContain('Officiel sans diplôme');
+    expect(state?.textContent).toContain('Aucun match ne vous attend');
+    expect(state?.textContent).toContain(
+      "Vos diplômes ne sont pas enregistrés ou ne sont plus valides. Contactez l'admin officiels pour être éligible aux matchs.",
+    );
+    expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
+    // The month navigation stays: a match answered in another month remains reachable.
+    expect(el.querySelector('[data-testid="next"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="filters"]')).toBeNull();
     expect(el.querySelector('[data-testid="status-counter"]')).toBeNull();
+  });
+
+  it('officiel aux diplômes tous périmés avec un match déjà répondu : la liste s’affiche, pas l’état sans diplôme, ⋮ et compteur présents', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel'],
+      diplomas: [],
+      storedView: 'liste',
+      teams: TEAMS.map((t) => ({ ...t, editable: false })),
+    });
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [officialItem('m1', PRESENT)] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-diplomas"]')).toBeNull();
+    expect(el.querySelector('app-events-list')).not.toBeNull();
+    expect(el.querySelector('[data-testid="row"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="filters"]')).not.toBeNull();
+    expect(
+      el.querySelector('[data-testid="status-counter"]')?.textContent,
+    ).toContain('À répondre · 0');
+  });
+
+  it('officiel sans diplôme effectif, vue liste sans match : l’état remplace la liste, onglets À venir / Passé conservés', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel'],
+      diplomas: [],
+      storedView: 'liste',
+      teams: TEAMS.map((t) => ({ ...t, editable: false })),
+    });
+    // While loading: no "Aucun événement sur cette période" before the state.
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-diplomas"]')).not.toBeNull();
+    expect(el.querySelector('app-events-list')).toBeNull();
+    expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
   });
 
   it('filtre « Mon statut » côté client ; pastille or sur ⋮ en compact ; chip compteur « À répondre · 1 »', () => {

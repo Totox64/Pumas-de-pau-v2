@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  clubToday,
   hasRole,
-  isDiplomaCode,
   isRole,
+  parseHeldDiplomas,
   validBirthDate,
 } from '@pumas/shared-contracts';
 import type {
-  DiplomaCode,
   Role,
   UpdateAccountRequest,
   UsersListResponse,
@@ -18,8 +18,8 @@ import { readJson } from '../http/request';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  inOfficialsScope,
   toAccountDto,
-  toOfficialAccountDto,
 } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
 import { requireAnyRole, requireRole } from '../middleware/auth';
@@ -27,12 +27,13 @@ import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Page comptes : `bureau-admin` (tout) ou `officiel-admin` (comptes
- * `officiel`, diplômes seulement). Liste, remplacement complet des champs
- * éditables, suppression. Garde-fous **serveur** : (a) l'appelant ne peut ni
- * se retirer `bureau-admin` ni se supprimer ; (b) jamais zéro `bureau-admin`.
- * Le contrôle (b) précède l'écriture (volumétrie DT-005 : la course entre
- * deux admins simultanés est acceptée).
+ * Accounts page, `bureau-admin` only: list, full replacement of the editable
+ * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
+ * (accounts with the `officiel` role or at least one diploma), from the
+ * officials page. **Server-side** safeguards: (a) the caller can neither drop
+ * their own `bureau-admin` nor delete themselves; (b) never zero `bureau-admin`.
+ * Check (b) runs before the write (DT-005 volumes: a race between two
+ * simultaneous admins is accepted).
  */
 function nonEmpty(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -44,13 +45,6 @@ function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
   const set = new Set(a);
   return b.every((r) => set.has(r));
-}
-
-function parseDiplomas(body: unknown): DiplomaCode[] | null {
-  if (typeof body !== 'object' || body === null) return null;
-  const list = (body as Record<string, unknown>)['diplomas'];
-  if (!Array.isArray(list) || !list.every(isDiplomaCode)) return null;
-  return [...new Set(list as DiplomaCode[])];
 }
 
 function parseUpdate(body: unknown): UpdateAccountRequest | null {
@@ -89,28 +83,13 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
 }
 
 export const usersRoute = new Hono<AppEnv>()
-  .get(
-    '/users',
-    requireAnyRole('bureau-admin', 'officiel-admin'),
-    async (c) => {
-      const users = new UserRepository(c.env.DB);
-      // Un officiel-admin sans bureau-admin ne voit que les officiels, projetés
-      // sans donnée superflue (RGPD) : filtrage SERVEUR, jamais côté client.
-      const body: UsersListResponse = hasRole(
-        c.get('session').roles,
-        'bureau-admin',
-      )
-        ? {
-            scope: 'all',
-            accounts: (await users.list()).map((u) => toAccountDto(u)),
-          }
-        : {
-            scope: 'officiels',
-            accounts: (await users.listOfficials()).map(toOfficialAccountDto),
-          };
-      return c.json(body, 200);
-    },
-  )
+  .get('/users', requireRole('bureau-admin'), async (c) => {
+    const users = new UserRepository(c.env.DB);
+    const body: UsersListResponse = {
+      accounts: (await users.list()).map((u) => toAccountDto(u)),
+    };
+    return c.json(body, 200);
+  })
   .put('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const users = new UserRepository(c.env.DB);
@@ -188,9 +167,9 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      // Rôles figés au login (DT-005) : un changement de rôles ne prend effet
-      // qu'à la reconnexion. On révoque les sessions du compte pour rendre la
-      // (dés)escalade immédiate (symétrique de la suppression, DT-032).
+      // Roles are frozen at login (DT-005): a role change only takes effect on
+      // the next login. The account's sessions are revoked to make the
+      // (de)escalation immediate (symmetric with deletion, DT-032).
       if (!sameRoles(existing.roles, updated.roles)) {
         await revokeUserSessions(c.env.SESSIONS, id);
       }
@@ -214,12 +193,13 @@ export const usersRoute = new Hono<AppEnv>()
       const id = c.req.param('id');
       const users = new UserRepository(c.env.DB);
       const existing = await users.findById(id);
-      // Hors bureau-admin, une cible qui n'est pas officiel est indistinguable d'un
-      // compte inexistant (pas d'oracle d'existence sur les autres comptes).
+      // Outside bureau-admin, a target outside the officials scope is
+      // indistinguishable from a missing account (no existence oracle on the
+      // other accounts).
       if (
         !existing ||
         (!hasRole(c.get('session').roles, 'bureau-admin') &&
-          !hasRole(existing.roles, 'officiel'))
+          !inOfficialsScope(existing))
       ) {
         return error(
           c,
@@ -228,7 +208,7 @@ export const usersRoute = new Hono<AppEnv>()
           'Compte introuvable.',
         );
       }
-      const diplomas = parseDiplomas(await readJson(c));
+      const diplomas = parseHeldDiplomas(await readJson(c), clubToday());
       if (!diplomas)
         return error(
           c,
@@ -236,7 +216,7 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.VALIDATION_ERROR,
           'Diplômes invalides.',
         );
-      // Pas de révocation de session : l'éligibilité est lue à chaque requête.
+      // No session revocation: eligibility is read on every request.
       const saved = await users.replaceDiplomas(id, diplomas);
       if (!saved)
         return error(

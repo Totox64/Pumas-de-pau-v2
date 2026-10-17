@@ -1,5 +1,6 @@
 import {
   OFFICIAL_POSTS,
+  clubNow,
   eligiblePosts,
   eventsUrl,
   heldLevels,
@@ -7,15 +8,16 @@ import {
 import type { MatchEventDto } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { UserRepository } from '../auth/users';
+import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { sendPush, type PushNotification } from '../push/send';
-import { nowLocal } from './clock';
 
 /**
  * Push emitter (DF-010): the officials facet of a match was just validated,
  * so its presences are open. Targets the `officiel` accounts eligible on at
- * least one requested post (same `eligiblePosts` as the API projection),
- * except the caller. No anti-burst window: an admin validates match by
- * match and the group is small and filtered by diploma.
+ * least one requested post with their effective diplomas (same
+ * `eligiblePosts` as the API projection), except the caller. No anti-burst
+ * window: an admin validates match by match and the group is small and
+ * filtered by diploma.
  *
  * Content rule (DF-008): never the free title of the event (typed by a
  * coach, it could carry a name); only the team name and the date.
@@ -52,18 +54,22 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   event: MatchEventDto,
   teamName: string,
   excludeUserId: string,
-  now: string = nowLocal(),
+  now: string = clubNow(),
 ): Promise<void> {
   const requested = OFFICIAL_POSTS.some((p) => event.officials[p].count > 0);
   if (!requested || event.startsAt <= now) return;
 
   let recipients: string[];
   try {
+    const effective = await EffectiveDiplomas.load(env.DB, now.slice(0, 10));
     recipients = (await new UserRepository(env.DB).listOfficials())
       .filter(
         (u) =>
           u.id !== excludeUserId &&
-          eligiblePosts(heldLevels(u.diplomas), event.officials).length > 0,
+          eligiblePosts(
+            heldLevels(effective.codes(u.diplomas)),
+            event.officials,
+          ).length > 0,
       )
       .map((u) => u.id);
   } catch (cause) {

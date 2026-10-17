@@ -69,7 +69,7 @@ const CANDIDATES: OfficialCandidateDto[] = [
     userId: 'helene',
     firstName: 'Hélène',
     lastName: 'Bidart',
-    diplomas: ['AF2'],
+    diplomas: ['AF2_B'],
     eligiblePosts: ['arbitre'],
     response: { response: 'present', post: 'arbitre' },
     retained: false,

@@ -1,16 +1,24 @@
 import {
+  clubNow,
   EVENTS_STAFFING_PENDING,
+  DIPLOMA_TRACKS,
+  OFFICIAL_DIPLOMAS,
   OFFICIAL_POSTS,
+  REQUIREMENT_LEVEL_CODES,
   diplomaByCode,
-  diplomaForLevel,
   pendingFacets,
 } from '@pumas/shared-contracts';
 import type {
   DiplomaCode,
+  DiplomaTrack,
+  DiplomaValidity,
   EventListItemDto,
   MatchOfficialsSummaryDto,
+  OfficialDiploma,
   OfficialPost,
   OfficialsRequirement,
+  OverviewDiplomaDto,
+  OverviewPersonDto,
 } from '@pumas/shared-contracts';
 
 /**
@@ -34,9 +42,9 @@ export function diplomaShort(code: DiplomaCode): string {
   return diplomaByCode(code).short;
 }
 
-/** "AF1" for (arbitre, 1); the raw level if no diploma carries it. */
+/** "AF1" for (arbitre, 1); the raw level for an unknown requirement level. */
 export function levelCode(post: OfficialPost, level: number): string {
-  return diplomaForLevel(post, level)?.short ?? String(level);
+  return REQUIREMENT_LEVEL_CODES[post][level - 1] ?? String(level);
 }
 
 /** "2 AF1 · 1 SF2"; "—" without a requirement. */
@@ -184,17 +192,73 @@ export function officialsLine(s: MatchOfficialsSummaryDto): string {
     .join(' · ');
 }
 
-/** "22/09 à 18:42" (browser local time, `lockedAt` being UTC). */
+/** "22/09 à 18:42": the UTC `lockedAt` instant in club time (DT-034). */
 export function formatLockedAt(iso: string): string {
-  const d = new Date(iso);
-  const day = new Intl.DateTimeFormat('fr-FR', {
-    day: '2-digit',
-    month: '2-digit',
-  }).format(d);
-  const time = new Intl.DateTimeFormat('fr-FR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(d);
-  return `${day} à ${time}`;
+  const local = clubNow(new Date(iso)); // YYYY-MM-DDTHH:mm
+  return `${local.slice(8, 10)}/${local.slice(5, 7)} à ${local.slice(11)}`;
+}
+
+export const TRACK_LABELS: Readonly<Record<DiplomaTrack, string>> = {
+  core: 'Socle',
+  umpire: 'Arbitrage',
+  scorer: 'Scorage',
+  coaching: 'Encadrement',
+};
+
+/** Diplomas grouped by track, in contract track order; empty tracks omitted. */
+export function diplomasByTrack(): readonly {
+  track: DiplomaTrack;
+  label: string;
+  diplomas: readonly (OfficialDiploma & { readonly code: DiplomaCode })[];
+}[] {
+  return DIPLOMA_TRACKS.map((track) => ({
+    track,
+    label: TRACK_LABELS[track],
+    diplomas: OFFICIAL_DIPLOMAS.filter((d) => d.track === track),
+  })).filter((g) => g.diplomas.length > 0);
+}
+
+export const VALIDITY_LABELS: Readonly<Record<DiplomaValidity, string>> = {
+  valid: 'Valide',
+  invalid: 'Non valide',
+  'missing-date': 'Date manquante',
+};
+
+/** "2026-03-07" -> "07/03/2026". */
+export function formatIsoDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+/** Detail line of a diploma validity, given the configured validity duration. */
+export function validityDetail(
+  d: OverviewDiplomaDto,
+  years: number | null,
+): string {
+  if (d.validity === 'invalid' && d.expiresAt) {
+    return `expiré le ${formatIsoDate(d.expiresAt)}`;
+  }
+  if (d.validity === 'missing-date') {
+    return `durée ${years} ${years === 1 ? 'an' : 'ans'}`;
+  }
+  return d.expiresAt
+    ? `jusqu’au ${formatIsoDate(d.expiresAt)}`
+    : 'sans péremption';
+}
+
+/** Activity of a held diploma; empty when not applicable (`null`). */
+export function activityLabel(
+  active: boolean | null,
+  compact: boolean,
+): string {
+  if (active === null) return '';
+  if (active) return compact ? 'Oui' : 'Actif';
+  return compact ? 'Non' : 'Inactif';
+}
+
+/** Holds a post diploma without the official role. */
+export function needsOfficialRole(p: OverviewPersonDto): boolean {
+  return (
+    !p.isOfficial && p.diplomas.some((d) => diplomaByCode(d.code).post !== null)
+  );
 }

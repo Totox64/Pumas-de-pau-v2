@@ -106,10 +106,6 @@ export class App {
       this.isOfficial() ||
       this.isOfficialAdmin(),
   );
-  /** Accounts page: bureau-admin (everything) or official-admin (officials' diplomas). */
-  protected readonly canSeeAccounts = computed(
-    () => this.isBureauAdmin() || this.isOfficialAdmin(),
-  );
 
   /** URL of the current page, updated after every navigation. */
   private readonly currentUrl = toSignal(

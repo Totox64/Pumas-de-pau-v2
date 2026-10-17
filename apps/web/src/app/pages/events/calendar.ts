@@ -1,11 +1,12 @@
 import type { EventDto, EventType } from '@pumas/shared-contracts';
 
 /**
- * Utilitaires **purs** de l'écran Événements. Les dates d'événement sont des
- * textes en heure locale sans fuseau (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`,
- * contrat `evenements.ts`) : toute arithmétique passe par `Date.UTC` sur des
- * composants numériques et tout formatage par `Intl` en `timeZone: 'UTC'`,
- * pour ne jamais subir le fuseau du navigateur ni l'heure d'été.
+ * **Pure** helpers of the Events screen. Event dates are local-time strings
+ * without a time zone (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`, `events.ts`
+ * contract): all arithmetic goes through `Date.UTC` on numeric components and
+ * all formatting through `Intl` with `timeZone: 'UTC'`, so the browser's time
+ * zone and daylight saving time never apply. "Today" is the club date
+ * (`clubToday`, shared contracts), never read here.
  */
 
 export const WEEKDAYS_LONG = [
@@ -39,11 +40,6 @@ function toUtc(date: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
-/** Seule fonction qui lit l'horloge locale du navigateur. */
-export function todayLocal(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 export const dateOf = (dt: string): string => dt.slice(0, 10);
 export const timeOf = (dt: string): string => dt.slice(11, 16);
 export const monthOf = (date: string): string => date.slice(0, 7);
@@ -74,12 +70,12 @@ export function monthBounds(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: toDate(Date.UTC(y, m, 0)) };
 }
 
-/** Cases de la grille (lundi en tête, semaines complètes) : 28, 35 ou 42. */
+/** Grid cells (Monday first, full weeks): 28, 35 or 42. */
 export function monthCells(
   month: string,
 ): readonly { date: string; inMonth: boolean }[] {
   const { from, to } = monthBounds(month);
-  const firstDow = (new Date(toUtc(from)).getUTCDay() + 6) % 7; // lundi = 0
+  const firstDow = (new Date(toUtc(from)).getUTCDay() + 6) % 7; // Monday = 0
   const lastDow = (new Date(toUtc(to)).getUTCDay() + 6) % 7;
   const start = addDays(from, -firstDow);
   const end = addDays(to, 6 - lastDow);
@@ -89,7 +85,7 @@ export function monthCells(
   return cells;
 }
 
-/** Même jour N années plus tard/tôt ; un 29 février glisse au 1er mars (normalisation `Date.UTC`). */
+/** Same day N years later/earlier; 29 February slides to 1 March (`Date.UTC` normalisation). */
 function shiftYears(date: string, delta: number): string {
   const { y, m, d } = parts(date);
   return toDate(Date.UTC(y + delta, m - 1, d));
@@ -142,21 +138,21 @@ function fmt(date: string, options: Intl.DateTimeFormatOptions): string {
   }).format(new Date(toUtc(date)));
 }
 
-/** « Lundi 21 septembre ». */
+/** "Lundi 21 septembre". */
 export function formatDayLong(date: string): string {
   return capitalize(
     fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }),
   );
 }
 
-/** « Lun. 21 sept. ». */
+/** "Lun. 21 sept.". */
 export function formatDayShort(date: string): string {
   return capitalize(
     fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }),
   );
 }
 
-/** « Samedi 26 septembre 2026 ». */
+/** "Samedi 26 septembre 2026". */
 export function formatDayFull(date: string): string {
   return capitalize(
     fmt(date, {
@@ -168,12 +164,12 @@ export function formatDayFull(date: string): string {
   );
 }
 
-/** « septembre ». */
+/** "septembre". */
 export function formatMonthName(month: string): string {
   return fmt(`${month}-01`, { month: 'long' });
 }
 
-/** { name: « Septembre », year: « 2026 » }. */
+/** { name: "Septembre", year: "2026" }. */
 export function formatMonthTitle(month: string): {
   name: string;
   year: string;

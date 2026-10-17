@@ -15,10 +15,9 @@ import {
   monthOf,
   pastWindow,
   timeOf,
-  todayLocal,
   typeLabel,
   upcomingWindow,
-} from './calendrier';
+} from './calendar';
 
 const ev = (p: Partial<EventDto>): EventDto =>
   ({
@@ -54,9 +53,6 @@ describe('calendrier — arithmétique en texte', () => {
     expect(addMinutes('2026-09-26T23:30', 90)).toBe('2026-09-27T01:00');
     expect(addMinutes('2026-10-25T01:30', 90)).toBe('2026-10-25T03:00');
     expect(addMinutes('2026-03-29T01:30', 90)).toBe('2026-03-29T03:00');
-  });
-  it('todayLocal renvoie la date du navigateur en YYYY-MM-DD', () => {
-    expect(todayLocal(new Date(2026, 8, 21, 23, 30))).toBe('2026-09-21');
   });
 });
 

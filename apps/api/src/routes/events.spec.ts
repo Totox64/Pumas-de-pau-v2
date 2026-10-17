@@ -182,7 +182,10 @@ async function loginOfficial(
     teamIds,
     roles: ['officiel', ...extraRoles],
   });
-  await h.users.replaceDiplomas(u.id, diplomas);
+  await h.users.replaceDiplomas(
+    u.id,
+    diplomas.map((code) => ({ code, obtainedAt: null })),
+  );
   const cli = h.client();
   await cli(
     '/api/auth/login',
@@ -259,6 +262,32 @@ describe('GET /events/teams', () => {
     ).toMatchObject([{ id: 't2', editable: true }]);
     const alone = await loginAs(h, 'solo@x.fr', ['coach']);
     expect(await body(await alone('/api/events/teams'))).toEqual({ teams: [] });
+  });
+});
+
+describe('/events — diplômes effectifs chargés à la demande', () => {
+  const diplomaReads = (prepare: { mock: { calls: unknown[][] } }) =>
+    prepare.mock.calls.filter(([sql]) => String(sql).includes('FROM diplomas'))
+      .length;
+
+  it('coach : GET /events/teams et POST /events ne lisent pas la table diplomas', async () => {
+    const h = harness();
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const prepare = vi.spyOn(h.db, 'prepare');
+    expect((await coach('/api/events/teams')).status).toBe(200);
+    expect(
+      (await coach('/api/events', json('POST', { ...INPUT, ...FUTURE })))
+        .status,
+    ).toBe(201);
+    expect(diplomaReads(prepare)).toBe(0);
+  });
+
+  it('officiel : GET /events lit la table diplomas une seule fois (accès + officiels du club)', async () => {
+    const h = harness();
+    const { cli } = await loginOfficial(h, 'o@x.fr', ['AF1']);
+    const prepare = vi.spyOn(h.db, 'prepare');
+    expect((await cli(WINDOW)).status).toBe(200);
+    expect(diplomaReads(prepare)).toBe(1);
   });
 });
 
@@ -1011,7 +1040,7 @@ describe('GET /events — union des périmètres', () => {
     const { cli } = await loginOfficial(
       h,
       'oa@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel-admin', 'coach'],
       ['t1'],
     );
@@ -1376,7 +1405,7 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
         scoreur: { count: 1, minLevel: 2 },
       }),
     );
-    const a = await loginOfficial(h, 'a@x.fr', ['AF2']);
+    const a = await loginOfficial(h, 'a@x.fr', ['AF2_B']);
     const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
     const s = await loginOfficial(h, 's@x.fr', ['SF1']);
     const silent = await loginOfficial(h, 'z@x.fr', ['AF1']);
@@ -1682,7 +1711,7 @@ describe('volet à valider — verrou et réponse refusés', () => {
     const { cli: both } = await loginOfficial(
       h,
       'both@x.fr',
-      ['AF2'],
+      ['AF2_B'],
       ['officiel-admin'],
     );
     const answer = await both(
@@ -1693,7 +1722,7 @@ describe('volet à valider — verrou et réponse refusés', () => {
     expect((await body<{ error: { code: string } }>(answer)).error.code).toBe(
       'OFFICIALS_NOT_VALIDATED',
     );
-    const { cli: alone } = await loginOfficial(h, 'alone@x.fr', ['AF2']);
+    const { cli: alone } = await loginOfficial(h, 'alone@x.fr', ['AF2_B']);
     expect(
       (
         await alone(
@@ -1702,5 +1731,101 @@ describe('volet à valider — verrou et réponse refusés', () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+describe('diplômes périmés', () => {
+  const ONE_UMPIRE = {
+    arbitre: { count: 1, minLevel: 1 },
+    scoreur: { count: 0, minLevel: null },
+  };
+  const FUTURE_WINDOW = '/api/events?from=2099-09-01&to=2099-09-30';
+
+  it('un officiel dont le seul diplôme arbitre est périmé ne voit plus le match, 403 NOT_ELIGIBLE s’il répond, n’est plus candidat ni retenable au verrouillage ; une date manquante reste éligible', async () => {
+    const h = harness();
+    h.db.setValidityYears('AF1', 2);
+    const m = await h.events.create(
+      { ...INPUT, type: 'match', ...FUTURE },
+      validated(ONE_UMPIRE),
+    );
+    const a = await loginOfficial(h, 'a@x.fr', []);
+    await h.users.replaceDiplomas(a.id, [
+      { code: 'AF1', obtainedAt: '2000-01-01' },
+    ]);
+    const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
+    const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
+    const listed = async (cli: typeof a.cli) =>
+      (
+        await body<{ events: EventListItemDto[] }>(await cli(FUTURE_WINDOW))
+      ).events.map((i) => i.event.id);
+    const candidates = async () =>
+      (
+        await body<{
+          officials: { admin: NonNullable<MatchOfficialsDetailDto['admin']> };
+        }>(await oa(`/api/events/${m.id}/officiels`))
+      ).officials.admin.candidates;
+
+    expect(await listed(a.cli)).toEqual([]);
+    expect((await a.cli(`/api/events/${m.id}`)).status).toBe(404);
+    expect(await listed(b.cli)).toEqual([m.id]);
+    expect((await candidates()).map((c) => c.userId)).toEqual([b.id]);
+
+    // A answered present while the diploma was still valid: the match stays
+    // visible, but a present answer is refused and A no longer counts.
+    h.db.officialResponses.push({
+      event_id: m.id,
+      user_id: a.id,
+      post: 'arbitre',
+      response: 'present',
+      retained: 0,
+      updated_at: '',
+    });
+    const refused = await a.cli(
+      `/api/events/${m.id}/officiels/reponse`,
+      json('PUT', { response: 'present', post: 'arbitre' }),
+    );
+    expect(refused.status).toBe(403);
+    expect((await body<{ error: { code: string } }>(refused)).error.code).toBe(
+      'NOT_ELIGIBLE',
+    );
+    const withA = await candidates();
+    expect(withA.find((c) => c.userId === a.id)).toMatchObject({
+      diplomas: [],
+      eligiblePosts: [],
+    });
+    expect(withA.find((c) => c.userId === b.id)).toMatchObject({
+      diplomas: ['AF1'],
+      eligiblePosts: ['arbitre'],
+    });
+    const detail = await body<{ officials: MatchOfficialsDetailDto }>(
+      await oa(`/api/events/${m.id}/officiels`),
+    );
+    expect(detail.officials.counts.arbitre.present).toBe(0);
+
+    // Present but no longer eligible: A cannot be retained at lock.
+    const lock = await oa(
+      `/api/events/${m.id}/officiels/verrou`,
+      json('PUT', { retained: { arbitre: [a.id], scoreur: [] } }),
+    );
+    expect(lock.status).toBe(400);
+    expect((await body<{ error: { code: string } }>(lock)).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+    expect(h.db.matchOfficials.find((r) => r.event_id === m.id)).toMatchObject({
+      locked_at: null,
+    });
+  });
+
+  it('/auth/me expose les diplômes effectifs (périmé exclu)', async () => {
+    const h = harness();
+    const { cli, id } = await loginOfficial(h, 'o@x.fr', []);
+    await h.users.replaceDiplomas(id, [
+      { code: 'UC_REGLE', obtainedAt: '2000-01-01' },
+      { code: 'SF1', obtainedAt: null },
+    ]);
+    const { user } = await body<{ user: { diplomas: DiplomaCode[] } }>(
+      await cli('/api/auth/me'),
+    );
+    expect(user.diplomas).toEqual(['SF1']);
   });
 });

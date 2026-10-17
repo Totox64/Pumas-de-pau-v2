@@ -2,14 +2,15 @@ import { hasRole, heldLevels } from '@pumas/shared-contracts';
 import type { HeldLevels } from '@pumas/shared-contracts';
 import type { SessionData } from '../auth/session';
 import { UserRepository } from '../auth/users';
+import type { EffectiveDiplomasLoader } from '../officials/effective-diplomas';
 import type { TeamScope } from './events';
 
 export type { TeamScope } from './events';
 
 /**
- * Périmètre d'équipes **éditables** : `bureau-admin` → tout ; `coach` → ses
- * `user_teams`, lues à chaque requête ; tout autre compte → aucune (un joueur
- * ou un officiel rattaché à une équipe n'y édite rien).
+ * Scope of **editable** teams: `bureau-admin` → all; `coach` → their
+ * `user_teams`, read on every request; any other account → none (a player or
+ * an official attached to a team edits nothing there).
  */
 export async function resolveTeamScope(
   db: D1Database,
@@ -28,23 +29,28 @@ export function inScope(scope: TeamScope, teamId: string): boolean {
   return scope === 'all' || scope.has(teamId);
 }
 
-/** Les trois périmètres de l'appelant (spec officiels § 5), résolus à chaque requête. */
+/** The caller's three scopes (union, DT-035), resolved on every request. */
 export interface CallerAccess {
   readonly userId: string;
   readonly teamScope: TeamScope;
-  /** Rôle `officiel-admin` : tous les matchs, affectation. */
+  /** `officiel-admin` role: every match, assignment. */
   readonly officialsAdmin: boolean;
-  /** Rôle `officiel` : niveaux détenus par poste ; `null` sans le rôle. */
+  /** `officiel` role: levels per post of the effective diplomas; `null` without the role. */
   readonly official: HeldLevels | null;
 }
 
 export async function resolveAccess(
   db: D1Database,
   session: SessionData,
+  loadEffective: EffectiveDiplomasLoader,
 ): Promise<CallerAccess> {
   const teamScope = await resolveTeamScope(db, session);
   const official = hasRole(session.roles, 'officiel')
-    ? heldLevels(await new UserRepository(db).diplomasOf(session.userId))
+    ? heldLevels(
+        (await loadEffective()).codes(
+          await new UserRepository(db).diplomasOf(session.userId),
+        ),
+      )
     : null;
   return {
     userId: session.userId,

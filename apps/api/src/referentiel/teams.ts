@@ -7,7 +7,7 @@ import {
   requirementParams,
   toRequirement,
   type RequirementColumns,
-} from '../officiels/requirement-rows';
+} from '../officials/requirement-rows';
 
 /**
  * Accès à la table `teams` de D1 (US002-BACK). Une équipe est rattachée à une

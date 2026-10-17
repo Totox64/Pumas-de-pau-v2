@@ -98,14 +98,8 @@ describe('AccountEditDialog', () => {
         'officiel-admin': false,
         'bureau-admin': false,
       },
-      diplomas: {
-        AF1: false,
-        AF2: false,
-        SF1: false,
-        SF2: false,
-        UC_REGLE: false,
-      },
     });
+    expect(c['held']()).toEqual([]);
     c['form'].controls.licenceNumber.setValue(null);
     c['save']();
     const req = http.expectOne('/api/users/a');
@@ -239,15 +233,16 @@ describe('AccountEditDialog', () => {
     const { fixture, http, close } = setup(true);
     const c = fixture.componentInstance;
     c['form'].controls.roles.controls.coach.setValue(false);
-    c['form'].controls.diplomas.controls.AF1.setValue(true);
+    c['held'].set([{ code: 'AF1', obtainedAt: null }]);
     c['save']();
     http.expectNone('/api/users/a');
     const dipl = http.expectOne('/api/users/a/diplomas');
-    expect(dipl.request.body).toEqual({ diplomas: ['AF1'] });
-    dipl.flush({ diplomas: ['AF1'] });
+    const held = [{ code: 'AF1', obtainedAt: null }] as const;
+    expect(dipl.request.body).toEqual({ diplomas: held });
+    dipl.flush({ diplomas: held });
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, roles: ['joueur'], diplomas: held } });
     expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
   });
 
@@ -255,7 +250,7 @@ describe('AccountEditDialog', () => {
     const { fixture, http, el, close } = setup(true);
     const c = fixture.componentInstance;
     c['form'].controls.roles.controls.coach.setValue(false);
-    c['form'].controls.diplomas.controls.AF1.setValue(true);
+    c['held'].set([{ code: 'AF1', obtainedAt: null }]);
     c['save']();
     http
       .expectOne('/api/users/a/diplomas')
@@ -276,39 +271,96 @@ describe('AccountEditDialog', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
 
-  it('enregistre les diplômes via un second appel seulement s’ils changent', () => {
+  it('enregistre les diplômes via un second appel seulement s’ils changent, en gardant les dates connues', () => {
+    const held = [{ code: 'AF1', obtainedAt: '2023-03-14' }] as const;
     const { fixture, http, close } = setup(false, vi.fn(), {
-      diplomas: ['AF1'],
+      diplomas: held,
     });
     const c = fixture.componentInstance;
     c['save']();
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, diplomas: held } });
     http.expectNone('/api/users/a/diplomas');
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: ['AF1'] }),
+      account: expect.objectContaining({ diplomas: held }),
     });
     close.mockClear();
-    c['form'].controls.diplomas.setValue({
-      AF1: true,
-      AF2: true,
-      SF1: false,
-      SF2: false,
-      UC_REGLE: false,
-    });
+    c['held'].set([
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'AF2_B', obtainedAt: null },
+    ]);
     c['save']();
     http
       .expectOne('/api/users/a')
-      .flush({ account: { ...ACCOUNT, diplomas: ['AF1'] } });
+      .flush({ account: { ...ACCOUNT, diplomas: held } });
     const req = http.expectOne('/api/users/a/diplomas');
-    expect(req.request.body).toEqual({ diplomas: ['AF1', 'AF2'] });
-    req.flush({ diplomas: ['AF1', 'AF2'] });
+    const next = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'AF2_B', obtainedAt: null },
+    ];
+    expect(req.request.body).toEqual({ diplomas: next });
+    req.flush({ diplomas: next });
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: expect.objectContaining({ diplomas: ['AF1', 'AF2'] }),
+      account: expect.objectContaining({ diplomas: next }),
     });
+  });
+
+  it('affiche le bloc diplômes (cases + dates) pour un compte sans rôle officiel, avec la note sur le rôle Officiel', () => {
+    const { el } = setup();
+    const block = el.querySelector('app-diploma-fields');
+    expect(block).not.toBeNull();
+    expect(block?.querySelectorAll('mat-checkbox')).toHaveLength(14);
+    expect(el.textContent).toContain(
+      "n'ouvrent un accès qu'avec le rôle Officiel",
+    );
+  });
+
+  it('changer seulement une date d’obtention déclenche PUT /users/:id/diplomas', async () => {
+    const held = [{ code: 'DFA', obtainedAt: '2023-03-14' }] as const;
+    const { fixture, http, el, close } = setup(false, vi.fn(), {
+      diplomas: held,
+    });
+    await fixture.whenStable();
+    const date = el.querySelector(
+      '[data-testid="date-DFA"]',
+    ) as HTMLInputElement;
+    expect(date.value).toBe('2023-03-14');
+    date.value = '2025-09-01';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fixture.componentInstance['save']();
+    http
+      .expectOne('/api/users/a')
+      .flush({ account: { ...ACCOUNT, diplomas: held } });
+    const req = http.expectOne('/api/users/a/diplomas');
+    const next = [{ code: 'DFA', obtainedAt: '2025-09-01' }];
+    expect(req.request.body).toEqual({ diplomas: next });
+    req.flush({ diplomas: next });
+    expect(close).toHaveBeenCalledWith({
+      kind: 'updated',
+      account: expect.objectContaining({ diplomas: next }),
+    });
+  });
+
+  it('n’envoie rien tant qu’une date d’obtention est dans le futur', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      diplomas: [{ code: 'DFA', obtainedAt: null }],
+    });
+    const date = el.querySelector(
+      '[data-testid="date-DFA"]',
+    ) as HTMLInputElement;
+    date.value = '2999-01-01';
+    date.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(
+      (el.querySelector('[data-testid="save"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fixture.componentInstance['save']();
+    http.expectNone('/api/users/a');
+    http.expectNone('/api/users/a/diplomas');
   });
 
   it('le bouton du bandeau USER_NOT_FOUND ferme en signalant que la liste est périmée', () => {

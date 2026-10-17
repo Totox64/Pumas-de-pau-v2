@@ -312,26 +312,26 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
-### [DT-022] Budget de bundle front : `maximumWarning` 670 kB
-- 2026-08-17 · actée (révisée 2026-10-11) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : `maximumWarning` **670 kB**,
-  `maximumError` **1 Mo** (inchangé). Tout relèvement ultérieur est justifié
-  en revue et escaladé s'il traduit une dérive ; priorité aux mitigations
-  (lazy-loading, imports Material standalone ciblés, `@defer (on idle)` des
-  usages du shell : menu de compte, tooltips des badges). Style partagé
-  par des écrans lazy : mixin inclus par ces écrans ; `styles.scss` ne garde
-  que les règles de base Material (boutons, bascules, focus, contenu de
-  dialogue) ; overlay stylé par un écran lazy : `ViewEncapsulation.None` et
-  préfixe BEM unique.
+### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
+- 2026-08-17 · actée (révisée 2026-10-17) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/web/project.json` : initial `maximumWarning` **670 kB**,
+  `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Tout
+  relèvement est justifié en revue et escaladé s'il traduit une dérive ;
+  priorité aux mitigations (lazy-loading, imports Material ciblés,
+  `@defer (on idle)` du menu de compte et des tooltips du shell). Style
+  partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
+  (`shared/styles/_components`) ou d'un partial du domaine
+  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ;
+  overlay stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
 - **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
-  du shell) et runtime `@defer` dans l'initial ; le shell garde Material.
-- **Écarté** : abandonner Material/Reactive Forms ; désactiver le budget ;
-  importer `MatMenu` sans `@defer` (bien au-delà du seuil, écarté d'abord) ;
-  `title` natif pour le tooltip (aucun détail au tap mobile) ; shell en
-  éléments natifs (arbitrage : Material partout).
-- **Impact** : initial ~602 kB, marge ~68 kB ; dette assumée ~75 kB
-  `MatNavList` + Forms ; vigilance sur tout import Material ou style global
-  initial ; `libs/shared-contracts` en `"sideEffects": false`.
+  du shell) et runtime `@defer` dans l'initial ; six feuilles d'écrans lazy
+  dépassaient 4 kB (jusqu'à 5,8 kB), l'avertissement ne signalait plus rien.
+- **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
+  `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
+  mobile) ; shell natif (Material partout) ; styles métier dans la charte.
+- **Impact** : initial ~603 kB (marge ~67 kB) ; feuille la plus lourde
+  `event-consultation-dialog.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
+  `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
@@ -479,16 +479,16 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-09-22) · liens : DF-001, DF-005, DF-006, DT-005, DT-006, DT-028 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-10-17) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
   `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
-  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` ouverte à `officiel-admin` :
-  liste restreinte aux comptes `officiel` (nom, prénom, email, diplômes), écriture limitée à `PUT
-  /users/:id/diplomas`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
-  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et la suppression
-  révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
+  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
+  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`
+  ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
+  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles
+  (`PUT`) et la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
@@ -526,39 +526,39 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-10-11) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
-- **Décision** : une table `events` unique (équipe, `type` match/entraînement, début, fin,
-  rendez-vous, titre, lieu, notes) ; contrat `events.ts` en union discriminée sur `type`, champs
-  scalaires propres aux matchs par colonnes `NULL` de `events` ; données de match portées par une
-  autre entité (officiels) dans un **satellite 1:1** (`match_officials`). Dates en **heure locale
-  sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte. Accès `coach`, `bureau-admin`,
-  `officiel` ou `officiel-admin` (`requireAnyRole`) ; périmètres résolus à chaque requête par
-  `resolveAccess` et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
-  au volet officiels validé, visibles par éligibilité ou réponse (officiel), tous les matchs
-  (officiel-admin) ; lecture par fenêtre `from`/`to` obligatoire, `GET /events/:id` et liens
-  profonds `/evenements?evenement=<id>` / `?effectif=a-valider` (émis par `eventsUrl`) ;
-  suppression d'équipe avec événements refusée (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
-- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure) ; aucun
-  champ propre aux matchs n'existe encore (YAGNI) ; un rattachement fait par le bureau doit prendre
-  effet sans reconnexion ; budget de bundle DT-022.
-- **Écarté** : tables satellites par **type** d'événement (rien à y mettre) ou colonne JSON ; UTC
-  (pièges DST) ; équipes en session (figées au login) ; bibliothèque calendrier (poids, thème).
-- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql` ;
-  récurrence, statut annulé, vue joueur reste à venir ; officiels : DT-035.
+- 2026-09-21 · actée (révisée 2026-10-17) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
+- **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
+  titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
+  colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
+  **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
+  et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via le seul
+  helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`) ; les instants UTC affichés
+  (verrouillage) passent par lui, en heure de Paris. Accès `coach`, `bureau-admin`, `officiel` ou
+  `officiel-admin` ; périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes
+  éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par
+  éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre `from`/`to`
+  obligatoire ; équipe avec événements non supprimable (`409 TEAM_HAS_EVENTS`).
+- **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
+  un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
+- **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du
+  navigateur (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille
+  maison).
+- **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
+  `birth-date.ts` (âge, mineur) ; récurrence, annulation, vue joueur à venir ; officiels : DT-035.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
-- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042 · arbitrage humain
+- 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
 - **Décision** : contrat `officials.ts` (diplômes codés avec poste/niveau, hiérarchie, besoin,
-  effectif, DTO de réponse/verrou) partagé front/API. Migration 0006 : `user_roles` recréée (CHECK
-  élargi), `user_diplomas` (`expires_at` réservé), satellites 1:1 `team_official_defaults` et
+  effectif, DTO de réponse/verrou ; durée en base : DT-044) partagé front/API. Migration 0006 :
+  `user_roles` recréée (CHECK élargi), `user_diplomas`, satellites 1:1 `team_official_defaults` et
   `match_officials` (besoin + `locked_at` + `validated_at`/`validated_by`, migration 0008 ; besoin
-  du client accepté par `POST /events` d'un `officiel-admin` et `PUT /events/:id/officiels/besoin`,
-  sinon proposé par le serveur ; `PUT /events/:id` ne le porte pas), `event_official_responses`
-  (PK match + compte = un seul poste ; `retained` posé/effacé avec le verrou). `resolveAccess`
-  résout à chaque requête équipes éditables, niveaux détenus et admin ; `access.ts` (fonctions
-  pures) décide visibilité, comptages et projection nominative. `GET /events` renvoie des items
-  (`event`, `editable`, résumé non nominatif) ; `GET /events/:id/officiels` projette par rôle.
-  Réponse refusée dès `startsAt ≤` maintenant Europe/Paris (`nowLocal`).
+  du client accepté par `POST /events` d'un `officiel-admin` et
+  `PUT /events/:id/officiels/besoin`, sinon proposé par le serveur ; `PUT /events/:id` ne le porte
+  pas), `event_official_responses` (PK match + compte = un seul poste ; `retained` posé/effacé
+  avec le verrou). `resolveAccess` résout à chaque requête équipes éditables, niveaux détenus et
+  admin ; `access.ts` (fonctions pures) décide visibilité, comptages et projection nominative.
+  `GET /events` renvoie des items (`event`, `editable`, résumé non nominatif) ;
+  `GET /events/:id/officiels` projette par rôle. Réponse refusée dès `startsAt ≤ clubNow()`.
 - **Pourquoi** : le besoin est une donnée de match portée par une autre entité, les réponses sont
   nominatives : un point unique de projection côté API.
 - **Écarté** : colonnes du besoin sur `events` (choix humain pour un satellite) ; JSON (garde-fous
@@ -686,6 +686,8 @@ courant**, pas l'historique du raisonnement.
   `officialsValidatedAt`, `validated` du résumé). Les champs d'un volet sortent du corps de
   `PUT /events/:id`. Lignes antérieures réputées validées. Émetteurs push du volet dans
   `apps/api/src/evenements/*-notification.ts`, via `runInBackground`, sans titre libre.
+  Un évènement se lit par `GET /events/:id` et des liens profonds `/evenements?evenement=<id>` /
+  `?effectif=a-valider`, émis par `eventsUrl` (push, notifications).
 - **Pourquoi** : chaque volet garde ses données chez lui ; une table générique ou une colonne
   `status` sur `events` n'aurait rien à exploiter aujourd'hui.
 - **Écarté** : table `event_validations (event_id, facet, …)` (YAGNI, données éclatées) ; colonne
@@ -714,6 +716,27 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : débit ~2 400 envois/h ; 1 Cron par env (5 en free), 1 440 invocations/jour/env
   (~3 % du quota ; `*/5` si besoin) ; 10 ms CPU par Cron (baisser `OUTBOX_BATCH_SIZE`) ; index
   d'échéance et `created_at` ; payload en clair en D1 (UE, jamais nominatif de mineur, DF-008).
+
+### [DT-044] Diplômes : table `diplomas` amorcée, date d'obtention, diplômes effectifs
+- 2026-10-16 · actée · liens : DF-011, DT-004, DT-013, DT-035, DT-040 · arbitrage humain
+- **Décision** : migration 0010 : table `diplomas` (code contraint par `CHECK`, colonne
+  `validity_years` : entier de 1 à 99 ou vide) amorcée avec les 14 codes FFBS et les durées
+  connues ; `user_diplomas` recréée avec `obtained_at` et une FK vers `diplomas`, `AF2` converti
+  en `AF2_B` ; la validité est calculée à la lecture, jamais stockée. Le contrat garde la liste
+  codée (poste, niveau, filière), la borne `VALIDITY_YEARS_MAX` et les règles pures
+  (`diploma-validity.ts`) ; ajouter un diplôme = contrat + migration (concordance testée). Côté
+  API, `EffectiveDiplomas` (chargé à la demande, date du club ; au plus une fois par requête, la
+  notification « Match à pourvoir » charge le sien) est le **seul** point qui retire les diplômes
+  périmés ; `resolveAccess`, les candidats, cette notification et `/auth/me` passent par lui.
+  `GET /officiels`, `PUT /officiels/durees-validite` (`officiel-admin`) ; activité calculée par
+  requête sur les retenus des matchs verrouillés. Besoin max `REQUIREMENT_MAX_LEVEL = 2`.
+- **Pourquoi** : une durée réglable sans PR impose une donnée en base ; un filtrage unique évite
+  qu'un appelant oublie la péremption.
+- **Écarté** : liste des diplômes entièrement en base (l'éligibilité reste du code) ; `expires_at`
+  stocké par compte (divergerait du réglage) ; validité en session.
+- **Impact** : `UserRecord.diplomas` porte les dates ; fake D1 étendu ; overview en mémoire par
+  requête (volumétrie club) ; un nouveau diplôme impose une migration qui reconstruit `diplomas`
+  (référencée par FK : `defer_foreign_keys`) et le suivi de la spec de concordance.
 
 ---
 

@@ -519,7 +519,7 @@ describe.each([
       expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
     });
 
-    it('n’affiche « Comptes » que pour un bureau-admin ou un officiel-admin, sans « Bureau admin » pour ce dernier', async () => {
+    it('n’affiche « Comptes » que pour un bureau-admin, ni « Comptes » ni « Bureau admin » pour un officiel-admin seul', async () => {
       configureShell({ compact, user: COACH });
       let fixture = await render();
       expect(q(fixture, '[data-testid="nav-accounts"]')).toBeFalsy();
@@ -532,8 +532,36 @@ describe.each([
       TestBed.resetTestingModule();
       configureShell({ compact, user: OFFICIAL_ADMIN });
       fixture = await render();
-      expect(q(fixture, '[data-testid="nav-accounts"]')).toBeTruthy();
+      expect(q(fixture, '[data-testid="nav-accounts"]')).toBeFalsy();
       expect(fixture.nativeElement.textContent).not.toContain('Bureau admin');
+    });
+
+    it('n’affiche « Officiels » que pour un officiel-admin, après « Comptes » s’il est aussi bureau-admin', async () => {
+      configureShell({ compact, user: ADMIN });
+      let fixture = await render();
+      expect(q(fixture, '[data-testid="nav-officials"]')).toBeFalsy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIAL });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-officials"]')).toBeFalsy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: OFFICIAL_ADMIN });
+      fixture = await render();
+      const link = q(fixture, 'a[data-testid="nav-officials"]');
+      expect(link?.getAttribute('href')).toBe('/officiels');
+      expect(link?.textContent?.trim()).toBe('Officiels');
+
+      TestBed.resetTestingModule();
+      configureShell({
+        compact,
+        user: { ...ADMIN, roles: ['bureau-admin', 'officiel-admin'] },
+      });
+      fixture = await render();
+      expect(
+        q(fixture, '[data-testid="nav-accounts"]')?.nextElementSibling,
+      ).toBe(q(fixture, 'a[data-testid="nav-officials"]'));
     });
 
     it('affiche « Événements » pour un coach, un bureau-admin, un officiel et un officiel-admin, pas pour un visiteur ni un compte sans rôle', async () => {

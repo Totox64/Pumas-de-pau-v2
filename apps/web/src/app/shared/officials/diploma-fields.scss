@@ -1,0 +1,18 @@
+@use 'diploma-rows';
+
+:host {
+  display: flex;
+  flex-direction: column;
+}
+// Checkbox, code, then the date field.
+@include diploma-rows.diploma-rows(
+  'diploma-fields',
+  auto 6rem minmax(0, 1fr),
+  var(--space-2)
+);
+.diploma-fields__short {
+  @include diploma-rows.diploma-code;
+}
+.diploma-fields__date {
+  @include diploma-rows.diploma-field(220px);
+}

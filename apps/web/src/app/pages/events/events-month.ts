@@ -31,7 +31,7 @@ import {
   monthOf,
   timeOf,
   typeLabelShort,
-} from './calendrier';
+} from './calendar';
 
 /** Maximum number of marks (dots or "+N") per day in compact mode. */
 const MAX_DOTS = 3;

@@ -332,7 +332,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
       await anon(`/api/public/teams/${teamId}/effectif`)
     ).json()) as Record<string, unknown>;
     expect(body).toMatchObject({ playerCount: 2 });
-    expect(body.team).toMatchObject({ name: 'U18' });
+    expect(body['team']).toMatchObject({ name: 'U18' });
     // Aucun tableau d'individus n'est exposé.
     expect(body).not.toHaveProperty('players');
   });

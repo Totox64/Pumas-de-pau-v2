@@ -4,7 +4,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
 import { EventsMonth } from './events-month';
-import { typeLabelShort } from './calendrier';
+import { typeLabelShort } from './calendar';
 
 const item = (
   p: Partial<EventDto>,

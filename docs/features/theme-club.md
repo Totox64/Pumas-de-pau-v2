@@ -152,7 +152,20 @@ l'actif, texte `--grey-700` sur les inactifs, ligne `--grey-200` sous l'ensemble
 Filtres : chips arrondies, actif en noir/blanc, inactif en `--grey-50` bordé
 (bordure `--grey-200`), coche de sélection en blanc. Câblage : mixin
 `filter-chips` (`apps/web/src/app/shared/styles/_components.scss`) inclus
-par les écrans à chips, hors bundle initial (DT-022).
+par les écrans à chips, hors bundle initial (DT-022) ; barre de filtres
+desktop (libellés gris en capitales, séparateurs verticaux) par le mixin
+`filter-bar(<bloc>)` et pastille « filtres actifs » or par `filter-dot`
+(Événements, Officiels).
+
+**Dialogues** — en-tête commun (sur-titre or en capitales, titre, bouton
+fermer, filet `--grey-200` dessous) par le mixin `dialog-head` (classes
+`dlg__head` / `dlg__kicker` / `dlg__title`) ; en compact, plein écran avec la
+barre d'actions en bas par `fullscreen-dialog`. Ces mixins de classes exigent
+l'encapsulation émulée (jamais sous `ViewEncapsulation.None`). Lignes de
+diplômes (Officiels, édition de compte) : partial du domaine
+`apps/web/src/app/shared/officials/_diploma-rows.scss` — groupes par filière
+et filets par `diploma-rows`, sigle souligné en pointillé avec infobulle par
+`diploma-code`, champ de 44 px par `diploma-field(<largeur desktop>)`.
 
 **Cartes** — trois traitements, à ne pas mélanger dans une même rangée sans raison :
 1. **Standard** — fond blanc, bordure `--grey-200`, rayon 4 px. Photo 16:9 en
@@ -341,9 +354,11 @@ par `<app-page>` (§E « En-tête de page »).
   `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
   bundle).
 - Code : `apps/web/src/styles/theme/**`, `apps/web/src/styles.scss`,
-  `apps/web/src/app/shared/styles/_components.scss` (mixins chips et cartes),
+  `apps/web/src/app/shared/styles/_components.scss` (mixins chips, cartes,
+  filtres et dialogues), `apps/web/src/app/shared/officials/_diploma-rows.scss`
+  (lignes de diplômes),
   `apps/web/src/app/shared/nav-card/` (cartes de navigation),
   `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-10-11.
+**Dernière mise à jour** : 2026-10-17.

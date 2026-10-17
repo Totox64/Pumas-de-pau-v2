@@ -1,10 +1,5 @@
 import { FakeD1Database } from '../testing/fake-bindings';
-import {
-  LicenceAlreadyUsedError,
-  UserRepository,
-  toAccountDto,
-  toOfficialAccountDto,
-} from './users';
+import { LicenceAlreadyUsedError, UserRepository, toAccountDto } from './users';
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -165,18 +160,49 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
 });
 
 describe('UserRepository — diplômes', () => {
-  it('un compte neuf n’a aucun diplôme ; replaceDiplomas remplace, dédoublonne et hydrate', async () => {
-    const { repo } = makeRepo();
+  it('un compte neuf n’a aucun diplôme ; replaceDiplomas remplace, dédoublonne, enregistre la date d’obtention et hydrate', async () => {
+    const { db, repo } = makeRepo();
     const user = await seedAccount(repo, 'o@x.fr');
     expect(user.diplomas).toEqual([]);
-    expect(await repo.replaceDiplomas(user.id, ['SF1', 'AF1', 'AF1'])).toEqual([
-      'AF1',
-      'SF1',
+    const held = [
+      { code: 'AF1', obtainedAt: '2023-03-14' },
+      { code: 'SF1', obtainedAt: null },
+    ] as const;
+    expect(
+      await repo.replaceDiplomas(user.id, [
+        { code: 'SF1', obtainedAt: null },
+        { code: 'AF1', obtainedAt: '2023-03-14' },
+        { code: 'AF1', obtainedAt: '2023-03-14' },
+      ]),
+    ).toEqual(held);
+    expect(db.userDiplomas).toEqual([
+      { user_id: user.id, diploma: 'SF1', obtained_at: null },
+      { user_id: user.id, diploma: 'AF1', obtained_at: '2023-03-14' },
     ]);
-    expect((await repo.findById(user.id))?.diplomas).toEqual(['AF1', 'SF1']);
-    expect(await repo.diplomasOf(user.id)).toEqual(['AF1', 'SF1']);
+    expect((await repo.findById(user.id))?.diplomas).toEqual(held);
+    expect(await repo.diplomasOf(user.id)).toEqual(held);
     expect(await repo.replaceDiplomas(user.id, [])).toEqual([]);
-    expect(await repo.replaceDiplomas('inconnu', ['AF1'])).toBeNull();
+    expect(
+      await repo.replaceDiplomas('inconnu', [
+        { code: 'AF1', obtainedAt: null },
+      ]),
+    ).toBeNull();
+  });
+
+  it('les diplômes détenus suivent l’ordre du contrat, pas l’ordre alphabétique', async () => {
+    const { repo } = makeRepo();
+    const user = await seedAccount(repo, 'o@x.fr');
+    await repo.replaceDiplomas(user.id, [
+      { code: 'SF1', obtainedAt: null },
+      { code: 'AF2_B', obtainedAt: null },
+      { code: 'UC_REGLE', obtainedAt: '2025-01-10' },
+    ]);
+    const order = ['UC_REGLE', 'AF2_B', 'SF1'];
+    expect((await repo.diplomasOf(user.id)).map((d) => d.code)).toEqual(order);
+    expect((await repo.findById(user.id))?.diplomas.map((d) => d.code)).toEqual(
+      order,
+    );
+    expect((await repo.list())[0].diplomas.map((d) => d.code)).toEqual(order);
   });
 
   it('list() agrège les diplômes ; listOfficials() ne garde que les comptes portant officiel', async () => {
@@ -192,23 +218,20 @@ describe('UserRepository — diplômes', () => {
       teamIds: [],
       roles: ['officiel', 'joueur'],
     });
-    await repo.replaceDiplomas(a.id, ['AF2']);
-    await repo.replaceDiplomas(b.id, ['SF1']);
+    await repo.replaceDiplomas(a.id, [
+      { code: 'AF2_B', obtainedAt: '2022-06-01' },
+    ]);
+    await repo.replaceDiplomas(b.id, [{ code: 'SF1', obtainedAt: null }]);
     const all = await repo.list();
     expect(all.map((u) => [u.email, u.diplomas])).toEqual([
-      ['a@x.fr', ['AF2']],
-      ['b@x.fr', ['SF1']],
+      ['a@x.fr', [{ code: 'AF2_B', obtainedAt: '2022-06-01' }]],
+      ['b@x.fr', [{ code: 'SF1', obtainedAt: null }]],
     ]);
     expect((await repo.listOfficials()).map((u) => u.email)).toEqual([
       'a@x.fr',
     ]);
-    expect(toAccountDto(all[0]).diplomas).toEqual(['AF2']);
-    expect(toOfficialAccountDto(all[0])).toEqual({
-      id: a.id,
-      email: 'a@x.fr',
-      firstName: 'Sophie',
-      lastName: 'Bidegain',
-      diplomas: ['AF2'],
-    });
+    expect(toAccountDto(all[0]).diplomas).toEqual([
+      { code: 'AF2_B', obtainedAt: '2022-06-01' },
+    ]);
   });
 });

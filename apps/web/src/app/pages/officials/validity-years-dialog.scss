@@ -1,0 +1,34 @@
+@use '../../shared/styles/components' as charter;
+@use '../../shared/officials/diploma-rows';
+
+@include charter.dialog-head;
+@include charter.fullscreen-dialog;
+
+.vy__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+// Code, then the field.
+@include diploma-rows.diploma-rows('vy', 6rem minmax(0, 1fr), var(--space-3));
+.vy__short {
+  @include diploma-rows.diploma-code;
+}
+// Right-aligned tabular figures next to a discreet unit.
+.vy__years {
+  @include diploma-rows.diploma-field(180px);
+}
+.vy__years input {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.vy__unit {
+  padding-left: var(--space-1);
+  font-size: 13px;
+  color: var(--grey-700);
+}
+.vy__error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}

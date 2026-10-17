@@ -202,38 +202,75 @@ describe('FakeD1Database — officiels', () => {
   const UPSERT_RESPONSE =
     "INSERT INTO event_official_responses (event_id, user_id, post, response) VALUES (?, ?, ?, ?) ON CONFLICT(event_id, user_id) DO UPDATE SET post = excluded.post, response = excluded.response, retained = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
-  it('diplômes : remplace et lit par compte, cascade à la suppression du compte', async () => {
+  const INSERT_DIPLOMA =
+    'INSERT INTO user_diplomas (user_id, diploma, obtained_at) VALUES (?, ?, ?)';
+
+  it('diplômes : remplace et lit par compte avec la date d’obtention, cascade à la suppression du compte', async () => {
     const db = new FakeD1Database();
     await db
       .prepare(INSERT_USER)
       .bind('u1', 'a@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
       .run();
-    await db
-      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
-      .bind('u1', 'SF1')
-      .run();
-    await db
-      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
-      .bind('u1', 'AF1')
-      .run();
+    await db.prepare(INSERT_DIPLOMA).bind('u1', 'SF1', null).run();
+    await db.prepare(INSERT_DIPLOMA).bind('u1', 'AF1', '2023-03-14').run();
     const { results } = await db
       .prepare(
-        'SELECT diploma FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
+        'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
       .bind('u1')
-      .all<{ diploma: string }>();
-    expect(results).toEqual([{ diploma: 'AF1' }, { diploma: 'SF1' }]);
+      .all<{ diploma: string; obtained_at: string | null }>();
+    expect(results).toEqual([
+      { diploma: 'AF1', obtained_at: '2023-03-14' },
+      { diploma: 'SF1', obtained_at: null },
+    ]);
+    const { results: all } = await db
+      .prepare(
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
+      )
+      .all();
+    expect(all).toEqual([
+      { user_id: 'u1', diploma: 'AF1', obtained_at: '2023-03-14' },
+      { user_id: 'u1', diploma: 'SF1', obtained_at: null },
+    ]);
     await db
       .prepare('DELETE FROM user_diplomas WHERE user_id = ?')
       .bind('u1')
       .run();
     expect(db.userDiplomas).toHaveLength(0);
-    await db
-      .prepare('INSERT INTO user_diplomas (user_id, diploma) VALUES (?, ?)')
-      .bind('u1', 'AF1')
-      .run();
+    await db.prepare(INSERT_DIPLOMA).bind('u1', 'AF1', null).run();
     await db.prepare('DELETE FROM users WHERE id = ?').bind('u1').run();
     expect(db.userDiplomas).toHaveLength(0);
+  });
+
+  it('table diplomas : amorcée avec les durées par défaut, lue par code, durée modifiable', async () => {
+    const db = new FakeD1Database();
+    const read = async () =>
+      (
+        await db
+          .prepare('SELECT code, validity_years FROM diplomas ORDER BY code')
+          .all<{ code: string; validity_years: number | null }>()
+      ).results;
+    const rows = await read();
+    expect(rows).toHaveLength(14);
+    expect(rows.map((r) => r.code)).toEqual(
+      [...rows.map((r) => r.code)].sort(),
+    );
+    expect(rows).toContainEqual({ code: 'AJ', validity_years: 4 });
+    expect(rows).toContainEqual({ code: 'AF1', validity_years: null });
+    await db
+      .prepare('UPDATE diplomas SET validity_years = ? WHERE code = ?')
+      .bind(5, 'AF1')
+      .run();
+    await db
+      .prepare('UPDATE diplomas SET validity_years = ? WHERE code = ?')
+      .bind(null, 'AJ')
+      .run();
+    expect(await read()).toEqual(
+      expect.arrayContaining([
+        { code: 'AF1', validity_years: 5 },
+        { code: 'AJ', validity_years: null },
+      ]),
+    );
   });
 
   it('défaut d’équipe : upsert, lecture, suppression, cascade à la suppression de l’équipe', async () => {

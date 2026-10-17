@@ -31,7 +31,7 @@ dans une seule requête entrante
 ([DT-043](../decisions/decisions-techniques.md#dt-043-file-denvoi-push--push_outbox-d1--cron-trigger),
 [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)).
 Le budget de bundle front
-([DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb))
+([DT-022](../decisions/decisions-techniques.md#dt-022-budgets-front--initial-670-kb-style-par-composant-6-kb))
 conditionne deux choix de chargement différé décrits ci-dessous.
 
 ## Comment ça marche
@@ -384,7 +384,8 @@ destinataires exclus de l'appelant) :
   **première validation** d'un besoin par `PUT /events/:id/officiels/besoin`, ou à
   la création d'un match par un `officiel-admin` (né validé), uniquement si le
   besoin est non vide et le match à venir. Destinataires : les comptes `officiel`
-  éligibles sur au moins un poste demandé (`eligiblePosts`), hors appelant ;
+  éligibles sur au moins un poste demandé (`eligiblePosts`, calculé sur les
+  diplômes non périmés), hors appelant ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
   par match). Pas de re-notification quand le besoin est modifié ensuite.
 Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
@@ -558,7 +559,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (choix d'implémentation, TTL, purge, limite free tier),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
-  [DT-022](../decisions/decisions-techniques.md#dt-022-budget-de-bundle-front--maximumwarning-670-kb)
+  [DT-022](../decisions/decisions-techniques.md#dt-022-budgets-front--initial-670-kb-style-par-composant-6-kb)
   (page `/notifications` lazy, menu de compte différé),
   [DT-004](../decisions/decisions-techniques.md#dt-004-persistance--tout-cloudflare-d1-kv-r2)
   (`push_subscriptions` en D1, auto-test en KV `CACHE`),
@@ -620,4 +621,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-non-installee` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-16

@@ -110,7 +110,7 @@ describe('reserveKvSlot', () => {
     expect(String(errorSpy.mock.calls[0][0])).toContain(label);
     for (const call of errorSpy.mock.calls) {
       const logged = call
-        .map((arg) => `${JSON.stringify(arg)} ${String(arg)}`)
+        .map((arg: unknown) => `${JSON.stringify(arg)} ${String(arg)}`)
         .join(' ');
       expect(logged).not.toContain('compte-42');
       expect(logged).not.toContain(KEY);

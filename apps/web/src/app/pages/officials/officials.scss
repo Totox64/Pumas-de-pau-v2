@@ -1,0 +1,249 @@
+@use '../../shared/styles/components' as charter;
+
+// Officials overview (DF-011). Validity colours: status tokens only (`--win`,
+// `--loss`, `--pending`).
+.officials__table,
+.officials__skeleton,
+.officials__empty {
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.officials__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  text-align: left;
+  padding: 11px var(--space-4);
+  background: var(--grey-50);
+  border-bottom: 1px solid var(--grey-200);
+}
+th,
+.officials__tag,
+.officials__chip {
+  font-family: var(--font-label);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+}
+td {
+  padding: 13px var(--space-4);
+  border-top: 1px solid var(--grey-50);
+}
+// Full rule between people, light rule between one person's diplomas.
+.officials__person {
+  & + & tr:first-child td {
+    border-top-color: var(--grey-200);
+  }
+}
+.officials__who {
+  vertical-align: top;
+}
+.officials__self {
+  box-shadow: inset 3px 0 0 var(--black);
+}
+.officials__name {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.officials__tag {
+  display: table;
+  margin-top: var(--space-1);
+  padding: 3px 7px;
+  border: 1px dashed var(--grey-400);
+  border-radius: 3px;
+  font-size: 10.5px;
+  &--self {
+    padding: 0;
+    border: 0;
+    color: var(--pumas-gold-text);
+  }
+}
+.officials__chip {
+  display: inline-block;
+  min-width: 66px;
+  margin-right: 10px;
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  white-space: nowrap;
+  border: 1px solid var(--grey-200);
+  border-radius: 3px;
+  background: var(--grey-50);
+}
+.officials__muted,
+.officials__detail {
+  color: var(--grey-700);
+}
+.officials__detail {
+  font-size: 13px;
+}
+.officials__active {
+  font-weight: 600;
+}
+// Validity colours; the dot takes the text colour, except for the pending
+// orange, too light for text on white and thus darkened toward ink.
+[data-validity='valid'] .officials__validity {
+  color: var(--win);
+}
+[data-validity='invalid'] .officials__validity {
+  color: var(--loss);
+}
+[data-validity='missing-date'] .officials__validity {
+  color: color-mix(in srgb, var(--pending) 80%, var(--ink));
+  &::before {
+    background: var(--pending);
+  }
+}
+.officials__validity {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 10px;
+  font-weight: 600;
+  &::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+.officials__action {
+  text-align: right;
+}
+// Compact (< 960 px): four columns, no horizontal scroll, the validity status
+// alone; the person cell is the tap target, inset from the card edge.
+.officials__table--compact {
+  table-layout: fixed;
+  font-size: 13px;
+  .officials__person {
+    cursor: pointer;
+  }
+  th,
+  td {
+    padding: 10px 5px;
+  }
+  th:first-child,
+  td.officials__who {
+    padding-left: var(--space-3);
+  }
+  th {
+    font-size: 10.5px;
+    &:first-child {
+      width: 101px;
+    }
+    &:nth-child(2) {
+      width: 76px;
+    }
+    &:nth-child(3) {
+      width: 42px;
+    }
+  }
+  // Diploma, activity and validity centred on their row; the person cell,
+  // spanning the person's rows, stays at the top.
+  td {
+    vertical-align: middle;
+  }
+  td.officials__who {
+    vertical-align: top;
+  }
+  .officials__chip {
+    min-width: 0;
+    width: 100%;
+    padding: 3px 0;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .officials__validity {
+    display: flex;
+  }
+}
+.officials__who-button {
+  all: unset;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  cursor: pointer;
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+// Compact: both header buttons share the row (durations take the rest),
+// 44 px touch targets.
+.officials__validity-years,
+.officials__filters-button {
+  @media (max-width: 959.98px) {
+    min-height: 44px;
+  }
+}
+.officials__validity-years {
+  @media (max-width: 959.98px) {
+    flex: 1 1 auto;
+  }
+}
+// Active-filters dot, inline after the label.
+.officials__filters-dot {
+  @include charter.filter-dot;
+  display: inline-block;
+  margin-left: var(--space-1);
+  vertical-align: middle;
+}
+// Desktop inline filters, as the Events chips bar.
+@include charter.filter-bar('officials');
+.officials__filters {
+  margin-bottom: var(--space-4);
+  @include charter.filter-chips;
+}
+.officials__diplomas {
+  width: 200px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+.officials__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border-left: 3px solid var(--loss);
+}
+.officials__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 28px;
+  text-align: center;
+  color: var(--grey-700);
+  strong {
+    font-size: 16px;
+    color: var(--ink);
+  }
+  a {
+    @include charter.text-link;
+  }
+}
+.officials__skeleton {
+  border-top: 38px solid var(--grey-50);
+  div {
+    display: grid;
+    grid-template-columns: 90px 70px 1fr;
+    gap: var(--space-4);
+    padding: var(--space-4) 18px;
+  }
+  div + div {
+    border-top: 1px solid var(--grey-50);
+  }
+  span {
+    height: 12px;
+    background: var(--grey-200);
+  }
+}

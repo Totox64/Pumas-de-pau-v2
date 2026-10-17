@@ -14,7 +14,7 @@ import {
   formatDayFull,
   timeOf,
   typeLabel,
-} from './calendrier';
+} from './calendar';
 
 export interface EventDeleteDialogData {
   readonly event: EventDto;

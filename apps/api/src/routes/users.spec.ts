@@ -208,7 +208,7 @@ describe('PUT /users/:id', () => {
     await expect(res.json()).resolves.toEqual({
       error: { code: 'SELF_DEMOTION_FORBIDDEN', message: expect.any(String) },
     });
-    // garder son rôle en changeant autre chose reste permis
+    // keeping one's role while changing something else stays allowed
     expect(
       (
         await admin(
@@ -224,15 +224,15 @@ describe('PUT /users/:id', () => {
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const other = await seed(h.repo, 'other@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
-    // retirer other est permis : il reste admin@x.fr
+    // removing other is allowed: admin@x.fr remains
     expect(
       (await admin(`/api/users/${other}`, json('PUT', { ...BASE, roles: [] })))
         .status,
     ).toBe(200);
-    // maintenant admin@x.fr est le dernier ; un second admin tente de le rétrograder
+    // admin@x.fr is now the last one; a second admin tries to demote them
     const secondId = await seed(h.repo, 'second@x.fr', ['bureau-admin']);
     const second = await loginAs(h, 'second@x.fr');
-    await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second n'est plus admin en base mais sa session l'est encore
+    await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second is no longer admin in the database but its session still is
     const adminRow = await h.repo.findByEmail('admin@x.fr');
     if (!adminRow) throw new Error('admin@x.fr introuvable après seed');
     const me = adminRow.id;
@@ -252,7 +252,7 @@ describe('PUT /users/:id', () => {
     const target = await seed(h.repo, 't@x.fr', ['coach']);
     const admin = await loginAs(h, 'admin@x.fr');
 
-    // changer autre chose que les rôles ne révoque pas la session
+    // changing anything but the roles does not revoke the session
     const targetKeep = await loginAs(h, 't@x.fr');
     expect(
       (
@@ -264,7 +264,7 @@ describe('PUT /users/:id', () => {
     ).toBe(200);
     expect((await targetKeep('/api/auth/me')).status).toBe(200);
 
-    // retirer/changer un rôle révoque immédiatement les sessions du compte
+    // removing/changing a role immediately revokes the account's sessions
     const targetLoseRole = await loginAs(h, 't@x.fr');
     expect(
       (
@@ -278,44 +278,76 @@ describe('PUT /users/:id', () => {
   });
 });
 
-describe('/users — périmètre officiel-admin (spec officiels)', () => {
-  it('GET /users : bureau-admin reçoit scope all avec diplômes ; officiel-admin seul ne reçoit que les officiels, sans naissance ni licence', async () => {
+describe('/users — périmètre officiel-admin', () => {
+  it('GET /users : bureau-admin reçoit tous les comptes avec diplômes, sans champ scope ; officiel-admin seul reçoit 403', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
-    await h.repo.replaceDiplomas(officiel, ['AF1', 'SF1']);
+    await h.repo.replaceDiplomas(officiel, [
+      { code: 'AF1', obtainedAt: '2024-05-01' },
+      { code: 'SF1', obtainedAt: null },
+    ]);
     await seed(h.repo, 'joueur@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
 
-    const all = (await (
-      await (
-        await loginAs(h, 'admin@x.fr')
-      )('/api/users')
-    ).json()) as {
-      scope: string;
-      accounts: { email: string; diplomas: string[] }[];
+    const res = await (await loginAs(h, 'admin@x.fr'))('/api/users');
+    expect(res.status).toBe(200);
+    const all = (await res.json()) as Record<string, unknown> & {
+      accounts: { email: string; diplomas: unknown[] }[];
     };
-    expect(all.scope).toBe('all');
+    expect(Object.keys(all)).toEqual(['accounts']);
+    expect(all.accounts.map((a) => a.email).sort()).toEqual([
+      'admin@x.fr',
+      'joueur@x.fr',
+      'oa@x.fr',
+      'off@x.fr',
+    ]);
     expect(all.accounts.find((a) => a.email === 'off@x.fr')?.diplomas).toEqual([
-      'AF1',
-      'SF1',
+      { code: 'AF1', obtainedAt: '2024-05-01' },
+      { code: 'SF1', obtainedAt: null },
     ]);
 
-    const res = await (await loginAs(h, 'oa@x.fr'))('/api/users');
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      scope: string;
-      accounts: Record<string, unknown>[];
-    };
-    expect(body.scope).toBe('officiels');
-    expect(body.accounts.map((a) => a['email'])).toEqual(['off@x.fr']);
-    expect(Object.keys(body.accounts[0]).sort()).toEqual([
-      'diplomas',
-      'email',
-      'firstName',
-      'id',
-      'lastName',
+    expect((await (await loginAs(h, 'oa@x.fr'))('/api/users')).status).toBe(
+      403,
+    );
+  });
+
+  it('officiel-admin : édite les diplômes des comptes avec rôle officiel OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404', async () => {
+    const h = harness();
+    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
+    const coach = await seed(h.repo, 'coach@x.fr', ['coach']);
+    await h.repo.replaceDiplomas(coach, [
+      { code: 'DFA', obtainedAt: '2023-06-11' },
     ]);
+    const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
+    await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
+    const oa = await loginAs(h, 'oa@x.fr');
+    expect(
+      (
+        await oa(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await oa(
+          `/api/users/${coach}/diplomas`,
+          json('PUT', {
+            diplomas: [{ code: 'DFA', obtainedAt: '2024-06-11' }],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await oa(
+          `/api/users/${joueur}/diplomas`,
+          json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
+        )
+      ).status,
+    ).toBe(404);
   });
 
   it('GET /users : 403 pour un officiel simple', async () => {
@@ -338,15 +370,25 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
     const oa = await loginAs(h, 'oa@x.fr');
     const ok = await oa(
       `/api/users/${officiel}/diplomas`,
-      json('PUT', { diplomas: ['SF1', 'AF1', 'AF1'] }),
+      json('PUT', {
+        diplomas: [
+          { code: 'SF1', obtainedAt: null },
+          { code: 'AF1', obtainedAt: null },
+        ],
+      }),
     );
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ diplomas: ['AF1', 'SF1'] });
+    expect(await ok.json()).toEqual({
+      diplomas: [
+        { code: 'AF1', obtainedAt: null },
+        { code: 'SF1', obtainedAt: null },
+      ],
+    });
     expect(
       (
         await oa(
           `/api/users/${joueur}/diplomas`,
-          json('PUT', { diplomas: ['AF1'] }),
+          json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
         )
       ).status,
     ).toBe(404);
@@ -358,7 +400,7 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
       (
         await oa(
           `/api/users/${officiel}/diplomas`,
-          json('PUT', { diplomas: ['BF9'] }),
+          json('PUT', { diplomas: [{ code: 'BF9', obtainedAt: null }] }),
         )
       ).status,
     ).toBe(400);
@@ -376,7 +418,7 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
       (
         await admin(
           `/api/users/${joueur}/diplomas`,
-          json('PUT', { diplomas: ['UC_REGLE'] }),
+          json('PUT', { diplomas: [{ code: 'UC_REGLE', obtainedAt: null }] }),
         )
       ).status,
     ).toBe(200);
@@ -385,10 +427,75 @@ describe('/users — périmètre officiel-admin (spec officiels)', () => {
         user: { diplomas: string[] };
       },
     ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
-    // deux logins de plus (oa, admin), chacun sa première connexion : une clé
-    // `session:` + une clé d'index `user-sessions:` par compte (session.ts) ;
-    // aucune révocation n'aurait dû retirer d'entrée.
+    // Two more logins (oa, admin), each a first login: one `session:` key
+    // plus one `user-sessions:` index key per account (session.ts); no
+    // revocation should have removed any entry.
     expect(h.kv.size).toBe(before + 4);
+  });
+
+  it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future, code répété ou ancienne forme', async () => {
+    const h = harness();
+    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    const ok = await admin(
+      `/api/users/${officiel}/diplomas`,
+      json('PUT', {
+        diplomas: [
+          { code: 'SF1', obtainedAt: null },
+          { code: 'AF1', obtainedAt: '2023-03-14' },
+        ],
+      }),
+    );
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({
+      diplomas: [
+        { code: 'AF1', obtainedAt: '2023-03-14' },
+        { code: 'SF1', obtainedAt: null },
+      ],
+    });
+    expect(h.db.userDiplomas).toContainEqual({
+      user_id: officiel,
+      diploma: 'AF1',
+      obtained_at: '2023-03-14',
+    });
+    expect(
+      (
+        await admin(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', {
+            diplomas: [{ code: 'AF1', obtainedAt: '2999-01-01' }],
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await admin(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', { diplomas: ['AF1'] }),
+        )
+      ).status,
+    ).toBe(400);
+    const repeated = await admin(
+      `/api/users/${officiel}/diplomas`,
+      json('PUT', {
+        diplomas: [
+          { code: 'AF1', obtainedAt: '2024-01-01' },
+          { code: 'AF1', obtainedAt: null },
+        ],
+      }),
+    );
+    expect(repeated.status).toBe(400);
+    expect(
+      ((await repeated.json()) as { error: { code: string } }).error.code,
+    ).toBe('VALIDATION_ERROR');
+    expect(h.db.userDiplomas).toContainEqual({
+      user_id: officiel,
+      diploma: 'AF1',
+      obtained_at: '2023-03-14',
+    });
   });
 
   it('PUT /users/:id accepte les nouveaux rôles et ignore un champ diplomas', async () => {
