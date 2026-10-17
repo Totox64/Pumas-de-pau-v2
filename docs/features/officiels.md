@@ -46,7 +46,7 @@ Cinq rôles au total, cumulables, sans hiérarchie
 | Rôle | Accès |
 |------|-------|
 | `officiel` | Voit les matchs **au besoin validé** où il est éligible ou a déjà répondu ; répond présent (un poste) ou absent. |
-| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, saisit les diplômes des officiels depuis `/officiels`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
+| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, saisit les diplômes de son périmètre (officiels, coachs, comptes diplômés) depuis `/officiels`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
 
 `officiel` et `officiel-admin` ne se supposent pas l'un l'autre, et ne
 donnent accès ni à `coach` ni à `bureau-admin` : un `officiel-admin` seul ne
@@ -196,14 +196,15 @@ Seule écriture ouverte à `officiel-admin` : `PUT /users/:id/diplomas`
 (remplacement complet, corps `{ diplomas: [{ code, obtainedAt }] }`,
 `requireAnyRole('bureau-admin', 'officiel-admin')`), sans révocation de
 session (l'éligibilité est relue à chaque requête, pas figée au login). Un
-`officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni `coach`, ni
-diplômé, un joueur sans diplôme par exemple) reçoit `404 USER_NOT_FOUND` (pas d'oracle d'existence) : il ne peut
-donc pas attribuer un **premier** diplôme à un compte sans rôle `officiel`
-ni `coach` (rôle donné par le `bureau-admin` sur `/comptes`, qui fait entrer le
-compte au périmètre ; un coach, lui, reçoit directement son premier diplôme), mais peut retirer le dernier diplôme d'un tel compte, qui sort
-alors de son périmètre. Le `bureau-admin` est autorisé sur l'API sans limite de
-périmètre, mais n'a pas d'écran de saisie (`/officiels` est réservé à
-l'`officiel-admin`).
+`officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni
+`coach`, ni diplômé : un joueur sans diplôme par exemple) reçoit
+`404 USER_NOT_FOUND` (pas d'oracle d'existence). Un coach, déjà dans le
+périmètre, reçoit donc directement son premier diplôme. Un autre compte n'y
+entre qu'en recevant le rôle `officiel` ou `coach`, que le `bureau-admin` donne
+sur `/comptes`. L'`officiel-admin` peut retirer le dernier diplôme d'un compte
+qui n'a aucun de ces deux rôles : ce compte sort alors de son périmètre. Le
+`bureau-admin` est autorisé sur l'API sans limite de périmètre, mais n'a pas
+d'écran de saisie (`/officiels` est réservé à l'`officiel-admin`).
 
 ## Contrat d'API
 `libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,

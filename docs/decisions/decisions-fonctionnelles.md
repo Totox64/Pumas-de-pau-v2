@@ -209,22 +209,21 @@ pas l'historique du raisonnement.
 
 ### [DF-011] Officiels : vue d'ensemble des diplômes, activité annuelle, validité réglable
 - 2026-10-16 · actée (révisée 2026-10-17) · liens : DF-003, DF-007, DT-032, DT-035, DT-044 · arbitrage humain
-- **Décision** : écran `/officiels` réservé à l'`officiel-admin`, seul écran où il saisit les
-  diplômes ; une ligne par personne × diplôme pour son périmètre, rôle `officiel` ou `coach`
-  (diplômes d'encadrement) ou au moins un diplôme (ligne « Aucun diplôme » sinon) ; `/comptes` ne
-  saisit pas de diplômes : un autre compte n'entre au périmètre qu'en recevant l'un de ces rôles.
-  Colonnes : actif (retenu sur un match verrouillé de l'année civile précédente, au poste ouvert
-  par le diplôme), dernière obtention (écrasée à chaque renouvellement, sans historique), validité
-  (durée par diplôme, entier de 1 à 99 ans ou vide = sans péremption, réglable dans l'appli). Un
-  diplôme non valide ne rend plus éligible ; une date manquante est signalée mais reste éligible.
-  Diplômes étendus à la nomenclature FFBS (arbitrage, scorage, encadrement), baseball et softball
-  non distingués ; niveaux de besoin d'un match inchangés (1, 2).
+- **Décision** : écran `/officiels` réservé à l'`officiel-admin`, seul écran de saisie des
+  diplômes ; une ligne par personne × diplôme pour son périmètre (rôle `officiel` ou `coach`, ou au
+  moins un diplôme ; ligne « Aucun diplôme » sinon) ; un autre compte n'y entre qu'en recevant l'un
+  de ces rôles sur `/comptes`. Colonnes : actif (retenu sur un match verrouillé de l'année civile
+  précédente, au poste ouvert par le diplôme), dernière obtention (écrasée à chaque renouvellement,
+  sans historique), validité (durée par diplôme, 1 à 99 ans ou vide = sans péremption, réglable
+  dans l'appli). Un diplôme non valide ne rend plus éligible ; une date manquante est signalée mais
+  reste éligible. Diplômes FFBS (arbitrage, scorage, encadrement), baseball et softball non
+  distingués ; niveaux de besoin d'un match inchangés (1, 2).
 - **Pourquoi** : l'admin ne voyait ni qui officie réellement ni les recyclages à prévoir ; le club
   suit aussi les diplômes de ses coachs.
-- **Écarté** : écran limité aux comptes `officiel` ; saisie sur `/comptes` (second chemin, par le
-  `bureau-admin` ou en périmètre réduit avec emails exposés) ; validité informative ; saison
-  sportive ou 12 mois glissants ; historique des obtentions ; saisie par l'officiel ; présent
-  devenu inéligible repassant absent (existant conservé).
+- **Écarté** : écran limité aux comptes `officiel` ; saisie sur `/comptes` (second chemin, emails
+  exposés) ; validité informative ; saison sportive ou 12 mois glissants ; historique des
+  obtentions ; saisie par l'officiel ; présent devenu inéligible repassant absent (existant conservé).
 - **Impact** : durées « conditionnées à l'activité » (AF1/AF2/AF3, SF1/SF2/OS) vides, à régler
   par l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour du club, pas à
-  celle du match.
+  celle du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs
+  compris (projection minimale, sans email ni date de naissance).

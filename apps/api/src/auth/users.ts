@@ -398,7 +398,8 @@ export class UserRepository {
     return this.diplomasOf(userId);
   }
 
-  /** Accounts holding the `officiel` role (officiel-admin scope, candidates for a match). */
+  /** Accounts holding the `officiel` role: candidates for a match (the
+   * officiel-admin scope is the wider {@link inOfficialsScope}). */
   async listOfficials(): Promise<UserRecord[]> {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
   }
