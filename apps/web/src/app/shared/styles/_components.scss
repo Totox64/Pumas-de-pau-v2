@@ -1,12 +1,21 @@
 // Charter component treatments shared by several screens (theme guide §E).
 // Mixins included by the screens that use them, so these rules ship with the
 // lazy pages instead of the initial `styles.scss` (bundle budget, DT-022).
-// Material host mixins (`filter-chips`, `standard-cards`) are included at the
-// root of a component stylesheet: the hosts (`mat-chip-option`, `mat-card`…)
-// sit in the component template, so the emulated encapsulation reaches them.
-// Under `ViewEncapsulation.None`, include them under the component tag
-// instead, or they would apply app-wide.
-// Element mixins (`text-link`) are included inside the element's own rule.
+// Domain-specific treatments live in a partial of their domain instead
+// (e.g. `shared/officials/_diploma-rows.scss`).
+// Three families:
+// - Material host mixins (`filter-chips`, `standard-cards`), included at the
+//   root of a component stylesheet: the hosts (`mat-chip-option`,
+//   `mat-card`…) sit in the component template, so the emulated
+//   encapsulation reaches them. Under `ViewEncapsulation.None`, include them
+//   under the component tag instead, or they would apply app-wide.
+// - Class mixins (`dialog-head`, `fullscreen-dialog`, `filter-bar`), included
+//   at the root of a component stylesheet: they emit shared class names
+//   (`dlg__*`, `<block>__filters`…) or `:host(...)`, so they require the
+//   emulated encapsulation. Never include them under `ViewEncapsulation.None`
+//   (the classes would apply app-wide, `:host` would match nothing).
+// - Element mixins (`text-link`, `filter-dot`), included inside the
+//   element's own rule.
 
 // Filter chips: active in black / white, inactive on `--grey-50` with a
 // border. Material's default selected chip is the grey `secondary-container`,
@@ -66,4 +75,95 @@
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
+}
+
+// Dialog header (`dlg__head` / `dlg__kicker` / `dlg__title`): kicker in gold
+// capitals above the title, close button on the right, rule underneath.
+// Material's title padding and baseline strut are reset. Included at the root
+// of a dialog stylesheet (emulated encapsulation).
+@mixin dialog-head {
+  .dlg__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-6) var(--space-4);
+    border-bottom: 1px solid var(--grey-200);
+  }
+  .dlg__kicker {
+    margin: 0 0 var(--space-1);
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--pumas-gold-text);
+  }
+  .dlg__title {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+    line-height: 1.3;
+    color: var(--mat-sys-on-surface);
+    &::before {
+      display: none;
+    }
+  }
+}
+
+// Full-screen dialog in compact (`100dvh`): the host fills Material's
+// flex-column surface and the content grows, which pushes the actions bar to
+// the very bottom of the viewport. Material caps the content at 65vh: lifted,
+// so the content really fills the pane; desktop keeps the cap. The host
+// carries Material's class so the rule outweighs its `display: contents`
+// whatever the style injection order. Included at the root of a dialog
+// stylesheet (emulated encapsulation).
+@mixin fullscreen-dialog {
+  @media (max-width: 959.98px) {
+    :host(.mat-mdc-dialog-component-host) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    mat-dialog-content {
+      flex: 1 1 auto;
+      max-height: none;
+    }
+  }
+}
+
+// Desktop inline filter bar of a list screen: `<block>__filters` row,
+// `<block>__filter-label` grey capitals before each chip group,
+// `<block>__filter-sep` vertical rule between groups.
+@mixin filter-bar($block) {
+  .#{$block}__filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .#{$block}__filter-label {
+    font-family: var(--font-label);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--grey-400);
+  }
+  .#{$block}__filter-sep {
+    width: 1px;
+    height: 22px;
+    margin: 0 var(--space-2);
+    background: var(--grey-200);
+  }
+}
+
+// "Filters active" dot of a filters button. Included inside the dot's rule
+// (the caller positions it).
+@mixin filter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pumas-gold);
 }

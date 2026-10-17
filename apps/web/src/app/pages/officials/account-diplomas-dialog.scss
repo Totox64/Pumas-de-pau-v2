@@ -1,0 +1,14 @@
+@use '../../shared/styles/components' as charter;
+
+@include charter.dialog-head;
+@include charter.fullscreen-dialog;
+
+.dip__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dip__error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}

@@ -69,10 +69,10 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
     MatTooltipModule,
   ],
   template: `
-    <header class="vy__head">
+    <header class="dlg__head">
       <div>
-        <p class="vy__kicker">Officiels</p>
-        <h2 mat-dialog-title class="vy__title">Durées de validité</h2>
+        <p class="dlg__kicker">Officiels</p>
+        <h2 mat-dialog-title class="dlg__title">Durées de validité</h2>
       </div>
       <button
         mat-icon-button
@@ -147,120 +147,7 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
       </button>
     </mat-dialog-actions>
   `,
-  styles: `
-    .vy__head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-6) var(--space-6) var(--space-4);
-      border-bottom: 1px solid var(--grey-200);
-    }
-    .vy__kicker {
-      margin: 0 0 var(--space-1);
-      font-family: var(--font-label);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--pumas-gold-text);
-    }
-    .vy__title {
-      margin: 0;
-      padding: 0;
-      white-space: normal;
-      line-height: 1.3;
-    }
-    .vy__title::before {
-      display: none;
-    }
-    .vy__content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-    /* Full-screen dialog (compact): the content grows so the actions reach
-       the bottom of the screen. */
-    @media (max-width: 959.98px) {
-      :host {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-      .vy__content {
-        flex: 1 1 auto;
-        max-height: none;
-      }
-    }
-    .vy__group {
-      display: flex;
-      flex-direction: column;
-      padding-top: var(--space-3);
-    }
-    .vy__track {
-      padding-bottom: var(--space-1);
-      font-family: var(--font-label);
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--grey-400);
-    }
-    /* Code column wide enough for « UC Règles », then the field: full width
-       in compact, a fixed width at the end of the row on desktop. */
-    .vy__row {
-      display: grid;
-      grid-template-columns: 6rem minmax(0, 1fr);
-      align-items: center;
-      column-gap: var(--space-3);
-      min-height: 56px;
-      padding: var(--space-1) 0;
-    }
-    .vy__row + .vy__row {
-      border-top: 1px solid var(--grey-200);
-    }
-    .vy__short {
-      all: unset;
-      justify-self: start;
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
-      cursor: help;
-      text-decoration: underline dotted var(--grey-400);
-      text-underline-offset: 4px;
-    }
-    .vy__short:focus-visible {
-      outline: var(--focus-ring);
-    }
-    /* 44 px field, right-aligned tabular figures next to a discreet unit. */
-    .vy__years {
-      width: 100%;
-      --mat-form-field-container-height: 44px;
-      --mat-form-field-container-vertical-padding: 10px;
-      --mat-form-field-outlined-container-shape: 8px;
-      --mat-form-field-outlined-outline-color: var(--grey-200);
-    }
-    @media (min-width: 960px) {
-      .vy__years {
-        width: 180px;
-        justify-self: end;
-      }
-    }
-    .vy__years input {
-      text-align: right;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    .vy__unit {
-      padding-left: var(--space-1);
-      font-size: 13px;
-      color: var(--grey-700);
-    }
-    .vy__error {
-      margin: 0;
-      color: var(--mat-sys-error);
-    }
-  `,
+  styleUrl: './validity-years-dialog.scss',
 })
 export class ValidityYearsDialog {
   private readonly data = inject<ValidityYearsDialogData>(MAT_DIALOG_DATA);

@@ -190,36 +190,16 @@ td {
 }
 // Active-filters dot, inline after the label.
 .officials__filters-dot {
+  @include charter.filter-dot;
   display: inline-block;
   margin-left: var(--space-1);
   vertical-align: middle;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--pumas-gold);
 }
 // Desktop inline filters, as the Events chips bar.
+@include charter.filter-bar('officials');
 .officials__filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
   margin-bottom: var(--space-4);
   @include charter.filter-chips;
-}
-.officials__filter-label {
-  font-family: var(--font-label);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--grey-400);
-}
-.officials__filter-sep {
-  width: 1px;
-  height: 22px;
-  margin: 0 var(--space-2);
-  background: var(--grey-200);
 }
 .officials__diplomas {
   width: 200px;

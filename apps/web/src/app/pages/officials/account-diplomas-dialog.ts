@@ -32,10 +32,10 @@ export type AccountDiplomasDialogResult =
   selector: 'app-account-diplomas-dialog',
   imports: [DiplomaFields, MatButtonModule, MatDialogModule, MatIconModule],
   template: `
-    <header class="dip__head">
+    <header class="dlg__head">
       <div>
-        <p class="dip__kicker">Diplômes</p>
-        <h2 mat-dialog-title class="dip__title">
+        <p class="dlg__kicker">Diplômes</p>
+        <h2 mat-dialog-title class="dlg__title">
           {{ data.account.lastName }} {{ data.account.firstName }}
         </h2>
       </div>
@@ -67,56 +67,7 @@ export type AccountDiplomasDialogResult =
       </button>
     </mat-dialog-actions>
   `,
-  styles: `
-    .dip__head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-4);
-      padding: var(--space-6) var(--space-6) var(--space-4);
-      border-bottom: 1px solid var(--grey-200);
-    }
-    .dip__kicker {
-      margin: 0 0 var(--space-1);
-      font-family: var(--font-label);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--pumas-gold-text);
-    }
-    .dip__title {
-      margin: 0;
-      padding: 0;
-      white-space: normal;
-      line-height: 1.3;
-    }
-    .dip__title::before {
-      display: none;
-    }
-    .dip__content {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-    /* Full-screen dialog (compact): the content grows so the actions reach
-       the bottom of the screen. */
-    @media (max-width: 959.98px) {
-      :host {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-      .dip__content {
-        flex: 1 1 auto;
-        max-height: none;
-      }
-    }
-    .dip__error {
-      margin: 0;
-      color: var(--mat-sys-error);
-    }
-  `,
+  styleUrl: './account-diplomas-dialog.scss',
 })
 export class AccountDiplomasDialog {
   protected readonly data = inject<AccountDiplomasDialogData>(MAT_DIALOG_DATA);

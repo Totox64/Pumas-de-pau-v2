@@ -95,66 +95,7 @@ function invalidDate(value: string | null, today: string): boolean {
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: flex;
-      flex-direction: column;
-    }
-    .diploma-fields__group {
-      display: flex;
-      flex-direction: column;
-      padding-top: var(--space-3);
-    }
-    .diploma-fields__track {
-      padding-bottom: var(--space-1);
-      font-family: var(--font-label);
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--grey-400);
-    }
-    /* Checkbox, code column wide enough for the longest short code
-       (« UC Règles »), then the date field: full width in compact, a fixed
-       width at the end of the row on desktop. */
-    .diploma-fields__row {
-      display: grid;
-      grid-template-columns: auto 6rem minmax(0, 1fr);
-      align-items: center;
-      column-gap: var(--space-2);
-      min-height: 56px;
-      padding: var(--space-1) 0;
-    }
-    .diploma-fields__row + .diploma-fields__row {
-      border-top: 1px solid var(--grey-200);
-    }
-    .diploma-fields__short {
-      all: unset;
-      justify-self: start;
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
-      cursor: help;
-      text-decoration: underline dotted var(--grey-400);
-      text-underline-offset: 4px;
-    }
-    .diploma-fields__short:focus-visible {
-      outline: var(--focus-ring);
-    }
-    .diploma-fields__date {
-      width: 100%;
-      --mat-form-field-container-height: 44px;
-      --mat-form-field-container-vertical-padding: 10px;
-      --mat-form-field-outlined-container-shape: 8px;
-      --mat-form-field-outlined-outline-color: var(--grey-200);
-    }
-    @media (min-width: 960px) {
-      .diploma-fields__date {
-        width: 220px;
-        justify-self: end;
-      }
-    }
-  `,
+  styleUrl: './diploma-fields.scss',
 })
 export class DiplomaFields {
   readonly held = model<HeldDiplomaDto[]>([]);

@@ -125,18 +125,17 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   email), `matchesFilter` (par rôle ou `sans-role`, sur le type
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
   colonne avec repli sur le nom), `countWithoutRole`.
-- `pages/accounts/` : la page `Accounts` (route `/comptes`,
-  `canActivate: [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px (il demande
-  ~1130 px) et **cartes** en dessous, en grille auto-remplie de colonnes
-  d'au moins 340 px (`BreakpointObserver`), avec recherche, chips de filtre
-  par rôle et tri par en-tête cliquable (inversion du sens au second clic
-  sur la même colonne, flèche de sens et `aria-sort` sur l'en-tête trié) ;
-  en cartes, une barre de tri au-dessus de la grille (chips de clé : nom,
-  prénom, naissance, âge, licence ; bouton de sens) porte le même état de tri,
-  un nouveau clic sur la clé active la laissant sélectionnée
-  (`keepChipSelected`) ;
-  un bandeau de synthèse affiche le nombre de comptes et de comptes sans
-  rôle ; chaque ligne/carte signale
+- `pages/accounts/` : la page `Accounts` (route `/comptes`, `canActivate:
+  [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px (il
+  demande ~1130 px) et **cartes** en dessous, en grille auto-remplie de
+  colonnes d'au moins 340 px (`BreakpointObserver`), avec recherche, chips
+  de filtre par rôle et tri par en-tête cliquable (inversion du sens au
+  second clic sur la même colonne, flèche de sens et `aria-sort` sur
+  l'en-tête trié) ; en cartes, une barre de tri au-dessus de la grille
+  (chips de clé : nom, prénom, naissance, âge, licence ; bouton de sens)
+  porte le même état de tri, un nouveau clic sur la clé active la laissant
+  sélectionnée (`keepChipSelected`) ; un bandeau de synthèse affiche le
+  nombre de comptes et de comptes sans rôle ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
   (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
   admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
@@ -145,42 +144,42 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
   (`libs/shared-contracts/src/lib/accounts.ts`, qui porte aussi
   `AccountFilter`, `ACCOUNT_FILTERS` et `accountsUrl(filter)`), une valeur
-  absente ou inconnue donnant « Tous » ; sans synchronisation ultérieure URL ↔ chips. Les chips
-  sont dérivés de `ACCOUNT_FILTERS` avec une table de libellés exhaustive
-  basée sur `ROLE_LABELS` ; un nouveau clic sur « Tous » déjà actif le laisse
-  sélectionné (`keepAllChipSelected` de
-  `apps/web/src/app/shared/chips/filter-chip.ts`, valeur `'tous'`). Le paramètre `?filtre=` est la cible de la notification
-  « nouveau compte » (`accountsUrl('sans-role')`, soit
-  `/comptes?filtre=sans-role`, DF-009), y compris après une reconnexion
-  (retour à la page demandée, voir
+  absente ou inconnue donnant « Tous » ; sans synchronisation ultérieure URL
+  ↔ chips. Les chips sont dérivés de `ACCOUNT_FILTERS` avec une table de
+  libellés exhaustive basée sur `ROLE_LABELS` ; un nouveau clic sur « Tous »
+  déjà actif le laisse sélectionné (`keepAllChipSelected` de
+  `apps/web/src/app/shared/chips/filter-chip.ts`, valeur `'tous'`). Le
+  paramètre `?filtre=` est la cible de la notification « nouveau compte »
+  (`accountsUrl('sans-role')`, soit `/comptes?filtre=sans-role`, DF-009), y
+  compris après une reconnexion (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
-  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et le
-  bloc diplômes, affiché quel que soit le rôle : une case par diplôme et, pour
-  chaque diplôme coché, une date d'obtention optionnelle, via le composant
-  partagé `app-diploma-fields`) ; la case `bureau-admin`
-  est désactivée sur son propre compte. Si l'appelant modifie un de ses
-  propres rôles (`bureau-admin` étant verrouillé pour soi), un encadré
-  « Vous modifiez vos propres rôles » s'affiche entre les blocs Rôles et
-  Diplômes dès la case cochée/décochée (disparaît si le set de rôles revient
-  à l'initial) ; « Enregistrer » envoie directement, sans confirmation
+  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**, et
+  le bloc diplômes, affiché quel que soit le rôle : une case par diplôme et,
+  pour chaque diplôme coché, une date d'obtention optionnelle, via le
+  composant partagé `app-diploma-fields`) ; la case `bureau-admin` est
+  désactivée sur son propre compte. Si l'appelant modifie un de ses propres
+  rôles (`bureau-admin` étant verrouillé pour soi), un encadré « Vous
+  modifiez vos propres rôles » s'affiche entre les blocs Rôles et Diplômes
+  dès la case cochée/décochée (disparaît si le set de rôles revient à
+  l'initial) ; « Enregistrer » envoie directement, sans confirmation
   supplémentaire. À l'enregistrement, si ses diplômes ont aussi changé, ils
   sont envoyés **avant** le `PUT /users/:id`, qui révoque sa propre session
-  (DT-032) : si l'envoi des diplômes échoue, rien n'est envoyé (bandeau
-  « Diplômes non enregistrés — Rien n'a été enregistré »). Au succès, le
+  (DT-032) : si l'envoi des diplômes échoue, rien n'est envoyé (bandeau «
+  Diplômes non enregistrés — Rien n'a été enregistré »). Au succès, le
   dialogue ferme avec `{ kind: 'self-roles-updated' }` ; la page appelle
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
-  `/login` et affiche un snackbar « Vos
-  rôles ont changé. Reconnectez-vous pour les appliquer. ». Les deux chemins
-  désabonnent aussi l'appareil des notifications push (best effort, DF-008 —
-  détail dans [`notifications-push.md`](notifications-push.md)). La suppression
-  ouvre `CompteDeleteDialog`, qui exige de
-  **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
-  bouton supprimer est également désactivé sur son propre compte. La modale
-  « Diplômes » à date d'obtention (`AccountDiplomasDialog`) n'est pas ouverte
-  d'ici : elle vit dans `pages/officials/` et s'ouvre depuis l'écran
-  `/officiels` — voir [`officiels.md`](officiels.md).
+  `/login` et affiche un snackbar « Vos rôles ont changé. Reconnectez-vous
+  pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
+  notifications push (best effort, DF-008 — détail dans
+  [`notifications-push.md`](notifications-push.md)). La suppression ouvre
+  `CompteDeleteDialog`, qui exige de **saisir le mot `SUPPRIMER`** pour
+  activer le bouton de confirmation ; le bouton supprimer est également
+  désactivé sur son propre compte. La modale « Diplômes » à date d'obtention
+  (`AccountDiplomasDialog`) n'est pas ouverte d'ici : elle vit dans
+  `pages/officials/` et s'ouvre depuis l'écran `/officiels` — voir
+  [`officiels.md`](officiels.md).
 - `pages/bureau-admin-hub/` : hub de l'espace bureau, deux cartes de
   navigation (`shared/nav-card/`) vers Référentiel et Comptes (pas de fetch),
   en-tête `app-page`.

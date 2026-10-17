@@ -17,6 +17,7 @@ const USER: UserRecord = {
   categoryId: null,
   roles: ['coach', 'joueur'],
   teamIds: [],
+  diplomas: [],
   password: { hash: 'h', salt: 's', iterations: 1 },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',

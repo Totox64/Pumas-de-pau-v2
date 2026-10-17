@@ -342,63 +342,61 @@ sinon l'effectif insuffisant (`warning`).
 Saisie des diplômes : la modale `account-diplomas-dialog.ts`
 (`apps/web/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
 l'écran `/officiels`. Le dialogue d'édition complet de la page Comptes
-(`pages/accounts/account-edit-dialog.ts`, réservé `bureau-admin`) porte en plus les cases `officiel`/`officiel-admin` et le bloc diplômes,
-affiché **quel que soit le rôle** du compte (c'est ainsi que le `bureau-admin`
-donne un DFA à un coach), enregistré par un second appel dédié
-(`saveDiplomasIfChanged`) distinct de `PUT /users/:id`. Les deux dialogues
-partagent le composant `app-diploma-fields`
-(`shared/officials/diploma-fields.ts`) : diplômes groupés par filière
-(`diplomasByTrack`) ; chaque ligne affiche une case à cocher (aria-label
-« sigle, nom complet »), le sigle seul (nom complet en infobulle au survol, au
-focus et au tap) et, pour un diplôme coché, un champ **date d'obtention**
-optionnel sur toute la largeur restante (pas dans le futur, jugé à la date du
-club Europe/Paris comme l'API ; une saisie incomplète ou invalide est
-signalée « Date incomplète ou invalide. », bloque l'enregistrement et
-n'efface pas la date connue ; vider le champ retire la date ; décocher l'efface aussi). Les
-services HTTP sont `AccountsService`
-(`core/accounts/accounts.service.ts`) et `OfficialsAdminService`
-(`core/officials/officials-admin.service.ts`, `GET /officiels` et
-`PUT /officiels/durees-validite`).
+(`pages/accounts/account-edit-dialog.ts`, réservé `bureau-admin`) porte en plus
+les cases `officiel`/`officiel-admin` et le bloc diplômes, affiché **quel que
+soit le rôle** du compte (c'est ainsi que le `bureau-admin` donne un DFA à un
+coach), enregistré par un second appel dédié (`saveDiplomasIfChanged`) distinct
+de `PUT /users/:id`. Les deux dialogues partagent le composant
+`app-diploma-fields` (`shared/officials/diploma-fields.ts`) : diplômes groupés
+par filière (`diplomasByTrack`) ; chaque ligne affiche une case à cocher
+(aria-label « sigle, nom complet »), le sigle seul (nom complet en infobulle au
+survol, au focus et au tap) et, pour un diplôme coché, un champ **date
+d'obtention** optionnel sur toute la largeur restante (pas dans le futur, jugé à
+la date du club Europe/Paris comme l'API ; une saisie incomplète ou invalide est
+signalée « Date incomplète ou invalide. », bloque l'enregistrement et n'efface
+pas la date connue ; vider le champ retire la date ; décocher l'efface aussi).
+Les services HTTP sont `AccountsService` (`core/accounts/accounts.service.ts`)
+et `OfficialsAdminService` (`core/officials/officials-admin.service.ts`, `GET
+/officiels` et `PUT /officiels/durees-validite`).
 
-Écran Officiels (`apps/web/src/app/pages/officials/`, route `/officiels`
-gardée par `roleGuard('officiel-admin')`, `app-page` d'en-tête) : tableau
-natif, une ligne par personne × diplôme, nom et prénom fusionnés sur les
-lignes d'une même personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif
-(avec l'année de référence ; vide pour un diplôme sans poste), Dernière
-obtention (`dd/MM/yyyy`) et Valide / Non valide / Date manquante. Une
-personne qui détient un diplôme à poste sans le rôle `officiel` porte le tag
-« Sans rôle Officiel » (« Sans rôle Off. » en compact ; calculé sur la
-personne entière, pas sur les lignes restant sous filtre). La colonne Action porte un bouton icône crayon
-« Modifier les diplômes de <Prénom> <Nom> » (infobulle = aria-label) ; la ligne
-elle-même n'est pas cliquable. En compact (< 960 px), tableau réduit à
-Personne/Diplôme/Actif/Validité (la validité n'y affiche que le statut) : toucher la
-personne ou une de ses lignes ouvre la modale. Un compte `officiel`
+Écran Officiels (`apps/web/src/app/pages/officials/`, route `/officiels` gardée
+par `roleGuard('officiel-admin')`, `app-page` d'en-tête) : tableau natif, une
+ligne par personne × diplôme, nom et prénom fusionnés sur les lignes d'une même
+personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif (avec l'année de
+référence ; vide pour un diplôme sans poste), Dernière obtention (`dd/MM/yyyy`)
+et Valide / Non valide / Date manquante. Une personne qui détient un diplôme à
+poste sans le rôle `officiel` porte le tag « Sans rôle Officiel » (« Sans rôle
+Off. » en compact ; calculé sur la personne entière, pas sur les lignes restant
+sous filtre). La colonne Action porte un bouton icône crayon « Modifier les
+diplômes de <Prénom> <Nom> » (infobulle = aria-label) ; la ligne elle-même n'est
+pas cliquable. En compact (< 960 px), tableau réduit à
+Personne/Diplôme/Actif/Validité (la validité n'y affiche que le statut) :
+toucher la personne ou une de ses lignes ouvre la modale. Un compte `officiel`
 sans diplôme est listé sur une seule ligne « Aucun diplôme » (desktop : sur les
 4 colonnes diplôme ; compact : sur 3), avec le même crayon / tap pour lui
 ajouter un diplôme ; sans filtre il est affiché, dès qu'un filtre est actif il
-est masqué (aucune ligne ne correspond). États chargement, erreur (réessayer)
-et vide : « Aucun officiel ni diplôme » / « Le bureau désigne les officiels en
-leur attribuant le rôle Officiel. » (sans lien).
-**Filtres** (`officials-filters.ts`, état de la page côté client, non
-persistés) appliqués par ligne personne × diplôme et combinés en ET (une
-personne sans ligne restante est masquée) : Validité (Toutes / Valide / Non
-valide / Date manquante), Actif (Tous / Actif / Inactif ; « Inactif » exclut
-les diplômes sans poste, activité non applicable) et Diplômes (sélection
-multiple en OU, groupée par filière). Desktop : barre de chips et liste
-déroulante « Diplômes » au-dessus du tableau. Compact (< 960 px) : bouton
-« Filtres » (pastille or si un filtre est actif) à côté de « Durées de
+est masqué (aucune ligne ne correspond). États chargement, erreur (réessayer) et
+vide : « Aucun officiel ni diplôme » / « Le bureau désigne les officiels en leur
+attribuant le rôle Officiel. » (sans lien). **Filtres** (`officials-filters.ts`,
+état de la page côté client, non persistés) appliqués par ligne personne ×
+diplôme et combinés en ET (une personne sans ligne restante est masquée) :
+Validité (Toutes / Valide / Non valide / Date manquante), Actif (Tous / Actif /
+Inactif ; « Inactif » exclut les diplômes sans poste, activité non applicable)
+et Diplômes (sélection multiple en OU, groupée par filière). Desktop : barre de
+chips et liste déroulante « Diplômes » au-dessus du tableau. Compact (< 960 px)
+: bouton « Filtres » (pastille or si un filtre est actif) à côté de « Durées de
 validité », ouvrant `officials-filters-dialog.ts` en plein écran, appliqué en
 direct (« Fermer » ferme seulement). Sans résultat : « Aucun diplôme ne
-correspond aux filtres » et bouton « Réinitialiser les filtres ». Le bouton crayon
-(desktop) ou le tap sur la personne (compact) ouvre `AccountDiplomasDialog` avec
-la personne complète, tous ses diplômes même sous filtre, pour compléter une
-date ou renouveler, puis recharge la liste. Le bouton « Durées de validité » ouvre
-`validity-years-dialog.ts` : un champ en années par diplôme (champ texte à
-clavier numérique, entier de 1 à `VALIDITY_YEARS_MAX` = 99, vide = sans
-péremption ; toute autre saisie est une erreur qui bloque l'enregistrement),
-chaque ligne n'affichant que le sigle du diplôme (nom complet en infobulle au
-survol, au focus et au tap), enregistré par un seul `PUT` ; l'effet sur
-l'éligibilité est immédiat. L'écran ne modifie rien lui-même.
+correspond aux filtres » et bouton « Réinitialiser les filtres ». Le bouton
+crayon (desktop) ou le tap sur la personne (compact) ouvre
+`AccountDiplomasDialog` avec la personne complète, tous ses diplômes même sous
+filtre, pour compléter une date ou renouveler, puis recharge la liste. Le bouton
+« Durées de validité » ouvre `validity-years-dialog.ts` : un champ en années par
+diplôme (champ texte à clavier numérique, entier de 1 à `VALIDITY_YEARS_MAX` =
+99, vide = sans péremption ; toute autre saisie est une erreur qui bloque
+l'enregistrement), chaque ligne n'affichant que le sigle du diplôme (nom complet
+en infobulle au survol, au focus et au tap), enregistré par un seul `PUT` ;
+l'effet sur l'éligibilité est immédiat. L'écran ne modifie rien lui-même.
 
 Écran Équipes (référentiel, `pages/reference-data/teams/`) : champ « Officiels
 par défaut » (`app-officials-need-fields`) sur la création/édition d'une

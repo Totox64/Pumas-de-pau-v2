@@ -14,26 +14,7 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.ev__filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.ev__filter-label {
-  font-family: var(--font-label);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--grey-400);
-}
-.ev__filter-sep {
-  width: 1px;
-  height: 22px;
-  background: var(--grey-200);
-  margin: 0 var(--space-2);
-}
+@include charter.filter-bar('ev');
 .ev__tabs {
   display: flex;
   gap: var(--space-6);
@@ -123,13 +104,10 @@
   flex: 0 0 auto;
 }
 .ev__kebab-dot {
+  @include charter.filter-dot;
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--pumas-gold);
   box-shadow: 0 0 0 2px var(--white);
 }
 // Create button as an extended FAB, fixed at the bottom right of the viewport:

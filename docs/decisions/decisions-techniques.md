@@ -319,19 +319,19 @@ courant**, pas l'historique du raisonnement.
   relèvement est justifié en revue et escaladé s'il traduit une dérive ;
   priorité aux mitigations (lazy-loading, imports Material ciblés,
   `@defer (on idle)` du menu de compte et des tooltips du shell). Style
-  partagé par des écrans lazy : mixin inclus par ces écrans ; `styles.scss`
-  ne garde que les règles de base Material ; overlay stylé par un écran
-  lazy : `ViewEncapsulation.None` et préfixe BEM unique.
+  partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
+  (`shared/styles/_components`) ou d'un partial du domaine
+  (`shared/<domaine>/_*.scss`) ; `styles.scss` ne garde que la base Material ;
+  overlay stylé par un écran lazy : `ViewEncapsulation.None`, préfixe BEM.
 - **Pourquoi** : couplage Material ↔ Forms non tree-shakable (`MatNavList`
   du shell) et runtime `@defer` dans l'initial ; six feuilles d'écrans lazy
   dépassaient 4 kB (jusqu'à 5,8 kB), l'avertissement ne signalait plus rien.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
-  `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au
-  tap mobile) ; shell en éléments natifs (arbitrage : Material partout).
-- **Impact** : initial ~603 kB, marge ~67 kB ; dette assumée ~75 kB
-  `MatNavList` + Forms et styles dupliqués entre écrans lazy (en-têtes de
-  dialogue, barre de filtres) à factoriser en mixins ; `libs/shared-contracts`
-  en `"sideEffects": false`.
+  `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
+  mobile) ; shell natif (Material partout) ; styles métier dans la charte.
+- **Impact** : initial ~603 kB (marge ~67 kB) ; feuille la plus lourde
+  `event-consultation-dialog.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
+  `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
 - 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
@@ -485,10 +485,10 @@ courant**, pas l'historique du raisonnement.
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
-  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel` ou
-  diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
-  d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et la suppression
-  révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
+  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`
+  ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
+  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles
+  (`PUT`) et la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
