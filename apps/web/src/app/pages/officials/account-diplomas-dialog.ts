@@ -26,8 +26,7 @@ export type AccountDiplomasDialogResult =
 /**
  * "Diplômes" dialog of an account: the diplomas grouped by track, each
  * checked one with its optional obtained date (`app-diploma-fields`), saved
- * by a single `PUT /users/:id/diplomas`. Opened from Accounts and from the
- * Officials page.
+ * by a single `PUT /users/:id/diplomas`. Opened from the Officials page.
  */
 @Component({
   selector: 'app-account-diplomas-dialog',

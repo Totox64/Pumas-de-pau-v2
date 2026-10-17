@@ -17,7 +17,7 @@ import {
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
-import { AccountDiplomasDialog } from '../accounts/account-diplomas-dialog';
+import { AccountDiplomasDialog } from './account-diplomas-dialog';
 import { Officials } from './officials';
 import { NO_FILTERS } from './officials-filters';
 import { OfficialsFiltersDialog } from './officials-filters-dialog';
@@ -222,19 +222,106 @@ describe('Officiels (écran officiel-admin)', () => {
     expect(people(el)).toHaveLength(3);
   });
 
-  it('sans aucun diplôme, renvoie vers la page Comptes', () => {
+  it('sans officiel ni diplôme : état vide, sans lien vers Comptes', () => {
     const { el, flush } = setup();
     flush({ ...OVERVIEW, people: [] });
-    expect(el.textContent).toContain('Aucun diplôme enregistré');
+    expect(el.textContent).toContain('Aucun officiel ni diplôme');
     expect(el.textContent).toContain(
-      'Les diplômes et leurs dates se saisissent depuis la page Comptes.',
+      'Le bureau désigne les officiels en leur attribuant le rôle Officiel.',
     );
-    const link = el.querySelector<HTMLAnchorElement>('a[href="/comptes"]');
-    expect(link?.textContent).toContain('Ouvrir Comptes');
+    expect(el.querySelector('a[href="/comptes"]')).toBeNull();
     expect(el.querySelector('table')).toBeNull();
   });
 
-  it('le crayon ouvre le dialogue de Comptes avec les diplômes détenus, puis recharge la liste', () => {
+  describe('officiel sans diplôme', () => {
+    const WITHOUT: OfficialsOverviewResponse = {
+      ...OVERVIEW,
+      people: [
+        ...OVERVIEW.people,
+        {
+          id: 'u-lasserre',
+          firstName: 'Marc',
+          lastName: 'Lasserre',
+          isOfficial: true,
+          diplomas: [],
+        },
+      ],
+    };
+
+    it('desktop : une ligne « Aucun diplôme » et le crayon ouvre le dialogue vide', () => {
+      const dialogOpen = vi.fn().mockReturnValue({
+        afterClosed: () => of(undefined),
+      });
+      const { el, flush } = setup({ dialogOpen });
+      flush(WITHOUT);
+      const lasserre = people(el)[3];
+      expect(lasserre.textContent).toContain('Lasserre');
+      expect(
+        lasserre.querySelector('[data-testid="no-diploma"]')?.textContent,
+      ).toContain('Aucun diplôme');
+      expect(
+        lasserre
+          .querySelector('[data-testid="no-diploma"]')
+          ?.getAttribute('colspan'),
+      ).toBe('4');
+      lasserre
+        .querySelector<HTMLButtonElement>('[data-testid="diplomas"]')
+        ?.click();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        AccountDiplomasDialog,
+        expect.objectContaining({
+          data: {
+            account: expect.objectContaining({
+              id: 'u-lasserre',
+              diplomas: [],
+            }),
+          },
+        }),
+      );
+    });
+
+    it('compact : même ligne sur trois colonnes, tap sur la personne', () => {
+      const dialogOpen = vi.fn().mockReturnValue({
+        afterClosed: () => of(undefined),
+      });
+      const { el, flush } = setup({ dialogOpen, compact: true });
+      flush(WITHOUT);
+      const cell = people(el)[3].querySelector<HTMLElement>(
+        '[data-testid="no-diploma"]',
+      );
+      expect(cell?.textContent).toContain('Aucun diplôme');
+      expect(cell?.getAttribute('colspan')).toBe('3');
+      cell?.click();
+      expect(dialogOpen).toHaveBeenCalledWith(
+        AccountDiplomasDialog,
+        expect.objectContaining({
+          data: {
+            account: expect.objectContaining({
+              id: 'u-lasserre',
+              diplomas: [],
+            }),
+          },
+        }),
+      );
+    });
+
+    it('masqué dès qu’un filtre est actif', () => {
+      const { el, flush, fixture } = setup();
+      flush(WITHOUT);
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          '[data-testid="filter-validity"] mat-chip-option',
+        ),
+      )
+        .find((c) => c.textContent?.trim() === 'Valide')
+        ?.querySelector<HTMLButtonElement>('button')
+        ?.click();
+      fixture.detectChanges();
+      expect(el.textContent).not.toContain('Lasserre');
+    });
+  });
+
+  it('le crayon ouvre le dialogue Diplômes avec les diplômes détenus, puis recharge la liste', () => {
     const dialogOpen = vi.fn().mockReturnValue({
       afterClosed: () => of({ diplomas: [] }),
     });

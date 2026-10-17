@@ -279,7 +279,7 @@ describe('PUT /users/:id', () => {
 });
 
 describe('/users — périmètre officiel-admin', () => {
-  it('GET /users : bureau-admin reçoit scope all avec diplômes ; officiel-admin seul ne reçoit que les officiels, sans naissance ni licence', async () => {
+  it('GET /users : bureau-admin reçoit tous les comptes avec diplômes, sans champ scope ; officiel-admin seul reçoit 403', async () => {
     const h = harness();
     const officiel = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
     await h.repo.replaceDiplomas(officiel, [
@@ -290,44 +290,31 @@ describe('/users — périmètre officiel-admin', () => {
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
 
-    const all = (await (
-      await (
-        await loginAs(h, 'admin@x.fr')
-      )('/api/users')
-    ).json()) as {
-      scope: string;
+    const res = await (await loginAs(h, 'admin@x.fr'))('/api/users');
+    expect(res.status).toBe(200);
+    const all = (await res.json()) as Record<string, unknown> & {
       accounts: { email: string; diplomas: unknown[] }[];
     };
-    expect(all.scope).toBe('all');
+    expect(Object.keys(all)).toEqual(['accounts']);
+    expect(all.accounts.map((a) => a.email).sort()).toEqual([
+      'admin@x.fr',
+      'joueur@x.fr',
+      'oa@x.fr',
+      'off@x.fr',
+    ]);
     expect(all.accounts.find((a) => a.email === 'off@x.fr')?.diplomas).toEqual([
       { code: 'AF1', obtainedAt: '2024-05-01' },
       { code: 'SF1', obtainedAt: null },
     ]);
 
-    const res = await (await loginAs(h, 'oa@x.fr'))('/api/users');
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      scope: string;
-      accounts: Record<string, unknown>[];
-    };
-    expect(body.scope).toBe('officiels');
-    expect(body.accounts.map((a) => a['email'])).toEqual(['off@x.fr']);
-    expect(Object.keys(body.accounts[0]).sort()).toEqual([
-      'diplomas',
-      'email',
-      'firstName',
-      'id',
-      'lastName',
-    ]);
-    expect(body.accounts[0]['diplomas']).toEqual([
-      { code: 'AF1', obtainedAt: '2024-05-01' },
-      { code: 'SF1', obtainedAt: null },
-    ]);
+    expect((await (await loginAs(h, 'oa@x.fr'))('/api/users')).status).toBe(
+      403,
+    );
   });
 
-  it('officiel-admin : voit et édite les comptes avec rôle officiel OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404 / absent', async () => {
+  it('officiel-admin : édite les diplômes des comptes avec rôle officiel OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404', async () => {
     const h = harness();
-    await seed(h.repo, 'off@x.fr', ['officiel']);
+    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
     const coach = await seed(h.repo, 'coach@x.fr', ['coach']);
     await h.repo.replaceDiplomas(coach, [
       { code: 'DFA', obtainedAt: '2023-06-11' },
@@ -335,13 +322,14 @@ describe('/users — périmètre officiel-admin', () => {
     const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     const oa = await loginAs(h, 'oa@x.fr');
-    const list = (await (await oa('/api/users')).json()) as {
-      accounts: { email: string }[];
-    };
-    expect(list.accounts.map((a) => a.email).sort()).toEqual([
-      'coach@x.fr',
-      'off@x.fr',
-    ]);
+    expect(
+      (
+        await oa(
+          `/api/users/${officiel}/diplomas`,
+          json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
+        )
+      ).status,
+    ).toBe(200);
     expect(
       (
         await oa(

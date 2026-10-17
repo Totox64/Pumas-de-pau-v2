@@ -71,7 +71,7 @@ async function loginAs(h: ReturnType<typeof harness>, email: string) {
 }
 
 describe('/officiels', () => {
-  it('401 anonyme, 403 bureau-admin et officiel, 200 officiel-admin avec people triées', async () => {
+  it('401 anonyme, 403 bureau-admin et officiel, 200 officiel-admin avec people triées, officiels sans diplôme compris', async () => {
     const h = harness();
     await seed(h, 'ba@x.fr', 'Ba', ['bureau-admin']);
     await seed(h, 'o@x.fr', 'Oo', ['officiel']);
@@ -93,8 +93,23 @@ describe('/officiels', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as OfficialsOverviewResponse;
     expect(body.validityYears).toEqual(DEFAULT_VALIDITY_YEARS);
-    expect(body.people.map((p) => p.lastName)).toEqual(['Arnaud', 'Bernard']);
-    expect(body.people.map((p) => p.isOfficial)).toEqual([false, true]);
+    expect(body.people.map((p) => p.lastName)).toEqual([
+      'Arnaud',
+      'Bernard',
+      'Oo',
+    ]);
+    expect(body.people.map((p) => p.isOfficial)).toEqual([false, true, true]);
+    expect(body.people[2].diplomas).toEqual([]);
+    // Minimal projection (GDPR, possible minors): no email, birth date, licence, teams or roles.
+    for (const person of body.people) {
+      expect(Object.keys(person).sort()).toEqual([
+        'diplomas',
+        'firstName',
+        'id',
+        'isOfficial',
+        'lastName',
+      ]);
+    }
   });
 
   it('PUT /officiels/durees-validite : 200 et relecture, 400 si invalide, 403 pour un officiel', async () => {

@@ -479,14 +479,14 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-09-22) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-10-17) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
   `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
-  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` ouverte à `officiel-admin` :
-  liste restreinte aux comptes `officiel` ou diplômés (nom, prénom, email, diplômes), écriture limitée à `PUT
-  /users/:id/diplomas`. Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
+  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
+  `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel` ou
+  diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de `bureau-admin` ni
   d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles (`PUT`) et la suppression
   révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le

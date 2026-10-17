@@ -6,8 +6,9 @@ import type {
 } from '@pumas/shared-contracts';
 
 /**
- * Filters of the Officials table, applied per person × diploma row: a person
- * left without any matching row is hidden. `null` / empty = no filter.
+ * Filters of the Officials table, applied per person × diploma row: under an
+ * active filter, a person left without any matching row is hidden.
+ * `null` / empty = no filter.
  */
 export interface OfficialsFilters {
   readonly validity: DiplomaValidity | null;
@@ -54,15 +55,20 @@ export interface FilteredPerson {
   readonly diplomas: readonly OverviewDiplomaDto[];
 }
 
-/** People with their matching diploma rows, in served order; people left without a row are dropped. */
+/**
+ * People with their matching diploma rows, in served order. Without any
+ * filter everyone is kept, an official without a diploma included; under a
+ * filter, people left without a row are dropped.
+ */
 export function filterPeople(
   people: readonly OverviewPersonDto[],
   filters: OfficialsFilters,
 ): readonly FilteredPerson[] {
+  const filtered = hasActiveFilters(filters);
   return people
     .map((person) => ({
       person,
       diplomas: person.diplomas.filter((d) => matches(d, filters)),
     }))
-    .filter((row) => row.diplomas.length > 0);
+    .filter((row) => !filtered || row.diplomas.length > 0);
 }

@@ -38,11 +38,11 @@
   </div>
   } @else if (overview(); as o) { @if (people().length === 0) {
   <div class="officials__empty">
-    <strong>Aucun diplôme enregistré</strong>
+    <strong>Aucun officiel ni diplôme</strong>
     <span
-      >Les diplômes et leurs dates se saisissent depuis la page Comptes.</span
+      >Le bureau désigne les officiels en leur attribuant le rôle
+      Officiel.</span
     >
-    <a routerLink="/comptes">Ouvrir Comptes</a>
   </div>
   } @else { @if (!isCompact()) {
   <div class="officials__filters" role="group" aria-label="Filtres">
@@ -145,13 +145,16 @@
       class="officials__person"
       (click)="openDiplomas(p)"
     >
-      @for (d of row.diplomas; track d.code; let first = $first) {
-      <tr data-testid="diploma-row" [attr.data-validity]="d.validity">
+      @for (d of lines(row); track d?.code ?? 'none'; let first = $first) {
+      <tr
+        [attr.data-testid]="d ? 'diploma-row' : null"
+        [attr.data-validity]="d?.validity"
+      >
         @if (first) {
         <td
           class="officials__who"
           [class.officials__self]="isSelf(p)"
-          [attr.rowspan]="row.diplomas.length"
+          [attr.rowspan]="rowCount(row)"
         >
           <button
             type="button"
@@ -166,7 +169,7 @@
             }
           </button>
         </td>
-        }
+        } @if (d) {
         <td>
           <span class="officials__chip">{{ diplomaShort(d.code) }}</span>
         </td>
@@ -182,6 +185,11 @@
             >{{ validityLabels[d.validity] }}</span
           >
         </td>
+        } @else {
+        <td colspan="3" class="officials__muted" data-testid="no-diploma">
+          Aucun diplôme
+        </td>
+        }
       </tr>
       }
     </tbody>
@@ -202,13 +210,16 @@
     </thead>
     @for (row of visiblePeople(); track row.person.id) { @let p = row.person;
     <tbody data-testid="person" class="officials__person">
-      @for (d of row.diplomas; track d.code; let first = $first) {
-      <tr data-testid="diploma-row" [attr.data-validity]="d.validity">
+      @for (d of lines(row); track d?.code ?? 'none'; let first = $first) {
+      <tr
+        [attr.data-testid]="d ? 'diploma-row' : null"
+        [attr.data-validity]="d?.validity"
+      >
         @if (first) {
         <td
           class="officials__who"
           [class.officials__self]="isSelf(p)"
-          [attr.rowspan]="row.diplomas.length"
+          [attr.rowspan]="rowCount(row)"
         >
           <span class="officials__name">{{ p.lastName }}</span>
           @if (isSelf(p)) {
@@ -217,10 +228,10 @@
           <span class="officials__tag">Sans rôle Officiel</span>
           }
         </td>
-        <td class="officials__who" [attr.rowspan]="row.diplomas.length">
+        <td class="officials__who" [attr.rowspan]="rowCount(row)">
           {{ p.firstName }}
         </td>
-        }
+        } @if (d) {
         <td>
           <span class="officials__chip">{{ diplomaShort(d.code) }}</span>
           <span class="officials__detail">{{ diplomaLabel(d.code) }}</span>
@@ -243,10 +254,14 @@
             >{{ validityDetail(d, o.validityYears[d.code]) }}</span
           >
         </td>
-        @if (first) {
+        } @else {
+        <td colspan="4" class="officials__muted" data-testid="no-diploma">
+          Aucun diplôme
+        </td>
+        } @if (first) {
         <td
           class="officials__who officials__action"
-          [attr.rowspan]="row.diplomas.length"
+          [attr.rowspan]="rowCount(row)"
         >
           <button
             mat-icon-button

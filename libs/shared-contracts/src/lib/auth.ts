@@ -128,24 +128,12 @@ export interface UpdateAccountRequest {
   readonly roles: readonly Role[];
 }
 
-/** Account as seen by an `officiel-admin` without `bureau-admin`: scope limited to officials and their diplomas. */
-export interface OfficialAccountDto {
-  readonly id: string;
-  readonly email: string;
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly diplomas: readonly HeldDiplomaDto[];
-}
-
 /** `PUT /users/:id/diplomas`: full replacement — the only write path for diplomas. */
 export interface UpdateDiplomasRequest {
   readonly diplomas: readonly HeldDiplomaDto[];
 }
 
-/** `GET /users`, projected for the caller (`bureau-admin`: everything; otherwise the officials). */
-export type UsersListResponse =
-  | { readonly scope: 'all'; readonly accounts: readonly AccountDto[] }
-  | {
-      readonly scope: 'officiels';
-      readonly accounts: readonly OfficialAccountDto[];
-    };
+/** `GET /users` (`bureau-admin` only). */
+export interface UsersListResponse {
+  readonly accounts: readonly AccountDto[];
+}

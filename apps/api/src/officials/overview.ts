@@ -10,11 +10,13 @@ import type {
   OverviewPersonDto,
   ValidityYears,
 } from '@pumas/shared-contracts';
-import type { UserRecord } from '../auth/users';
+import { inOfficialsScope, type UserRecord } from '../auth/users';
 
 /**
- * Officials screen projection: every account holding at least one diploma,
- * each diploma with its validity at `today` and whether the person was
+ * Officials screen projection: every account of the officiel-admin scope
+ * ({@link inOfficialsScope}: `officiel` role or at least one diploma, so an
+ * official without a diploma is listed with none), each diploma with its
+ * validity at `today` and whether the person was
  * retained on its post during the reference year (`null` when the diploma
  * opens no post).
  */
@@ -25,7 +27,7 @@ export function buildOverview(
   today: string,
 ): OfficialsOverviewResponse {
   const people: OverviewPersonDto[] = users
-    .filter((u) => u.diplomas.length > 0)
+    .filter(inOfficialsScope)
     .map((u) => ({
       id: u.id,
       firstName: u.firstName,

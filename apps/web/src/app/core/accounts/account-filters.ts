@@ -1,8 +1,4 @@
-import type {
-  AccountDto,
-  AccountFilter,
-  OfficialAccountDto,
-} from '@pumas/shared-contracts';
+import type { AccountDto, AccountFilter } from '@pumas/shared-contracts';
 
 export type SortKey =
   'lastName' | 'firstName' | 'birthDate' | 'age' | 'licenceNumber';
@@ -54,30 +50,4 @@ export function sortAccounts(
 
 export function countWithoutRole(list: readonly AccountDto[]): number {
   return list.filter((a) => a.roles.length === 0).length;
-}
-
-export type OfficialSortKey = 'lastName' | 'firstName';
-
-/** Search within the official-admin scope (`OfficialAccountDto`, without birth date or licence). */
-export function matchesOfficialSearch(
-  a: OfficialAccountDto,
-  query: string,
-): boolean {
-  const q = fold(query.trim());
-  if (!q) return true;
-  return [a.lastName, a.firstName, a.email].some((v) => fold(v).includes(q));
-}
-
-export function sortOfficials(
-  list: readonly OfficialAccountDto[],
-  key: OfficialSortKey,
-  dir: SortDir,
-): OfficialAccountDto[] {
-  const sign = dir === 'asc' ? 1 : -1;
-  return [...list].sort(
-    (x, y) =>
-      x[key].localeCompare(y[key], 'fr') * sign ||
-      x.lastName.localeCompare(y.lastName, 'fr') ||
-      x.firstName.localeCompare(y.firstName, 'fr'),
-  );
 }

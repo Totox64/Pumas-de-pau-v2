@@ -8,12 +8,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
 import {
   diplomaByCode,
   type DiplomaCode,
   type DiplomaValidity,
   type OfficialsOverviewResponse,
+  type OverviewDiplomaDto,
   type OverviewPersonDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
@@ -39,12 +39,13 @@ import {
   AccountDiplomasDialog,
   type AccountDiplomasDialogData,
   type AccountDiplomasDialogResult,
-} from '../accounts/account-diplomas-dialog';
+} from './account-diplomas-dialog';
 import {
   NO_FILTERS,
   VALIDITY_FILTER_ORDER,
   filterPeople,
   hasActiveFilters,
+  type FilteredPerson,
   type OfficialsFilters,
 } from './officials-filters';
 import {
@@ -65,7 +66,7 @@ const SKELETON_WIDTHS = ['70%', '45%', '60%', '50%'] as const;
  * of `GET /officiels`, one row per person × diploma, name and first name
  * merged over the person's rows (native table, `rowspan`). Order as served
  * by the API. The row's pencil (desktop) or a tap on the person (compact)
- * opens the Accounts "Diplômes" dialog, then reloads the list; the header button opens the validity durations dialog.
+ * opens the "Diplômes" dialog, then reloads the list; the header button opens the validity durations dialog.
  * Filters (validity, activity, diplomas) narrow the person × diploma rows:
  * inline on desktop, in a full-screen dialog in compact mode.
  */
@@ -73,7 +74,6 @@ const SKELETON_WIDTHS = ['70%', '45%', '60%', '50%'] as const;
   selector: 'app-officials',
   imports: [
     Page,
-    RouterLink,
     MatButtonModule,
     MatChipsModule,
     MatDialogModule,
@@ -149,6 +149,15 @@ export class Officials implements OnInit {
     return this.auth.currentUser()?.id === person.id;
   }
 
+  /** The person's displayed rows; a single empty line for an official without a diploma. */
+  protected lines(row: FilteredPerson): readonly (OverviewDiplomaDto | null)[] {
+    return row.diplomas.length > 0 ? row.diplomas : [null];
+  }
+
+  protected rowCount(row: FilteredPerson): number {
+    return Math.max(row.diplomas.length, 1);
+  }
+
   protected editLabel(person: OverviewPersonDto): string {
     return `Modifier les diplômes de ${person.firstName} ${person.lastName}`;
   }
@@ -187,7 +196,7 @@ export class Officials implements OnInit {
     this.dialog.open(OfficialsFiltersDialog, { data, ...this.dialogLayout() });
   }
 
-  /** Accounts "Diplômes" dialog; any result (saved or stale) reloads the list. */
+  /** "Diplômes" dialog; any result (saved or stale) reloads the list. */
   protected openDiplomas(person: OverviewPersonDto): void {
     const data: AccountDiplomasDialogData = {
       account: {

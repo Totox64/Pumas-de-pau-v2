@@ -302,6 +302,41 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
+  it('(f2) /comptes est ouvert à un bureau-admin, fermé à un officiel-admin seul', async () => {
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(
+      harness,
+      httpMock,
+      authService,
+      '/comptes',
+      ADMIN,
+    );
+    expect(router.url).toBe('/comptes');
+    httpMock.expectOne('/api/users').flush({ accounts: [] });
+    httpMock.expectOne('/api/categories').flush({ categories: [] });
+    httpMock.expectOne('/api/teams').flush({ teams: [] });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/comptes', {
+      ...COACH,
+      id: 'u13',
+      roles: ['officiel-admin'],
+    });
+    expect(router.url).toBe('/access-denied');
+  });
+
   describe('routes /referentiel/* (US002-FRONT — garde bureau-admin)', () => {
     it('(e) un coach est bloqué sur le hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();

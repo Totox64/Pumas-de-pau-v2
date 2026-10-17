@@ -46,7 +46,7 @@ Cinq rôles au total, cumulables, sans hiérarchie
 | Rôle | Accès |
 |------|-------|
 | `officiel` | Voit les matchs **au besoin validé** où il est éligible ou a déjà répondu ; répond présent (un poste) ou absent. |
-| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, gère les diplômes des officiels depuis `/comptes`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
+| `officiel-admin` | Voit tous les matchs (dont ceux à valider), valide et modifie le besoin de chaque match, saisit les diplômes des officiels depuis `/officiels`, consulte la vue d'ensemble `/officiels` et règle les durées de validité, verrouille/déverrouille la liste des retenus par match. Seul propriétaire du volet : un `bureau-admin` ou un `coach` ne règle pas le besoin. |
 
 `officiel` et `officiel-admin` ne se supposent pas l'un l'autre, et ne
 donnent accès ni à `coach` ni à `bureau-admin` : un `officiel-admin` seul ne
@@ -184,16 +184,13 @@ rattachements peuvent changer sans reconnexion) :
 éditables, **toutes les équipes** du club à un `officiel`/`officiel-admin`
 (`seesAllTeams`) — nom d'équipe seulement, aucune donnée personnelle.
 
-## Page Comptes ouverte à `officiel-admin` (périmètre réduit)
-`GET /users` projette selon l'appelant
-(`UsersListResponse`, filtrage **serveur**, RGPD) :
-- `bureau-admin` → `{ scope: 'all', accounts: AccountDto[] }` (tous les
-  comptes, tous les champs).
-- `officiel-admin` sans `bureau-admin` → `{ scope: 'officiels', accounts:
-  OfficialAccountDto[] }` : les comptes portant `officiel` **ou ayant au
-  moins un diplôme** (coachs titulaires d'un DFA compris), réduits à `id`,
-  `email`, `firstName`, `lastName`, `diplomas` (code et date d'obtention) —
-  ni naissance, ni licence, ni équipes, ni rôles.
+## Saisie des diplômes par l'`officiel-admin`
+Le **périmètre officiels** (`inOfficialsScope`) regroupe les comptes portant
+`officiel` **ou ayant au moins un diplôme** (coachs titulaires d'un DFA
+compris). `/comptes` et `GET /users` sont réservés au `bureau-admin`
+([`comptes.md`](comptes.md)) : l'`officiel-admin` n'y accède pas et ne lit les
+comptes que par `GET /officiels`, qui expose uniquement identifiant, prénom,
+nom, rôle `officiel` et diplômes (RGPD).
 
 Seule écriture ouverte à `officiel-admin` : `PUT /users/:id/diplomas`
 (remplacement complet, corps `{ diplomas: [{ code, obtainedAt }] }`,
@@ -203,8 +200,8 @@ session (l'éligibilité est relue à chaque requête, pas figée au login). Un
 diplômé) reçoit `404 USER_NOT_FOUND` (pas d'oracle d'existence) : il ne peut
 donc pas attribuer un **premier** diplôme à un compte sans rôle `officiel`
 (réservé au `bureau-admin`), mais peut retirer le dernier diplôme d'un tel
-compte, qui sort alors de son périmètre. Voir aussi
-[`comptes.md`](comptes.md).
+compte, qui sort alors de son périmètre. Le `bureau-admin`, lui, n'est pas
+limité au périmètre.
 
 ## Contrat d'API
 `libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,
@@ -227,7 +224,7 @@ seul, `requireRole` côté serveur) :
 
 | Endpoint | Effet |
 |----------|-------|
-| `GET /officiels` | `OfficialsOverviewResponse` : `referenceYear` (année civile précédant la date du jour, Europe/Paris), `validityYears` (durée par code, `null` = sans péremption) et `people[]` triées nom/prénom, chacune `{ id, firstName, lastName, isOfficial, diplomas[] }`. Chaque diplôme porte `code`, `obtainedAt`, `active` (`null` pour un diplôme sans poste), `validity` (`valid` / `invalid` / `missing-date`) et `expiresAt`. Les personnes sans diplôme sont exclues. |
+| `GET /officiels` | `OfficialsOverviewResponse` : `referenceYear` (année civile précédant la date du jour, Europe/Paris), `validityYears` (durée par code, `null` = sans péremption) et `people[]` triées nom/prénom, chacune `{ id, firstName, lastName, isOfficial, diplomas[] }` : toutes les personnes du périmètre `inOfficialsScope`, y compris un compte `officiel` sans diplôme (`diplomas: []`). Chaque diplôme porte `code`, `obtainedAt`, `active` (`null` pour un diplôme sans poste), `validity` (`valid` / `invalid` / `missing-date`) et `expiresAt`. |
 | `PUT /officiels/durees-validite` | Remplacement complet `{ validityYears }` : toutes les clés requises, entier de 1 à 99 ou `null`, sinon `400 VALIDATION_ERROR` ; renvoie les durées enregistrées. Effet immédiat sur l'éligibilité. |
 
 **Activité** : un diplôme à poste est actif si la personne a été **retenue**
@@ -342,12 +339,10 @@ par la liste et le mois) : le statut personnel de l'officiel en priorité
 (`pending_actions`, état global `pendingFacets`), sinon le verrou (`lock`),
 sinon l'effectif insuffisant (`warning`).
 
-Page Comptes (`apps/web/src/app/pages/accounts/`) : un `officiel-admin` sans
-`bureau-admin` voit une liste réduite (`scope: 'officiels'` : comptes
-`officiel` ou diplômés), sans les actions d'édition complète ; seule action
-disponible, `account-diplomas-dialog.ts` (`PUT /users/:id/diplomas`). Le
-dialogue d'édition complet (`account-edit-dialog.ts`, réservé `bureau-admin`)
-porte en plus les cases `officiel`/`officiel-admin` et le bloc diplômes,
+Saisie des diplômes : la modale `account-diplomas-dialog.ts`
+(`apps/web/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
+l'écran `/officiels`. Le dialogue d'édition complet de la page Comptes
+(`pages/accounts/account-edit-dialog.ts`, réservé `bureau-admin`) porte en plus les cases `officiel`/`officiel-admin` et le bloc diplômes,
 affiché **quel que soit le rôle** du compte (c'est ainsi que le `bureau-admin`
 donne un DFA à un coach), enregistré par un second appel dédié
 (`saveDiplomasIfChanged`) distinct de `PUT /users/:id`. Les deux dialogues
@@ -377,8 +372,13 @@ personne entière, pas sur les lignes restant sous filtre). La colonne Action po
 « Modifier les diplômes de <Prénom> <Nom> » (infobulle = aria-label) ; la ligne
 elle-même n'est pas cliquable. En compact (< 960 px), tableau réduit à
 Personne/Diplôme/Actif/Validité (la validité n'y affiche que le statut) : toucher la
-personne ou une de ses lignes ouvre la modale. États
-chargement, erreur (réessayer) et vide (renvoi vers Comptes).
+personne ou une de ses lignes ouvre la modale. Un compte `officiel`
+sans diplôme est listé sur une seule ligne « Aucun diplôme » (desktop : sur les
+4 colonnes diplôme ; compact : sur 3), avec le même crayon / tap pour lui
+ajouter un diplôme ; sans filtre il est affiché, dès qu'un filtre est actif il
+est masqué (aucune ligne ne correspond). États chargement, erreur (réessayer)
+et vide : « Aucun officiel ni diplôme » / « Le bureau désigne les officiels en
+leur attribuant le rôle Officiel. » (sans lien).
 **Filtres** (`officials-filters.ts`, état de la page côté client, non
 persistés) appliqués par ligne personne × diplôme et combinés en ET (une
 personne sans ligne restante est masquée) : Validité (Toutes / Valide / Non
@@ -405,8 +405,8 @@ par défaut » (`app-officials-need-fields`) sur la création/édition d'une
 équipe, affiché en résumé dans la liste.
 
 Shell (`app.html`/`app.ts`) : entrée de menu « Officiels » (desktop et mobile)
-visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
-`officiel-admin` (`canSeeAccounts`), entrée « Événements » visible aussi à
+visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
+`bureau-admin`, entrée « Événements » visible aussi à
 `officiel`/`officiel-admin` (`canSeeEvents`).
 
 ## Comment l'utiliser
@@ -426,9 +426,10 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
   présents éligibles à retenir par poste, « Verrouiller » (ou
   « Déverrouiller »).
-- **Attribuer/modifier des diplômes et leur date d'obtention** : `/comptes`
-  (`bureau-admin` ou `officiel-admin`), ouvrir le dialogue diplômes du compte
-  visé, cocher le diplôme et saisir sa date.
+- **Attribuer/modifier des diplômes et leur date d'obtention** : `/officiels`
+  (`officiel-admin`), crayon (ou tap en compact) de la personne, cocher le
+  diplôme et saisir sa date ; un `bureau-admin` peut aussi passer par le
+  dialogue d'édition d'un compte sur `/comptes`.
 - **Suivre l'activité et la validité des diplômes** : `/officiels`
   (`officiel-admin`) ; bouton crayon de la personne (tap sur la personne en compact)
   pour compléter une date manquante ou renouveler un diplôme.
@@ -518,7 +519,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   `libs/shared-contracts/src/lib/diploma-validity.ts` (validité, aperçu),
   `libs/shared-contracts/src/lib/club-time.ts` (date du club, `clubToday`),
   `libs/shared-contracts/src/lib/events.ts` (union `MatchEventDto`),
-  `libs/shared-contracts/src/lib/auth.ts` (`OfficialAccountDto`,
+  `libs/shared-contracts/src/lib/auth.ts` (`UpdateDiplomasRequest`,
   `UsersListResponse`).
 - Back : `apps/api/src/evenements/` (`access.ts`, `scope.ts`,
   `official-responses.ts`, `events.ts`, `pending-match-notification.ts`,
@@ -533,8 +534,9 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
 - Front : `apps/web/src/app/pages/events/event-consultation-dialog.ts`,
   `apps/web/src/app/pages/events/event-dialog.ts` (pré-remplissage
   du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `account-diplomas-dialog.ts`),
+  `account-edit-dialog.ts`),
   `apps/web/src/app/pages/officials/` (`officials.ts`,
+  `account-diplomas-dialog.ts`, `officials-filters.ts`,
   `validity-years-dialog.ts`), `apps/web/src/app/core/accounts/accounts.service.ts`,
   `apps/web/src/app/core/officials/officials-admin.service.ts`,
   `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
@@ -544,8 +546,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible aussi à
   `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre
   d'équipes, garde-fous, liens profonds), [`notifications-push.md`](notifications-push.md)
-  (émetteurs du volet), [`comptes.md`](comptes.md) (page comptes,
-  périmètre réduit `officiel-admin`), [`identite-et-droits.md`](identite-et-droits.md)
+  (émetteurs du volet), [`comptes.md`](comptes.md) (page comptes
+  réservée au `bureau-admin`), [`identite-et-droits.md`](identite-et-droits.md)
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour

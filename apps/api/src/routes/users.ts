@@ -20,7 +20,6 @@ import {
   UserRepository,
   inOfficialsScope,
   toAccountDto,
-  toOfficialAccountDto,
 } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
 import { requireAnyRole, requireRole } from '../middleware/auth';
@@ -28,10 +27,11 @@ import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
- * Accounts page: `bureau-admin` (everything) or `officiel-admin` (accounts
- * with the `officiel` role or at least one diploma, diplomas only). List, full
- * replacement of the editable fields, deletion. **Server-side** safeguards: (a) the caller can neither drop their
- * own `bureau-admin` nor delete themselves; (b) never zero `bureau-admin`.
+ * Accounts page, `bureau-admin` only: list, full replacement of the editable
+ * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
+ * (accounts with the `officiel` role or at least one diploma), from the
+ * officials page. **Server-side** safeguards: (a) the caller can neither drop
+ * their own `bureau-admin` nor delete themselves; (b) never zero `bureau-admin`.
  * Check (b) runs before the write (DT-005 volumes: a race between two
  * simultaneous admins is accepted).
  */
@@ -83,31 +83,13 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
 }
 
 export const usersRoute = new Hono<AppEnv>()
-  .get(
-    '/users',
-    requireAnyRole('bureau-admin', 'officiel-admin'),
-    async (c) => {
-      const users = new UserRepository(c.env.DB);
-      // An officiel-admin without bureau-admin only sees the officials and diploma holders,
-      // projected without superfluous data (GDPR): SERVER-side filtering,
-      // never client-side.
-      const body: UsersListResponse = hasRole(
-        c.get('session').roles,
-        'bureau-admin',
-      )
-        ? {
-            scope: 'all',
-            accounts: (await users.list()).map((u) => toAccountDto(u)),
-          }
-        : {
-            scope: 'officiels',
-            accounts: (await users.listOfficialsScope()).map(
-              toOfficialAccountDto,
-            ),
-          };
-      return c.json(body, 200);
-    },
-  )
+  .get('/users', requireRole('bureau-admin'), async (c) => {
+    const users = new UserRepository(c.env.DB);
+    const body: UsersListResponse = {
+      accounts: (await users.list()).map((u) => toAccountDto(u)),
+    };
+    return c.json(body, 200);
+  })
   .put('/users/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const users = new UserRepository(c.env.DB);

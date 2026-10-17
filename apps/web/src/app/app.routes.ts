@@ -12,10 +12,10 @@ import { roleGuard } from './core/auth/role.guard';
  * - `/notifications` (per-device Web Push setting): logged-in users
  *   (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/espace-coach` needs `coach`, `/bureau-admin`
- *   needs `bureau-admin`, `/comptes` needs `bureau-admin` **or**
- *   `officiel-admin`, `/evenements` needs `coach`, `bureau-admin`, `officiel`
- *   **or** `officiel-admin` (a list, aligned with `requireAnyRole` on the API),
- *   `/officiels` needs `officiel-admin`.
+ *   needs `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements`
+ *   needs `coach`, `bureau-admin`, `officiel` **or** `officiel-admin` (a list,
+ *   aligned with `requireAnyRole` on the API), `/officiels` needs
+ *   `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
  *   (`roleGuard('bureau-admin')`), and `/referentiel/equipes/:id/effectif`,
@@ -98,11 +98,11 @@ export const appRoutes: Route[] = [
       ),
   },
   {
-    // Open to `bureau-admin` (everything) OR `officiel-admin` (officials'
-    // diplomas), aligned with `requireAnyRole` on the API.
+    // Accounts management, aligned with `requireRole('bureau-admin')` on the
+    // API.
     path: 'comptes',
     title: 'Comptes',
-    canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])],
+    canActivate: [roleGuard('bureau-admin')],
     loadComponent: () =>
       import('./pages/accounts/accounts').then((m) => m.Accounts),
   },

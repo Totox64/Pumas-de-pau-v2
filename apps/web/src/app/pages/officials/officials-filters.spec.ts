@@ -29,7 +29,28 @@ const PEOPLE = [
 const codes = (rows: ReturnType<typeof filterPeople>) =>
   rows.map((r) => `${r.person.id}:${r.diplomas.map((d) => d.code).join(',')}`);
 
+const NO_DIPLOMA: OverviewPersonDto = {
+  id: 'c',
+  lastName: 'Lasserre',
+  firstName: 'Marc',
+  isOfficial: true,
+  diplomas: [],
+};
+
 describe('filterPeople', () => {
+  it('sans filtre, garde une personne sans diplôme ; masquée sous filtre', () => {
+    expect(codes(filterPeople([...PEOPLE, NO_DIPLOMA], NO_FILTERS))).toEqual([
+      'a:AF1,SF1',
+      'b:EF1,AF1',
+      'c:',
+    ]);
+    expect(
+      codes(
+        filterPeople([...PEOPLE, NO_DIPLOMA], { ...NO_FILTERS, active: false }),
+      ),
+    ).toEqual(['a:SF1', 'b:AF1']);
+  });
+
   it('sans filtre : toutes les lignes, chaque personne servie intacte', () => {
     const rows = filterPeople(PEOPLE, NO_FILTERS);
     expect(codes(rows)).toEqual(['a:AF1,SF1', 'b:EF1,AF1']);

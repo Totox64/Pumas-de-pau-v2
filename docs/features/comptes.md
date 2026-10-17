@@ -1,11 +1,9 @@
 # Page Comptes & rôles cumulables
 
 ## Résumé
-Le `bureau-admin` gère depuis une page `/comptes` **tous les comptes**
-inscrits (identité, licence, catégorie, équipes, rôles, diplômes) et peut en
-supprimer un ; l'`officiel-admin` y accède aussi, avec un **périmètre réduit**
-aux comptes `officiel` ou titulaires d'un diplôme (nom, prénom, email,
-diplômes avec leur date d'obtention). Le modèle de droits
+Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
+**tous les comptes** inscrits (identité, licence, catégorie, équipes, rôles,
+diplômes) et peut en supprimer un. Le modèle de droits
 est fait de **rôles indépendants et cumulables** (`joueur` / `coach` /
 `officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
 hiérarchique unique.
@@ -16,9 +14,9 @@ bureau-admin **et** coach) : le cercle hiérarchique unique ne le représentait
 pas, et donnait implicitement au bureau des accès coach qu'il n'avait pas
 forcément. Cette feature lève aussi la réserve DF-005 (attribution des rôles
 réservée à l'API, sans écran) et porte la révision de DF-001 (le cadre du MVP
-passe de 4 cercles à `public` + rôles cumulables). L'ouverture à
-`officiel-admin` (diplômes des officiels, DF-007) est un périmètre réduit du
-même écran, pas une page distincte. Décision de fond :
+passe de 4 cercles à `public` + rôles cumulables). Les diplômes des
+officiels (DF-007) restent saisissables par l'`officiel-admin`, mais depuis
+l'écran `/officiels` et non depuis cette page (DF-011). Décision de fond :
 [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin).
 Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
 [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
@@ -35,8 +33,8 @@ hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 | `joueur` | Rien de plus qu'un compte sans rôle pour l'instant — prépare un futur chantier convocations/présence. |
 | `coach` | Espace coach et effectifs **nominatifs** (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
 | `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
-| `officiel-admin` | Accède à `/comptes` en **périmètre réduit** (diplômes des comptes `officiel` ou diplômés), consulte l'écran `/officiels` et gère l'affectation des officiels sur les matchs. |
-| `bureau-admin` | Référentiel, page comptes en entier, attribution des rôles. |
+| `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
+| `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
 
 Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
@@ -62,14 +60,12 @@ Source de vérité des rôles : `ROLES = ['joueur', 'coach', 'officiel',
 'officiel-admin', 'bureau-admin']`, `Role`, `isRole`, `hasRole(roles,
 required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 (`firstName`, `lastName`, `birthDate`) et `diplomas: readonly DiplomaCode[]`.
-`AccountDto` (page comptes, `bureau-admin`) ajoute `age` (calculé),
+`AccountDto` (page comptes) ajoute `age` (calculé),
 `licenceNumber`, `categoryId`, `teamIds`, `diplomas`, `createdAt`,
-`updatedAt` ; ses `diplomas` (comme ceux d'`OfficialAccountDto`) sont des
-`HeldDiplomaDto` (`{ code, obtainedAt }`), alors que `UserDto.diplomas` ne
-liste que les codes des diplômes **effectifs** (non périmés). `OfficialAccountDto` (page comptes, `officiel-admin` sans
-`bureau-admin`) réduit un compte `officiel` à `id`, `email`, `firstName`,
-`lastName`, `diplomas`. `UsersListResponse` discrimine les deux formes par
-`scope` (`'all'` | `'officiels'`). `UpdateAccountRequest` porte l'intégralité
+`updatedAt` ; ses `diplomas` sont des `HeldDiplomaDto` (`{ code,
+obtainedAt }`), alors que `UserDto.diplomas` ne liste que les codes des
+diplômes **effectifs** (non périmés). `UsersListResponse` est `{ accounts:
+AccountDto[] }`. `UpdateAccountRequest` porte l'intégralité
 des champs éditables **hors diplômes** (remplacement complet, pas de PATCH
 partiel) ; `UpdateDiplomasRequest` (`PUT /users/:id/diplomas`, corps
 `{ diplomas: [{ code, obtainedAt }] }`) est le seul chemin d'écriture des
@@ -120,8 +116,8 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   passer si `hasRole(auth.roles(), role)`, sinon redirige vers `/login` (non
   connecté) ou `/access-denied` (connecté sans le rôle). `AuthService.roles`
   est un signal calculé sur `currentUser()?.roles`.
-- `core/accounts/accounts.service.ts` (`AccountsService`) : `list()` (projeté
-  serveur selon l'appelant, `UsersListResponse`), `update(id, body)`,
+- `core/accounts/accounts.service.ts` (`AccountsService`) : `list()`
+  (`UsersListResponse`), `update(id, body)`,
   `remove(id)`, `updateDiplomas(id, diplomas)` sur `GET/PUT/DELETE /users`,
   `PUT /users/:id/diplomas`.
 - `core/accounts/account-filters.ts` : fonctions pures et testables sans DOM —
@@ -130,9 +126,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
   colonne avec repli sur le nom), `countWithoutRole`.
 - `pages/accounts/` : la page `Accounts` (route `/comptes`,
-  `canActivate: [roleGuard(['bureau-admin', 'officiel-admin'])]`) lit le
-  `scope` renvoyé par `GET /users` pour adapter son affichage. En `scope:
-  'all'` (`bureau-admin`), tableau à partir de 1200 px (il demande
+  `canActivate: [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px (il demande
   ~1130 px) et **cartes** en dessous, en grille auto-remplie de colonnes
   d'au moins 340 px (`BreakpointObserver`), avec recherche, chips de filtre
   par rôle et tri par en-tête cliquable (inversion du sens au second clic
@@ -145,15 +139,13 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   rôle ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
   (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
-  admin » en périmètre bureau, sur-titre « Officiels » en périmètre
-  `officiel-admin`, recherche dans les actions de l'en-tête. Le paramètre d'URL
+  admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
   chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
   (`libs/shared-contracts/src/lib/accounts.ts`, qui porte aussi
   `AccountFilter`, `ACCOUNT_FILTERS` et `accountsUrl(filter)`), une valeur
-  absente ou inconnue donnant « Tous » ; ignoré en périmètre
-  `officiel-admin`, sans synchronisation ultérieure URL ↔ chips. Les chips
+  absente ou inconnue donnant « Tous » ; sans synchronisation ultérieure URL ↔ chips. Les chips
   sont dérivés de `ACCOUNT_FILTERS` avec une table de libellés exhaustive
   basée sur `ROLE_LABELS` ; un nouveau clic sur « Tous » déjà actif le laisse
   sélectionné (`keepAllChipSelected` de
@@ -185,13 +177,10 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   détail dans [`notifications-push.md`](notifications-push.md)). La suppression
   ouvre `CompteDeleteDialog`, qui exige de
   **saisir le mot `SUPPRIMER`** pour activer le bouton de confirmation ; le
-  bouton supprimer est également désactivé sur son propre compte. En
-  `scope: 'officiels'` (`officiel-admin` sans `bureau-admin`), la liste est
-  réduite aux comptes `officiel` ou titulaires d'un diplôme et à leurs champs
-  autorisés (tableau de 4 colonnes, cartes sous 960 px comme le shell) ; seule
-  action, `AccountDiplomasDialog` (`PUT /users/:id/diplomas`, diplômes
-  groupés par filière avec date d'obtention) — voir
-  [`officiels.md`](officiels.md).
+  bouton supprimer est également désactivé sur son propre compte. La modale
+  « Diplômes » à date d'obtention (`AccountDiplomasDialog`) n'est pas ouverte
+  d'ici : elle vit dans `pages/officials/` et s'ouvre depuis l'écran
+  `/officiels` — voir [`officiels.md`](officiels.md).
 - `pages/bureau-admin-hub/` : hub de l'espace bureau, deux cartes de
   navigation (`shared/nav-card/`) vers Référentiel et Comptes (pas de fetch),
   en-tête `app-page`.
@@ -203,17 +192,17 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   (sur-titre « Mon compte », largeur `narrow`).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
-- Shell (`app.html`) : entrée de menu « Comptes » visible si `bureau-admin`
-  **ou** `officiel-admin`, aux côtés de « Espace coach » (si `coach`) et
+- Shell (`app.html`) : entrée de menu « Comptes » visible du seul
+  `bureau-admin`, aux côtés de « Espace coach » (si `coach`) et
   « Bureau admin » (si `bureau-admin`).
 
 ## API comptes (`apps/api/src/routes/users.ts`)
 
 | Endpoint | Protection | Effet | Réponses |
 |---|---|---|---|
-| `GET /users` | `bureau-admin` **ou** `officiel-admin` | Liste projetée par le **serveur** selon l'appelant : `{ scope: 'all', accounts: AccountDto[] }` pour `bureau-admin` (tous les comptes) ; `{ scope: 'officiels', accounts: OfficialAccountDto[] }` sinon (comptes `officiel` ou ayant au moins un diplôme, champs réduits — RGPD). | `200` |
+| `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`. | `200` |
 | `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
-| `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture) ; sans révocation de session (éligibilité relue à chaque requête). Un `officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni diplômé) reçoit `404` (pas d'oracle d'existence) ; l'attribution d'un premier diplôme à un tel compte reste au `bureau-admin`. | `200 { diplomas }` |
+| `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; l'attribution d'un premier diplôme à un tel compte reste au `bureau-admin`. | `200 { diplomas }` |
 | `DELETE /users/:id` | `bureau-admin` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
@@ -221,7 +210,7 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | Code | HTTP | Cas |
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | Prénom/nom vide, date de naissance invalide, licence non entière négative, rôle inconnu, `teamIds` non tableau, diplôme inconnu ou en double, date d'obtention invalide ou dans le futur. |
-| `USER_NOT_FOUND` | 404 | Compte cible inexistant (déjà supprimé par un autre membre du bureau), ou hors du périmètre `officiel-admin` sur `/diplomas`. |
+| `USER_NOT_FOUND` | 404 | Compte cible inexistant (déjà supprimé par un autre membre du bureau), ou hors du périmètre officiels (`inOfficialsScope`) sur `/diplomas`. |
 | `NOT_FOUND` | 404 | `categoryId` ou un `teamIds` référence une catégorie/équipe inexistante. |
 | `LICENCE_ALREADY_USED` | 409 | Numéro de licence déjà porté par un autre compte. |
 | `SELF_DEMOTION_FORBIDDEN` | 403 | L'appelant retire `bureau-admin` de son propre compte, ou tente de se supprimer. |
@@ -258,10 +247,11 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
 ## Comment l'utiliser
 - **Consulter/gérer tous les comptes** : se connecter en `bureau-admin`,
   ouvrir « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
-- **Gérer les diplômes des officiels et leurs dates d'obtention** : se
-  connecter en `bureau-admin` ou `officiel-admin`, ouvrir « Comptes »,
-  dialogue diplômes du compte visé (`PUT /users/:id/diplomas`) — voir
-  [`officiels.md`](officiels.md), qui décrit aussi l'écran `/officiels`.
+- **Gérer les diplômes des officiels et leurs dates d'obtention** : en
+  `officiel-admin`, ouvrir « Officiels » (`/officiels`) puis la modale
+  Diplômes de la personne — voir [`officiels.md`](officiels.md) ; en
+  `bureau-admin`, dans le dialogue d'édition d'un compte sur `/comptes`. Les
+  deux écrivent `PUT /users/:id/diplomas`.
 - **Attribuer ou retirer un rôle** (réservé `bureau-admin`) : ouvrir le
   compte concerné, cocher/décocher un rôle, enregistrer — le compte visé
   perd immédiatement ses sessions actives si ses rôles changent, et reçoit
@@ -300,11 +290,11 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
 
 ## Références
 - Décisions : [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-  (rôles cumulables, garde-fous admin, périmètre `officiel-admin`),
+  (rôles cumulables, garde-fous admin, page réservée au `bureau-admin`),
   [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
   (diplômes), [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)
   (date d'obtention, diplômes effectifs), [DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable)
-  (périmètre élargi de l'`officiel-admin`), [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
+  (périmètre élargi de l'écran `/officiels`), [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-du-produit-et-cadre-du-mvp),
   [DF-005](../decisions/decisions-fonctionnelles.md#df-005-un-socle-de-droits-peut-être-accepté-sans-son-écran-dadministration),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin),
@@ -325,12 +315,13 @@ d'écriture (détail dans [`officiels.md`](officiels.md)).
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `compte-delete-dialog.ts`,
-  `account-diplomas-dialog.ts`), `apps/web/src/app/shared/officials/diploma-fields.ts`,
+  `account-edit-dialog.ts`, `compte-delete-dialog.ts`),
+  `apps/web/src/app/pages/officials/account-diplomas-dialog.ts`,
+  `apps/web/src/app/shared/officials/diploma-fields.ts`,
   `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
-  diplômes, périmètre réduit de cette page).
+  diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-16
+2026-10-17

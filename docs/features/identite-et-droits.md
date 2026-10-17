@@ -29,7 +29,7 @@ plusieurs ou aucun (source de vérité :
 | `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
 | `coach` | Accède en plus aux écrans de gestion d'équipe et à l'effectif nominatif. |
 | `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
-| `officiel-admin` | Accède à la page comptes en périmètre réduit (diplômes des officiels et des diplômés), à l'écran `/officiels` (vue d'ensemble des diplômes) et gère l'affectation des officiels sur les matchs. |
+| `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
@@ -53,7 +53,8 @@ L'attribution des rôles se fait via `PUT /users/:id` (voir
 [`comptes.md`](comptes.md)) : remplacement complet des champs éditables d'un
 compte, dont `roles`, réservé `bureau-admin`. Les diplômes d'un compte
 `officiel` sont un chemin d'écriture distinct, `PUT /users/:id/diplomas`
-(`bureau-admin` **ou** `officiel-admin` — voir [`officiels.md`](officiels.md)).
+(`bureau-admin` **ou** `officiel-admin`, périmètre officiels pour ce dernier —
+voir [`officiels.md`](officiels.md)).
 
 Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `INVALID_CREDENTIALS`, `EMAIL_ALREADY_USED`, `UNAUTHENTICATED`, `FORBIDDEN`,
@@ -242,8 +243,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - **Routing** (`apps/web/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ;
   `/espace-coach` protégée par `roleGuard('coach')` ; `/bureau-admin`
-  protégée par `roleGuard('bureau-admin')`, `/comptes` par
-  `roleGuard(['bureau-admin', 'officiel-admin'])` ; toute autre adresse
+  protégée par `roleGuard('bureau-admin')`, `/comptes` aussi par
+  `roleGuard('bureau-admin')` ; toute autre adresse
   affiche `not-found/` (route `**`, toujours en dernier).
 
 ## Comment l'utiliser
@@ -331,4 +332,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-16
+2026-10-17

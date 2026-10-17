@@ -23,11 +23,8 @@ describe('AccountsService', () => {
     svc.list().subscribe((v) => (listed = v));
     http
       .expectOne({ method: 'GET', url: '/api/users' })
-      .flush({ scope: 'all', accounts: [{ id: 'a', diplomas: [] }] });
-    expect(listed).toEqual({
-      scope: 'all',
-      accounts: [{ id: 'a', diplomas: [] }],
-    });
+      .flush({ accounts: [{ id: 'a', diplomas: [] }] });
+    expect(listed).toEqual({ accounts: [{ id: 'a', diplomas: [] }] });
     svc
       .update('a', {
         firstName: 'S',

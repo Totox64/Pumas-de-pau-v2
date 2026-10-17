@@ -73,18 +73,20 @@ describe('buildOverview', () => {
     ]);
   });
 
-  it('exclut les comptes sans diplôme ; un coach DFA sans rôle officiel n’est pas officiel', () => {
+  it('garde les officiels sans diplôme, exclut les autres comptes sans diplôme ; un coach DFA sans rôle officiel n’est pas officiel', () => {
     const out = buildOverview(
       [
         user('a', ['officiel'], []),
         user('b', ['coach'], [{ code: 'DFA', obtainedAt: '2025-01-01' }]),
+        user('c', ['joueur'], []),
       ],
       DEFAULT_VALIDITY_YEARS,
       new Map(),
       today,
     );
-    expect(out.people.map((p) => p.id)).toEqual(['b']);
-    expect(out.people[0].isOfficial).toBe(false);
-    expect(out.people[0].diplomas[0].active).toBeNull();
+    expect(out.people.map((p) => p.id)).toEqual(['a', 'b']);
+    expect(out.people[0]).toMatchObject({ isOfficial: true, diplomas: [] });
+    expect(out.people[1].isOfficial).toBe(false);
+    expect(out.people[1].diplomas[0].active).toBeNull();
   });
 });

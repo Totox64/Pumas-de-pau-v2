@@ -1,10 +1,5 @@
 import { FakeD1Database } from '../testing/fake-bindings';
-import {
-  LicenceAlreadyUsedError,
-  UserRepository,
-  toAccountDto,
-  toOfficialAccountDto,
-} from './users';
+import { LicenceAlreadyUsedError, UserRepository, toAccountDto } from './users';
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -238,12 +233,5 @@ describe('UserRepository — diplômes', () => {
     expect(toAccountDto(all[0]).diplomas).toEqual([
       { code: 'AF2_B', obtainedAt: '2022-06-01' },
     ]);
-    expect(toOfficialAccountDto(all[0])).toEqual({
-      id: a.id,
-      email: 'a@x.fr',
-      firstName: 'Sophie',
-      lastName: 'Bidegain',
-      diplomas: [{ code: 'AF2_B', obtainedAt: '2022-06-01' }],
-    });
   });
 });

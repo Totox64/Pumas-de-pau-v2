@@ -3,7 +3,6 @@ import type {
   AccountDto,
   DiplomaCode,
   HeldDiplomaDto,
-  OfficialAccountDto,
   Role,
   UpdateAccountRequest,
   UserDto,
@@ -145,17 +144,6 @@ export function toAccountDto(
 /** Officiel-admin scope: accounts holding the `officiel` role or at least one diploma. */
 export function inOfficialsScope(user: UserRecord): boolean {
   return user.roles.includes('officiel') || user.diplomas.length > 0;
-}
-
-/** Row of the accounts page as seen by an `officiel-admin` (no birth date, licence, teams or roles). */
-export function toOfficialAccountDto(user: UserRecord): OfficialAccountDto {
-  return {
-    id: user.id,
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    diplomas: [...user.diplomas],
-  };
 }
 
 export class EmailAlreadyUsedError extends Error {
@@ -408,11 +396,6 @@ export class UserRepository {
   /** Accounts holding the `officiel` role (officiel-admin scope, candidates for a match). */
   async listOfficials(): Promise<UserRecord[]> {
     return (await this.list()).filter((u) => u.roles.includes('officiel'));
-  }
-
-  /** Accounts in the officiel-admin scope ({@link inOfficialsScope}). */
-  async listOfficialsScope(): Promise<UserRecord[]> {
-    return (await this.list()).filter(inOfficialsScope);
   }
 
   private async hydrate(row: UserRow): Promise<UserRecord> {

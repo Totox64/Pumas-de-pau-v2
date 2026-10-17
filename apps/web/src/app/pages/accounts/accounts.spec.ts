@@ -18,11 +18,7 @@ import {
 import { accountsUrl } from '@pumas/shared-contracts';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import type {
-  AccountDto,
-  OfficialAccountDto,
-  UserDto,
-} from '@pumas/shared-contracts';
+import type { AccountDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { Accounts } from './accounts';
 
@@ -130,7 +126,7 @@ function setup(
   const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/users').flush({ scope: 'all', accounts: ACCOUNTS });
+  http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
   http.expectOne('/api/categories').flush({
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
   });
@@ -146,65 +142,6 @@ function setup(
       },
     ],
   });
-  fixture.detectChanges();
-  return { fixture, http, el: fixture.nativeElement as HTMLElement };
-}
-
-const OFFICIALS: OfficialAccountDto[] = [
-  {
-    id: 'o1',
-    email: 'h.bidart@x.fr',
-    firstName: 'Hélène',
-    lastName: 'Bidart',
-    diplomas: [
-      { code: 'UC_REGLE', obtainedAt: null },
-      { code: 'AF2_B', obtainedAt: null },
-    ],
-  },
-  {
-    id: 'o2',
-    email: 't@x.fr',
-    firstName: 'Thomas',
-    lastName: 'Sallenave',
-    diplomas: [],
-  },
-];
-
-function setupOfficials(
-  dialogOpen = vi.fn(),
-  queryParams: Record<string, string> = {},
-) {
-  TestBed.configureTestingModule({
-    imports: [Accounts],
-    providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
-      provideNoopAnimations(),
-      provideRouter([]),
-      {
-        provide: ActivatedRoute,
-        useValue: {
-          snapshot: { queryParamMap: convertToParamMap(queryParams) },
-        },
-      },
-      {
-        provide: AuthService,
-        useValue: {
-          currentUser: () => null,
-          roles: () => ['officiel-admin'],
-          isAuthenticated: () => true,
-        },
-      },
-    ],
-  });
-  TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
-  const fixture = TestBed.createComponent(Accounts);
-  const http = TestBed.inject(HttpTestingController);
-  fixture.detectChanges();
-  http
-    .expectOne('/api/users')
-    .flush({ scope: 'officiels', accounts: OFFICIALS });
-  http.verify();
   fixture.detectChanges();
   return { fixture, http, el: fixture.nativeElement as HTMLElement };
 }
@@ -353,6 +290,7 @@ describe('Comptes (page bureau-admin)', () => {
       a.getAttribute('href'),
     );
     expect(links).toEqual(['/bureau-admin']);
+    expect(el.querySelector('.page__kicker')).toBeNull();
     expect(el.querySelector('.page__summary')?.textContent).toContain(
       'sans rôle',
     );
@@ -425,7 +363,7 @@ describe('Comptes (page bureau-admin)', () => {
     // Account 'a' no longer exists on the server: a new list without it.
     http
       .expectOne('/api/users')
-      .flush({ scope: 'all', accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
+      .flush({ accounts: ACCOUNTS.filter((a) => a.id !== 'a') });
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
   });
@@ -478,52 +416,6 @@ describe('Comptes (page bureau-admin)', () => {
   });
 });
 
-describe('Comptes — périmètre officiel-admin', () => {
-  it('tableau réduit (Nom, Prénom, Diplômes, Actions), résumé dédié, pas de suppression ni de fil d’Ariane bureau', () => {
-    const { el } = setupOfficials();
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '2 comptes officiels ou diplômés',
-    );
-    // The sort arrow is a ligature icon: its text is not part of the label.
-    const headers = Array.from(el.querySelectorAll('thead th')).map((th) =>
-      th.textContent?.replace(/arrow_(up|down)ward/, '').trim(),
-    );
-    expect(headers).toEqual(['Nom', 'Prénom', 'Diplômes', 'Actions']);
-    expect(el.textContent).toContain('Aucun diplôme');
-    expect(el.textContent).not.toContain('Naissance');
-    expect(el.querySelector('nav')).toBeNull();
-    expect(el.querySelector('.page__kicker')?.textContent).toContain(
-      'Officiels',
-    );
-    expect(el.querySelector('.page__summary')?.textContent).toContain(
-      'vous gérez leurs diplômes',
-    );
-    expect(el.querySelectorAll('[data-testid="diplomas"]')).toHaveLength(2);
-  });
-
-  it('« Diplômes » ouvre AccountDiplomasDialog et fusionne le résultat', () => {
-    const dialogOpen = vi.fn().mockReturnValue({
-      afterClosed: () => of({ diplomas: [{ code: 'AF1', obtainedAt: null }] }),
-    });
-    const { el, fixture } = setupOfficials(dialogOpen);
-    (el.querySelector('[data-testid="diplomas"]') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(dialogOpen).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        data: expect.objectContaining({
-          account: expect.objectContaining({ id: 'o1' }),
-        }),
-        width: '560px',
-        position: { top: '6vh' },
-      }),
-    );
-    expect(
-      el.querySelector('[data-testid="account-row"]')?.textContent,
-    ).toContain('AF1');
-  });
-});
-
 describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)', () => {
   it('?filtre=sans-role présélectionne le chip « Sans rôle » et filtre la liste', () => {
     const { el } = setup(vi.fn(), { filtre: 'sans-role' });
@@ -546,7 +438,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("en scope all, affiche exactement les 7 chips, dans l'ordre", () => {
+  it("affiche exactement les 7 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -580,12 +472,5 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'mat-chip-option.mat-mdc-chip-selected',
     );
     expect(selectedChip?.textContent).toContain('Tous');
-  });
-
-  it('en périmètre officiel-admin (scope officiels), le paramètre est ignoré sans erreur', () => {
-    const { el } = setupOfficials(vi.fn(), { filtre: 'sans-role' });
-
-    expect(el.querySelector('mat-chip-option')).toBeNull();
-    expect(el.textContent).toContain(OFFICIALS[0].lastName);
   });
 });
