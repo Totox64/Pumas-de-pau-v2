@@ -1,5 +1,5 @@
 import {
-  CLUB_TIME_ZONE,
+  clubNow,
   EVENTS_STAFFING_PENDING,
   DIPLOMA_TRACKS,
   OFFICIAL_DIPLOMAS,
@@ -194,19 +194,8 @@ export function officialsLine(s: MatchOfficialsSummaryDto): string {
 
 /** "22/09 à 18:42": the UTC `lockedAt` instant in club time (DT-034). */
 export function formatLockedAt(iso: string): string {
-  const d = new Date(iso);
-  const day = new Intl.DateTimeFormat('fr-FR', {
-    timeZone: CLUB_TIME_ZONE,
-    day: '2-digit',
-    month: '2-digit',
-  }).format(d);
-  const time = new Intl.DateTimeFormat('fr-FR', {
-    timeZone: CLUB_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(d);
-  return `${day} à ${time}`;
+  const local = clubNow(new Date(iso)); // YYYY-MM-DDTHH:mm
+  return `${local.slice(8, 10)}/${local.slice(5, 7)} à ${local.slice(11)}`;
 }
 
 export const TRACK_LABELS: Readonly<Record<DiplomaTrack, string>> = {

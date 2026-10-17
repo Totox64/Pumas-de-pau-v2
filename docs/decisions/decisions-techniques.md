@@ -531,18 +531,18 @@ courant**, pas l'historique du raisonnement.
   titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
   colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
   **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
-  et « maintenant » sont la date et l'heure du club (Europe/Paris) partout, API comme web, via le
-  seul helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`) ; les instants UTC affichés
-  (verrouillage) le sont en heure de Paris (`CLUB_TIME_ZONE`), jamais celle du navigateur. Accès `coach`, `bureau-admin`,
-  `officiel` ou `officiel-admin` ; périmètres résolus à chaque requête (`resolveAccess`) et
-  **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels
-  validé visibles par éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre
-  `from`/`to` obligatoire, `GET /events/:id`, liens profonds `/evenements?evenement=<id>` /
-  `?effectif=a-valider` (`eventsUrl`) ; équipe avec événements non supprimable
-  (`409 TEAM_HAS_EVENTS`) ; grille mois maison.
+  et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via le seul
+  helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`) ; les instants UTC affichés
+  (verrouillage) passent par lui, en heure de Paris. Accès `coach`, `bureau-admin`, `officiel` ou
+  `officiel-admin` ; périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes
+  éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par
+  éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre `from`/`to`
+  obligatoire ; équipe avec événements non supprimable (`409 TEAM_HAS_EVENTS`).
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
   un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
-- **Écarté** : satellites par type ; UTC (DST) ; fuseau du navigateur ; équipes en session ; lib calendrier.
+- **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du
+  navigateur (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille
+  maison).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
   `birth-date.ts` (âge, mineur) ; récurrence, annulation, vue joueur à venir ; officiels : DT-035.
 

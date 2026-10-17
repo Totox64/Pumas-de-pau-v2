@@ -233,8 +233,11 @@ describe('officials-display', () => {
     expect(formatLockedAt('2026-09-22T16:42:00.000Z')).toBe('22/09 à 18:42');
   });
 
-  it('formatLockedAt : le jour bascule à Paris (UTC+1 en hiver)', () => {
+  it('formatLockedAt : le jour bascule à Paris en hiver (UTC+1)', () => {
     expect(formatLockedAt('2026-12-31T23:42:00.000Z')).toBe('01/01 à 00:42');
+  });
+
+  it('formatLockedAt : le jour bascule à Paris en été (UTC+2)', () => {
     expect(formatLockedAt('2026-09-23T22:42:00.000Z')).toBe('24/09 à 00:42');
   });
 });
