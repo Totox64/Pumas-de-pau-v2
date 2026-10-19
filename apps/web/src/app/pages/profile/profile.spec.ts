@@ -162,6 +162,17 @@ describe('Profile (page /profil)', () => {
       expect(byTestId(compiled, 'minor-badge')).toBeNull();
     });
 
+    it('marque les champs prénom et nom comme obligatoires', () => {
+      const { compiled } = setup();
+
+      for (const name of ['firstName', 'lastName']) {
+        const input = compiled.querySelector(
+          `[formControlName="${name}"]`,
+        ) as HTMLInputElement;
+        expect(input.required).toBe(true);
+      }
+    });
+
     it('affiche la mention « Mineur » pour un compte mineur', () => {
       const { compiled } = setup(MINOR);
 
@@ -239,6 +250,18 @@ describe('Profile (page /profil)', () => {
       const { compiled } = setup();
 
       expect(byTestId(compiled, 'guardians')).toBeNull();
+    });
+
+    it('marque le prénom et le nom du contact comme obligatoires', () => {
+      const { compiled } = setup(MINOR);
+      const section = byTestId(compiled, 'guardians') as HTMLElement;
+
+      for (const name of ['firstName', 'lastName']) {
+        const input = section.querySelector(
+          `[formControlName="${name}"]`,
+        ) as HTMLInputElement;
+        expect(input.required).toBe(true);
+      }
     });
 
     it('affiche la section avec la mention pour un compte mineur', () => {

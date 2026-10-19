@@ -71,8 +71,8 @@ function phoneOrEmail(group: AbstractControl): ValidationErrors | null {
 function guardianGroup(fb: NonNullableFormBuilder) {
   return fb.group(
     {
-      firstName: ['', [notBlank]],
-      lastName: ['', [notBlank]],
+      firstName: ['', [Validators.required, notBlank]],
+      lastName: ['', [Validators.required, notBlank]],
       phone: ['', [phoneValidator]],
       email: ['', [Validators.email]],
     },
@@ -141,8 +141,8 @@ export class Profile {
   protected readonly emailChanged = signal(false);
 
   protected readonly form = this.fb.group({
-    firstName: ['', [notBlank]],
-    lastName: ['', [notBlank]],
+    firstName: ['', [Validators.required, notBlank]],
+    lastName: ['', [Validators.required, notBlank]],
     birthDate: ['', [Validators.required, birthDateValidator]],
     email: ['', [Validators.required, Validators.email]],
     currentPassword: this.fb.control(

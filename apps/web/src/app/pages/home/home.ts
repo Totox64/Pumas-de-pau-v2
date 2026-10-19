@@ -42,6 +42,20 @@ import { Page } from '../../shared/page/page';
       margin: var(--space-1) 0 0;
       color: var(--grey-700);
     }
+    .home__banner a {
+      color: var(--pumas-gold-text);
+      font-weight: 600;
+      text-decoration: underline;
+
+      &:hover {
+        color: var(--ink);
+      }
+
+      &:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: 2px;
+      }
+    }
   `,
 })
 export class Home {
