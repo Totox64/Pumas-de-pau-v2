@@ -1,5 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import {
+  FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -42,6 +43,9 @@ export class PasswordChange {
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(NonNullableFormBuilder);
 
+  /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
+  private readonly formDirective = viewChild.required(FormGroupDirective);
+
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly saving = signal(false);
   protected readonly saved = signal(false);
@@ -70,7 +74,7 @@ export class PasswordChange {
       .subscribe({
         next: () => {
           this.saving.set(false);
-          this.form.reset();
+          this.formDirective().resetForm();
           this.saved.set(true);
         },
         error: (err: unknown) => {

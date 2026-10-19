@@ -42,7 +42,7 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
     submitButton().click();
     fixture.detectChanges();
   };
-  return { changePassword, input, submitButton, fill, text, submit };
+  return { fixture, changePassword, input, submitButton, fill, text, submit };
 }
 
 describe('PasswordChange', () => {
@@ -85,6 +85,15 @@ describe('PasswordChange', () => {
     expect(text('success')).toBe(
       'Mot de passe modifié. Vos autres appareils ont été déconnectés.',
     );
+  });
+
+  it('shows no required error under the emptied fields after a success', () => {
+    const { submit, fill, text } = setup();
+    fill('oldpassword', 'newpassword1');
+    submit();
+
+    expect(text('success')).toBeDefined();
+    expect(document.querySelectorAll('mat-error')).toHaveLength(0);
   });
 
   it('shows the incorrect current password message on INVALID_CURRENT_PASSWORD', () => {

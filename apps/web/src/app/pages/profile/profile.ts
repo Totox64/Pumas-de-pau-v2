@@ -1,6 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -127,6 +128,9 @@ export class Profile {
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
 
+  /** Absent until the profile is loaded (the form lives under `@if`). */
+  private readonly formDirective = viewChild(FormGroupDirective);
+
   protected readonly maxGuardians = MAX_GUARDIANS;
   protected readonly profile = signal<ProfileDto | null>(null);
   protected readonly loadFailed = signal(false);
@@ -226,7 +230,7 @@ export class Profile {
     while (guardians.length < profile.guardians.length) {
       guardians.push(guardianGroup(this.fb), { emitEvent: false });
     }
-    this.form.reset({
+    const value = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       birthDate: profile.birthDate,
@@ -238,7 +242,12 @@ export class Profile {
         phone: guardian.phone ?? '',
         email: guardian.email ?? '',
       })),
-    });
+    };
+    // `resetForm` also clears the directive's `submitted` flag, which would
+    // otherwise show every required error right after a save.
+    const directive = this.formDirective();
+    if (directive) directive.resetForm(value);
+    else this.form.reset(value);
   }
 
   /** Shows (and requires) the current password only when the email really changes. */

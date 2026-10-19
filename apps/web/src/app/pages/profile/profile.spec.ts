@@ -343,6 +343,41 @@ describe('Profile (page /profil)', () => {
       expect(saveButton(compiled).disabled).toBe(true);
     });
 
+    it('n’affiche aucune erreur sur un contact ajouté après un enregistrement', () => {
+      const { fixture, compiled, profileService } = setup(MINOR);
+      profileService.update.mockReturnValue(of({ ...MINOR, guardians: [] }));
+
+      (byTestId(compiled, 'remove-guardian') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+      (byTestId(compiled, 'add-guardian') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(allByTestId(compiled, 'guardian')).toHaveLength(1);
+      expect(compiled.querySelectorAll('mat-error')).toHaveLength(0);
+    });
+
+    it('n’affiche pas d’erreur sur le mot de passe actuel rouvert après un enregistrement', () => {
+      const { fixture, compiled, profileService } = setup();
+      setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
+      fixture.detectChanges();
+      setInput(compiled, '[formControlName="currentPassword"]', 'secret123');
+      fixture.detectChanges();
+      profileService.update.mockReturnValue(
+        of({ ...ADULT, email: 'julien@club.fr' }),
+      );
+      saveButton(compiled).click();
+      fixture.detectChanges();
+      setInput(compiled, '[formControlName="email"]', 'autre@club.fr');
+      fixture.detectChanges();
+
+      expect(
+        compiled.querySelector('[formControlName="currentPassword"]'),
+      ).not.toBeNull();
+      expect(compiled.querySelectorAll('mat-error')).toHaveLength(0);
+    });
+
     it("envoie le mot de passe actuel quand l'email change", () => {
       const { fixture, compiled, profileService } = setup();
 
