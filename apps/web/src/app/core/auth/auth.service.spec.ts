@@ -479,5 +479,43 @@ describe('AuthService', () => {
       expect(replayed?.email).toBe('new@pumas.fr');
       httpMock.verify();
     });
+
+    it('clears the user and caches null on 401', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 401, statusText: 'Unauthorized' });
+
+      expect(result).toBeNull();
+      expect(service.currentUser()).toBeNull();
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed).toBeNull();
+      httpMock.verify();
+    });
+
+    it('keeps the user and the cache on a 500', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+
+      expect(result).toEqual(COACH_USER);
+      expect(service.currentUser()).toEqual(COACH_USER);
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed).toEqual(COACH_USER);
+      httpMock.verify();
+    });
   });
 });

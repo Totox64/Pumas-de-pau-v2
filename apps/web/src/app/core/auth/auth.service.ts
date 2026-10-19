@@ -168,13 +168,33 @@ export class AuthService {
 
   /**
    * Relaunches `GET /auth/me` ignoring the hydration cache (e.g. after the
-   * profile changed the email), updates the current user and replaces the
-   * cache so later {@link ensureHydrated} calls replay the fresh value.
-   * Never throws: resolves to `null` on 401.
+   * profile changed the email) and updates the current user. Never throws.
+   * On 401 the session is gone: the user is cleared and `null` is cached. On
+   * any other failure (network, 5xx) the previous user and cache are kept and
+   * the current user is emitted, so a transient error never signs the user
+   * out. The request fires on subscription.
    */
   refresh(): Observable<UserDto | null> {
-    this.hydration$ = this.fetchCurrentUser();
-    return this.hydration$;
+    return this.http
+      .get<AuthResponse>(`${this.baseUrl}/auth/me`, {
+        withCredentials: true,
+      })
+      .pipe(
+        map((response) => response.user),
+        tap((user) => {
+          this.userSignal.set(user);
+          // Replace the cache once settled, so later `ensureHydrated()` calls
+          // replay the fresh value instead of a stale one.
+          this.hydration$ = of(user);
+        }),
+        catchError((error: unknown) => {
+          if ((error as { status?: number }).status === 401) {
+            this.clearLocalState();
+            return of(null);
+          }
+          return of(this.userSignal());
+        }),
+      );
   }
 
   private fetchCurrentUser(): Observable<UserDto | null> {
