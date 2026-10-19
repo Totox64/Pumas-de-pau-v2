@@ -189,7 +189,7 @@ export class AuthService {
         }),
         catchError((error: unknown) => {
           if ((error as { status?: number }).status === 401) {
-            this.clearLocalState();
+            this.clearLocalSession();
             return of(null);
           }
           return of(this.userSignal());

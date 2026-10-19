@@ -233,15 +233,15 @@ describe('AuthService', () => {
 
       // Session still valid: the DELETE goes out BEFORE the logout.
       httpMock.expectNone('/api/auth/logout');
-      const suppression = httpMock.expectOne({
+      const unsubscribeRequest = httpMock.expectOne({
         method: 'DELETE',
         url: '/api/push/abonnement',
       });
-      expect(suppression.request.body).toEqual({
+      expect(unsubscribeRequest.request.body).toEqual({
         endpoint: subscription.endpoint,
       });
       order.push('delete');
-      suppression.flush(null, { status: 204, statusText: 'No Content' });
+      unsubscribeRequest.flush(null, { status: 204, statusText: 'No Content' });
       await tick();
 
       expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
@@ -477,6 +477,20 @@ describe('AuthService', () => {
       let replayed: UserDto | null | undefined;
       service.ensureHydrated().subscribe((user) => (replayed = user));
       expect(replayed?.email).toBe('new@pumas.fr');
+      httpMock.verify();
+    });
+
+    it('also unsubscribes this device locally on 401 (DF-008)', async () => {
+      const { service, httpMock, swPush } = setupLogout({ subscription });
+
+      service.refresh().subscribe();
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 401, statusText: 'Unauthorized' });
+      await tick();
+
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      httpMock.expectNone('/api/push/abonnement');
       httpMock.verify();
     });
 
