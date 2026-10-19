@@ -47,7 +47,3 @@ export function sortAccounts(
     return cmp * sign || x.lastName.localeCompare(y.lastName, 'fr');
   });
 }
-
-export function countWithoutRole(list: readonly AccountDto[]): number {
-  return list.filter((a) => a.roles.length === 0).length;
-}

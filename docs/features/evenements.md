@@ -173,7 +173,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (< 960 px).
 - **En-tête compact (< 960 px, maquette écran 05)** : le h1 « Événements »
   de `app-page` est masqué visuellement (déjà porté par la top bar de l'app) ;
-  le résumé (compteurs, « Vos équipes ») reste visible, les filtres inline
+  le résumé « Vos équipes » reste visible, les filtres inline
   sont masqués. La barre haute ne garde que la bascule
   Mois / Liste (deux segments égaux, pleine largeur) suivie du bouton **⋮**
   (trois points verticaux) qui ouvre le dialogue de filtres.
@@ -352,4 +352,4 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-10-16
+2026-10-19

@@ -324,7 +324,8 @@ est loggé sans rejeter ; au solde manqué, les lignes réclamées sont reprises
 au bout de 2 min.
 
 #### Dev local
-`nx run api:dev` lance `wrangler dev --test-scheduled`. Le Cron ne tourne pas
+`nx run api:dev` lance `wrangler dev --test-scheduled` (état local partagé
+entre worktrees, DT-045). Le Cron ne tourne pas
 seul en local : le déclencher à la main par
 `GET http://localhost:8787/__scheduled?cron=*+*+*+*+*`. Le `[triggers]` de
 `wrangler.toml` est hérité par `[env.dev]` et `[env.staging]` (un Cron par

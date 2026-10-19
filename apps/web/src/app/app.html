@@ -30,17 +30,7 @@
       >
         Accueil
       </a>
-      @if (isCoach()) {
-      <a
-        mat-list-item
-        routerLink="/espace-coach"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        (click)="closeDrawer()"
-      >
-        Espace coach
-      </a>
-      } @if (canSeeEvents()) {
+      @if (canSeeEvents()) {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -173,16 +163,7 @@
           >
             Accueil
           </a>
-          @if (isCoach()) {
-          <a
-            routerLink="/espace-coach"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-          >
-            Espace coach
-          </a>
-          } @if (canSeeEvents()) {
+          @if (canSeeEvents()) {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"

@@ -299,14 +299,6 @@ export class Events {
           .flatMap((g) => [...g.events])
       : list;
   });
-  protected readonly counts = computed(() => {
-    const list = this.visible();
-    return {
-      total: list.length,
-      matches: list.filter((i) => i.event.type === 'match').length,
-      trainings: list.filter((i) => i.event.type === 'entrainement').length,
-    };
-  });
   protected readonly monthName = computed(() => formatMonthName(this.month()));
   /** The calendar shows the current month (no need to offer "back to today"). */
   protected readonly isCurrentMonth = computed(

@@ -498,25 +498,28 @@ describe.each([
       expect(q(fixture, 'button[data-testid="logout"]')).toBeTruthy();
     });
 
-    it('n’affiche ni « Espace coach » ni « Bureau admin » pour un visiteur', async () => {
+    it('n’affiche pas « Bureau admin » pour un visiteur', async () => {
       configureShell({ compact });
       const fixture = await render();
-      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
       expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
     });
 
-    it('affiche « Espace coach » mais pas « Bureau admin » pour un coach', async () => {
+    it('n’affiche pas « Bureau admin » pour un coach', async () => {
       configureShell({ compact, user: COACH });
       const fixture = await render();
-      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeTruthy();
       expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeFalsy();
     });
 
-    it('affiche « Bureau admin » mais pas « Espace coach » pour un bureau-admin sans rôle coach', async () => {
+    it('affiche « Bureau admin » pour un bureau-admin', async () => {
       configureShell({ compact, user: ADMIN });
       const fixture = await render();
-      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
       expect(q(fixture, 'a[routerLink="/bureau-admin"]')).toBeTruthy();
+    });
+
+    it('ne propose aucun lien « Espace coach », même à un coach', async () => {
+      configureShell({ compact, user: COACH });
+      const fixture = await render();
+      expect(q(fixture, 'a[routerLink="/espace-coach"]')).toBeFalsy();
     });
 
     it('n’affiche « Comptes » que pour un bureau-admin, ni « Comptes » ni « Bureau admin » pour un officiel-admin seul', async () => {

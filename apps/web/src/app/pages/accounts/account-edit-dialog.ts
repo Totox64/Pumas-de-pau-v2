@@ -117,7 +117,8 @@ export class AccountEditDialog {
   protected readonly roleHelp: Record<Role, string> = {
     joueur:
       'Prépare convocations et présence. Aucun accès supplémentaire aujourd’hui.',
-    coach: 'Espace coach et effectifs nominatifs.',
+    coach:
+      'Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes.',
     officiel:
       'Voit les matchs où ses diplômes le rendent éligible et y répond présent ou absent.',
     'officiel-admin':
