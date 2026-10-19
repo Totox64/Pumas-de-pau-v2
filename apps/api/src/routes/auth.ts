@@ -21,6 +21,7 @@ import {
   setSessionCookie,
 } from '../auth/cookies';
 import { requireAuth } from '../middleware/auth';
+import { rejectOrphanedSession } from '../auth/orphaned-session';
 
 /**
  * Authentication endpoints (US001-BACK): registration, login, logout,
@@ -182,18 +183,7 @@ export const authRoute = new Hono<AppEnv>()
     const session = c.get('session');
     const users = new UserRepository(c.env.DB);
     const user = await users.findById(session.userId);
-    if (!user) {
-      // Valid session but the account is gone: orphaned session, 401.
-      const sessionId = await readSessionCookie(c);
-      if (sessionId) await destroySession(c.env.SESSIONS, sessionId);
-      clearSessionCookie(c);
-      return error(
-        c,
-        401,
-        AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Session expirée.',
-      );
-    }
+    if (!user) return rejectOrphanedSession(c);
     // The exposed roles are the ones **in force** (frozen in the session), not
     // necessarily the current roles in the DB, consistent with "reflected at
     // the next session" (US-001 criterion).

@@ -1,3 +1,4 @@
+import type { ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
@@ -27,7 +28,7 @@ function harness() {
       return res;
     };
   }
-  return { db, client, repo: new UserRepository(env.DB) };
+  return { db, kv, client, repo: new UserRepository(env.DB) };
 }
 
 async function seed(
@@ -113,7 +114,11 @@ describe('GET /profil', () => {
     });
     h.db.userTeams.push({ user_id: id, team_id: 't1' });
     h.db.users[0].category_id = 'c1';
-    const { profile } = await (await (await login(h))('/api/profil')).json();
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
     expect(profile.category).toEqual({ id: 'c1', name: 'Séniors' });
     expect(profile.teams).toEqual([{ id: 't1', name: 'Séniors F' }]);
   });
@@ -127,10 +132,12 @@ describe('GET /profil', () => {
       { user_id: id, diploma: 'UC_REGLE', obtained_at: yearsAgo(3) },
       { user_id: id, diploma: 'AJ', obtained_at: null },
     );
-    const { profile } = await (await (await login(h))('/api/profil')).json();
-    const byCode = Object.fromEntries(
-      profile.diplomas.map((d: { code: string }) => [d.code, d]),
-    );
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    const byCode = Object.fromEntries(profile.diplomas.map((d) => [d.code, d]));
     expect(byCode['UC_REGLE'].validity).toBe('invalid');
     expect(byCode['UC_REGLE'].expiresAt).toEqual(expect.any(String));
     expect(byCode['AJ'].validity).toBe('missing-date');
@@ -140,13 +147,21 @@ describe('GET /profil', () => {
     const adult = harness();
     const adultId = await seed(adult);
     adult.db.userGuardians.push(guardianRow(adultId));
-    const a = await (await (await login(adult))('/api/profil')).json();
+    const a = (await (
+      await (
+        await login(adult)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
     expect(a.profile.guardians).toEqual([]);
 
     const minor = harness();
     const minorId = await seed(minor, yearsAgo(12));
     minor.db.userGuardians.push(guardianRow(minorId));
-    const m = await (await (await login(minor))('/api/profil')).json();
+    const m = (await (
+      await (
+        await login(minor)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
     expect(m.profile.minor).toBe(true);
     expect(m.profile.guardians).toEqual([
       {
@@ -162,8 +177,13 @@ describe('GET /profil', () => {
     const h = harness();
     await seed(h);
     const cli = await login(h);
+    const before = h.kv.size;
     h.db.users.length = 0;
     const res = await cli('/api/profil');
     expect(res.status).toBe(401);
+    expect(h.kv.size).toBe(before - 1);
+    expect(res.headers.get('set-cookie')).toMatch(
+      /pumas_session=;.*Max-Age=0/i,
+    );
   });
 });

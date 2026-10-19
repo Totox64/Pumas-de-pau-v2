@@ -1,10 +1,7 @@
 import { Hono } from 'hono';
-import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
 import type { ProfileResponse } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import { error } from '../http/responses';
-import { destroySession } from '../auth/session';
-import { clearSessionCookie, readSessionCookie } from '../auth/cookies';
+import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { requireAuth } from '../middleware/auth';
 import { loadProfile } from '../profile/profile-projection';
 
@@ -17,18 +14,7 @@ export const profileRoute = new Hono<AppEnv>().get(
   requireAuth,
   async (c) => {
     const profile = await loadProfile(c.env, c.get('session').userId);
-    if (!profile) {
-      // Valid session but the account is gone: orphaned session, 401.
-      const sessionId = await readSessionCookie(c);
-      if (sessionId) await destroySession(c.env.SESSIONS, sessionId);
-      clearSessionCookie(c);
-      return error(
-        c,
-        401,
-        AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Session expirée.',
-      );
-    }
+    if (!profile) return rejectOrphanedSession(c);
     return c.json<ProfileResponse>({ profile }, 200);
   },
 );
