@@ -7,7 +7,7 @@ import { drainOutbox } from './push/send';
  * Cron Trigger handler (`[triggers]` in wrangler.toml, every minute): drains
  * one batch of the push outbox and purges rows past the horizon. Once an hour
  * (minute 0 of `scheduledTime`) it also deletes the guardians of accounts that
- * came of age, so they never outlive their 18th birthday by more than a day.
+ * came of age, so they never outlive their 18th birthday by more than an hour.
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
  * Never rejects: `drainOutbox` never does, and the purge is caught here so
  * that neither task prevents the other. Same handler for every env; the only

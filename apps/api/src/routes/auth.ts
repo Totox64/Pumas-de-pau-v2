@@ -28,20 +28,6 @@ import {
 import { requireAuth } from '../middleware/auth';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 
-/**
- * Authentication endpoints (US001-BACK): registration, login, logout,
- * current profile. **In-house** auth (DT-005 revised): self-registration
- * **with identity** (`firstName`/`lastName`/`birthDate`), account created
- * **without a role**, roles then assigned by the `bureau-admin` (see
- * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
- * (DF-009, `auth/new-account-notification.ts`).
- *
- * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
- * sessions (DT-004/005), **generic** error messages (no account
- * enumeration), roles **frozen at login** in the session (reflected at the
- * next session, US-001 criterion).
- */
-
 /** Dummy hash used to equalise the response time when the email is unknown
  * (limits the timing oracle for account enumeration). */
 const DUMMY_PASSWORD: StoredPassword = {
@@ -90,6 +76,19 @@ function parseRegister(body: unknown): RegisterBody | null {
   return { ...creds, firstName: first, lastName: last, birthDate: birth };
 }
 
+/**
+ * Authentication endpoints (US001-BACK): registration, login, logout,
+ * current profile. **In-house** auth (DT-005 revised): self-registration
+ * **with identity** (`firstName`/`lastName`/`birthDate`), account created
+ * **without a role**, roles then assigned by the `bureau-admin` (see
+ * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
+ * (DF-009, `auth/new-account-notification.ts`).
+ *
+ * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
+ * sessions (DT-004/005), **generic** error messages (no account
+ * enumeration), roles **frozen at login** in the session (reflected at the
+ * next session, US-001 criterion).
+ */
 export const authRoute = new Hono<AppEnv>()
   .post('/auth/register', async (c) => {
     const input = parseRegister(await readJson(c));

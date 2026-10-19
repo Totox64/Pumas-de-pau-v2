@@ -4,7 +4,7 @@
 -- `user_guardians`: 0 to 2 contacts per account (`position` 1 or 2), at least
 -- a phone or an email each. Personal data of minors: never public, only the
 -- account owner reads them (DT-006). Deleting an account removes its rows
--- (cascade); a daily job purges the rows of accounts that came of age.
+-- (cascade); an hourly job purges the rows of accounts that came of age.
 
 CREATE TABLE user_guardians (
   user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,

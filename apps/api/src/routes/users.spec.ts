@@ -416,7 +416,7 @@ describe('/users — périmètre officiel-admin', () => {
     const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
-    const cible = await loginAs(h, 'off@x.fr');
+    const target = await loginAs(h, 'off@x.fr');
     const before = h.kv.size;
 
     const oa = await loginAs(h, 'oa@x.fr');
@@ -475,7 +475,7 @@ describe('/users — périmètre officiel-admin', () => {
       ).status,
     ).toBe(200);
     expect(
-      (await (await cible('/api/auth/me')).json()) as {
+      (await (await target('/api/auth/me')).json()) as {
         user: { diplomas: string[] };
       },
     ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
