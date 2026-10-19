@@ -116,8 +116,9 @@ export async function revokeUserSessions(
 
 /**
  * Revokes every session of an account except `keepSessionId` (password
- * change). The index is rewritten to the kept session only, or deleted when
- * that session was not indexed.
+ * change). The index is always rewritten to the kept session only: it is
+ * known valid (behind requireAuth), so it must stay revocable by later role
+ * changes or deletion even if it was not indexed.
  */
 export async function revokeOtherSessions(
   kv: KVNamespace,
@@ -130,9 +131,5 @@ export async function revokeOtherSessions(
       .filter((id) => id !== keepSessionId)
       .map((id) => kv.delete(KEY_PREFIX + id)),
   );
-  if (ids.includes(keepSessionId)) {
-    await writeIndex(kv, userId, [keepSessionId]);
-  } else {
-    await kv.delete(USER_INDEX_PREFIX + userId);
-  }
+  await writeIndex(kv, userId, [keepSessionId]);
 }

@@ -72,12 +72,12 @@ describe('sessions KV (rôles figés au login, révocation par utilisateur)', ()
     expect(kv.keys()).toEqual([]);
   });
 
-  it('supprime l’index si la session à garder n’y figure pas', async () => {
+  it('réécrit l’index à la seule session à garder même si elle n’y figurait pas', async () => {
     const kv = new FakeKVNamespace();
     const k = kv as unknown as KVNamespace;
     const s1 = await createSession(k, USER);
     await revokeOtherSessions(k, 'u1', 'unknown');
     expect(await getSession(k, s1)).toBeNull();
-    expect(kv.keys()).toEqual([]);
+    expect(await kv.get('user-sessions:u1')).toBe(JSON.stringify(['unknown']));
   });
 });
