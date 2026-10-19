@@ -744,7 +744,8 @@ courant**, pas l'historique du raisonnement.
   passent `--persist-to` vers `apps/api/.wrangler/state` du **dépôt principal**,
   calculé par `scripts/wrangler-state-dir.sh` : tous les worktrees partagent la
   même base D1 locale (et les autres bindings simulés). Toute commande wrangler
-  locale (`d1 execute --local`…) passe par ce même `--persist-to`.
+  locale lancée à la main (`d1 execute --local`…) le reprend, depuis `apps/api` :
+  `--persist-to "$(../../scripts/wrangler-state-dir.sh)"`.
 - **Pourquoi** : chaque worktree démarrait sur une base vide (sans schéma ni
   comptes), la connexion y échouait en 500.
 - **Écarté** : copier la base dans chaque worktree (copies qui divergent, piège
