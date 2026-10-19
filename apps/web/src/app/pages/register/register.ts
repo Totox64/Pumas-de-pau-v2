@@ -10,18 +10,14 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
-import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  MIN_PASSWORD_LENGTH,
+  validBirthDate,
+} from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { Page } from '../../shared/page/page';
-
-/**
- * Minimum password length — **UX validation only**. The real authority remains
- * the server (`MIN_PASSWORD_LENGTH` in `apps/api/src/routes/auth.ts`, not
- * exported by `shared-contracts` at this stage). Duplicated here pending a
- * possible export from the contract.
- */
-const MIN_PASSWORD_LENGTH = 8;
 
 /** UX validator aligned with the contract's `validBirthDate` (the back end is authoritative). */
 export function birthDateValidator(

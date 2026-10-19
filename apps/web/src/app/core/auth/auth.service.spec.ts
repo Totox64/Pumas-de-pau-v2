@@ -11,10 +11,7 @@ import { BehaviorSubject, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import { DELAI_DESABONNEMENT_MS } from '../push/push.service';
-import {
-  AuthService,
-  BUDGET_DESABONNEMENT_DECONNEXION_MS,
-} from './auth.service';
+import { AuthService, LOGOUT_UNSUBSCRIBE_BUDGET_MS } from './auth.service';
 
 const COACH_USER: UserDto = {
   id: 'u1',
@@ -329,9 +326,7 @@ describe('AuthService', () => {
         (swPush as { subscription: unknown }).subscription = NEVER;
 
         service.logout().subscribe();
-        await vi.advanceTimersByTimeAsync(
-          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
-        );
+        await vi.advanceTimersByTimeAsync(LOGOUT_UNSUBSCRIBE_BUDGET_MS - 1);
         httpMock.expectNone('/api/auth/logout');
 
         await vi.advanceTimersByTimeAsync(1);
@@ -350,9 +345,7 @@ describe('AuthService', () => {
         service.logout().subscribe();
         await vi.advanceTimersByTimeAsync(0);
         httpMock.expectOne({ method: 'DELETE', url: '/api/push/abonnement' });
-        await vi.advanceTimersByTimeAsync(
-          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
-        );
+        await vi.advanceTimersByTimeAsync(LOGOUT_UNSUBSCRIBE_BUDGET_MS - 1);
         httpMock.expectNone('/api/auth/logout');
 
         await vi.advanceTimersByTimeAsync(1);
@@ -461,6 +454,29 @@ describe('AuthService', () => {
       service.ensureHydrated().subscribe((user) => (laterResult = user));
       expect(laterResult).toEqual(COACH_USER);
 
+      httpMock.verify();
+    });
+  });
+
+  describe('refresh()', () => {
+    it('relaunches GET /auth/me after ensureHydrated() resolved, updates the user and the cache', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      const req = httpMock.expectOne('/api/auth/me');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.withCredentials).toBe(true);
+      req.flush({ user: { ...COACH_USER, email: 'new@pumas.fr' } });
+
+      expect(result?.email).toBe('new@pumas.fr');
+      expect(service.currentUser()?.email).toBe('new@pumas.fr');
+
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed?.email).toBe('new@pumas.fr');
       httpMock.verify();
     });
   });
