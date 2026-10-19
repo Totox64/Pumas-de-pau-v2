@@ -227,3 +227,21 @@ pas l'historique du raisonnement.
   par l'admin ; OJ B5, OF1 B5 et CTF non codés ; validité évaluée à la date du jour du club, pas à
   celle du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs
   compris (projection minimale, sans email ni date de naissance).
+
+### [DF-012] Profil en self-service : « Mon profil », contacts parents des mineurs
+- 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011 · arbitrage humain
+- **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
+  menu du compte et le bandeau d'accueil d'un compte sans rôle ; chacun ne voit que le sien.
+  Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
+  sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
+  Lecture seule : rôles, catégorie, équipes, licence, diplômes (périmés affichés avec leur statut).
+  Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Contacts parents, mineurs
+  seulement : 0 à 2, prénom + nom + (téléphone ou email), visibles du seul titulaire, mention
+  d'information affichée, effacés à la majorité.
+- **Pourquoi** : rendre chaque membre autonome sur ses données ; la minimisation RGPD impose de ne
+  pas garder les contacts parents d'un majeur.
+- **Écarté** : profil d'autrui ouvert aux admins ; licence modifiable ; demande de correction ;
+  vérification d'email par lien (aucun envoi d'email dans l'appli) ; contacts visibles du bureau ou
+  des coachs ; contacts masqués mais conservés à la majorité ; édition par section.
+- **Impact** : visibilité des contacts par le bureau/coachs = spec ultérieure ; droits RGPD en
+  self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre.
