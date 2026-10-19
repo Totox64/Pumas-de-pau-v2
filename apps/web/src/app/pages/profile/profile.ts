@@ -27,6 +27,7 @@ import { orderedRoleLabels } from '../../core/auth/role-label';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
+import { PasswordChange } from './password-change';
 import {
   VALIDITY_LABELS,
   formatIsoDate,
@@ -116,6 +117,7 @@ interface DiplomaLine {
     MatIconModule,
     MatInputModule,
     Page,
+    PasswordChange,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',

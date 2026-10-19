@@ -213,7 +213,9 @@ describe('Profile (page /profil)', () => {
     it('ne demande le mot de passe actuel que si l’email change réellement', () => {
       const { fixture, compiled } = setup();
       const passwordField = () =>
-        compiled.querySelector('[formControlName="currentPassword"]');
+        compiled.querySelector(
+          '.profile__form [formControlName="currentPassword"]',
+        );
 
       expect(passwordField()).toBeNull();
 
