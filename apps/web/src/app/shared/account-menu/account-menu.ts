@@ -13,26 +13,26 @@ import { RouterLink } from '@angular/router';
 export type AccountMenuVariant = 'toolbar' | 'drawer';
 
 /**
- * Bouton email du shell + menu de compte (« Mon compte » → Notifications,
- * maquette écran 01). Isolé dans son propre composant pour que
- * `MatMenu`/`MatMenuItem`/`MatMenuTrigger` ne soient référencés que dans le
- * chunk différé chargé par `app.html` (`@defer (on idle)`, DT-022) : ce
- * composant n'est jamais importé ailleurs dans le graphe initial.
+ * Shell email button + account menu ("Mon compte" → Mon profil,
+ * Notifications; design screen 01). Isolated in its own component so that
+ * `MatMenu`/`MatMenuItem`/`MatMenuTrigger` are only referenced in the
+ * deferred chunk loaded by `app.html` (`@defer (on idle)`, DT-022): this
+ * component is never imported anywhere else in the initial graph.
  *
- * Deux instances indépendantes (jamais montées ensemble, `isCompact()`
- * pilotant l'une ou l'autre branche dans `app.html`) : `toolbar` (barre
- * étendue) et `drawer` (pied du menu latéral compact, zone tactile 44 px).
+ * Two independent instances (never mounted together, `isCompact()` driving
+ * one branch or the other in `app.html`): `toolbar` (expanded bar) and
+ * `drawer` (foot of the compact side menu, 44 px touch target).
  *
- * `encapsulation: None` — nécessaire, pas cosmétique : `<mat-menu>` est un
- * composant Material à part entière (`ViewEncapsulation.None` côté
- * Material), et le `<div class="mat-mdc-menu-panel">` qui porte réellement
- * `.account-menu__panel` appartient à **sa** vue, pas à celle-ci ; en
- * encapsulation `Emulated` (défaut), les règles compilées de
- * `account-menu.scss` portent un attribut `_ngcontent-*` que ce panneau ne
- * porte jamais — la surface, la bordure, le filet or et les couleurs du
- * menu ne s'appliquaient donc jamais (CSS mort, cf. maquette écran 01).
- * `None` désactive ce scoping ; les classes `.account-menu__*` restent
- * suffisamment préfixées pour ne pas fuiter ailleurs dans l'app.
+ * `encapsulation: None` — required, not cosmetic: `<mat-menu>` is a full
+ * Material component (`ViewEncapsulation.None` on Material's side), and the
+ * `<div class="mat-mdc-menu-panel">` that actually carries
+ * `.account-menu__panel` belongs to **its** view, not this one; with the
+ * default `Emulated` encapsulation, the compiled rules of
+ * `account-menu.scss` carry a `_ngcontent-*` attribute that this panel never
+ * has — the menu's surface, border, gold rule and colours were therefore
+ * never applied (dead CSS, see design screen 01). `None` disables that
+ * scoping; the `.account-menu__*` classes are prefixed enough not to leak
+ * elsewhere in the app.
  */
 @Component({
   selector: 'app-account-menu',
@@ -44,10 +44,10 @@ export type AccountMenuVariant = 'toolbar' | 'drawer';
 export class AccountMenu {
   readonly email = input.required<string | null>();
   readonly variant = input<AccountMenuVariant>('toolbar');
-  /** Émis quand « Notifications » est choisi (le shell referme le drawer). */
+  /** Emitted when a menu entry is chosen (the shell closes the drawer). */
   readonly navigated = output<void>();
 
-  protected readonly menuOuvert = signal(false);
+  protected readonly menuOpen = signal(false);
 
   protected readonly isDrawer = computed(() => this.variant() === 'drawer');
 
@@ -55,7 +55,7 @@ export class AccountMenu {
     this.isDrawer() ? 'account-menu-trigger-drawer' : 'account-menu-trigger',
   );
 
-  protected onNotificationsClick(): void {
+  protected onItemClick(): void {
     this.navigated.emit();
   }
 }

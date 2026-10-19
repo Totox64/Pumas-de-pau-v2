@@ -9,7 +9,7 @@ import { roleGuard } from './core/auth/role.guard';
  *   sent to the `retour` page when it is safe (DT-039), to the home page
  *   otherwise.
  * - `/installation` (PWA guide, DT-037): public.
- * - `/notifications` (per-device Web Push setting): logged-in users
+ * - `/profil` (self-service profile) and `/notifications` (per-device Web Push setting): logged-in users
  *   (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/espace-coach` needs `coach`, `/bureau-admin`
  *   needs `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements`
@@ -58,6 +58,15 @@ export const appRoutes: Route[] = [
     title: "Installer l'application",
     loadComponent: () =>
       import('./pages/installation/installation').then((m) => m.Installation),
+  },
+  {
+    // Logged-in users only (authGuard): self-service profile, reached through
+    // the shell account menu and the home banner.
+    path: 'profil',
+    title: 'Mon profil',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/profile/profile').then((m) => m.Profile),
   },
   {
     // Logged-in users only (authGuard): per-device setting of the account,

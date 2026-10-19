@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Page } from '../../shared/page/page';
 
 /** Home page. A logged-in user **without a role** sees the "waiting for access" banner (design screen 08). */
 @Component({
   selector: 'app-home',
-  imports: [Page],
+  imports: [Page, RouterLink],
   template: `
     @if (waitingForRoles()) {
       <app-page
@@ -18,7 +19,8 @@ import { Page } from '../../shared/page/page';
           <p>
             Le bureau est informé de votre inscription et doit vous attribuer un
             rôle. En attendant, vous avez accès aux informations publiques du
-            club et à votre profil.
+            club et à
+            <a routerLink="/profil">votre profil</a>.
           </p>
         </div>
       </app-page>
