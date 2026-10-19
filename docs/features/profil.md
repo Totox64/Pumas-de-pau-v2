@@ -1,0 +1,149 @@
+# Mon profil (profil en self-service)
+
+## Résumé
+Tout compte connecté, avec ou sans rôle, dispose d'une page `/profil` où il
+consulte et corrige ses propres données (identité, email, mot de passe,
+contacts parents s'il est mineur) et lit les données gérées par le club.
+
+## Pourquoi
+Rendre chaque membre autonome sur ses données sans passer par le bureau
+([DF-012](../decisions/decisions-fonctionnelles.md)). La minimisation RGPD
+impose de ne conserver les contacts parents que tant que le compte est mineur
+([DF-006](../decisions/decisions-fonctionnelles.md)). Côté technique, les
+endpoints `/profil` sont séparés de `PUT /users/:id` pour qu'une écriture
+self-service ne puisse jamais toucher rôles, licence ou équipes
+([DT-045](../decisions/decisions-techniques.md)) ; `MIN_PASSWORD_LENGTH` est
+partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
+
+## Comment ça marche
+
+### Page `/profil`
+- Route protégée par `authGuard` seul (aucun rôle requis), titre « Mon
+  profil ». Points d'entrée : entrée « Mon profil » du menu du compte (barre et
+  tiroir du shell) et lien « votre profil » du bandeau d'accueil d'un compte
+  sans rôle.
+- Un seul formulaire, enregistré par un seul `PUT /profil` (remplacement
+  complet) : carte **Identité** (prénom, nom, date de naissance ; âge et
+  mention « Mineur » issus du profil enregistré, pas de la saisie en cours),
+  carte **Connexion** (email ; le champ « mot de passe actuel » est exigé
+  quand l'email change), carte **Contacts parents** (mineurs seulement).
+- **Contacts parents** : 0 à 2 contacts, chacun avec prénom, nom et au moins
+  un téléphone ou un email. Une mention rappelle qu'ils ne sont visibles que
+  du titulaire sur cette page et qu'ils sont effacés à 18 ans.
+- Section **Informations du club**, en lecture seule : rôles, catégorie,
+  équipes, numéro de licence, diplômes (les diplômes périmés restent affichés
+  avec leur statut).
+- Bloc **Changer le mot de passe** (`password-change`), formulaire distinct :
+  mot de passe actuel + nouveau mot de passe (≥ `MIN_PASSWORD_LENGTH`). Le
+  formulaire est réinitialisé après succès.
+- Les textes d'interface vouvoient l'utilisateur.
+
+### API
+Les trois endpoints agissent toujours sur le compte de la session
+(`session.userId`), jamais sur un identifiant fourni (DT-006). Ils exigent
+`requireAuth`.
+
+| Endpoint | Rôle |
+|----------|------|
+| `GET /profil` | `200 {profile}` : identité, `age`, `minor`, rôles, licence, catégorie, équipes, diplômes (avec validité), contacts parents. |
+| `PUT /profil` | Remplacement complet de `firstName`, `lastName`, `birthDate`, `email`, `guardians` (+ `currentPassword` si l'email change). Liste blanche de champs. `200 {profile}`. |
+| `PUT /profil/mot-de-passe` | `{currentPassword, newPassword}` ; `204` sans corps. |
+
+Ordre des contrôles de `PUT /profil` : validation du corps (400), compte
+toujours présent (401), refus mineur → majeur (403), mot de passe actuel si
+l'email change (403), unicité de l'email à l'enregistrement (409). Le mot de
+passe est donc vérifié **avant** l'unicité : l'endpoint ne révèle jamais
+si un email est déjà inscrit à qui ne connaît pas le mot de passe du compte.
+
+`PUT /profil/mot-de-passe` : corps invalide ou nouveau mot de passe trop court
+(400), mauvais mot de passe actuel (403). Après changement, toutes les
+**autres** sessions du compte sont révoquées (`revokeOtherSessions`), la
+session courante est conservée.
+
+Un compte supprimé alors que sa session est encore valide reçoit `401` et la
+session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
+
+### Données
+- Table **`user_guardians`** (migration `0011_user_guardians.sql`, appliquée
+  par wrangler/CI) : clé primaire `(user_id, position)` avec `position` 1 ou 2,
+  prénom, nom, téléphone, email, `CHECK (téléphone OU email)`, suppression en
+  cascade avec le compte.
+- Accès via `ProfileRepository` (enregistrement de l'identité, de l'email et
+  des contacts ; changement de mot de passe ; purge) et lecture assemblée par
+  `loadProfile`.
+- Contrat dans `libs/shared-contracts` : `ProfileDto`, `GuardianDto`,
+  `UpdateProfileRequest`, `ChangePasswordRequest`, `MAX_GUARDIANS` (2),
+  `parseGuardian(s)`, `isValidPhone` (6 à 20 caractères : chiffres, espaces,
+  points, tirets, `+` initial optionnel), `validEmail`, `MIN_PASSWORD_LENGTH`
+  (8), `adultBirthDateCutoff` (borne partagée avec `isMinorAt`).
+
+### Règles
+- **Modifiable** : prénom, nom, date de naissance, email, mot de passe,
+  contacts parents. **Lecture seule** : rôles, catégorie, équipes, licence,
+  diplômes (gérés par le bureau / l'`officiel-admin`).
+- **Passage mineur → majeur refusé** : un mineur ne peut pas saisir une date
+  de naissance qui le rendrait majeur (`403 MINOR_TO_ADULT_FORBIDDEN`) ; seul le
+  bureau le peut, depuis `/comptes`.
+- **Cycle de vie des contacts parents**, effacés dès que le compte est majeur :
+  - à l'écriture : `PUT /profil` n'enregistre aucun contact si le compte est
+    majeur après modification ; `PUT /users/:id` (bureau) les supprime si la
+    date de naissance corrigée rend le compte majeur ;
+  - à la lecture : les contacts d'un compte devenu majeur sont filtrés (jamais
+    renvoyés) ;
+  - chaque heure : le Cron Trigger existant (celui des notifications push,
+    chaque minute) exécute aussi la purge à la minute 0 UTC, sans nouvelle
+    chaîne cron. Une panne de l'une des deux tâches n'empêche pas l'autre.
+  Une ligne peut donc subsister en base au plus une heure après la majorité,
+  mais n'est jamais renvoyée.
+- **Visibilité** : les contacts ne sont lus que par le titulaire, jamais par le
+  bureau ni les coachs, jamais dans une réponse publique.
+- **Email** : effet immédiat, sans vérification par lien (l'application
+  n'envoie aucun email).
+- **Sessions et push** : un changement de mot de passe déconnecte les autres
+  appareils, mais leurs **abonnements push restent en place** ; ils continuent
+  de recevoir des notifications tant qu'ils ne sont pas désabonnés ou purgés
+  (voir [`notifications-push.md`](notifications-push.md)).
+
+### Codes d'erreur
+| Code | HTTP | Cas |
+|------|------|-----|
+| `VALIDATION_ERROR` | 400 | Corps invalide, contact incomplet ou plus de 2 contacts, mot de passe trop court |
+| `UNAUTHENTICATED` | 401 | Pas de session, ou compte supprimé |
+| `INVALID_CURRENT_PASSWORD` | 403 | Mot de passe actuel absent ou faux (changement d'email ou de mot de passe) |
+| `MINOR_TO_ADULT_FORBIDDEN` | 403 | Mineur tentant de se rendre majeur |
+| `EMAIL_ALREADY_USED` | 409 | Email déjà pris |
+
+## Comment l'utiliser
+- Utilisateur : menu du compte → « Mon profil », modifier puis enregistrer ;
+  bloc « Changer le mot de passe » en bas de page.
+- Front : `ProfileService` (`apps/web/src/app/core/profile/`) porte les appels
+  `/profil`.
+- `GET /auth/me` renvoie le résumé de session (rôles figés), pas le profil
+  complet.
+
+## Périmètre & limites connues
+- Chacun ne voit que **son** profil ; pas de profil d'autrui pour les admins.
+- Pas de récupération de mot de passe oublié, pas de vérification d'email par
+  lien, pas de demande de correction des données gérées par le club.
+- **Aucune limitation des essais** sur le mot de passe actuel (pas de
+  throttling dans l'API), assumée dans DT-045.
+- Numéro de licence non modifiable par le titulaire.
+
+## Références
+- API : `apps/api/src/routes/profile.ts`, `apps/api/src/profile/`
+  (`profile-repository.ts`, `profile-projection.ts`, `profile-request.ts`),
+  `apps/api/src/auth/orphaned-session.ts`, `revokeOtherSessions` dans
+  `apps/api/src/auth/session.ts`, purge dans `apps/api/src/scheduled.ts`,
+  suppression côté bureau dans `apps/api/src/routes/users.ts`.
+- Migration : `migrations/0011_user_guardians.sql`.
+- Contrat : `libs/shared-contracts/src/lib/profile.ts`, `auth.ts`,
+  `birth-date.ts`.
+- Front : `apps/web/src/app/pages/profile/` (`profile`, `password-change`),
+  `apps/web/src/app/core/profile/profile.service.ts`,
+  `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
+- Décisions : DF-012, DF-006, DT-045, DT-023, DT-006, DT-043.
+- Voir aussi [`comptes.md`](comptes.md),
+  [`identite-et-droits.md`](identite-et-droits.md).
+
+## Dernière mise à jour
+2026-10-19

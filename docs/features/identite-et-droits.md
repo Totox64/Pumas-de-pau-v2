@@ -44,7 +44,7 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
-| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ 8 caractères + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
+| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ `MIN_PASSWORD_LENGTH` (8, constante de `shared-contracts`) + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
 | `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés »). |
 | `POST /auth/logout` | — | Détruit la session (KV) et efface le cookie. `204` sans corps. |
 | `GET /auth/me` | authentifié (`requireAuth`) | Retourne le profil courant, avec les **rôles figés dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
@@ -260,7 +260,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   la page demandée (ex. un `bureau-admin` à la session expirée qui clique sur
   la notification « nouveau compte » retrouve `/comptes?filtre=sans-role`).
 - **Consulter son profil courant** : `GET /auth/me` (ou
-  `AuthService.currentUser` / `.roles()` côté front une fois hydraté).
+  `AuthService.currentUser` / `.roles()` côté front une fois hydraté) pour le
+  résumé de session ; la page `/profil` et `GET /profil` donnent le profil
+  complet et permettent de modifier identité, email et mot de passe
+  ([`profil.md`](profil.md)).
 - **Protéger une nouvelle route API** : appliquer le middleware
   `requireRole(<rôle>)` (un seul rôle), `requireAnyRole(<rôle1>, <rôle2>, …)`
   (plusieurs rôles indépendants acceptés) ou `requireAuth` (« juste
@@ -293,7 +296,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (`API_BASE_URL`) avec un défaut de requêtes relatives à l'origine ; le vrai
   mécanisme de configuration par environnement reste à mettre en place avant
   déploiement multi-domaine.
-- Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre.
+- Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre ;
+  le changement de mot de passe d'un utilisateur connecté se fait depuis
+  `/profil`.
 - La page `coach-space` reste une page de **démonstration** (preuve du
   cloisonnement), pas un écran métier définitif.
 
@@ -333,4 +338,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-17
+2026-10-19

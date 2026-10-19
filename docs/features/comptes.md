@@ -43,7 +43,8 @@ de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
 bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`)
 expliquant que « Le bureau est informé de votre inscription et doit vous
 attribuer un rôle. En attendant, vous avez accès aux informations publiques
-du club et à votre profil. » : l'inscription déclenche une notification push
+du club et à votre profil. » (« votre profil » est un lien vers
+`/profil`, voir [`profil.md`](profil.md)) : l'inscription déclenche une notification push
 aux `bureau-admin`
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
 [`notifications-push.md`](notifications-push.md)).
@@ -187,7 +188,8 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   connecter. ». Le formulaire est sous un titre de page `app-page`
   (sur-titre « Mon compte », largeur `narrow`).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
-  plutôt que l'accueil standard.
+  plutôt que l'accueil standard ; « votre profil » y est un lien vers `/profil`
+  ([`profil.md`](profil.md)).
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
   `bureau-admin`, aux côtés de « Espace coach » (si `coach`) et
   « Bureau admin » (si `bureau-admin`).
@@ -269,7 +271,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
   ni éditable) ; pas de création automatique de fiche joueur associée.
 - Pas de création de compte, de changement d'email ni de réinitialisation de
-  mot de passe depuis la page comptes.
+  mot de passe depuis la page comptes ; chaque titulaire modifie lui-même son
+  email et son mot de passe depuis `/profil` ([`profil.md`](profil.md)). Seul
+  le bureau peut faire passer un mineur à une date de naissance de majeur.
 - Les équipes liées à un compte (`user_teams`) sont une simple liste, sans
   qualificatif de capacité (on ne distingue pas « joueur de telle équipe » de
   « coach de telle équipe ») et ne sont **pas synchronisées** avec
@@ -318,4 +322,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-17
+2026-10-19
