@@ -1,10 +1,5 @@
 import type { AccountDto } from '@pumas/shared-contracts';
-import {
-  countWithoutRole,
-  matchesFilter,
-  matchesSearch,
-  sortAccounts,
-} from './account-filters';
+import { matchesFilter, matchesSearch, sortAccounts } from './account-filters';
 
 const base: AccountDto = {
   id: '1',
@@ -69,8 +64,5 @@ describe('account-filters', () => {
     );
     expect(sortAccounts(list, 'age', 'desc')[0].id).toBe('2');
     expect(list[0].id).toBe('1');
-  });
-  it('compte les comptes sans rôle', () => {
-    expect(countWithoutRole([base, accented, none])).toBe(1);
   });
 });

@@ -275,15 +275,13 @@ describe('Comptes (page bureau-admin)', () => {
     );
   });
 
-  it('résume les comptes sans rôle', () => {
+  it('n’affiche aucun compteur de comptes sous le titre', () => {
     const { el } = setup();
-    const summary =
-      el.querySelector('[data-testid="summary"]')?.textContent ?? '';
-    expect(summary).toContain('3 comptes');
-    expect(summary).toContain('1 sans rôle');
+    expect(el.querySelector('[data-testid="summary"]')).toBeNull();
+    expect(el.textContent).not.toContain('3 comptes');
   });
 
-  it('en-tête : h1 « Comptes », fil d’Ariane bureau, résumé et recherche dans app-page', () => {
+  it('en-tête : h1 « Comptes », fil d’Ariane bureau et recherche dans app-page', () => {
     const { el } = setup();
     expect(el.querySelector('h1')?.textContent).toContain('Comptes');
     const links = Array.from(el.querySelectorAll('nav a')).map((a) =>
@@ -291,9 +289,6 @@ describe('Comptes (page bureau-admin)', () => {
     );
     expect(links).toEqual(['/bureau-admin']);
     expect(el.querySelector('.page__kicker')).toBeNull();
-    expect(el.querySelector('.page__summary')?.textContent).toContain(
-      'sans rôle',
-    );
     expect(
       el.querySelector('.page__actions input[type="search"]'),
     ).not.toBeNull();

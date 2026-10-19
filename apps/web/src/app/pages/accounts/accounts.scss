@@ -7,7 +7,7 @@
 }
 .accounts__search {
   min-width: 260px;
-  // Compact: the actions sit under the summary, the search takes the width.
+  // Compact: the actions sit under the heading, the search takes the width.
   @media (max-width: 959.98px) {
     width: 100%;
   }

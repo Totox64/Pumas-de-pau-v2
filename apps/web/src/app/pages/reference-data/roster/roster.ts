@@ -32,7 +32,7 @@ export class Roster implements OnInit {
   /**
    * The roster is reached from Reference data › Teams: a `bureau-admin`
    * follows that trail. A coach without `bureau-admin` cannot open those
-   * pages, so their trail stops at the coach space.
+   * pages, so they get no trail.
    */
   protected readonly breadcrumb = computed<readonly Crumb[]>(() =>
     hasRole(this.auth.roles(), 'bureau-admin')
@@ -40,7 +40,7 @@ export class Roster implements OnInit {
           ...REFERENCE_DATA_BREADCRUMB,
           { label: 'Équipes', link: '/referentiel/equipes' },
         ]
-      : [{ label: 'Espace coach', link: '/espace-coach' }],
+      : [],
   );
   protected readonly roster = signal<EffectifDto | null>(null);
   protected readonly heading = computed(() => {

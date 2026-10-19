@@ -1,14 +1,5 @@
 <app-page heading="Événements">
-  @if (!noTeams() && !loadError()) {
-  <p pageSummary class="ev__summary" data-testid="summary">
-    {{ counts().total }} événement{{ counts().total > 1 ? 's' : '' }} {{ view()
-    === 'mois' ? 'en ' + monthName() : (period() === 'upcoming' ? 'à venir' :
-    'passés') }} · <strong>{{ counts().matches }}</strong> match{{
-    counts().matches > 1 ? 's' : '' }} ·
-    <strong>{{ counts().trainings }}</strong> entraînement{{ counts().trainings
-    > 1 ? 's' : '' }}
-  </p>
-  } @if (!isBureauAdmin() && teams().length > 0) {
+  @if (!isBureauAdmin() && teams().length > 0) {
   <p pageSummary class="ev__summary" data-testid="my-teams">
     Vos équipes : <strong>{{ myTeamsLabel() }}</strong>
   </p>

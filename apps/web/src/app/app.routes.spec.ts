@@ -104,11 +104,11 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       harness,
       httpMock,
       authService,
-      '/espace-coach',
+      '/bureau-admin',
       null,
     );
 
-    expect(router.url).toBe('/login?retour=%2Fespace-coach');
+    expect(router.url).toBe('/login?retour=%2Fbureau-admin');
   });
 
   it("(b) un coach est bloqué sur l'espace bureau-admin", async () => {
@@ -139,7 +139,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/bureau-admin');
   });
 
-  it('(d) un coach accède à l’espace coach', async () => {
+  it('(d) /espace-coach n’existe pas : un coach tombe sur la page introuvable', async () => {
     const harness = await RouterTestingHarness.create();
 
     await navigateWithSession(
@@ -151,20 +151,9 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     );
 
     expect(router.url).toBe('/espace-coach');
-  });
-
-  it('(d2) un bureau-admin sans rôle coach n’atteint pas /espace-coach (rôles indépendants, pas de hiérarchie)', async () => {
-    const harness = await RouterTestingHarness.create();
-
-    await navigateWithSession(
-      harness,
-      httpMock,
-      authService,
-      '/espace-coach',
-      ADMIN,
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Page introuvable',
     );
-
-    expect(router.url).toBe('/access-denied');
   });
 
   it('(e) /evenements est ouvert à un coach, un bureau-admin, un officiel et un officiel-admin, chacun seul, fermé à un joueur seul', async () => {

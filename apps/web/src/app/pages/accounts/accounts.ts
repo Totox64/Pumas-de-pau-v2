@@ -29,7 +29,6 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import {
-  countWithoutRole,
   matchesFilter,
   matchesSearch,
   sortAccounts,
@@ -147,9 +146,6 @@ export class Accounts implements OnInit {
       this.sortKey(),
       this.sortDir(),
     ),
-  );
-  protected readonly withoutRole = computed(() =>
-    countWithoutRole(this.accounts()),
   );
   protected readonly categoryName = computed<Record<string, string>>(() =>
     Object.fromEntries(this.categories().map((c) => [c.id, c.name])),

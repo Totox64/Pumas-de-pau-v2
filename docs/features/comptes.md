@@ -31,7 +31,7 @@ hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 | Rôle | Accès |
 |------|-------|
 | `joueur` | Rien de plus qu'un compte sans rôle pour l'instant — prépare un futur chantier convocations/présence. |
-| `coach` | Espace coach et effectifs **nominatifs** (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
+| `coach` | Planifie les événements de ses équipes et voit les effectifs **nominatifs** des équipes (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
 | `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
 | `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
@@ -124,7 +124,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
   email), `matchesFilter` (par rôle ou `sans-role`, sur le type
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
-  colonne avec repli sur le nom), `countWithoutRole`.
+  colonne avec repli sur le nom).
 - `pages/accounts/` : la page `Accounts` (route `/comptes`, `canActivate:
   [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px (il
   demande ~1130 px) et **cartes** en dessous, en grille auto-remplie de
@@ -134,8 +134,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   l'en-tête trié) ; en cartes, une barre de tri au-dessus de la grille
   (chips de clé : nom, prénom, naissance, âge, licence ; bouton de sens)
   porte le même état de tri, un nouveau clic sur la clé active la laissant
-  sélectionnée (`keepChipSelected`) ; un bandeau de synthèse affiche le
-  nombre de comptes et de comptes sans rôle ; chaque ligne/carte signale
+  sélectionnée (`keepChipSelected`) ; chaque ligne/carte signale
   visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
   (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
   admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
@@ -189,8 +188,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
   plutôt que l'accueil standard.
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
-  `bureau-admin`, aux côtés de « Espace coach » (si `coach`) et
-  « Bureau admin » (si `bureau-admin`).
+  `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`).
 
 ## API comptes (`apps/api/src/routes/users.ts`)
 
@@ -318,4 +316,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-17
+2026-10-19

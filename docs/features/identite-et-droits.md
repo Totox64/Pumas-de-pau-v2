@@ -27,7 +27,7 @@ plusieurs ou aucun (source de vérité :
 |------|------------|
 | `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session — pas un rôle. |
 | `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
-| `coach` | Accède en plus aux écrans de gestion d'équipe et à l'effectif nominatif. |
+| `coach` | Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes. |
 | `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
@@ -191,13 +191,12 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
     rôle requis.
   - `not-found/` : page « Page introuvable » de la route générique `**`
     (adresse inconnue, gardée telle quelle dans la barre d'adresse).
-  - `coach-space/` : page protégée par `roleGuard('coach')`.
   - `bureau-admin-hub/` : hub bureau-admin (référentiel + comptes), protégé
     par `roleGuard('bureau-admin')`.
 - **Intégration au shell** (`app.ts` / `app.html` / `app.scss`) : entrées de
-  navigation conditionnelles par rôle (« Espace coach », « Bureau admin »,
-  « Comptes »), pilotées par `AuthService`/`hasRole` — en liens en ligne au
-  format étendu (≥ 960 px), en menu latéral superposé au format compact.
+  navigation conditionnelles par rôle (« Bureau admin », « Comptes »),
+  pilotées par `AuthService`/`hasRole` — en liens en ligne au format étendu
+  (≥ 960 px), en menu latéral superposé au format compact.
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Admin
   officiels · Coach · Officiel · Joueur). Les badges nommés en ligne sont
@@ -243,10 +242,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Échap, backdrop et restauration du focus.
 - **Routing** (`apps/web/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ;
-  `/espace-coach` protégée par `roleGuard('coach')` ; `/bureau-admin`
-  protégée par `roleGuard('bureau-admin')`, `/comptes` aussi par
-  `roleGuard('bureau-admin')` ; toute autre adresse
-  affiche `not-found/` (route `**`, toujours en dernier).
+  `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
+  par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
+  (route `**`, toujours en dernier).
 
 ## Comment l'utiliser
 
@@ -294,8 +292,6 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   mécanisme de configuration par environnement reste à mettre en place avant
   déploiement multi-domaine.
 - Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre.
-- La page `coach-space` reste une page de **démonstration** (preuve du
-  cloisonnement), pas un écran métier définitif.
 
 ## Références
 
@@ -319,8 +315,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
   `role-label.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,
-  `access-denied/`, `not-found/`,
-  `coach-space/`, `bureau-admin-hub/`),
+  `access-denied/`, `not-found/`, `bureau-admin-hub/`),
   `apps/web/src/app/app.routes.ts`, `apps/web/src/main.ts`,
   `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/web/src/app/core/navigation/page-title.strategy.ts`.
@@ -333,4 +328,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-17
+2026-10-19
