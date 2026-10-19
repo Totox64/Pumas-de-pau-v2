@@ -1,0 +1,205 @@
+@use '../../shared/styles/components' as charter;
+
+// "Mon profil" page: mobile-first single column of standard cards (identity,
+// login, guardians, club information), the save action under the form.
+.profile,
+.profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.profile__field {
+  display: block;
+  width: 100%;
+}
+
+.profile__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 var(--space-3);
+
+  @media (min-width: 600px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.profile__age {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--grey-700);
+}
+
+.profile__badge {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  font: var(--mat-sys-label-medium);
+  color: var(--ink);
+}
+
+.profile__guardians {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.profile__notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--grey-50);
+  border-radius: var(--radius-card);
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+
+.profile__guardian {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+
+  legend {
+    padding: 0 var(--space-1);
+    color: var(--grey-700);
+  }
+}
+
+.profile__remove {
+  align-self: flex-start;
+  min-height: 44px;
+  --mat-button-text-label-text-color: var(--loss);
+}
+
+.profile__add {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.profile__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Live region always mounted (announced when the message is inserted).
+.profile__live:empty {
+  display: none;
+}
+
+.profile__success,
+.profile__error,
+.profile__field-error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.profile__success {
+  padding: 10px 12px;
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  color: var(--grey-700);
+}
+
+.profile__error,
+.profile__field-error {
+  color: var(--loss);
+}
+
+.profile__field-error {
+  margin-bottom: var(--space-2);
+}
+
+.profile__save {
+  align-self: flex-start;
+  min-height: 46px;
+  --mat-button-filled-container-color: var(--black);
+  --mat-button-filled-label-text-color: var(--white);
+  --mat-button-filled-container-height: 46px;
+}
+
+.profile__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  dt {
+    font: var(--mat-sys-label-medium);
+    color: var(--grey-700);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.profile__diplomas {
+  margin-top: var(--space-4);
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.profile__subtitle {
+  margin: 0 0 var(--space-2);
+  font: var(--mat-sys-title-small);
+}
+
+.profile__diploma {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--grey-200);
+}
+
+.profile__diploma-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+}
+
+.profile__managed {
+  margin: var(--space-4) 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
+}
+
+.profile__loading {
+  color: var(--grey-400);
+  font: var(--mat-sys-body-small);
+}
+
+.profile__load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border-left: 3px solid var(--loss);
+}
+
+@include charter.standard-cards;
