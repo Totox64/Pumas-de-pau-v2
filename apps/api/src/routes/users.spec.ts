@@ -3,6 +3,7 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
+import { ProfileRepository } from '../profile/profile-repository';
 import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 
 function harness() {
@@ -99,6 +100,48 @@ describe('/users — accès', () => {
 });
 
 describe('PUT /users/:id', () => {
+  async function seedMinorWithGuardian(h: ReturnType<typeof harness>) {
+    const minor = await seed(h.repo, 'minor@x.fr', []);
+    const profile = new ProfileRepository(h.db as unknown as D1Database);
+    await profile.saveProfile(
+      minor,
+      {
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: '2015-01-01',
+        email: 'minor@x.fr',
+      },
+      [{ firstName: 'Anne', lastName: 'B', phone: '0600000000', email: null }],
+    );
+    return { minor, profile };
+  }
+
+  it('efface les contacts quand le bureau rend le compte majeur', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const { minor, profile } = await seedMinorWithGuardian(h);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(
+      `/api/users/${minor}`,
+      json('PUT', { ...BASE, birthDate: '1990-01-01' }),
+    );
+    expect(res.status).toBe(200);
+    expect(await profile.guardiansOf(minor)).toEqual([]);
+  });
+
+  it('garde les contacts quand le compte reste mineur', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const { minor, profile } = await seedMinorWithGuardian(h);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(
+      `/api/users/${minor}`,
+      json('PUT', { ...BASE, birthDate: '2015-06-01' }),
+    );
+    expect(res.status).toBe(200);
+    expect(await profile.guardiansOf(minor)).toHaveLength(1);
+  });
+
   it('remplace tous les champs éditables (200)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
