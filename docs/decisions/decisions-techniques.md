@@ -738,6 +738,24 @@ courant**, pas l'historique du raisonnement.
   requête (volumétrie club) ; un nouveau diplôme impose une migration qui reconstruit `diplomas`
   (référencée par FK : `defer_foreign_keys`) et le suivi de la spec de concordance.
 
+### [DT-045] État local wrangler partagé entre worktrees
+- 2026-10-19 · actée · liens : DT-029 · arbitrage humain
+- **Décision** : `api:dev` et `api:d1-migrate-local` (`apps/api/project.json`)
+  passent `--persist-to` vers `apps/api/.wrangler/state` du **dépôt principal**,
+  calculé par `scripts/wrangler-state-dir.sh` : tous les worktrees partagent la
+  même base D1 locale (et les autres bindings simulés). Toute commande wrangler
+  locale (`d1 execute --local`…) passe par ce même `--persist-to`.
+- **Pourquoi** : chaque worktree démarrait sur une base vide (sans schéma ni
+  comptes), la connexion y échouait en 500.
+- **Écarté** : copier la base dans chaque worktree (copies qui divergent, piège
+  du journal SQLite si le serveur tourne) ; base vierge par worktree (comptes à
+  recréer à chaque fois).
+- **Impact** : une migration jouée depuis une branche modifie la base de tous ;
+  une branche abandonnée peut y laisser son schéma (repartir d'une base propre
+  au besoin). `wrangler dev` n'applique pas les migrations : lancer
+  `api:d1-migrate-local` après un pull qui en ajoute. Un seul `api:dev` à la
+  fois (port 8787).
+
 ---
 
 ## Points ouverts / différés
