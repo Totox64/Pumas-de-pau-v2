@@ -61,7 +61,24 @@ export const AUTH_ERROR_CODES = {
   SELF_DEMOTION_FORBIDDEN: 'SELF_DEMOTION_FORBIDDEN',
   /** The operation would leave zero `bureau-admin` accounts. */
   LAST_ADMIN_FORBIDDEN: 'LAST_ADMIN_FORBIDDEN',
+  /** Wrong current password on a profile email change or password change. */
+  INVALID_CURRENT_PASSWORD: 'INVALID_CURRENT_PASSWORD',
+  /** A minor tries to set a birth date that would make them an adult. */
+  MINOR_TO_ADULT_FORBIDDEN: 'MINOR_TO_ADULT_FORBIDDEN',
 } as const;
+
+/** Minimum password length, enforced at registration and password change. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * Validates an email: trimmed, non-empty, containing `@`. Returns the trimmed,
+ * lower-cased value (emails are stored lower-cased) or `null`.
+ */
+export function validEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const email = value.trim().toLowerCase();
+  return email !== '' && email.includes('@') ? email : null;
+}
 
 /** Union of the authentication / account error codes. */
 export type AuthErrorCode =

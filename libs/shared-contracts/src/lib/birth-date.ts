@@ -26,6 +26,15 @@ export function isMinorAt(birthDate: string, now: Date = new Date()): boolean {
 }
 
 /**
+ * Most recent birth date (ISO `YYYY-MM-DD`) that is already an adult at the
+ * club date of `now`: `birthDate <= cutoff` ⇔ `!isMinorAt(birthDate, now)`.
+ */
+export function adultBirthDateCutoff(now: Date = new Date()): string {
+  const today = clubToday(now);
+  return `${Number(today.slice(0, 4)) - MINOR_AGE_THRESHOLD}${today.slice(4)}`;
+}
+
+/**
  * Validates a plausible ISO `YYYY-MM-DD` birth date: strict format, ISO
  * round-trip (rejects `2015-02-30`), not after the club date, age ≤
  * {@link MAX_PLAUSIBLE_AGE}. Returns the validated value or `null`.
