@@ -187,3 +187,244 @@ describe('GET /profil', () => {
     );
   });
 });
+
+describe('PUT /profil', () => {
+  const adultBirthDate = '1987-07-02';
+  const body = (overrides: Record<string, unknown> = {}) => ({
+    firstName: 'Sophie',
+    lastName: 'Bidegain',
+    birthDate: adultBirthDate,
+    email: 'sophie@x.fr',
+    guardians: [],
+    ...overrides,
+  });
+  const contact = {
+    firstName: 'Paul',
+    lastName: 'Bidegain',
+    phone: '0612345678',
+    email: null,
+  };
+
+  function put(
+    cli: ReturnType<ReturnType<typeof harness>['client']>,
+    payload: unknown,
+  ): Promise<Response> {
+    return cli('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async function errorCode(res: Response): Promise<string> {
+    return ((await res.json()) as { error: { code: string } }).error.code;
+  }
+
+  it('401 sans session', async () => {
+    const h = harness();
+    await seed(h);
+    const res = await put(h.client(), body());
+    expect(res.status).toBe(401);
+  });
+
+  it('remplace prénom, nom et date ; ignore rôles, licence et équipes', async () => {
+    const h = harness();
+    const id = await seed(h);
+    h.db.userRoles.push({ user_id: id, role: 'officiel' });
+    h.db.userTeams.push({ user_id: id, team_id: 't0' });
+    h.db.users[0].licence_number = 42;
+    const res = await put(
+      await login(h),
+      body({
+        firstName: ' Sophia ',
+        lastName: 'Etcheverry',
+        birthDate: '1988-01-15',
+        roles: ['bureau-admin'],
+        licenceNumber: 1,
+        teamIds: ['t1'],
+      }),
+    );
+    expect(res.status).toBe(200);
+    const { profile } = (await res.json()) as ProfileResponse;
+    expect(profile).toMatchObject({
+      firstName: 'Sophia',
+      lastName: 'Etcheverry',
+      birthDate: '1988-01-15',
+      roles: ['officiel'],
+      licenceNumber: 42,
+    });
+    expect(h.db.users[0]).toMatchObject({
+      first_name: 'Sophia',
+      last_name: 'Etcheverry',
+      birth_date: '1988-01-15',
+      licence_number: 42,
+    });
+    expect(h.db.userRoles).toEqual([{ user_id: id, role: 'officiel' }]);
+    expect(h.db.userTeams).toEqual([{ user_id: id, team_id: 't0' }]);
+  });
+
+  it('email identique à la casse et aux espaces près : pas de mot de passe exigé', async () => {
+    const h = harness();
+    await seed(h);
+    const res = await put(await login(h), body({ email: ' Sophie@X.fr ' }));
+    expect(res.status).toBe(200);
+    expect(h.db.users[0].email).toBe('sophie@x.fr');
+  });
+
+  it('changement d’email : 403 sans mot de passe ou avec un mauvais, 200 avec le bon', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+    const missing = await put(cli, body({ email: 'new@x.fr' }));
+    expect(missing.status).toBe(403);
+    expect(await missing.json()).toEqual({
+      error: {
+        code: 'INVALID_CURRENT_PASSWORD',
+        message: 'Mot de passe actuel incorrect.',
+      },
+    });
+    const wrong = await put(
+      cli,
+      body({ email: 'new@x.fr', currentPassword: 'wrong-password' }),
+    );
+    expect(wrong.status).toBe(403);
+    expect(await errorCode(wrong)).toBe('INVALID_CURRENT_PASSWORD');
+    expect(h.db.users[0].email).toBe('sophie@x.fr');
+
+    const ok = await put(
+      cli,
+      body({ email: 'New@X.fr', currentPassword: 'password123' }),
+    );
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as ProfileResponse).profile.email).toBe(
+      'new@x.fr',
+    );
+    const relogin = await h.client()('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'new@x.fr', password: 'password123' }),
+    });
+    expect(relogin.status).toBe(200);
+  });
+
+  it('email d’un autre compte : mauvais mot de passe → 403, bon → 409 sans rien modifier', async () => {
+    const h = harness();
+    await seed(h);
+    await h.repo.create({
+      email: 'other@x.fr',
+      password: await hashPassword('password456'),
+      firstName: 'Other',
+      lastName: 'Account',
+      birthDate: adultBirthDate,
+    });
+    const cli = await login(h);
+    const wrong = await put(
+      cli,
+      body({
+        firstName: 'Changed',
+        email: 'other@x.fr',
+        currentPassword: 'wrong-password',
+      }),
+    );
+    expect(wrong.status).toBe(403);
+    expect(await errorCode(wrong)).toBe('INVALID_CURRENT_PASSWORD');
+
+    const taken = await put(
+      cli,
+      body({
+        firstName: 'Changed',
+        email: 'other@x.fr',
+        currentPassword: 'password123',
+      }),
+    );
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toEqual({
+      error: {
+        code: 'EMAIL_ALREADY_USED',
+        message: 'Cet email est déjà utilisé.',
+      },
+    });
+    const sophie = h.db.users.find((u) => u.email === 'sophie@x.fr');
+    expect(sophie?.first_name).toBe('Sophie');
+  });
+
+  it('mineur qui se déclare majeur : 403 MINOR_TO_ADULT_FORBIDDEN, date inchangée', async () => {
+    const h = harness();
+    const minorBirthDate = yearsAgo(14);
+    await seed(h, minorBirthDate);
+    const res = await put(await login(h), body({ birthDate: '1990-03-01' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'MINOR_TO_ADULT_FORBIDDEN',
+        message:
+          'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
+      },
+    });
+    expect(h.db.users[0].birth_date).toBe(minorBirthDate);
+  });
+
+  it('majeur qui se déclare mineur avec un contact : 200, contact enregistré', async () => {
+    const h = harness();
+    const id = await seed(h);
+    const res = await put(
+      await login(h),
+      body({ birthDate: yearsAgo(14), guardians: [contact] }),
+    );
+    expect(res.status).toBe(200);
+    const { profile } = (await res.json()) as ProfileResponse;
+    expect(profile.minor).toBe(true);
+    expect(profile.guardians).toEqual([contact]);
+    expect(h.db.userGuardians).toEqual([
+      {
+        user_id: id,
+        position: 1,
+        first_name: 'Paul',
+        last_name: 'Bidegain',
+        phone: '0612345678',
+        email: null,
+      },
+    ]);
+  });
+
+  it('majeur qui envoie des contacts : 200, aucun contact enregistré', async () => {
+    const h = harness();
+    const id = await seed(h);
+    h.db.userGuardians.push(guardianRow(id));
+    const res = await put(await login(h), body({ guardians: [contact] }));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as ProfileResponse).profile.guardians).toEqual(
+      [],
+    );
+    expect(h.db.userGuardians).toEqual([]);
+  });
+
+  it.each([
+    ['3 contacts', { guardians: [contact, contact, contact] }],
+    [
+      'contact sans téléphone ni email',
+      { guardians: [{ ...contact, phone: null }] },
+    ],
+    ['prénom vide', { firstName: ' ' }],
+    ['currentPassword non-chaîne', { currentPassword: 42 }],
+  ])('400 VALIDATION_ERROR : %s', async (_label, overrides) => {
+    const h = harness();
+    const minorBirthDate = yearsAgo(14);
+    await seed(h, minorBirthDate);
+    const res = await put(
+      await login(h),
+      body({ birthDate: minorBirthDate, ...overrides }),
+    );
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe('VALIDATION_ERROR');
+  });
+
+  it('401 si le compte a été supprimé après la connexion', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+    h.db.users.length = 0;
+    const res = await put(cli, body());
+    expect(res.status).toBe(401);
+  });
+});
