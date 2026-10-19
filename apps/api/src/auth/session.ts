@@ -2,10 +2,10 @@ import type { Role } from '@pumas/shared-contracts';
 import type { UserRecord } from './users';
 
 /**
- * Sessions en **KV** (DT-004/005). La session **fige les rôles au login** :
- * un changement en base ne s'applique qu'à la prochaine connexion. Un index
- * `user-sessions:<userId>` (liste d'ids) permet de **révoquer toutes les
- * sessions** d'un compte à sa suppression.
+ * Sessions in **KV** (DT-004/005). A session **freezes the roles at login**:
+ * a database change only applies at the next login. A
+ * `user-sessions:<userId>` index (list of ids) allows **revoking every
+ * session** of an account, e.g. when it is deleted.
  */
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -52,7 +52,7 @@ async function writeIndex(
   });
 }
 
-/** Crée une session (rôles figés) et l'ajoute à l'index utilisateur. */
+/** Creates a session (frozen roles) and adds it to the user index. */
 export async function createSession(
   kv: KVNamespace,
   user: UserRecord,
@@ -73,7 +73,7 @@ export async function createSession(
   return sessionId;
 }
 
-/** Récupère une session, ou `null`. */
+/** Returns a session, or `null`. */
 export async function getSession(
   kv: KVNamespace,
   sessionId: string,
@@ -87,7 +87,7 @@ export async function getSession(
   }
 }
 
-/** Détruit une session (logout) et la retire de l'index utilisateur. */
+/** Destroys a session (logout) and removes it from the user index. */
 export async function destroySession(
   kv: KVNamespace,
   sessionId: string,
@@ -104,7 +104,7 @@ export async function destroySession(
   }
 }
 
-/** Révoque **toutes** les sessions d'un compte (suppression du compte). */
+/** Revokes **every** session of an account (account deletion). */
 export async function revokeUserSessions(
   kv: KVNamespace,
   userId: string,
@@ -112,4 +112,27 @@ export async function revokeUserSessions(
   const ids = await readIndex(kv, userId);
   await Promise.all(ids.map((id) => kv.delete(KEY_PREFIX + id)));
   await kv.delete(USER_INDEX_PREFIX + userId);
+}
+
+/**
+ * Revokes every session of an account except `keepSessionId` (password
+ * change). The index is rewritten to the kept session only, or deleted when
+ * that session was not indexed.
+ */
+export async function revokeOtherSessions(
+  kv: KVNamespace,
+  userId: string,
+  keepSessionId: string,
+): Promise<void> {
+  const ids = await readIndex(kv, userId);
+  await Promise.all(
+    ids
+      .filter((id) => id !== keepSessionId)
+      .map((id) => kv.delete(KEY_PREFIX + id)),
+  );
+  if (ids.includes(keepSessionId)) {
+    await writeIndex(kv, userId, [keepSessionId]);
+  } else {
+    await kv.delete(USER_INDEX_PREFIX + userId);
+  }
 }
