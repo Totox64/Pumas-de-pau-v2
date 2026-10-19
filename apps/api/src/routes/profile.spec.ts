@@ -428,3 +428,104 @@ describe('PUT /profil', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('PUT /profil/mot-de-passe', () => {
+  const put = (
+    cli: Awaited<ReturnType<typeof login>>,
+    body: unknown,
+  ): Promise<Response> =>
+    cli('/api/profil/mot-de-passe', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const tryLogin = async (h: ReturnType<typeof harness>, password: string) =>
+    (
+      await h.client()('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'sophie@x.fr', password }),
+      })
+    ).status;
+
+  it('401 sans session', async () => {
+    const h = harness();
+    const res = await put(h.client(), {
+      currentPassword: 'password123',
+      newPassword: 'nouveau-mdp-1',
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('change le mot de passe et révoque les autres sessions seulement', async () => {
+    const h = harness();
+    await seed(h);
+    const a = await login(h);
+    const b = await login(h);
+
+    const res = await put(a, {
+      currentPassword: 'password123',
+      newPassword: 'nouveau-mdp-1',
+    });
+
+    expect(res.status).toBe(204);
+    expect((await a('/api/profil')).status).toBe(200);
+    expect((await b('/api/profil')).status).toBe(401);
+    expect(await tryLogin(h, 'password123')).toBe(401);
+    expect(await tryLogin(h, 'nouveau-mdp-1')).toBe(200);
+  });
+
+  it('mauvais mot de passe actuel : 403, ancien mot de passe inchangé', async () => {
+    const h = harness();
+    await seed(h);
+    const a = await login(h);
+
+    const res = await put(a, {
+      currentPassword: 'faux-mot-de-passe',
+      newPassword: 'nouveau-mdp-1',
+    });
+
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'INVALID_CURRENT_PASSWORD',
+    );
+    expect(await tryLogin(h, 'password123')).toBe(200);
+    expect(await tryLogin(h, 'nouveau-mdp-1')).toBe(401);
+  });
+
+  it('nouveau mot de passe de 7 caractères : 400', async () => {
+    const h = harness();
+    await seed(h);
+    const a = await login(h);
+
+    const res = await put(a, {
+      currentPassword: 'password123',
+      newPassword: '1234567',
+    });
+
+    expect(res.status).toBe(400);
+    expect(await tryLogin(h, 'password123')).toBe(200);
+  });
+
+  it('corps invalide : 400', async () => {
+    const h = harness();
+    await seed(h);
+    const a = await login(h);
+    expect((await put(a, { currentPassword: 'password123' })).status).toBe(400);
+    expect((await put(a, { currentPassword: 1, newPassword: 2 })).status).toBe(
+      400,
+    );
+  });
+
+  it('401 si le compte a été supprimé après la connexion', async () => {
+    const h = harness();
+    await seed(h);
+    const a = await login(h);
+    h.db.users.length = 0;
+    const res = await put(a, {
+      currentPassword: 'password123',
+      newPassword: 'nouveau-mdp-1',
+    });
+    expect(res.status).toBe(401);
+  });
+});

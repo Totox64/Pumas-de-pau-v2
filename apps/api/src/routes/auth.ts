@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  MIN_PASSWORD_LENGTH,
+  validBirthDate,
+  validEmail,
+} from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
@@ -36,7 +41,6 @@ import { rejectOrphanedSession } from '../auth/orphaned-session';
  * enumeration), roles **frozen at login** in the session (reflected at the
  * next session, US-001 criterion).
  */
-const MIN_PASSWORD_LENGTH = 8;
 
 /** Dummy hash used to equalise the response time when the email is unknown
  * (limits the timing oracle for account enumeration). */
@@ -62,9 +66,9 @@ function parseCredentials(body: unknown): Credentials | null {
   if (typeof body !== 'object' || body === null) return null;
   const { email, password } = body as Record<string, unknown>;
   if (typeof email !== 'string' || typeof password !== 'string') return null;
-  const trimmed = email.trim();
-  if (trimmed.length === 0 || !trimmed.includes('@')) return null;
-  return { email: trimmed, password };
+  const normalised = validEmail(email);
+  if (normalised === null) return null;
+  return { email: normalised, password };
 }
 
 /** Returns a non-empty (trimmed) string or `null`. */
