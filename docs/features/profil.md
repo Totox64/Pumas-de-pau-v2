@@ -108,8 +108,9 @@ session courante est conservée.
 Un compte supprimé alors que sa session est encore valide reçoit `401` et la
 session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). Sur
 la page, un `401` (chargement, enregistrement, changement de mot de passe, ou
-session disparue au rafraîchissement qui suit un enregistrement) efface la session locale et renvoie vers
-`/login?retour=/profil`.
+session disparue au rafraîchissement qui suit un enregistrement) efface la
+session locale et renvoie vers `/login?retour=/profil` ; reçu après avoir
+quitté la page, il efface seulement la session locale, sans naviguer.
 
 ### Données
 - Table **`user_guardians`** (migration `0011_user_guardians.sql`, appliquée

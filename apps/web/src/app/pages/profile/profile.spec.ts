@@ -4,7 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -254,6 +254,37 @@ describe('Profile (page /profil)', () => {
 
       expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
       expectSentToLogin(navigate);
+    });
+
+    it('ne redirige plus une fois la page quittée', () => {
+      const { fixture, compiled, auth, navigate } = setup();
+      const late = new Subject<null>();
+      auth.refresh.mockReturnValue(late);
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      expect(auth.refresh).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+
+      late.next(null);
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('efface la session sans naviguer sur un 401 reçu après le départ', () => {
+      const { fixture, compiled, profileService, auth, navigate } = setup();
+      const late = new Subject<never>();
+      profileService.update.mockReturnValue(late);
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      expect(profileService.update).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+
+      late.error(httpError('UNAUTHENTICATED', 401));
+
+      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     // `refresh()` (mocked here) already cleared the local session on its 401.

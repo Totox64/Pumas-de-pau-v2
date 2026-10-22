@@ -1,6 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -141,6 +142,12 @@ export class Profile {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /**
+   * Requests are not tied to the page lifetime (aborting a save in flight
+   * would lose it), but a late 401 must not navigate away from wherever the
+   * user went.
+   */
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Absent until the profile is loaded (the form lives under `@if`). */
   private readonly formDirective = viewChild(FormGroupDirective);
@@ -354,6 +361,7 @@ export class Profile {
 
   /** Login page, coming back here once signed in again (DT-039). */
   private leave(): void {
+    if (this.destroyRef.destroyed) return;
     void this.router.navigateByUrl(loginRedirect(this.router, '/profil'));
   }
 
