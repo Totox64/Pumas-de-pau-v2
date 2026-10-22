@@ -202,14 +202,18 @@ describe('PasswordChange', () => {
     fill('oldpassword', 'newpassword1');
     submit();
     expect(changePassword).toHaveBeenCalledTimes(1);
-    const sessionLost = vi.fn();
-    fixture.componentInstance.sessionLost.subscribe(sessionLost);
     fixture.destroy();
+    // A destroyed output drops an emit but warns (NG0953): no warning proves
+    // that the block did not emit.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      late.error({ status: 401, ...(httpError('UNAUTHENTICATED') as object) });
 
-    late.error({ status: 401, ...(httpError('UNAUTHENTICATED') as object) });
-
-    expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-    expect(sessionLost).not.toHaveBeenCalled();
+      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('shows a generic message on any other error', () => {
