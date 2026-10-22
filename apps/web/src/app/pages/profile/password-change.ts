@@ -1,4 +1,4 @@
-import { Component, inject, signal, viewChild } from '@angular/core';
+import { Component, inject, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
@@ -14,7 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
-import { apiErrorCode } from '../../core/http/api-error';
+import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
 import { flagField } from './server-refusal';
 
@@ -51,6 +51,9 @@ export class PasswordChange {
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
   private readonly formDirective = viewChild.required(FormGroupDirective);
+
+  /** The session is gone (401): the page signs out and leaves for the login. */
+  readonly signedOut = output<void>();
 
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly saving = signal(false);
@@ -100,7 +103,11 @@ export class PasswordChange {
   }
 
   private showError(err: unknown): void {
-    if (apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD) {
+    if (isUnauthorized(err)) {
+      this.signedOut.emit();
+    } else if (
+      apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD
+    ) {
       flagField(this.form.controls.currentPassword, 'incorrect');
     } else {
       this.error.set('Enregistrement impossible, réessayez plus tard.');

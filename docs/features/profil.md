@@ -106,7 +106,10 @@ si un email est déjà inscrit à qui ne connaît pas le mot de passe du compte.
 session courante est conservée.
 
 Un compte supprimé alors que sa session est encore valide reçoit `401` et la
-session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
+session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). Sur
+la page, un `401` (chargement, enregistrement, changement de mot de passe, ou
+session disparue au rafraîchissement qui suit un enregistrement) efface la session locale et renvoie vers
+`/login?retour=/profil`.
 
 ### Données
 - Table **`user_guardians`** (migration `0011_user_guardians.sql`, appliquée
@@ -115,7 +118,8 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
   cascade avec le compte.
 - Accès via `ProfileRepository` (enregistrement de l'identité, de l'email et
   des contacts ; changement de mot de passe ; purge) et lecture assemblée par
-  `loadProfile`.
+  `loadProfile` ; seul l'effacement côté bureau passe par le batch de
+  `UserRepository.updateAccount`.
 - Contrat dans `libs/shared-contracts` : `ProfileDto`, `GuardianDto`,
   `UpdateProfileRequest`, `ChangePasswordRequest`, `MAX_GUARDIANS` (2),
   `parseGuardian(s)`, `isValidPhone` (6 à 20 caractères : chiffres, espaces,
@@ -131,8 +135,9 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
   bureau le peut, depuis `/comptes`.
 - **Cycle de vie des contacts parents**, effacés dès que le compte est majeur :
   - à l'écriture : `PUT /profil` n'enregistre aucun contact si le compte est
-    majeur après modification ; `PUT /users/:id` (bureau) les supprime si la
-    date de naissance corrigée rend le compte majeur ;
+    majeur après modification ; `PUT /users/:id` (bureau) les supprime, dans
+    le même batch que la mise à jour, si la date de naissance corrigée rend le
+    compte majeur ;
   - à la lecture : les contacts d'un compte devenu majeur sont filtrés (jamais
     renvoyés) ;
   - chaque heure : le Cron Trigger existant (celui des notifications push,

@@ -18,6 +18,7 @@ import type {
   Role,
   UserDto,
 } from '@pumas/shared-contracts';
+import { isUnauthorized } from '../http/api-error';
 import type { PushService } from '../push/push.service';
 import { API_BASE_URL } from './api-base-url';
 
@@ -188,7 +189,7 @@ export class AuthService {
           this.hydration$ = of(user);
         }),
         catchError((error: unknown) => {
-          if ((error as { status?: number }).status === 401) {
+          if (isUnauthorized(error)) {
             this.clearLocalSession();
             return of(null);
           }

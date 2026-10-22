@@ -281,7 +281,7 @@
 
     <div class="profile__side">
       <app-profile-club-info [profile]="p" />
-      <app-password-change />
+      <app-password-change (signedOut)="signedOut()" />
     </div>
   </div>
   } @else {

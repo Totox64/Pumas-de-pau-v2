@@ -764,8 +764,9 @@ courant**, pas l'historique du raisonnement.
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
   Table `user_guardians` (migration 0011 : PK `user_id` + `position`, `CHECK` téléphone ou email,
-  cascade) via `ProfileRepository`. `revokeOtherSessions` épargne la session courante ;
-  `rejectOrphanedSession` est partagé avec `/auth/me`. Contacts effacés à la majorité à
+  cascade) via `ProfileRepository`, sauf l'effacement côté bureau, dans le batch de
+  `UserRepository.updateAccount` (seule atomicité D1). `revokeOtherSessions` épargne la session
+  courante ; `rejectOrphanedSession` est partagé avec `/auth/me`. Contacts effacés à la majorité à
   l'écriture (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture et purgés chaque heure
   (minute 0 UTC) dans le Cron Trigger existant (DT-043), sans nouvelle chaîne cron.
   `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
@@ -775,7 +776,8 @@ courant**, pas l'historique du raisonnement.
   JSON sur `users` (pas de contrainte) ; purge seule (fenêtre d'exposition jusqu'à l'heure).
 - **Impact** : pas de limitation des essais sur le mot de passe actuel (aucun throttling dans
   l'API) ; contacts d'un mineur devenu majeur invisibles dès la lecture, supprimés au plus tard à
-  l'heure suivante.
+  l'heure suivante ; index de sessions KV à cohérence éventuelle : une session ouverte pendant un
+  changement de mot de passe peut y échapper et vivre jusqu'à son TTL (7 j).
 
 ---
 

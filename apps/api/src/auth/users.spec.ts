@@ -1,5 +1,10 @@
 import { FakeD1Database } from '../testing/fake-bindings';
-import { LicenceAlreadyUsedError, UserRepository, toAccountDto } from './users';
+import {
+  LicenceAlreadyUsedError,
+  UserRepository,
+  isUniqueViolation,
+  toAccountDto,
+} from './users';
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 
@@ -82,6 +87,68 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
     ).rejects.toBeInstanceOf(LicenceAlreadyUsedError);
     expect(await repo.findByLicence(42, b.id)).toBe(a.id);
     expect(await repo.findByLicence(42, a.id)).toBeNull();
+  });
+
+  describe('contacts parents (dropGuardians)', () => {
+    const adult = {
+      firstName: 'Sophie',
+      lastName: 'Bidegain',
+      birthDate: '1990-01-01',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles: [],
+    };
+
+    function seedGuardian(db: FakeD1Database, userId: string) {
+      db.userGuardians.push({
+        user_id: userId,
+        position: 0,
+        first_name: 'Anne',
+        last_name: 'B',
+        phone: '0600000000',
+        email: null,
+      });
+    }
+
+    it('efface les contacts dans le batch de la mise à jour', async () => {
+      const { repo, db } = makeRepo();
+      const user = await seedAccount(repo, 'a@x.fr');
+      seedGuardian(db, user.id);
+
+      await repo.updateAccount(user.id, adult, { dropGuardians: true });
+
+      expect(db.userGuardians).toEqual([]);
+    });
+
+    it('garde les contacts sans dropGuardians', async () => {
+      const { repo, db } = makeRepo();
+      const user = await seedAccount(repo, 'a@x.fr');
+      seedGuardian(db, user.id);
+
+      await repo.updateAccount(user.id, adult);
+
+      expect(db.userGuardians).toHaveLength(1);
+    });
+
+    // The fake batch is not atomic (real D1 is): this pins the DELETE after
+    // the UPDATE, so a refused update never reaches it.
+    it('place l’effacement après la mise à jour, qui échoue d’abord', async () => {
+      const { repo, db } = makeRepo();
+      const a = await seedAccount(repo, 'a@x.fr');
+      const b = await seedAccount(repo, 'b@x.fr');
+      await repo.updateAccount(a.id, { ...adult, licenceNumber: 42 });
+      seedGuardian(db, b.id);
+
+      await expect(
+        repo.updateAccount(
+          b.id,
+          { ...adult, licenceNumber: 42 },
+          { dropGuardians: true },
+        ),
+      ).rejects.toBeInstanceOf(LicenceAlreadyUsedError);
+      expect(db.userGuardians).toHaveLength(1);
+    });
   });
 
   it('liste tous les comptes avec rôles et équipes agrégés, triés', async () => {
@@ -233,5 +300,27 @@ describe('UserRepository — diplômes', () => {
     expect(toAccountDto(all[0]).diplomas).toEqual([
       { code: 'AF2_B', obtainedAt: '2022-06-01' },
     ]);
+  });
+});
+
+describe('isUniqueViolation', () => {
+  const error = (column: string) =>
+    new Error(
+      `D1_ERROR: UNIQUE constraint failed: ${column}: SQLITE_CONSTRAINT`,
+    );
+
+  it('reconnaît la colonne exacte', () => {
+    expect(isUniqueViolation(error('users.email'), 'users.email')).toBe(true);
+  });
+
+  it('ignore une autre colonne de même préfixe', () => {
+    expect(isUniqueViolation(error('users.email_x'), 'users.email')).toBe(
+      false,
+    );
+    expect(isUniqueViolation(error('usersXemail'), 'users.email')).toBe(false);
+  });
+
+  it('ignore ce qui n’est pas une Error', () => {
+    expect(isUniqueViolation('users.email', 'users.email')).toBe(false);
   });
 });

@@ -171,6 +171,24 @@ describe('PasswordChange', () => {
     expect(submitButton().disabled).toBe(false);
   });
 
+  it('hands a lost session (401) to the page instead of showing an error', () => {
+    const { fixture, submit, fill, text } = setup(
+      vi.fn().mockReturnValue(
+        throwError(() => ({
+          status: 401,
+          ...(httpError('UNAUTHENTICATED') as object),
+        })),
+      ),
+    );
+    const signedOut = vi.fn();
+    fixture.componentInstance.signedOut.subscribe(signedOut);
+    fill('oldpassword', 'newpassword1');
+    submit();
+
+    expect(signedOut).toHaveBeenCalledTimes(1);
+    expect(text('error')).toBeUndefined();
+  });
+
   it('shows a generic message on any other error', () => {
     const { submit, fill, text } = setup(
       vi.fn().mockReturnValue(throwError(() => httpError('INTERNAL_ERROR'))),

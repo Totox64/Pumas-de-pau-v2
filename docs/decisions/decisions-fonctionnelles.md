@@ -244,4 +244,5 @@ pas l'historique du raisonnement.
   vérification d'email par lien (aucun envoi d'email dans l'appli) ; contacts visibles du bureau ou
   des coachs ; contacts masqués mais conservés à la majorité ; édition par section.
 - **Impact** : visibilité des contacts par le bureau/coachs = spec ultérieure ; droits RGPD en
-  self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre.
+  self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
+  majeur qui se rajeunit par erreur ne peut plus revenir seul : il passe par le bureau (assumé).

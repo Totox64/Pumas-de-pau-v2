@@ -2,7 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
 import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -56,8 +56,14 @@ const MINOR: ProfileDto = {
   ],
 };
 
-function httpError(code: string): unknown {
-  return { error: { error: { code, message: 'x' } } };
+function httpError(code: string, status = 400): unknown {
+  return { status, error: { error: { code, message: 'x' } } };
+}
+
+/** The page sends a signed-out user to the login, coming back to /profil. */
+function expectSentToLogin(navigate: ReturnType<typeof vi.fn>): void {
+  expect(navigate).toHaveBeenCalledTimes(1);
+  expect(String(navigate.mock.calls[0][0])).toBe('/login?retour=%2Fprofil');
 }
 
 /** Fake `BreakpointObserver`: compact layout (< 960 px) or not, switchable. */
@@ -75,7 +81,10 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     get: vi.fn().mockReturnValue(of(profile)),
     update: vi.fn().mockReturnValue(of(profile)),
   };
-  const auth = { refresh: vi.fn().mockReturnValue(of(null)) };
+  const auth = {
+    refresh: vi.fn().mockReturnValue(of({ id: profile.id })),
+    clearLocalSession: vi.fn(),
+  };
   const snackBar = { open: vi.fn() };
   const layout = breakpoints(compact);
 
@@ -91,10 +100,21 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     ],
   });
 
+  const navigate = vi
+    .spyOn(TestBed.inject(Router), 'navigateByUrl')
+    .mockResolvedValue(true);
   const fixture = TestBed.createComponent(Profile);
   fixture.detectChanges();
   const compiled = fixture.nativeElement as HTMLElement;
-  return { fixture, compiled, profileService, auth, snackBar, layout };
+  return {
+    fixture,
+    compiled,
+    profileService,
+    auth,
+    snackBar,
+    layout,
+    navigate,
+  };
 }
 
 function setInput(root: ParentNode, selector: string, value: string): void {
@@ -191,6 +211,61 @@ describe('Profile (page /profil)', () => {
           ) as HTMLInputElement
         ).value,
       ).toBe('julien@pumas.fr');
+    });
+  });
+
+  describe('session expirée', () => {
+    it('renvoie vers la connexion si le chargement répond 401', () => {
+      const { compiled, profileService, auth, navigate, fixture } = setup();
+      profileService.get.mockReturnValue(
+        throwError(() => httpError('UNAUTHENTICATED', 401)),
+      );
+      (fixture.componentInstance as unknown as { load(): void }).load();
+      fixture.detectChanges();
+
+      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      expectSentToLogin(navigate);
+      expect(byTestId(compiled, 'load-error')).toBeNull();
+    });
+
+    it("renvoie vers la connexion si l'enregistrement répond 401", () => {
+      const { fixture, compiled, profileService, auth, navigate } = setup();
+      profileService.update.mockReturnValue(
+        throwError(() => httpError('UNAUTHENTICATED', 401)),
+      );
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      expectSentToLogin(navigate);
+      expect(byTestId(compiled, 'save-error')).toBeNull();
+    });
+
+    it('renvoie vers la connexion quand le bloc mot de passe perd la session', () => {
+      const { fixture, auth, navigate } = setup();
+      const block = fixture.debugElement.query(
+        (el) => el.name === 'app-password-change',
+      );
+      (
+        block.componentInstance as { signedOut: { emit(): void } }
+      ).signedOut.emit();
+
+      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      expectSentToLogin(navigate);
+    });
+
+    // `refresh()` (mocked here) already cleared the local session on its 401.
+    it('renvoie vers la connexion si la session disparaît après un enregistrement', () => {
+      const { fixture, compiled, auth, navigate } = setup();
+      auth.refresh.mockReturnValue(of(null));
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expectSentToLogin(navigate);
     });
   });
 

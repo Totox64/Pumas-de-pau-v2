@@ -1,6 +1,10 @@
 import type { GuardianDto } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
-import { EmailAlreadyUsedError } from '../auth/users';
+import {
+  EmailAlreadyUsedError,
+  UPDATED_AT,
+  isUniqueViolation,
+} from '../auth/users';
 
 /** Editable identity of the signed-in account (full replacement, DT-032). */
 export interface ProfileIdentity {
@@ -17,11 +21,10 @@ interface GuardianRow {
   email: string | null;
 }
 
-const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
-
 /**
  * Access to the self-service profile data: the account identity columns, the
- * password hash and the `user_guardians` table (D1).
+ * password hash and the `user_guardians` table (D1). The bureau-side guardian
+ * drop lives in the batch of `UserRepository.updateAccount` (D1 atomicity).
  */
 export class ProfileRepository {
   constructor(private readonly db: D1Database) {}
@@ -77,10 +80,7 @@ export class ProfileRepository {
     try {
       await this.db.batch(statements);
     } catch (err) {
-      if (
-        err instanceof Error &&
-        /UNIQUE constraint failed: users\.email/.test(err.message)
-      ) {
+      if (isUniqueViolation(err, 'users.email')) {
         throw new EmailAlreadyUsedError();
       }
       throw err;
@@ -93,13 +93,6 @@ export class ProfileRepository {
         `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, ${UPDATED_AT} WHERE id = ?`,
       )
       .bind(password.hash, password.salt, password.iterations, userId)
-      .run();
-  }
-
-  async deleteGuardians(userId: string): Promise<void> {
-    await this.db
-      .prepare('DELETE FROM user_guardians WHERE user_id = ?')
-      .bind(userId)
       .run();
   }
 

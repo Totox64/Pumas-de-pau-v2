@@ -1,13 +1,18 @@
 import type { ErrorResponse } from '@pumas/shared-contracts';
 
 /**
- * Extrait le code d'erreur applicatif d'une erreur HTTP Angular.
+ * Extracts the application error code of an Angular HTTP error.
  *
- * L'API renvoie l'enveloppe partagée {@link ErrorResponse}
- * (`{ error: { code, message } }`) qu'Angular place dans `HttpErrorResponse.error`.
- * Ce helper connaît cette forme **en un seul endroit** ; chaque appelant se
- * contente ensuite de mapper le `code` (stable) vers un message de son domaine.
+ * The API answers with the shared {@link ErrorResponse} envelope
+ * (`{ error: { code, message } }`) that Angular puts in
+ * `HttpErrorResponse.error`. This helper knows that shape **in one place**;
+ * each caller then maps the (stable) `code` to a message of its domain.
  */
 export function apiErrorCode(err: unknown): string | undefined {
   return (err as { error?: ErrorResponse } | undefined)?.error?.error?.code;
+}
+
+/** HTTP 401: the session is gone (expired, revoked or account deleted). */
+export function isUnauthorized(err: unknown): boolean {
+  return (err as { status?: number } | undefined)?.status === 401;
 }

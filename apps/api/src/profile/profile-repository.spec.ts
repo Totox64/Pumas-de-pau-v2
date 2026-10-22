@@ -89,17 +89,6 @@ describe('ProfileRepository', () => {
     expect(await verifyPassword('other-password', saved.password)).toBe(false);
   });
 
-  it('deleteGuardians ne supprime que les contacts du compte', async () => {
-    const { repo, users } = setup();
-    const a = await seed(users, 'a@example.com');
-    const b = await seed(users, 'b@example.com');
-    await repo.saveProfile(a.id, identity('a@example.com'), [PARENT]);
-    await repo.saveProfile(b.id, identity('b@example.com'), [PARENT]);
-    await repo.deleteGuardians(a.id);
-    expect(await repo.guardiansOf(a.id)).toEqual([]);
-    expect(await repo.guardiansOf(b.id)).toEqual([PARENT]);
-  });
-
   it('purgeAdultGuardians supprime les contacts nés au plus tard à la date limite', async () => {
     const { repo, users } = setup();
     const adult = await seed(users, 'adult@example.com', '2008-10-19');

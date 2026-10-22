@@ -165,7 +165,20 @@ export class LicenceAlreadyUsedError extends Error {
   }
 }
 
-const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+/** `SET` fragment stamping `users.updated_at`, shared by the repositories writing `users`. */
+export const UPDATED_AT = "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+/**
+ * D1 error raised by a `UNIQUE` constraint on exactly `column` (e.g.
+ * `users.email`, not `users.email_x`).
+ */
+export function isUniqueViolation(err: unknown, column: string): boolean {
+  if (!(err instanceof Error)) return false;
+  const escaped = column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`UNIQUE constraint failed: ${escaped}(?!\\w)`).test(
+    err.message,
+  );
+}
 
 export class UserRepository {
   constructor(private readonly db: D1Database) {}
@@ -191,10 +204,7 @@ export class UserRepository {
         )
         .run();
     } catch (err) {
-      if (
-        err instanceof Error &&
-        /UNIQUE constraint failed: users\.email/.test(err.message)
-      ) {
+      if (isUniqueViolation(err, 'users.email')) {
         throw new EmailAlreadyUsedError();
       }
       throw err;
@@ -301,12 +311,14 @@ export class UserRepository {
 
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
-   * `users` row, then a full resync of `user_roles` and `user_teams`. Throws
-   * {@link LicenceAlreadyUsedError} on conflict.
+   * `users` row, then a full resync of `user_roles` and `user_teams`, and,
+   * with `dropGuardians` (the account is now an adult), the deletion of its
+   * guardian contacts. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
+    { dropGuardians = false }: { readonly dropGuardians?: boolean } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -337,14 +349,18 @@ export class UserRepository {
           .prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)')
           .bind(id, teamId),
       ),
+      ...(dropGuardians
+        ? [
+            this.db
+              .prepare('DELETE FROM user_guardians WHERE user_id = ?')
+              .bind(id),
+          ]
+        : []),
     ];
     try {
       await this.db.batch(statements);
     } catch (err) {
-      if (
-        err instanceof Error &&
-        /UNIQUE constraint failed: users\.licence_number/.test(err.message)
-      ) {
+      if (isUniqueViolation(err, 'users.licence_number')) {
         throw new LicenceAlreadyUsedError();
       }
       throw err;

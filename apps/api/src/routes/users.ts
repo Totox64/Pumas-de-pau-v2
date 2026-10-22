@@ -24,7 +24,6 @@ import {
 } from '../auth/users';
 import { revokeUserSessions } from '../auth/session';
 import { requireAnyRole, requireRole } from '../middleware/auth';
-import { ProfileRepository } from '../profile/profile-repository';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
@@ -162,7 +161,11 @@ export const usersRoute = new Hono<AppEnv>()
     }
 
     try {
-      const updated = await users.updateAccount(id, input);
+      // Guardians are only kept while the account is a minor: the bureau
+      // correcting a birth date to an adult one erases them in the same batch.
+      const updated = await users.updateAccount(id, input, {
+        dropGuardians: !isMinorAt(input.birthDate),
+      });
       if (!updated)
         return error(
           c,
@@ -175,11 +178,6 @@ export const usersRoute = new Hono<AppEnv>()
       // (de)escalation immediate (symmetric with deletion, DT-032).
       if (!sameRoles(existing.roles, updated.roles)) {
         await revokeUserSessions(c.env.SESSIONS, id);
-      }
-      // Guardians are only kept while the account is a minor: the bureau
-      // correcting a birth date to an adult one erases them at once.
-      if (!isMinorAt(updated.birthDate)) {
-        await new ProfileRepository(c.env.DB).deleteGuardians(id);
       }
       return c.json({ account: toAccountDto(updated) }, 200);
     } catch (err) {
