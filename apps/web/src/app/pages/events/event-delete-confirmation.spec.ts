@@ -58,13 +58,23 @@ describe('eventDeleteConfirmation', () => {
     expect(remove).toHaveBeenCalledWith('e1');
   });
 
-  it('EVENT_NOT_FOUND (déjà supprimé ailleurs) vaut succès ; sinon message générique', () => {
+  it('EVENT_NOT_FOUND (déjà supprimé ailleurs) vaut succès', () => {
     const data = eventDeleteConfirmation(EVENT, 'U13', { remove: vi.fn() });
 
     expect(data.failureMessage?.(httpError('EVENT_NOT_FOUND'))).toBeNull();
+  });
+
+  it('MATCH_LOCKED (verrouillé entre-temps) explique quoi faire', () => {
+    const data = eventDeleteConfirmation(EVENT, 'U13', { remove: vi.fn() });
+
     expect(data.failureMessage?.(httpError('MATCH_LOCKED'))).toBe(
       'Match verrouillé : déverrouillez la liste des officiels avant de supprimer.',
     );
+  });
+
+  it('tout autre échec : message générique', () => {
+    const data = eventDeleteConfirmation(EVENT, 'U13', { remove: vi.fn() });
+
     expect(data.failureMessage?.(httpError('X'))).toBe(
       'La suppression a échoué. Réessayez.',
     );

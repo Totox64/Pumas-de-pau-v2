@@ -48,9 +48,10 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   résulte à la date du club (« 0 an », « 1 an », « n ans ») et
   l'avertissement « Vous ne pourrez plus corriger vous-même cette date pour
   redevenir majeur : seul le bureau du club pourra le faire. ». « Confirmer »
-  envoie le `PUT /profil` habituel ; « Annuler » n'envoie rien, conserve la
-  saisie et réactive « Enregistrer ». Aucune boîte pour un compte déjà mineur
-  ni pour une date qui laisse le compte majeur.
+  envoie le `PUT /profil` habituel ; « Annuler » n'envoie rien et conserve la
+  saisie. « Enregistrer » reste actif pendant la confirmation (le focus y
+  revient), un second clic n'ouvre pas de seconde boîte. Aucune boîte pour un
+  compte déjà mineur ni pour une date qui laisse le compte majeur.
 - **Refus du serveur** (la saisie est conservée ; toute modification efface
   l'erreur) :
   - `INVALID_CURRENT_PASSWORD` et `EMAIL_ALREADY_USED` s'affichent sous leur
