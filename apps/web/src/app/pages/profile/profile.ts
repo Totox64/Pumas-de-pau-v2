@@ -354,13 +354,13 @@ export class Profile {
    * The session is gone server side (no global HTTP interceptor in the app):
    * clears its local reflection, then leaves for the login.
    */
-  protected signedOut(): void {
+  private signedOut(): void {
     this.auth.clearLocalSession();
     this.leave();
   }
 
   /** Login page, coming back here once signed in again (DT-039). */
-  private leave(): void {
+  protected leave(): void {
     if (this.destroyRef.destroyed) return;
     void this.router.navigateByUrl(loginRedirect(this.router, '/profil'));
   }

@@ -249,10 +249,11 @@ describe('Profile (page /profil)', () => {
         (el) => el.name === 'app-password-change',
       );
       (
-        block.componentInstance as { signedOut: { emit(): void } }
-      ).signedOut.emit();
+        block.componentInstance as { sessionLost: { emit(): void } }
+      ).sessionLost.emit();
 
-      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+      // The block already cleared the session itself before emitting.
+      expect(auth.clearLocalSession).not.toHaveBeenCalled();
       expectSentToLogin(navigate);
     });
 

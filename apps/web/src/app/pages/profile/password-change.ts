@@ -1,4 +1,11 @@
-import { Component, inject, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  inject,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
@@ -15,6 +22,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
 import { flagField } from './server-refusal';
 
@@ -48,12 +56,18 @@ export class PasswordChange {
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
-  /** The session is gone (401): the page signs out and leaves for the login. */
-  readonly signedOut = output<void>();
+  /**
+   * The session is gone (401) and was cleared here: the page leaves for the
+   * login. Cleared whatever happens; emitted only while the block is shown
+   * (the page has been left otherwise).
+   */
+  readonly sessionLost = output<void>();
 
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly saving = signal(false);
@@ -104,7 +118,8 @@ export class PasswordChange {
 
   private showError(err: unknown): void {
     if (isUnauthorized(err)) {
-      this.signedOut.emit();
+      this.auth.clearLocalSession();
+      if (!this.destroyRef.destroyed) this.sessionLost.emit();
     } else if (
       apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD
     ) {

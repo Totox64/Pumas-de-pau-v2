@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
 import { PasswordChange } from './password-change';
 
@@ -13,12 +14,14 @@ function httpError(code: string): unknown {
 
 function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
   const snackBar = { open: vi.fn() };
+  const auth = { clearLocalSession: vi.fn() };
   TestBed.configureTestingModule({
     imports: [PasswordChange],
     providers: [
       provideNoopAnimations(),
       { provide: ProfileService, useValue: { changePassword } },
       { provide: MatSnackBar, useValue: snackBar },
+      { provide: AuthService, useValue: auth },
     ],
   });
   const fixture = TestBed.createComponent(PasswordChange);
@@ -55,6 +58,7 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
     root,
     changePassword,
     snackBar,
+    auth,
     input,
     submitButton,
     fill,
@@ -171,8 +175,8 @@ describe('PasswordChange', () => {
     expect(submitButton().disabled).toBe(false);
   });
 
-  it('hands a lost session (401) to the page instead of showing an error', () => {
-    const { fixture, submit, fill, text } = setup(
+  it('clears a lost session (401) and hands the navigation to the page', () => {
+    const { fixture, submit, fill, text, auth } = setup(
       vi.fn().mockReturnValue(
         throwError(() => ({
           status: 401,
@@ -180,13 +184,32 @@ describe('PasswordChange', () => {
         })),
       ),
     );
-    const signedOut = vi.fn();
-    fixture.componentInstance.signedOut.subscribe(signedOut);
+    const sessionLost = vi.fn();
+    fixture.componentInstance.sessionLost.subscribe(sessionLost);
     fill('oldpassword', 'newpassword1');
     submit();
 
-    expect(signedOut).toHaveBeenCalledTimes(1);
+    expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+    expect(sessionLost).toHaveBeenCalledTimes(1);
     expect(text('error')).toBeUndefined();
+  });
+
+  it('still clears the session on a 401 received after being destroyed', () => {
+    const late = new Subject<never>();
+    const { fixture, fill, submit, auth, changePassword } = setup(
+      vi.fn().mockReturnValue(late),
+    );
+    fill('oldpassword', 'newpassword1');
+    submit();
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    const sessionLost = vi.fn();
+    fixture.componentInstance.sessionLost.subscribe(sessionLost);
+    fixture.destroy();
+
+    late.error({ status: 401, ...(httpError('UNAUTHENTICATED') as object) });
+
+    expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
+    expect(sessionLost).not.toHaveBeenCalled();
   });
 
   it('shows a generic message on any other error', () => {
