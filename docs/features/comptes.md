@@ -171,8 +171,13 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
   notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
-  `CompteDeleteDialog`, qui exige de **saisir le mot `SUPPRIMER`** pour
-  activer le bouton de confirmation ; le bouton supprimer est également
+  le dialogue de confirmation partagé `ConfirmDialog`
+  ([DT-047](../decisions/decisions-techniques.md), données de
+  `accountDeleteConfirmation`, sur-titre « Suppression définitive » au ton
+  danger, liste des effets), qui exige de **saisir le mot `SUPPRIMER`** pour
+  activer le bouton de confirmation. Un refus (dernier bureau admin, son
+  propre compte, compte déjà supprimé) s'affiche dans le dialogue, qui reste
+  ouvert ; le bouton supprimer est également
   désactivé sur son propre compte. La liste affiche les diplômes de chaque
   compte en chips, en lecture seule ; la saisie (modale
   `AccountDiplomasDialog` à date d'obtention) vit dans `pages/officials/` et
@@ -313,11 +318,11 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `compte-delete-dialog.ts`),
+  `account-edit-dialog.ts`, `account-delete-confirmation.ts`),
   `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-19
+2026-10-22

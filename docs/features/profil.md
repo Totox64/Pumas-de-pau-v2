@@ -40,6 +40,17 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   encart doré (« Requis pour changer d'email. Le nouvel email sert
   d'identifiant dès l'enregistrement. ») et est exigé tant que l'email diffère
   de l'email enregistré.
+- **Passage en mineur confirmé** : si le compte enregistré est majeur et que
+  la date saisie le rendrait mineur (`isMinorAt`), « Enregistrer » ouvre
+  d'abord le dialogue de confirmation partagé (`ConfirmDialog`, données de
+  `minorConfirmation` dans `pages/profile/minor-confirmation.ts`) « Passer
+  votre compte en mineur ? » donnant la date saisie (jj/mm/aaaa), l'âge qui en
+  résulte à la date du club (« 0 an », « 1 an », « n ans ») et
+  l'avertissement « Vous ne pourrez plus corriger vous-même cette date pour
+  redevenir majeur : seul le bureau du club pourra le faire. ». « Confirmer »
+  envoie le `PUT /profil` habituel ; « Annuler » n'envoie rien, conserve la
+  saisie et réactive « Enregistrer ». Aucune boîte pour un compte déjà mineur
+  ni pour une date qui laisse le compte majeur.
 - **Refus du serveur** (la saisie est conservée ; toute modification efface
   l'erreur) :
   - `INVALID_CURRENT_PASSWORD` et `EMAIL_ALREADY_USED` s'affichent sous leur
@@ -134,6 +145,9 @@ quitté la page, il efface seulement la session locale, sans naviguer.
 - **Passage mineur → majeur refusé** : un mineur ne peut pas saisir une date
   de naissance qui le rendrait majeur (`403 MINOR_TO_ADULT_FORBIDDEN`) ; seul le
   bureau le peut, depuis `/comptes`.
+- **Passage majeur → mineur** : permis, mais irréversible côté titulaire ; la
+  page demande une confirmation avant l'envoi (garde purement front, l'API
+  accepte la requête).
 - **Cycle de vie des contacts parents**, effacés dès que le compte est majeur :
   - à l'écriture : `PUT /profil` n'enregistre aucun contact si le compte est
     majeur après modification ; `PUT /users/:id` (bureau) les supprime, dans

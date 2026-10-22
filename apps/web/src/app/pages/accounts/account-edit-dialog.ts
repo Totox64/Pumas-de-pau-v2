@@ -34,10 +34,8 @@ import { map } from 'rxjs';
 import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import {
-  CompteDeleteDialog,
-  type CompteDeleteDialogData,
-} from './compte-delete-dialog';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { accountDeleteConfirmation } from './account-delete-confirmation';
 
 export interface AccountEditDialogData {
   readonly account: AccountDto;
@@ -232,16 +230,12 @@ export class AccountEditDialog {
 
   protected askDelete(): void {
     if (this.data.isSelf) return;
-    const data: CompteDeleteDialogData = { account: this.data.account };
-    this.dialog
-      .open<CompteDeleteDialog, CompteDeleteDialogData, boolean>(
-        CompteDeleteDialog,
-        { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
-      )
-      .afterClosed()
-      .subscribe((deleted) => {
-        if (deleted) this.ref.close({ kind: 'deleted' });
-      });
+    openConfirmDialog(
+      this.dialog,
+      accountDeleteConfirmation(this.data.account, this.accountsService),
+    ).subscribe((deleted) => {
+      if (deleted) this.ref.close({ kind: 'deleted' });
+    });
   }
 
   protected cancel(): void {

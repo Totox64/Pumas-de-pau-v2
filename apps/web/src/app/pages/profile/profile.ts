@@ -24,11 +24,14 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import {
   AUTH_ERROR_CODES,
   MAX_GUARDIANS,
+  ageAt,
+  isMinorAt,
   isValidPhone,
   validBirthDate,
   type ProfileDto,
@@ -40,6 +43,8 @@ import { loginRedirect } from '../../core/auth/safe-return-path';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { minorConfirmation } from './minor-confirmation';
 import { PasswordChange } from './password-change';
 import { ProfileClubInfo } from './profile-club-info';
 import { flagField } from './server-refusal';
@@ -139,6 +144,7 @@ export class Profile {
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -156,6 +162,8 @@ export class Profile {
   protected readonly profile = signal<ProfileDto | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);
+  /** The adult → minor confirmation is open. */
+  private confirming = false;
   /** Refusal without a field of its own (banner at the top of the form). */
   protected readonly saveError = signal<string | null>(null);
   /** The typed email differs from the saved one: the current password is required. */
@@ -262,7 +270,27 @@ export class Profile {
   }
 
   protected save(): void {
-    if (this.form.pristine || this.form.invalid || this.saving()) return;
+    if (this.form.pristine || this.form.invalid) return;
+    if (this.saving() || this.confirming) return;
+    const { birthDate } = this.form.getRawValue();
+    if (this.profile()?.minor || !isMinorAt(birthDate)) {
+      this.submit();
+      return;
+    }
+    // A second click cannot stack a confirmation; « Enregistrer » stays
+    // enabled so the dialog gives the focus back to it.
+    this.confirming = true;
+    openConfirmDialog(
+      this.dialog,
+      minorConfirmation(birthDate, ageAt(birthDate)),
+    ).subscribe((confirmed) => {
+      this.confirming = false;
+      if (confirmed) this.submit();
+    });
+  }
+
+  /** `PUT /profil` with the form as it stands (full replacement). */
+  private submit(): void {
     this.saving.set(true);
     this.saveError.set(null);
     this.profileService.update(this.requestBody()).subscribe({

@@ -245,4 +245,4 @@ pas l'historique du raisonnement.
   des coachs ; contacts masqués mais conservés à la majorité ; édition par section.
 - **Impact** : visibilité des contacts par le bureau/coachs = spec ultérieure ; droits RGPD en
   self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
-  majeur qui se rajeunit par erreur ne peut plus revenir seul : il passe par le bureau (assumé).
+  majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).

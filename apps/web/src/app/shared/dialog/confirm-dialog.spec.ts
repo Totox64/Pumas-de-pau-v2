@@ -1,0 +1,209 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogRef,
+} from '@angular/material/dialog';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import {
+  ConfirmDialog,
+  openConfirmDialog,
+  type ConfirmDialogData,
+} from './confirm-dialog';
+
+function setup(data: ConfirmDialogData) {
+  const close = vi.fn();
+  const ref = { close, disableClose: false };
+  TestBed.configureTestingModule({
+    imports: [ConfirmDialog],
+    providers: [
+      provideNoopAnimations(),
+      { provide: MAT_DIALOG_DATA, useValue: data },
+      { provide: MatDialogRef, useValue: ref },
+    ],
+  });
+  const fixture = TestBed.createComponent(ConfirmDialog);
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const button = (id: string) =>
+    el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
+  return { fixture, el, close, button, ref };
+}
+
+describe('ConfirmDialog', () => {
+  it('shows the title, kicker, paragraphs, items and detail card', () => {
+    const { el, button } = setup({
+      kicker: 'Suppression définitive',
+      tone: 'danger',
+      title: 'Supprimer le compte ?',
+      paragraphs: ['Cette action est définitive.'],
+      items: [
+        { text: 'Le compte est supprimé.' },
+        { text: 'La fiche est conservée.', kept: true },
+      ],
+      detail: {
+        badge: { label: 'Match', strong: true },
+        heading: 'Plateau U13',
+        lines: ['Samedi 26 septembre', 'Stade de Nay'],
+      },
+      confirmLabel: 'Supprimer',
+    });
+
+    expect(el.querySelector('h2')?.textContent).toContain(
+      'Supprimer le compte ?',
+    );
+    expect(el.querySelector('.confirm__kicker--danger')?.textContent).toContain(
+      'Suppression définitive',
+    );
+    expect(el.textContent).toContain('Cette action est définitive.');
+    expect(el.querySelectorAll('.confirm__item')).toHaveLength(2);
+    expect(el.querySelector('.confirm__item--kept')?.textContent).toContain(
+      'La fiche est conservée.',
+    );
+    expect(el.querySelector('.confirm__badge--strong')?.textContent).toContain(
+      'Match',
+    );
+    expect(el.textContent).toContain('Stade de Nay');
+    expect(button('confirm').textContent).toContain('Supprimer');
+    expect(button('cancel').textContent).toContain('Annuler');
+  });
+
+  it('closes with true on confirm and false on cancel', () => {
+    const { button, close } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    button('confirm').click();
+    expect(close).toHaveBeenLastCalledWith(true);
+    button('cancel').click();
+    expect(close).toHaveBeenLastCalledWith(false);
+  });
+
+  it('enables confirm only once the exact word is typed', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'Supprimer',
+      confirmWord: 'SUPPRIMER',
+    });
+    const type = (value: string) => {
+      const input = el.querySelector('input') as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    expect(el.textContent).toContain('Saisissez SUPPRIMER pour confirmer');
+    expect(button('confirm').disabled).toBe(true);
+    type('supprimer');
+    expect(button('confirm').disabled).toBe(true);
+    type('SUPPRIMER');
+    expect(button('confirm').disabled).toBe(false);
+  });
+
+  it('runs the action, disables confirm meanwhile and closes with true on success', () => {
+    const result = new Subject<void>();
+    const action = vi.fn(() => result);
+    const { fixture, button, close, ref } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action,
+    });
+
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(button('confirm').disabled).toBe(true);
+    expect(button('cancel').disabled).toBe(true);
+    // Escape / backdrop cannot close it while the request is in flight.
+    expect(ref.disableClose).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+
+    result.next();
+    result.complete();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the failure message and stays open', () => {
+    const { fixture, el, button, close, ref } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action: () => throwError(() => new Error('boom')),
+      failureMessage: () => 'La suppression a échoué. Réessayez.',
+    });
+
+    button('confirm').click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'La suppression a échoué. Réessayez.',
+    );
+    expect(button('confirm').disabled).toBe(false);
+    expect(ref.disableClose).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a generic failure message', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action: () => throwError(() => new Error('boom')),
+    });
+
+    button('confirm').click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'L’opération a échoué. Réessayez.',
+    );
+  });
+
+  it('closes with true when the failure means the intent is already met (null message)', () => {
+    const { fixture, el, button, close } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action: () => throwError(() => new Error('gone')),
+      failureMessage: () => null,
+    });
+
+    button('confirm').click();
+    fixture.detectChanges();
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe('openConfirmDialog', () => {
+  function dialogClosingWith(result: unknown) {
+    return { open: vi.fn(() => ({ afterClosed: () => of(result) })) };
+  }
+
+  it('opens the shared dialog with the common config', () => {
+    const dialog = dialogClosingWith(true);
+    const data: ConfirmDialogData = { title: 'T', confirmLabel: 'OK' };
+
+    openConfirmDialog(dialog as unknown as MatDialog, data).subscribe();
+
+    expect(dialog.open).toHaveBeenCalledWith(ConfirmDialog, {
+      data,
+      maxWidth: '520px',
+      autoFocus: 'first-tabbable',
+    });
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])('maps a close with %s to %s', (closed, expected) => {
+    const dialog = dialogClosingWith(closed);
+    const next = vi.fn();
+
+    openConfirmDialog(dialog as unknown as MatDialog, {
+      title: 'T',
+      confirmLabel: 'OK',
+    }).subscribe(next);
+
+    expect(next).toHaveBeenCalledWith(expected);
+  });
+});

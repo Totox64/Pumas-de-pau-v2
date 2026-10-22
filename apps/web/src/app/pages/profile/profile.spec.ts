@@ -1,5 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
@@ -86,6 +87,9 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     clearLocalSession: vi.fn(),
   };
   const snackBar = { open: vi.fn() };
+  const dialog = {
+    open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }),
+  };
   const layout = breakpoints(compact);
 
   TestBed.configureTestingModule({
@@ -96,6 +100,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
       { provide: ProfileService, useValue: profileService },
       { provide: AuthService, useValue: auth },
       { provide: MatSnackBar, useValue: snackBar },
+      { provide: MatDialog, useValue: dialog },
       { provide: BreakpointObserver, useValue: layout },
     ],
   });
@@ -112,6 +117,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     profileService,
     auth,
     snackBar,
+    dialog,
     layout,
     navigate,
   };
@@ -355,6 +361,96 @@ describe('Profile (page /profil)', () => {
       ).toEqual(['Identité', 'Connexion', 'Contacts parents']);
       expect(byTestId(compiled, 'club-info')).not.toBeNull();
       expect(byTestId(compiled, 'password-change')).not.toBeNull();
+    });
+  });
+
+  describe('passage majeur → mineur', () => {
+    // Ten years old whatever the day the suite runs.
+    const minorBirthDate = `${new Date().getFullYear() - 10}-06-01`;
+
+    function makeMinor(compiled: HTMLElement) {
+      setInput(compiled, '[formControlName="birthDate"]', minorBirthDate);
+    }
+
+    it('demande confirmation avant d’enregistrer', () => {
+      const { fixture, compiled, dialog, profileService } = setup();
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+      const { data } = dialog.open.mock.calls[0][1] as {
+        data: { title: string; paragraphs: string[] };
+      };
+      expect(data.title).toBe('Passer votre compte en mineur ?');
+      expect(data.paragraphs[0]).toContain(
+        `01/06/${new Date().getFullYear() - 10}`,
+      );
+      expect(profileService.update).toHaveBeenCalledWith(
+        expect.objectContaining({ birthDate: minorBirthDate }),
+      );
+    });
+
+    it('n’enregistre rien si la confirmation est refusée', () => {
+      const { fixture, compiled, dialog, profileService } = setup();
+      dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(profileService.update).not.toHaveBeenCalled();
+      expect(
+        (
+          compiled.querySelector(
+            '[formControlName="birthDate"]',
+          ) as HTMLInputElement
+        ).value,
+      ).toBe(minorBirthDate);
+      expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('traite Échap ou un clic à côté comme une annulation', () => {
+      const { fixture, compiled, dialog, profileService } = setup();
+      dialog.open.mockReturnValue({ afterClosed: () => of(undefined) });
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(profileService.update).not.toHaveBeenCalled();
+      expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('n’ouvre qu’une confirmation sur un double clic', () => {
+      const { fixture, compiled, dialog } = setup();
+      dialog.open.mockReturnValue({ afterClosed: () => NEVER });
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      saveButton(compiled).click();
+
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne demande rien si le compte reste majeur', () => {
+      const { fixture, compiled, dialog, profileService } = setup();
+      setInput(compiled, '[formControlName="birthDate"]', '1999-01-01');
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(profileService.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('ne demande rien pour un compte déjà mineur', () => {
+      const { fixture, compiled, dialog, profileService } = setup(MINOR);
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(profileService.update).toHaveBeenCalledTimes(1);
     });
   });
 

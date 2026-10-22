@@ -781,6 +781,24 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
+- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
+- **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
+  (`apps/web/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
+  renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
+  (contrat `ConfirmDialogData`) par une fonction dédiée, testée à côté de sa page. Aucun
+  dialogue de confirmation propre à une page.
+- **Pourquoi** : chaque confirmation (suppression d'un événement, d'un compte, passage
+  en mineur) avait son propre dialogue, avec un style et une gestion d'erreur différents.
+- **Écarté** : un dialogue par cas (divergences) ; `window.confirm` natif (hors charte,
+  pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
+- **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
+  sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
+  plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
+  écrit à part.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |

@@ -121,8 +121,11 @@ plein écran en compact et, en vue large, ancrés en haut de l'écran
 fenêtre ne saute pas quand son contenu change de hauteur. La même config
 plafonne la hauteur à `88vh` (même marge de 6vh en bas) : le contenu défile
 et les actions restent visibles au lieu de sortir de l'écran. Les petits
-dialogues fixes (confirmations, « Diplômes ») restent centrés. Contenu
-défilant avec un ascenseur fin aux neutres de la charte (`styles.scss`). La
+dialogues fixes (confirmations, « Diplômes ») restent centrés. Toutes les
+confirmations passent par `ConfirmDialog`
+(`apps/web/src/app/shared/dialog/confirm-dialog.ts`) : bouton de confirmation
+noir de la charte, le ton danger ne colorant que le sur-titre et sa barre.
+Contenu défilant avec un ascenseur fin aux neutres de la charte (`styles.scss`). La
 surface propre à un dialogue (`panelClass` : rayon `--radius-modal` de
 l'édition de compte) est stylée par le dialogue lui-même, en
 `ViewEncapsulation.None` sous un préfixe BEM unique (`account-edit__`), pas
@@ -361,4 +364,4 @@ par `<app-page>` (§E « En-tête de page »).
   `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-10-17.
+**Dernière mise à jour** : 2026-10-22.
