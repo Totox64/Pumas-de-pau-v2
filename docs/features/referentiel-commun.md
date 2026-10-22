@@ -158,7 +158,7 @@ Chaque écran s'appuie sur `app-page` (DT-041, voir
 unique, largeur `narrow` (`wide` pour l'accueil en cartes). La vue
 effectif (`roster`) suit le référentiel
 (Bureau admin › Référentiel › Équipes) pour un `bureau-admin` ; un coach sans
-ce rôle, qui n'a pas accès à ces pages, a pour fil « Espace coach ». Dans la
+ce rôle, qui n'a pas accès à ces pages, n'a pas de fil d'Ariane. Dans la
 barre, l'entrée « Bureau admin » reste active sur toutes les pages
 `/referentiel/*`.
 
@@ -240,4 +240,4 @@ incrément ultérieur si le besoin le justifie.
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-19

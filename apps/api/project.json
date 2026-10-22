@@ -84,7 +84,7 @@
       "continuous": true,
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler dev --test-scheduled",
+        "command": "wrangler dev --test-scheduled --persist-to \"$(../../scripts/wrangler-state-dir.sh)\"",
         "cwd": "apps/api"
       }
     },
@@ -105,7 +105,7 @@
     "d1-migrate-local": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler d1 migrations apply pumas-db --local",
+        "command": "wrangler d1 migrations apply pumas-db --local --persist-to \"$(../../scripts/wrangler-state-dir.sh)\"",
         "cwd": "apps/api"
       }
     },

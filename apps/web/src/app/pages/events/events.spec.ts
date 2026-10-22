@@ -198,25 +198,19 @@ describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', ()
 });
 
 describe('Events — vue par défaut et chargement', () => {
-  it('desktop : vue mois, charge le mois courant et résume les compteurs', () => {
+  it('desktop : vue mois, charge le mois courant sans compteurs sous le titre', () => {
     const { http, el, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     fixture.detectChanges();
     expect(el.querySelector('app-events-month')).not.toBeNull();
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '2 événements en septembre',
-    );
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '1 match',
-    );
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '1 entraînement',
-    );
+    expect(el.querySelector('[data-testid="summary"]')).toBeNull();
+    expect(el.textContent).not.toContain('2 événements en septembre');
+    expect(el.textContent).not.toMatch(/\d+ entraînements?/);
   });
 
-  it('en-tête : un seul h1, résumé et vue dans app-page, plus d’en-tête propre', () => {
+  it('en-tête : un seul h1, vue dans app-page, plus d’en-tête propre', () => {
     const { http, el, fixture } = setup();
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
@@ -225,9 +219,7 @@ describe('Events — vue par défaut et chargement', () => {
     const h1s = el.querySelectorAll('h1');
     expect(h1s).toHaveLength(1);
     expect(h1s[0].textContent).toContain('Événements');
-    expect(
-      el.querySelector('.page__summary [data-testid="summary"]'),
-    ).not.toBeNull();
+    expect(el.querySelector('[data-testid="summary"]')).toBeNull();
     expect(
       el.querySelector('.page__actions mat-button-toggle-group'),
     ).not.toBeNull();
@@ -1092,8 +1084,8 @@ describe('Evenements — liens profonds (DF-010)', () => {
     ).toContain('n’est plus disponible');
     expect(dialogOpen).not.toHaveBeenCalled();
     expect(el.querySelector('app-events-month')).not.toBeNull();
-    expect(el.querySelector('[data-testid="summary"]')?.textContent).toContain(
-      '2 événements',
+    expect(el.querySelectorAll('[data-testid="pill"]')).toHaveLength(
+      EVENTS.length,
     );
     expect(navigate).toHaveBeenCalledWith(
       [],

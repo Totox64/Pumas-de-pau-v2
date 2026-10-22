@@ -11,8 +11,8 @@ import { roleGuard } from './core/auth/role.guard';
  * - `/installation` (PWA guide, DT-037): public.
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push setting): logged-in users
  *   (`authGuard`, no role required).
- * - `roleGuard(role)` routes: `/espace-coach` needs `coach`, `/bureau-admin`
- *   needs `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements`
+ * - `roleGuard(role)` routes: `/bureau-admin` needs `bureau-admin`,
+ *   `/comptes` needs `bureau-admin`, `/evenements`
  *   needs `coach`, `bureau-admin`, `officiel` **or** `officiel-admin` (a list,
  *   aligned with `requireAnyRole` on the API), `/officiels` needs
  *   `officiel-admin`.
@@ -78,13 +78,6 @@ export const appRoutes: Route[] = [
       import('./pages/notifications/notifications').then(
         (m) => m.Notifications,
       ),
-  },
-  {
-    path: 'espace-coach',
-    title: 'Espace coach',
-    canActivate: [roleGuard('coach')],
-    loadComponent: () =>
-      import('./pages/coach-space/coach-space').then((m) => m.CoachSpace),
   },
   {
     // Open to `coach`, `bureau-admin`, `officiel` OR `officiel-admin`

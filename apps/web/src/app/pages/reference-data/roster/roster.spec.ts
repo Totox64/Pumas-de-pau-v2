@@ -121,16 +121,14 @@ describe('Roster — en-tête de page', () => {
     );
   });
 
-  it("pour un coach sans rôle bureau, n'a que l'Espace coach en fil d'Ariane et aucun lien vers le référentiel", () => {
+  it("pour un coach sans rôle bureau, n'a pas de fil d'Ariane ni aucun lien vers le référentiel", () => {
     const { fixture, httpMock } = setup(['coach']);
     fixture.detectChanges();
     httpMock.expectOne('/api/teams/team-1/effectif').flush(ROSTER);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(
-      [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href')),
-    ).toEqual(['/espace-coach']);
+    expect(el.querySelector('nav')).toBeNull();
     expect(
       [...el.querySelectorAll('a')].some((a) =>
         (a.getAttribute('href') ?? '').startsWith('/referentiel'),

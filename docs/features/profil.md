@@ -12,7 +12,7 @@ impose de ne conserver les contacts parents que tant que le compte est mineur
 ([DF-006](../decisions/decisions-fonctionnelles.md)). Côté technique, les
 endpoints `/profil` sont séparés de `PUT /users/:id` pour qu'une écriture
 self-service ne puisse jamais toucher rôles, licence ou équipes
-([DT-045](../decisions/decisions-techniques.md)) ; `MIN_PASSWORD_LENGTH` est
+([DT-046](../decisions/decisions-techniques.md)) ; `MIN_PASSWORD_LENGTH` est
 partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
 
 ## Comment ça marche
@@ -171,7 +171,7 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
 - Pas de récupération de mot de passe oublié, pas de vérification d'email par
   lien, pas de demande de correction des données gérées par le club.
 - **Aucune limitation des essais** sur le mot de passe actuel (pas de
-  throttling dans l'API), assumée dans DT-045.
+  throttling dans l'API), assumée dans DT-046.
 - Numéro de licence non modifiable par le titulaire.
 
 ## Références
@@ -187,7 +187,7 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
   `password-change`),
   `apps/web/src/app/core/profile/profile.service.ts`,
   `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
-- Décisions : DF-012, DF-006, DT-045, DT-023, DT-006, DT-043.
+- Décisions : DF-012, DF-006, DT-046, DT-023, DT-006, DT-043.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 

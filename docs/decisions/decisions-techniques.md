@@ -334,7 +334,7 @@ courant**, pas l'historique du raisonnement.
   `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
-- 2026-08-17 · actée · liens : DT-006, DT-013, DT-045, PO-T9
+- 2026-08-17 · actée · liens : DT-006, DT-013, DT-046, PO-T9
 - **Décision** : `MIN_PASSWORD_LENGTH` (8) est exporté par `libs/shared-contracts` et consommé par
   le front (UX) et le back (validation faisant foi), pour l'inscription, le changement de mot de
   passe et le profil.
@@ -737,7 +737,28 @@ courant**, pas l'historique du raisonnement.
   requête (volumétrie club) ; un nouveau diplôme impose une migration qui reconstruit `diplomas`
   (référencée par FK : `defer_foreign_keys`) et le suivi de la spec de concordance.
 
-### [DT-045] Endpoints `/profil` et table des contacts parents
+### [DT-045] État local wrangler partagé entre worktrees
+- 2026-10-19 · actée · liens : DT-029 · arbitrage humain
+- **Décision** : `api:dev` et `api:d1-migrate-local` (`apps/api/project.json`)
+  passent `--persist-to` vers `apps/api/.wrangler/state` du **dépôt principal**,
+  calculé par `scripts/wrangler-state-dir.sh` : tous les worktrees partagent la
+  même base D1 locale (et les autres bindings simulés). Toute commande wrangler
+  locale lancée à la main (`d1 execute --local`…) le reprend, depuis `apps/api` :
+  `--persist-to "$(../../scripts/wrangler-state-dir.sh)"`.
+- **Pourquoi** : chaque worktree démarrait sur une base vide (sans schéma ni
+  comptes), la connexion y échouait en 500.
+- **Écarté** : copier la base dans chaque worktree (copies qui divergent, piège
+  du journal SQLite si le serveur tourne) ; base vierge par worktree (comptes à
+  recréer à chaque fois).
+- **Impact** : une migration jouée depuis une branche modifie la base de tous ;
+  une branche abandonnée peut y laisser son schéma (repartir d'une base propre
+  au besoin). `wrangler dev` n'applique pas les migrations : lancer
+  `api:d1-migrate-local` après un pull qui en ajoute. Un seul `api:dev` à la
+  fois (port 8787).
+
+---
+
+### [DT-046] Endpoints `/profil` et table des contacts parents
 - 2026-10-19 · actée · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
