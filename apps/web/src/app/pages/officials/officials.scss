@@ -1,4 +1,5 @@
 @use '../../shared/styles/components' as charter;
+@use '../../shared/officials/diploma-rows';
 
 // Officials overview (DF-011). Validity colours: status tokens only (`--win`,
 // `--loss`, `--pending`).
@@ -87,33 +88,9 @@ td {
 .officials__active {
   font-weight: 600;
 }
-// Validity colours; the dot takes the text colour, except for the pending
-// orange, too light for text on white and thus darkened toward ink.
-[data-validity='valid'] .officials__validity {
-  color: var(--win);
-}
-[data-validity='invalid'] .officials__validity {
-  color: var(--loss);
-}
-[data-validity='missing-date'] .officials__validity {
-  color: color-mix(in srgb, var(--pending) 80%, var(--ink));
-  &::before {
-    background: var(--pending);
-  }
-}
+@include diploma-rows.validity-status('.officials__validity');
 .officials__validity {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
   margin-right: 10px;
-  font-weight: 600;
-  &::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-  }
 }
 .officials__action {
   text-align: right;

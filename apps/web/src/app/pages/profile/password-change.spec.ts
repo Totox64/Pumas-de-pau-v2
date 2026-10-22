@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
 import { of, throwError } from 'rxjs';
@@ -11,11 +12,13 @@ function httpError(code: string): unknown {
 }
 
 function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
+  const snackBar = { open: vi.fn() };
   TestBed.configureTestingModule({
     imports: [PasswordChange],
     providers: [
       provideNoopAnimations(),
       { provide: ProfileService, useValue: { changePassword } },
+      { provide: MatSnackBar, useValue: snackBar },
     ],
   });
   const fixture = TestBed.createComponent(PasswordChange);
@@ -42,10 +45,37 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
     submitButton().click();
     fixture.detectChanges();
   };
-  return { fixture, changePassword, input, submitButton, fill, text, submit };
+  const fieldError = (name: string) =>
+    input(name)
+      .closest('mat-form-field')
+      ?.querySelector('mat-error')
+      ?.textContent?.trim();
+  return {
+    fixture,
+    root,
+    changePassword,
+    snackBar,
+    input,
+    submitButton,
+    fill,
+    text,
+    submit,
+    fieldError,
+    type,
+  };
 }
 
 describe('PasswordChange', () => {
+  it('shows the length rule and warns that other devices get signed out', () => {
+    const { root } = setup();
+
+    expect(root.querySelector('h2')?.textContent).toContain('Mot de passe');
+    expect(root.textContent).toContain('Au moins 8 caractères.');
+    expect(root.textContent).toContain(
+      'Vos autres appareils seront déconnectés. Cet appareil reste connecté.',
+    );
+  });
+
   it('disables the button while the form is empty', () => {
     const { submitButton } = setup();
     expect(submitButton().disabled).toBe(true);
@@ -55,7 +85,9 @@ describe('PasswordChange', () => {
     const { submitButton, fill, text } = setup();
     fill('oldpassword', 'newpassword1', 'newpassword2');
     expect(submitButton().disabled).toBe(true);
-    expect(text('mismatch')).toBe('Les mots de passe ne correspondent pas.');
+    expect(text('mismatch')).toBe(
+      'Les deux mots de passe ne correspondent pas.',
+    );
   });
 
   it('disables the button when the new password is too short', () => {
@@ -71,7 +103,7 @@ describe('PasswordChange', () => {
   });
 
   it('sends only the current and new passwords, clears the fields and confirms', () => {
-    const { changePassword, submit, fill, input, text } = setup();
+    const { changePassword, snackBar, submit, fill, input } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
 
@@ -82,22 +114,47 @@ describe('PasswordChange', () => {
     expect(input('currentPassword').value).toBe('');
     expect(input('newPassword').value).toBe('');
     expect(input('confirmation').value).toBe('');
-    expect(text('success')).toBe(
-      'Mot de passe modifié. Vos autres appareils ont été déconnectés.',
+    expect(snackBar.open).toHaveBeenCalledWith(
+      'Mot de passe changé. Vos autres appareils ont été déconnectés.',
+      undefined,
+      { duration: 5000 },
     );
   });
 
   it('shows no required error under the emptied fields after a success', () => {
-    const { submit, fill, text } = setup();
+    const { snackBar, submit, fill } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
 
-    expect(text('success')).toBeDefined();
+    expect(snackBar.open).toHaveBeenCalled();
     expect(document.querySelectorAll('mat-error')).toHaveLength(0);
   });
 
-  it('shows the incorrect current password message on INVALID_CURRENT_PASSWORD', () => {
-    const { submit, fill, text, input } = setup(
+  it('flags the current password field on INVALID_CURRENT_PASSWORD', () => {
+    const { submit, fill, text, input, snackBar, fieldError, submitButton } =
+      setup(
+        vi
+          .fn()
+          .mockReturnValue(
+            throwError(() =>
+              httpError(AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD),
+            ),
+          ),
+      );
+    fill('wrongpassword', 'newpassword1');
+    submit();
+
+    expect(fieldError('currentPassword')).toBe(
+      'Mot de passe actuel incorrect.',
+    );
+    expect(text('error')).toBeUndefined();
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(input('newPassword').value).toBe('newpassword1');
+    expect(submitButton().disabled).toBe(true);
+  });
+
+  it('clears the incorrect password error once the field is edited', () => {
+    const { submit, fill, fieldError, type, submitButton } = setup(
       vi
         .fn()
         .mockReturnValue(
@@ -108,10 +165,10 @@ describe('PasswordChange', () => {
     );
     fill('wrongpassword', 'newpassword1');
     submit();
+    type('currentPassword', 'otherpassword');
 
-    expect(text('error')).toBe('Mot de passe actuel incorrect.');
-    expect(text('success')).toBeUndefined();
-    expect(input('newPassword').value).toBe('newpassword1');
+    expect(fieldError('currentPassword')).toBeUndefined();
+    expect(submitButton().disabled).toBe(false);
   });
 
   it('shows a generic message on any other error', () => {
@@ -124,5 +181,16 @@ describe('PasswordChange', () => {
     expect(text('error')).toBe(
       'Enregistrement impossible, réessayez plus tard.',
     );
+  });
+
+  it('clears the generic message once a field is edited', () => {
+    const { submit, fill, text, type } = setup(
+      vi.fn().mockReturnValue(throwError(() => httpError('INTERNAL_ERROR'))),
+    );
+    fill('oldpassword', 'newpassword1');
+    submit();
+    type('newPassword', 'newpassword2');
+
+    expect(text('error')).toBeUndefined();
   });
 });

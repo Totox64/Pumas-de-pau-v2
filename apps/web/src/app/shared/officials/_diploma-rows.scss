@@ -1,6 +1,8 @@
-// Diploma rows grouped by track, shared by the diploma fields (Officials and
-// account edit dialogs) and the validity durations dialog. Officials-domain
-// partial (DT-022): charter treatments stay in `shared/styles/_components`.
+// Diploma treatments of the officials domain: rows grouped by track, shared
+// by the diploma fields (Officials and account edit dialogs) and the validity
+// durations dialog; the validity status, shared by the Officials overview and
+// the profile's club information. Officials-domain partial (DT-022): charter
+// treatments stay in `shared/styles/_components`.
 
 // Track groups and rows of a `<block>`: `<block>__group` per track,
 // `<block>__track` heading in grey capitals, `<block>__row` grid with
@@ -66,5 +68,40 @@
   @media (min-width: 960px) {
     width: $desktop-width;
     justify-self: end;
+  }
+}
+
+// Validity status of a diploma (« Valide » / « Non valide » / « Date
+// manquante ») on the `$status` element, inside a row carrying
+// `data-validity`: status-token text after a 7 px dot of the same colour,
+// except for the pending orange, too light for text on white and thus
+// darkened toward ink (the dot keeps it). Class mixin: included at the root
+// of a component stylesheet (emulated encapsulation).
+@mixin validity-status($status) {
+  #{$status} {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    &::before {
+      content: '';
+      flex: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+  }
+  [data-validity='valid'] #{$status} {
+    color: var(--win);
+  }
+  [data-validity='invalid'] #{$status} {
+    color: var(--loss);
+  }
+  [data-validity='missing-date'] #{$status} {
+    color: color-mix(in srgb, var(--pending) 80%, var(--ink));
+    &::before {
+      background: var(--pending);
+    }
   }
 }

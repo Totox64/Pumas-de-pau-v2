@@ -1,8 +1,10 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -58,12 +60,24 @@ function httpError(code: string): unknown {
   return { error: { error: { code, message: 'x' } } };
 }
 
-function setup(profile: ProfileDto = ADULT) {
+/** Fake `BreakpointObserver`: compact layout (< 960 px) or not, switchable. */
+function breakpoints(compact: boolean) {
+  const matches$ = new BehaviorSubject(compact);
+  return {
+    observe: () =>
+      matches$.pipe(map((matches) => ({ matches, breakpoints: {} }))),
+    setCompact: (value: boolean) => matches$.next(value),
+  };
+}
+
+function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
   const profileService = {
     get: vi.fn().mockReturnValue(of(profile)),
     update: vi.fn().mockReturnValue(of(profile)),
   };
   const auth = { refresh: vi.fn().mockReturnValue(of(null)) };
+  const snackBar = { open: vi.fn() };
+  const layout = breakpoints(compact);
 
   TestBed.configureTestingModule({
     imports: [Profile],
@@ -72,13 +86,15 @@ function setup(profile: ProfileDto = ADULT) {
       provideNoopAnimations(),
       { provide: ProfileService, useValue: profileService },
       { provide: AuthService, useValue: auth },
+      { provide: MatSnackBar, useValue: snackBar },
+      { provide: BreakpointObserver, useValue: layout },
     ],
   });
 
   const fixture = TestBed.createComponent(Profile);
   fixture.detectChanges();
   const compiled = fixture.nativeElement as HTMLElement;
-  return { fixture, compiled, profileService, auth };
+  return { fixture, compiled, profileService, auth, snackBar, layout };
 }
 
 function setInput(root: ParentNode, selector: string, value: string): void {
@@ -99,8 +115,45 @@ function saveButton(compiled: HTMLElement): HTMLButtonElement {
   return byTestId(compiled, 'save') as HTMLButtonElement;
 }
 
+function saveStatus(compiled: HTMLElement): string | undefined {
+  return byTestId(compiled, 'save-status')?.textContent?.trim();
+}
+
+/** Text of the `mat-error` under the field bound to `name`, if any. */
+function fieldError(root: ParentNode, name: string): string | undefined {
+  return root
+    .querySelector(`[formControlName="${name}"]`)
+    ?.closest('mat-form-field')
+    ?.querySelector('mat-error')
+    ?.textContent?.trim();
+}
+
 describe('Profile (page /profil)', () => {
   describe('chargement', () => {
+    it('annonce le chargement en cours', () => {
+      TestBed.configureTestingModule({
+        imports: [Profile],
+        providers: [
+          provideRouter([]),
+          provideNoopAnimations(),
+          {
+            provide: ProfileService,
+            useValue: { get: () => NEVER, update: vi.fn() },
+          },
+          { provide: AuthService, useValue: { refresh: vi.fn() } },
+          { provide: BreakpointObserver, useValue: breakpoints(false) },
+        ],
+      });
+      const fixture = TestBed.createComponent(Profile);
+      fixture.detectChanges();
+      const status = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="status"]',
+      );
+
+      expect(status?.getAttribute('aria-busy')).toBe('true');
+      expect(status?.textContent).toContain('Chargement du profil…');
+    });
+
     it('propose « Réessayer » si le profil ne se charge pas', () => {
       const profileService = {
         get: vi
@@ -116,6 +169,7 @@ describe('Profile (page /profil)', () => {
           provideNoopAnimations(),
           { provide: ProfileService, useValue: profileService },
           { provide: AuthService, useValue: { refresh: vi.fn() } },
+          { provide: BreakpointObserver, useValue: breakpoints(false) },
         ],
       });
       const fixture = TestBed.createComponent(Profile);
@@ -183,40 +237,17 @@ describe('Profile (page /profil)', () => {
     });
   });
 
-  describe('informations du club (lecture seule)', () => {
-    it('affiche rôles, catégorie, équipes, licence et diplômes', () => {
-      const { compiled } = setup();
-      const club = byTestId(compiled, 'club-info') as HTMLElement;
-
-      expect(byTestId(club, 'roles')?.textContent).toContain('Coach, Joueur');
-      expect(byTestId(club, 'category')?.textContent).toContain('Seniors');
-      expect(byTestId(club, 'teams')?.textContent).toContain(
-        'Pumas 1, Pumas Softball',
-      );
-      expect(byTestId(club, 'licence')?.textContent).toContain('123456');
-      const diploma = byTestId(club, 'diploma') as HTMLElement;
-      expect(diploma.textContent).toContain('Unité de compétence Règles');
-      expect(diploma.textContent).toContain('03/09/2023');
-      expect(diploma.textContent).toContain('Non valide');
-      expect(diploma.textContent).toContain("jusqu'au 03/09/2025");
-      expect(club.textContent).toContain(
-        'Ces informations sont gérées par le club.',
-      );
-    });
-
-    it('affiche les valeurs par défaut et masque les diplômes si aucun', () => {
+  describe('mise en page', () => {
+    it('titre les sections du formulaire et affiche les informations du club', () => {
       const { compiled } = setup(MINOR);
-      const club = byTestId(compiled, 'club-info') as HTMLElement;
 
-      expect(byTestId(club, 'roles')?.textContent).toContain(
-        'Aucun rôle attribué',
-      );
-      expect(byTestId(club, 'category')?.textContent).toContain(
-        'Non renseignée',
-      );
-      expect(byTestId(club, 'teams')?.textContent).toContain('Aucune équipe');
-      expect(byTestId(club, 'licence')?.textContent).toContain('Non renseigné');
-      expect(byTestId(club, 'diplomas')).toBeNull();
+      expect(
+        Array.from(compiled.querySelectorAll('.profile__form h2')).map((h) =>
+          h.textContent?.trim(),
+        ),
+      ).toEqual(['Identité', 'Connexion', 'Contacts parents']);
+      expect(byTestId(compiled, 'club-info')).not.toBeNull();
+      expect(byTestId(compiled, 'password-change')).not.toBeNull();
     });
   });
 
@@ -278,6 +309,40 @@ describe('Profile (page /profil)', () => {
       ).toBe('06 12 34 56 78');
     });
 
+    it('rappelle la règle de joignabilité et propose « Retirer »', () => {
+      const { compiled } = setup(MINOR);
+      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
+
+      expect(guardian.textContent).toContain('Contact 1');
+      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
+        "Téléphone ou email : au moins l'un des deux.",
+      );
+      const remove = byTestId(guardian, 'remove-guardian');
+      expect(remove?.textContent).toContain('Retirer');
+      expect(remove?.getAttribute('aria-label')).toBe('Retirer le contact 1');
+      expect(byTestId(compiled, 'guardians')?.textContent).toContain(
+        'Facultatif · 2 au maximum',
+      );
+    });
+
+    it('isole la saisie automatique de chaque contact de celle du titulaire', () => {
+      const { compiled } = setup(MINOR);
+      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
+
+      expect(
+        ['firstName', 'lastName', 'phone', 'email'].map((name) =>
+          guardian
+            .querySelector(`[formControlName="${name}"]`)
+            ?.getAttribute('autocomplete'),
+        ),
+      ).toEqual([
+        'section-guardian0 given-name',
+        'section-guardian0 family-name',
+        'section-guardian0 tel',
+        'section-guardian0 email',
+      ]);
+    });
+
     it('masque « Ajouter un contact » au deuxième contact', () => {
       const { fixture, compiled } = setup(MINOR);
 
@@ -306,7 +371,7 @@ describe('Profile (page /profil)', () => {
       fixture.detectChanges();
 
       expect(saveButton(compiled).disabled).toBe(true);
-      expect(guardian.textContent).toContain(
+      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
         'Indiquez un téléphone ou un email.',
       );
 
@@ -316,7 +381,90 @@ describe('Profile (page /profil)', () => {
     });
   });
 
+  describe('contacts parents en format compact', () => {
+    it('replie un contact enregistré en résumé, rouvert au tap', () => {
+      const { fixture, compiled } = setup(MINOR, { compact: true });
+      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
+      const summary = byTestId(guardian, 'guardian-summary') as HTMLElement;
+
+      expect(summary.textContent).toContain('Marie Aguirre');
+      expect(summary.textContent).toContain('06 12 34 56 78');
+      expect(guardian.querySelector('[formControlName="phone"]')).toBeNull();
+
+      summary.click();
+      fixture.detectChanges();
+
+      expect(byTestId(guardian, 'guardian-summary')).toBeNull();
+      expect(
+        guardian.querySelector('[formControlName="phone"]'),
+      ).not.toBeNull();
+      expect(document.activeElement).toBe(
+        guardian.querySelector('[formControlName="firstName"]'),
+      );
+    });
+
+    it('ne replie pas un contact modifié en passant en compact', () => {
+      const { fixture, compiled, layout } = setup(MINOR);
+      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
+      setInput(guardian, '[formControlName="phone"]', '');
+      fixture.detectChanges();
+
+      layout.setCompact(true);
+      fixture.detectChanges();
+
+      expect(byTestId(guardian, 'guardian-summary')).toBeNull();
+      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
+        'Indiquez un téléphone ou un email.',
+      );
+    });
+
+    it('replie de nouveau les contacts après un enregistrement', () => {
+      const { fixture, compiled } = setup(MINOR, { compact: true });
+      (byTestId(compiled, 'guardian-summary') as HTMLElement).click();
+      fixture.detectChanges();
+      setInput(compiled, '[formControlName="firstName"]', 'Léo');
+      fixture.detectChanges();
+
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(byTestId(compiled, 'guardian-summary')).not.toBeNull();
+    });
+
+    it('ouvre directement un contact ajouté', () => {
+      const { fixture, compiled } = setup(MINOR, { compact: true });
+
+      (byTestId(compiled, 'add-guardian') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const added = allByTestId(compiled, 'guardian')[1];
+
+      expect(byTestId(added, 'guardian-summary')).toBeNull();
+      expect(
+        added.querySelector('[formControlName="firstName"]'),
+      ).not.toBeNull();
+    });
+
+    it('ne replie jamais les contacts sur desktop', () => {
+      const { compiled } = setup(MINOR);
+
+      expect(byTestId(compiled, 'guardian-summary')).toBeNull();
+    });
+  });
+
   describe('enregistrement', () => {
+    it('résume l’état du formulaire à côté de « Enregistrer »', () => {
+      const { fixture, compiled } = setup();
+      expect(saveStatus(compiled)).toBe('Aucune modification');
+
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      expect(saveStatus(compiled)).toBe('Modifications non enregistrées');
+
+      setInput(compiled, '[formControlName="firstName"]', ' ');
+      fixture.detectChanges();
+      expect(saveStatus(compiled)).toBe('Complétez les champs signalés');
+    });
+
     it('désactive « Enregistrer » tant que le formulaire est intact', () => {
       const { compiled } = setup();
 
@@ -325,7 +473,8 @@ describe('Profile (page /profil)', () => {
 
     it('envoie uniquement les champs autorisés puis rafraîchit la session', () => {
       const updated: ProfileDto = { ...MINOR, firstName: 'Léo' };
-      const { fixture, compiled, profileService, auth } = setup(MINOR);
+      const { fixture, compiled, profileService, auth, snackBar } =
+        setup(MINOR);
       profileService.update.mockReturnValue(of(updated));
 
       setInput(compiled, '[formControlName="firstName"]', '  Léo ');
@@ -353,9 +502,12 @@ describe('Profile (page /profil)', () => {
         'currentPassword',
       );
       expect(auth.refresh).toHaveBeenCalledTimes(1);
-      expect(byTestId(compiled, 'save-success')?.textContent).toContain(
+      expect(snackBar.open).toHaveBeenCalledWith(
         'Profil enregistré.',
+        undefined,
+        { duration: 4000 },
       );
+      expect(saveStatus(compiled)).toBe('Aucune modification');
       expect(
         (
           compiled.querySelector(
@@ -418,30 +570,35 @@ describe('Profile (page /profil)', () => {
       );
     });
 
-    it.each([
-      [
+    function failSave(code: string) {
+      const ctx = setup();
+      ctx.profileService.update.mockReturnValue(
+        throwError(() => httpError(code)),
+      );
+      setInput(ctx.compiled, '[formControlName="email"]', 'julien@club.fr');
+      ctx.fixture.detectChanges();
+      setInput(
+        ctx.compiled,
+        '[formControlName="currentPassword"]',
+        'wrong-pass',
+      );
+      ctx.fixture.detectChanges();
+      saveButton(ctx.compiled).click();
+      ctx.fixture.detectChanges();
+      return ctx;
+    }
+
+    it('signale un mot de passe actuel incorrect sous son champ', () => {
+      const { fixture, compiled, auth, snackBar } = failSave(
         AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD,
+      );
+
+      expect(fieldError(compiled, 'currentPassword')).toBe(
         'Mot de passe actuel incorrect.',
-      ],
-      [AUTH_ERROR_CODES.EMAIL_ALREADY_USED, 'Cet email est déjà utilisé.'],
-      [
-        AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN,
-        'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
-      ],
-      ['SOMETHING_ELSE', 'Enregistrement impossible, réessayez plus tard.'],
-    ])('affiche le message de l’erreur %s', (code, message) => {
-      const { fixture, compiled, profileService, auth } = setup();
-      profileService.update.mockReturnValue(throwError(() => httpError(code)));
-
-      setInput(compiled, '[formControlName="email"]', 'julien@club.fr');
-      fixture.detectChanges();
-      setInput(compiled, '[formControlName="currentPassword"]', 'wrong-pass');
-      fixture.detectChanges();
-      saveButton(compiled).click();
-      fixture.detectChanges();
-
-      expect(byTestId(compiled, 'save-error')?.textContent).toContain(message);
+      );
+      expect(byTestId(compiled, 'save-error')).toBeNull();
       expect(auth.refresh).not.toHaveBeenCalled();
+      expect(snackBar.open).not.toHaveBeenCalled();
       expect(
         (
           compiled.querySelector(
@@ -449,6 +606,68 @@ describe('Profile (page /profil)', () => {
           ) as HTMLInputElement
         ).value,
       ).toBe('wrong-pass');
+      expect(saveButton(compiled).disabled).toBe(true);
+
+      setInput(compiled, '[formControlName="currentPassword"]', 'right-pass');
+      fixture.detectChanges();
+      expect(fieldError(compiled, 'currentPassword')).toBeUndefined();
+      expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('signale un email déjà utilisé sous son champ', () => {
+      const { compiled } = failSave(AUTH_ERROR_CODES.EMAIL_ALREADY_USED);
+
+      expect(fieldError(compiled, 'email')).toBe('Cet email est déjà utilisé.');
+      expect(byTestId(compiled, 'save-error')).toBeNull();
+      expect(
+        (
+          compiled.querySelector(
+            '[formControlName="currentPassword"]',
+          ) as HTMLInputElement
+        ).value,
+      ).toBe('wrong-pass');
+    });
+
+    it('marque la date refusée (mineur → majeur) jusqu’à sa modification', () => {
+      const { fixture, compiled } = failSave(
+        AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN,
+      );
+      const birthField = compiled
+        .querySelector('[formControlName="birthDate"]')
+        ?.closest('mat-form-field');
+
+      expect(birthField?.classList).toContain('mat-form-field-invalid');
+      expect(saveButton(compiled).disabled).toBe(true);
+
+      setInput(compiled, '[formControlName="birthDate"]', '1998-03-15');
+      fixture.detectChanges();
+      expect(birthField?.classList).not.toContain('mat-form-field-invalid');
+      expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('efface le bandeau à la première modification', () => {
+      const { fixture, compiled } = failSave('SOMETHING_ELSE');
+      expect(byTestId(compiled, 'save-error')).not.toBeNull();
+
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+
+      expect(byTestId(compiled, 'save-error')).toBeNull();
+    });
+
+    it.each([
+      [
+        AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN,
+        'Cette date de naissance vous rendrait majeur. Seul le bureau du club peut faire ce changement : contactez-le.',
+      ],
+      ['SOMETHING_ELSE', 'Enregistrement impossible, réessayez plus tard.'],
+    ])('affiche le bandeau de l’erreur %s', (code, message) => {
+      const { compiled, auth } = failSave(code);
+
+      expect(byTestId(compiled, 'save-error')?.textContent?.trim()).toBe(
+        message,
+      );
+      expect(auth.refresh).not.toHaveBeenCalled();
     });
   });
 });

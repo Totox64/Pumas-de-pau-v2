@@ -22,20 +22,65 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   profil ». Points d'entrée : entrée « Mon profil » du menu du compte (barre et
   tiroir du shell) et lien « votre profil » du bandeau d'accueil d'un compte
   sans rôle.
-- Un seul formulaire, enregistré par un seul `PUT /profil` (remplacement
-  complet) : carte **Identité** (prénom, nom, date de naissance ; âge et
-  mention « Mineur » issus du profil enregistré, pas de la saisie en cours),
-  carte **Connexion** (email ; le champ « mot de passe actuel » est exigé
-  quand l'email change), carte **Contacts parents** (mineurs seulement).
-- **Contacts parents** : 0 à 2 contacts, chacun avec prénom, nom et au moins
-  un téléphone ou un email. Une mention rappelle qu'ils ne sont visibles que
-  du titulaire sur cette page et qu'ils sont effacés à 18 ans.
-- Section **Informations du club**, en lecture seule : rôles, catégorie,
-  équipes, numéro de licence, diplômes (les diplômes périmés restent affichés
-  avec leur statut).
-- Bloc **Changer le mot de passe** (`password-change`), formulaire distinct :
-  mot de passe actuel + nouveau mot de passe (≥ `MIN_PASSWORD_LENGTH`). Le
-  formulaire est réinitialisé après succès.
+- Mise en page (`width="wide"`, maquette `pages-mon-profil`) : deux colonnes
+  sur desktop (carte du formulaire | colonne de droite : « Informations du
+  club » puis « Mot de passe »), une seule colonne en compact (< 960 px), dans
+  le même ordre. Le chargement affiche une carte squelette ; son échec, un
+  bandeau « Impossible de charger votre profil. » avec « Réessayer ».
+- **Formulaire** : une seule carte, enregistrée par un seul `PUT /profil`
+  (remplacement complet), avec les sections **Identité** (prénom, nom, date de
+  naissance ; âge et mention « Mineur » issus du profil enregistré, pas de la
+  saisie en cours), **Connexion** (email) et **Contacts parents** (mineurs
+  seulement), puis une barre de pied avec un texte d'état (« Aucune
+  modification », « Modifications non enregistrées », « Complétez les champs
+  signalés », « Enregistrement… ») et le bouton « Enregistrer ». En compact,
+  la barre est masquée tant que le formulaire est intact, puis collée en bas de
+  l'écran dès qu'il est modifié.
+- **Changement d'email** : le champ « mot de passe actuel » apparaît dans un
+  encart doré (« Requis pour changer d'email. Le nouvel email sert
+  d'identifiant dès l'enregistrement. ») et est exigé tant que l'email diffère
+  de l'email enregistré.
+- **Refus du serveur** (la saisie est conservée ; toute modification efface
+  l'erreur) :
+  - `INVALID_CURRENT_PASSWORD` et `EMAIL_ALREADY_USED` s'affichent sous leur
+    champ, qui reste en erreur (« Enregistrer » inactif) jusqu'à modification ;
+  - `MINOR_TO_ADULT_FORBIDDEN` marque la date de naissance et affiche en haut
+    du formulaire un bandeau « Cette date de naissance vous rendrait majeur.
+    Seul le bureau du club peut faire ce changement : contactez-le. » ;
+  - toute autre erreur affiche le bandeau « Enregistrement impossible,
+    réessayez plus tard. », qui disparaît à la prochaine modification.
+- **Succès** : snack bar non bloquant « Profil enregistré. » (4 s).
+- **Contacts parents** : 0 à 2 contacts, en-tête « Contacts parents » et
+  « Facultatif · 2 au maximum ». Chaque carte « Contact N » (prénom, nom,
+  téléphone, email) a un bouton « Retirer » ; la mention « Téléphone ou email :
+  au moins l'un des deux. » reste affichée et devient rouge (« Indiquez un
+  téléphone ou un email. ») tant qu'aucun des deux n'est saisi ; un bouton en
+  pointillés « Ajouter un contact » ajoute une carte. En compact, les contacts
+  enregistrés, intacts et valides, sont repliés en résumé (nom, téléphone ·
+  email) ; un appui rouvre les quatre champs et y place le focus, un contact
+  ajouté ou modifié reste ouvert, et tous se replient après un enregistrement. Une mention RGPD (au « vous ») rappelle
+  qu'ils ne sont visibles que du titulaire sur cette page et qu'ils sont
+  effacés à 18 ans.
+- Carte **Informations du club** (`profile-club-info`), en lecture seule :
+  icône de cadenas et phrase « Ces informations sont tenues par le bureau du
+  club et ne se modifient pas depuis cette page. » ; rôles en pastilles,
+  catégorie, équipes, numéro de licence ; diplômes en lignes (pastille de code
+  court, libellé, « Obtenu le jj/mm/aaaa » ou « Date d'obtention non
+  saisie », validité avec point coloré, et échéance « jusqu’au … », « expiré
+  le … » ou « sans péremption », rien si la date est manquante). Les diplômes
+  périmés restent affichés avec leur statut.
+- Carte **Mot de passe** (`password-change`), formulaire distinct : mot de
+  passe actuel, nouveau mot de passe (aide « Au moins 8 caractères. » toujours
+  visible, ≥ `MIN_PASSWORD_LENGTH`) et confirmation (« Les deux mots de passe
+  ne correspondent pas. » en cas d'écart), note « Vos autres appareils seront
+  déconnectés. Cet appareil reste connecté. », bouton contouré. Un mot de passe
+  actuel erroné s'affiche sous son champ ; toute autre erreur affiche
+  « Enregistrement impossible, réessayez plus tard. ». Succès : snack bar « Mot de passe
+  changé. Vos autres appareils ont été déconnectés. » (5 s) et formulaire
+  réinitialisé.
+- La couleur de validité des diplômes est un mixin partagé (`validity-status`,
+  `shared/officials/_diploma-rows.scss`), utilisé par `/officiels` et le
+  profil.
 - Les textes d'interface vouvoient l'utilisateur.
 
 ### API
@@ -115,7 +160,7 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
 
 ## Comment l'utiliser
 - Utilisateur : menu du compte → « Mon profil », modifier puis enregistrer ;
-  bloc « Changer le mot de passe » en bas de page.
+  carte « Mot de passe » sous les informations du club.
 - Front : `ProfileService` (`apps/web/src/app/core/profile/`) porte les appels
   `/profil`.
 - `GET /auth/me` renvoie le résumé de session (rôles figés), pas le profil
@@ -138,7 +183,8 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
 - Migration : `migrations/0011_user_guardians.sql`.
 - Contrat : `libs/shared-contracts/src/lib/profile.ts`, `auth.ts`,
   `birth-date.ts`.
-- Front : `apps/web/src/app/pages/profile/` (`profile`, `password-change`),
+- Front : `apps/web/src/app/pages/profile/` (`profile`, `profile-club-info`,
+  `password-change`),
   `apps/web/src/app/core/profile/profile.service.ts`,
   `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
 - Décisions : DF-012, DF-006, DT-045, DT-023, DT-006, DT-043.
@@ -146,4 +192,4 @@ session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`).
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-10-19
+2026-10-22

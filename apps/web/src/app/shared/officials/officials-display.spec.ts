@@ -391,6 +391,9 @@ describe('officials administration labels', () => {
       'jusqu’au 01/03/2030',
     );
     expect(validityDetail(od({}), null)).toBe('sans péremption');
+    expect(
+      validityDetail(od({ validity: 'missing-date', obtainedAt: null }), null),
+    ).toBe('');
   });
 
   it('labels the activity', () => {

@@ -1,4 +1,5 @@
 import { Component, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
   NonNullableFormBuilder,
@@ -11,9 +12,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
+import { flagField } from './server-refusal';
 
 /** Group validator: the confirmation must equal the new password. */
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
@@ -23,9 +26,11 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 }
 
 /**
- * "Mot de passe" block of the profile page (spec §3.4): its own form and
- * button, independent from the profile save. A successful change revokes the
- * account's other sessions server side; the current one stays signed in.
+ * "Mot de passe" block of the profile page (spec §3.4, design screen 04): its
+ * own form and button, independent from the profile save. A successful change
+ * revokes the account's other sessions server side; the current one stays
+ * signed in. A wrong current password is reported on its field; success is a
+ * non-blocking snack bar.
  */
 @Component({
   selector: 'app-password-change',
@@ -42,13 +47,13 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
 export class PasswordChange {
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
   private readonly formDirective = viewChild.required(FormGroupDirective);
 
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly saving = signal(false);
-  protected readonly saved = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = this.fb.group(
@@ -63,10 +68,16 @@ export class PasswordChange {
     { validators: passwordsMatch },
   );
 
+  constructor() {
+    // The message describes the refused attempt: any edit dismisses it.
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.error.set(null));
+  }
+
   protected submit(): void {
     if (this.form.invalid || this.saving()) return;
     this.saving.set(true);
-    this.saved.set(false);
     this.error.set(null);
     const { currentPassword, newPassword } = this.form.getRawValue();
     this.profileService
@@ -75,18 +86,24 @@ export class PasswordChange {
         next: () => {
           this.saving.set(false);
           this.formDirective().resetForm();
-          this.saved.set(true);
+          this.snackBar.open(
+            'Mot de passe changé. Vos autres appareils ont été déconnectés.',
+            undefined,
+            { duration: 5000 },
+          );
         },
         error: (err: unknown) => {
           this.saving.set(false);
-          this.error.set(this.messageFor(err));
+          this.showError(err);
         },
       });
   }
 
-  private messageFor(err: unknown): string {
-    return apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD
-      ? 'Mot de passe actuel incorrect.'
-      : 'Enregistrement impossible, réessayez plus tard.';
+  private showError(err: unknown): void {
+    if (apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD) {
+      flagField(this.form.controls.currentPassword, 'incorrect');
+    } else {
+      this.error.set('Enregistrement impossible, réessayez plus tard.');
+    }
   }
 }

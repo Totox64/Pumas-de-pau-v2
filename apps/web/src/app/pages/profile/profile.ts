@@ -1,5 +1,14 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
   NonNullableFormBuilder,
@@ -14,25 +23,23 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   AUTH_ERROR_CODES,
   MAX_GUARDIANS,
-  diplomaByCode,
   isValidPhone,
   validBirthDate,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
+import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { orderedRoleLabels } from '../../core/auth/role-label';
 import { apiErrorCode } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
 import { PasswordChange } from './password-change';
-import {
-  VALIDITY_LABELS,
-  formatIsoDate,
-} from '../../shared/officials/officials-display';
+import { ProfileClubInfo } from './profile-club-info';
+import { flagField } from './server-refusal';
 
 /** UX validator aligned with the contract's `validBirthDate` (the server is authoritative). */
 function birthDateValidator(
@@ -92,21 +99,21 @@ function blankToNull(value: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-/** Read-only diploma line of the "club information" section. */
-interface DiplomaLine {
-  readonly code: string;
-  readonly label: string;
-  readonly obtainedAt: string;
-  readonly validity: string;
-  readonly expiresAt: string | null;
+/** Collapsed contact line (compact layout): "Marie Aguirre", "06 … · marie@…". */
+interface GuardianSummary {
+  readonly name: string;
+  readonly contact: string;
 }
 
 /**
- * "Mon profil" page (/profil, spec §3.2, §3.3, §3.5): the signed-in account
- * edits its identity, email and (minors only) guardian contacts in a single
- * `PUT /profil` (full replacement, DT-032), and reads the club-managed data
- * (roles, category, teams, licence, diplomas). Age and "Mineur" come from the
- * saved profile, not from the input in progress.
+ * "Mon profil" page (/profil, spec §3.2, §3.3, §3.5, design
+ * `pages-mon-profil`): the signed-in account edits its identity, email and
+ * (minors only) guardian contacts in a single `PUT /profil` (full
+ * replacement, DT-032), and reads the club-managed data and changes its
+ * password in the right-hand column (one column in compact). Age and
+ * "Mineur" come from the saved profile, not from the input in progress.
+ * Server refusals land on their field when they have one, otherwise in a
+ * banner at the top of the form; success is a non-blocking snack bar.
  */
 @Component({
   selector: 'app-profile',
@@ -119,6 +126,7 @@ interface DiplomaLine {
     MatInputModule,
     Page,
     PasswordChange,
+    ProfileClubInfo,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
@@ -127,6 +135,9 @@ export class Profile {
   private readonly profileService = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Absent until the profile is loaded (the form lives under `@if`). */
   private readonly formDirective = viewChild(FormGroupDirective);
@@ -135,7 +146,7 @@ export class Profile {
   protected readonly profile = signal<ProfileDto | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);
-  protected readonly saved = signal(false);
+  /** Refusal without a field of its own (banner at the top of the form). */
   protected readonly saveError = signal<string | null>(null);
   /** The typed email differs from the saved one: the current password is required. */
   protected readonly emailChanged = signal(false);
@@ -152,29 +163,70 @@ export class Profile {
     guardians: this.fb.array<GuardianGroup>([]),
   });
 
-  protected readonly roles = computed(() => {
-    const labels = orderedRoleLabels(this.profile()?.roles ?? []);
-    return labels.length > 0 ? labels.join(', ') : 'Aucun rôle attribué';
-  });
-  protected readonly teams = computed(() => {
-    const names = (this.profile()?.teams ?? []).map((team) => team.name);
-    return names.length > 0 ? names.join(', ') : 'Aucune équipe';
-  });
-  protected readonly diplomas = computed<readonly DiplomaLine[]>(() =>
-    (this.profile()?.diplomas ?? []).map((diploma) => ({
-      code: diploma.code,
-      label: diplomaByCode(diploma.code).label,
-      obtainedAt: diploma.obtainedAt ? formatIsoDate(diploma.obtainedAt) : '',
-      validity: VALIDITY_LABELS[diploma.validity],
-      expiresAt: diploma.expiresAt ? formatIsoDate(diploma.expiresAt) : null,
-    })),
+  /** Below 960 px (shell compact format): saved contacts start collapsed. */
+  protected readonly isCompact = toSignal(
+    inject(BreakpointObserver)
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((result) => result.matches)),
+    { initialValue: false },
+  );
+  /** Contacts opened in compact: added ones, and saved ones the user tapped. */
+  private readonly expandedGuardians = signal<ReadonlySet<GuardianGroup>>(
+    new Set(),
   );
 
   constructor() {
     this.form.controls.email.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe((email) => this.syncCurrentPassword(email));
+    // The banner describes the refused input: any edit dismisses it.
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.saveError.set(null));
     this.load();
+  }
+
+  /** Text next to « Enregistrer »: why it is (in)active. */
+  protected saveStatus(): string {
+    if (this.saving()) return 'Enregistrement…';
+    if (this.form.pristine) return 'Aucune modification';
+    return this.form.invalid
+      ? 'Complétez les champs signalés'
+      : 'Modifications non enregistrées';
+  }
+
+  /** Only an untouched, valid contact collapses: an edited one keeps its fields and errors. */
+  protected isCollapsed(guardian: GuardianGroup): boolean {
+    return (
+      this.isCompact() &&
+      guardian.pristine &&
+      guardian.valid &&
+      !this.expandedGuardians().has(guardian)
+    );
+  }
+
+  /** Opens a contact and moves the focus to its first field (the summary button is gone). */
+  protected expand(guardian: GuardianGroup): void {
+    this.expandedGuardians.update((open) => new Set(open).add(guardian));
+    const index = this.form.controls.guardians.controls.indexOf(guardian);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelectorAll('[data-testid="guardian"]')
+          [index]?.querySelector('input')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected summary(guardian: GuardianGroup): GuardianSummary {
+    const { firstName, lastName, phone, email } = guardian.getRawValue();
+    return {
+      name: `${firstName} ${lastName}`.trim(),
+      contact: [phone, email]
+        .filter((value) => value.trim() !== '')
+        .join(' · '),
+    };
   }
 
   protected load(): void {
@@ -187,7 +239,9 @@ export class Profile {
 
   protected addGuardian(): void {
     if (this.form.controls.guardians.length >= MAX_GUARDIANS) return;
-    this.form.controls.guardians.push(guardianGroup(this.fb));
+    const guardian = guardianGroup(this.fb);
+    this.form.controls.guardians.push(guardian);
+    this.expand(guardian);
     this.form.markAsDirty();
   }
 
@@ -199,19 +253,18 @@ export class Profile {
   protected save(): void {
     if (this.form.pristine || this.form.invalid || this.saving()) return;
     this.saving.set(true);
-    this.saved.set(false);
     this.saveError.set(null);
     this.profileService.update(this.requestBody()).subscribe({
       next: (profile) => {
         this.saving.set(false);
         this.show(profile);
-        this.saved.set(true);
+        this.snackBar.open('Profil enregistré.', undefined, { duration: 4000 });
         // The account menu shows the email: refresh the session state.
         this.auth.refresh().subscribe();
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.saveError.set(this.messageFor(err));
+        this.showRefusal(err);
       },
     });
   }
@@ -219,10 +272,11 @@ export class Profile {
   /**
    * Displays a (re)loaded or saved profile and resets the form onto it. The
    * guardian groups are resized rather than rebuilt, so the rendered contacts
-   * keep their DOM.
+   * keep their DOM; every saved contact collapses again in compact.
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);
+    this.expandedGuardians.set(new Set());
     const guardians = this.form.controls.guardians;
     while (guardians.length > profile.guardians.length) {
       guardians.removeAt(guardians.length - 1, { emitEvent: false });
@@ -282,16 +336,28 @@ export class Profile {
     };
   }
 
-  private messageFor(err: unknown): string {
+  /**
+   * Nothing was saved and the input is kept. A refused field keeps its error
+   * (and « Enregistrer » stays inactive) until edited, when its validators
+   * run again.
+   */
+  private showRefusal(err: unknown): void {
+    const { email, currentPassword, birthDate } = this.form.controls;
     switch (apiErrorCode(err)) {
       case AUTH_ERROR_CODES.EMAIL_ALREADY_USED:
-        return 'Cet email est déjà utilisé.';
+        flagField(email, 'taken');
+        break;
       case AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD:
-        return 'Mot de passe actuel incorrect.';
+        flagField(currentPassword, 'incorrect');
+        break;
       case AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN:
-        return 'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.';
+        flagField(birthDate, 'minorToAdult');
+        this.saveError.set(
+          'Cette date de naissance vous rendrait majeur. Seul le bureau du club peut faire ce changement : contactez-le.',
+        );
+        break;
       default:
-        return 'Enregistrement impossible, réessayez plus tard.';
+        this.saveError.set('Enregistrement impossible, réessayez plus tard.');
     }
   }
 }
