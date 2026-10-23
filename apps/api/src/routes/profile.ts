@@ -11,8 +11,8 @@ import type {
 import type { AppEnv } from '../bindings';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { hashPassword, verifyPassword } from '../auth/password';
-import { readSessionCookie } from '../auth/cookies';
-import { revokeOtherSessions } from '../auth/session';
+import { readSessionCookie, setSessionCookie } from '../auth/cookies';
+import { createSession, destroySession } from '../auth/session';
 import { EmailAlreadyUsedError, UserRepository } from '../auth/users';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
@@ -136,9 +136,15 @@ export const profileRoute = new Hono<AppEnv>()
       userId,
       await hashPassword(input.newPassword),
     );
+    // `setPassword` bumped the session generation: every session issued
+    // before is now rejected, this one included. Rotate it: a fresh session
+    // (new generation) replaces the current one.
+    const users = new UserRepository(c.env.DB);
+    const fresh = await users.findById(userId);
+    if (!fresh) return rejectOrphanedSession(c);
     // `requireAuth` guarantees a valid cookie, hence a session id.
-    const currentSessionId = await readSessionCookie(c);
-    if (currentSessionId)
-      await revokeOtherSessions(c.env.SESSIONS, userId, currentSessionId);
+    const oldSessionId = await readSessionCookie(c);
+    await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));
+    if (oldSessionId) await destroySession(c.env.SESSIONS, oldSessionId);
     return c.body(null, 204);
   });

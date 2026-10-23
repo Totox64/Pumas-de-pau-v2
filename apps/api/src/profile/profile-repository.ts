@@ -90,7 +90,7 @@ export class ProfileRepository {
   async setPassword(userId: string, password: StoredPassword): Promise<void> {
     await this.db
       .prepare(
-        `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, ${UPDATED_AT} WHERE id = ?`,
+        `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
       )
       .bind(password.hash, password.salt, password.iterations, userId)
       .run();

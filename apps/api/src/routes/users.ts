@@ -22,7 +22,6 @@ import {
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
-import { revokeUserSessions } from '../auth/session';
 import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
@@ -163,8 +162,13 @@ export const usersRoute = new Hono<AppEnv>()
     try {
       // Guardians are only kept while the account is a minor: the bureau
       // correcting a birth date to an adult one erases them in the same batch.
+      // Roles are frozen at login (DT-005): a role change would only take
+      // effect on the next login, so it bumps the session generation in the
+      // same batch to make the (de)escalation immediate (symmetric with
+      // deletion, DT-032).
       const updated = await users.updateAccount(id, input, {
         dropGuardians: !isMinorAt(input.birthDate),
+        revokeSessions: !sameRoles(existing.roles, [...new Set(input.roles)]),
       });
       if (!updated)
         return error(
@@ -173,12 +177,6 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      // Roles are frozen at login (DT-005): a role change only takes effect on
-      // the next login. The account's sessions are revoked to make the
-      // (de)escalation immediate (symmetric with deletion, DT-032).
-      if (!sameRoles(existing.roles, updated.roles)) {
-        await revokeUserSessions(c.env.SESSIONS, id);
-      }
       return c.json({ account: toAccountDto(updated) }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
@@ -265,7 +263,8 @@ export const usersRoute = new Hono<AppEnv>()
         'Le club doit conserver au moins un bureau-admin.',
       );
     }
+    // Deleting the row invalidates every session (the middleware rejects it
+    // as orphaned): no explicit revocation.
     await users.delete(id);
-    await revokeUserSessions(c.env.SESSIONS, id);
     return c.body(null, 204);
   });

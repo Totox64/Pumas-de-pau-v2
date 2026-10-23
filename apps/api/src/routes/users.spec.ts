@@ -4,6 +4,9 @@ import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { ProfileRepository } from '../profile/profile-repository';
+import { Hono } from 'hono';
+import { setSignedCookie } from 'hono/cookie';
+import { createSession } from '../auth/session';
 import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 
 function harness() {
@@ -49,6 +52,22 @@ const BASE: UpdateAccountRequest = {
   teamIds: [],
   roles: [],
 };
+
+/** Signed `pumas_session` cookie for a KV session id (as the API would set it). */
+async function signedCookieFor(sessionId: string): Promise<string> {
+  const app = new Hono();
+  app.get('/', async (c) => {
+    await setSignedCookie(
+      c,
+      'pumas_session',
+      sessionId,
+      'test-secret-please-change',
+    );
+    return c.body(null, 204);
+  });
+  const res = await app.request('/');
+  return (res.headers.get('set-cookie') ?? '').split(';')[0];
+}
 
 async function seed(
   repo: UserRepository,
@@ -319,6 +338,34 @@ describe('PUT /users/:id', () => {
     ).toBe(200);
     expect((await targetLoseRole('/api/auth/me')).status).toBe(401);
   });
+
+  it('révoque aussi une session créée depuis un enregistrement antérieur au changement de rôles (course login)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 't@x.fr', ['coach']);
+    const staleRecord = await h.repo.findById(target);
+    if (!staleRecord) throw new Error('missing user');
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    expect(
+      (
+        await admin(
+          `/api/users/${target}`,
+          json('PUT', { ...BASE, roles: ['joueur'] }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const sid = await createSession(
+      h.kv as unknown as KVNamespace,
+      staleRecord,
+    );
+    const stale = h.client();
+    const res = await stale('/api/auth/me', {
+      headers: { cookie: await signedCookieFor(sid) },
+    });
+    expect(res.status).toBe(401);
+  });
 });
 
 describe('/users — périmètre officiel-admin', () => {
@@ -479,10 +526,9 @@ describe('/users — périmètre officiel-admin', () => {
         user: { diplomas: string[] };
       },
     ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
-    // Two more logins (oa, admin), each a first login: one `session:` key
-    // plus one `user-sessions:` index key per account (session.ts); no
+    // Two more logins (oa, admin): one `session:` key each (no index); no
     // revocation should have removed any entry.
-    expect(h.kv.size).toBe(before + 4);
+    expect(h.kv.size).toBe(before + 2);
   });
 
   it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future, code répété ou ancienne forme', async () => {

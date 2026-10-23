@@ -607,17 +607,27 @@ export class FakeStatement {
         row.password_hash = hash;
         row.password_salt = salt;
         row.password_iterations = iterations;
+        row.session_generation += 1;
         row.updated_at = ts;
       }
       return { success: true };
     }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
-      const [firstName, lastName, birthDate, licence, categoryId, id] = a as [
+      const [
+        firstName,
+        lastName,
+        birthDate,
+        licence,
+        categoryId,
+        generationBump,
+        id,
+      ] = a as [
         string,
         string,
         string,
         number | null,
         string | null,
+        number,
         string,
       ];
       if (
@@ -635,6 +645,7 @@ export class FakeStatement {
         row.birth_date = birthDate;
         row.licence_number = licence;
         row.category_id = categoryId;
+        row.session_generation += generationBump;
         row.updated_at = ts;
       }
       return { success: true };

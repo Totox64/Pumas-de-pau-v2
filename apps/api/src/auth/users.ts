@@ -326,12 +326,20 @@ export class UserRepository {
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
    * `users` row, then a full resync of `user_roles` and `user_teams`, and,
    * with `dropGuardians` (the account is now an adult), the deletion of its
-   * guardian contacts. Throws {@link LicenceAlreadyUsedError} on conflict.
+   * guardian contacts. With `revokeSessions`, the account's session
+   * generation is bumped in the same `UPDATE`, invalidating every session
+   * issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
-    { dropGuardians = false }: { readonly dropGuardians?: boolean } = {},
+    {
+      dropGuardians = false,
+      revokeSessions = false,
+    }: {
+      readonly dropGuardians?: boolean;
+      readonly revokeSessions?: boolean;
+    } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -340,7 +348,7 @@ export class UserRepository {
     const statements = [
       this.db
         .prepare(
-          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, ${UPDATED_AT} WHERE id = ?`,
+          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, session_generation = session_generation + ?, ${UPDATED_AT} WHERE id = ?`,
         )
         .bind(
           input.firstName,
@@ -348,6 +356,7 @@ export class UserRepository {
           input.birthDate,
           input.licenceNumber,
           input.categoryId,
+          revokeSessions ? 1 : 0,
           id,
         ),
       this.db.prepare('DELETE FROM user_roles WHERE user_id = ?').bind(id),
