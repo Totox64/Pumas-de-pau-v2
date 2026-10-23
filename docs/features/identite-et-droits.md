@@ -124,10 +124,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`/
   `toAccountDto` (ne renvoient jamais hash/sel).
 - `apps/api/src/auth/session.ts` + `cookies.ts` : sessions KV
-  (create/get/destroy/revokeUserSessions) et cookie signé.
+  (create/get/destroy, génération de session) et cookie signé.
 - `apps/api/src/middleware/auth.ts` : `requireRole(role)` — lit le cookie
-  signé, résout la session KV (source de vérité des rôles en vigueur),
-  vérifie l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
+  signé, résout la session KV (source de vérité des rôles en vigueur) et
+  vérifie sa génération en D1, puis l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
   la même logique pour « au moins un des rôles listés » (rôles toujours
   indépendants, pas de hiérarchie). `requireAuth` n'exige qu'une session
   valide (rôles vides inclus). Réponses `401` (non authentifié) vs `403`
@@ -166,9 +166,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   courante>` (DT-039) ; sur une route publique il se contente d'effacer.
   L'erreur reste propagée. `session-guards.ts` (`markSessionGuard`,
   `requiresSession`) repère les gardes `authGuard` et `roleGuard(...)` ; toute
-  nouvelle garde de session doit être marquée. Les déconnexions explicites
-  (volontaire, rôles propres modifiés) ne posent pas de `retour`. C'est un **reflet UX**, jamais la source de vérité
-  (DT-006) : toute action sensible reste revalidée côté serveur.
+  nouvelle garde de session doit être marquée.
+
+  Les déconnexions explicites (volontaire, rôles propres modifiés) ne posent
+  pas de `retour`. C'est un **reflet UX**, jamais la source de vérité (DT-006) :
+  toute action sensible reste revalidée côté serveur.
 - `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique

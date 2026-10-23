@@ -14,7 +14,9 @@ export function markSessionGuard<T extends CanActivateFn>(guard: T): T {
 
 /**
  * True when a route of the active chain (`root` → `firstChild` …) carries a
- * guard marked by {@link markSessionGuard} in its `canActivate`.
+ * guard marked by {@link markSessionGuard} in its `canActivate`. Only
+ * `canActivate` is inspected: a session guard placed in `canMatch` or
+ * `canActivateChild` would not be detected.
  */
 export function requiresSession(root: ActivatedRouteSnapshot): boolean {
   for (

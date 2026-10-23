@@ -96,7 +96,7 @@ courant**, pas l'historique du raisonnement.
   `users.session_generation` (D1, copiée dans la session au login, 0 pour une
   session sans génération) : génération périmée ⇒ clé KV supprimée et 401, sans
   effacer le cookie ; compte absent ⇒ 401, cookie effacé. Volumétrie ~10
-  connexions/jour (une lecture D1 par requête acceptée).
+  connexions/jour (une lecture D1 par requête portant une session).
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
   gating interne ; un provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -792,13 +792,14 @@ courant**, pas l'historique du raisonnement.
   changement de mot de passe réussi) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
   alors la session locale puis, si une route de la chaîne active porte une garde marquée par
   `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
-  L'erreur est toujours re-propagée ; aucune page ne traite plus le 401 elle-même.
+  L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.
 - **Pourquoi** : une session peut être perdue à tout moment (génération périmée, DT-005) ; la réponse
   doit être la même partout, sans redirection parasite pour un 401 tardif d'une session déjà remplacée.
 - **Écarté** : `effect` dans le shell (ne détecte pas le 401, ne distingue pas volontaire de forcé) ;
-  les deux combinés (signal de cause supplémentaire pour aucun gain).
+  `effect` dans le shell et intercepteur combinés : signal de cause supplémentaire pour aucun gain.
 - **Impact** : bundle initial +1,18 kB brut / +0,39 kB transféré ; `PushService` reste lazy ; toute
-  nouvelle garde de session doit être marquée via `markSessionGuard`.
+  nouvelle garde de session doit être marquée via `markSessionGuard` ; seules les gardes `canActivate`
+  sont détectées (pas `canMatch` ni `canActivateChild`).
 
 ---
 

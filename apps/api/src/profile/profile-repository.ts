@@ -87,6 +87,10 @@ export class ProfileRepository {
     }
   }
 
+  /**
+   * Bumping `session_generation` is part of this method's contract: it revokes
+   * every session of the account (DT-046), in the same UPDATE for atomicity.
+   */
   async setPassword(userId: string, password: StoredPassword): Promise<void> {
     await this.db
       .prepare(

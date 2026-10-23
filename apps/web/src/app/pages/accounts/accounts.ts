@@ -306,7 +306,8 @@ export class Accounts implements OnInit {
 
   /** The server has already revoked the session (DT-032): the logout call
    * only serves to clear the cookie. If it fails, the remaining cookie points
-   * to a deleted session: the local state can safely be cleaned up, and the
+   * to a stale session (generation bumped) that the server rejects on its next
+   * use: the local state can safely be cleaned up, and the
    * user is sent back to login in both cases. */
   private logoutAfterSelfRolesChange(): void {
     const toLogin = () => {

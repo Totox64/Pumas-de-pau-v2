@@ -39,6 +39,8 @@ async function resolveSession(
     session.userId,
   );
   if (current === null) return rejectOrphanedSession(c);
+  // The cookie is deliberately NOT cleared: a request sent with the old cookie
+  // before a password-change rotation must not erase the new cookie.
   if (current !== session.generation) {
     await destroySession(c.env.SESSIONS, sessionId);
     return error(c, 401, AUTH_ERROR_CODES.UNAUTHENTICATED, 'Session expirée.');

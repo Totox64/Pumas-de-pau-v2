@@ -1,7 +1,7 @@
 import { CategoryRepository } from './categories';
 import { FakeD1Database } from '../testing/fake-bindings';
 
-/** Tests du repository `categories` via le fake D1 dédié (US002-BACK). */
+/** Tests for the `categories` repository against the dedicated D1 fake (US002-BACK). */
 function repo() {
   const db = new FakeD1Database();
   return {

@@ -1,18 +1,15 @@
 import { Hono } from 'hono';
-import { setSignedCookie } from 'hono/cookie';
 import type { AppEnv } from '../bindings';
 import { requireAnyRole, requireAuth, requireRole } from './auth';
 import { createSession } from '../auth/session';
 import { SESSION_COOKIE as COOKIE_NAME } from '../auth/cookies';
-import { signedCookieFor } from '../testing/signed-cookie';
+import { signedCookieFor, TEST_SESSION_SECRET } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { createApp } from '../app';
 import type { UserRecord } from '../auth/users';
 import type { Role } from '@pumas/shared-contracts';
-
-const SECRET = 'test-secret-please-change';
 
 /** Inserts a real account (the middleware reads its generation in D1). */
 async function seedUser(
@@ -40,10 +37,7 @@ async function seedUser(
   return updated;
 }
 
-/**
- * Monte une app de test avec une route protégée par `guard`, et fabrique un
- * cookie signé valide pour une session KV donnée.
- */
+/** Mounts a test app with a route protected by `guard`. */
 function appWith(
   guard: ReturnType<typeof requireRole> | typeof requireAuth,
   kv: FakeKVNamespace,
@@ -53,15 +47,8 @@ function appWith(
   const env = {
     DB: db,
     SESSIONS: kv,
-    SESSION_SECRET: SECRET,
+    SESSION_SECRET: TEST_SESSION_SECRET,
   } as unknown as AppEnv['Bindings'];
-
-  // Petit utilitaire de route pour forger un cookie signé (émule un login).
-  app.post('/__login', async (c) => {
-    const sessionId = c.req.query('sid') ?? '';
-    await setSignedCookie(c, COOKIE_NAME, sessionId, SECRET);
-    return c.body(null, 204);
-  });
 
   app.get('/protected', guard, (c) =>
     c.json({ roles: c.get('session').roles }),
@@ -168,7 +155,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     );
     const { request } = appWith(requireAuth, kv, db);
 
-    // Cookie posant l'identifiant en clair, sans signature valide.
+    // Cookie carrying the plain identifier, without a valid signature.
     const res = await request('/protected', {
       headers: { cookie: `${COOKIE_NAME}=${sessionId}` },
     });
@@ -224,26 +211,26 @@ describe.each([
     );
     expect(await kv.get(`session:${sid}`)).toBeNull();
   });
-});
 
-it('une session périmée sur une route requireRole répond 401, jamais 403', async () => {
-  const kv = new FakeKVNamespace();
-  const db = new FakeD1Database();
-  const user = await seedUser(db, ['joueur']);
-  const sid = await createSession(kv as unknown as KVNamespace, user);
-  db.users[0].session_generation = 1;
-  const { request } = appWith(requireRole('bureau-admin'), kv, db);
+  it('une session périmée sur une route requireRole répond 401, jamais 403', async () => {
+    const kv = new FakeKVNamespace();
+    const db = new FakeD1Database();
+    const user = await seedUser(db, ['joueur']);
+    const sid = await createSession(kv as unknown as KVNamespace, user);
+    db.users[0].session_generation = 1;
+    const { request } = appWith(requireRole('bureau-admin'), kv, db);
 
-  const res = await request('/protected', {
-    headers: { cookie: await signedCookieFor(sid) },
+    const res = await request('/protected', {
+      headers: { cookie: await signedCookieFor(sid) },
+    });
+
+    expect(res.status).toBe(401);
   });
-
-  expect(res.status).toBe(401);
 });
 
 function harness() {
   const app = createApp();
-  // Route de test montée sous /api pour exercer le middleware seul.
+  // Test route mounted under /api to exercise the middleware alone.
   app.route(
     '/',
     new Hono<AppEnv>().get(
