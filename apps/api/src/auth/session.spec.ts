@@ -3,6 +3,7 @@ import {
   createSession,
   destroySession,
   getSession,
+  revokeOtherSessions,
   revokeUserSessions,
 } from './session';
 import type { UserRecord } from './users';
@@ -53,5 +54,30 @@ describe('sessions KV (rôles figés au login, révocation par utilisateur)', ()
     const s1 = await createSession(k, USER);
     await destroySession(k, s1);
     expect(await kv.get('user-sessions:u1')).toBe('[]');
+  });
+
+  it('révoque toutes les sessions sauf la courante et garde l’index cohérent', async () => {
+    const kv = new FakeKVNamespace();
+    const k = kv as unknown as KVNamespace;
+    const s1 = await createSession(k, USER);
+    const s2 = await createSession(k, USER);
+    const s3 = await createSession(k, USER);
+    await revokeOtherSessions(k, 'u1', s2);
+    expect(await getSession(k, s1)).toBeNull();
+    expect(await getSession(k, s3)).toBeNull();
+    expect(await getSession(k, s2)).not.toBeNull();
+    expect(await kv.get('user-sessions:u1')).toBe(JSON.stringify([s2]));
+    await revokeUserSessions(k, 'u1');
+    expect(await getSession(k, s2)).toBeNull();
+    expect(kv.keys()).toEqual([]);
+  });
+
+  it('réécrit l’index à la seule session à garder même si elle n’y figurait pas', async () => {
+    const kv = new FakeKVNamespace();
+    const k = kv as unknown as KVNamespace;
+    const s1 = await createSession(k, USER);
+    await revokeOtherSessions(k, 'u1', 'unknown');
+    expect(await getSession(k, s1)).toBeNull();
+    expect(await kv.get('user-sessions:u1')).toBe(JSON.stringify(['unknown']));
   });
 });

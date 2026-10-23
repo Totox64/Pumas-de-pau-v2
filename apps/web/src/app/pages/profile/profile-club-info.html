@@ -1,0 +1,74 @@
+<mat-card class="club" data-testid="club-info">
+  <div class="club__head">
+    <h2 class="club__title">
+      <mat-icon class="club__lock" aria-hidden="true">lock</mat-icon>
+      Informations du club
+    </h2>
+    <p class="club__managed">
+      Ces informations sont tenues par le bureau du club et ne se modifient pas
+      depuis cette page.
+    </p>
+  </div>
+  <dl class="club__facts">
+    <div class="club__fact">
+      <dt>Rôles</dt>
+      <dd data-testid="roles">
+        @for (role of roles(); track role) {
+        <span class="club__chip" data-testid="role">{{ role }}</span>
+        } @empty {
+        <span class="club__none">Aucun rôle attribué</span>
+        }
+      </dd>
+    </div>
+    <div class="club__fact">
+      <dt>Catégorie</dt>
+      <dd data-testid="category">
+        @if (profile().category; as category) { {{ category.name }} } @else {
+        <span class="club__none">Non renseignée</span>
+        }
+      </dd>
+    </div>
+    <div class="club__fact">
+      <dt>Équipes</dt>
+      <dd data-testid="teams">
+        @if (teams(); as teams) { {{ teams }} } @else {
+        <span class="club__none">Aucune équipe</span>
+        }
+      </dd>
+    </div>
+    <div class="club__fact">
+      <dt>Numéro de licence</dt>
+      <dd data-testid="licence">
+        @if (profile().licenceNumber; as licence) { {{ licence }} } @else {
+        <span class="club__none">Non renseigné</span>
+        }
+      </dd>
+    </div>
+  </dl>
+  @if (diplomas().length > 0) {
+  <section class="club__diplomas" data-testid="diplomas">
+    <h3 class="club__subtitle">Diplômes</h3>
+    <ul class="club__diploma-list">
+      @for (diploma of diplomas(); track diploma.code) {
+      <li
+        class="club__diploma"
+        data-testid="diploma"
+        [attr.data-validity]="diploma.validity"
+      >
+        <span class="club__code">{{ diploma.short }}</span>
+        <span class="club__diploma-main">
+          <span class="club__diploma-label">{{ diploma.label }}</span>
+          <span class="club__meta">{{ diploma.obtained }}</span>
+        </span>
+        <span class="club__diploma-status">
+          <span class="club__validity">{{ diploma.validityLabel }}</span>
+          @if (diploma.term) {
+          <span class="club__meta">{{ diploma.term }}</span>
+          }
+        </span>
+      </li>
+      }
+    </ul>
+  </section>
+  }
+</mat-card>

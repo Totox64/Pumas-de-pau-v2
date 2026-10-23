@@ -3,6 +3,7 @@ import {
   AUTH_ERROR_CODES,
   clubToday,
   hasRole,
+  isMinorAt,
   isRole,
   parseHeldDiplomas,
   validBirthDate,
@@ -160,7 +161,11 @@ export const usersRoute = new Hono<AppEnv>()
     }
 
     try {
-      const updated = await users.updateAccount(id, input);
+      // Guardians are only kept while the account is a minor: the bureau
+      // correcting a birth date to an adult one erases them in the same batch.
+      const updated = await users.updateAccount(id, input, {
+        dropGuardians: !isMinorAt(input.birthDate),
+      });
       if (!updated)
         return error(
           c,

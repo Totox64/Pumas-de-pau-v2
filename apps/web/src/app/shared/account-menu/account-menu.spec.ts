@@ -110,4 +110,31 @@ describe('AccountMenu', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.navigated()).toBe(true);
   });
+
+  it('propose « Mon profil » (vers /profil) avant « Notifications » et émet navigated() au clic', () => {
+    const fixture = render();
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    q<HTMLButtonElement>(
+      fixture,
+      '[data-testid="account-menu-trigger"]',
+    )?.click();
+    fixture.detectChanges();
+
+    const items = Array.from(
+      document.querySelectorAll<HTMLAnchorElement>('a[mat-menu-item]'),
+    );
+    expect(items.map((i) => i.dataset['testid'])).toEqual([
+      'account-menu-profile',
+      'account-menu-notifications',
+    ]);
+    const profile = items[0];
+    expect(profile.getAttribute('routerLink')).toBe('/profil');
+    expect(profile.textContent).toContain('Mon profil');
+
+    profile.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.navigated()).toBe(true);
+  });
 });

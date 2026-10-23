@@ -215,7 +215,7 @@ export class PushService {
    * sont chacun bornés par {@link DELAI_DESABONNEMENT_MS} ; le
    * `swPush.unsubscribe()` final (local au navigateur) ne l'est pas. Le
    * temps d'attente de la déconnexion est borné par l'appelant
-   * (`BUDGET_DESABONNEMENT_DECONNEXION_MS` d'`AuthService`).
+   * (`LOGOUT_UNSUBSCRIBE_BUDGET_MS` d'`AuthService`).
    */
   async desabonnerALaDeconnexion(): Promise<void> {
     if (!this.swPush.isEnabled) return;

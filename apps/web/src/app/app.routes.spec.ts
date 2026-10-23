@@ -11,6 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { DEFAULT_VALIDITY_YEARS, type UserDto } from '@pumas/shared-contracts';
 import { appRoutes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
+import { authGuard } from './core/auth/auth.guard';
 
 /**
  * Navigation INTEGRATION test (independent roles): verifies end to end that
@@ -536,5 +537,37 @@ describe('appRoutes — adresse inconnue', () => {
 
   it('la route générique est déclarée en dernier', () => {
     expect(appRoutes[appRoutes.length - 1]?.path).toBe('**');
+  });
+});
+
+describe('appRoutes — page de profil (connectés)', () => {
+  it('déclare /profil derrière authGuard, avec son titre', () => {
+    const route = appRoutes.find((r) => r.path === 'profil');
+    expect(route?.title).toBe('Mon profil');
+    expect(route?.canActivate).toEqual([authGuard]);
+  });
+
+  it('un visiteur non connecté est redirigé vers /login', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+
+    await navigateWithSession(
+      harness,
+      httpMock,
+      TestBed.inject(AuthService),
+      '/profil',
+      null,
+    );
+
+    expect(TestBed.inject(Router).url).toBe('/login?retour=%2Fprofil');
+    httpMock.verify();
   });
 });

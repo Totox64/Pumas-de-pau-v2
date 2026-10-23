@@ -333,15 +333,14 @@ courant**, pas l'historique du raisonnement.
   `event-consultation-dialog.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
   `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
-### [DT-023] `MIN_PASSWORD_LENGTH` à centraliser dans `shared-contracts`
-- 2026-08-17 · actée (dette) · liens : DT-006, DT-013, PO-T9
-- **Décision** : exporter `MIN_PASSWORD_LENGTH` (8) et les règles associées
-  depuis `libs/shared-contracts`, consommées par le front (UX) et le back
-  (validation faisant foi). À traiter au prochain passage sur l'auth.
-- **Pourquoi** : valeur dupliquée en dur dans `register.ts` et `routes/auth.ts`,
-  écart à DT-013.
-- **Écarté** : report sans traçabilité.
-- **Impact** : duplication tolérée à court terme (risque faible).
+### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
+- 2026-08-17 · actée · liens : DT-006, DT-013, DT-046, PO-T9
+- **Décision** : `MIN_PASSWORD_LENGTH` (8) est exporté par `libs/shared-contracts` et consommé par
+  le front (UX) et le back (validation faisant foi), pour l'inscription, le changement de mot de
+  passe et le profil.
+- **Pourquoi** : une seule source de vérité, conformément à DT-013.
+- **Écarté** : valeur dupliquée en dur côté front et côté API.
+- **Impact** : toute évolution de la règle passe par le contrat.
 
 ### [DT-024] Empreinte Terraform du Worker en route same-origin sous `app_hostname`
 - 2026-08-24 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-018, DT-021 · arbitrage humain
@@ -759,6 +758,47 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-046] Endpoints `/profil` et table des contacts parents
+- 2026-10-19 · actée · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043 · arbitrage humain
+- **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
+  compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
+  l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
+  Table `user_guardians` (migration 0011 : PK `user_id` + `position`, `CHECK` téléphone ou email,
+  cascade) via `ProfileRepository`, sauf l'effacement côté bureau, dans le batch de
+  `UserRepository.updateAccount` (seule atomicité D1). `revokeOtherSessions` épargne la session
+  courante ; `rejectOrphanedSession` est partagé avec `/auth/me`. Contacts effacés à la majorité à
+  l'écriture (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture et purgés chaque heure
+  (minute 0 UTC) dans le Cron Trigger existant (DT-043), sans nouvelle chaîne cron.
+  `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
+- **Pourquoi** : une écriture self-service ne doit jamais toucher rôles, licence ou équipes ; le
+  Cron gratuit est compté par env.
+- **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; contacts en
+  JSON sur `users` (pas de contrainte) ; purge seule (fenêtre d'exposition jusqu'à l'heure).
+- **Impact** : pas de limitation des essais sur le mot de passe actuel (aucun throttling dans
+  l'API) ; contacts d'un mineur devenu majeur invisibles dès la lecture, supprimés au plus tard à
+  l'heure suivante ; index de sessions KV à cohérence éventuelle : une session ouverte pendant un
+  changement de mot de passe peut y échapper et vivre jusqu'à son TTL (7 j).
+
+---
+
+### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
+- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
+- **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
+  (`apps/web/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
+  renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
+  (contrat `ConfirmDialogData`) par une fonction dédiée, testée à côté de sa page. Aucun
+  dialogue de confirmation propre à une page.
+- **Pourquoi** : chaque confirmation (suppression d'un événement, d'un compte, passage
+  en mineur) avait son propre dialogue, avec un style et une gestion d'erreur différents.
+- **Écarté** : un dialogue par cas (divergences) ; `window.confirm` natif (hors charte,
+  pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
+- **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
+  sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
+  plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
+  écrit à part.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
@@ -771,5 +811,5 @@ courant**, pas l'historique du raisonnement.
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
-| PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Dette → DT-023, non traitée |
+| PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |

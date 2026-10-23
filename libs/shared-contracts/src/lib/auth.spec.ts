@@ -1,4 +1,30 @@
-import { AUTH_ERROR_CODES, ROLES, hasRole, isRole } from './auth';
+import {
+  AUTH_ERROR_CODES,
+  MIN_PASSWORD_LENGTH,
+  ROLES,
+  hasRole,
+  isRole,
+  validEmail,
+} from './auth';
+
+describe('validEmail et mot de passe', () => {
+  it('validEmail trim + minuscules, refuse sans @', () => {
+    expect(validEmail(' Foo@X.fr ')).toBe('foo@x.fr');
+    expect(validEmail('foo')).toBeNull();
+    expect(validEmail('  ')).toBeNull();
+    expect(validEmail(42)).toBeNull();
+  });
+
+  it('expose la longueur minimale du mot de passe et les nouveaux codes', () => {
+    expect(MIN_PASSWORD_LENGTH).toBe(8);
+    expect(AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD).toBe(
+      'INVALID_CURRENT_PASSWORD',
+    );
+    expect(AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN).toBe(
+      'MINOR_TO_ADULT_FORBIDDEN',
+    );
+  });
+});
 
 describe('rôles cumulables (DF-001 révisée)', () => {
   it('expose exactement cinq rôles attribuables', () => {

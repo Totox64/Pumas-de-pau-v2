@@ -46,10 +46,8 @@ import {
   timeOf,
   typeLabel,
 } from './calendar';
-import {
-  EventDeleteDialog,
-  type EventDeleteDialogData,
-} from './event-delete-dialog';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { eventDeleteConfirmation } from './event-delete-confirmation';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -469,19 +467,12 @@ export class EventConsultationDialog {
   }
 
   protected askDelete(): void {
-    const data: EventDeleteDialogData = {
-      event: this.event,
-      teamName: this.data.teamName,
-    };
-    this.dialog
-      .open<EventDeleteDialog, EventDeleteDialogData, boolean>(
-        EventDeleteDialog,
-        { data, maxWidth: '520px', autoFocus: 'first-tabbable' },
-      )
-      .afterClosed()
-      .subscribe((deleted) => {
-        if (deleted) this.ref.close({ kind: 'deleted' });
-      });
+    openConfirmDialog(
+      this.dialog,
+      eventDeleteConfirmation(this.event, this.data.teamName, this.eventsApi),
+    ).subscribe((deleted) => {
+      if (deleted) this.ref.close({ kind: 'deleted' });
+    });
   }
 
   protected close(): void {

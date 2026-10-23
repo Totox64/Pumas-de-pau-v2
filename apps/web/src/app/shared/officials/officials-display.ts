@@ -230,16 +230,19 @@ export function formatIsoDate(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
-/** Detail line of a diploma validity, given the configured validity duration. */
+/**
+ * Detail line of a diploma validity, given the configured validity duration
+ * (`null` when unknown: no duration line for a missing date).
+ */
 export function validityDetail(
-  d: OverviewDiplomaDto,
+  d: Pick<OverviewDiplomaDto, 'validity' | 'expiresAt'>,
   years: number | null,
 ): string {
   if (d.validity === 'invalid' && d.expiresAt) {
     return `expiré le ${formatIsoDate(d.expiresAt)}`;
   }
   if (d.validity === 'missing-date') {
-    return `durée ${years} ${years === 1 ? 'an' : 'ans'}`;
+    return years === null ? '' : `durée ${years} ${years === 1 ? 'an' : 'ans'}`;
   }
   return d.expiresAt
     ? `jusqu’au ${formatIsoDate(d.expiresAt)}`

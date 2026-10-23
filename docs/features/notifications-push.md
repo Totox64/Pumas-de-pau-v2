@@ -110,7 +110,7 @@ l'abonnement orphelin sera purgé au premier envoi (`404`/`410` du push
 service une fois le navigateur effectivement désabonné).
 
 Toute cette étape push (chargement du module compris) est bornée par un
-**budget global** `BUDGET_DESABONNEMENT_DECONNEXION_MS` (1,5 s, `rxjs
+**budget global** `LOGOUT_UNSUBSCRIBE_BUDGET_MS` (1,5 s, `rxjs
 timeout`, exporté par `auth.service.ts`) : au-delà, `POST /auth/logout` part
 quand même, et le désabonnement se poursuit en arrière-plan (borné par ses
 propres délais de 3 s). L'état local n'est effacé qu'**après** la réponse du
@@ -121,6 +121,11 @@ l'appel (`disabled` + `aria-busy`, garde contre un second clic) ; un échec
 affiche une alerte (`role="alert"`) « La déconnexion n'a pas abouti. Vérifiez
 votre connexion et réessayez. », effacée au nouvel essai réussi, sans
 navigation.
+
+Un **changement de mot de passe** (`PUT /profil/mot-de-passe`) révoque les autres
+sessions du compte mais laisse en place les abonnements push des autres
+appareils : seuls la déconnexion de l'appareil ou la purge 404/410 les retirent
+(voir [`profil.md`](profil.md)).
 
 Une déconnexion **forcée** (session déjà révoquée côté serveur, ex. l'appelant
 vient de modifier ses propres rôles — voir [`comptes.md`](comptes.md), DT-032)
@@ -603,7 +608,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
   `desabonnerLocalement`),
   `apps/web/src/app/core/auth/auth.service.ts` (`logout()` désabonne
-  l'appareil sous budget `BUDGET_DESABONNEMENT_DECONNEXION_MS`,
+  l'appareil sous budget `LOGOUT_UNSUBSCRIBE_BUDGET_MS`,
   `clearLocalSession()` désabonne localement — voir aussi
   [`identite-et-droits.md`](identite-et-droits.md) et
   [`comptes.md`](comptes.md)), `apps/web/src/app/core/auth/auth.guard.ts`
@@ -622,4 +627,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-non-installee` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-10-16
+2026-10-19

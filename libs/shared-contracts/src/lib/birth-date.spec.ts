@@ -1,8 +1,20 @@
-import { ageAt, isMinorAt, validBirthDate } from './birth-date';
+import {
+  adultBirthDateCutoff,
+  ageAt,
+  isMinorAt,
+  validBirthDate,
+} from './birth-date';
 
 const NOW = new Date('2026-09-06T12:00:00Z');
 
 describe('birth-date (module neutre partagé auth ↔ référentiel)', () => {
+  it('adultBirthDateCutoff coïncide avec isMinorAt, y compris le jour des 18 ans', () => {
+    const now = new Date('2026-10-19T10:00:00Z');
+    expect(adultBirthDateCutoff(now)).toBe('2008-10-19');
+    expect(isMinorAt('2008-10-19', now)).toBe(false);
+    expect(isMinorAt('2008-10-20', now)).toBe(true);
+  });
+
   it('calcule l’âge en années révolues', () => {
     expect(ageAt('1998-03-14', NOW)).toBe(28);
     expect(ageAt('2011-11-28', NOW)).toBe(14);

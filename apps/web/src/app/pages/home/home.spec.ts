@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Home } from './home';
 
@@ -28,6 +29,7 @@ describe('Home', () => {
     TestBed.configureTestingModule({
       imports: [Home],
       providers: [
+        provideRouter([]),
         {
           provide: AuthService,
           useValue: {
@@ -55,12 +57,18 @@ describe('Home', () => {
     expect(text).toContain(
       'Le bureau est informé de votre inscription et doit vous attribuer un rôle.',
     );
+    const link = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLAnchorElement>('.home__banner a');
+    expect(link?.textContent?.trim()).toBe('votre profil');
+    expect(link?.getAttribute('href')).toBe('/profil');
   });
 
   it("utilise l'en-tête de page pour un connecté sans rôle", () => {
     TestBed.configureTestingModule({
       imports: [Home],
       providers: [
+        provideRouter([]),
         {
           provide: AuthService,
           useValue: {

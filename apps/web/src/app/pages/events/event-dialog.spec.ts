@@ -4,8 +4,13 @@ import {
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import {
   EMPTY_REQUIREMENT,
@@ -69,6 +74,7 @@ const EVENT: EventDto = {
 function setup(
   data: Partial<EventDialogData> = {},
   roles: string[] = ['coach'],
+  dialogOpen?: ReturnType<typeof vi.fn>,
 ) {
   const close = vi.fn();
   TestBed.resetTestingModule();
@@ -99,6 +105,10 @@ function setup(
       },
     ],
   });
+  // The component injects its own `MatDialog` instance: override it.
+  if (dialogOpen) {
+    TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
+  }
   const fixture = TestBed.createComponent(EventDialog);
   fixture.detectChanges();
   return {
@@ -465,5 +475,21 @@ describe('EventDialog — volet officiels (DF-010)', () => {
     expect('officials' in http.expectOne('/api/events/e1').request.body).toBe(
       false,
     );
+  });
+});
+
+describe('EventDialog — suppression', () => {
+  it('ferme sur { kind: "deleted" } une fois la suppression confirmée', () => {
+    const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
+    const { el, close } = setup(
+      { mode: 'edit', event: EVENT },
+      ['coach'],
+      dialogOpen,
+    );
+
+    (el.querySelector('[data-testid="delete"]') as HTMLButtonElement).click();
+
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
 });

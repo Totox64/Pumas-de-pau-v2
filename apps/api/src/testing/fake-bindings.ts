@@ -8,11 +8,12 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
- * `events` + `diplomas` / `user_diplomas` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
- * cascade users → user_roles / user_teams / user_diplomas /
+ * PRIMARY KEY(user_guardians.user_id, position),
+ * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
@@ -82,6 +83,14 @@ interface UserDiplomaRow {
   diploma: string;
   obtained_at: string | null;
 }
+interface UserGuardianRow {
+  user_id: string;
+  position: number;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+  email: string | null;
+}
 interface DiplomaRow {
   code: string;
   validity_years: number | null;
@@ -136,7 +145,8 @@ function now(): string {
 
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
- * callers read it (match_officials validation, push outbox enqueue);
+ * callers read it (match_officials validation, push outbox enqueue,
+ * guardians purge);
  * elsewhere it is omitted.
  */
 interface FakeRunResult {
@@ -158,6 +168,7 @@ export class FakeD1Database {
     validity_years: DEFAULT_VALIDITY_YEARS[d.code],
   }));
   readonly userDiplomas: UserDiplomaRow[] = [];
+  readonly userGuardians: UserGuardianRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
   readonly officialResponses: OfficialResponseRow[] = [];
@@ -352,6 +363,22 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
+        'SELECT first_name, last_name, phone, email FROM user_guardians WHERE user_id = ? ORDER BY position',
+      )
+    ) {
+      const rows = db.userGuardians
+        .filter((r) => r.user_id === a[0])
+        .sort((x, y) => x.position - y.position)
+        .map((r) => ({
+          first_name: r.first_name,
+          last_name: r.last_name,
+          phone: r.phone,
+          email: r.email,
+        }));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
         'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
     ) {
@@ -537,6 +564,44 @@ export class FakeStatement {
       });
       return { success: true };
     }
+    // Profile save (ProfileRepository); `first_name = ?` below is updateAccount.
+    if (sql.startsWith('UPDATE users SET email = ?')) {
+      const [email, firstName, lastName, birthDate, id] = a as [
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      if (db.users.some((r) => r.id !== id && r.email === email)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
+      }
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.email = email;
+        row.first_name = firstName;
+        row.last_name = lastName;
+        row.birth_date = birthDate;
+        row.updated_at = ts;
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE users SET password_hash = ?')) {
+      const [hash, salt, iterations, id] = a as [
+        string,
+        string,
+        number,
+        string,
+      ];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.password_hash = hash;
+        row.password_salt = salt;
+        row.password_iterations = iterations;
+        row.updated_at = ts;
+      }
+      return { success: true };
+    }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
       const [firstName, lastName, birthDate, licence, categoryId, id] = a as [
         string,
@@ -571,6 +636,7 @@ export class FakeStatement {
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
+      removeAll(db.userGuardians, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
       // push_outbox cascades both from users (user_id) and from the deleted
       // subscriptions (endpoint), which may carry rows enqueued for another
@@ -585,6 +651,56 @@ export class FakeStatement {
         db.pushOutbox,
         (r) => r.user_id === id || endpoints.has(r.endpoint),
       );
+      return { success: true };
+    }
+    // ── user_guardians ──────────────────────────────────────────────────────
+    if (sql.startsWith('DELETE FROM user_guardians WHERE user_id = ?')) {
+      removeAll(db.userGuardians, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM user_guardians WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ?)',
+      )
+    ) {
+      const adultIds = new Set(
+        db.users
+          .filter((u) => u.birth_date <= (a[0] as string))
+          .map((u) => u.id),
+      );
+      const before = db.userGuardians.length;
+      removeAll(db.userGuardians, (r) => adultIds.has(r.user_id));
+      return {
+        success: true,
+        meta: { changes: before - db.userGuardians.length },
+      };
+    }
+    if (sql.startsWith('INSERT INTO user_guardians')) {
+      const [userId, position, firstName, lastName, phone, email] = a as [
+        string,
+        number,
+        string,
+        string,
+        string | null,
+        string | null,
+      ];
+      if (
+        db.userGuardians.some(
+          (r) => r.user_id === userId && r.position === position,
+        )
+      ) {
+        throw new Error(
+          'D1_ERROR: UNIQUE constraint failed: user_guardians.user_id, user_guardians.position',
+        );
+      }
+      db.userGuardians.push({
+        user_id: userId,
+        position,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        email,
+      });
       return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────

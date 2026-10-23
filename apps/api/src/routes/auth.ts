@@ -1,5 +1,10 @@
 import { Hono } from 'hono';
-import { AUTH_ERROR_CODES, validBirthDate } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  MIN_PASSWORD_LENGTH,
+  validBirthDate,
+  validEmail,
+} from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
@@ -21,21 +26,7 @@ import {
   setSessionCookie,
 } from '../auth/cookies';
 import { requireAuth } from '../middleware/auth';
-
-/**
- * Authentication endpoints (US001-BACK): registration, login, logout,
- * current profile. **In-house** auth (DT-005 revised): self-registration
- * **with identity** (`firstName`/`lastName`/`birthDate`), account created
- * **without a role**, roles then assigned by the `bureau-admin` (see
- * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
- * (DF-009, `auth/new-account-notification.ts`).
- *
- * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
- * sessions (DT-004/005), **generic** error messages (no account
- * enumeration), roles **frozen at login** in the session (reflected at the
- * next session, US-001 criterion).
- */
-const MIN_PASSWORD_LENGTH = 8;
+import { rejectOrphanedSession } from '../auth/orphaned-session';
 
 /** Dummy hash used to equalise the response time when the email is unknown
  * (limits the timing oracle for account enumeration). */
@@ -61,9 +52,9 @@ function parseCredentials(body: unknown): Credentials | null {
   if (typeof body !== 'object' || body === null) return null;
   const { email, password } = body as Record<string, unknown>;
   if (typeof email !== 'string' || typeof password !== 'string') return null;
-  const trimmed = email.trim();
-  if (trimmed.length === 0 || !trimmed.includes('@')) return null;
-  return { email: trimmed, password };
+  const normalised = validEmail(email);
+  if (normalised === null) return null;
+  return { email: normalised, password };
 }
 
 /** Returns a non-empty (trimmed) string or `null`. */
@@ -85,6 +76,19 @@ function parseRegister(body: unknown): RegisterBody | null {
   return { ...creds, firstName: first, lastName: last, birthDate: birth };
 }
 
+/**
+ * Authentication endpoints (US001-BACK): registration, login, logout,
+ * current profile. **In-house** auth (DT-005 revised): self-registration
+ * **with identity** (`firstName`/`lastName`/`birthDate`), account created
+ * **without a role**, roles then assigned by the `bureau-admin` (see
+ * `routes/users.ts`). Registration notifies the `bureau-admin`s by push
+ * (DF-009, `auth/new-account-notification.ts`).
+ *
+ * Security: passwords hashed with **PBKDF2** (DT-012), **signed cookie + KV**
+ * sessions (DT-004/005), **generic** error messages (no account
+ * enumeration), roles **frozen at login** in the session (reflected at the
+ * next session, US-001 criterion).
+ */
 export const authRoute = new Hono<AppEnv>()
   .post('/auth/register', async (c) => {
     const input = parseRegister(await readJson(c));
@@ -182,18 +186,7 @@ export const authRoute = new Hono<AppEnv>()
     const session = c.get('session');
     const users = new UserRepository(c.env.DB);
     const user = await users.findById(session.userId);
-    if (!user) {
-      // Valid session but the account is gone: orphaned session, 401.
-      const sessionId = await readSessionCookie(c);
-      if (sessionId) await destroySession(c.env.SESSIONS, sessionId);
-      clearSessionCookie(c);
-      return error(
-        c,
-        401,
-        AUTH_ERROR_CODES.UNAUTHENTICATED,
-        'Session expirée.',
-      );
-    }
+    if (!user) return rejectOrphanedSession(c);
     // The exposed roles are the ones **in force** (frozen in the session), not
     // necessarily the current roles in the DB, consistent with "reflected at
     // the next session" (US-001 criterion).

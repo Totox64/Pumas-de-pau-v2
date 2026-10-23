@@ -44,7 +44,7 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
-| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ 8 caractères + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
+| `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ `MIN_PASSWORD_LENGTH` (8, constante de `shared-contracts`) + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
 | `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés »). |
 | `POST /auth/logout` | — | Détruit la session (KV) et efface le cookie. `204` sans corps. |
 | `GET /auth/me` | authentifié (`requireAuth`) | Retourne le profil courant, avec les **rôles figés dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
@@ -135,17 +135,20 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `apps/web/src/app/core/auth/auth.service.ts` (`AuthService`, service
   racine) : état de session réactif par **signal** (`currentUser`, `roles`
   dérivé — `[]` par défaut, `isAuthenticated`). Expose
-  `register`/`login`/`logout`/`ensureHydrated`. Les appels HTTP utilisent
-  `withCredentials: true` pour transmettre le cookie de session. `logout()`
-  n'efface l'état local qu'au succès du `POST /auth/logout` (sur échec, la
-  session serveur peut survivre) ; `clearLocalSession()` l'efface sans appel,
-  réservé à une session déjà révoquée côté serveur (ses propres rôles
-  changés, DT-032). Les deux désabonnent aussi l'appareil des notifications
-  push (best effort, DF-008 — détail dans
+  `register`/`login`/`logout`/`ensureHydrated`/`refresh`. Les appels HTTP
+  utilisent `withCredentials: true` pour transmettre le cookie de session.
+  `logout()` n'efface l'état local qu'au succès du `POST /auth/logout` (sur
+  échec, la session serveur peut survivre) ; `clearLocalSession()` l'efface
+  sans appel, réservé à une session déjà révoquée côté serveur (ses propres
+  rôles changés, DT-032). Les deux désabonnent aussi l'appareil des
+  notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)).
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
-  lever en cas de `401`. C'est un **reflet UX**, jamais la source de vérité
+  lever en cas de `401`. `refresh()` relance `GET /auth/me` sans ce cache
+  (après un changement d'email sur `/profil`) : seul un `401` efface la
+  session locale (comme `clearLocalSession()`), une erreur transitoire garde
+  l'utilisateur courant. C'est un **reflet UX**, jamais la source de vérité
   (DT-006) : toute action sensible reste revalidée côté serveur.
 - `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
@@ -258,7 +261,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   la page demandée (ex. un `bureau-admin` à la session expirée qui clique sur
   la notification « nouveau compte » retrouve `/comptes?filtre=sans-role`).
 - **Consulter son profil courant** : `GET /auth/me` (ou
-  `AuthService.currentUser` / `.roles()` côté front une fois hydraté).
+  `AuthService.currentUser` / `.roles()` côté front une fois hydraté) pour le
+  résumé de session ; la page `/profil` et `GET /profil` donnent le profil
+  complet et permettent de modifier identité, email et mot de passe
+  ([`profil.md`](profil.md)).
 - **Protéger une nouvelle route API** : appliquer le middleware
   `requireRole(<rôle>)` (un seul rôle), `requireAnyRole(<rôle1>, <rôle2>, …)`
   (plusieurs rôles indépendants acceptés) ou `requireAuth` (« juste
@@ -291,7 +297,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (`API_BASE_URL`) avec un défaut de requêtes relatives à l'origine ; le vrai
   mécanisme de configuration par environnement reste à mettre en place avant
   déploiement multi-domaine.
-- Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre.
+- Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre ;
+  le changement de mot de passe d'un utilisateur connecté se fait depuis
+  `/profil`.
 
 ## Références
 

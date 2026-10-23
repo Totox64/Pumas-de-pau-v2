@@ -3,6 +3,7 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
+import { ProfileRepository } from '../profile/profile-repository';
 import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 
 function harness() {
@@ -99,6 +100,48 @@ describe('/users — accès', () => {
 });
 
 describe('PUT /users/:id', () => {
+  async function seedMinorWithGuardian(h: ReturnType<typeof harness>) {
+    const minor = await seed(h.repo, 'minor@x.fr', []);
+    const profile = new ProfileRepository(h.db as unknown as D1Database);
+    await profile.saveProfile(
+      minor,
+      {
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: '2015-01-01',
+        email: 'minor@x.fr',
+      },
+      [{ firstName: 'Anne', lastName: 'B', phone: '0600000000', email: null }],
+    );
+    return { minor, profile };
+  }
+
+  it('efface les contacts quand le bureau rend le compte majeur', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const { minor, profile } = await seedMinorWithGuardian(h);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(
+      `/api/users/${minor}`,
+      json('PUT', { ...BASE, birthDate: '1990-01-01' }),
+    );
+    expect(res.status).toBe(200);
+    expect(await profile.guardiansOf(minor)).toEqual([]);
+  });
+
+  it('garde les contacts quand le compte reste mineur', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const { minor, profile } = await seedMinorWithGuardian(h);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(
+      `/api/users/${minor}`,
+      json('PUT', { ...BASE, birthDate: '2015-06-01' }),
+    );
+    expect(res.status).toBe(200);
+    expect(await profile.guardiansOf(minor)).toHaveLength(1);
+  });
+
   it('remplace tous les champs éditables (200)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
@@ -281,8 +324,8 @@ describe('PUT /users/:id', () => {
 describe('/users — périmètre officiel-admin', () => {
   it('GET /users : bureau-admin reçoit tous les comptes avec diplômes, sans champ scope ; officiel-admin seul reçoit 403', async () => {
     const h = harness();
-    const officiel = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
-    await h.repo.replaceDiplomas(officiel, [
+    const official = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
+    await h.repo.replaceDiplomas(official, [
       { code: 'AF1', obtainedAt: '2024-05-01' },
       { code: 'SF1', obtainedAt: null },
     ]);
@@ -314,19 +357,19 @@ describe('/users — périmètre officiel-admin', () => {
 
   it('officiel-admin : édite les diplômes des comptes avec rôle officiel ou coach OU au moins un diplôme ; un compte sans l’un ni l’autre reste 404', async () => {
     const h = harness();
-    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
+    const official = await seed(h.repo, 'off@x.fr', ['officiel']);
     const coach = await seed(h.repo, 'coach@x.fr', ['coach']);
     await h.repo.replaceDiplomas(coach, [
       { code: 'DFA', obtainedAt: '2023-06-11' },
     ]);
     const newCoach = await seed(h.repo, 'nc@x.fr', ['coach']);
-    const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
+    const player = await seed(h.repo, 'j@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     const oa = await loginAs(h, 'oa@x.fr');
     expect(
       (
         await oa(
-          `/api/users/${officiel}/diplomas`,
+          `/api/users/${official}/diplomas`,
           json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
         )
       ).status,
@@ -352,7 +395,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${joueur}/diplomas`,
+          `/api/users/${player}/diplomas`,
           json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
         )
       ).status,
@@ -369,16 +412,16 @@ describe('/users — périmètre officiel-admin', () => {
 
   it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur son seul périmètre (404 sinon), sans révoquer les sessions', async () => {
     const h = harness();
-    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
-    const joueur = await seed(h.repo, 'j@x.fr', ['joueur']);
+    const official = await seed(h.repo, 'off@x.fr', ['officiel']);
+    const player = await seed(h.repo, 'j@x.fr', ['joueur']);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
-    const cible = await loginAs(h, 'off@x.fr');
+    const target = await loginAs(h, 'off@x.fr');
     const before = h.kv.size;
 
     const oa = await loginAs(h, 'oa@x.fr');
     const ok = await oa(
-      `/api/users/${officiel}/diplomas`,
+      `/api/users/${official}/diplomas`,
       json('PUT', {
         diplomas: [
           { code: 'SF1', obtainedAt: null },
@@ -396,7 +439,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${joueur}/diplomas`,
+          `/api/users/${player}/diplomas`,
           json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
         )
       ).status,
@@ -408,7 +451,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${officiel}/diplomas`,
+          `/api/users/${official}/diplomas`,
           json('PUT', { diplomas: [{ code: 'BF9', obtainedAt: null }] }),
         )
       ).status,
@@ -416,7 +459,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${officiel}/diplomas`,
+          `/api/users/${official}/diplomas`,
           json('PUT', { diplomas: 'AF1' }),
         )
       ).status,
@@ -426,13 +469,13 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await admin(
-          `/api/users/${joueur}/diplomas`,
+          `/api/users/${player}/diplomas`,
           json('PUT', { diplomas: [{ code: 'UC_REGLE', obtainedAt: null }] }),
         )
       ).status,
     ).toBe(200);
     expect(
-      (await (await cible('/api/auth/me')).json()) as {
+      (await (await target('/api/auth/me')).json()) as {
         user: { diplomas: string[] };
       },
     ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
@@ -444,12 +487,12 @@ describe('/users — périmètre officiel-admin', () => {
 
   it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future, code répété ou ancienne forme', async () => {
     const h = harness();
-    const officiel = await seed(h.repo, 'off@x.fr', ['officiel']);
+    const official = await seed(h.repo, 'off@x.fr', ['officiel']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@x.fr');
 
     const ok = await admin(
-      `/api/users/${officiel}/diplomas`,
+      `/api/users/${official}/diplomas`,
       json('PUT', {
         diplomas: [
           { code: 'SF1', obtainedAt: null },
@@ -465,14 +508,14 @@ describe('/users — périmètre officiel-admin', () => {
       ],
     });
     expect(h.db.userDiplomas).toContainEqual({
-      user_id: officiel,
+      user_id: official,
       diploma: 'AF1',
       obtained_at: '2023-03-14',
     });
     expect(
       (
         await admin(
-          `/api/users/${officiel}/diplomas`,
+          `/api/users/${official}/diplomas`,
           json('PUT', {
             diplomas: [{ code: 'AF1', obtainedAt: '2999-01-01' }],
           }),
@@ -482,13 +525,13 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await admin(
-          `/api/users/${officiel}/diplomas`,
+          `/api/users/${official}/diplomas`,
           json('PUT', { diplomas: ['AF1'] }),
         )
       ).status,
     ).toBe(400);
     const repeated = await admin(
-      `/api/users/${officiel}/diplomas`,
+      `/api/users/${official}/diplomas`,
       json('PUT', {
         diplomas: [
           { code: 'AF1', obtainedAt: '2024-01-01' },
@@ -501,7 +544,7 @@ describe('/users — périmètre officiel-admin', () => {
       ((await repeated.json()) as { error: { code: string } }).error.code,
     ).toBe('VALIDATION_ERROR');
     expect(h.db.userDiplomas).toContainEqual({
-      user_id: officiel,
+      user_id: official,
       diploma: 'AF1',
       obtained_at: '2023-03-14',
     });

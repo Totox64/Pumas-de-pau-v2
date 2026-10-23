@@ -11,10 +11,7 @@ import { BehaviorSubject, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import { DELAI_DESABONNEMENT_MS } from '../push/push.service';
-import {
-  AuthService,
-  BUDGET_DESABONNEMENT_DECONNEXION_MS,
-} from './auth.service';
+import { AuthService, LOGOUT_UNSUBSCRIBE_BUDGET_MS } from './auth.service';
 
 const COACH_USER: UserDto = {
   id: 'u1',
@@ -42,7 +39,7 @@ function setup(): {
 
 describe('AuthService', () => {
   afterEach(() => {
-    // Chaque test doit consommer ses propres requêtes en attente.
+    // Each test must consume its own pending requests.
   });
 
   it('démarre non authentifié, aucun rôle', () => {
@@ -96,7 +93,7 @@ describe('AuthService', () => {
       );
 
       expect(result?.email).toBe('joueur@pumas.fr');
-      // Pas d'auto-connexion : l'état de session reste inchangé.
+      // No auto-login: the session state stays unchanged.
       expect(service.currentUser()).toBeNull();
 
       httpMock.verify();
@@ -151,35 +148,35 @@ describe('AuthService', () => {
     });
   });
 
-  // `logout()`/`clearLocalSession()` chargent `PushService` par `import()`
-  // dynamique : module préchargé une fois pour que ce chargement tienne dans
-  // un `tick()`.
+  // `logout()`/`clearLocalSession()` load `PushService` through a dynamic
+  // `import()`: the module is preloaded once so that loading fits in a
+  // `tick()`.
   beforeAll(async () => {
     await import('../push/push.service');
   });
 
-  /** Laisse passer les micro-tâches (désabonnement asynchrone préalable). */
+  /** Lets microtasks run (prior asynchronous unsubscription). */
   const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-  const abonnement = {
+  const subscription = {
     endpoint: 'https://fcm.googleapis.com/fcm/send/cet-appareil',
   } as PushSubscription;
 
-  /** Vrai `PushService` sur un `SwPush` factice (état du navigateur). */
-  function setupDeconnexion(
+  /** Real `PushService` on a fake `SwPush` (browser state). */
+  function setupLogout(
     options: {
       isEnabled?: boolean;
-      abonnement?: PushSubscription | null;
+      subscription?: PushSubscription | null;
     } = {},
   ) {
-    const ordre: string[] = [];
+    const order: string[] = [];
     const swPush = {
       isEnabled: options.isEnabled ?? true,
       subscription: new BehaviorSubject<PushSubscription | null>(
-        options.abonnement ?? null,
+        options.subscription ?? null,
       ),
       unsubscribe: vi.fn(async () => {
-        ordre.push('unsubscribe');
+        order.push('unsubscribe');
       }),
     };
     TestBed.configureTestingModule({
@@ -202,13 +199,13 @@ describe('AuthService', () => {
       service,
       httpMock: TestBed.inject(HttpTestingController),
       swPush,
-      ordre,
+      order,
     };
   }
 
   describe('logout()', () => {
     it('POST /auth/logout et efface la session locale', async () => {
-      const { service, httpMock } = setupDeconnexion();
+      const { service, httpMock } = setupLogout();
 
       let completed = false;
       service.logout().subscribe({ complete: () => (completed = true) });
@@ -227,42 +224,42 @@ describe('AuthService', () => {
     });
 
     it('appareil abonné : DELETE de l’abonnement, puis désabonnement navigateur, puis /auth/logout', async () => {
-      const { service, httpMock, swPush, ordre } = setupDeconnexion({
-        abonnement,
+      const { service, httpMock, swPush, order } = setupLogout({
+        subscription,
       });
 
       service.logout().subscribe();
       await tick();
 
-      // Session encore valide : le DELETE part AVANT la déconnexion.
+      // Session still valid: the DELETE goes out BEFORE the logout.
       httpMock.expectNone('/api/auth/logout');
-      const suppression = httpMock.expectOne({
+      const unsubscribeRequest = httpMock.expectOne({
         method: 'DELETE',
         url: '/api/push/abonnement',
       });
-      expect(suppression.request.body).toEqual({
-        endpoint: abonnement.endpoint,
+      expect(unsubscribeRequest.request.body).toEqual({
+        endpoint: subscription.endpoint,
       });
-      ordre.push('delete');
-      suppression.flush(null, { status: 204, statusText: 'No Content' });
+      order.push('delete');
+      unsubscribeRequest.flush(null, { status: 204, statusText: 'No Content' });
       await tick();
 
       expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
-      const deconnexion = httpMock.expectOne('/api/auth/logout');
-      ordre.push('logout');
-      deconnexion.flush(null, { status: 204, statusText: 'No Content' });
+      const logoutRequest = httpMock.expectOne('/api/auth/logout');
+      order.push('logout');
+      logoutRequest.flush(null, { status: 204, statusText: 'No Content' });
 
       await tick();
 
-      // L'état local est effacé sans second désabonnement (déjà fait).
-      expect(ordre).toEqual(['delete', 'unsubscribe', 'logout']);
+      // Local state is cleared without a second unsubscription (already done).
+      expect(order).toEqual(['delete', 'unsubscribe', 'logout']);
       expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
       expect(service.currentUser()).toBeNull();
       httpMock.verify();
     });
 
     it('échec du désabonnement push : la déconnexion a quand même lieu', async () => {
-      const { service, httpMock, swPush } = setupDeconnexion({ abonnement });
+      const { service, httpMock, swPush } = setupLogout({ subscription });
       swPush.unsubscribe.mockRejectedValue(new Error('SW indisponible'));
 
       let completed = false;
@@ -281,7 +278,7 @@ describe('AuthService', () => {
     });
 
     it('aucun abonnement sur cet appareil : pas de DELETE', async () => {
-      const { service, httpMock, swPush } = setupDeconnexion();
+      const { service, httpMock, swPush } = setupLogout();
 
       service.logout().subscribe();
       await tick();
@@ -325,13 +322,11 @@ describe('AuthService', () => {
 
       it('abonnement jamais lu (SW pas prêt) : /auth/logout part au bout du budget', async () => {
         vi.useFakeTimers();
-        const { service, httpMock, swPush } = setupDeconnexion();
+        const { service, httpMock, swPush } = setupLogout();
         (swPush as { subscription: unknown }).subscription = NEVER;
 
         service.logout().subscribe();
-        await vi.advanceTimersByTimeAsync(
-          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
-        );
+        await vi.advanceTimersByTimeAsync(LOGOUT_UNSUBSCRIBE_BUDGET_MS - 1);
         httpMock.expectNone('/api/auth/logout');
 
         await vi.advanceTimersByTimeAsync(1);
@@ -343,16 +338,14 @@ describe('AuthService', () => {
 
       it('DELETE sans réponse : /auth/logout part au bout du budget, le navigateur est désabonné ensuite', async () => {
         vi.useFakeTimers();
-        const { service, httpMock, swPush } = setupDeconnexion({
-          abonnement,
+        const { service, httpMock, swPush } = setupLogout({
+          subscription,
         });
 
         service.logout().subscribe();
         await vi.advanceTimersByTimeAsync(0);
         httpMock.expectOne({ method: 'DELETE', url: '/api/push/abonnement' });
-        await vi.advanceTimersByTimeAsync(
-          BUDGET_DESABONNEMENT_DECONNEXION_MS - 1,
-        );
+        await vi.advanceTimersByTimeAsync(LOGOUT_UNSUBSCRIBE_BUDGET_MS - 1);
         httpMock.expectNone('/api/auth/logout');
 
         await vi.advanceTimersByTimeAsync(1);
@@ -361,7 +354,7 @@ describe('AuthService', () => {
           .flush(null, { status: 204, statusText: 'No Content' });
         expect(service.currentUser()).toBeNull();
 
-        // Hors du chemin de la déconnexion, le désabonnement va à son terme.
+        // Outside the logout path, the unsubscription runs to completion.
         await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
         expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
       });
@@ -383,10 +376,10 @@ describe('AuthService', () => {
     });
 
     it('désabonne localement cet appareil (DF-008), sans DELETE : la session serveur est déjà révoquée', async () => {
-      const { service, httpMock, swPush } = setupDeconnexion({ abonnement });
+      const { service, httpMock, swPush } = setupLogout({ subscription });
 
       service.clearLocalSession();
-      // Effacement immédiat, sans attendre le désabonnement.
+      // Immediate clearing, without waiting for the unsubscription.
       expect(service.currentUser()).toBeNull();
       await tick();
 
@@ -396,7 +389,7 @@ describe('AuthService', () => {
     });
 
     it('désabonnement local en échec : sans effet sur l’effacement', async () => {
-      const { service, swPush } = setupDeconnexion({ abonnement });
+      const { service, swPush } = setupLogout({ subscription });
       swPush.unsubscribe.mockRejectedValue(new Error('SW indisponible'));
 
       expect(() => service.clearLocalSession()).not.toThrow();
@@ -461,6 +454,81 @@ describe('AuthService', () => {
       service.ensureHydrated().subscribe((user) => (laterResult = user));
       expect(laterResult).toEqual(COACH_USER);
 
+      httpMock.verify();
+    });
+  });
+
+  describe('refresh()', () => {
+    it('relaunches GET /auth/me after ensureHydrated() resolved, updates the user and the cache', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      const req = httpMock.expectOne('/api/auth/me');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.withCredentials).toBe(true);
+      req.flush({ user: { ...COACH_USER, email: 'new@pumas.fr' } });
+
+      expect(result?.email).toBe('new@pumas.fr');
+      expect(service.currentUser()?.email).toBe('new@pumas.fr');
+
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed?.email).toBe('new@pumas.fr');
+      httpMock.verify();
+    });
+
+    it('also unsubscribes this device locally on 401 (DF-008)', async () => {
+      const { service, httpMock, swPush } = setupLogout({ subscription });
+
+      service.refresh().subscribe();
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 401, statusText: 'Unauthorized' });
+      await tick();
+
+      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+      httpMock.expectNone('/api/push/abonnement');
+      httpMock.verify();
+    });
+
+    it('clears the user and caches null on 401', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 401, statusText: 'Unauthorized' });
+
+      expect(result).toBeNull();
+      expect(service.currentUser()).toBeNull();
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed).toBeNull();
+      httpMock.verify();
+    });
+
+    it('keeps the user and the cache on a 500', () => {
+      const { service, httpMock } = setup();
+      service.ensureHydrated().subscribe();
+      httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+      let result: UserDto | null | undefined;
+      service.refresh().subscribe((user) => (result = user));
+      httpMock
+        .expectOne('/api/auth/me')
+        .flush({}, { status: 500, statusText: 'Server Error' });
+
+      expect(result).toEqual(COACH_USER);
+      expect(service.currentUser()).toEqual(COACH_USER);
+      let replayed: UserDto | null | undefined;
+      service.ensureHydrated().subscribe((user) => (replayed = user));
+      expect(replayed).toEqual(COACH_USER);
       httpMock.verify();
     });
   });

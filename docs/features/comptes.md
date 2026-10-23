@@ -43,7 +43,8 @@ de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
 bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`)
 expliquant que « Le bureau est informé de votre inscription et doit vous
 attribuer un rôle. En attendant, vous avez accès aux informations publiques
-du club et à votre profil. » : l'inscription déclenche une notification push
+du club et à votre profil. » (« votre profil » est un lien vers
+`/profil`, voir [`profil.md`](profil.md)) : l'inscription déclenche une notification push
 aux `bureau-admin`
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
 [`notifications-push.md`](notifications-push.md)).
@@ -170,8 +171,13 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
   notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
-  `CompteDeleteDialog`, qui exige de **saisir le mot `SUPPRIMER`** pour
-  activer le bouton de confirmation ; le bouton supprimer est également
+  le dialogue de confirmation partagé `ConfirmDialog`
+  ([DT-047](../decisions/decisions-techniques.md), données de
+  `accountDeleteConfirmation`, sur-titre « Suppression définitive » au ton
+  danger, liste des effets), qui exige de **saisir le mot `SUPPRIMER`** pour
+  activer le bouton de confirmation. Un refus (dernier bureau admin, son
+  propre compte, compte déjà supprimé) s'affiche dans le dialogue, qui reste
+  ouvert ; le bouton supprimer est également
   désactivé sur son propre compte. La liste affiche les diplômes de chaque
   compte en chips, en lecture seule ; la saisie (modale
   `AccountDiplomasDialog` à date d'obtention) vit dans `pages/officials/` et
@@ -186,7 +192,8 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   connecter. ». Le formulaire est sous un titre de page `app-page`
   (sur-titre « Mon compte », largeur `narrow`).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
-  plutôt que l'accueil standard.
+  plutôt que l'accueil standard ; « votre profil » y est un lien vers `/profil`
+  ([`profil.md`](profil.md)).
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
   `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`).
 
@@ -267,7 +274,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
   ni éditable) ; pas de création automatique de fiche joueur associée.
 - Pas de création de compte, de changement d'email ni de réinitialisation de
-  mot de passe depuis la page comptes.
+  mot de passe depuis la page comptes ; chaque titulaire modifie lui-même son
+  email et son mot de passe depuis `/profil` ([`profil.md`](profil.md)). Seul
+  le bureau peut faire passer un mineur à une date de naissance de majeur.
 - Les équipes liées à un compte (`user_teams`) sont une simple liste, sans
   qualificatif de capacité (on ne distingue pas « joueur de telle équipe » de
   « coach de telle équipe ») et ne sont **pas synchronisées** avec
@@ -309,11 +318,11 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `compte-delete-dialog.ts`),
+  `account-edit-dialog.ts`, `account-delete-confirmation.ts`),
   `apps/web/src/app/pages/bureau-admin-hub/`,
   `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-19
+2026-10-22

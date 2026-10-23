@@ -1,0 +1,181 @@
+@use '../../shared/styles/components' as charter;
+@use '../../shared/officials/diploma-rows';
+
+// "Informations du club" card (design screen 02): label / value rows, roles
+// as read-only chips, then the diploma lines (code, label, validity).
+.club__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 22px var(--space-6) var(--space-4);
+
+  @media (max-width: 959.98px) {
+    padding: 18px var(--space-4) var(--space-3);
+  }
+}
+
+.club__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.club__lock {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--pumas-gold-text);
+}
+
+.club__managed {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--grey-700);
+}
+
+.club__facts {
+  margin: 0;
+}
+
+.club__fact {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: 13px var(--space-6);
+  border-top: 1px solid var(--grey-50);
+
+  dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--grey-700);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  @media (max-width: 959.98px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 11px var(--space-4);
+  }
+}
+
+.club__none {
+  color: var(--grey-700);
+}
+
+.club__chip,
+.club__code {
+  font-family: var(--font-label);
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+}
+
+.club__chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.club__diplomas {
+  padding: var(--space-4) var(--space-6) var(--space-2);
+  border-top: 1px solid var(--grey-200);
+
+  @media (max-width: 959.98px) {
+    padding: var(--space-3) var(--space-4) 6px;
+  }
+}
+
+.club__subtitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-label);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey-400);
+}
+
+.club__diploma-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club__diploma {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+
+  // Compact: the status goes under the label.
+  @media (max-width: 959.98px) {
+    grid-template-columns: 70px minmax(0, 1fr);
+    align-items: start;
+    row-gap: var(--space-1);
+  }
+}
+
+.club__code {
+  padding: 4px 6px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--grey-700);
+}
+
+.club__diploma-main,
+.club__diploma-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.club__diploma-label {
+  font-size: 14px;
+}
+
+.club__diploma-status {
+  align-items: flex-end;
+  white-space: nowrap;
+
+  @media (max-width: 959.98px) {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+}
+
+.club__meta {
+  font-size: 12.5px;
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
+}
+
+@include diploma-rows.validity-status('.club__validity');
+.club__validity {
+  font-size: 14px;
+}
+
+@include charter.standard-cards;
