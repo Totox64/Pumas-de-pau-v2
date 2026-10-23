@@ -102,6 +102,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
 - **Impact** : **dette/risque assumé** : la sécurité repose sur l'implémentation
   maison (hachage, sessions, protection des routes), à couvrir par les gates.
+  Les sessions KV d'un compte supprimé (userId, email, rôles) restent stockées
+  jusqu'à leur prochain usage (rejetées et supprimées) ou au TTL de 7 jours.
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
@@ -788,8 +790,8 @@ courant**, pas l'historique du raisonnement.
 - 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
 - **Décision** : un `sessionExpiryInterceptor` fonctionnel (`withInterceptors`) porte seul la règle.
   Sur un 401 il n'agit que si un utilisateur était connecté à l'envoi, que `AuthService.sessionMarker()`
-  est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` après un
-  changement de mot de passe réussi) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
+  est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` à l'envoi
+  d'un changement de mot de passe puis à son succès) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
   alors la session locale puis, si une route de la chaîne active porte une garde marquée par
   `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
   L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.

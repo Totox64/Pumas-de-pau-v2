@@ -80,9 +80,10 @@ export class AuthService {
   }
 
   /**
-   * Signals that the server rotated the session cookie (successful password
-   * change): requests sent before the rotation may still answer 401 without
-   * the current session being lost.
+   * Signals a server-side rotation of the session cookie (password change:
+   * called before sending the request and again on its 204): requests sent
+   * before the mark may still answer 401 without the current session being
+   * lost.
    */
   sessionRenewed(): void {
     this.marker++;

@@ -199,8 +199,9 @@ reçu sur une route publique, il efface seulement la session locale.
 - API : `apps/api/src/routes/profile.ts`, `apps/api/src/profile/`
   (`profile-repository.ts`, `profile-projection.ts`, `profile-request.ts`),
   `apps/api/src/auth/orphaned-session.ts`, `session_generation` dans
-  `apps/api/src/auth/users.ts`, rotation de session dans
-  `apps/api/src/auth/session.ts`, purge dans `apps/api/src/scheduled.ts`,
+  `apps/api/src/auth/users.ts`, rotation de session dans le handler
+  `PUT /profil/mot-de-passe` de `apps/api/src/routes/profile.ts` (primitives
+  dans `apps/api/src/auth/session.ts`), purge dans `apps/api/src/scheduled.ts`,
   suppression côté bureau dans `apps/api/src/routes/users.ts`.
 - Migrations : `migrations/0011_user_guardians.sql`,
   `migrations/0012_session_generation.sql`.

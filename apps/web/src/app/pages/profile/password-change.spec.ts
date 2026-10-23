@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
-import { of, throwError } from 'rxjs';
+import { defer, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -189,16 +189,33 @@ describe('PasswordChange', () => {
 
     expect(text('error')).toBeUndefined();
     expect(auth.clearLocalSession).not.toHaveBeenCalled();
-    expect(auth.sessionRenewed).not.toHaveBeenCalled();
+    // Only the mark taken before sending: no renewal on a failure.
+    expect(auth.sessionRenewed).toHaveBeenCalledTimes(1);
     expect(snackBar.open).not.toHaveBeenCalled();
   });
 
-  it('tells the auth service the session was renewed on a 204', () => {
+  it('marks the session rotation before sending the request', () => {
+    let renewalsAtSend = -1;
+    const ctx = setup(
+      vi.fn(() =>
+        defer(() => {
+          renewalsAtSend = ctx.auth.sessionRenewed.mock.calls.length;
+          return NEVER;
+        }),
+      ),
+    );
+    ctx.fill('oldpassword', 'newpassword1');
+    ctx.submit();
+
+    expect(renewalsAtSend).toBe(1);
+  });
+
+  it('marks the session rotation again on a 204', () => {
     const { submit, fill, auth } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
 
-    expect(auth.sessionRenewed).toHaveBeenCalledTimes(1);
+    expect(auth.sessionRenewed).toHaveBeenCalledTimes(2);
   });
 
   it('shows a generic message on any other error', () => {

@@ -153,8 +153,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (après un changement d'email sur `/profil`) : sur `401` il renvoie `null`
   (l'effacement local revient à l'intercepteur ci-dessous), une erreur
   transitoire garde l'utilisateur courant. `sessionMarker()` change à chaque
-  connexion, effacement local et `sessionRenewed()` (rotation du cookie après
-  un changement de mot de passe) ; `isClosing()` est vrai pendant un
+  connexion, effacement local et `sessionRenewed()` (rotation du cookie : à
+  l'envoi d'un changement de mot de passe puis à son `204`) ; `isClosing()` est vrai pendant un
   `logout()`.
 - `apps/web/src/app/core/auth/session-expiry.interceptor.ts` : **règle
   unique de session perdue** (DT-047). Un `401` n'est traité que si un
