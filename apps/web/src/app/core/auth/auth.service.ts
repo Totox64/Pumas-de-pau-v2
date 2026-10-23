@@ -204,8 +204,8 @@ export class AuthService {
   /**
    * Relaunches `GET /auth/me` ignoring the hydration cache (e.g. after the
    * profile changed the email) and updates the current user. Never throws.
-   * On 401 the session is gone: the user is cleared and `null` is cached. On
-   * any other failure (network, 5xx) the previous user and cache are kept and
+   * On 401 the session is gone: `null` is returned and the global 401
+   * interceptor owns clearing the local session. On any other failure (network, 5xx) the previous user and cache are kept and
    * the current user is emitted, so a transient error never signs the user
    * out. The request fires on subscription.
    */
@@ -224,7 +224,6 @@ export class AuthService {
         }),
         catchError((error: unknown) => {
           if (isUnauthorized(error)) {
-            this.clearLocalSession();
             return of(null);
           }
           return of(this.userSignal());

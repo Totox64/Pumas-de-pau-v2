@@ -586,24 +586,11 @@ describe('AuthService', () => {
       httpMock.verify();
     });
 
-    it('also unsubscribes this device locally on 401 (DF-008)', async () => {
-      const { service, httpMock, swPush } = setupLogout({ subscription });
-
-      service.refresh().subscribe();
-      httpMock
-        .expectOne('/api/auth/me')
-        .flush({}, { status: 401, statusText: 'Unauthorized' });
-      await tick();
-
-      expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
-      httpMock.expectNone('/api/push/abonnement');
-      httpMock.verify();
-    });
-
-    it('clears the user and caches null on 401', () => {
+    it('resolves null on 401 without clearing the local session itself', () => {
       const { service, httpMock } = setup();
       service.ensureHydrated().subscribe();
       httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+      const clear = vi.spyOn(service, 'clearLocalSession');
 
       let result: UserDto | null | undefined;
       service.refresh().subscribe((user) => (result = user));
@@ -612,10 +599,7 @@ describe('AuthService', () => {
         .flush({}, { status: 401, statusText: 'Unauthorized' });
 
       expect(result).toBeNull();
-      expect(service.currentUser()).toBeNull();
-      let replayed: UserDto | null | undefined;
-      service.ensureHydrated().subscribe((user) => (replayed = user));
-      expect(replayed).toBeNull();
+      expect(clear).not.toHaveBeenCalled();
       httpMock.verify();
     });
 

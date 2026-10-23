@@ -1,11 +1,4 @@
-import {
-  Component,
-  DestroyRef,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
@@ -57,17 +50,9 @@ export class PasswordChange {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly auth = inject(AuthService);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
   private readonly formDirective = viewChild.required(FormGroupDirective);
-
-  /**
-   * The session is gone (401) and was cleared here: the page leaves for the
-   * login. Cleared whatever happens; emitted only while the block is shown
-   * (the page has been left otherwise).
-   */
-  readonly sessionLost = output<void>();
 
   protected readonly minPasswordLength = MIN_PASSWORD_LENGTH;
   protected readonly saving = signal(false);
@@ -102,6 +87,7 @@ export class PasswordChange {
       .subscribe({
         next: () => {
           this.saving.set(false);
+          this.auth.sessionRenewed();
           this.formDirective().resetForm();
           this.snackBar.open(
             'Mot de passe changé. Vos autres appareils ont été déconnectés.',
@@ -118,11 +104,10 @@ export class PasswordChange {
 
   private showError(err: unknown): void {
     if (isUnauthorized(err)) {
-      this.auth.clearLocalSession();
-      if (!this.destroyRef.destroyed) this.sessionLost.emit();
-    } else if (
-      apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD
-    ) {
+      // Session loss is handled by the global interceptor.
+      return;
+    }
+    if (apiErrorCode(err) === AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD) {
       flagField(this.form.controls.currentPassword, 'incorrect');
     } else {
       this.error.set('Enregistrement impossible, réessayez plus tard.');
