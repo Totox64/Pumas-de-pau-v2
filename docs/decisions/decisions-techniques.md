@@ -489,18 +489,17 @@ courant**, pas l'historique du raisonnement.
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
   `coach` ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
-  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles
-  (`PUT`) incrémentent `users.session_generation` dans le batch de `updateAccount` (seulement si
-  les rôles changent) ; la suppression invalide par la ligne absente (DT-005).
+  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un `PUT` qui change les rôles
+  incrémente `users.session_generation` dans le batch de `updateAccount` ; la suppression invalide
+  par la ligne absente (DT-005), la (dés)escalade est donc **immédiate**.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
 - **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée, volumétrie
   DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`, chemin d'écriture unique
-  `PUT /users/:id/diplomas`, sans révocation de session (éligibilité lue à chaque requête) ; `coach` est le
-  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005) : un changement de rôles invalide les
-  sessions du compte pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
+  `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à chaque requête) ; `coach` est le
+  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005), d'où l'invalidation au changement.
 
 ---
 
@@ -771,10 +770,9 @@ courant**, pas l'historique du raisonnement.
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
   Table `user_guardians` (migration 0011 : PK `user_id` + `position`, `CHECK` téléphone ou email,
   cascade) via `ProfileRepository`, sauf l'effacement côté bureau, dans le batch de
-  `UserRepository.updateAccount` (seule atomicité D1). Le changement de mot de passe
-  incrémente `users.session_generation` (un seul UPDATE) puis fait tourner la session courante
-  (nouvelle session KV, nouveau cookie dans le 204, ancienne clé supprimée) : les autres
-  sessions sont rejetées. `rejectOrphanedSession` est partagé avec `/auth/me`. Contacts effacés à la majorité à
+  `UserRepository.updateAccount` (seule atomicité D1). Le changement de mot de passe incrémente
+  `users.session_generation` puis fait tourner la session courante (nouveau cookie dans le 204,
+  ancienne clé KV supprimée) : les autres sessions sont rejetées. Contacts effacés à la majorité à
   l'écriture (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture et purgés chaque heure
   (minute 0 UTC) dans le Cron Trigger existant (DT-043), sans nouvelle chaîne cron.
   `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
@@ -782,10 +780,9 @@ courant**, pas l'historique du raisonnement.
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; contacts en
   JSON sur `users` (pas de contrainte) ; purge seule (fenêtre d'exposition jusqu'à l'heure).
-- **Impact** : pas de limitation des essais sur le mot de passe actuel (aucun throttling dans
-  l'API) ; contacts d'un mineur devenu majeur invisibles dès la lecture, supprimés au plus tard à
-  l'heure suivante ; un login concurrent d'un changement de mot de passe crée une session déjà
-  périmée, rejetée à sa première requête.
+- **Impact** : aucune limitation des essais sur le mot de passe actuel ; contacts d'un mineur
+  devenu majeur invisibles dès la lecture, supprimés au plus tard à l'heure suivante ; un login
+  concurrent d'un changement de mot de passe crée une session déjà périmée, rejetée.
 
 ### [DT-047] Session perdue côté web : intercepteur 401 unique
 - 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
