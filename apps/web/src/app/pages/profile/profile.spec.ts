@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { BehaviorSubject, NEVER, Subject, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
