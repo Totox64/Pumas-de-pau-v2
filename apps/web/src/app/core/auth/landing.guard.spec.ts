@@ -5,28 +5,36 @@ import type {
   RouterStateSnapshot,
 } from '@angular/router';
 import type { Role, UserDto } from '@pumas/shared-contracts';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { Subject, firstValueFrom, type Observable } from 'rxjs';
 import { AuthService } from './auth.service';
 import { landingGuard } from './landing.guard';
 
+/** Roles are only known once `ensureHydrated()` emits, like a cold start. */
 class FakeAuthService {
-  constructor(private readonly currentRoles: readonly Role[]) {}
+  private currentRoles: readonly Role[] = [];
+  private readonly hydration = new Subject<UserDto | null>();
   roles(): readonly Role[] {
     return this.currentRoles;
   }
   ensureHydrated(): Observable<UserDto | null> {
-    return of(null);
+    return this.hydration;
+  }
+  hydrate(roles: readonly Role[]): void {
+    this.currentRoles = roles;
+    this.hydration.next(null);
+    this.hydration.complete();
   }
 }
 
 function runGuard(roles: readonly Role[]): Promise<boolean | UrlTree> {
+  const fake = new FakeAuthService();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       {
         provide: AuthService,
-        useValue: new FakeAuthService(roles) as unknown as AuthService,
+        useValue: fake as unknown as AuthService,
       },
     ],
   });
@@ -35,7 +43,9 @@ function runGuard(roles: readonly Role[]): Promise<boolean | UrlTree> {
       {} as ActivatedRouteSnapshot,
       { url: '/' } as RouterStateSnapshot,
     );
-    return firstValueFrom(result as Observable<boolean | UrlTree>);
+    const decision = firstValueFrom(result as Observable<boolean | UrlTree>);
+    fake.hydrate(roles);
+    return decision;
   });
 }
 
@@ -44,7 +54,7 @@ describe('landingGuard', () => {
     expect(await runGuard([])).toBe(true);
   });
 
-  it('envoie tout compte portant un rôle vers /evenements', async () => {
+  it('envoie tout compte portant un rôle vers /evenements, une fois la session hydratée', async () => {
     const cases: Role[][] = [
       ['officiel-admin'],
       ['coach'],
