@@ -20,17 +20,19 @@
     </a>
 
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
+      @if (!canSeeEvents()) {
       <a
         mat-list-item
         routerLink="/"
         routerLinkActive="app-shell__nav-link--active"
         ariaCurrentWhenActive="page"
         [routerLinkActiveOptions]="{ exact: true }"
+        data-testid="nav-home"
         (click)="closeDrawer()"
       >
         Accueil
       </a>
-      @if (canSeeEvents()) {
+      } @else {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -154,16 +156,18 @@
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
+          @if (!canSeeEvents()) {
           <a
             routerLink="/"
             routerLinkActive="app-shell__nav-link--active"
             ariaCurrentWhenActive="page"
             [routerLinkActiveOptions]="{ exact: true }"
             class="app-shell__nav-link"
+            data-testid="nav-home"
           >
             Accueil
           </a>
-          @if (canSeeEvents()) {
+          } @else {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"

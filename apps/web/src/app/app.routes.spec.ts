@@ -157,7 +157,7 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     );
   });
 
-  it('(e) /evenements est ouvert à un coach, un bureau-admin, un officiel et un officiel-admin, chacun seul, fermé à un joueur seul', async () => {
+  it('(e) /evenements est ouvert à un coach, un bureau-admin, un officiel et un officiel-admin, chacun seul, fermé à un compte sans rôle', async () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(
       harness,
@@ -249,8 +249,8 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     harness = await RouterTestingHarness.create();
     await navigateWithSession(harness, httpMock, authService, '/evenements', {
       ...COACH,
-      id: 'u9',
-      roles: ['joueur'],
+      id: 'u13',
+      roles: [],
     });
     expect(router.url).toBe('/access-denied');
   });
@@ -499,10 +499,11 @@ describe('appRoutes — pages de connexion et d’inscription (visiteurs seuleme
   });
 
   for (const path of ['/login', '/register']) {
-    it(`un compte connecté qui ouvre ${path} est renvoyé vers l’accueil`, async () => {
+    it(`un compte connecté qui ouvre ${path} est renvoyé vers l’accueil, donc les événements s’il a un rôle`, async () => {
       const harness = await RouterTestingHarness.create();
       await navigateWithSession(harness, httpMock, authService, path, COACH);
-      expect(router.url).toBe('/');
+      expect(router.url).toBe('/evenements');
+      httpMock.expectOne('/api/events/teams').flush({ teams: [] });
     });
 
     it(`un visiteur non connecté accède à ${path}`, async () => {
@@ -511,6 +512,59 @@ describe('appRoutes — pages de connexion et d’inscription (visiteurs seuleme
       expect(router.url).toBe(path);
     });
   }
+});
+
+describe('appRoutes — accueil (atterrissage sur les événements)', () => {
+  let httpMock: HttpTestingController;
+  let authService: AuthService;
+  let router: Router;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+      teardown: { destroyAfterEach: true },
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('un compte portant un rôle qui ouvre / atterrit sur /evenements', async () => {
+    const harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/', {
+      ...COACH,
+      roles: ['officiel'],
+    });
+    expect(router.url).toBe('/evenements');
+    httpMock.expectOne('/api/events/teams').flush({ teams: [] });
+  });
+
+  it('un compte sans rôle reste sur / (bandeau d’attente des accès)', async () => {
+    const harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/', {
+      ...COACH,
+      roles: [],
+    });
+    expect(router.url).toBe('/');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Votre compte attend ses accès',
+    );
+  });
+
+  it('un visiteur non connecté reste sur /', async () => {
+    const harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/', null);
+    expect(router.url).toBe('/');
+  });
 });
 
 describe('appRoutes — adresse inconnue', () => {

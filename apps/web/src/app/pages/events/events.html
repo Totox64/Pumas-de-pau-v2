@@ -76,6 +76,7 @@
     <p class="ev__error" role="alert">Impossible de charger vos équipes.</p>
     } @else if (noTeams()) {
     <div class="ev__state" data-testid="no-team">
+      @if (isBureauAdmin() || isCoach()) {
       <span class="ev__kicker"
         >{{ isBureauAdmin() ? 'Aucune équipe' : 'Coach sans équipe' }}</span
       >
@@ -88,6 +89,10 @@
         planifier des événements.' : 'Demandez au bureau de vous rattacher à une
         équipe pour créer et suivre des événements.' }}
       </p>
+      } @else {
+      <h2 class="ev__state-title">Aucun événement à afficher</h2>
+      <p>Les événements qui vous concernent apparaîtront ici.</p>
+      }
     </div>
     } @else {
     <div class="ev__filters" role="group" aria-label="Filtres">

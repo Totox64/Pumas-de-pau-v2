@@ -98,7 +98,7 @@ function storeView(view: View): void {
 }
 
 /**
- * **Events** page (`coach`, `bureau-admin`, `officiel` or `officiel-admin`):
+ * **Events** page (any role, scope narrowed by the API — DF-013):
  * monthly grid or chronological list, client-side team / type filters,
  * create / edit / delete through dialogs. The team scope is the one returned
  * by `GET /events/teams`; actual authorization stays server-side (DT-006).

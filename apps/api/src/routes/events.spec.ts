@@ -201,13 +201,9 @@ const REQ = {
 const WINDOW = '/api/events?from=2026-09-01&to=2026-09-30';
 
 describe('/events — accès', () => {
-  it('401 anonyme, 403 joueur seul et sans rôle, 200 coach seul et bureau-admin seul', async () => {
+  it('401 anonyme, 403 sans rôle, 200 pour chacun des quatre rôles seul', async () => {
     const h = harness();
     expect((await h.client()('/api/events/teams')).status).toBe(401);
-    expect(
-      (await (await loginAs(h, 'j@x.fr', ['joueur']))('/api/events/teams'))
-        .status,
-    ).toBe(403);
     expect(
       (await (await loginAs(h, 'n@x.fr', []))('/api/events/teams')).status,
     ).toBe(403);
