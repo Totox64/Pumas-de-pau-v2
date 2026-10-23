@@ -67,7 +67,7 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
     await db.batch([
       db
         .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')
-        .bind('u1', 'joueur'),
+        .bind('u1', 'officiel'),
       db.prepare('DELETE FROM user_roles WHERE user_id = ?').bind('u1'),
       db
         .prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)')

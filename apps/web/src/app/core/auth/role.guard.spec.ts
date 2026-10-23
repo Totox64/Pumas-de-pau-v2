@@ -96,7 +96,7 @@ describe('roleGuard', () => {
   it('laisse passer le rôle requis, même cumulé', async () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
-    fake.rolesValue = ['joueur', 'coach'];
+    fake.rolesValue = ['officiel', 'coach'];
     expect(await runGuard('coach', fake)).toBe(true);
   });
 
@@ -107,10 +107,10 @@ describe('roleGuard', () => {
     expect(await runGuard(['coach', 'bureau-admin'], fake)).toBe(true);
   });
 
-  it('avec une liste, redirige un joueur seul vers /access-denied et un visiteur vers /login', async () => {
+  it('avec une liste, redirige un officiel seul vers /access-denied et un visiteur vers /login', async () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
-    fake.rolesValue = ['joueur'];
+    fake.rolesValue = ['officiel'];
     expect(
       ((await runGuard(['coach', 'bureau-admin'], fake)) as UrlTree).toString(),
     ).toBe('/access-denied');

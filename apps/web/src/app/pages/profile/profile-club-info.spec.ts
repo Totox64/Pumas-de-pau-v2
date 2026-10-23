@@ -10,7 +10,7 @@ const PROFILE: ProfileDto = {
   birthDate: '1998-03-14',
   age: 28,
   minor: false,
-  roles: ['joueur', 'coach'],
+  roles: ['officiel', 'coach'],
   licenceNumber: 123456,
   category: { id: 'c1', name: 'Seniors' },
   teams: [
@@ -87,7 +87,7 @@ describe('ProfileClubInfo', () => {
 
     expect(
       allByTestId(root, 'role').map((chip) => chip.textContent?.trim()),
-    ).toEqual(['Coach', 'Joueur']);
+    ).toEqual(['Coach', 'Officiel']);
   });
 
   it('shows category, teams and licence', () => {

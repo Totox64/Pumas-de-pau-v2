@@ -27,9 +27,8 @@ describe('validEmail et mot de passe', () => {
 });
 
 describe('rôles cumulables (DF-001 révisée)', () => {
-  it('expose exactement cinq rôles attribuables', () => {
+  it('expose exactement quatre rôles attribuables', () => {
     expect(ROLES).toEqual([
-      'joueur',
       'coach',
       'officiel',
       'officiel-admin',
@@ -48,8 +47,8 @@ describe('rôles cumulables (DF-001 révisée)', () => {
   it('hasRole est une appartenance simple, sans hiérarchie', () => {
     expect(hasRole(['bureau-admin'], 'bureau-admin')).toBe(true);
     expect(hasRole(['bureau-admin'], 'coach')).toBe(false);
-    expect(hasRole(['coach', 'joueur'], 'coach')).toBe(true);
-    expect(hasRole([], 'joueur')).toBe(false);
+    expect(hasRole(['coach', 'officiel'], 'coach')).toBe(true);
+    expect(hasRole([], 'coach')).toBe(false);
   });
 
   it('publie les codes d’erreur des comptes', () => {

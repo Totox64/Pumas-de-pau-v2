@@ -28,7 +28,7 @@ const ACCOUNT: AccountDto = {
   licenceNumber: 98233,
   categoryId: 'c1',
   teamIds: ['t1'],
-  roles: ['coach', 'joueur'],
+  roles: ['coach', 'officiel'],
   diplomas: [],
   createdAt: '',
   updatedAt: '',
@@ -92,9 +92,8 @@ describe('AccountEditDialog', () => {
       categoryId: 'c1',
       teamIds: ['t1'],
       roles: {
-        joueur: true,
         coach: true,
-        officiel: false,
+        officiel: true,
         'officiel-admin': false,
         'bureau-admin': false,
       },
@@ -110,7 +109,7 @@ describe('AccountEditDialog', () => {
       licenceNumber: null,
       categoryId: 'c1',
       teamIds: ['t1'],
-      roles: ['joueur', 'coach'],
+      roles: ['coach', 'officiel'],
     });
     req.flush({ account: { ...ACCOUNT, licenceNumber: null } });
     expect(close).toHaveBeenCalledWith({
@@ -189,8 +188,8 @@ describe('AccountEditDialog', () => {
     c['form'].controls.roles.controls.coach.setValue(false);
     c['save']();
     const req = http.expectOne('/api/users/a');
-    expect(req.request.body.roles).toEqual(['joueur']);
-    req.flush({ account: { ...ACCOUNT, roles: ['joueur'] } });
+    expect(req.request.body.roles).toEqual(['officiel']);
+    req.flush({ account: { ...ACCOUNT, roles: ['officiel'] } });
     expect(close).toHaveBeenCalledWith({ kind: 'self-roles-updated' });
   });
 
@@ -202,11 +201,11 @@ describe('AccountEditDialog', () => {
     expect(el.querySelector('[data-testid="self-roles-warning"]')).toBeNull();
     c['save']();
     const req = http.expectOne('/api/users/a');
-    expect(req.request.body.roles).toEqual(['joueur']);
-    req.flush({ account: { ...ACCOUNT, roles: ['joueur'] } });
+    expect(req.request.body.roles).toEqual(['officiel']);
+    req.flush({ account: { ...ACCOUNT, roles: ['officiel'] } });
     expect(close).toHaveBeenCalledWith({
       kind: 'updated',
-      account: { ...ACCOUNT, roles: ['joueur'] },
+      account: { ...ACCOUNT, roles: ['officiel'] },
     });
   });
 

@@ -8,7 +8,6 @@ describe('isAccountFilter', () => {
   it('accepte « tous », chaque rôle et « sans-role »', () => {
     for (const v of [
       'tous',
-      'joueur',
       'coach',
       'officiel',
       'officiel-admin',
@@ -20,7 +19,16 @@ describe('isAccountFilter', () => {
   });
 
   it('refuse tout le reste (null, casse, inconnu, non-chaîne)', () => {
-    for (const v of [null, undefined, '', 'Sans-Role', 'admin', 42, {}]) {
+    for (const v of [
+      null,
+      undefined,
+      '',
+      'Sans-Role',
+      'admin',
+      'joueur',
+      42,
+      {},
+    ]) {
       expect(isAccountFilter(v), String(v)).toBe(false);
     }
   });

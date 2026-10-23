@@ -79,7 +79,7 @@ describe('buildOverview', () => {
       [
         user('a', ['officiel'], []),
         user('b', ['coach'], [{ code: 'DFA', obtainedAt: '2025-01-01' }]),
-        user('c', ['joueur'], []),
+        user('c', [], []),
         user('d', ['coach'], []),
       ],
       DEFAULT_VALIDITY_YEARS,

@@ -89,7 +89,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const db = new FakeD1Database();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      await seedUser(db, ['joueur']),
+      await seedUser(db, ['officiel']),
     );
     const { request } = appWith(requireAuth, kv, db);
     const cookie = await signedCookieFor(sessionId);
@@ -97,7 +97,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const res = await request('/protected', { headers: { cookie } });
 
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ roles: ['joueur'] });
+    await expect(res.json()).resolves.toEqual({ roles: ['officiel'] });
   });
 
   it('refuse (403) un coach sur une route réservée au bureau-admin', async () => {
@@ -151,7 +151,7 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
     const db = new FakeD1Database();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      await seedUser(db, ['joueur']),
+      await seedUser(db, ['officiel']),
     );
     const { request } = appWith(requireAuth, kv, db);
 
@@ -215,7 +215,7 @@ describe.each([
   it('une session périmée sur une route requireRole répond 401, jamais 403', async () => {
     const kv = new FakeKVNamespace();
     const db = new FakeD1Database();
-    const user = await seedUser(db, ['joueur']);
+    const user = await seedUser(db, ['coach']);
     const sid = await createSession(kv as unknown as KVNamespace, user);
     db.users[0].session_generation = 1;
     const { request } = appWith(requireRole('bureau-admin'), kv, db);
@@ -296,17 +296,17 @@ describe('requireAnyRole', () => {
     });
   });
 
-  it('403 pour joueur seul et pour un compte sans rôle', async () => {
+  it('403 pour officiel seul et pour un compte sans rôle', async () => {
     const h = harness();
     expect(
-      (await (await h.loginAs('j@x.fr', ['joueur']))('/api/probe')).status,
+      (await (await h.loginAs('o@x.fr', ['officiel']))('/api/probe')).status,
     ).toBe(403);
     expect((await (await h.loginAs('n@x.fr', []))('/api/probe')).status).toBe(
       403,
     );
   });
 
-  it('200 pour coach seul, bureau-admin seul et cumul joueur+coach', async () => {
+  it('200 pour coach seul, bureau-admin seul et cumul officiel+coach', async () => {
     const h = harness();
     expect(
       (await (await h.loginAs('c@x.fr', ['coach']))('/api/probe')).status,
@@ -316,7 +316,7 @@ describe('requireAnyRole', () => {
         .status,
     ).toBe(200);
     const res = await (
-      await h.loginAs('jc@x.fr', ['joueur', 'coach'])
+      await h.loginAs('jc@x.fr', ['officiel', 'coach'])
     )('/api/probe');
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ ok: 'jc@x.fr' });

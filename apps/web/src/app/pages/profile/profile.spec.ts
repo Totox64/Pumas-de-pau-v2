@@ -19,7 +19,7 @@ const ADULT: ProfileDto = {
   birthDate: '1998-03-14',
   age: 28,
   minor: false,
-  roles: ['joueur', 'coach'],
+  roles: ['officiel', 'coach'],
   licenceNumber: 123456,
   category: { id: 'c1', name: 'Seniors' },
   teams: [

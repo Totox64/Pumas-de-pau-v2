@@ -11,12 +11,12 @@ import {
 } from './referentiel';
 
 /**
- * Tests du cœur RGPD d'US-002 / US-010 : dérivation du statut mineur et
- * **projection publique** (« zéro donnée personnelle de mineur en public »).
- * Fonctions **pures** (aucune D1) : point de vérité unique, testable isolément.
+ * Tests of the GDPR core of US-002 / US-010: minor status derivation and
+ * **public projection** ("zero personal data of a minor in public").
+ * **Pure** functions (no D1): single point of truth, testable in isolation.
  */
 
-/** Fabrique un PlayerDto interne complet pour les tests (isMinor pré-calculé). */
+/** Builds a complete internal PlayerDto for the tests (isMinor precomputed). */
 function player(overrides: Partial<PlayerDto> = {}): PlayerDto {
   return {
     id: 'p1',
@@ -40,7 +40,7 @@ describe('statut mineur — dérivé de la date de naissance (US-010)', () => {
 
   it('calcule l’âge en années révolues', () => {
     expect(ageAt('2000-09-04', now)).toBe(26);
-    expect(ageAt('2000-09-05', now)).toBe(25); // anniversaire pas encore atteint
+    expect(ageAt('2000-09-05', now)).toBe(25); // birthday not reached yet
   });
 
   it('un joueur de moins de 18 ans est mineur', () => {
@@ -75,7 +75,7 @@ describe('stripPersonalFields — la constante PILOTE l’omission (F-US002-1)',
     for (const field of PLAYER_PERSONAL_FIELDS) {
       expect(stripped).not.toHaveProperty(field);
     }
-    // Les champs non personnels subsistent.
+    // Non-personal fields remain.
     expect(stripped).toMatchObject({ id: 'x', isMinor: false, teamId: 't1' });
   });
 });
@@ -104,8 +104,8 @@ describe('projectPlayerForRoles — décision PO E5 (aucun nominatif public)', (
     }
   });
 
-  it('joueur (sans coach) : même retrait total des champs personnels', () => {
-    const projected = projectPlayerForRoles(adult, ['joueur']) as Record<
+  it('officiel (sans coach) : même retrait total des champs personnels', () => {
+    const projected = projectPlayerForRoles(adult, ['officiel']) as Record<
       string,
       unknown
     >;
@@ -156,7 +156,7 @@ describe('projectPublicEffectif — agrégat non-nominatif (décision PO E5)', (
       team: { id: 't1', categoryId: 'c1', name: 'U18' },
       playerCount: 2,
     });
-    // Aucune donnée personnelle, aucun tableau d'individus.
+    // No personal data, no array of individuals.
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain('Léa');
     expect(serialized).not.toContain('Sam');

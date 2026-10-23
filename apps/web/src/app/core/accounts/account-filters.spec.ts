@@ -11,7 +11,7 @@ const base: AccountDto = {
   licenceNumber: 98233,
   categoryId: null,
   teamIds: [],
-  roles: ['coach', 'joueur'],
+  roles: ['coach', 'officiel'],
   diplomas: [],
   createdAt: '',
   updatedAt: '',
@@ -24,7 +24,7 @@ const accented: AccountDto = {
   lastName: 'Bénésse',
   age: 45,
   licenceNumber: null,
-  roles: ['joueur'],
+  roles: ['officiel'],
 };
 const none: AccountDto = {
   ...base,

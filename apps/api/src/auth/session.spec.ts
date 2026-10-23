@@ -10,7 +10,7 @@ const USER: UserRecord = {
   birthDate: '1990-01-01',
   licenceNumber: null,
   categoryId: null,
-  roles: ['coach', 'joueur'],
+  roles: ['coach', 'officiel'],
   teamIds: [],
   diplomas: [],
   sessionGeneration: 3,
@@ -28,7 +28,7 @@ describe('sessions KV (rôles et génération figés au login)', () => {
     ).resolves.toEqual({
       userId: 'u1',
       email: 'a@x.fr',
-      roles: ['coach', 'joueur'],
+      roles: ['coach', 'officiel'],
       generation: 3,
     });
   });
@@ -47,6 +47,23 @@ describe('sessions KV (rôles et génération figés au login)', () => {
       roles: [],
       generation: 0,
     });
+  });
+
+  it('ignore les rôles inconnus du contrat (session ouverte avant le retrait de joueur) et un champ roles invalide', async () => {
+    const kv = new FakeKVNamespace();
+    const k = kv as unknown as KVNamespace;
+    await kv.put(
+      'session:old',
+      JSON.stringify({ userId: 'u1', email: 'a@x.fr', roles: ['joueur'] }),
+    );
+    await kv.put(
+      'session:mixed',
+      JSON.stringify({ userId: 'u1', roles: ['joueur', 'coach'] }),
+    );
+    await kv.put('session:bad-roles', JSON.stringify({ userId: 'u1' }));
+    expect((await getSession(k, 'old'))?.roles).toEqual([]);
+    expect((await getSession(k, 'mixed'))?.roles).toEqual(['coach']);
+    expect((await getSession(k, 'bad-roles'))?.roles).toEqual([]);
   });
 
   it('renvoie null pour une valeur KV qui n’est pas un objet avec userId', async () => {

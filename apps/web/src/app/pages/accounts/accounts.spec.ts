@@ -42,7 +42,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   licenceNumber: 104512,
   categoryId: 'c1',
   teamIds: ['t1'],
-  roles: ['joueur'],
+  roles: ['coach'],
   diplomas: [],
   createdAt: '',
   updatedAt: '',
@@ -433,7 +433,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("affiche exactement les 7 chips, dans l'ordre", () => {
+  it("affiche exactement les 6 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -441,7 +441,6 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     );
     expect(labels).toEqual([
       'Tous',
-      'Joueur',
       'Coach',
       'Officiel',
       'Admin officiels',
