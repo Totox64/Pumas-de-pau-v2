@@ -86,7 +86,7 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée (révisée 2026-10-23) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-047
+- 2026-08-09 · actée (révisée 2026-10-23) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048
 - **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
   identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
   rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
@@ -483,7 +483,7 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028, DT-047 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
   `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
@@ -625,7 +625,7 @@ courant**, pas l'historique du raisonnement.
   après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
-- 2026-10-07 · actée (révisée 2026-10-23) · liens : DT-006, DT-032, DT-047, DF-009
+- 2026-10-07 · actée (révisée 2026-10-23) · liens : DT-006, DT-032, DT-048, DF-009
 - **Décision** : pour un non-connecté, `authGuard` et `roleGuard` redirigent vers
   `/login?retour=<URL demandée>` (query comprise), sauf pour `/` : simple `/login`
   (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
@@ -642,7 +642,7 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ;
   les déconnexions explicites (volontaire, ou forcée par un flux connu comme le changement de
   ses propres rôles) ne posent pas de `retour` ; une session perdue découverte par un 401 en
-  pose un (DT-047), le lien profond survit.
+  pose un (DT-048), le lien profond survit.
 
 ### [DT-040] Langue du code : anglais, migration au fichier touché
 - 2026-10-07 · actée · liens : DT-013, DT-039 · arbitrage humain
@@ -766,7 +766,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil` et table des contacts parents
-- 2026-10-19 · actée (révisée 2026-10-23) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-047 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-10-23) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
@@ -786,23 +786,6 @@ courant**, pas l'historique du raisonnement.
   devenu majeur invisibles dès la lecture, supprimés au plus tard à l'heure suivante ; un login
   concurrent d'un changement de mot de passe crée une session déjà périmée, rejetée.
 
-### [DT-047] Session perdue côté web : intercepteur 401 unique
-- 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
-- **Décision** : un `sessionExpiryInterceptor` fonctionnel (`withInterceptors`) porte seul la règle.
-  Sur un 401 il n'agit que si un utilisateur était connecté à l'envoi, que `AuthService.sessionMarker()`
-  est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` à l'envoi
-  d'un changement de mot de passe puis à son succès) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
-  alors la session locale puis, si une route de la chaîne active porte une garde marquée par
-  `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
-  L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.
-- **Pourquoi** : une session peut être perdue à tout moment (génération périmée, DT-005) ; la réponse
-  doit être la même partout, sans redirection parasite pour un 401 tardif d'une session déjà remplacée.
-- **Écarté** : `effect` dans le shell (ne détecte pas le 401, ne distingue pas volontaire de forcé) ;
-  `effect` dans le shell et intercepteur combinés : signal de cause supplémentaire pour aucun gain.
-- **Impact** : bundle initial +1,18 kB brut / +0,39 kB transféré ; `PushService` reste lazy ; toute
-  nouvelle garde de session doit être marquée via `markSessionGuard` ; seules les gardes `canActivate`
-  sont détectées (pas `canMatch` ni `canActivateChild`).
-
 ---
 
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
@@ -820,6 +803,25 @@ courant**, pas l'historique du raisonnement.
   sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
   plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
+
+---
+
+### [DT-048] Session perdue côté web : intercepteur 401 unique
+- 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
+- **Décision** : un `sessionExpiryInterceptor` fonctionnel (`withInterceptors`) porte seul la règle.
+  Sur un 401 il n'agit que si un utilisateur était connecté à l'envoi, que `AuthService.sessionMarker()`
+  est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` à l'envoi
+  d'un changement de mot de passe puis à son succès) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
+  alors la session locale puis, si une route de la chaîne active porte une garde marquée par
+  `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
+  L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.
+- **Pourquoi** : une session peut être perdue à tout moment (génération périmée, DT-005) ; la réponse
+  doit être la même partout, sans redirection parasite pour un 401 tardif d'une session déjà remplacée.
+- **Écarté** : `effect` dans le shell (ne détecte pas le 401, ne distingue pas volontaire de forcé) ;
+  `effect` dans le shell et intercepteur combinés : signal de cause supplémentaire pour aucun gain.
+- **Impact** : bundle initial +1,18 kB brut / +0,39 kB transféré ; `PushService` reste lazy ; toute
+  nouvelle garde de session doit être marquée via `markSessionGuard` ; seules les gardes `canActivate`
+  sont détectées (pas `canMatch` ni `canActivateChild`).
 
 ---
 

@@ -70,7 +70,7 @@ export class AuthService {
   private closing = false;
 
   /**
-   * Client session marker (DT-047): changes on every login, every clearing
+   * Client session marker (DT-048): changes on every login, every clearing
    * (logout, {@link clearLocalSession}) and on {@link sessionRenewed}. A 401
    * answering a request sent under a previous marker belongs to a session
    * that is already gone and must not clear the current one.

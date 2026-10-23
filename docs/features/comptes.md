@@ -97,7 +97,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
 - `auth/session.ts` : la session KV fige `roles: Role[]` et la
   `generation` du compte (`users.session_generation`) au login. Le middleware
   compare cette génération à celle de D1 à chaque requête authentifiée
-  (DT-005, DT-047) : un changement du set de rôles incrémente la génération
+  (DT-005, DT-048) : un changement du set de rôles incrémente la génération
   (révocation immédiate de toutes les sessions du compte), une suppression
   rend la session orpheline (ligne absente).
 - `routes/auth.ts` : `POST /auth/register` exige `firstName`,

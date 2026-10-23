@@ -120,7 +120,7 @@ si un email est déjà inscrit à qui ne connaît pas le mot de passe du compte.
 
 Un compte supprimé alors que sa session est encore valide reçoit `401` et la
 session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). La
-page ne traite pas le `401` elle-même : l'intercepteur global (DT-047) efface
+page ne traite pas le `401` elle-même : l'intercepteur global (DT-048) efface
 la session locale et renvoie vers `/login?retour=/profil` (route protégée) ;
 reçu sur une route publique, il efface seulement la session locale.
 
@@ -211,7 +211,7 @@ reçu sur une route publique, il efface seulement la session locale.
   `password-change`),
   `apps/web/src/app/core/profile/profile.service.ts`,
   `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
-- Décisions : DF-012, DF-006, DT-046, DT-047, DT-023, DT-006, DT-043.
+- Décisions : DF-012, DF-006, DT-046, DT-048, DT-023, DT-006, DT-043.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 

@@ -23,7 +23,7 @@ export const appConfig: ApplicationConfig = {
     // `fetch` event, whatever mechanism `HttpClient` uses — `withFetch()`
     // brings no functional gain here, while its fetch backend bundle has a
     // cost (tight budget, DT-022). The interceptor applies the single
-    // lost-session rule (DT-047).
+    // lost-session rule (DT-048).
     provideHttpClient(withInterceptors([sessionExpiryInterceptor])),
     provideAnimationsAsync(),
     provideServiceWorker('ngsw-worker.js', {

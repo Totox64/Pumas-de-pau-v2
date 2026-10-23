@@ -8,7 +8,7 @@ import { loginRedirect } from './safe-return-path';
 import { requiresSession } from './session-guards';
 
 /**
- * Single web rule for a lost session (DT-047): a 401 clears the local session
+ * Single web rule for a lost session (DT-048): a 401 clears the local session
  * (`clearLocalSession`, push unsubscription included) and, when the active
  * route requires a session, goes to `/login?retour=<current URL>` (DT-039).
  *

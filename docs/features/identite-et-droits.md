@@ -109,7 +109,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   supprimée et `401` (cookie conservé) ; compte absent : `401` et cookie
   effacé. Ainsi un changement de mot de passe ou de rôles révoque
   immédiatement les sessions concernées (voir [`comptes.md`](comptes.md),
-  [`profil.md`](profil.md), DT-047). Ordre des contrôles : pas de session
+  [`profil.md`](profil.md), DT-048). Ordre des contrôles : pas de session
   `401`, session révoquée `401`, rôle manquant `403`.
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
@@ -157,7 +157,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   l'envoi d'un changement de mot de passe puis à son `204`) ; `isClosing()` est vrai pendant un
   `logout()`.
 - `apps/web/src/app/core/auth/session-expiry.interceptor.ts` : **règle
-  unique de session perdue** (DT-047). Un `401` n'est traité que si un
+  unique de session perdue** (DT-048). Un `401` n'est traité que si un
   utilisateur était connecté à l'envoi, que `sessionMarker()` n'a pas changé
   depuis et qu'aucun `logout()` n'est en cours (les `401` de login, register,
   hydratation ou d'une session déjà remplacée sont ignorés). Il efface alors
@@ -336,7 +336,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (retour après connexion),
   [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`),
-  [DT-047](../decisions/decisions-techniques.md#dt-047-session-perdue-côté-web--intercepteur-401-unique)
+  [DT-048](../decisions/decisions-techniques.md#dt-048-session-perdue-côté-web--intercepteur-401-unique)
   (session perdue : intercepteur 401 unique).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
