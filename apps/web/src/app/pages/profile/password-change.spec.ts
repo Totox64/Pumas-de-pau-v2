@@ -14,7 +14,7 @@ function httpError(code: string): unknown {
 
 function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
   const snackBar = { open: vi.fn() };
-  const auth = { sessionRenewed: vi.fn() };
+  const auth = { sessionRenewed: vi.fn(), clearLocalSession: vi.fn() };
   TestBed.configureTestingModule({
     imports: [PasswordChange],
     providers: [
@@ -188,6 +188,7 @@ describe('PasswordChange', () => {
     submit();
 
     expect(text('error')).toBeUndefined();
+    expect(auth.clearLocalSession).not.toHaveBeenCalled();
     expect(auth.sessionRenewed).not.toHaveBeenCalled();
     expect(snackBar.open).not.toHaveBeenCalled();
   });
