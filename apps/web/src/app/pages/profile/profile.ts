@@ -1,7 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -26,7 +25,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router } from '@angular/router';
 import {
   AUTH_ERROR_CODES,
   MAX_GUARDIANS,
@@ -39,7 +37,6 @@ import {
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { loginRedirect } from '../../core/auth/safe-return-path';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
@@ -145,16 +142,8 @@ export class Profile {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
-  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  /**
-   * Requests are not tied to the page lifetime (aborting a save in flight
-   * would lose it), but a late 401 must not navigate away from wherever the
-   * user went.
-   */
-  private readonly destroyRef = inject(DestroyRef);
-
   /** Absent until the profile is loaded (the form lives under `@if`). */
   private readonly formDirective = viewChild(FormGroupDirective);
 
@@ -251,8 +240,9 @@ export class Profile {
     this.loadFailed.set(false);
     this.profileService.get().subscribe({
       next: (profile) => this.show(profile),
-      error: (err: unknown) =>
-        isUnauthorized(err) ? this.signedOut() : this.loadFailed.set(true),
+      error: (err: unknown) => {
+        if (!isUnauthorized(err)) this.loadFailed.set(true);
+      },
     });
   }
 
@@ -299,14 +289,11 @@ export class Profile {
         this.show(profile);
         this.snackBar.open('Profil enregistré.', undefined, { duration: 4000 });
         // The account menu shows the email: refresh the session state.
-        this.auth.refresh().subscribe((user) => {
-          if (!user) this.leave();
-        });
+        this.auth.refresh().subscribe();
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        if (isUnauthorized(err)) this.signedOut();
-        else this.showRefusal(err);
+        if (!isUnauthorized(err)) this.showRefusal(err);
       },
     });
   }
@@ -376,21 +363,6 @@ export class Profile {
         email: blankToNull(guardian.email),
       })),
     };
-  }
-
-  /**
-   * The session is gone server side (no global HTTP interceptor in the app):
-   * clears its local reflection, then leaves for the login.
-   */
-  private signedOut(): void {
-    this.auth.clearLocalSession();
-    this.leave();
-  }
-
-  /** Login page, coming back here once signed in again (DT-039). */
-  protected leave(): void {
-    if (this.destroyRef.destroyed) return;
-    void this.router.navigateByUrl(loginRedirect(this.router, '/profil'));
   }
 
   /**

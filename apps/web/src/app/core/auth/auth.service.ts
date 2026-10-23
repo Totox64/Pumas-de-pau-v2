@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import {
   catchError,
   defer,
+  finalize,
   map,
   of,
   shareReplay,
@@ -65,6 +66,34 @@ export class AuthService {
   /** Caches the in-flight/resolved hydration observable (idempotence). */
   private hydration$: Observable<UserDto | null> | null = null;
 
+  private marker = 0;
+  private closing = false;
+
+  /**
+   * Client session marker (DT-048): changes on every login, every clearing
+   * (logout, {@link clearLocalSession}) and on {@link sessionRenewed}. A 401
+   * answering a request sent under a previous marker belongs to a session
+   * that is already gone and must not clear the current one.
+   */
+  sessionMarker(): number {
+    return this.marker;
+  }
+
+  /**
+   * Signals a server-side rotation of the session cookie (password change:
+   * called before sending the request and again on its 204): requests sent
+   * before the mark may still answer 401 without the current session being
+   * lost.
+   */
+  sessionRenewed(): void {
+    this.marker++;
+  }
+
+  /** True while an explicit {@link logout} is in progress. */
+  isClosing(): boolean {
+    return this.closing;
+  }
+
   /**
    * Registration (self-registration, DT-005). Does **not** sign in
    * automatically: the server sets no session cookie on this endpoint
@@ -86,7 +115,10 @@ export class AuthService {
       })
       .pipe(
         map((response) => response.user),
-        tap((user) => this.userSignal.set(user)),
+        tap((user) => {
+          this.userSignal.set(user);
+          this.marker++;
+        }),
       );
   }
 
@@ -96,12 +128,13 @@ export class AuthService {
    * no longer than {@link LOGOUT_UNSUBSCRIBE_BUDGET_MS}; then closes the
    * session and clears the local state **if the call succeeds**. On failure,
    * the cookie and the server session may survive: the UI must not show
-   * itself as signed out.
+   * itself as signed out. {@link isClosing} is true for its whole duration.
    */
   logout(): Observable<void> {
-    return defer(() =>
-      this.withPushService((push) => push.desabonnerALaDeconnexion()),
-    ).pipe(
+    return defer(() => {
+      this.closing = true;
+      return this.withPushService((push) => push.desabonnerALaDeconnexion());
+    }).pipe(
       // Budget exceeded: the logout goes ahead, the unsubscription (bounded
       // on its own side) carries on in the background.
       timeout({
@@ -114,6 +147,7 @@ export class AuthService {
         }),
       ),
       tap(() => this.clearLocalState()),
+      finalize(() => (this.closing = false)),
     );
   }
 
@@ -129,6 +163,7 @@ export class AuthService {
 
   private clearLocalState(): void {
     this.userSignal.set(null);
+    this.marker++;
     // Session known to be closed: no need to re-check it server side, a
     // future hydration is short-circuited.
     this.hydration$ = of(null);
@@ -170,10 +205,11 @@ export class AuthService {
   /**
    * Relaunches `GET /auth/me` ignoring the hydration cache (e.g. after the
    * profile changed the email) and updates the current user. Never throws.
-   * On 401 the session is gone: the user is cleared and `null` is cached. On
-   * any other failure (network, 5xx) the previous user and cache are kept and
-   * the current user is emitted, so a transient error never signs the user
-   * out. The request fires on subscription.
+   * On 401 the session is gone: `null` is returned and the global 401
+   * interceptor owns clearing the local session. On any other failure
+   * (network, 5xx) the previous user and cache are kept and the current user
+   * is emitted, so a transient error never signs the user out. The request
+   * fires on subscription.
    */
   refresh(): Observable<UserDto | null> {
     return this.http
@@ -190,7 +226,6 @@ export class AuthService {
         }),
         catchError((error: unknown) => {
           if (isUnauthorized(error)) {
-            this.clearLocalSession();
             return of(null);
           }
           return of(this.userSignal());

@@ -86,19 +86,24 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée · liens : DF-001, DT-004, DT-006, DT-012, DT-032
+- 2026-08-09 · actée (révisée 2026-10-23) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048
 - **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
   identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
   rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
   comptes, effectifs à la prochaine connexion (révocation immédiate des
-  sessions au changement, cf. DT-032). Sessions = cookie signé + KV,
-  avec un index par utilisateur pour révocation. Volumétrie ~10
-  connexions/jour.
+  sessions au changement, cf. DT-032). Sessions = cookie signé + KV ; la
+  validité se vérifie à chaque requête authentifiée contre
+  `users.session_generation` (D1, copiée dans la session au login, 0 pour une
+  session sans génération) : génération périmée ⇒ clé KV supprimée et 401, sans
+  effacer le cookie ; compte absent ⇒ 401, cookie effacé. Volumétrie ~10
+  connexions/jour (une lecture D1 par requête portant une session).
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
   gating interne ; un provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
 - **Impact** : **dette/risque assumé** : la sécurité repose sur l'implémentation
   maison (hachage, sessions, protection des routes), à couvrir par les gates.
+  Les sessions KV d'un compte supprimé (userId, email, rôles) restent stockées
+  jusqu'à leur prochain usage (rejetées et supprimées) ou au TTL de 7 jours.
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
@@ -478,7 +483,7 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-10-17) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
   `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
   appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
@@ -486,17 +491,17 @@ courant**, pas l'historique du raisonnement.
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
   `coach` ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
-  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un changement de rôles
-  (`PUT`) et la suppression révoquent les sessions du compte via l'index KV `user-sessions:<id>`.
+  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un `PUT` qui change les rôles
+  incrémente `users.session_generation` dans le batch de `updateAccount` ; la suppression invalide
+  par la ligne absente (DT-005), la (dés)escalade est donc **immédiate**.
 - **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
 - **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée, volumétrie
   DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`, chemin d'écriture unique
-  `PUT /users/:id/diplomas`, sans révocation de session (éligibilité lue à chaque requête) ; `coach` est le
-  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005) : un changement de rôles révoque les
-  sessions du compte pour que la (dés)escalade soit **immédiate** (pas de fenêtre ≤ TTL 7 j).
+  `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à chaque requête) ; `coach` est le
+  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005), d'où l'invalidation au changement.
 
 ---
 
@@ -620,7 +625,7 @@ courant**, pas l'historique du raisonnement.
   après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
-- 2026-10-07 · actée · liens : DT-006, DT-032, DF-009
+- 2026-10-07 · actée (révisée 2026-10-23) · liens : DT-006, DT-032, DT-048, DF-009
 - **Décision** : pour un non-connecté, `authGuard` et `roleGuard` redirigent vers
   `/login?retour=<URL demandée>` (query comprise), sauf pour `/` : simple `/login`
   (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
@@ -635,7 +640,9 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : URL mémorisée en `sessionStorage` (perdue entre onglets et à l'ouverture
   depuis une notification) ; aucune validation (open-redirect et boucle sur `/login`).
 - **Impact** : `retour` n'est jamais une décision de droit (la garde rejoue à l'arrivée) ;
-  les déconnexions volontaires ou forcées ne posent pas de `retour`.
+  les déconnexions explicites (volontaire, ou forcée par un flux connu comme le changement de
+  ses propres rôles) ne posent pas de `retour` ; une session perdue découverte par un 401 en
+  pose un (DT-048), le lien profond survit.
 
 ### [DT-040] Langue du code : anglais, migration au fichier touché
 - 2026-10-07 · actée · liens : DT-013, DT-039 · arbitrage humain
@@ -759,14 +766,15 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil` et table des contacts parents
-- 2026-10-19 · actée · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-10-23) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
   Table `user_guardians` (migration 0011 : PK `user_id` + `position`, `CHECK` téléphone ou email,
   cascade) via `ProfileRepository`, sauf l'effacement côté bureau, dans le batch de
-  `UserRepository.updateAccount` (seule atomicité D1). `revokeOtherSessions` épargne la session
-  courante ; `rejectOrphanedSession` est partagé avec `/auth/me`. Contacts effacés à la majorité à
+  `UserRepository.updateAccount` (seule atomicité D1). Le changement de mot de passe incrémente
+  `users.session_generation` puis fait tourner la session courante (nouveau cookie dans le 204,
+  ancienne clé KV supprimée) : les autres sessions sont rejetées. Contacts effacés à la majorité à
   l'écriture (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture et purgés chaque heure
   (minute 0 UTC) dans le Cron Trigger existant (DT-043), sans nouvelle chaîne cron.
   `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
@@ -774,10 +782,9 @@ courant**, pas l'historique du raisonnement.
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; contacts en
   JSON sur `users` (pas de contrainte) ; purge seule (fenêtre d'exposition jusqu'à l'heure).
-- **Impact** : pas de limitation des essais sur le mot de passe actuel (aucun throttling dans
-  l'API) ; contacts d'un mineur devenu majeur invisibles dès la lecture, supprimés au plus tard à
-  l'heure suivante ; index de sessions KV à cohérence éventuelle : une session ouverte pendant un
-  changement de mot de passe peut y échapper et vivre jusqu'à son TTL (7 j).
+- **Impact** : aucune limitation des essais sur le mot de passe actuel ; contacts d'un mineur
+  devenu majeur invisibles dès la lecture, supprimés au plus tard à l'heure suivante ; un login
+  concurrent d'un changement de mot de passe crée une session déjà périmée, rejetée.
 
 ---
 
@@ -796,6 +803,26 @@ courant**, pas l'historique du raisonnement.
   sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
   plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
+
+---
+
+### [DT-048] Session perdue côté web : intercepteur 401 unique
+- 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
+- **Décision** : un `sessionExpiryInterceptor` fonctionnel (`withInterceptors`) porte seul la règle.
+  Sur un 401 il n'agit que si un utilisateur était connecté à l'envoi, que `AuthService.sessionMarker()`
+  est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` à l'envoi
+  d'un changement de mot de passe puis à son succès) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
+  alors la session locale puis, si une route de la chaîne active porte une garde marquée par
+  `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
+  L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.
+- **Pourquoi** : une session peut être perdue à tout moment (génération périmée, DT-005) ; la réponse
+  doit être la même partout, sans redirection parasite pour un 401 tardif d'une session déjà remplacée.
+- **Écarté** : `effect` dans le shell (ne détecte pas le 401, ne distingue pas volontaire de forcé) ;
+  `effect` dans le shell et intercepteur combinés : signal de cause supplémentaire pour aucun gain.
+- **Impact** : bundle initial +1,18 kB brut / +0,39 kB transféré ; `PushService` reste lazy ; toute
+  nouvelle garde de session doit être marquée via `markSessionGuard` ; seules les gardes `canActivate`
+  sont détectées (pas `canMatch` ni `canActivateChild`) ; fenêtre résiduelle acceptée : le 401 d'une
+  requête partie pendant le changement de mot de passe et revenue avant son 204 déconnecte localement.
 
 ---
 

@@ -114,15 +114,15 @@ si un email est déjà inscrit à qui ne connaît pas le mot de passe du compte.
 
 `PUT /profil/mot-de-passe` : corps invalide ou nouveau mot de passe trop court
 (400), mauvais mot de passe actuel (403). Après changement, toutes les
-**autres** sessions du compte sont révoquées (`revokeOtherSessions`), la
-session courante est conservée.
+**autres** sessions du compte sont révoquées immédiatement
+(`users.session_generation` incrémentée) et la session courante est
+**renouvelée** : le `204` porte un nouveau cookie, l'onglet reste connecté.
 
 Un compte supprimé alors que sa session est encore valide reçoit `401` et la
-session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). Sur
-la page, un `401` (chargement, enregistrement, changement de mot de passe, ou
-session disparue au rafraîchissement qui suit un enregistrement) efface la
-session locale et renvoie vers `/login?retour=/profil` ; reçu après avoir
-quitté la page, il efface seulement la session locale, sans naviguer.
+session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). La
+page ne traite pas le `401` elle-même : l'intercepteur global (DT-048) efface
+la session locale et renvoie vers `/login?retour=/profil` (route protégée) ;
+reçu sur une route publique, il efface seulement la session locale.
 
 ### Données
 - Table **`user_guardians`** (migration `0011_user_guardians.sql`, appliquée
@@ -198,19 +198,22 @@ quitté la page, il efface seulement la session locale, sans naviguer.
 ## Références
 - API : `apps/api/src/routes/profile.ts`, `apps/api/src/profile/`
   (`profile-repository.ts`, `profile-projection.ts`, `profile-request.ts`),
-  `apps/api/src/auth/orphaned-session.ts`, `revokeOtherSessions` dans
-  `apps/api/src/auth/session.ts`, purge dans `apps/api/src/scheduled.ts`,
+  `apps/api/src/auth/orphaned-session.ts`, `session_generation` dans
+  `apps/api/src/auth/users.ts`, rotation de session dans le handler
+  `PUT /profil/mot-de-passe` de `apps/api/src/routes/profile.ts` (primitives
+  dans `apps/api/src/auth/session.ts`), purge dans `apps/api/src/scheduled.ts`,
   suppression côté bureau dans `apps/api/src/routes/users.ts`.
-- Migration : `migrations/0011_user_guardians.sql`.
+- Migrations : `migrations/0011_user_guardians.sql`,
+  `migrations/0012_session_generation.sql`.
 - Contrat : `libs/shared-contracts/src/lib/profile.ts`, `auth.ts`,
   `birth-date.ts`.
 - Front : `apps/web/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `password-change`),
   `apps/web/src/app/core/profile/profile.service.ts`,
   `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
-- Décisions : DF-012, DF-006, DT-046, DT-023, DT-006, DT-043.
+- Décisions : DF-012, DF-006, DT-046, DT-048, DT-023, DT-006, DT-043.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-10-22
+2026-10-23

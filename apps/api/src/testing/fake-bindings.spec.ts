@@ -29,10 +29,13 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
       .bind('u2', 'b@x.fr', 'h', 's', 1, 'A', 'B', '1990-01-01')
       .run();
     const update =
-      "UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
-    await db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 'u1').run();
+      "UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, session_generation = session_generation + ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
+    await db
+      .prepare(update)
+      .bind('A', 'B', '1990-01-01', 42, null, 0, 'u1')
+      .run();
     await expect(
-      db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 'u2').run(),
+      db.prepare(update).bind('A', 'B', '1990-01-01', 42, null, 0, 'u2').run(),
     ).rejects.toThrow(/UNIQUE constraint failed: users.licence_number/);
   });
 

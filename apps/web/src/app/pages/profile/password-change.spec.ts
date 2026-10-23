@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
-import { Subject, of, throwError } from 'rxjs';
+import { defer, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -14,7 +14,7 @@ function httpError(code: string): unknown {
 
 function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
   const snackBar = { open: vi.fn() };
-  const auth = { clearLocalSession: vi.fn() };
+  const auth = { sessionRenewed: vi.fn(), clearLocalSession: vi.fn() };
   TestBed.configureTestingModule({
     imports: [PasswordChange],
     providers: [
@@ -175,8 +175,8 @@ describe('PasswordChange', () => {
     expect(submitButton().disabled).toBe(false);
   });
 
-  it('clears a lost session (401) and hands the navigation to the page', () => {
-    const { fixture, submit, fill, text, auth } = setup(
+  it('does nothing locally on a 401 (the interceptor owns it)', () => {
+    const { submit, fill, text, auth, snackBar } = setup(
       vi.fn().mockReturnValue(
         throwError(() => ({
           status: 401,
@@ -184,36 +184,38 @@ describe('PasswordChange', () => {
         })),
       ),
     );
-    const sessionLost = vi.fn();
-    fixture.componentInstance.sessionLost.subscribe(sessionLost);
     fill('oldpassword', 'newpassword1');
     submit();
 
-    expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-    expect(sessionLost).toHaveBeenCalledTimes(1);
     expect(text('error')).toBeUndefined();
+    expect(auth.clearLocalSession).not.toHaveBeenCalled();
+    // Only the mark taken before sending: no renewal on a failure.
+    expect(auth.sessionRenewed).toHaveBeenCalledTimes(1);
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 
-  it('still clears the session on a 401 received after being destroyed', () => {
-    const late = new Subject<never>();
-    const { fixture, fill, submit, auth, changePassword } = setup(
-      vi.fn().mockReturnValue(late),
+  it('marks the session rotation before sending the request', () => {
+    let renewalsAtSend = -1;
+    const ctx = setup(
+      vi.fn(() =>
+        defer(() => {
+          renewalsAtSend = ctx.auth.sessionRenewed.mock.calls.length;
+          return NEVER;
+        }),
+      ),
     );
+    ctx.fill('oldpassword', 'newpassword1');
+    ctx.submit();
+
+    expect(renewalsAtSend).toBe(1);
+  });
+
+  it('marks the session rotation again on a 204', () => {
+    const { submit, fill, auth } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
-    expect(changePassword).toHaveBeenCalledTimes(1);
-    fixture.destroy();
-    // A destroyed output drops an emit but warns (NG0953): no warning proves
-    // that the block did not emit.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    try {
-      late.error({ status: 401, ...(httpError('UNAUTHENTICATED') as object) });
 
-      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(warn).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
+    expect(auth.sessionRenewed).toHaveBeenCalledTimes(2);
   });
 
   it('shows a generic message on any other error', () => {

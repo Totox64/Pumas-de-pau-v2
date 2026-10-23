@@ -1,4 +1,6 @@
 import { createApp } from '../app';
+import { createSession } from '../auth/session';
+import { signedCookieFor } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
@@ -319,6 +321,34 @@ describe('PUT /users/:id', () => {
     ).toBe(200);
     expect((await targetLoseRole('/api/auth/me')).status).toBe(401);
   });
+
+  it('révoque aussi une session créée depuis un enregistrement antérieur au changement de rôles (course login)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 't@x.fr', ['coach']);
+    const staleRecord = await h.repo.findById(target);
+    if (!staleRecord) throw new Error('missing user');
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    expect(
+      (
+        await admin(
+          `/api/users/${target}`,
+          json('PUT', { ...BASE, roles: ['joueur'] }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const sid = await createSession(
+      h.kv as unknown as KVNamespace,
+      staleRecord,
+    );
+    const stale = h.client();
+    const res = await stale('/api/auth/me', {
+      headers: { cookie: await signedCookieFor(sid) },
+    });
+    expect(res.status).toBe(401);
+  });
 });
 
 describe('/users — périmètre officiel-admin', () => {
@@ -479,10 +509,9 @@ describe('/users — périmètre officiel-admin', () => {
         user: { diplomas: string[] };
       },
     ).toMatchObject({ user: { diplomas: ['AF1', 'SF1'] } });
-    // Two more logins (oa, admin), each a first login: one `session:` key
-    // plus one `user-sessions:` index key per account (session.ts); no
+    // Two more logins (oa, admin): one `session:` key each (no index); no
     // revocation should have removed any entry.
-    expect(h.kv.size).toBe(before + 4);
+    expect(h.kv.size).toBe(before + 2);
   });
 
   it('PUT /users/:id/diplomas enregistre les dates d’obtention et les renvoie ; 400 sur date future, code répété ou ancienne forme', async () => {

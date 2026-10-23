@@ -4,6 +4,8 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
+import { createSession } from '../auth/session';
+import { signedCookieFor } from '../testing/signed-cookie';
 
 function harness() {
   const app = createApp();
@@ -14,9 +16,9 @@ function harness() {
     SESSIONS: kv,
     SESSION_SECRET: 'test-secret-please-change',
   } as unknown as AppEnv['Bindings'];
-  function client() {
-    let cookie = '';
-    return async function request(
+  function client(initialCookie = '') {
+    let cookie = initialCookie;
+    async function request(
       path: string,
       init: RequestInit = {},
     ): Promise<Response> {
@@ -26,7 +28,8 @@ function harness() {
       const setCookie = res.headers.get('set-cookie');
       if (setCookie) cookie = setCookie.split(';')[0];
       return res;
-    };
+    }
+    return Object.assign(request, { cookie: () => cookie });
   }
   return { db, kv, client, repo: new UserRepository(env.DB) };
 }
@@ -457,11 +460,12 @@ describe('PUT /profil/mot-de-passe', () => {
     expect(res.status).toBe(401);
   });
 
-  it('change le mot de passe et révoque les autres sessions seulement', async () => {
+  it('change le mot de passe, tourne la session courante et révoque toutes les autres', async () => {
     const h = harness();
     await seed(h);
     const a = await login(h);
     const b = await login(h);
+    const oldCookie = a.cookie();
 
     const res = await put(a, {
       currentPassword: 'password123',
@@ -469,16 +473,41 @@ describe('PUT /profil/mot-de-passe', () => {
     });
 
     expect(res.status).toBe(204);
+    const setCookie = res.headers.get('set-cookie') ?? '';
+    expect(setCookie).toMatch(/^pumas_session=[^;]+/);
+    expect(a.cookie()).not.toBe(oldCookie);
     expect((await a('/api/profil')).status).toBe(200);
     expect((await b('/api/profil')).status).toBe(401);
+    expect((await h.client(oldCookie)('/api/profil')).status).toBe(401);
     expect(await tryLogin(h, 'password123')).toBe(401);
     expect(await tryLogin(h, 'nouveau-mdp-1')).toBe(200);
   });
 
-  it('mauvais mot de passe actuel : 403, ancien mot de passe inchangé', async () => {
+  it('refuse une session créée à partir d’un enregistrement antérieur au changement (course login)', async () => {
+    const h = harness();
+    const id = await seed(h);
+    const staleRecord = await h.repo.findById(id);
+    if (!staleRecord) throw new Error('missing user');
+    const a = await login(h);
+    const res = await put(a, {
+      currentPassword: 'password123',
+      newPassword: 'nouveau-mdp-1',
+    });
+    expect(res.status).toBe(204);
+
+    const sid = await createSession(
+      h.kv as unknown as KVNamespace,
+      staleRecord,
+    );
+    const signed = await signedCookieFor(sid);
+    expect((await h.client(signed)('/api/profil')).status).toBe(401);
+  });
+
+  it('mauvais mot de passe actuel : 403, ancien mot de passe inchangé, autres sessions intactes', async () => {
     const h = harness();
     await seed(h);
     const a = await login(h);
+    const b = await login(h);
 
     const res = await put(a, {
       currentPassword: 'faux-mot-de-passe',
@@ -489,6 +518,7 @@ describe('PUT /profil/mot-de-passe', () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
       'INVALID_CURRENT_PASSWORD',
     );
+    expect((await b('/api/profil')).status).toBe(200);
     expect(await tryLogin(h, 'password123')).toBe(200);
     expect(await tryLogin(h, 'nouveau-mdp-1')).toBe(401);
   });

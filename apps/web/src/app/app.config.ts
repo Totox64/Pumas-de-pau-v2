@@ -3,10 +3,11 @@ import {
   provideBrowserGlobalErrorListeners,
   isDevMode,
 } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TitleStrategy, provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
+import { sessionExpiryInterceptor } from './core/auth/session-expiry.interceptor';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { provideServiceWorker } from '@angular/service-worker';
 
@@ -14,16 +15,16 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes),
-    // Titre de page (barre compacte + onglet). `useExisting` : le routeur et
-    // le shell partagent la même instance `providedIn: 'root'`.
+    // Page title (compact bar + tab). `useExisting`: the router and the shell
+    // share the same `providedIn: 'root'` instance.
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
-    // Backend XHR par défaut (pas `withFetch()`) : le service worker (PWA,
-    // DT-009) intercepte les requêtes réseau au niveau du navigateur via
-    // l'événement `fetch`, quel que soit le mécanisme utilisé côté
-    // `HttpClient` — pas de gain fonctionnel à `withFetch()` ici, alors que
-    // son bundle fetch backend a un coût (budget serré, cf. décision au
-    // fichier d'avancement US001-FRONT).
-    provideHttpClient(),
+    // Default XHR backend (no `withFetch()`): the service worker (PWA,
+    // DT-009) intercepts network requests at the browser level through the
+    // `fetch` event, whatever mechanism `HttpClient` uses — `withFetch()`
+    // brings no functional gain here, while its fetch backend bundle has a
+    // cost (tight budget, DT-022). The interceptor applies the single
+    // lost-session rule (DT-048).
+    provideHttpClient(withInterceptors([sessionExpiryInterceptor])),
     provideAnimationsAsync(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

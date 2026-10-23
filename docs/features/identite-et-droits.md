@@ -103,10 +103,14 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   cookie). Un cookie falsifié est rejeté (signature invalide → `401`). Le
   secret de signature (`SESSION_SECRET`) est une variable d'environnement
   Worker (à provisionner en secret réel avant tout déploiement, cf.
-  « dette » ci-dessous). Un index KV `user-sessions:<userId>` liste les
-  sessions actives d'un compte, ce qui permet de toutes les **révoquer** à la
-  suppression du compte et à tout changement de son set de rôles (voir
-  [`comptes.md`](comptes.md)).
+  « dette » ci-dessous). La session KV porte la `generation` du compte ;
+  à chaque requête authentifiée, `requireAuth`/`requireRole`/`requireAnyRole`
+  la comparent à `users.session_generation` (D1). Génération périmée : clé KV
+  supprimée et `401` (cookie conservé) ; compte absent : `401` et cookie
+  effacé. Ainsi un changement de mot de passe ou de rôles révoque
+  immédiatement les sessions concernées (voir [`comptes.md`](comptes.md),
+  [`profil.md`](profil.md), DT-048). Ordre des contrôles : pas de session
+  `401`, session révoquée `401`, rôle manquant `403`.
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
 
@@ -120,10 +124,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`/
   `toAccountDto` (ne renvoient jamais hash/sel).
 - `apps/api/src/auth/session.ts` + `cookies.ts` : sessions KV
-  (create/get/destroy/revokeUserSessions) et cookie signé.
+  (create/get/destroy, génération de session) et cookie signé.
 - `apps/api/src/middleware/auth.ts` : `requireRole(role)` — lit le cookie
-  signé, résout la session KV (source de vérité des rôles en vigueur),
-  vérifie l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
+  signé, résout la session KV (source de vérité des rôles en vigueur) et
+  vérifie sa génération en D1, puis l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
   la même logique pour « au moins un des rôles listés » (rôles toujours
   indépendants, pas de hiérarchie). `requireAuth` n'exige qu'une session
   valide (rôles vides inclus). Réponses `401` (non authentifié) vs `403`
@@ -146,10 +150,27 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
   lever en cas de `401`. `refresh()` relance `GET /auth/me` sans ce cache
-  (après un changement d'email sur `/profil`) : seul un `401` efface la
-  session locale (comme `clearLocalSession()`), une erreur transitoire garde
-  l'utilisateur courant. C'est un **reflet UX**, jamais la source de vérité
-  (DT-006) : toute action sensible reste revalidée côté serveur.
+  (après un changement d'email sur `/profil`) : sur `401` il renvoie `null`
+  (l'effacement local revient à l'intercepteur ci-dessous), une erreur
+  transitoire garde l'utilisateur courant. `sessionMarker()` change à chaque
+  connexion, effacement local et `sessionRenewed()` (rotation du cookie : à
+  l'envoi d'un changement de mot de passe puis à son `204`) ; `isClosing()` est vrai pendant un
+  `logout()`.
+- `apps/web/src/app/core/auth/session-expiry.interceptor.ts` : **règle
+  unique de session perdue** (DT-048). Un `401` n'est traité que si un
+  utilisateur était connecté à l'envoi, que `sessionMarker()` n'a pas changé
+  depuis et qu'aucun `logout()` n'est en cours (les `401` de login, register,
+  hydratation ou d'une session déjà remplacée sont ignorés). Il efface alors
+  la session locale (`clearLocalSession()`) et, si une route de la chaîne
+  active porte une garde de session, navigue vers `/login?retour=<URL
+  courante>` (DT-039) ; sur une route publique il se contente d'effacer.
+  L'erreur reste propagée. `session-guards.ts` (`markSessionGuard`,
+  `requiresSession`) repère les gardes `authGuard` et `roleGuard(...)` ; toute
+  nouvelle garde de session doit être marquée.
+
+  Les déconnexions explicites (volontaire, rôles propres modifiés) ne posent
+  pas de `retour`. C'est un **reflet UX**, jamais la source de vérité (DT-006) :
+  toute action sensible reste revalidée côté serveur.
 - `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
@@ -314,11 +335,14 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   [DT-039](../decisions/decisions-techniques.md#dt-039-retour-à-la-page-demandée-après-connexion)
   (retour après connexion),
   [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
-  (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`).
+  (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`),
+  [DT-048](../decisions/decisions-techniques.md#dt-048-session-perdue-côté-web--intercepteur-401-unique)
+  (session perdue : intercepteur 401 unique).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/`,
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
+  `migrations/0012_session_generation.sql`,
   `migrations/0006_officiels.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
@@ -336,4 +360,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-19
+2026-10-23

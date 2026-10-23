@@ -94,10 +94,12 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
 - `middleware/auth.ts` : `requireRole(role)` (`401` sans session, `403` si le
   rôle n'est pas dans `session.roles`) et `requireAuth` (session valide, rôles
   vides inclus).
-- `auth/session.ts` : la session KV fige `roles: Role[]` au login. Un index
-  `user-sessions:<userId>` (liste d'ids de session en KV) permet
-  `revokeUserSessions(kv, userId)`, appelée à la suppression d'un compte et à
-  tout changement du set de rôles d'un compte.
+- `auth/session.ts` : la session KV fige `roles: Role[]` et la
+  `generation` du compte (`users.session_generation`) au login. Le middleware
+  compare cette génération à celle de D1 à chaque requête authentifiée
+  (DT-005, DT-048) : un changement du set de rôles incrémente la génération
+  (révocation immédiate de toutes les sessions du compte), une suppression
+  rend la session orpheline (ligne absente).
 - `routes/auth.ts` : `POST /auth/register` exige `firstName`,
   `lastName`, `birthDate` en plus de l'email/mot de passe (`400
   VALIDATION_ERROR` sinon) ; le compte créé n'a **aucun** rôle. `GET /auth/me`
@@ -242,8 +244,10 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   inchangés), les sessions sont conservées.
 - **Révocation des sessions à la suppression et au changement de rôles** :
   `DELETE /users/:id` et `PUT /users/:id` (quand les rôles diffèrent)
-  invalident immédiatement toutes les sessions KV actives du compte visé, via
-  l'index `user-sessions:<userId>` tenu par `createSession`/`destroySession`.
+  invalident immédiatement toutes les sessions du compte visé : le `PUT`
+  incrémente `users.session_generation` (dans le batch de `updateAccount`), le
+  `DELETE` supprime la ligne, et la vérification de génération à chaque
+  requête rejette alors les sessions (`401`).
 
 ## Comment l'utiliser
 - **Consulter/gérer tous les comptes** : se connecter en `bureau-admin`,
@@ -325,4 +329,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-22
+2026-10-23

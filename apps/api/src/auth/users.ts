@@ -27,6 +27,8 @@ export interface UserRecord {
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
   readonly password: StoredPassword;
+  /** Bumped to invalidate every session issued before (DT-005). */
+  readonly sessionGeneration: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -52,6 +54,7 @@ interface UserRow {
   birth_date: string;
   licence_number: number | null;
   category_id: string | null;
+  session_generation: number;
   created_at: string;
   updated_at: string;
 }
@@ -84,6 +87,7 @@ function toRecord(
     birthDate: row.birth_date,
     licenceNumber: row.licence_number,
     categoryId: row.category_id,
+    sessionGeneration: row.session_generation,
     roles,
     teamIds,
     diplomas,
@@ -231,6 +235,15 @@ export class UserRepository {
     return row ? this.hydrate(row) : null;
   }
 
+  /** Current session generation of an account, `null` when it does not exist. */
+  async sessionGeneration(id: string): Promise<number | null> {
+    const row = await this.db
+      .prepare('SELECT session_generation FROM users WHERE id = ?')
+      .bind(id)
+      .first<{ session_generation: number }>();
+    return row ? row.session_generation : null;
+  }
+
   /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */
   async list(): Promise<UserRecord[]> {
     const [
@@ -313,12 +326,20 @@ export class UserRepository {
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
    * `users` row, then a full resync of `user_roles` and `user_teams`, and,
    * with `dropGuardians` (the account is now an adult), the deletion of its
-   * guardian contacts. Throws {@link LicenceAlreadyUsedError} on conflict.
+   * guardian contacts. With `revokeSessions`, the account's session
+   * generation is bumped in the same `UPDATE`, invalidating every session
+   * issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
-    { dropGuardians = false }: { readonly dropGuardians?: boolean } = {},
+    {
+      dropGuardians = false,
+      revokeSessions = false,
+    }: {
+      readonly dropGuardians?: boolean;
+      readonly revokeSessions?: boolean;
+    } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -327,7 +348,7 @@ export class UserRepository {
     const statements = [
       this.db
         .prepare(
-          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, ${UPDATED_AT} WHERE id = ?`,
+          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, session_generation = session_generation + ?, ${UPDATED_AT} WHERE id = ?`,
         )
         .bind(
           input.firstName,
@@ -335,6 +356,7 @@ export class UserRepository {
           input.birthDate,
           input.licenceNumber,
           input.categoryId,
+          revokeSessions ? 1 : 0,
           id,
         ),
       this.db.prepare('DELETE FROM user_roles WHERE user_id = ?').bind(id),

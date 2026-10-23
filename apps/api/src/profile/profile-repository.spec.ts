@@ -79,6 +79,15 @@ describe('ProfileRepository', () => {
     ).rejects.toBeInstanceOf(EmailAlreadyUsedError);
   });
 
+  it('setPassword incrémente la génération de session', async () => {
+    const { repo, users } = setup();
+    const user = await seed(users, 'lea@example.com');
+    await repo.setPassword(user.id, await hashPassword('new-password-1'));
+    expect(await users.sessionGeneration(user.id)).toBe(
+      user.sessionGeneration + 1,
+    );
+  });
+
   it('setPassword change le hash', async () => {
     const { repo, users } = setup();
     const user = await seed(users, 'lea@example.com');

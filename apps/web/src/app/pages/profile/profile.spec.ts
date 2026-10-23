@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { BehaviorSubject, NEVER, Subject, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -59,12 +59,6 @@ const MINOR: ProfileDto = {
 
 function httpError(code: string, status = 400): unknown {
   return { status, error: { error: { code, message: 'x' } } };
-}
-
-/** The page sends a signed-out user to the login, coming back to /profil. */
-function expectSentToLogin(navigate: ReturnType<typeof vi.fn>): void {
-  expect(navigate).toHaveBeenCalledTimes(1);
-  expect(String(navigate.mock.calls[0][0])).toBe('/login?retour=%2Fprofil');
 }
 
 /** Fake `BreakpointObserver`: compact layout (< 960 px) or not, switchable. */
@@ -221,7 +215,7 @@ describe('Profile (page /profil)', () => {
   });
 
   describe('session expirée', () => {
-    it('renvoie vers la connexion si le chargement répond 401', () => {
+    it('ne fait rien localement si le chargement répond 401', () => {
       const { compiled, profileService, auth, navigate, fixture } = setup();
       profileService.get.mockReturnValue(
         throwError(() => httpError('UNAUTHENTICATED', 401)),
@@ -229,12 +223,12 @@ describe('Profile (page /profil)', () => {
       (fixture.componentInstance as unknown as { load(): void }).load();
       fixture.detectChanges();
 
-      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-      expectSentToLogin(navigate);
       expect(byTestId(compiled, 'load-error')).toBeNull();
+      expect(auth.clearLocalSession).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
-    it("renvoie vers la connexion si l'enregistrement répond 401", () => {
+    it("ne fait rien localement si l'enregistrement répond 401", () => {
       const { fixture, compiled, profileService, auth, navigate } = setup();
       profileService.update.mockReturnValue(
         throwError(() => httpError('UNAUTHENTICATED', 401)),
@@ -244,58 +238,12 @@ describe('Profile (page /profil)', () => {
       saveButton(compiled).click();
       fixture.detectChanges();
 
-      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-      expectSentToLogin(navigate);
       expect(byTestId(compiled, 'save-error')).toBeNull();
-    });
-
-    it('renvoie vers la connexion quand le bloc mot de passe perd la session', () => {
-      const { fixture, auth, navigate } = setup();
-      const block = fixture.debugElement.query(
-        (el) => el.name === 'app-password-change',
-      );
-      (
-        block.componentInstance as { sessionLost: { emit(): void } }
-      ).sessionLost.emit();
-
-      // The block already cleared the session itself before emitting.
       expect(auth.clearLocalSession).not.toHaveBeenCalled();
-      expectSentToLogin(navigate);
-    });
-
-    it('ne redirige plus une fois la page quittée', () => {
-      const { fixture, compiled, auth, navigate } = setup();
-      const late = new Subject<null>();
-      auth.refresh.mockReturnValue(late);
-      setInput(compiled, '[formControlName="firstName"]', 'Jules');
-      fixture.detectChanges();
-      saveButton(compiled).click();
-      expect(auth.refresh).toHaveBeenCalledTimes(1);
-      fixture.destroy();
-
-      late.next(null);
-
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('efface la session sans naviguer sur un 401 reçu après le départ', () => {
-      const { fixture, compiled, profileService, auth, navigate } = setup();
-      const late = new Subject<never>();
-      profileService.update.mockReturnValue(late);
-      setInput(compiled, '[formControlName="firstName"]', 'Jules');
-      fixture.detectChanges();
-      saveButton(compiled).click();
-      expect(profileService.update).toHaveBeenCalledTimes(1);
-      fixture.destroy();
-
-      late.error(httpError('UNAUTHENTICATED', 401));
-
-      expect(auth.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    // `refresh()` (mocked here) already cleared the local session on its 401.
-    it('renvoie vers la connexion si la session disparaît après un enregistrement', () => {
+    it('ne navigue pas quand la session disparaît après un enregistrement', () => {
       const { fixture, compiled, auth, navigate } = setup();
       auth.refresh.mockReturnValue(of(null));
       setInput(compiled, '[formControlName="firstName"]', 'Jules');
@@ -303,7 +251,7 @@ describe('Profile (page /profil)', () => {
       saveButton(compiled).click();
       fixture.detectChanges();
 
-      expectSentToLogin(navigate);
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
