@@ -11,7 +11,8 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
- * Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
+ * `users.session_generation` starts at 0 and is read alone by the auth
+ * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * PRIMARY KEY(user_guardians.user_id, position),
  * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
  * event_official_responses / push_subscriptions / push_outbox,
@@ -32,6 +33,7 @@ export interface UserRow {
   licence_number: number | null;
   category_id: string | null;
   player_id: string | null;
+  session_generation: number;
   created_at: string;
   updated_at: string;
 }
@@ -217,6 +219,12 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM users WHERE id = ?')) {
       return (db.users.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT session_generation FROM users WHERE id = ?')) {
+      const row = db.users.find((r) => r.id === a[0]);
+      return (
+        row ? { session_generation: row.session_generation } : null
+      ) as T | null;
     }
     if (
       sql.startsWith(
@@ -559,6 +567,7 @@ export class FakeStatement {
         licence_number: null,
         category_id: null,
         player_id: null,
+        session_generation: 0,
         created_at: ts,
         updated_at: ts,
       });

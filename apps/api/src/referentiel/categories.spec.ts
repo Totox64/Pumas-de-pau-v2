@@ -73,6 +73,7 @@ describe('CategoryRepository', () => {
       licence_number: null,
       category_id: cat.id,
       player_id: null,
+      session_generation: 0,
       created_at: 'now',
       updated_at: 'now',
     });

@@ -27,6 +27,8 @@ export interface UserRecord {
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
   readonly password: StoredPassword;
+  /** Bumped to invalidate every session issued before (DT-005). */
+  readonly sessionGeneration: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -52,6 +54,7 @@ interface UserRow {
   birth_date: string;
   licence_number: number | null;
   category_id: string | null;
+  session_generation: number;
   created_at: string;
   updated_at: string;
 }
@@ -84,6 +87,7 @@ function toRecord(
     birthDate: row.birth_date,
     licenceNumber: row.licence_number,
     categoryId: row.category_id,
+    sessionGeneration: row.session_generation,
     roles,
     teamIds,
     diplomas,
@@ -229,6 +233,15 @@ export class UserRepository {
       .bind(id)
       .first<UserRow>();
     return row ? this.hydrate(row) : null;
+  }
+
+  /** Current session generation of an account, `null` when it does not exist. */
+  async sessionGeneration(id: string): Promise<number | null> {
+    const row = await this.db
+      .prepare('SELECT session_generation FROM users WHERE id = ?')
+      .bind(id)
+      .first<{ session_generation: number }>();
+    return row ? row.session_generation : null;
   }
 
   /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */

@@ -9,6 +9,7 @@ describe('resolveTeamScope / inScope', () => {
       userId: 'u1',
       email: 'a@x.fr',
       roles: ['bureau-admin'],
+      generation: 0,
     });
     expect(scope).toBe('all');
     expect(inScope(scope, 'n-importe')).toBe(true);
@@ -24,6 +25,7 @@ describe('resolveTeamScope / inScope', () => {
       userId: 'u1',
       email: 'c@x.fr',
       roles: ['coach'],
+      generation: 0,
     });
     expect(scope).toEqual(new Set(['t1']));
     expect(inScope(scope, 't1')).toBe(true);
@@ -35,6 +37,7 @@ describe('resolveTeamScope / inScope', () => {
           userId: 'u1',
           email: 'c@x.fr',
           roles: ['coach'],
+          generation: 0,
         }),
         't2',
       ),
@@ -47,6 +50,7 @@ describe('resolveTeamScope / inScope', () => {
       userId: 'u1',
       email: 'c@x.fr',
       roles: ['coach'],
+      generation: 0,
     });
     expect(scope).toEqual(new Set());
   });
@@ -60,6 +64,7 @@ describe('resolveTeamScope — rôles sans édition', () => {
       userId: 'u1',
       email: 'x',
       roles: ['joueur', 'officiel'],
+      generation: 0,
     });
     expect(scope).toEqual(new Set());
   });
@@ -83,6 +88,7 @@ describe('resolveAccess', () => {
         userId: 'u1',
         email: 'x',
         roles: ['coach', 'officiel', 'officiel-admin'],
+        generation: 0,
       },
       effective,
     );
@@ -94,7 +100,7 @@ describe('resolveAccess', () => {
     });
     const plain = await resolveAccess(
       db as unknown as D1Database,
-      { userId: 'u1', email: 'x', roles: ['joueur'] },
+      { userId: 'u1', email: 'x', roles: ['joueur'], generation: 0 },
       effective,
     );
     expect(plain).toEqual({
@@ -116,7 +122,7 @@ describe('resolveAccess', () => {
     );
     const access = await resolveAccess(
       db as unknown as D1Database,
-      { userId: 'u1', email: 'x', roles: ['officiel'] },
+      { userId: 'u1', email: 'x', roles: ['officiel'], generation: 0 },
       EffectiveDiplomas.lazy(db as unknown as D1Database, '2026-10-16'),
     );
     expect(access.official).toEqual({ arbitre: 1, scoreur: 1 });
@@ -127,7 +133,12 @@ describe('resolveAccess', () => {
     const load = vi.fn();
     const access = await resolveAccess(
       db as unknown as D1Database,
-      { userId: 'u1', email: 'x', roles: ['coach', 'officiel-admin'] },
+      {
+        userId: 'u1',
+        email: 'x',
+        roles: ['coach', 'officiel-admin'],
+        generation: 0,
+      },
       load,
     );
     expect(access.official).toBeNull();

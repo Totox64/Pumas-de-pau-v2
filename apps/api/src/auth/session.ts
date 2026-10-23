@@ -3,9 +3,11 @@ import type { UserRecord } from './users';
 
 /**
  * Sessions in **KV** (DT-004/005). A session **freezes the roles at login**:
- * a database change only applies at the next login. A
- * `user-sessions:<userId>` index (list of ids) allows **revoking every
- * session** of an account, e.g. when it is deleted.
+ * a database change only applies at the next login. It also carries the
+ * account's `session_generation` at login: the auth middleware rejects it once
+ * the account's generation has moved on. A `user-sessions:<userId>` index
+ * (list of ids) allows **revoking every session** of an account, e.g. when it
+ * is deleted.
  */
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -16,6 +18,8 @@ export interface SessionData {
   readonly userId: string;
   readonly email: string;
   readonly roles: readonly Role[];
+  /** `users.session_generation` at login; legacy sessions count as 0. */
+  readonly generation: number;
 }
 
 const SESSION_ID_BYTES = 32;
@@ -64,6 +68,7 @@ export async function createSession(
     userId: user.id,
     email: user.email,
     roles: [...user.roles],
+    generation: user.sessionGeneration,
   };
   await kv.put(KEY_PREFIX + sessionId, JSON.stringify(data), {
     expirationTtl: SESSION_TTL_SECONDS,
@@ -81,7 +86,13 @@ export async function getSession(
   const raw = await kv.get(KEY_PREFIX + sessionId);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as SessionData;
+    const parsed = JSON.parse(raw) as Omit<SessionData, 'generation'> & {
+      generation?: unknown;
+    };
+    return {
+      ...parsed,
+      generation: typeof parsed.generation === 'number' ? parsed.generation : 0,
+    };
   } catch {
     return null;
   }

@@ -13,22 +13,30 @@ import type { Role } from '@pumas/shared-contracts';
 
 const SECRET = 'test-secret-please-change';
 
-function userWithRoles(roles: Role[]): UserRecord {
-  return {
-    id: `user-${roles.join('+') || 'none'}`,
-    email: 'x@example.com',
+/** Inserts a real account (the middleware reads its generation in D1). */
+async function seedUser(
+  db: FakeD1Database,
+  roles: Role[],
+): Promise<UserRecord> {
+  const repo = new UserRepository(db as unknown as D1Database);
+  const u = await repo.create({
+    email: `${roles.join('+') || 'none'}@example.com`,
+    password: await hashPassword('password123'),
+    firstName: 'X',
+    lastName: 'Y',
+    birthDate: '1990-01-01',
+  });
+  const updated = await repo.updateAccount(u.id, {
     firstName: 'X',
     lastName: 'Y',
     birthDate: '1990-01-01',
     licenceNumber: null,
     categoryId: null,
-    roles,
     teamIds: [],
-    diplomas: [],
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    password: { hash: 'h', salt: 's', iterations: 100 },
-  };
+    roles,
+  });
+  if (!updated) throw new Error('seed failed');
+  return updated;
 }
 
 /**
@@ -38,9 +46,11 @@ function userWithRoles(roles: Role[]): UserRecord {
 function appWith(
   guard: ReturnType<typeof requireRole> | typeof requireAuth,
   kv: FakeKVNamespace,
+  db: FakeD1Database = new FakeD1Database(),
 ) {
   const app = new Hono<AppEnv>();
   const env = {
+    DB: db,
     SESSIONS: kv,
     SESSION_SECRET: SECRET,
   } as unknown as AppEnv['Bindings'];
@@ -76,7 +86,8 @@ async function signedCookieFor(sessionId: string): Promise<string> {
 describe('middleware d’autorisation — rôles indépendants, sans hiérarchie (DT-006)', () => {
   it('refuse (401) un public non authentifié sur une route interne', async () => {
     const kv = new FakeKVNamespace();
-    const { request } = appWith(requireAuth, kv);
+    const db = new FakeD1Database();
+    const { request } = appWith(requireAuth, kv, db);
 
     const res = await request('/protected');
 
@@ -88,7 +99,8 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('refuse (401) un cookie signé pointant une session inexistante', async () => {
     const kv = new FakeKVNamespace();
-    const { request } = appWith(requireAuth, kv);
+    const db = new FakeD1Database();
+    const { request } = appWith(requireAuth, kv, db);
     const cookie = await signedCookieFor('ghost-session');
 
     const res = await request('/protected', { headers: { cookie } });
@@ -98,11 +110,12 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('autorise un membre authentifié et expose sa session', async () => {
     const kv = new FakeKVNamespace();
+    const db = new FakeD1Database();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['joueur']),
+      await seedUser(db, ['joueur']),
     );
-    const { request } = appWith(requireAuth, kv);
+    const { request } = appWith(requireAuth, kv, db);
     const cookie = await signedCookieFor(sessionId);
 
     const res = await request('/protected', { headers: { cookie } });
@@ -113,11 +126,12 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('refuse (403) un coach sur une route réservée au bureau-admin', async () => {
     const kv = new FakeKVNamespace();
+    const db = new FakeD1Database();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['coach']),
+      await seedUser(db, ['coach']),
     );
-    const { request } = appWith(requireRole('bureau-admin'), kv);
+    const { request } = appWith(requireRole('bureau-admin'), kv, db);
     const cookie = await signedCookieFor(sessionId);
 
     const res = await request('/protected', { headers: { cookie } });
@@ -130,10 +144,11 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('un bureau-admin sans coach est refusé (403) sur une route coach — pas de hiérarchie', async () => {
     const kv = new FakeKVNamespace();
-    const { request } = appWith(requireRole('coach'), kv);
+    const db = new FakeD1Database();
+    const { request } = appWith(requireRole('coach'), kv, db);
     const sid = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['bureau-admin']),
+      await seedUser(db, ['bureau-admin']),
     );
     const res = await request('/protected', {
       headers: { cookie: await signedCookieFor(sid) },
@@ -143,10 +158,11 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('requireAuth accepte un compte sans aucun rôle', async () => {
     const kv = new FakeKVNamespace();
-    const { request } = appWith(requireAuth, kv);
+    const db = new FakeD1Database();
+    const { request } = appWith(requireAuth, kv, db);
     const sid = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles([]),
+      await seedUser(db, []),
     );
     const res = await request('/protected', {
       headers: { cookie: await signedCookieFor(sid) },
@@ -156,11 +172,12 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
   it('refuse (401) un cookie non signé / falsifié', async () => {
     const kv = new FakeKVNamespace();
+    const db = new FakeD1Database();
     const sessionId = await createSession(
       kv as unknown as KVNamespace,
-      userWithRoles(['joueur']),
+      await seedUser(db, ['joueur']),
     );
-    const { request } = appWith(requireAuth, kv);
+    const { request } = appWith(requireAuth, kv, db);
 
     // Cookie posant l'identifiant en clair, sans signature valide.
     const res = await request('/protected', {
@@ -169,6 +186,70 @@ describe('middleware d’autorisation — rôles indépendants, sans hiérarchie
 
     expect(res.status).toBe(401);
   });
+});
+
+describe.each([
+  ['requireAuth', () => requireAuth],
+  ['requireRole', () => requireRole('coach')],
+  ['requireAnyRole', () => requireAnyRole('coach', 'bureau-admin')],
+])('%s — génération de session', (_name, makeGuard) => {
+  async function setup() {
+    const kv = new FakeKVNamespace();
+    const db = new FakeD1Database();
+    const user = await seedUser(db, ['coach']);
+    const sid = await createSession(kv as unknown as KVNamespace, user);
+    const { request } = appWith(makeGuard(), kv, db);
+    const cookie = await signedCookieFor(sid);
+    return { kv, db, user, sid, request, cookie };
+  }
+
+  it('200 quand la génération de la session égale celle du compte', async () => {
+    const { request, cookie } = await setup();
+    const res = await request('/protected', { headers: { cookie } });
+    expect(res.status).toBe(200);
+  });
+
+  it('401 sans effacer le cookie quand la génération du compte a augmenté', async () => {
+    const { kv, db, sid, request, cookie } = await setup();
+    db.users[0].session_generation = 1;
+
+    const res = await request('/protected', { headers: { cookie } });
+
+    expect(res.status).toBe(401);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'Session expirée.' },
+    });
+    expect(await kv.get(`session:${sid}`)).toBeNull();
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('401 avec cookie effacé quand le compte a été supprimé', async () => {
+    const { kv, db, user, sid, request, cookie } = await setup();
+    await new UserRepository(db as unknown as D1Database).delete(user.id);
+
+    const res = await request('/protected', { headers: { cookie } });
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('set-cookie')).toMatch(
+      /pumas_session=;.*Max-Age=0/i,
+    );
+    expect(await kv.get(`session:${sid}`)).toBeNull();
+  });
+});
+
+it('une session périmée sur une route requireRole répond 401, jamais 403', async () => {
+  const kv = new FakeKVNamespace();
+  const db = new FakeD1Database();
+  const user = await seedUser(db, ['joueur']);
+  const sid = await createSession(kv as unknown as KVNamespace, user);
+  db.users[0].session_generation = 1;
+  const { request } = appWith(requireRole('bureau-admin'), kv, db);
+
+  const res = await request('/protected', {
+    headers: { cookie: await signedCookieFor(sid) },
+  });
+
+  expect(res.status).toBe(401);
 });
 
 function harness() {

@@ -19,6 +19,7 @@ const USER: UserRecord = {
   roles: ['coach', 'joueur'],
   teamIds: [],
   diplomas: [],
+  sessionGeneration: 3,
   password: { hash: 'h', salt: 's', iterations: 1 },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -34,6 +35,23 @@ describe('sessions KV (rôles figés au login, révocation par utilisateur)', ()
       userId: 'u1',
       email: 'a@x.fr',
       roles: ['coach', 'joueur'],
+      generation: 3,
+    });
+  });
+
+  it('compte une session KV sans génération comme génération 0', async () => {
+    const kv = new FakeKVNamespace();
+    await kv.put(
+      'session:legacy',
+      JSON.stringify({ userId: 'u1', email: 'a@x.fr', roles: [] }),
+    );
+    await expect(
+      getSession(kv as unknown as KVNamespace, 'legacy'),
+    ).resolves.toEqual({
+      userId: 'u1',
+      email: 'a@x.fr',
+      roles: [],
+      generation: 0,
     });
   });
 

@@ -21,6 +21,7 @@ function user(
     diplomas,
     password: {} as UserRecord['password'],
     createdAt: '',
+    sessionGeneration: 0,
     updatedAt: '',
   };
 }
