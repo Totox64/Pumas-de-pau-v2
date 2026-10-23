@@ -9,6 +9,7 @@ import { hasRole, type Role } from '@pumas/shared-contracts';
 import { map, type Observable } from 'rxjs';
 import { AuthService } from './auth.service';
 import { loginRedirect } from './safe-return-path';
+import { markSessionGuard } from './session-guards';
 
 /**
  * Route guard on a **required role** (independent roles, no hierarchy),
@@ -19,19 +20,18 @@ import { loginRedirect } from './safe-return-path';
  */
 export function roleGuard(role: Role | readonly Role[]): CanActivateFn {
   const required: readonly Role[] = Array.isArray(role) ? role : [role as Role];
-  return (
-    _route,
-    state: RouterStateSnapshot,
-  ): Observable<boolean | UrlTree> => {
-    const auth = inject(AuthService);
-    const router = inject(Router);
-    return auth.ensureHydrated().pipe(
-      map(() => {
-        if (required.some((r) => hasRole(auth.roles(), r))) return true;
-        return auth.isAuthenticated()
-          ? router.createUrlTree(['/access-denied'])
-          : loginRedirect(router, state.url);
-      }),
-    );
-  };
+  return markSessionGuard(
+    (_route, state: RouterStateSnapshot): Observable<boolean | UrlTree> => {
+      const auth = inject(AuthService);
+      const router = inject(Router);
+      return auth.ensureHydrated().pipe(
+        map(() => {
+          if (required.some((r) => hasRole(auth.roles(), r))) return true;
+          return auth.isAuthenticated()
+            ? router.createUrlTree(['/access-denied'])
+            : loginRedirect(router, state.url);
+        }),
+      );
+    },
+  );
 }

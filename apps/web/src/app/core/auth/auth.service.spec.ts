@@ -400,6 +400,112 @@ describe('AuthService', () => {
     });
   });
 
+  describe('sessionMarker()', () => {
+    function signIn(service: AuthService, httpMock: HttpTestingController) {
+      service.login({ email: 'coach@pumas.fr', password: 'x' }).subscribe();
+      httpMock.expectOne('/api/auth/login').flush({ user: COACH_USER });
+    }
+
+    it('change après un login réussi', () => {
+      const { service, httpMock } = setup();
+      const before = service.sessionMarker();
+
+      signIn(service, httpMock);
+
+      expect(service.sessionMarker()).not.toBe(before);
+      httpMock.verify();
+    });
+
+    it('inchangé après un login en échec', () => {
+      const { service, httpMock } = setup();
+      const before = service.sessionMarker();
+
+      service
+        .login({ email: 'x@x.fr', password: 'mauvais' })
+        .subscribe({ error: () => undefined });
+      httpMock
+        .expectOne('/api/auth/login')
+        .flush({}, { status: 401, statusText: 'Unauthorized' });
+
+      expect(service.sessionMarker()).toBe(before);
+      httpMock.verify();
+    });
+
+    it('change après logout()', async () => {
+      const { service, httpMock } = setup();
+      signIn(service, httpMock);
+      const before = service.sessionMarker();
+
+      service.logout().subscribe();
+      await tick();
+      httpMock
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(service.sessionMarker()).not.toBe(before);
+      httpMock.verify();
+    });
+
+    it('change après clearLocalSession()', () => {
+      const { service, httpMock } = setup();
+      signIn(service, httpMock);
+      const before = service.sessionMarker();
+
+      service.clearLocalSession();
+
+      expect(service.sessionMarker()).not.toBe(before);
+    });
+
+    it('change après sessionRenewed(), sans toucher l’utilisateur', () => {
+      const { service, httpMock } = setup();
+      signIn(service, httpMock);
+      const before = service.sessionMarker();
+
+      service.sessionRenewed();
+
+      expect(service.sessionMarker()).not.toBe(before);
+      expect(service.currentUser()).toEqual(COACH_USER);
+    });
+  });
+
+  describe('isClosing()', () => {
+    it('vrai pendant l’étape push de logout(), faux une fois la déconnexion réussie', async () => {
+      const { service, httpMock } = setupLogout({ subscription });
+      expect(service.isClosing()).toBe(false);
+
+      service.logout().subscribe();
+      expect(service.isClosing()).toBe(true);
+      await tick();
+      const unsubscribeRequest = httpMock.expectOne({
+        method: 'DELETE',
+        url: '/api/push/abonnement',
+      });
+      expect(service.isClosing()).toBe(true);
+      unsubscribeRequest.flush(null, { status: 204, statusText: 'No Content' });
+      await tick();
+      httpMock
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(service.isClosing()).toBe(false);
+      httpMock.verify();
+    });
+
+    it('faux une fois la déconnexion en échec', async () => {
+      const { service, httpMock } = setup();
+      service['userSignal'].set(COACH_USER);
+
+      service.logout().subscribe({ error: () => undefined });
+      await tick();
+      httpMock
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(service.isClosing()).toBe(false);
+      httpMock.verify();
+    });
+  });
+
   describe('ensureHydrated()', () => {
     it('GET /auth/me et hydrate la session courante en cas de succès', () => {
       const { service, httpMock } = setup();
