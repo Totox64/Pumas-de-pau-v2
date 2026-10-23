@@ -1,9 +1,9 @@
 # Identité & droits (rôles cumulables)
 
 ## Résumé
-Chaque personne qui utilise le site (visiteur, joueur, coach, officiel,
+Chaque personne qui utilise le site (visiteur, coach, officiel,
 membre du bureau) dispose d'un compte optionnel et d'un **jeu de rôles
-indépendants et cumulables** (`joueur` / `coach` / `officiel` /
+indépendants et cumulables** (`coach` / `officiel` /
 `officiel-admin` / `bureau-admin`, liste vide autorisée) ; toute page ou
 action interne n'est accessible qu'aux comptes portant l'un des rôles
 requis, la décision d'accès étant **toujours vérifiée par le serveur**.
@@ -19,14 +19,13 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Cinq rôles indépendants, **sans hiérarchie**, un compte peut en porter
+Quatre rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)), **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
 | Rôle | Sémantique |
 |------|------------|
 | `public` | Visiteur **non authentifié**. État **implicite** : jamais stocké en base, c'est l'absence de session — pas un rôle. |
-| `joueur` | Compte connecté portant ce rôle. Rien de plus qu'un compte sans rôle pour l'instant (prépare un futur chantier convocations/présence). |
 | `coach` | Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes. |
 | `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
@@ -124,7 +123,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`/
   `toAccountDto` (ne renvoient jamais hash/sel).
 - `apps/api/src/auth/session.ts` + `cookies.ts` : sessions KV
-  (create/get/destroy, génération de session) et cookie signé.
+  (create/get/destroy, génération de session) et cookie signé ; à la lecture,
+  les rôles hors contrat (`isRole`) sont écartés, comme à la lecture D1.
 - `apps/api/src/middleware/auth.ts` : `requireRole(role)` — lit le cookie
   signé, résout la session KV (source de vérité des rôles en vigueur) et
   vérifie sa génération en D1, puis l'appartenance via `hasRole`. `requireAnyRole(...roles)` applique
@@ -193,7 +193,12 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   pour `/`).
 - `apps/web/src/app/core/auth/guest.guard.ts` (`guestGuard`) : garde
   « visiteurs seulement » de `/login` et `/register` ; un compte connecté est
-  renvoyé vers `safeReturnPath(retour)` (DT-039), donc l'accueil par défaut.
+  renvoyé vers `safeReturnPath(retour)` (DT-039), donc `/` par défaut, que le
+  `landingGuard` redirige vers `/evenements` s'il porte un rôle.
+- `apps/web/src/app/core/auth/landing.guard.ts` (`landingGuard`) : garde de
+  `/` (accueil provisoire, DF-013) ; tout compte portant au moins un rôle est
+  renvoyé vers `/evenements`, le visiteur et le compte sans rôle restent sur
+  `/`. Redirection d'ergonomie seulement (DT-006).
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -223,7 +228,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (≥ 960 px), en menu latéral superposé au format compact.
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Admin
-  officiels · Coach · Officiel · Joueur). Les badges nommés en ligne sont
+  officiels · Coach · Officiel). Les badges nommés en ligne sont
   limités aux deux premiers de cet ordre (`visibleRoleBadges`,
   `MAX_VISIBLE_ROLE_BADGES = 2`) ; au-delà de deux rôles portés, une puce
   « +N » (même style pilule or, `app-shell__badge--overflow`,
@@ -265,7 +270,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (`mat-sidenav mode="over"`) fournit nativement focus-trap, fermeture à
   Échap, backdrop et restauration du focus.
 - **Routing** (`apps/web/src/app/app.routes.ts`) : `/login` et `/register`
-  réservées aux visiteurs (`guestGuard`), `/access-denied` publique ;
+  réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
+  derrière `landingGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
+  rôle) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
   (route `**`, toujours en dernier).
@@ -343,7 +350,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/`,
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0012_session_generation.sql`,
-  `migrations/0006_officiels.sql`.
+  `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
 - Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
   `role-label.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,

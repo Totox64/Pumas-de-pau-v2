@@ -141,13 +141,11 @@ texte 15 px, padding 12/14 px.
 capitales, padding 6/12 px. Un rôle = un traitement fixe :
 - **Bureau** : fond noir, texte or.
 - **Coach** : fond or, texte encre.
-- **Joueur** : fond `--pumas-gold-pale`, texte `--pumas-gold-text`, bordure
-  `--pumas-gold-light`.
 - **Visiteur** : fond `--grey-50`, texte `--grey-400`, bordure `--grey-200`.
 - **Présent** / **Absent** : fond `--win` / `--loss`, texte blanc.
 
 Correspondance des libellés vers les rôles `shared-contracts`
-(`bureau-admin` / `coach` / `joueur`, plus le visiteur non authentifié `public`
+(`bureau-admin` / `coach`, plus le visiteur non authentifié `public`
 qui n'est pas un rôle) à acter en revue sur les écrans affichant des rôles.
 
 **Onglets et filtres** — Onglets : soulignement `3px solid --pumas-gold` sur
@@ -197,9 +195,9 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   navigation en ligne 14 px `--nav-item`, lien actif blanc souligné
   `2px solid --pumas-gold` ; à droite, badges de rôle nommés (`--font-label`
   12 px capitales, or sur `--ink`), limités aux deux premiers dans l'ordre
-  DT-032 (Bureau · Admin officiels · Coach · Officiel · Joueur) ; au-delà,
+  DT-032 (Bureau · Admin officiels · Coach · Officiel) ; au-delà,
   une puce « +N » de même style pilule or suit, détail des rôles restants
-  (« Coach · Officiel · Joueur ») en tooltip `MatTooltip` (focus clavier
+  (« Coach · Officiel ») en tooltip `MatTooltip` (focus clavier
   inclus ; chargé par `@defer (on idle)`, la puce s'affiche avant, déjà
   libellée) et en `aria-label` ; puis email tronqué, bouton
   « Déconnexion »/« Connexion » en contour clair `--nav-item`.
@@ -364,4 +362,4 @@ par `<app-page>` (§E « En-tête de page »).
   `apps/web/public/theme/fonts/**`, `apps/web/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-10-22.
+**Dernière mise à jour** : 2026-10-23.

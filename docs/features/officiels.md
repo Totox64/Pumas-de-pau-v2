@@ -40,7 +40,7 @@ et pour qui une date manque, y compris pour les diplômes d'encadrement des
 coachs ([DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable), modèle [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)).
 
 ## Les rôles (indépendants, sans hiérarchie)
-Cinq rôles au total, cumulables, sans hiérarchie
+Quatre rôles au total, cumulables, sans hiérarchie
 ([`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
 | Rôle | Accès |
@@ -197,7 +197,7 @@ Seule écriture ouverte à `officiel-admin` : `PUT /users/:id/diplomas`
 `requireAnyRole('bureau-admin', 'officiel-admin')`), sans révocation de
 session (l'éligibilité est relue à chaque requête, pas figée au login). Un
 `officiel-admin` ciblant un compte hors de son périmètre (ni `officiel`, ni
-`coach`, ni diplômé : un joueur sans diplôme par exemple) reçoit
+`coach`, ni diplômé : un compte sans rôle ni diplôme par exemple) reçoit
 `404 USER_NOT_FOUND` (pas d'oracle d'existence). Un coach, déjà dans le
 périmètre, reçoit donc directement son premier diplôme. Depuis l'interface, un
 autre compte n'y entre qu'en recevant le rôle `officiel` ou `coach`, que le
@@ -211,8 +211,7 @@ l'`officiel-admin`).
 `libs/shared-contracts/src/lib/officials.ts` (diplômes, besoin, effectif,
 DTO réponse/résumé/détail/verrou) et `events.ts` (`MatchEventDto.officials`,
 `EventListItemDto.officials`). Implémenté dans `apps/api/src/routes/events.ts`,
-ouvert aux **quatre rôles** événements (`requireAnyRole('coach',
-'bureau-admin', 'officiel', 'officiel-admin')`) :
+ouvert à **tout rôle** (`requireAnyRole(...ROLES)`, DF-013) :
 
 | Endpoint | Effet |
 |----------|-------|
@@ -551,4 +550,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-10-17
+2026-10-23

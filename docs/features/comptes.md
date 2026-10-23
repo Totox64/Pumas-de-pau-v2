@@ -4,12 +4,12 @@
 Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
 **tous les comptes** inscrits (identité, licence, catégorie, équipes, rôles ;
 diplômes affichés en lecture seule) et peut en supprimer un. Le modèle de droits
-est fait de **rôles indépendants et cumulables** (`joueur` / `coach` /
+est fait de **rôles indépendants et cumulables** (`coach` /
 `officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
 hiérarchique unique.
 
 ## Pourquoi
-Une même personne cumule souvent plusieurs casquettes (joueur **et** coach,
+Une même personne cumule souvent plusieurs casquettes (coach **et** officiel,
 bureau-admin **et** coach) : le cercle hiérarchique unique ne le représentait
 pas, et donnait implicitement au bureau des accès coach qu'il n'avait pas
 forcément. Cette feature lève aussi la réserve DF-005 (attribution des rôles
@@ -25,12 +25,11 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Cinq rôles **indépendants**, stockés en table de liaison `user_roles`, **sans
+Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
 |------|-------|
-| `joueur` | Rien de plus qu'un compte sans rôle pour l'instant — prépare un futur chantier convocations/présence. |
 | `coach` | Planifie les événements de ses équipes et voit les effectifs **nominatifs** des équipes (`GET /teams/:id/effectif`, seuil du référentiel — DF-006). |
 | `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
@@ -57,7 +56,7 @@ sans `coach`.
 ## Comment ça marche (vue d'ensemble)
 
 ### Contrat partagé (`libs/shared-contracts/src/lib/auth.ts`)
-Source de vérité des rôles : `ROLES = ['joueur', 'coach', 'officiel',
+Source de vérité des rôles : `ROLES = ['coach', 'officiel',
 'officiel-admin', 'bureau-admin']`, `Role`, `isRole`, `hasRole(roles,
 required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 (`firstName`, `lastName`, `birthDate`) et `diplomas: readonly DiplomaCode[]`.
@@ -88,7 +87,11 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 `0006_officiels.sql` recrée `user_roles` avec un `CHECK` élargi à `officiel`/
 `officiel-admin` et ajoute `user_diplomas` (donnée personnelle par jointure) ; la migration
 `0010_officiels_validite.sql` y ajoute la date d'obtention (`obtained_at`) et
-la table `diplomas` — voir [`officiels.md`](officiels.md).
+la table `diplomas` — voir [`officiels.md`](officiels.md). La migration
+`0013_remove_joueur_role.sql` recrée `user_roles` avec un `CHECK` à quatre rôles
+et supprime les attributions `joueur` existantes (une session déjà ouverte ne
+les porte plus : `getSession` écarte les rôles hors contrat) ; le test
+`auth/roles-migration.spec.ts` maintient ce `CHECK` égal à `ROLES`.
 
 ### API (`apps/api/src/`)
 - `middleware/auth.ts` : `requireRole(role)` (`401` sans session, `403` si le
@@ -156,7 +159,7 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   compris après une reconnexion (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
-  équipes, cases à cocher par rôle **dont `officiel`/`officiel-admin`**) ;
+  équipes, quatre cases à cocher, une par rôle) ;
   la case `bureau-admin` est désactivée sur son propre compte. Les diplômes
   ne s'y saisissent pas. L'enregistrement fait un seul `PUT /users/:id`.
   Si l'appelant modifie un de ses propres
@@ -194,7 +197,8 @@ la table `diplomas` — voir [`officiels.md`](officiels.md).
   connecter. ». Le formulaire est sous un titre de page `app-page`
   (sur-titre « Mon compte », largeur `narrow`).
 - `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
-  plutôt que l'accueil standard ; « votre profil » y est un lien vers `/profil`
+  plutôt que l'accueil standard (un compte avec un rôle n'y reste pas :
+  `landingGuard` le renvoie vers `/evenements`, DF-013) ; « votre profil » y est un lien vers `/profil`
   ([`profil.md`](profil.md)).
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
   `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`).
@@ -318,7 +322,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
   `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
-  `migrations/0006_officiels.sql`.
+  `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
 - Front : `apps/web/src/app/core/auth/role.guard.ts`,
   `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
