@@ -821,7 +821,8 @@ courant**, pas l'historique du raisonnement.
   `effect` dans le shell et intercepteur combinés : signal de cause supplémentaire pour aucun gain.
 - **Impact** : bundle initial +1,18 kB brut / +0,39 kB transféré ; `PushService` reste lazy ; toute
   nouvelle garde de session doit être marquée via `markSessionGuard` ; seules les gardes `canActivate`
-  sont détectées (pas `canMatch` ni `canActivateChild`).
+  sont détectées (pas `canMatch` ni `canActivateChild`) ; fenêtre résiduelle acceptée : le 401 d'une
+  requête partie pendant le changement de mot de passe et revenue avant son 204 déconnecte localement.
 
 ---
 

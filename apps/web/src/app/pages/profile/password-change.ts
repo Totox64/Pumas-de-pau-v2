@@ -84,8 +84,9 @@ export class PasswordChange {
     const { currentPassword, newPassword } = this.form.getRawValue();
     // The server rotates the session once the password is written: a 401 of
     // a request already in flight (old cookie) must be ignored even if it
-    // lands before the 204. Marked again on the 204 for the requests sent
-    // meanwhile; this request itself carries the new mark (DT-048).
+    // lands before the 204. This request carries the new mark, so its own 401
+    // still clears. Marked again on the 204 for the 401s of requests sent
+    // meanwhile that land after it (a narrower window remains, DT-048).
     this.auth.sessionRenewed();
     this.profileService
       .changePassword({ currentPassword, newPassword })
