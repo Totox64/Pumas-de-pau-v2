@@ -4,6 +4,7 @@ import type { AppEnv } from '../bindings';
 import { requireAnyRole, requireAuth, requireRole } from './auth';
 import { createSession } from '../auth/session';
 import { SESSION_COOKIE as COOKIE_NAME } from '../auth/cookies';
+import { signedCookieFor } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
@@ -69,18 +70,6 @@ function appWith(
   return {
     request: (path: string, init?: RequestInit) => app.request(path, init, env),
   };
-}
-
-async function signedCookieFor(sessionId: string): Promise<string> {
-  // Rejoue setSignedCookie hors requête pour extraire l'en-tête Set-Cookie.
-  const app = new Hono();
-  app.get('/', async (c) => {
-    await setSignedCookie(c, COOKIE_NAME, sessionId, SECRET);
-    return c.body(null, 204);
-  });
-  const res = await app.request('/');
-  const setCookie = res.headers.get('set-cookie') ?? '';
-  return setCookie.split(';')[0]; // "pumas_session=<value>"
 }
 
 describe('middleware d’autorisation — rôles indépendants, sans hiérarchie (DT-006)', () => {

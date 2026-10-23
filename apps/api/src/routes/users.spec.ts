@@ -1,12 +1,11 @@
 import { createApp } from '../app';
+import { createSession } from '../auth/session';
+import { signedCookieFor } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { ProfileRepository } from '../profile/profile-repository';
-import { Hono } from 'hono';
-import { setSignedCookie } from 'hono/cookie';
-import { createSession } from '../auth/session';
 import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 
 function harness() {
@@ -52,22 +51,6 @@ const BASE: UpdateAccountRequest = {
   teamIds: [],
   roles: [],
 };
-
-/** Signed `pumas_session` cookie for a KV session id (as the API would set it). */
-async function signedCookieFor(sessionId: string): Promise<string> {
-  const app = new Hono();
-  app.get('/', async (c) => {
-    await setSignedCookie(
-      c,
-      'pumas_session',
-      sessionId,
-      'test-secret-please-change',
-    );
-    return c.body(null, 204);
-  });
-  const res = await app.request('/');
-  return (res.headers.get('set-cookie') ?? '').split(';')[0];
-}
 
 async function seed(
   repo: UserRepository,

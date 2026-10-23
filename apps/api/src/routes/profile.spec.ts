@@ -1,5 +1,3 @@
-import { Hono } from 'hono';
-import { setSignedCookie } from 'hono/cookie';
 import type { ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
@@ -7,6 +5,7 @@ import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { createSession } from '../auth/session';
+import { signedCookieFor } from '../testing/signed-cookie';
 
 function harness() {
   const app = createApp();
@@ -33,22 +32,6 @@ function harness() {
     return Object.assign(request, { cookie: () => cookie });
   }
   return { db, kv, client, repo: new UserRepository(env.DB) };
-}
-
-/** Signed `pumas_session` cookie for a KV session id (as the API would set it). */
-async function signedCookieFor(sessionId: string): Promise<string> {
-  const app = new Hono();
-  app.get('/', async (c) => {
-    await setSignedCookie(
-      c,
-      'pumas_session',
-      sessionId,
-      'test-secret-please-change',
-    );
-    return c.body(null, 204);
-  });
-  const res = await app.request('/');
-  return (res.headers.get('set-cookie') ?? '').split(';')[0];
 }
 
 async function seed(
@@ -506,10 +489,11 @@ describe('PUT /profil/mot-de-passe', () => {
     const staleRecord = await h.repo.findById(id);
     if (!staleRecord) throw new Error('missing user');
     const a = await login(h);
-    await put(a, {
+    const res = await put(a, {
       currentPassword: 'password123',
       newPassword: 'nouveau-mdp-1',
     });
+    expect(res.status).toBe(204);
 
     const sid = await createSession(
       h.kv as unknown as KVNamespace,
