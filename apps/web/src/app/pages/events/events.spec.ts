@@ -291,6 +291,17 @@ describe('Events — vue par défaut et chargement', () => {
     expect(el.querySelector('[data-testid="new"]')).toBeNull();
   });
 
+  for (const role of ['officiel', 'officiel-admin'] as const) {
+    it(`${role} sans équipe : état vide neutre (pas le message coach), pas de bouton de création`, () => {
+      const { http, el } = setup({ roles: [role], teams: [] });
+      http.expectNone('/api/events?from=2026-09-01&to=2026-09-30');
+      const state = el.querySelector('[data-testid="no-team"]')?.textContent;
+      expect(state).toContain('Aucun événement à afficher');
+      expect(state).not.toContain('Coach');
+      expect(el.querySelector('[data-testid="new"]')).toBeNull();
+    });
+  }
+
   it('erreur de chargement : message et « Réessayer » relance la requête', () => {
     const { http, el, fixture } = setup();
     http

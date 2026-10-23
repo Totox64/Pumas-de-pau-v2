@@ -1,20 +1,23 @@
 # Écran Événements (matchs et entraînements)
 
 ## Résumé
-Un écran `/evenements` où `coach` et `bureau-admin` planifient et consultent
+Un écran `/evenements`, ouvert à tout compte portant au moins un rôle, où
+`coach` et `bureau-admin` planifient et consultent
 les **matchs et entraînements** d'une équipe (grille mois maison ou liste
 chronologique, création/édition/suppression par dialogue), et où `officiel`
 et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
 est découpé en **volets** validés par leur rôle propriétaire : le volet
 officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
+Tant que la page d'accueil n'est pas développée, c'est aussi l'écran
+d'atterrissage de tout compte avec un rôle (voir « Écran front »).
 
 ## Pourquoi
 Réalise l'**entité Matchs** entrée au MVP par
 [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
 (« MVP élargi à la gestion sportive ») : un match est un **événement de type
 `match`**, support de l'affectation des officiels (livrée, détail dans
-[`officiels.md`](officiels.md)) et d'une future sélection joueurs. La
+[`officiels.md`](officiels.md)) et d'une future sélection des joueurs. La
 modélisation (table unique typée, heure locale, périmètre par équipes) est
 actée par
 [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes),
@@ -78,8 +81,8 @@ formulaire).
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
 `apps/api/src/routes/events.ts`, monté sous `basePath('/api')`. Toutes les
-routes exigent l'un des **quatre rôles** événements (`requireAnyRole('coach',
-'bureau-admin', 'officiel', 'officiel-admin')`) — DT-006 (autorisation côté
+routes exigent **au moins un rôle** (`requireAnyRole(...ROLES)`,
+[DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)) — DT-006 (autorisation côté
 serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 (besoin, réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
@@ -104,11 +107,11 @@ venir (un match à valider déjà commencé reste à valider sans push), ou « M
 pourvoir » vers les officiels éligibles si le match naît validé. Détail dans
 [`notifications-push.md`](notifications-push.md).
 
-## Périmètre (quatre rôles, union résolue à chaque requête)
+## Périmètre (union résolue à chaque requête)
 `apps/api/src/evenements/scope.ts` (`resolveAccess`) résout, à **chaque
 requête**, jamais en session : les équipes **éditables** (`teamScope` —
 `'all'` pour `bureau-admin`, `user_teams` lus à l'instant de la requête pour
-`coach`, vide sinon) ; si l'appelant porte `officiel-admin` ; ses niveaux
+`coach`, vide sinon — donc vide pour un `officiel`/`officiel-admin` seul) ; si l'appelant porte `officiel-admin` ; ses niveaux
 détenus par poste s'il porte `officiel` (`null` sinon). Un rattachement
 d'équipe fait par le bureau prend donc effet **immédiatement**, sans que le
 `coach` ait à se reconnecter (contrairement aux rôles, figés en session — voir
@@ -144,15 +147,16 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 
 ## Écran front
 `apps/web/src/app/pages/events/**`, route `/evenements` protégée par
-`roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin'])` (garde à
-liste : un seul rôle suffit, alignée sur `requireAnyRole` côté API) ; entrée
-de menu « Événements » affichée dès que le compte porte l'un des quatre
-rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
+`roleGuard(ROLES)` (garde à liste : un seul rôle suffit, alignée sur
+`requireAnyRole` côté API). Le `landingGuard` de la route `/` y renvoie tout
+compte avec un rôle (DF-013), y compris après connexion ; entrée
+de menu « Événements » affichée dès que le compte porte un rôle (et
+l'entrée « Accueil » alors masquée). Consomme `apps/web/src/app/core/events/events.service.ts`
 (`EventsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
 |-----------|------|
-| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, mois vide, officiel sans diplôme effectif). |
+| `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
@@ -240,6 +244,11 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
+- **Club sans équipe, compte autre que `coach`/`bureau-admin`**
+  (`officiel`/`officiel-admin`) : `GET /events/teams` renvoie une liste vide,
+  la page affiche l'état neutre « Aucun événement à afficher » (« Les
+  événements qui vous concernent apparaîtront ici. ») ; `POST /events`
+  répond `403 TEAM_FORBIDDEN`.
 - **Erreurs serveur** mappées par code dans le dialogue (`TEAM_FORBIDDEN`,
   `NOT_FOUND`, `VALIDATION_ERROR`, `EVENT_NOT_FOUND` — ce dernier propose de
   fermer et recharger la page, l'événement ayant disparu côté serveur) ;
@@ -248,8 +257,7 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
 
 ## Comment l'utiliser
 - **Consulter/planifier des événements** : se connecter avec un compte
-  portant `coach`, `bureau-admin`, `officiel` ou `officiel-admin`, aller sur
-  `/evenements`.
+  portant au moins un rôle : il atterrit sur `/evenements`.
 - **Créer un événement** : bouton « Nouvel événement » (icône `add`) ou clic
   sur un jour de la grille (format étendu) → dialogue → `POST /events`
   (`coach`/`bureau-admin` uniquement).
@@ -319,7 +327,8 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
-  (push, contenu sans titre libre).
+  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)
+  (événements ouverts à tout rôle, atterrissage provisoire sur `/evenements`).
 - Décisions techniques : [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
   (modélisation, heure locale, périmètre), [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
   (modèle officiels), [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)
@@ -352,4 +361,4 @@ rôles. Consomme `apps/web/src/app/core/events/events.service.ts`
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-10-22
+2026-10-23

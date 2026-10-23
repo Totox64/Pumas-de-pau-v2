@@ -57,13 +57,13 @@ describe('resolveTeamScope / inScope', () => {
 });
 
 describe('resolveTeamScope — rôles sans édition', () => {
-  it('un joueur rattaché à une équipe (sans coach) n’a AUCUN périmètre d’édition', async () => {
+  it('un officiel rattaché à une équipe (sans coach) n’a AUCUN périmètre d’édition', async () => {
     const db = new FakeD1Database();
     db.userTeams.push({ user_id: 'u1', team_id: 't1' });
     const scope = await resolveTeamScope(db as unknown as D1Database, {
       userId: 'u1',
       email: 'x',
-      roles: ['joueur', 'officiel'],
+      roles: ['officiel'],
       generation: 0,
     });
     expect(scope).toEqual(new Set());
@@ -100,7 +100,7 @@ describe('resolveAccess', () => {
     });
     const plain = await resolveAccess(
       db as unknown as D1Database,
-      { userId: 'u1', email: 'x', roles: ['joueur'], generation: 0 },
+      { userId: 'u1', email: 'x', roles: [], generation: 0 },
       effective,
     );
     expect(plain).toEqual({

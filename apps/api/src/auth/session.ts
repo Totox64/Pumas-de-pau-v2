@@ -1,4 +1,4 @@
-import type { Role } from '@pumas/shared-contracts';
+import { isRole, type Role } from '@pumas/shared-contracts';
 import type { UserRecord } from './users';
 
 /**
@@ -52,7 +52,10 @@ export async function createSession(
   return sessionId;
 }
 
-/** Returns a session, or `null`. */
+/**
+ * Returns a session, or `null`. Roles outside the contract (a role withdrawn
+ * after login) are dropped, like when they are read from D1.
+ */
 export async function getSession(
   kv: KVNamespace,
   sessionId: string,
@@ -61,7 +64,11 @@ export async function getSession(
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as
-      (Omit<SessionData, 'generation'> & { generation?: unknown }) | null;
+      | (Omit<SessionData, 'generation' | 'roles'> & {
+          generation?: unknown;
+          roles?: unknown;
+        })
+      | null;
     if (
       typeof parsed !== 'object' ||
       parsed === null ||
@@ -70,6 +77,7 @@ export async function getSession(
       return null;
     return {
       ...parsed,
+      roles: Array.isArray(parsed.roles) ? parsed.roles.filter(isRole) : [],
       generation: typeof parsed.generation === 'number' ? parsed.generation : 0,
     };
   } catch {

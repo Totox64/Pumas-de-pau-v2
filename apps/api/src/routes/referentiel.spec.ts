@@ -6,12 +6,13 @@ import { hashPassword } from '../auth/password';
 import type { Role } from '@pumas/shared-contracts';
 
 /**
- * Tests d'intégration du référentiel (US002-BACK) via `app.request()` (DT-016).
+ * Integration tests of the reference data (US002-BACK) through `app.request()`
+ * (DT-016).
  *
- * Couvre : CRUD `bureau-admin`, **autorisation par rôles indépendants** sur
- * chaque surface (DT-006, pas de hiérarchie), rattachement sans re-saisie
- * (CA2), et surtout la **projection RGPD** (`GET /api/public/...` — US-010) :
- * aucun joueur ne fuit **rien** en public, un rôle `coach` voit tout.
+ * Covers: `bureau-admin` CRUD, **authorisation by independent roles** on every
+ * surface (DT-006, no hierarchy), assignment without re-entry (CA2), and above
+ * all the **GDPR projection** (`GET /api/public/...` — US-010): no player leaks
+ * **anything** in public, a `coach` role sees everything.
  */
 function harness() {
   const app = createApp();
@@ -72,7 +73,7 @@ async function seed(
   return created.id;
 }
 
-/** Ouvre une session pour un rôle donné et renvoie un client authentifié. */
+/** Opens a session for a given role and returns an authenticated client. */
 async function loginAs(h: ReturnType<typeof harness>, email: string) {
   const cli = h.client();
   await cli(
@@ -141,19 +142,19 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     ).json()) as { player: { id: string; teamId: string | null } };
     expect(player.player.teamId).toBeNull();
 
-    // Rattachement sans re-saisie ailleurs (CA2).
+    // Assignment without re-entry elsewhere (CA2).
     const assigned = await admin(
       `/api/players/${player.player.id}/team`,
       json('PUT', { teamId: team.team.id }),
     );
     expect(assigned.status).toBe(200);
 
-    // L'effectif de l'équipe reflète le rattachement (vue coach).
+    // The team roster reflects the assignment (coach view).
     const coach = await loginAs(h, 'coach@example.com');
-    const effectif = (await (
+    const roster = (await (
       await coach(`/api/teams/${team.team.id}/effectif`)
     ).json()) as { players: { id: string }[] };
-    expect(effectif.players.map((p) => p.id)).toEqual([player.player.id]);
+    expect(roster.players.map((p) => p.id)).toEqual([player.player.id]);
   });
 
   it('rejette la création d’équipe sur catégorie inexistante (404 NOT_FOUND)', async () => {
@@ -271,7 +272,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
 });
 
 describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () => {
-  /** Amorce une équipe contenant un mineur ET un majeur. */
+  /** Seeds a team holding a minor AND an adult. */
   async function seedTeamWithMinorAndAdult(h: ReturnType<typeof harness>) {
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
@@ -333,7 +334,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     ).json()) as Record<string, unknown>;
     expect(body).toMatchObject({ playerCount: 2 });
     expect(body['team']).toMatchObject({ name: 'U18' });
-    // Aucun tableau d'individus n'est exposé.
+    // No array of individuals is exposed.
     expect(body).not.toHaveProperty('players');
   });
 
@@ -344,12 +345,12 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     const raw = JSON.stringify(
       await (await anon(`/api/public/teams/${teamId}/effectif`)).json(),
     );
-    // Le mineur ne fuit rien...
+    // The minor leaks nothing...
     expect(raw).not.toContain('Lea');
     expect(raw).not.toContain('Mineure');
     expect(raw).not.toContain('2015-01-01');
     expect(raw).not.toContain(minorId);
-    // ...et le MAJEUR non plus (décision PO E5 : plus d'exposition nominative).
+    // ...and neither does the ADULT (PO decision E5: no more named exposure).
     expect(raw).not.toContain('Sam');
     expect(raw).not.toContain('Majeur');
     expect(raw).not.toContain('1990-01-01');
@@ -372,12 +373,12 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
     expect(minor?.birthDate).toBe('2015-01-01');
   });
 
-  it('l’effectif complet (coach) refuse un simple joueur (403) et un anonyme (401)', async () => {
+  it('l’effectif complet (coach) refuse un compte sans rôle coach (403) et un anonyme (401)', async () => {
     const h = harness();
     const { teamId } = await seedTeamWithMinorAndAdult(h);
-    await seed(h.repo, 'membre@example.com', ['joueur']);
-    const membre = await loginAs(h, 'membre@example.com');
-    expect((await membre(`/api/teams/${teamId}/effectif`)).status).toBe(403);
+    await seed(h.repo, 'membre@example.com', ['officiel']);
+    const member = await loginAs(h, 'membre@example.com');
+    expect((await member(`/api/teams/${teamId}/effectif`)).status).toBe(403);
     const anon = h.client();
     expect((await anon(`/api/teams/${teamId}/effectif`)).status).toBe(401);
   });
@@ -402,7 +403,7 @@ describe('Projection RGPD mineurs — GET /api/public/... (US-010, DT-006)', () 
 });
 
 describe('Cas limites & validation durcie (Q1-Q3)', () => {
-  /** bureau-admin connecté + 1 catégorie/équipe + 1 joueur non rattaché. */
+  /** Logged-in bureau-admin + 1 category/team + 1 unassigned player. */
   async function setup() {
     const h = harness();
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
@@ -429,7 +430,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     return { h, admin, teamId: team.team.id, playerId: player.player.id };
   }
 
-  // ── Q1 : corps JSON primitif ne doit pas provoquer de 500 ────────────────────
+  // ── Q1: a primitive JSON body must not cause a 500 ──────────────────────────
   it('PUT /players/:id/team avec un corps JSON primitif → 400 (jamais 500)', async () => {
     const { admin, playerId } = await setup();
     for (const raw of ['42', '"x"', 'true']) {
@@ -451,7 +452,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     expect(res.status).toBe(400);
   });
 
-  // ── Q2 : effectif (vide / équipe absente) & rattachement (absente / null) ─────
+  // ── Q2: roster (empty / missing team) & assignment (missing / null) ─────────
   it('GET /teams/:id/effectif sur équipe inexistante → 404', async () => {
     const h = harness();
     await seed(h.repo, 'coach@example.com', ['coach']);
@@ -490,7 +491,7 @@ describe('Cas limites & validation durcie (Q1-Q3)', () => {
     expect(body.player.teamId).toBeNull();
   });
 
-  // ── Q3 : validation de date de naissance durcie ──────────────────────────────
+  // ── Q3: hardened birth date validation ──────────────────────────────────────
   it('POST /players avec une date FUTURE → 400', async () => {
     const { admin } = await setup();
     const future = new Date(Date.now() + 365 * 24 * 3600 * 1000)

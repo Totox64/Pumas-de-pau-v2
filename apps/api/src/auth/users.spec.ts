@@ -51,9 +51,9 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       licenceNumber: 98233,
       categoryId: null,
       teamIds: ['t1'],
-      roles: ['coach', 'joueur'],
+      roles: ['coach', 'officiel'],
     });
-    expect(updated?.roles).toEqual(['coach', 'joueur']);
+    expect(updated?.roles).toEqual(['coach', 'officiel']);
     expect(updated?.teamIds).toEqual(['t1']);
     expect(updated?.licenceNumber).toBe(98233);
     const again = await repo.updateAccount(user.id, {
@@ -283,7 +283,7 @@ describe('UserRepository — diplômes', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
-      roles: ['officiel', 'joueur'],
+      roles: ['officiel'],
     });
     await repo.replaceDiplomas(a.id, [
       { code: 'AF2_B', obtainedAt: '2022-06-01' },

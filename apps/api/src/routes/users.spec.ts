@@ -169,19 +169,19 @@ describe('PUT /users/:id', () => {
         licenceNumber: 98233,
         categoryId: 'c1',
         teamIds: ['t1'],
-        roles: ['coach', 'joueur'],
+        roles: ['coach', 'officiel'],
       }),
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       account: { roles: string[]; teamIds: string[]; licenceNumber: number };
     };
-    expect(body.account.roles).toEqual(['coach', 'joueur']);
+    expect(body.account.roles).toEqual(['coach', 'officiel']);
     expect(body.account.teamIds).toEqual(['t1']);
     expect(body.account.licenceNumber).toBe(98233);
   });
 
-  it('400 VALIDATION_ERROR : nom vide, date invalide, rôle inconnu, licence non entière', async () => {
+  it('400 VALIDATION_ERROR : nom vide, date invalide, rôle inconnu (joueur compris, retiré), licence non entière', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', []);
@@ -190,6 +190,7 @@ describe('PUT /users/:id', () => {
       { ...BASE, lastName: '  ' },
       { ...BASE, birthDate: '2015-02-30' },
       { ...BASE, roles: ['coach-staff'] },
+      { ...BASE, roles: ['joueur'] },
       { ...BASE, licenceNumber: 12.5 },
       { ...BASE, teamIds: 'nope' },
     ]) {
@@ -315,7 +316,7 @@ describe('PUT /users/:id', () => {
       (
         await admin(
           `/api/users/${target}`,
-          json('PUT', { ...BASE, roles: ['joueur'] }),
+          json('PUT', { ...BASE, roles: ['officiel'] }),
         )
       ).status,
     ).toBe(200);
@@ -334,7 +335,7 @@ describe('PUT /users/:id', () => {
       (
         await admin(
           `/api/users/${target}`,
-          json('PUT', { ...BASE, roles: ['joueur'] }),
+          json('PUT', { ...BASE, roles: ['officiel'] }),
         )
       ).status,
     ).toBe(200);
@@ -354,12 +355,12 @@ describe('PUT /users/:id', () => {
 describe('/users — périmètre officiel-admin', () => {
   it('GET /users : bureau-admin reçoit tous les comptes avec diplômes, sans champ scope ; officiel-admin seul reçoit 403', async () => {
     const h = harness();
-    const official = await seed(h.repo, 'off@x.fr', ['officiel', 'joueur']);
+    const official = await seed(h.repo, 'off@x.fr', ['officiel', 'coach']);
     await h.repo.replaceDiplomas(official, [
       { code: 'AF1', obtainedAt: '2024-05-01' },
       { code: 'SF1', obtainedAt: null },
     ]);
-    await seed(h.repo, 'joueur@x.fr', ['joueur']);
+    await seed(h.repo, 'none@x.fr', []);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
 
@@ -371,7 +372,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(Object.keys(all)).toEqual(['accounts']);
     expect(all.accounts.map((a) => a.email).sort()).toEqual([
       'admin@x.fr',
-      'joueur@x.fr',
+      'none@x.fr',
       'oa@x.fr',
       'off@x.fr',
     ]);
@@ -393,7 +394,7 @@ describe('/users — périmètre officiel-admin', () => {
       { code: 'DFA', obtainedAt: '2023-06-11' },
     ]);
     const newCoach = await seed(h.repo, 'nc@x.fr', ['coach']);
-    const player = await seed(h.repo, 'j@x.fr', ['joueur']);
+    const outsider = await seed(h.repo, 'j@x.fr', []);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     const oa = await loginAs(h, 'oa@x.fr');
     expect(
@@ -425,7 +426,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${player}/diplomas`,
+          `/api/users/${outsider}/diplomas`,
           json('PUT', { diplomas: [{ code: 'DFA', obtainedAt: null }] }),
         )
       ).status,
@@ -443,7 +444,7 @@ describe('/users — périmètre officiel-admin', () => {
   it('PUT /users/:id/diplomas : bureau-admin sur tout compte, officiel-admin sur son seul périmètre (404 sinon), sans révoquer les sessions', async () => {
     const h = harness();
     const official = await seed(h.repo, 'off@x.fr', ['officiel']);
-    const player = await seed(h.repo, 'j@x.fr', ['joueur']);
+    const outsider = await seed(h.repo, 'j@x.fr', []);
     await seed(h.repo, 'oa@x.fr', ['officiel-admin']);
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await loginAs(h, 'off@x.fr');
@@ -469,7 +470,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await oa(
-          `/api/users/${player}/diplomas`,
+          `/api/users/${outsider}/diplomas`,
           json('PUT', { diplomas: [{ code: 'AF1', obtainedAt: null }] }),
         )
       ).status,
@@ -499,7 +500,7 @@ describe('/users — périmètre officiel-admin', () => {
     expect(
       (
         await admin(
-          `/api/users/${player}/diplomas`,
+          `/api/users/${outsider}/diplomas`,
           json('PUT', { diplomas: [{ code: 'UC_REGLE', obtainedAt: null }] }),
         )
       ).status,
@@ -605,7 +606,7 @@ describe('DELETE /users/:id', () => {
   it('supprime le compte, ses liaisons et révoque ses sessions (204)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
-    const target = await seed(h.repo, 't@x.fr', ['joueur']);
+    const target = await seed(h.repo, 't@x.fr', ['officiel']);
     const targetClient = await loginAs(h, 't@x.fr');
     expect((await targetClient('/api/auth/me')).status).toBe(200);
     const admin = await loginAs(h, 'admin@x.fr');

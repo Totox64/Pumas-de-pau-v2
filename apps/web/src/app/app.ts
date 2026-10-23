@@ -83,28 +83,20 @@ export class App {
   private readonly installation = inject(InstallationService);
 
   /** Current roles (independent, DT-032): drive the navigation. */
-  protected readonly isCoach = computed(() =>
-    hasRole(this.auth.roles(), 'coach'),
-  );
-
   protected readonly isBureauAdmin = computed(() =>
     hasRole(this.auth.roles(), 'bureau-admin'),
   );
 
-  protected readonly isOfficial = computed(() =>
-    hasRole(this.auth.roles(), 'officiel'),
-  );
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /** Events screen: coach, bureau-admin, official or official-admin. */
+  /**
+   * Events screen: any role. Such an account lands on it from `/` and does
+   * not see the "Accueil" entry (DF-013).
+   */
   protected readonly canSeeEvents = computed(
-    () =>
-      this.isCoach() ||
-      this.isBureauAdmin() ||
-      this.isOfficial() ||
-      this.isOfficialAdmin(),
+    () => this.auth.roles().length > 0,
   );
 
   /** URL of the current page, updated after every navigation. */

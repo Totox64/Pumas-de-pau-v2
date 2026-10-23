@@ -1,10 +1,14 @@
 import { Route } from '@angular/router';
+import { ROLES } from '@pumas/shared-contracts';
 import { authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
+import { landingGuard } from './core/auth/landing.guard';
 import { roleGuard } from './core/auth/role.guard';
 
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
+ * - `/` (home): an account holding any role lands on `/evenements`
+ *   (`landingGuard`, DF-013); visitors and accounts without a role stay on it.
  * - `/login`, `/register`: visitors only (`guestGuard`), a logged-in user is
  *   sent to the `retour` page when it is safe (DT-039), to the home page
  *   otherwise.
@@ -13,9 +17,8 @@ import { roleGuard } from './core/auth/role.guard';
  *   (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` needs `bureau-admin`,
  *   `/comptes` needs `bureau-admin`, `/evenements`
- *   needs `coach`, `bureau-admin`, `officiel` **or** `officiel-admin` (a list,
- *   aligned with `requireAnyRole` on the API), `/officiels` needs
- *   `officiel-admin`.
+ *   needs any role (a list, aligned with `requireAnyRole` on the API),
+ *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
  *   (`roleGuard('bureau-admin')`), and `/referentiel/equipes/:id/effectif`,
@@ -30,6 +33,7 @@ export const appRoutes: Route[] = [
   {
     path: '',
     title: 'Accueil',
+    canActivate: [landingGuard],
     loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
   {
@@ -80,14 +84,11 @@ export const appRoutes: Route[] = [
       ),
   },
   {
-    // Open to `coach`, `bureau-admin`, `officiel` OR `officiel-admin`
-    // (independent roles, any one is enough), aligned with `requireAnyRole`
-    // on the API.
+    // Open to any role (independent roles, any one is enough), aligned with
+    // `requireAnyRole` on the API.
     path: 'evenements',
     title: 'Événements',
-    canActivate: [
-      roleGuard(['coach', 'bureau-admin', 'officiel', 'officiel-admin']),
-    ],
+    canActivate: [roleGuard(ROLES)],
     loadComponent: () => import('./pages/events/events').then((m) => m.Events),
   },
   {

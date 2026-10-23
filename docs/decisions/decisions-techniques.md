@@ -103,7 +103,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : **dette/risque assumé** : la sécurité repose sur l'implémentation
   maison (hachage, sessions, protection des routes), à couvrir par les gates.
   Les sessions KV d'un compte supprimé (userId, email, rôles) restent stockées
-  jusqu'à leur prochain usage (rejetées et supprimées) ou au TTL de 7 jours.
+  jusqu'à leur prochain usage (rejetées et supprimées) ou au TTL de 7 jours. Un
+  rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
@@ -483,10 +484,10 @@ courant**, pas l'historique du raisonnement.
   fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
-- **Décision** : les droits sont un **jeu de rôles indépendants** (`joueur`, `coach`, `officiel`,
-  `officiel-admin`, `bureau-admin`) stocké en table de liaison `user_roles` ; `hasRole` =
-  appartenance, sans hiérarchie ; `requireRole` côté API, `roleGuard` côté front. Équipes d'un
+- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
+- **Décision** : les droits sont un **jeu de rôles indépendants** (`coach`, `officiel`,
+  `officiel-admin`, `bureau-admin`) en table de liaison `user_roles` (CHECK aligné sur le contrat,
+  migration 0013) ; `hasRole` = appartenance, sans hiérarchie ; `requireRole`/`roleGuard`. Équipes d'un
   compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
   `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
@@ -494,7 +495,7 @@ courant**, pas l'historique du raisonnement.
   `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin`. Un `PUT` qui change les rôles
   incrémente `users.session_generation` dans le batch de `updateAccount` ; la suppression invalide
   par la ligne absente (DT-005), la (dés)escalade est donc **immédiate**.
-- **Pourquoi** : une personne cumule joueur et coach ; le cercle unique hiérarchique ne le
+- **Pourquoi** : une personne cumule coach et officiel ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
@@ -530,15 +531,15 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-10-17) · liens : DF-003, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-10-23) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
 - **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
   titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
   colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
   **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
   et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via le seul
   helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`) ; les instants UTC affichés
-  (verrouillage) passent par lui, en heure de Paris. Accès `coach`, `bureau-admin`, `officiel` ou
-  `officiel-admin` ; périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes
+  (verrouillage) passent par lui, en heure de Paris. Accès à tout rôle (atterrissage, DF-013) ;
+  périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes
   éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par
   éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre `from`/`to`
   obligatoire ; équipe avec événements non supprimable (`409 TEAM_HAS_EVENTS`).

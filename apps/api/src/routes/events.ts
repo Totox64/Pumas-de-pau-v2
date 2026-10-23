@@ -6,6 +6,7 @@ import {
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
   OFFICIAL_POSTS,
+  ROLES,
   checkEventTimes,
   clubNow,
   isEventType,
@@ -54,9 +55,9 @@ import { TeamRepository } from '../referentiel/teams';
 
 /**
  * Sports events (spec 2026-09-21; officials requirement, spec 2026-09-22;
- * facets validated by role, spec 2026-10-11 / DT-042). Routes are open to the
- * **four independent roles** (coach, bureau-admin, officiel, officiel-admin,
- * DT-032); the union of scopes is resolved on every request by
+ * facets validated by role, spec 2026-10-11 / DT-042). Routes are open to
+ * **any role** (independent roles, DT-032, DF-013); the union of scopes is
+ * resolved on every request by
  * `resolveAccess` (`scope.ts`, on the effective diplomas of
  * `officials/effective-diplomas.ts`) and enforced **server side** (DT-006)
  * through the pure projections of `access.ts`.
@@ -222,12 +223,9 @@ function parseInput(
   return { ...base, type: 'entrainement' };
 }
 
-const anyRole = requireAnyRole(
-  'coach',
-  'bureau-admin',
-  'officiel',
-  'officiel-admin',
-);
+// Open to every role (landing page of any account with a role, DF-013): what
+// each one sees and edits is narrowed by `resolveAccess`.
+const anyRole = requireAnyRole(...ROLES);
 
 export const eventsRoute = new Hono<AppEnv>()
   .get('/events/teams', anyRole, async (c) => {

@@ -95,7 +95,7 @@ const MULTI: UserDto = {
   ...BASE,
   id: 'u3',
   email: 'multi@pumas.fr',
-  roles: ['joueur', 'bureau-admin', 'coach'],
+  roles: ['officiel', 'bureau-admin', 'coach'],
 };
 const DUO: UserDto = {
   ...BASE,
@@ -304,8 +304,11 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
       'nav[data-testid="session-nav"] a[data-testid="nav-accounts"]',
     );
     expect(active?.getAttribute('aria-current')).toBe('page');
-    const home = q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]');
-    expect(home?.hasAttribute('aria-current')).toBe(false);
+    const events = q(
+      fixture,
+      'nav[data-testid="session-nav"] a[data-testid="nav-events"]',
+    );
+    expect(events?.hasAttribute('aria-current')).toBe(false);
   });
 
   it('marque « Bureau admin » aria-current="page" sur le hub lui-même, sans attribut hors de sa section', async () => {
@@ -567,7 +570,7 @@ describe.each([
       ).toBe(q(fixture, 'a[data-testid="nav-officials"]'));
     });
 
-    it('affiche « Événements » pour un coach, un bureau-admin, un officiel et un officiel-admin, pas pour un visiteur ni un compte sans rôle', async () => {
+    it('affiche « Événements » pour tout compte portant un rôle, pas pour un visiteur ni un compte sans rôle', async () => {
       configureShell({ compact });
       let fixture = await render();
       expect(q(fixture, '[data-testid="nav-events"]')).toBeFalsy();
@@ -596,6 +599,24 @@ describe.each([
       configureShell({ compact, user: OFFICIAL_ADMIN });
       fixture = await render();
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
+    });
+
+    it('masque « Accueil » pour un compte portant un rôle, le garde pour un visiteur et un compte sans rôle', async () => {
+      configureShell({ compact });
+      let fixture = await render();
+      expect(q(fixture, '[data-testid="nav-home"]')).toBeTruthy();
+
+      TestBed.resetTestingModule();
+      configureShell({ compact, user: NO_ROLE });
+      fixture = await render();
+      expect(q(fixture, '[data-testid="nav-home"]')).toBeTruthy();
+
+      for (const user of [ADMIN, COACH, OFFICIAL]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        fixture = await render();
+        expect(q(fixture, '[data-testid="nav-home"]')).toBeFalsy();
+      }
     });
 
     it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
@@ -700,8 +721,10 @@ describe('App — zone compte (badges de rôle, email)', () => {
     const tooltip = fixture.debugElement
       .query(By.css('[data-testid="role-badges-overflow"]'))
       .injector.get(MatTooltip);
-    expect(tooltip.message).toBe('Joueur');
-    expect(overflow?.getAttribute('aria-label')).toBe('Autres rôles : Joueur');
+    expect(tooltip.message).toBe('Officiel');
+    expect(overflow?.getAttribute('aria-label')).toBe(
+      'Autres rôles : Officiel',
+    );
     expect(overflow?.getAttribute('tabindex')).toBe('0');
   });
 
@@ -710,7 +733,9 @@ describe('App — zone compte (badges de rôle, email)', () => {
     const wide = await renderWithPlaceholder();
     const overflow = q(wide, '[data-testid="role-badges-overflow"]');
     expect(overflow?.textContent?.trim()).toBe('+1');
-    expect(overflow?.getAttribute('aria-label')).toBe('Autres rôles : Joueur');
+    expect(overflow?.getAttribute('aria-label')).toBe(
+      'Autres rôles : Officiel',
+    );
     expect(wide.debugElement.query(By.directive(MatTooltip))).toBeNull();
 
     TestBed.resetTestingModule();
@@ -718,7 +743,7 @@ describe('App — zone compte (badges de rôle, email)', () => {
     const compact = await renderWithPlaceholder();
     const summary = q(compact, '[data-testid="role-badges-summary"]');
     expect(summary?.getAttribute('aria-label')).toContain(
-      'Bureau · Coach · Joueur',
+      'Bureau · Coach · Officiel',
     );
     expect(
       String(
@@ -735,23 +760,17 @@ describe('App — zone compte (badges de rôle, email)', () => {
       compact: false,
       user: {
         ...MULTI,
-        roles: [
-          'joueur',
-          'officiel',
-          'bureau-admin',
-          'coach',
-          'officiel-admin',
-        ],
+        roles: ['officiel', 'bureau-admin', 'coach', 'officiel-admin'],
       },
     });
     const fixture = await render();
     expect(
       texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
-    ).toEqual(['Bureau', 'Admin officiels', '+3']);
+    ).toEqual(['Bureau', 'Admin officiels', '+2']);
     const tooltip = fixture.debugElement
       .query(By.css('[data-testid="role-badges-overflow"]'))
       .injector.get(MatTooltip);
-    expect(tooltip.message).toBe('Coach · Officiel · Joueur');
+    expect(tooltip.message).toBe('Coach · Officiel');
   });
 
   it('n’affiche aucun badge pour un compte sans rôle', async () => {
@@ -791,9 +810,9 @@ describe('App — zone compte (badges de rôle, email)', () => {
     const tooltip = fixture.debugElement
       .query(By.directive(MatTooltip))
       .injector.get(MatTooltip);
-    expect(tooltip.message).toBe('Bureau · Coach · Joueur');
+    expect(tooltip.message).toBe('Bureau · Coach · Officiel');
     expect(summary?.getAttribute('aria-label')).toContain(
-      'Bureau · Coach · Joueur',
+      'Bureau · Coach · Officiel',
     );
 
     // Keyboard focusable: the tooltip also opens on focus, not only on mouse

@@ -81,7 +81,7 @@ describe('/officiels', () => {
     await h.repo.replaceDiplomas(b, [{ code: 'AF1', obtainedAt: null }]);
     await h.repo.replaceDiplomas(a, [{ code: 'DFA', obtainedAt: null }]);
     await seed(h, 'c@x.fr', 'Coach', ['coach']);
-    await seed(h, 'j@x.fr', 'Joueur', ['joueur']);
+    await seed(h, 'n@x.fr', 'Sansrole', []);
 
     expect((await h.client()('/api/officiels')).status).toBe(401);
     expect((await (await loginAs(h, 'ba@x.fr'))('/api/officiels')).status).toBe(

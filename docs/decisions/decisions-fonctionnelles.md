@@ -39,8 +39,8 @@ pas l'historique du raisonnement.
   calendriers inter-catégories ; **licences en long terme** seulement.
   Contraintes dures : **RGPD/mineurs** dès le MVP ; **budget = domaine + free
   tier Cloudflare** ; domaine déjà possédé, hébergement libre ; un visiteur
-  **`public`** (non authentifié) et **trois rôles cumulables et indépendants**
-  `joueur` / `coach` / `bureau-admin` (aucune hiérarchie, liste vide autorisée) ;
+  **`public`** (non authentifié) et des **rôles cumulables et indépendants**
+  (aucune hiérarchie, liste vide autorisée ; liste courante : DT-032) ;
   tout reste **pilotable par un non-technique**.
 - **Pourquoi** : site v1 jamais mis à jour (process lourd pour des bénévoles) ;
   vie du club éclatée entre SportEasy (bridé sans payer), outil licences complexe
@@ -246,3 +246,20 @@ pas l'historique du raisonnement.
 - **Impact** : visibilité des contacts par le bureau/coachs = spec ultérieure ; droits RGPD en
   self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
+
+### [DF-013] Accueil provisoire : atterrissage sur les événements, rôle `joueur` retiré
+- 2026-10-23 · actée · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
+- **Décision** : tant que la page d'accueil n'est pas développée, tout compte portant au moins un
+  rôle qui ouvre `/` atterrit sur `/evenements` ; l'entrée de menu « Accueil » lui est masquée.
+  Le visiteur et le compte sans rôle restent sur `/` (page de bienvenue, bandeau d'attente des
+  accès). Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements qui le
+  concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un compte
+  qui ne portait que lui devient sans rôle).
+- **Pourquoi** : l'accueil actuel n'apporte rien ; les événements sont l'écran utile de chacun ;
+  un rôle sans fonction n'a pas d'écran où atterrir.
+- **Écarté** : supprimer la route `/` (le compte sans rôle y perd son bandeau) ; ouvrir les
+  événements au `joueur` avec un périmètre vide (écran sans contenu) ; garder ses attributions en
+  sommeil (perdues au premier enregistrement du compte, état incohérent).
+- **Impact** : provisoire, à défaire quand l'accueil sera conçu ; réintroduire `joueur` demande
+  une migration (CHECK de `user_roles`), une réattribution par le bureau et un arbitrage de son
+  accès aux événements (ouverts à tout rôle par défaut).

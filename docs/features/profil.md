@@ -21,7 +21,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
 - Route protégée par `authGuard` seul (aucun rôle requis), titre « Mon
   profil ». Points d'entrée : entrée « Mon profil » du menu du compte (barre et
   tiroir du shell) et lien « votre profil » du bandeau d'accueil d'un compte
-  sans rôle.
+  sans rôle (seul compte à rester sur l'accueil).
 - Mise en page (`width="wide"`, maquette `pages-mon-profil`) : deux colonnes
   sur desktop (carte du formulaire | colonne de droite : « Informations du
   club » puis « Mot de passe »), une seule colonne en compact (< 960 px), dans

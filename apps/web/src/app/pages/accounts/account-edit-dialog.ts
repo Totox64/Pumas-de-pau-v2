@@ -113,8 +113,6 @@ export class AccountEditDialog {
   protected readonly roles = ROLES;
   protected readonly roleLabel = roleLabel;
   protected readonly roleHelp: Record<Role, string> = {
-    joueur:
-      'Prépare convocations et présence. Aucun accès supplémentaire aujourd’hui.',
     coach:
       'Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes.',
     officiel:
@@ -144,7 +142,6 @@ export class AccountEditDialog {
     categoryId: this.fb.control<string | null>(this.data.account.categoryId),
     teamIds: this.fb.control<string[]>([...this.data.account.teamIds]),
     roles: this.fb.group({
-      joueur: this.data.account.roles.includes('joueur'),
       coach: this.data.account.roles.includes('coach'),
       officiel: this.data.account.roles.includes('officiel'),
       'officiel-admin': this.data.account.roles.includes('officiel-admin'),
