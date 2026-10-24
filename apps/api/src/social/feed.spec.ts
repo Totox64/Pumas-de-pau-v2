@@ -175,6 +175,24 @@ describe('loadSocialPosts (passe-plat Meta avec cache de bord)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
+  it('traite une réponse Meta au format inattendu comme un échec gardé 60 s, sans 500', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.includes('/posts?')
+        ? Promise.resolve(
+            jsonResponse({ data: [{ ...FACEBOOK_POST, message: 42 }] }),
+          )
+        : metaFetch(url),
+    );
+
+    expect(await loadSocialPosts(env, cache)).toEqual({ kind: 'unavailable' });
+    expect(await loadSocialPosts(env, cache)).toEqual({ kind: 'unavailable' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalledWith(
+      'social: projection impossible',
+      'TypeError',
+    );
+  });
+
   it('garde un échec Meta 60 s pour ne pas relancer Meta à chaque visiteur', async () => {
     fetchMock.mockImplementation((url: string) =>
       url.includes('/media?')

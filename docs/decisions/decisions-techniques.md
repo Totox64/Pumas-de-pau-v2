@@ -840,16 +840,16 @@ courant**, pas l'historique du raisonnement.
   échec 1 min, dans le Cache API du Worker (clé versionnée sous l'origine) ; rien en D1 ni
   en KV. Titre = première ligne non vide (80 caractères max). Jeton de Page sans expiration en
   secret `META_PAGE_ACCESS_TOKEN`, envoyé en en-tête, jamais dans l'URL ; corps d'erreur
-  Meta ni relayé ni journalisé. Sans jeton : 503 ; un réseau en échec : 502. App Meta en mode
-  Développement, accès standard (données du club seul : pas d'App Review).
-- **Pourquoi** : première brique du relais (PO-T2) voulue sans base ni tâche planifiée ; le
-  cache protège le quota horaire Meta, y compris pendant une panne.
+  Meta ni relayé ni journalisé. Sans jeton : 503 ; un réseau en échec ou au format inattendu :
+  502. App Meta en mode Développement, accès standard (club seul : pas d'App Review).
+- **Pourquoi** : première brique de PO-T2, sans base ni Cron ; le cache protège le quota Meta.
 - **Écarté** : D1 + Cron (inutile en passe-plat) ; KV (288 écritures/jour/env sur un quota de
   1 000 partagé avec les sessions, DT-002) ; plugin ou iframe Facebook (visiteurs exposés à
   Meta) ; réponse partielle (masquerait la panne) ; comparer le texte entier (légendes adaptées).
 - **Impact** : cache par point de présence, inactif sur `*.workers.dev`. **Dette DT-006** :
   `images` sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2 ou proxy)
-  avant tout affichage public. Version Graph à monter avant son retrait (~2 ans).
+  avant tout affichage public ; la page de test `/feed` les montre aux seuls comptes connectés,
+  exposition acceptée en phase de test. Version Graph à monter avant son retrait (~2 ans).
 
 ---
 

@@ -138,8 +138,16 @@ async function readMeta(config: MetaConfig): Promise<CachedOutcome> {
       ),
     };
   } catch (cause) {
+    // Already logged by the client.
     if (cause instanceof MetaUpstreamError) return { kind: 'unavailable' };
-    throw cause;
+    // A payload shape the projection does not expect (Meta format change):
+    // a cached failure rather than a 500 that every visitor would replay.
+    // Only the error class is logged, never Meta's content.
+    console.error(
+      'social: projection impossible',
+      cause instanceof Error ? cause.name : 'erreur inconnue',
+    );
+    return { kind: 'unavailable' };
   }
 }
 
