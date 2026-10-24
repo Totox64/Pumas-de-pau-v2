@@ -10,9 +10,7 @@
       <app-feed-carousel [images]="post.images" />
       }
       <div class="feed__body">
-        <p class="feed__meta">
-          {{ post.publishedAt | date: 'd MMM y, HH:mm' }}
-        </p>
+        <p class="feed__meta">{{ formatDate(post.publishedAt) }}</p>
         <h2 class="feed__title">{{ post.title }}</h2>
         @if (post.text) {
         <p class="feed__text">{{ post.text }}</p>

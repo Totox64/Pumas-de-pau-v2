@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -6,10 +5,11 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import type {
-  SocialNetwork,
-  SocialPost,
-  SocialPostsResponse,
+import {
+  CLUB_TIME_ZONE,
+  type SocialNetwork,
+  type SocialPost,
+  type SocialPostsResponse,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../../core/auth/api-base-url';
 import { Page } from '../../shared/page/page';
@@ -22,7 +22,7 @@ import { FeedCarousel } from './feed-carousel';
  */
 @Component({
   selector: 'app-feed',
-  imports: [Page, DatePipe, FeedCarousel],
+  imports: [Page, FeedCarousel],
   templateUrl: './feed.html',
   styleUrl: './feed.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +33,20 @@ export class Feed {
 
   protected readonly posts = signal<readonly SocialPost[] | null>(null);
   protected readonly failed = signal(false);
+  /** "24 oct. 2026, 16:24", club time, like the rest of the app. */
+  private readonly dateFormat = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: CLUB_TIME_ZONE,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  protected formatDate(iso: string): string {
+    return this.dateFormat.format(new Date(iso));
+  }
+
   protected readonly networkLabels: Record<SocialNetwork, string> = {
     facebook: 'Facebook',
     instagram: 'Instagram',
