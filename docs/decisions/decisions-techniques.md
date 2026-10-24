@@ -107,20 +107,23 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-09-25) · liens : DF-001, DF-004, DT-038 ·
+- 2026-08-09 · actée (révisée 2026-10-24) · liens : DF-001, DF-004, DT-038, DT-049 ·
   arbitrage humain
 - **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
   **côté API Worker** ; le front ne fait pas foi. Données personnelles de
-  mineurs **jamais servies à un visiteur non authentifié (`public`)**.
-  **Exception encadrée Web Push (DT-038)** : contenu chiffré de bout en bout
-  (RFC 8291) avant transit ; le push service du navigateur, potentiellement
-  hors UE, ne voit qu'endpoint, IP et horodatage, jamais le contenu en clair.
+  mineurs détenues par l'application **jamais servies à un visiteur non
+  authentifié (`public`)**. Deux **exceptions encadrées** : **Web Push (DT-038)**,
+  contenu chiffré de bout en bout (RFC 8291), le push service potentiellement hors
+  UE ne voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule
+  par le Worker du contenu que le club publie lui-même, rien persisté hors UE,
+  aucune donnée de l'application envoyée à Meta.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
-  une responsabilité serveur transverse ; l'exception Web Push reste bornée à
-  ce canal, jamais un précédent pour d'autres données.
+  une responsabilité serveur transverse ; chaque exception reste bornée à son canal,
+  jamais un précédent pour d'autres données ; les publications du club sur ses
+  réseaux relèvent de sa politique de publication (droit à l'image), pas de ce filtre.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée · liens : DF-001, DT-009, DT-014 · arbitrage humain
@@ -827,12 +830,35 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-049] Relais des réseaux sociaux : passe-plat Meta avec cache de bord
+- 2026-10-24 · actée · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
+- **Décision** : `GET /api/social/posts`, public, lit à la demande les posts de la Page
+  Facebook et les médias Instagram du club via l'API Graph Meta v26.0 (20 par réseau),
+  écarte les items incomplets et fusionne du plus récent au plus ancien. Résultat gardé
+  5 min, échec 1 min, dans le Cache API du Worker (clé versionnée sous l'origine). Rien en
+  D1 ni en KV, pas de Cron. Titre = première ligne non vide (80 caractères max). Jeton de
+  Page sans expiration en secret `META_PAGE_ACCESS_TOKEN`, identifiants publics en `[vars]` ;
+  jeton en en-tête `Authorization`, jamais dans l'URL ; corps d'erreur Meta ni relayé ni
+  journalisé. Sans jeton : 503 ; un réseau en échec : 502. App Meta en mode Développement,
+  accès standard (données du club seul : pas d'App Review).
+- **Pourquoi** : première brique du relais (PO-T2) voulue sans base ni tâche planifiée ; le
+  cache protège le quota horaire Meta, y compris pendant une panne.
+- **Écarté** : D1 + Cron (inutile en passe-plat) ; KV (jusqu'à 288 écritures/jour/env sur un
+  quota de 1 000 partagé avec les sessions, DT-002) ; plugin ou iframe Facebook (visiteurs
+  exposés à Meta) ; réponse partielle quand un réseau échoue (masquerait la panne).
+- **Impact** : cache par point de présence, inactif sur `*.workers.dev`. **Dette DT-006** :
+  `imageUrl` pointe sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2
+  ou proxy) avant tout affichage public. Version Graph à monter avant son retrait (~2 ans).
+  Jeton invalidé si l'admin change de mot de passe ou perd la Page : voir la doc de la feature.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
 |----|-------|------|
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
-| PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Ouvert. Piste : module Worker (fetch + cache KV), hors chemin critique du MVP |
+| PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; images hors CDN Meta (R2/proxy) et persistance différées |
 | PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle |
 | PO-T4 | Offline et cache du service worker (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader avant le chantier vitrine ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |

@@ -112,7 +112,7 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    servi par le Cloudflare Tunnel existant et du site existant (voir l'avertissement
    collision ci-dessous).
 
-5. **Secrets applicatifs du Worker `SESSION_SECRET` et `VAPID_PRIVATE_KEY`**
+5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY` et `META_PAGE_ACCESS_TOKEN`**
    (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
    `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier
    déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour tout env
@@ -132,6 +132,13 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    étape 2) ; le `403` qui suit une rotation n'est jamais purgé
    automatiquement. Jamais la clé privée dans `[env.*.vars]`
    (une var en clair écraserait le secret à chaque déploiement).
+   **Idem pour `META_PAGE_ACCESS_TOKEN`** (relais des réseaux sociaux,
+   DT-049) : poser le jeton de Page Meta via
+   `wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>` ; sa
+   génération est décrite dans
+   [`docs/features/reseaux-sociaux.md`](../../docs/features/reseaux-sociaux.md).
+   Sans lui, `GET /api/social/posts` répond 503 ; le reste de l'API n'en
+   dépend pas.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
 renseigner (le `.tfvars` est git-ignoré).
@@ -162,7 +169,8 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
    + `wrangler secret put SESSION_SECRET --env <e>`
    + paire VAPID de l'env (`node apps/api/tools/generer-cles-vapid.mjs`) :
    `wrangler secret put VAPID_PRIVATE_KEY --env <e>`, clé publique dans
-   `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5).
+   `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5)
+   + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` (cf. prérequis 5).
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
 4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
 5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou
