@@ -121,6 +121,19 @@ describe('client Graph API Meta', () => {
     expect(String(failure)).toContain('réponse inattendue');
   });
 
+  it('ignore les entrées de data qui ne sont pas des objets', async () => {
+    const post = {
+      id: 'p1',
+      created_time: '2026-10-18T14:24:27+0000',
+      permalink_url: 'https://www.facebook.com/p/1',
+    };
+    fetchMock.mockResolvedValue(
+      jsonResponse({ data: [null, 'texte', 42, post, ['tableau']] }),
+    );
+
+    await expect(fetchFacebookPosts(config, 20)).resolves.toEqual([post]);
+  });
+
   it('signale une panne réseau comme une erreur amont sans statut ni jeton', async () => {
     fetchMock.mockRejectedValue(new TypeError(`fetch failed for ${TOKEN}`));
 

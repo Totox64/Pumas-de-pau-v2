@@ -4,7 +4,8 @@
 Un endpoint **public** `GET /api/social/posts` relaie en passe-plat les
 derniers posts Facebook et Instagram du club sous la forme d'un flux unique
 normalisé, du plus récent au plus ancien ; un post publié sur les deux
-réseaux n'y figure qu'une fois. **Back seul** : pas de page front.
+réseaux n'y figure qu'une fois. Une page de **test** `/feed`, réservée aux comptes
+connectés, l'affiche.
 
 ## Pourquoi
 Le club veut une page qui regroupe ses publications Facebook et Instagram.
@@ -31,7 +32,8 @@ unique) et
 ## Comment ça marche
 
 ### Flux
-1. La route (`apps/api/src/routes/social.ts`) appelle `loadSocialPosts(env)`
+1. La route (`apps/api/src/routes/social.ts`) construit le cache de bord
+   (`edgeCache`) puis appelle `loadSocialPosts(env, cache)`
    (`apps/api/src/social/feed.ts`).
 2. Si le jeton ou l'un des deux identifiants manque : **non configuré**.
 3. Sinon lecture du Cache API du Worker (`caches.default`) sous la clé
@@ -72,12 +74,14 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
 
 ### Normalisation
 - **Titre** : Meta n'en fournit pas. Le titre est la première ligne non vide du
-  texte, tronquée à 80 caractères (comptés en points de code, sans jamais
-  couper un emoji) avec une ellipse, le texte gardant alors l'original
+  texte, tronquée à 80 caractères (comptés en graphèmes via `Intl.Segmenter` : un
+  drapeau, une séquence ZWJ ou un keycap n'est jamais coupé) avec une ellipse, le texte gardant alors l'original
   entier ; le reste devient le texte (`splitTitle`).
 - **Images** : jusqu'à 10 par post, dans l'ordre d'affichage, sans doublon
   (`SOCIAL_IMAGES_PER_POST`) ; Meta n'en envoie pas plus (`.limit(10)` sur
   les sous-pièces jointes et les enfants).
+- **Entrées invalides** : les entrées de `data` qui ne sont pas des objets sont
+  écartées dès la lecture (`readEdge`).
 - **Items incomplets** : un post ou un média sans identifiant, sans lien ou
   sans date lisible est écarté, le reste du flux est servi.
 - **Facebook** : un post sans `message` retombe sur son `story` ; un album
@@ -118,7 +122,10 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
 |-----------|---------|
 | Jeton ou identifiant absent | 503 `SOCIAL_NOT_CONFIGURED`, sans `Cache-Control` |
 | Meta en échec pour au moins un réseau | 502 `SOCIAL_UPSTREAM_UNAVAILABLE`, sans `Cache-Control` ; échec gardé 60 s en cache de bord |
-| OK | 200 `{ posts }` avec `Cache-Control: public, max-age=300` |
+| OK | 200 `{ posts }` avec `Cache-Control: public, max-age=60` (`SOCIAL_BROWSER_TTL_SECONDS`) |
+
+Le cache navigateur est court (60 s) parce que l'entrée du cache de bord
+servie peut déjà avoir près de 5 minutes.
 
 Pas de réponse partielle : un réseau en échec rend tout le flux indisponible,
 pour ne pas masquer la panne.
@@ -170,7 +177,13 @@ Procédure réalisée le 2026-10-24.
    fusionnés entre les deux réseaux, second appel servi par le cache de bord en 5 ms.
 
 ## Périmètre & limites connues
-- **Back seul** : pas de page front.
+- **Page `/feed` de test** (`apps/web/src/app/pages/feed/`) : réservée aux
+  comptes connectés (`authGuard`), parce que ses images sont chargées depuis le
+  CDN Meta (dette DT-049) ; le stakeholder a accepté cette exposition pour les
+  comptes connectés pendant la phase de test. Cartes avec petit carrousel
+  d'images (`feed-carousel.ts`), un lien par réseau, dates en français à
+  l'heure du club. Lien « Feed » dans la barre du haut et dans le menu mobile
+  (`app.html`). Sans tests front ; à réécrire avant tout affichage public.
 - **Passe-plat** : si Meta est en panne, l'endpoint répond 502 dès que le
   cache est vide ou expiré (rien n'est persisté pour servir une version
   ancienne).
@@ -205,6 +218,9 @@ Procédure réalisée le 2026-10-24.
   export dans `libs/shared-contracts/src/index.ts`.
 - API : `apps/api/src/routes/social.ts` (monté dans `apps/api/src/app.ts`),
   `apps/api/src/social/meta-graph.ts`, `normalize.ts`, `feed.ts`.
+- Front (page de test) : `apps/web/src/app/pages/feed/` (`feed.ts`,
+  `feed.html`, `feed.scss`, `feed-carousel.ts`), route `/feed` dans
+  `apps/web/src/app/app.routes.ts`, liens dans `apps/web/src/app/app.html`.
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`.
 - Décisions :
   [DT-049](../decisions/decisions-techniques.md#dt-049-relais-des-réseaux-sociaux--passe-plat-meta-avec-cache-de-bord),

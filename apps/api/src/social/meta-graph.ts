@@ -158,7 +158,13 @@ async function readEdge<T>(
     console.error(`meta: ${edge} réponse inattendue (${response.status})`);
     throw new MetaUpstreamError(edge, 'unexpected', response.status);
   }
-  return body.data as T[];
+  // Only objects can be items: anything else is dropped here rather than
+  // failing the projection.
+  return body.data.filter(isObject) as T[];
+}
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function hasDataArray(body: unknown): body is { data: unknown[] } {

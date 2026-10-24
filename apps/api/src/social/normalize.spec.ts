@@ -60,6 +60,25 @@ describe('splitTitle (première ligne = titre, reste = texte)', () => {
     expect(title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
+  it.each([
+    ['un drapeau', '🇫🇷'],
+    ['une séquence ZWJ', '👨‍👩‍👧'],
+    ['un keycap', '1️⃣'],
+  ])('ne coupe jamais %s en deux à la troncature', (_label, emoji) => {
+    const { title } = splitTitle(
+      'a'.repeat(SOCIAL_TITLE_MAX_LENGTH - 2) + emoji.repeat(3),
+    );
+    const graphemes = [
+      ...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(
+        title,
+      ),
+    ].map((g) => g.segment);
+
+    expect(graphemes).toHaveLength(SOCIAL_TITLE_MAX_LENGTH);
+    expect(graphemes.at(-2)).toBe(emoji);
+    expect(graphemes.at(-1)).toBe('…');
+  });
+
   it('compte un titre court riche en emojis comme non tronqué', () => {
     const line = '🔥'.repeat(SOCIAL_TITLE_MAX_LENGTH);
 

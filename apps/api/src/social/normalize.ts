@@ -29,10 +29,19 @@ export const SOCIAL_IMAGES_PER_POST = META_IMAGES_PER_POST;
  * gap, two posts are kept apart even with the same photo. */
 export const CROSS_POST_WINDOW_MS = 10 * 60 * 1000;
 
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme',
+});
+
+/** User-perceived characters: a flag, a ZWJ family or a keycap is one. */
+function graphemes(text: string): string[] {
+  return Array.from(GRAPHEME_SEGMENTER.segment(text), (part) => part.segment);
+}
+
 /**
  * Posts have no title on either network: the first non-empty line stands
  * in for it, the rest of the text follows. A title longer than
- * `SOCIAL_TITLE_MAX_LENGTH` characters (code points, so an emoji is never
+ * `SOCIAL_TITLE_MAX_LENGTH` characters (graphemes, so an emoji is never
  * cut in half) is cut with an ellipsis and the text then keeps the whole
  * original so nothing is lost.
  */
@@ -48,7 +57,7 @@ export function splitTitle(raw: string | undefined): {
     .slice(index + 1)
     .join('\n')
     .trim();
-  const characters = Array.from(firstLine);
+  const characters = graphemes(firstLine);
   if (characters.length <= SOCIAL_TITLE_MAX_LENGTH) {
     return { title: firstLine, text: rest };
   }

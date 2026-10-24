@@ -8,7 +8,7 @@ import { error } from '../http/responses';
 import {
   loadSocialPosts,
   socialCacheKey,
-  SOCIAL_CACHE_TTL_SECONDS,
+  SOCIAL_BROWSER_TTL_SECONDS,
   type SocialCache,
 } from '../social/feed';
 
@@ -17,7 +17,8 @@ import {
  * Instagram posts, read through Meta server side (`social/feed.ts`) and
  * served as one feed. **Public**, like the rest of the showcase: it relays
  * content the club already made public on its own networks and reads no
- * application data. Browser caching mirrors the edge cache window.
+ * application data. Browser caching stays short (1 min) on top of the
+ * edge cache window.
  */
 
 /**
@@ -59,7 +60,7 @@ export const socialRoute = new Hono<AppEnv>().get(
         const body: SocialPostsResponse = { posts: result.posts };
         c.header(
           'cache-control',
-          `public, max-age=${SOCIAL_CACHE_TTL_SECONDS}`,
+          `public, max-age=${SOCIAL_BROWSER_TTL_SECONDS}`,
         );
         return c.json(body);
       }

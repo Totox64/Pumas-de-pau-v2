@@ -26,6 +26,10 @@ import { fromFacebookPost, fromInstagramMedia, mergeFeeds } from './normalize';
 export const SOCIAL_CACHE_TTL_SECONDS = 300;
 export const SOCIAL_FAILURE_TTL_SECONDS = 60;
 
+/** Browser cache window: kept short because the edge entry served may
+ * already be up to `SOCIAL_CACHE_TTL_SECONDS` old. */
+export const SOCIAL_BROWSER_TTL_SECONDS = 60;
+
 /** Posts requested from each network on every refresh. */
 export const SOCIAL_POSTS_PER_NETWORK = 20;
 

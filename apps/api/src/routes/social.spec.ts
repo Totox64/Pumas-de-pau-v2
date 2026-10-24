@@ -55,11 +55,12 @@ describe('GET /api/social/posts (relais public des réseaux sociaux)', () => {
     vi.restoreAllMocks();
   });
 
-  it('répond 200 sans authentification avec le flux fusionné et un Cache-Control public de 5 minutes', async () => {
+  it('répond 200 sans authentification avec le flux fusionné et un Cache-Control navigateur court', async () => {
     const res = await createApp().request('/api/social/posts', {}, env);
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    // Short browser window: the edge entry may already be almost 5 min old.
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60');
     const body = (await res.json()) as { posts: { id: string }[] };
     expect(body.posts.map((p) => p.id)).toEqual(['i1', 'f1']);
   });
