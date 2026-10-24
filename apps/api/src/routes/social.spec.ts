@@ -85,7 +85,7 @@ describe('GET /api/social/posts (relais public des réseaux sociaux)', () => {
     );
 
     expect([...stored.keys()]).toEqual([
-      'https://app.pumas.test/__cache/social/posts/v1',
+      'https://app.pumas.test/__cache/social/posts/v3',
     ]);
     expect(second.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);

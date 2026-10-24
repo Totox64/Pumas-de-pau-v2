@@ -833,23 +833,23 @@ courant**, pas l'historique du raisonnement.
 ### [DT-049] Relais des réseaux sociaux : passe-plat Meta avec cache de bord
 - 2026-10-24 · actée · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
 - **Décision** : `GET /api/social/posts`, public, lit à la demande les posts de la Page
-  Facebook et les médias Instagram du club via l'API Graph Meta v26.0 (20 par réseau),
-  écarte les items incomplets et fusionne du plus récent au plus ancien. Résultat gardé
-  5 min, échec 1 min, dans le Cache API du Worker (clé versionnée sous l'origine). Rien en
-  D1 ni en KV, pas de Cron. Titre = première ligne non vide (80 caractères max). Jeton de
-  Page sans expiration en secret `META_PAGE_ACCESS_TOKEN`, identifiants publics en `[vars]` ;
-  jeton en en-tête `Authorization`, jamais dans l'URL ; corps d'erreur Meta ni relayé ni
-  journalisé. Sans jeton : 503 ; un réseau en échec : 502. App Meta en mode Développement,
-  accès standard (données du club seul : pas d'App Review).
+  Facebook et les médias Instagram du club via l'API Graph Meta v26.0 (20 par réseau, 10
+  images par album ou carrousel) et écarte les items incomplets. Un post publié sur les deux
+  réseaux (moins de 10 min d'écart et une photo commune, à défaut le même titre) est servi
+  une fois, avec un lien par réseau. Tri du plus récent au plus ancien. Résultat gardé 5 min,
+  échec 1 min, dans le Cache API du Worker (clé versionnée sous l'origine) ; rien en D1 ni
+  en KV. Titre = première ligne non vide (80 caractères max). Jeton de Page sans expiration en
+  secret `META_PAGE_ACCESS_TOKEN`, envoyé en en-tête, jamais dans l'URL ; corps d'erreur
+  Meta ni relayé ni journalisé. Sans jeton : 503 ; un réseau en échec : 502. App Meta en mode
+  Développement, accès standard (données du club seul : pas d'App Review).
 - **Pourquoi** : première brique du relais (PO-T2) voulue sans base ni tâche planifiée ; le
   cache protège le quota horaire Meta, y compris pendant une panne.
-- **Écarté** : D1 + Cron (inutile en passe-plat) ; KV (jusqu'à 288 écritures/jour/env sur un
-  quota de 1 000 partagé avec les sessions, DT-002) ; plugin ou iframe Facebook (visiteurs
-  exposés à Meta) ; réponse partielle quand un réseau échoue (masquerait la panne).
+- **Écarté** : D1 + Cron (inutile en passe-plat) ; KV (288 écritures/jour/env sur un quota de
+  1 000 partagé avec les sessions, DT-002) ; plugin ou iframe Facebook (visiteurs exposés à
+  Meta) ; réponse partielle (masquerait la panne) ; comparer le texte entier (légendes adaptées).
 - **Impact** : cache par point de présence, inactif sur `*.workers.dev`. **Dette DT-006** :
-  `imageUrl` pointe sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2
-  ou proxy) avant tout affichage public. Version Graph à monter avant son retrait (~2 ans).
-  Jeton invalidé si l'admin change de mot de passe ou perd la Page : voir la doc de la feature.
+  `images` sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2 ou proxy)
+  avant tout affichage public. Version Graph à monter avant son retrait (~2 ans).
 
 ---
 

@@ -33,6 +33,17 @@ export interface FacebookPost {
   readonly created_time?: string;
   readonly permalink_url?: string;
   readonly full_picture?: string;
+  readonly attachments?: { readonly data?: readonly FacebookAttachment[] };
+}
+
+/** Story attachment: a photo, a video (its poster frame) or an album whose
+ * photos are the sub-attachments. */
+export interface FacebookAttachment {
+  readonly media_type?: string;
+  readonly media?: { readonly image?: { readonly src?: string } };
+  readonly subattachments?: {
+    readonly data?: readonly FacebookAttachment[];
+  };
 }
 
 /** `GET /{ig-user-id}/media` item, as requested by `INSTAGRAM_MEDIA_FIELDS`. */
@@ -45,7 +56,19 @@ export interface InstagramMedia {
   readonly thumbnail_url?: string;
   readonly permalink?: string;
   readonly timestamp?: string;
+  /** Items of a `CAROUSEL_ALBUM`. */
+  readonly children?: { readonly data?: readonly InstagramChild[] };
 }
+
+/** One item of an Instagram carousel. */
+export type InstagramChild = Pick<
+  InstagramMedia,
+  'media_type' | 'media_url' | 'thumbnail_url'
+>;
+
+/** Images fetched per album or carousel; mirrors the cap applied by
+ * `normalize.ts` so Meta does not send more than is kept. */
+export const META_IMAGES_PER_POST = 10;
 
 export interface MetaConfig {
   readonly accessToken: string;
@@ -84,6 +107,7 @@ const FACEBOOK_POST_FIELDS = [
   'created_time',
   'permalink_url',
   'full_picture',
+  `attachments{media_type,media{image},subattachments.limit(${META_IMAGES_PER_POST}){media_type,media{image}}}`,
 ].join(',');
 
 const INSTAGRAM_MEDIA_FIELDS = [
@@ -94,6 +118,7 @@ const INSTAGRAM_MEDIA_FIELDS = [
   'thumbnail_url',
   'permalink',
   'timestamp',
+  `children.limit(${META_IMAGES_PER_POST}){media_type,media_url,thumbnail_url}`,
 ].join(',');
 
 async function readEdge<T>(

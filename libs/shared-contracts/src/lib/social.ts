@@ -7,11 +7,20 @@
 
 export type SocialNetwork = 'facebook' | 'instagram';
 
-/** One post as served to the front end, whatever its network. */
-export interface SocialPost {
-  /** Meta identifier of the post or media. */
-  readonly id: string;
+/** Where a post can be read on one network. */
+export interface SocialLink {
   readonly network: SocialNetwork;
+  /** Permanent link to the post on facebook.com / instagram.com. */
+  readonly permalink: string;
+}
+
+/**
+ * One post as served to the front end. A post published on both networks
+ * (cross-post) is served once, with one link per network.
+ */
+export interface SocialPost {
+  /** Meta identifier of the post or media the content is taken from. */
+  readonly id: string;
   /** Publication instant, ISO 8601 UTC. */
   readonly publishedAt: string;
   /** First non-empty line of the text, truncated to `SOCIAL_TITLE_MAX_LENGTH`
@@ -19,13 +28,14 @@ export interface SocialPost {
   readonly title: string;
   /** Text after the title line (may be empty). */
   readonly text: string;
-  /** Image served by Meta's CDN, `null` when the post has none. */
-  readonly imageUrl: string | null;
-  /** Permanent link to the post on facebook.com / instagram.com. */
-  readonly permalink: string;
+  /** Images served by Meta's CDN, in display order (album photos, carousel
+   * items, a video's poster frame); empty when the post has none. */
+  readonly images: readonly string[];
+  /** One link per network the post was published on, Facebook first. */
+  readonly links: readonly SocialLink[];
 }
 
-/** `GET /social/posts` response: most recent first, networks merged. */
+/** `GET /social/posts` response: most recent first, cross-posts merged. */
 export interface SocialPostsResponse {
   readonly posts: readonly SocialPost[];
 }

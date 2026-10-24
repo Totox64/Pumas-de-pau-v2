@@ -44,7 +44,7 @@ export interface SocialCache {
  * serves the previous shape from the cache.
  */
 export function socialCacheKey(origin: string): string {
-  return `${origin}/__cache/social/posts/v1`;
+  return `${origin}/__cache/social/posts/v3`;
 }
 
 export type SocialFeedResult =

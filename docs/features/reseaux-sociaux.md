@@ -3,7 +3,8 @@
 ## Résumé
 Un endpoint **public** `GET /api/social/posts` relaie en passe-plat les
 derniers posts Facebook et Instagram du club sous la forme d'un flux unique
-normalisé, du plus récent au plus ancien. **Back seul** : pas de page front.
+normalisé, du plus récent au plus ancien ; un post publié sur les deux
+réseaux n'y figure qu'une fois. **Back seul** : pas de page front.
 
 ## Pourquoi
 Le club veut une page qui regroupe ses publications Facebook et Instagram.
@@ -34,7 +35,7 @@ unique) et
    (`apps/api/src/social/feed.ts`).
 2. Si le jeton ou l'un des deux identifiants manque : **non configuré**.
 3. Sinon lecture du Cache API du Worker (`caches.default`) sous la clé
-   versionnée `${origin}/__cache/social/posts/v1` (`socialCacheKey`, hors de
+   versionnée `${origin}/__cache/social/posts/v3` (`socialCacheKey`, hors de
    toute vraie route). Un résultat présent et valide est servi tel quel,
    succès comme échec.
 4. Sinon appel en parallèle de l'API Graph Meta v26.0
@@ -55,12 +56,15 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
   sur un quota gratuit de 1 000 partagé avec les sessions.
 - **Portée** : cache **par point de présence**, **inactif sur `*.workers.dev`**
   (chaque appel y atteint Meta), absent en test unitaire.
-- **Version** : la clé est versionnée (`v1`) ; un changement de forme de
+- **Version** : la clé est versionnée (actuellement `v3`) ; un changement de forme de
   `SocialPost` la fait évoluer pour ne jamais servir l'ancienne forme.
 
 ### Contrat partagé (`libs/shared-contracts/src/lib/social.ts`)
-- `SocialPost` : `id`, `network` (`facebook` ou `instagram`), `publishedAt`
-  (ISO 8601 UTC), `title`, `text`, `imageUrl` (ou `null`), `permalink`.
+- `SocialPost` : `id`, `publishedAt` (ISO 8601 UTC), `title`, `text`,
+  `images` (liste ordonnée, vide sans image) et `links`.
+- `SocialLink` : `{ network, permalink }` avec `network` valant `facebook` ou
+  `instagram` ; `links` compte un lien par réseau où le post est publié,
+  Facebook en premier.
 - `SocialPostsResponse` : `{ posts: SocialPost[] }`.
 - `SOCIAL_ERROR_CODES` : `SOCIAL_NOT_CONFIGURED` (503) et
   `SOCIAL_UPSTREAM_UNAVAILABLE` (502).
@@ -69,12 +73,37 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
 ### Normalisation
 - **Titre** : Meta n'en fournit pas. Le titre est la première ligne non vide du
   texte, tronquée à 80 caractères (comptés en points de code, sans jamais
-  couper un emoji) avec une ellipse, le texte gardant alors l'original entier ; le reste devient le texte (`splitTitle`).
+  couper un emoji) avec une ellipse, le texte gardant alors l'original
+  entier ; le reste devient le texte (`splitTitle`).
+- **Images** : jusqu'à 10 par post, dans l'ordre d'affichage, sans doublon
+  (`SOCIAL_IMAGES_PER_POST`) ; Meta n'en envoie pas plus (`.limit(10)` sur
+  les sous-pièces jointes et les enfants).
 - **Items incomplets** : un post ou un média sans identifiant, sans lien ou
   sans date lisible est écarté, le reste du flux est servi.
-- **Facebook** : un post sans `message` retombe sur son `story`.
-- **Instagram** : une vidéo est représentée par sa vignette.
-- **Fusion** : tri du plus récent au plus ancien, sans dédoublonnage.
+- **Facebook** : un post sans `message` retombe sur son `story` ; un album
+  donne ses photos, une photo ou une vidéo l'image de sa pièce jointe, à
+  défaut `full_picture`.
+- **Instagram** : un carrousel donne chacun de ses éléments ; une vidéo est
+  représentée par sa vignette, jamais par le fichier vidéo ; un carrousel sans
+  élément exploitable retombe sur l'image propre du média.
+- **Pièces jointes Facebook** : seule l'image (`media{image}`) est demandée à
+  Meta pour les pièces jointes.
+- **Fusion des doublons** (`mergeFeeds` dans `normalize.ts`) : un même
+  contenu publié sur les deux réseaux est servi une seule fois.
+  - Un post Facebook et un post Instagram sont le même contenu (`isCrossPost`)
+    s'ils sont publiés à moins de 10 minutes d'écart
+    (`CROSS_POST_WINDOW_MS`) **et** partagent une photo (même nom de fichier
+    d'image, quels que soient l'hôte et la query signée du CDN), ou, à défaut
+    de photo commune, ont le même titre non vide (comparé sur les lettres et
+    chiffres seuls, sans casse ni emoji ni ponctuation).
+  - Les paires sont formées de la plus proche à la plus lointaine dans le
+    temps ; chaque post rejoint au plus un autre.
+  - Le post fusionné reprend le contenu de celui qui a le plus d'images
+    (Facebook à égalité), la date la plus ancienne des deux et les liens des
+    deux (`combine`).
+  - Deux albums aux photos différentes et aux titres différents restent
+    séparés.
+- **Tri** : du plus récent au plus ancien.
 
 ### Sécurité du client Meta
 - Le jeton voyage dans l'en-tête `Authorization: Bearer`, **jamais dans
@@ -99,7 +128,7 @@ pour ne pas masquer la panne.
 
 ```
 curl http://localhost:8788/api/social/posts
-# { "posts": [ { id, network, publishedAt, title, text, imageUrl, permalink }, ... ] }
+# { "posts": [ { id, publishedAt, title, text, images, links: [{ network, permalink }] }, ... ] }
 ```
 
 ### Exploitation : obtenir et installer le jeton Meta
@@ -137,8 +166,8 @@ Procédure réalisée le 2026-10-24.
    `META_INSTAGRAM_ACCOUNT_ID`) sont déjà en `[vars]` de chaque environnement.
    Sans secret, l'endpoint répond 503 `SOCIAL_NOT_CONFIGURED`.
 6. **Vérification** : `curl http://localhost:8788/api/social/posts` renvoie
-   `{ posts: [...] }`. Smoke test du 2026-10-24 : 40 posts, les deux réseaux,
-   second appel servi par le cache de bord en 5 ms.
+   `{ posts: [...] }`. Smoke test du 2026-10-24 : 40 posts lus, 30 servis dont 10
+   fusionnés entre les deux réseaux, second appel servi par le cache de bord en 5 ms.
 
 ## Périmètre & limites connues
 - **Back seul** : pas de page front.
@@ -147,14 +176,26 @@ Procédure réalisée le 2026-10-24.
   ancienne).
 - **Cache par point de présence** : chaque point de présence interroge Meta
   séparément, et rien n'est mis en cache sur `*.workers.dev`.
-- **Doublons** : un post publié sur les deux réseaux apparaît deux fois, pas de
-  dédoublonnage.
-- **Dette assumée (DT-006)** : les `imageUrl` pointent sur le CDN Meta, **hors
+- **Fusion heuristique** : deux posts distincts, publiés à moins de 10 minutes
+  d'écart avec une photo en commun ou, à défaut, le même titre, sont
+  fusionnés ; un même contenu republié avec un autre titre et d'autres photos,
+  ou à plus de 10 minutes d'écart, reste en deux posts.
+- **Photo commune reconnue au nom de fichier** : la même photo garde le même
+  nom de fichier sur les CDN Facebook et Instagram, comportement que Meta ne
+  documente pas. S'il change, la fusion retombe sur le titre ; des doublons qui
+  réapparaissent viennent de là.
+- **Bas de liste** : chaque réseau est lu sur ses 20 derniers posts ; le
+  partenaire d'un post publié sur les deux réseaux peut sortir de cette
+  fenêtre d'un côté, et ce post apparaît alors deux fois en fin de flux.
+- **Dette assumée (DT-006)** : les `images` pointent sur le CDN Meta, **hors
   UE**. À recopier dans R2 ou à proxifier **avant tout affichage public**.
   Ces URL sont signées et périssables côté Meta ; le cache de 5 minutes reste
   en deçà de leur durée de vie.
 - **Jeton à régénérer à la main** quand il est invalidé (voir l'exploitation).
 - 20 posts par réseau, sans pagination.
+- **Poids de la réponse** : avec les albums et carrousels, la réponse réelle
+  pèse environ 90 Ko (vérifié le 2026-10-24 : 30 posts servis après fusion,
+  dont 16 avec plusieurs images).
 - **Version de l'API Graph figée** (`v26.0`) : Meta retire chaque version
   environ deux ans après sa sortie ; la monter avant, sinon l'endpoint répond
   502.

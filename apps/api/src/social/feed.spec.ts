@@ -131,12 +131,13 @@ describe('loadSocialPosts (passe-plat Meta avec cache de bord)', () => {
     expect(result.posts.map((p) => p.id)).toEqual(['i1', 'f1']);
     expect(result.posts[1]).toEqual({
       id: 'f1',
-      network: 'facebook',
       publishedAt: '2026-10-18T14:24:27.000Z',
       title: 'Facebook',
       text: 'corps',
-      imageUrl: 'https://scontent.xx.fbcdn.net/f1.jpg',
-      permalink: 'https://www.facebook.com/p/1',
+      images: ['https://scontent.xx.fbcdn.net/f1.jpg'],
+      links: [
+        { network: 'facebook', permalink: 'https://www.facebook.com/p/1' },
+      ],
     });
     const urls = fetchMock.mock.calls.map(([u]) => new URL(u as string));
     expect(urls).toHaveLength(2);
@@ -150,7 +151,7 @@ describe('loadSocialPosts (passe-plat Meta avec cache de bord)', () => {
 
   it('versionne la clé de cache sous l’origine de la requête', () => {
     expect(socialCacheKey(ORIGIN)).toBe(
-      'https://app.pumas.test/__cache/social/posts/v1',
+      'https://app.pumas.test/__cache/social/posts/v3',
     );
   });
 

@@ -58,7 +58,7 @@ describe('client Graph API Meta', () => {
       `${META_GRAPH_BASE_URL}/628171470692791/posts`,
     );
     expect(url.searchParams.get('fields')).toBe(
-      'id,message,story,created_time,permalink_url,full_picture',
+      'id,message,story,created_time,permalink_url,full_picture,attachments{media_type,media{image},subattachments.limit(10){media_type,media{image}}}',
     );
     expect(url.searchParams.get('limit')).toBe('20');
     expect(url.searchParams.has('access_token')).toBe(false);
@@ -77,7 +77,7 @@ describe('client Graph API Meta', () => {
       `${META_GRAPH_BASE_URL}/17841437173443177/media`,
     );
     expect(url.searchParams.get('fields')).toBe(
-      'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp',
+      'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children.limit(10){media_type,media_url,thumbnail_url}',
     );
     expect(url.searchParams.get('limit')).toBe('20');
     expect(url.searchParams.has('access_token')).toBe(false);
