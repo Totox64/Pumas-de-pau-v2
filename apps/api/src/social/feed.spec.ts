@@ -185,12 +185,18 @@ describe('loadSocialPosts (passe-plat Meta avec cache de bord)', () => {
     );
 
     expect(await loadSocialPosts(env, cache)).toEqual({ kind: 'unavailable' });
-    expect(await loadSocialPosts(env, cache)).toEqual({ kind: 'unavailable' });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
       'social: projection impossible',
       'TypeError',
     );
+
+    vi.advanceTimersByTime((SOCIAL_FAILURE_TTL_SECONDS - 1) * 1000);
+    expect(await loadSocialPosts(env, cache)).toEqual({ kind: 'unavailable' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(2 * 1000);
+    await loadSocialPosts(env, cache);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('garde un échec Meta 60 s pour ne pas relancer Meta à chaque visiteur', async () => {

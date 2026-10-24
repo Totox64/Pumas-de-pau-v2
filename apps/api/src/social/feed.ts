@@ -55,7 +55,8 @@ export type SocialFeedResult =
   | { readonly kind: 'ok'; readonly posts: readonly SocialPost[] }
   /** No token or account id on this environment. */
   | { readonly kind: 'not-configured' }
-  /** Meta refused or did not answer for at least one network. */
+  /** Meta refused, did not answer, or sent a payload the projection cannot
+   * read, for at least one network. */
   | { readonly kind: 'unavailable' };
 
 type CachedOutcome = Extract<SocialFeedResult, { kind: 'ok' | 'unavailable' }>;
