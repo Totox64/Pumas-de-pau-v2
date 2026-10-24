@@ -121,7 +121,7 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
 | Situation | Réponse |
 |-----------|---------|
 | Jeton ou identifiant absent | 503 `SOCIAL_NOT_CONFIGURED`, sans `Cache-Control` |
-| Meta en échec, ou réponse dans un format que la projection ne sait pas lire, pour au moins un réseau | 502 `SOCIAL_UPSTREAM_UNAVAILABLE`, sans `Cache-Control` ; échec gardé 60 s en cache de bord ; jamais le contenu de Meta dans les logs (statut HTTP pour un refus de Meta, classe d'erreur si Meta est injoignable ou si le format est illisible) |
+| Meta en échec, ou réponse dans un format que la projection ne sait pas lire, pour au moins un réseau | 502 `SOCIAL_UPSTREAM_UNAVAILABLE`, sans `Cache-Control` ; échec gardé 60 s en cache de bord ; jamais le contenu de Meta dans les logs (statut HTTP pour un refus ou une réponse sans tableau `data`, classe d'erreur si Meta est injoignable ou si la projection échoue) |
 | OK | 200 `{ posts }` avec `Cache-Control: public, max-age=60` (`SOCIAL_BROWSER_TTL_SECONDS`) |
 
 Le cache navigateur est court (60 s) parce que l'entrée du cache de bord
