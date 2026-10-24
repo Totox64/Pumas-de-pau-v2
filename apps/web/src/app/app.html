@@ -43,6 +43,18 @@
       >
         Événements
       </a>
+      } @if (auth.isAuthenticated()) {
+      <!-- Social relay test page (DT-049), logged-in users only. -->
+      <a
+        mat-list-item
+        routerLink="/feed"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-feed"
+        (click)="closeDrawer()"
+      >
+        Feed
+      </a>
       } @if (isBureauAdmin()) {
       <a
         mat-list-item
@@ -176,6 +188,17 @@
             data-testid="nav-events"
           >
             Événements
+          </a>
+          } @if (auth.isAuthenticated()) {
+          <!-- Social relay test page (DT-049), logged-in users only. -->
+          <a
+            routerLink="/feed"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-feed"
+          >
+            Feed
           </a>
           } @if (isBureauAdmin()) {
           <a

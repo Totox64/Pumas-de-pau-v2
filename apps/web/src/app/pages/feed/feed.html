@@ -1,0 +1,36 @@
+<!-- Test page of the social networks relay (DT-049). -->
+<app-page width="wide" kicker="Test" heading="Fil Facebook et Instagram">
+  @if (failed()) {
+  <p role="alert">Impossible de charger les posts.</p>
+  } @else if (posts(); as list) {
+  <ul class="feed">
+    @for (post of list; track post.id) {
+    <li class="feed__card">
+      @if (post.images.length > 0) {
+      <app-feed-carousel [images]="post.images" />
+      }
+      <div class="feed__body">
+        <p class="feed__meta">
+          {{ post.publishedAt | date: 'd MMM y, HH:mm' }}
+        </p>
+        <h2 class="feed__title">{{ post.title }}</h2>
+        @if (post.text) {
+        <p class="feed__text">{{ post.text }}</p>
+        }
+        <p class="feed__links">
+          @for (link of post.links; track link.network) {
+          <a [href]="link.permalink" target="_blank" rel="noopener noreferrer">
+            Voir sur {{ networkLabels[link.network] }}
+          </a>
+          }
+        </p>
+      </div>
+    </li>
+    } @empty {
+    <li>Aucun post.</li>
+    }
+  </ul>
+  } @else {
+  <p>Chargement…</p>
+  }
+</app-page>
