@@ -3,7 +3,7 @@ import type { DiplomaCode } from './officials';
 
 /**
  * Authentication & authorisation contract shared by the front end
- * (`apps/web`) and the back end (`apps/api`) — DT-013 boundary.
+ * (`apps/club`) and the back end (`apps/api`) — DT-013 boundary.
  *
  * Single source of truth for the **cumulative roles** (DF-001 revised): an
  * account carries a **list** of independent roles, **empty allowed**. The

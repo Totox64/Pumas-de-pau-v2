@@ -182,7 +182,7 @@ reçu sur une route publique, il efface seulement la session locale.
 ## Comment l'utiliser
 - Utilisateur : menu du compte → « Mon profil », modifier puis enregistrer ;
   carte « Mot de passe » sous les informations du club.
-- Front : `ProfileService` (`apps/web/src/app/core/profile/`) porte les appels
+- Front : `ProfileService` (`apps/club/src/app/core/profile/`) porte les appels
   `/profil`.
 - `GET /auth/me` renvoie le résumé de session (rôles figés), pas le profil
   complet.
@@ -207,10 +207,10 @@ reçu sur une route publique, il efface seulement la session locale.
   `migrations/0012_session_generation.sql`.
 - Contrat : `libs/shared-contracts/src/lib/profile.ts`, `auth.ts`,
   `birth-date.ts`.
-- Front : `apps/web/src/app/pages/profile/` (`profile`, `profile-club-info`,
+- Front : `apps/club/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `password-change`),
-  `apps/web/src/app/core/profile/profile.service.ts`,
-  `apps/web/src/app/shared/account-menu/`, `apps/web/src/app/pages/home/`.
+  `apps/club/src/app/core/profile/profile.service.ts`,
+  `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/home/`.
 - Décisions : DF-012, DF-006, DT-046, DT-048, DT-023, DT-006, DT-043.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).

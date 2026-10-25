@@ -17,7 +17,7 @@ rappel textuel. Décidé et détaillé dans
 
 ## Comment ça marche (vue d'ensemble)
 
-### Détection plateforme et état d'installation (`apps/web/src/app/core/pwa/`)
+### Détection plateforme et état d'installation (`apps/club/src/app/core/pwa/`)
 - `plateforme.ts` (`detecterPlateforme`) : heuristique **assumée**, jamais une
   décision de droit (DT-006) — User-Agent Android / iOS, plus le cas de
   l'iPad en mode « site de bureau » (se présente en `MacIntel` **tactile**).
@@ -51,7 +51,7 @@ rappel textuel. Décidé et détaillé dans
   page en barre compacte). Voir aussi
   [`identite-et-droits.md`](identite-et-droits.md#intégration-au-shell).
 
-### Page `/installation` (`apps/web/src/app/pages/installation/`)
+### Page `/installation` (`apps/club/src/app/pages/installation/`)
 Route publique (`app.routes.ts`), lazy-loadée, titre « Installer
 l'application ». Composant `Installation`, en-tête `app-page` (DT-041, voir
 [`theme-club.md`](theme-club.md)) : sur-titre « Application », bascule d'OS
@@ -65,7 +65,7 @@ dans les actions de l'en-tête :
   de `/notifications` (lien direct vers le guide iOS).
 - `etapes` (computed) : lit `ETAPES[osChoisi()]` dans `installation.etapes.ts`
   — 4 étapes par OS (titre, texte autoporteur, illustration SVG statique sous
-  `apps/web/public/installation/`, `alt` descriptif), servies hors bundle
+  `apps/club/public/installation/`, `alt` descriptif), servies hors bundle
   (DT-022) et mises en cache par le service worker (DT-014). 8 SVG d'étapes
   (`android-1-menu` … `android-4-accueil`, `ios-1-partager` …
   `ios-4-accueil`) plus `pumas-icone.svg` pour l'encart « déjà installée »
@@ -88,7 +88,7 @@ dans les actions de l'en-tête :
   sélecteur, encarts et guide par un message + icône de l'app
   (`pumas-icone.svg`) + lien retour accueil.
 
-### Type et constantes partagés (`apps/web/src/app/core/pwa/guide-installation.ts`)
+### Type et constantes partagés (`apps/club/src/app/core/pwa/guide-installation.ts`)
 Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `estOs`
 (valeur de `?os=` reconnue) et la constante `ICONE_APP` (chemin de l'icône de
 l'app) vivent dans `core/pwa/`, hors de `installation.etapes.ts` : ils sont
@@ -104,7 +104,7 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
   (un parent doit pouvoir installer l'app avant d'en avoir un).
 - **Ajouter/mettre à jour une étape de guide** : éditer `ETAPES` dans
   `installation.etapes.ts` (titre, texte, `image`, `alt`) et déposer le SVG
-  correspondant dans `apps/web/public/installation/`.
+  correspondant dans `apps/club/public/installation/`.
 - **Lien profond vers un guide** : `/installation?os=ios` ou `?os=android`
   présélectionne le guide correspondant (priorité sur la détection de
   plateforme) ; toute autre valeur, ou l'absence du paramètre, laisse la
@@ -131,14 +131,14 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
 - Liens DT-037 : DT-006 (autorisation serveur), DT-009 (PWA/mobile-first),
   DT-014 (cache du service worker), DT-022 (budget de bundle), DT-030
   (icônes Material).
-- Code : `apps/web/src/app/core/pwa/plateforme.ts`,
-  `apps/web/src/app/core/pwa/installation.service.ts`,
-  `apps/web/src/app/core/pwa/guide-installation.ts` (type `Os`, `estOs`,
+- Code : `apps/club/src/app/core/pwa/plateforme.ts`,
+  `apps/club/src/app/core/pwa/installation.service.ts`,
+  `apps/club/src/app/core/pwa/guide-installation.ts` (type `Os`, `estOs`,
   `ICONE_APP`, partagés avec `/notifications`),
-  `apps/web/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
-  `installation.etapes.ts`), `apps/web/public/installation/*.svg`,
-  `apps/web/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
-  `apps/web/src/app/app.routes.ts` (route `/installation`).
+  `apps/club/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
+  `installation.etapes.ts`), `apps/club/public/installation/*.svg`,
+  `apps/club/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
+  `apps/club/src/app/app.routes.ts` (route `/installation`).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) pour
   l'intégration complète du shell de navigation.
 

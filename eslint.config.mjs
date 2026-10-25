@@ -21,11 +21,11 @@ export default [
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
           depConstraints: [
-            // Frontieres de modules (DT-013) : apps/web et apps/api ne
-            // partagent QUE via libs/shared-contracts ; aucun import app<->app.
+            // Module boundaries (DT-013): apps/club, apps/web and apps/api
+            // share ONLY through the scope:shared libs; no app<->app import.
             //
-            // Contrainte de type : une app ne peut dependre que de libs
-            // (type:lib), jamais d'une autre app (type:app).
+            // Type constraint: an app may only depend on libs (type:lib),
+            // never on another app (type:app).
             {
               sourceTag: 'type:app',
               onlyDependOnLibsWithTags: ['type:lib'],
@@ -34,7 +34,11 @@ export default [
               sourceTag: 'type:lib',
               onlyDependOnLibsWithTags: ['type:lib'],
             },
-            // Contrainte de scope : web et api ne voient que le scope partage.
+            // Scope constraint: club, web and api only see the shared scope.
+            {
+              sourceTag: 'scope:club',
+              onlyDependOnLibsWithTags: ['scope:club', 'scope:shared'],
+            },
             {
               sourceTag: 'scope:web',
               onlyDependOnLibsWithTags: ['scope:web', 'scope:shared'],
@@ -66,7 +70,7 @@ export default [
     // Override or add rules here
     rules: {},
   },
-  // Prettier gere la mise en forme (DT-036) : desactive les regles ESLint
-  // stylistiques qui entreraient en conflit. Doit rester en dernier.
+  // Prettier handles formatting (DT-036): disables the stylistic ESLint rules
+  // that would conflict with it. Must stay last.
   eslintConfigPrettier,
 ];

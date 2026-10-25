@@ -196,7 +196,7 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-013] Structure du monorepo et frontières de modules
 - 2026-08-16 · actée · liens : DT-001, DT-015, DT-023
-- **Décision** : `apps/web` (SPA Angular + Material + PWA), `apps/api` (Worker
+- **Décision** : `apps/club` (SPA Angular + Material + PWA), `apps/api` (Worker
   Hono), `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
   `infra/terraform`, `migrations/` (schéma D1), `.github/workflows/`. **Règle** :
   `web` et `api` ne partagent **que** via `shared-contracts` ; aucun import
@@ -323,7 +323,7 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
 - 2026-08-17 · actée (révisée 2026-10-17) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : initial `maximumWarning` **670 kB**,
+- **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Tout
   relèvement est justifié en revue et escaladé s'il traduit une dérive ;
   priorité aux mitigations (lazy-loading, imports Material ciblés,
@@ -432,7 +432,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
 - 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
 - **Décision** : aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'` (identique
-  à la prod) et ajouter un proxy dev-server `apps/web/proxy.conf.json` mappant
+  à la prod) et ajouter un proxy dev-server `apps/club/proxy.conf.json` mappant
   `/api` → `http://127.0.0.1:8787` (`wrangler dev`), **sans réécriture de chemin**
   (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les deux process
   (front :4200 + Worker :8787) via un target nx `run-commands` (`parallel`,
@@ -451,7 +451,7 @@ courant**, pas l'historique du raisonnement.
 - 2026-09-04 · actée · liens : DT-006, DT-022, DT-031, US-BUG-001
 - **Décision** : charger **Material Icons « classique »** (font-set défaut de
   `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
-  `apps/web/public/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
+  `apps/club/public/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
   `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
   `.material-icons` dans un fichier dédié `styles/theme/_icons.scss`. Binaire
   obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec.
@@ -593,11 +593,11 @@ courant**, pas l'historique du raisonnement.
 - 2026-09-23 · actée · liens : DT-006, DT-009, DT-014, DT-022, DT-030 · arbitrage humain
 - **Décision** : l'OS mobile est déduit côté client (User-Agent Android / iOS,
   plus `MacIntel` tactile pour l'iPad en mode bureau) ; un service racine
-  (`apps/web/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
+  (`apps/club/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
   plateforme, mode standalone et disponibilité du prompt en signaux. Le bouton
   « Installer » du shell n'apparaît qu'en format compact **et** sur Android/iOS
   **et** hors mode standalone ; la page `/installation` est publique et guide
-  par illustrations SVG statiques (`apps/web/public/installation/`).
+  par illustrations SVG statiques (`apps/club/public/installation/`).
 - **Pourquoi** : public mobile et non technique (DT-009, DF-001) : il faut un
   chemin d'installation guidé, avec le prompt natif quand le navigateur l'offre.
 - **Écarté** : `navigator.userAgentData` seul (absent sur iOS et Firefox) ;
@@ -669,7 +669,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-041] Modèle de page : composant `app-page`
 - 2026-10-11 · actée · liens : DT-009, DT-010, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
 - **Décision** : toute page routée se construit dans `<app-page>`
-  (`apps/web/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
+  (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
   charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
   (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
@@ -795,7 +795,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
 - 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
 - **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
-  (`apps/web/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
+  (`apps/club/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
   renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
   (contrat `ConfirmDialogData`) par une fonction dédiée, testée à côté de sa page. Aucun
   dialogue de confirmation propre à une page.

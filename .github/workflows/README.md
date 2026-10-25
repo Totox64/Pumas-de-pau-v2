@@ -3,7 +3,7 @@
 **Rôle (DT-001/003)** : GitHub Actions exécute **build + lint + test** (via
 `nx affected`) et pilote le **déploiement** :
 
-- **Cloudflare Pages** pour le front (`apps/web`) ;
+- **Cloudflare Pages** pour le front (`apps/club`) ;
 - **`wrangler deploy`** pour le Worker (`apps/api`) ;
 - **migrations D1** en CI (frontière DT-003 : ni Terraform, ni build ne jouent
   les migrations).

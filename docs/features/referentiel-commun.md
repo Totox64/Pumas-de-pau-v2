@@ -132,8 +132,8 @@ référencent en plus optionnellement une catégorie et des équipes depuis
 `migrations/0004_comptes.sql` (voir [`comptes.md`](comptes.md)).
 
 ## Écrans front (bureau-admin)
-`apps/web/src/app/pages/reference-data/**`, consommant le service HTTP
-`apps/web/src/app/core/referentiel/referentiel.service.ts` (même convention
+`apps/club/src/app/pages/reference-data/**`, consommant le service HTTP
+`apps/club/src/app/core/referentiel/referentiel.service.ts` (même convention
 que `core/auth/auth.service.ts`) :
 
 | Route | Écran | Contenu |
@@ -231,9 +231,9 @@ incrément ultérieur si le besoin le justifie.
 - Back : `apps/api/src/routes/referentiel.ts`, `apps/api/src/referentiel/`
   (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`).
-- Front : `apps/web/src/app/core/referentiel/referentiel.service.ts`,
-  `apps/web/src/app/pages/reference-data/` (`reference-data-home/`,
-  `categories/`, `teams/`, `players/`, `roster/`), `apps/web/src/app/app.routes.ts`.
+- Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
+  `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
+  `categories/`, `teams/`, `players/`, `roster/`), `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
   catégorie/équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements) et
