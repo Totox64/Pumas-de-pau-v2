@@ -30,7 +30,14 @@ function main(file) {
     );
     return 2;
   }
-  if (plan === null || typeof plan !== 'object' || Array.isArray(plan)) {
+  // Terraform omits `resource_changes` when nothing changes, so only its
+  // type is checked here when present.
+  if (
+    plan === null ||
+    typeof plan !== 'object' ||
+    typeof plan.format_version !== 'string' ||
+    ('resource_changes' in plan && !Array.isArray(plan.resource_changes))
+  ) {
     console.error(`::error::${file} n'est pas un plan Terraform JSON.`);
     return 2;
   }

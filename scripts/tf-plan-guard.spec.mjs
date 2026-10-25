@@ -11,6 +11,7 @@ const CLI = path.join(
 );
 
 const plan = (...changes) => ({
+  format_version: '1.2',
   resource_changes: changes.map(([address, actions]) => ({
     address,
     change: { actions },
@@ -25,6 +26,21 @@ describe('tf-plan-guard — refuse tout plan destructeur', () => {
       ),
     ).toEqual([]);
     expect(destructiveChanges({})).toEqual([]);
+  });
+
+  it('un déplacement (moved) sans action passe', () => {
+    expect(
+      destructiveChanges({
+        format_version: '1.2',
+        resource_changes: [
+          {
+            address: 'new.addr',
+            previous_address: 'old.addr',
+            change: { actions: ['no-op'] },
+          },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('delete et replace (dans les deux ordres) sont signalés avec leur adresse', () => {
@@ -55,6 +71,13 @@ describe('tf-plan-guard — refuse tout plan destructeur', () => {
         JSON.stringify(plan(['a.ok', ['create']], ['b.gone', ['delete']])),
       );
       fs.writeFileSync(notJson, 'not json');
+      const notAPlan = path.join(dir, 'not-a-plan.json');
+      const badChanges = path.join(dir, 'bad-changes.json');
+      fs.writeFileSync(notAPlan, JSON.stringify({ foo: 1 }));
+      fs.writeFileSync(
+        badChanges,
+        JSON.stringify({ format_version: '1.2', resource_changes: {} }),
+      );
 
       const run = (file) => spawnSync(process.execPath, [CLI, file]);
 
@@ -63,8 +86,11 @@ describe('tf-plan-guard — refuse tout plan destructeur', () => {
       const destructiveRun = run(destructive);
       expect(destructiveRun.status).toBe(1);
       expect(destructiveRun.stdout.toString()).toContain('b.gone');
+      expect(destructiveRun.stdout.toString()).not.toContain('a.ok');
 
       expect(run(notJson).status).toBe(2);
+      expect(run(notAPlan).status).toBe(2);
+      expect(run(badChanges).status).toBe(2);
       expect(run(path.join(dir, 'missing.json')).status).toBe(2);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
