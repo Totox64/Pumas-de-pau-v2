@@ -13,7 +13,8 @@ import { roleGuard } from './core/auth/role.guard';
  *   sent to the `retour` page when it is safe (DT-039), to the home page
  *   otherwise.
  * - `/installation` (PWA guide, DT-037): public.
- * - `/profil` (self-service profile) and `/notifications` (per-device Web Push setting): logged-in users
+ * - `/profil` (self-service profile), `/notifications` (per-device Web Push setting)
+ *   and `/feed` (social relay test page, DT-049): logged-in users
  *   (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` needs `bureau-admin`,
  *   `/comptes` needs `bureau-admin`, `/evenements`
@@ -82,6 +83,14 @@ export const appRoutes: Route[] = [
       import('./pages/notifications/notifications').then(
         (m) => m.Notifications,
       ),
+  },
+  {
+    // Test page of the social networks relay (DT-049). Logged-in users only:
+    // its images still come from Meta's CDN, not allowed on a public page.
+    path: 'feed',
+    title: 'Fil des réseaux sociaux',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/feed/feed').then((m) => m.Feed),
   },
   {
     // Open to any role (independent roles, any one is enough), aligned with

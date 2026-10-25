@@ -43,11 +43,19 @@ compatibility_date = "2026-08-16"
 #    [env.*.vars]. Une paire par env : node apps/api/tools/generer-cles-vapid.mjs
 #    wrangler avertit que SESSION_SECRET et VAPID_PRIVATE_KEY manquent dans
 #    [env.*.vars] : avertissement ATTENDU, a ignorer (ce sont des secrets).
+# ── Relais des reseaux sociaux (src/social, DT-049). META_PAGE_ACCESS_TOKEN
+#    est un SECRET Worker par env (meme regle que SESSION_SECRET) :
+#      wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>
+#    En local : apps/api/.dev.vars (gitignore). Absent, GET /api/social/posts
+#    repond 503 « non configure ». Les identifiants de la Page Facebook et du
+#    compte Instagram professionnel du club sont publics : ils vont en [vars].
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 VAPID_PUBLIC_KEY = "BN9EhKdMFS_P_LcdLlNflAaUuqmyDZ4DD-eNDJXXgxE-asozRq-ZurxbOzAIvFcnCRRCywdtpyMDIJWcBOxL8V8"
 VAPID_PRIVATE_KEY = "5FCTirKFK9L4XmUYnwkSakDeSax-x2OWwWGJFMpKRh8" # dev local uniquement
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
+META_FACEBOOK_PAGE_ID = "628171470692791"
+META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 
 # ── Cron Trigger : vidage de la file push (push_outbox, DT-043) chaque
 #    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
@@ -87,8 +95,8 @@ binding = "MEDIA"
 bucket_name = "pumas-media"
 
 # ── Environnement dev (banc de test des PR). Ressources isolées (naming.md).
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY) sont poses via `wrangler
-#    secret put --env dev` (voir en-tete) et ne doivent JAMAIS figurer dans
+#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN)
+#    sont poses via `wrangler secret put --env dev` (voir en-tete) et ne doivent JAMAIS figurer dans
 #    [env.dev.vars] : une var en clair homonyme ecraserait le secret a chaque
 #    deploy. Seules des variables NON secretes y vivent.
 [env.dev]
@@ -99,6 +107,8 @@ name = "pumas-api-dev"
 [env.dev.vars]
 VAPID_PUBLIC_KEY = "BIexwt8rHHw5mLkPOlZUObi2huOZL3WCkVb3DdKpOipVSjSgiUyw6_5q1JpVKMDzM5YIMsK12nnJCQD3Y1wW8pU"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
+META_FACEBOOK_PAGE_ID = "628171470692791"
+META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 
 [[env.dev.d1_databases]]
 binding = "DB"
@@ -119,8 +129,8 @@ binding = "MEDIA"
 bucket_name = "pumas-media-dev"
 
 # ── Environnement staging (reflet permanent de main). Ressources isolées.
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY) sont poses via `wrangler
-#    secret put --env staging` (voir en-tete) et ne doivent JAMAIS figurer dans
+#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN)
+#    sont poses via `wrangler secret put --env staging` (voir en-tete) et ne doivent JAMAIS figurer dans
 #    [env.staging.vars] : une var en clair homonyme ecraserait le secret a chaque
 #    deploy — critique ici (env permanent, comptes reels dont bureau-admin).
 #    Seules des variables NON secretes y vivent.
@@ -132,6 +142,8 @@ name = "pumas-api-staging"
 [env.staging.vars]
 VAPID_PUBLIC_KEY = "BDy9MmvK-w_tlwYk9qw6cQqLmBu4YGfONiQOzwON9mdU_UM7uAsjQ7TvXC9OpDC8S_WUV2NVxUvG-IgaqOtiQos"
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
+META_FACEBOOK_PAGE_ID = "628171470692791"
+META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
 
 [[env.staging.d1_databases]]
 binding = "DB"
