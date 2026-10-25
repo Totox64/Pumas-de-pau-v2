@@ -7,6 +7,9 @@ Un bouton « Installer » apparaît dans la barre compacte du shell sur mobile
 iPhone-iPad) avec, sur Android quand le navigateur l'offre, un prompt natif
 « Installer maintenant » en un geste.
 
+> La PWA est celle de l'**espace club**, servi sur l'hôte `<env>.club.pumasdepau…`
+> (DT-009) ; la vitrine n'est pas installable.
+
 ## Pourquoi
 Le public cible est majoritairement mobile et non technique (DF-001, DT-009)
 et l'app doit être installable comme n'importe quelle app (DT-009). Reste à
@@ -111,6 +114,9 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   détection décider.
 
 ## Périmètre & limites connues
+- Ancienne installation faite sur l'hôte de la vitrine (`<env>.pumasdepau…`) :
+  vider les données du site dans le navigateur, puis réinstaller depuis l'hôte
+  `<env>.club.pumasdepau…`.
 - Détection de plateforme heuristique, **UX seulement** : ne conditionne
   jamais un droit (DT-006).
 - Pas de prompt natif sur iOS (Safari ne l'expose pas) : guide manuel seul.
@@ -143,4 +149,4 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   l'intégration complète du shell de navigation.
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-25
