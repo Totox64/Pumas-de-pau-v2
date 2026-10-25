@@ -59,11 +59,11 @@ dans les actions de l'en-tête :
 - `osChoisi` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
   sinon), modifiable par un sélecteur (`mat-button-toggle-group`, options
   Android / iPhone-iPad). À la construction, une présélection par lien
-  profond `?os=ios`/`?os=android` (garde `estOs`, voir ci-dessous) prend le
+  profond `?os=ios`/`?os=android` (garde `isOs`, voir ci-dessous) prend le
   pas une seule fois sur la détection ; un paramètre absent ou inconnu laisse
   la détection décider normalement. Utilisé par l'état `ios-non-installee`
   de `/notifications` (lien direct vers le guide iOS).
-- `etapes` (computed) : lit `ETAPES[osChoisi()]` dans `installation.etapes.ts`
+- `etapes` (computed) : lit `STEPS[osChoisi()]` dans `installation.steps.ts`
   — 4 étapes par OS (titre, texte autoporteur, illustration SVG statique sous
   `apps/club/public/installation/`, `alt` descriptif), servies hors bundle
   (DT-022) et mises en cache par le service worker (DT-014). 8 SVG d'étapes
@@ -88,13 +88,13 @@ dans les actions de l'en-tête :
   sélecteur, encarts et guide par un message + icône de l'app
   (`pumas-icone.svg`) + lien retour accueil.
 
-### Type et constantes partagés (`apps/club/src/app/core/pwa/guide-installation.ts`)
-Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `estOs`
-(valeur de `?os=` reconnue) et la constante `ICONE_APP` (chemin de l'icône de
-l'app) vivent dans `core/pwa/`, hors de `installation.etapes.ts` : ils sont
+### Type et constantes partagés (`apps/club/src/app/core/pwa/installation-guide.ts`)
+Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `isOs`
+(valeur de `?os=` reconnue) et la constante `APP_ICON` (chemin de l'icône de
+l'app) vivent dans `core/pwa/`, hors de `installation.steps.ts` : ils sont
 consommés à la fois par `/installation` et par l'état `ios-non-installee` de
 `/notifications` (icône + lien profond `?os=ios`), qui n'a pas besoin du
-contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
+contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
 
 ## Comment l'utiliser
 - **Depuis le shell** : en format compact, sur Android/iOS, tant que l'app
@@ -102,8 +102,8 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
   `/installation`.
 - **Accès direct** : `/installation` est publique, accessible sans compte
   (un parent doit pouvoir installer l'app avant d'en avoir un).
-- **Ajouter/mettre à jour une étape de guide** : éditer `ETAPES` dans
-  `installation.etapes.ts` (titre, texte, `image`, `alt`) et déposer le SVG
+- **Ajouter/mettre à jour une étape de guide** : éditer `STEPS` dans
+  `installation.steps.ts` (titre, texte, `image`, `alt`) et déposer le SVG
   correspondant dans `apps/club/public/installation/`.
 - **Lien profond vers un guide** : `/installation?os=ios` ou `?os=android`
   présélectionne le guide correspondant (priorité sur la détection de
@@ -133,10 +133,10 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
   (icônes Material).
 - Code : `apps/club/src/app/core/pwa/plateforme.ts`,
   `apps/club/src/app/core/pwa/installation.service.ts`,
-  `apps/club/src/app/core/pwa/guide-installation.ts` (type `Os`, `estOs`,
-  `ICONE_APP`, partagés avec `/notifications`),
+  `apps/club/src/app/core/pwa/installation-guide.ts` (type `Os`, `isOs`,
+  `APP_ICON`, partagés avec `/notifications`),
   `apps/club/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
-  `installation.etapes.ts`), `apps/club/public/installation/*.svg`,
+  `installation.steps.ts`), `apps/club/public/installation/*.svg`,
   `apps/club/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
   `apps/club/src/app/app.routes.ts` (route `/installation`).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) pour

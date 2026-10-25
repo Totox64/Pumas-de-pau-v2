@@ -613,7 +613,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   [`identite-et-droits.md`](identite-et-droits.md) et
   [`comptes.md`](comptes.md)), `apps/club/src/app/core/auth/auth.guard.ts`
   (garde « connecté »), `apps/club/src/app/core/http/api-error.ts` (extraction
-  du code d'erreur API), `apps/club/src/app/core/pwa/guide-installation.ts`
+  du code d'erreur API), `apps/club/src/app/core/pwa/installation-guide.ts`
   (icône de l'app, type `Os`, partagés avec `/installation`),
   `apps/club/src/app/pages/notifications/` (`notifications.ts`, `.html`,
   `.scss`), `apps/club/src/app/shared/account-menu/` (`account-menu.ts`,

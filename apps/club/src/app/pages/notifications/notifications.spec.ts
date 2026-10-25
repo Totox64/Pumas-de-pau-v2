@@ -9,7 +9,7 @@ import {
   PUSH_ERROR_CODES,
   PUSH_TEST_MIN_INTERVAL_MS,
 } from '@pumas/shared-contracts';
-import { ICONE_APP } from '../../core/pwa/guide-installation';
+import { APP_ICON } from '../../core/pwa/installation-guide';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
 import {
@@ -148,7 +148,7 @@ describe('Notifications — état ios-non-installee', () => {
   it('affiche l’icône partagée de l’app (chemin absolu)', async () => {
     const { fixture } = await render({ state: 'ios-non-installee' });
     const icon = q<HTMLImageElement>(fixture, '[data-testid="state-ios"] img');
-    expect(icon?.getAttribute('src')).toBe(ICONE_APP);
+    expect(icon?.getAttribute('src')).toBe(APP_ICON);
   });
 });
 

@@ -20,8 +20,8 @@ import { join } from 'node:path';
  *   - every referenced `src` file really exists on disk.
  */
 
-const webRoot = join(__dirname, '../..'); // apps/club
-const publicDir = join(webRoot, 'public');
+const appRoot = join(__dirname, '../..'); // apps/club
+const publicDir = join(appRoot, 'public');
 const manifestPath = join(publicDir, 'manifest.webmanifest');
 
 interface ManifestIcon {

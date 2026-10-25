@@ -29,12 +29,12 @@ import { join } from 'node:path';
  *     (out of scope of this style layer).
  */
 
-const webRoot = join(__dirname, '../../..'); // apps/club
-const themeDir = join(webRoot, 'src/styles/theme');
-const stylesScssPath = join(webRoot, 'src/styles.scss');
-const publicThemeDir = join(webRoot, 'public/theme');
+const appRoot = join(__dirname, '../../..'); // apps/club
+const themeDir = join(appRoot, 'src/styles/theme');
+const stylesScssPath = join(appRoot, 'src/styles.scss');
+const publicThemeDir = join(appRoot, 'public/theme');
 
-const PARTIE_B_MARKER = 'PARTIE B';
+const PART_B_MARKER = 'PARTIE B';
 // Forbids a REAL use (loaded URL) of a third-party font CDN — not a mere
 // mention in a comment/doc explaining the prohibition (DT-006).
 const FORBIDDEN_CDN_PATTERN = /:\/\/[^\s'")]*\.(?:googleapis|gstatic)\.com/i;
@@ -177,12 +177,12 @@ describe('Tokens de marque — usages par l’app', () => {
       );
     const undefinedUses = [
       stylesScssPath,
-      ...stylesUnder(join(webRoot, 'src/app')),
+      ...stylesUnder(join(appRoot, 'src/app')),
     ].flatMap((file) =>
       [...readFileSync(file, 'utf-8').matchAll(/var\((--[a-z0-9-]+)/g)]
         .map((m) => m[1])
         .filter((t) => !t.startsWith('--mat-') && !defined.has(t))
-        .map((t) => `${file.slice(webRoot.length + 1)} → ${t}`),
+        .map((t) => `${file.slice(appRoot.length + 1)} → ${t}`),
     );
     expect(undefinedUses).toEqual([]);
   });
@@ -193,7 +193,7 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
 
   it('`_typography.scss` documente le branchement PARTIE B (mention historique conservée)', () => {
     const content = readTheme('_typography.scss');
-    expect(content).toContain(PARTIE_B_MARKER);
+    expect(content).toContain(PART_B_MARKER);
   });
 
   it('le pipeline de police auto-hébergée est ACTIF : `$club-font-faces` n’est plus une liste vide', () => {

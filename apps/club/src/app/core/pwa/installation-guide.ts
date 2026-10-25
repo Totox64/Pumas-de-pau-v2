@@ -7,7 +7,7 @@ export type Os = Exclude<Plateforme, 'autre'>;
 export const OS_GUIDES: readonly Os[] = ['android', 'ios'];
 
 /** Recognised `?os=` value (otherwise platform detection decides). */
-export function estOs(value: unknown): value is Os {
+export function isOs(value: unknown): value is Os {
   return OS_GUIDES.includes(value as Os);
 }
 
@@ -15,4 +15,4 @@ export function estOs(value: unknown): value is Os {
  * App icon (static asset under `apps/club/public/installation/`), shared by
  * /installation ("already installed") and /notifications (iOS).
  */
-export const ICONE_APP = '/installation/pumas-icone.svg';
+export const APP_ICON = '/installation/pumas-icone.svg';

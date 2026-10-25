@@ -14,9 +14,9 @@ import {
   InstallationService,
   type ResultatInstallation,
 } from '../../core/pwa/installation.service';
-import { estOs, ICONE_APP, type Os } from '../../core/pwa/guide-installation';
+import { isOs, APP_ICON, type Os } from '../../core/pwa/installation-guide';
 import { Page } from '../../shared/page/page';
-import { ETAPES } from './installation.etapes';
+import { STEPS } from './installation.steps';
 
 /**
  * Feedback displayed then announced after the native dialog. Announced via
@@ -50,7 +50,7 @@ export class Installation {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly appIcon = ICONE_APP;
+  protected readonly appIcon = APP_ICON;
   protected readonly feedbackMessages = FEEDBACK_MESSAGES;
   protected readonly isInstalled = this.installation.estInstallee;
   protected readonly promptAvailable = this.installation.promptDisponible;
@@ -63,7 +63,7 @@ export class Installation {
   /** Outcome of the last `demanderInstallation()`; `null` until one is launched. */
   protected readonly result = signal<ResultatInstallation | null>(null);
 
-  protected readonly steps = computed(() => ETAPES[this.chosenOs()]);
+  protected readonly steps = computed(() => STEPS[this.chosenOs()]);
 
   /** Native panel: Android only, prompt held and not yet consumed. */
   protected readonly nativeOffered = computed(
@@ -81,7 +81,7 @@ export class Installation {
     // choice: `plateforme` is frozen at the initial detection by
     // `InstallationService`, never re-emitted afterwards).
     const os = this.route.snapshot.queryParamMap.get('os');
-    if (estOs(os)) this.chosenOs.set(os);
+    if (isOs(os)) this.chosenOs.set(os);
   }
 
   protected chooseOs(os: Os): void {

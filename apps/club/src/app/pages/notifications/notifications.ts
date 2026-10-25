@@ -9,7 +9,7 @@ import {
 } from '@pumas/shared-contracts';
 import { fromEvent } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
-import { ICONE_APP, type Os } from '../../core/pwa/guide-installation';
+import { APP_ICON, type Os } from '../../core/pwa/installation-guide';
 import { InstallationService } from '../../core/pwa/installation.service';
 import { Page } from '../../shared/page/page';
 import {
@@ -36,7 +36,7 @@ export class Notifications {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly state = this.push.etat;
-  protected readonly appIcon = ICONE_APP;
+  protected readonly appIcon = APP_ICON;
   /** Deep link to the iOS guide of /installation (`?os=`). */
   protected readonly iosGuideParams: { readonly os: Os } = { os: 'ios' };
   protected readonly activating = signal(false);
