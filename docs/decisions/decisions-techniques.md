@@ -158,8 +158,9 @@ courant**, pas l'historique du raisonnement.
   servis en statique par Pages (coût nul). **Mobile-first / responsive
   obligatoire** pour toute UI, vitrine comprise : exigence transverse de la
   Definition of Done. Service worker initial = app shell + cache des assets
-  statiques buildés ; pas de promesse d'usage hors-ligne des données. Le contenu runtime
-  (DT-007) n'est pas figé dans le cache : publication instantanée préservée.
+  statiques buildés ; pas de promesse d'usage hors-ligne des données. Le
+  contenu runtime (DT-007) n'est pas figé dans le cache : publication
+  instantanée préservée.
 - **Pourquoi** : public cible majoritairement mobile (parents, licenciés, staff
   au bord du terrain).
 - **Écarté** : non instruit (contrainte dure).
@@ -201,10 +202,12 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : `apps/club` (espace club, SPA Angular + Material + PWA),
   `apps/web` (vitrine, SPA Angular + Material), `apps/api` (Worker Hono),
   `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
-  `libs/theme` (couche de thème), `scripts` (outillage testé), `infra/terraform`,
-  `migrations/` (schéma D1), `.github/workflows/`. **Règle** : les apps ne
-  partagent **que** via les libs `scope:shared` ; aucun import croisé app ↔ app. Frontières portées par les tags Nx
-  (`enforce-module-boundaries`).
+  `libs/theme` (couche de thème), `scripts` (projet Nx `scope:tooling` :
+  outillage CI testé consommé par les workflows, ex. le garde de plan
+  Terraform ; aucune app ne peut l'importer), `infra/terraform`, `migrations/`
+  (schéma D1), `.github/workflows/`. **Règle** : les apps ne partagent
+  **que** via les libs `scope:shared` ; aucun import croisé app ↔ app.
+  Frontières portées par les tags Nx (`enforce-module-boundaries`).
 - **Pourquoi** : éviter couplages et silos, contrat d'API typé unique.
 - **Écarté** : dépôts séparés (perte du partage de types) ; contrats dupliqués.
 - **Impact** : une responsabilité par unité ; toute constante partagée front/back
@@ -368,7 +371,7 @@ courant**, pas l'historique du raisonnement.
   `cloudflare_pages_domain`, un `cloudflare_dns_record` (CNAME `proxied` →
   `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
   `<hôte>/api/*`, gated par `enable_custom_domains` ; Worker
-  `basePath('/api')`, fronts `API_BASE_URL='/api'`. `enable_custom_domains`
+  `basePath('/api')`, fronts `apiBaseUrl: '/api'`. `enable_custom_domains`
   (+ `zone_id`) : knob **GLOBAL** (vars de dépôt), **hors** `<env>.tfvars`.
   Aucune ressource tunnel.
 - **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le
@@ -404,8 +407,8 @@ courant**, pas l'historique du raisonnement.
   l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
   → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
   des deux projets (pumas-web-dev, pumas-club-dev) → commentaire sticky avec
-  les deux URL dev. Job `guard` → `skipped` sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
-  branches du même dépôt).
+  les deux URL dev. Job `guard` → `skipped` sans secrets, et **refuse les PR
+  issues d'un fork** (dispatch limité aux branches du même dépôt).
 - **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
   comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
   code **et** IaC du HEAD de la PR avec `secrets: inherit` (Cloudflare/R2) — un
@@ -483,8 +486,8 @@ courant**, pas l'historique du raisonnement.
   cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
   la structure `mat.theme()` existante (pas de réécriture du système de thème). La
   couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
-  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss`
-  `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
+  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or
+  `#C5B358`, warn = `--loss` `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
   **source unique de vérité**, aucune valeur en dur ni couleur hors palette. La
   charte détaillée durable (palette, typo, grille, composants, do/don'ts, tokens)
   vit dans [`docs/features/theme-club.md`](../features/theme-club.md).
@@ -494,9 +497,9 @@ courant**, pas l'historique du raisonnement.
   les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
   (M3 déjà en place) ; dark mode ce périmètre.
 - **Impact** : tout écran se bâtit sur les tokens. Le rôle M3 `primary` dérivé du
-  noir rend gris (ton ~40 HCT) : les tokens de composant des boutons pleins et
-  bascules sélectionnées sont épinglés sur `--black`/`--white` globalement
-  (`styles.scss`) — une variante « Or » en bouton plein exige une surcharge locale.
+  noir rend gris (ton ~40 HCT) : boutons pleins et bascules sélectionnées
+  épinglés sur `--black`/`--white`, bouton plein et anneau de focus via un mixin
+  de `libs/theme` commun aux deux apps. Bouton « Or » : surcharge locale.
   À confirmer : densité Material (défaut `0`), câblage M3 de l'accent.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
