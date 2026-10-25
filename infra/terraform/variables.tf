@@ -1,70 +1,76 @@
-# Variables d'entrée de l'IaC Cloudflare (SOCLE-T04).
+# Input variables of the Cloudflare IaC (SOCLE-T04).
 #
-# AUCUN secret n'est committé : les valeurs réelles sont fournies hors dépôt
-# (terraform.tfvars local, non versionné, ou variables d'environnement
-# TF_VAR_*). Voir terraform.tfvars.example et le README.
+# NO secret is committed: real values are provided outside the repo (local,
+# unversioned terraform.tfvars, or TF_VAR_* environment variables). See
+# terraform.tfvars.example and the README.
 
 variable "cloudflare_account_id" {
-  description = "Identifiant du compte Cloudflare cible (fourni par le bureau — escalade E4)."
+  description = "Target Cloudflare account id (provided by the club office - escalation E4)."
   type        = string
 }
 
 variable "cloudflare_api_token" {
-  description = "Token API Cloudflare. Scopes granulaires requis (source de vérité : infra/terraform/README.md) : Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret — jamais committé (escalade E4)."
+  description = "Cloudflare API token. Required granular scopes (source of truth: infra/terraform/README.md): Account Cloudflare Pages/Workers Scripts/Workers KV Storage/D1/Workers R2 Storage: Edit + Zone DNS: Edit + Zone Workers Routes: Edit. Secret - never committed (escalation E4)."
   type        = string
   sensitive   = true
 }
 
 variable "environment" {
-  description = "Environnement de déploiement (dev, staging, …). Fourni via -var-file=<env>.tfvars ; pas de défaut pour éviter tout apply implicite sur le mauvais env."
+  description = "Deployment environment (dev, staging, ...). Provided via -var-file=<env>.tfvars; no default to avoid any implicit apply on the wrong env."
   type        = string
 
   validation {
     condition     = can(regex("^[a-z0-9]+$", var.environment))
-    error_message = "environment doit être en minuscules/chiffres (ex. dev, staging)."
+    error_message = "environment must be lowercase letters/digits (e.g. dev, staging)."
   }
 }
 
 variable "data_location" {
-  description = "Hint de localisation des données (UE — DT-006). Appliqué à D1 (primary_location_hint) et R2 (location)."
+  description = "Data location hint (EU - DT-006). Applied to D1 (primary_location_hint) and R2 (location)."
   type        = string
-  default     = "weur" # Western Europe (UE)
+  default     = "weur" # Western Europe (EU)
 
   validation {
-    # Restreint aux régions de l'UE pour garantir la résidence des données (DT-006).
+    # Restricted to EU regions to guarantee data residency (DT-006).
     condition     = contains(["weur", "eeur"], var.data_location)
-    error_message = "data_location doit rester dans l'UE (weur ou eeur) — contrainte DT-006."
+    error_message = "data_location must stay within the EU (weur or eeur) - DT-006 constraint."
   }
 }
 
 variable "pages_production_branch" {
-  description = "Branche de production du projet Pages (le CODE est déployé par wrangler/CI, pas par Terraform — DT-003). Doit rester alignée sur la branche par défaut du dépôt et sur le `--branch` utilisé par `wrangler pages deploy` en CD (DT-020 : `main`)."
+  description = "Production branch of the Pages projects (the CODE is deployed by wrangler/CI, not by Terraform - DT-003). Must stay aligned with the repo default branch and the `--branch` used by `wrangler pages deploy` in CD (DT-020: `main`)."
   type        = string
   default     = "main"
 }
 
-# --- Domaine custom (escalade E4 : domaine fourni par le bureau) ------------
-# Désactivé par défaut : le socle infra (D1/KV/R2/Pages/Worker) peut s'appliquer
-# sans domaine confirmé. Activer une fois le domaine et la zone Cloudflare connus.
+# --- Custom domains (escalation E4: domain provided by the club office) -----
+# Disabled by default: the infra foundation (D1/KV/R2/Pages/Worker) can be
+# applied without a confirmed domain. Enable once the domain and the Cloudflare
+# zone are known.
 
 variable "enable_custom_domains" {
-  description = "Active le rattachement same-origin : custom domain Pages sur app_hostname + route Worker `$${app_hostname}/api/*`. Requiert zone_id et app_hostname."
+  description = "Enables same-origin attachment for both hosts: Pages custom domains on site_hostname and club_hostname + Worker routes `$${site_hostname}/api/*` and `$${club_hostname}/api/*`. Requires zone_id, site_hostname and club_hostname."
   type        = bool
   default     = false
 }
 
 variable "zone_id" {
-  description = "Zone_id Cloudflare de la zone hébergeant app_hostname (DNS déjà géré chez Cloudflare — DT-002). Requis si enable_custom_domains = true."
+  description = "Cloudflare zone_id of the zone hosting both hostnames (DNS already managed at Cloudflare - DT-002). Required if enable_custom_domains = true."
   type        = string
   default     = ""
 }
 
-# Sous-domaine dédié SAME-ORIGIN (DT-021/DT-024). Une SEULE origine publique
-# porte à la fois le front (Pages, `/*`) et l'API (route Worker, `/api/*`).
-# Remplace l'ancien couple cross-origin web_hostname/api_hostname.
-# CONTRAINTE DURE (DT-024) : app_hostname DOIT être distinct du FQDN servi par le
-# Cloudflare Tunnel existant et du site existant, sous peine de collision DNS.
-variable "app_hostname" {
-  description = "Sous-domaine dédié same-origin portant le front (Pages) ET l'API (route /api/*). DOIT être distinct du FQDN du tunnel/site existant (DT-024). Fourni par <env>.tfvars ; `<env>.pumasdepau.totoshomelab.com`. Requis si enable_custom_domains = true."
+# Two SAME-ORIGIN hosts per environment (DT-021/DT-024). Each host serves its
+# own Pages project (`/*`) and the API (Worker route, `/api/*`).
+# HARD CONSTRAINT (DT-024): both hostnames MUST be distinct from the FQDN served
+# by the existing Cloudflare Tunnel and from the existing site, otherwise DNS
+# collision.
+variable "site_hostname" {
+  description = "Showcase host: Pages `pumas-web-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024). Provided by <env>.tfvars (`<env>.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
+  type        = string
+}
+
+variable "club_hostname" {
+  description = "Club space host: Pages `pumas-club-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from site_hostname and from the existing tunnel/site FQDN (DT-024). Provided by <env>.tfvars (`<env>.club.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
   type        = string
 }

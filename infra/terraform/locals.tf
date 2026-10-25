@@ -1,10 +1,10 @@
-# Convention de nommage des ressources Cloudflare — contrat `infra/naming.md`.
+# Cloudflare resource naming convention - `infra/naming.md` contract.
 #
-#   pumas-<ressource>[-<qualifieur>]-<env>
+#   pumas-<resource>[-<qualifier>]-<env>
 #
-# Les noms ci-dessous sont construits à partir de `var.environment` (fourni par
-# -var-file=<env>.tfvars) afin que chaque environnement (dev, staging, prod)
-# réutilise le MÊME schéma (DT-008) sans dupliquer la config (DT-021).
+# The names below are built from `var.environment` (provided by
+# -var-file=<env>.tfvars) so that every environment (dev, staging, prod) reuses
+# the SAME scheme (DT-008) without duplicating the config (DT-021).
 
 locals {
   name_prefix = "pumas"
@@ -12,6 +12,7 @@ locals {
 
   resource_names = {
     pages_web   = "${local.name_prefix}-web-${local.env}"         # pumas-web-dev / pumas-web-staging
+    pages_club  = "${local.name_prefix}-club-${local.env}"        # pumas-club-dev / pumas-club-staging
     worker_api  = "${local.name_prefix}-api-${local.env}"         # pumas-api-dev / pumas-api-staging
     d1_db       = "${local.name_prefix}-db-${local.env}"          # pumas-db-dev / pumas-db-staging
     kv_sessions = "${local.name_prefix}-kv-sessions-${local.env}" # pumas-kv-sessions-dev / pumas-kv-sessions-staging
