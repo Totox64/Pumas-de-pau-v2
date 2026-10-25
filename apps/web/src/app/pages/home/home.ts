@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButton } from '@angular/material/button';
-import { clubUrlFor } from '../../club-url';
+import { clubUrlFor, HOSTNAME } from '../../club-url';
 
 @Component({
   selector: 'app-home',
@@ -9,5 +9,5 @@ import { clubUrlFor } from '../../club-url';
   styleUrl: './home.scss',
 })
 export class Home {
-  readonly clubUrl = clubUrlFor(window.location.hostname);
+  readonly clubUrl = clubUrlFor(inject(HOSTNAME));
 }
