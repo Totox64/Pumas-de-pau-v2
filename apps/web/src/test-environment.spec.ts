@@ -1,7 +1,7 @@
 // Guards the zone pin set in vite.config.mts (pool + env.TZ): without it,
 // tests would silently run in the machine zone.
 describe('test environment', () => {
-  it('les tests web tournent hors du fuseau de Paris (garde-fou DT-034)', () => {
+  it('les tests de la vitrine tournent hors du fuseau de Paris (garde-fou DT-034)', () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
       'Pacific/Kiritimati',
     );

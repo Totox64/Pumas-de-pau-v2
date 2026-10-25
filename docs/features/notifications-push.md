@@ -49,7 +49,7 @@ conditionne deux choix de chargement différé décrits ci-dessous.
 4. Le navigateur affiche la notification via `ngsw-worker.js` (pas de
    service worker custom) au clic sur laquelle il route vers `notif.url`.
 
-### Front : détection d'état et abonnement (`apps/web/src/app/core/push/push.service.ts`)
+### Front : détection d'état et abonnement (`apps/club/src/app/core/push/push.service.ts`)
 `PushService` (racine) enrobe `SwPush` (Angular ngsw) et l'API `/api/push/*`.
 Il expose un signal `etat: EtatPush`, calculé (jamais stocké) à partir de
 `Notification.permission`, de `SwPush.isEnabled`, de l'abonnement courant du
@@ -137,10 +137,10 @@ est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
 premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
 aurait échoué.
 
-### Page `/notifications` (`apps/web/src/app/pages/notifications/`)
+### Page `/notifications` (`apps/club/src/app/pages/notifications/`)
 En-tête `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : sur-titre
 « Cet appareil », largeur `narrow`. Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
-(`apps/web/src/app/core/auth/auth.guard.ts`, nouvelle garde « connecté, aucun
+(`apps/club/src/app/core/auth/auth.guard.ts`, nouvelle garde « connecté, aucun
 rôle requis » — un compte sans rôle peut régler ses notifications). Un seul
 encart affiché à la fois, piloté par `push.etat` :
 
@@ -177,7 +177,7 @@ volée ou doublée par `LiveAnnouncer` (CDK) : une région insérée avec son
 contenu n'est pas annoncée de façon fiable, et les deux mécanismes ensemble
 annonçaient le message deux fois.
 
-### Menu de compte (`apps/web/src/app/shared/account-menu/`)
+### Menu de compte (`apps/club/src/app/shared/account-menu/`)
 `AccountMenu` (composant partagé, deux variantes `toolbar`/`drawer` selon le
 format du shell) remplace l'affichage brut de l'email par un bouton ouvrant
 un menu Material « Mon compte » → « Notifications » (`routerLink`).
@@ -604,23 +604,23 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,
   `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
   `migrations/0009_push_outbox.sql`, `infra/terraform/README.md`.
-- Front : `apps/web/src/app/core/push/push.service.ts`
+- Front : `apps/club/src/app/core/push/push.service.ts`
   (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
   `desabonnerLocalement`),
-  `apps/web/src/app/core/auth/auth.service.ts` (`logout()` désabonne
+  `apps/club/src/app/core/auth/auth.service.ts` (`logout()` désabonne
   l'appareil sous budget `LOGOUT_UNSUBSCRIBE_BUDGET_MS`,
   `clearLocalSession()` désabonne localement — voir aussi
   [`identite-et-droits.md`](identite-et-droits.md) et
-  [`comptes.md`](comptes.md)), `apps/web/src/app/core/auth/auth.guard.ts`
-  (garde « connecté »), `apps/web/src/app/core/http/api-error.ts` (extraction
-  du code d'erreur API), `apps/web/src/app/core/pwa/guide-installation.ts`
+  [`comptes.md`](comptes.md)), `apps/club/src/app/core/auth/auth.guard.ts`
+  (garde « connecté »), `apps/club/src/app/core/http/api-error.ts` (extraction
+  du code d'erreur API), `apps/club/src/app/core/pwa/installation-guide.ts`
   (icône de l'app, type `Os`, partagés avec `/installation`),
-  `apps/web/src/app/pages/notifications/` (`notifications.ts`, `.html`,
-  `.scss`), `apps/web/src/app/shared/account-menu/` (`account-menu.ts`,
-  `.html`, `.scss`), `apps/web/src/app/app.html`/`app.ts`/`app.scss` (menu
+  `apps/club/src/app/pages/notifications/` (`notifications.ts`, `.html`,
+  `.scss`), `apps/club/src/app/shared/account-menu/` (`account-menu.ts`,
+  `.html`, `.scss`), `apps/club/src/app/app.html`/`app.ts`/`app.scss` (menu
   différé, bouton « Déconnexion » occupé `loggingOut`/`logoutError`),
-  `apps/web/src/app/app.routes.ts` (route `/notifications`),
-  `apps/web/src/app/pages/installation/installation.ts` (présélection
+  `apps/club/src/app/app.routes.ts` (route `/notifications`),
+  `apps/club/src/app/pages/installation/installation.ts` (présélection
   `?os=`).
 - Voir aussi [`installation-pwa.md`](installation-pwa.md) (état
   d'installation PWA, détection de plateforme, réutilisés par l'état

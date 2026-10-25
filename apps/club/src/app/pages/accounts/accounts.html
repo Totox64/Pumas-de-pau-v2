@@ -1,0 +1,287 @@
+<!-- apps/club/src/app/pages/accounts/accounts.html -->
+<app-page heading="Comptes" [breadcrumb]="bureauBreadcrumb">
+  <mat-form-field
+    pageActions
+    appearance="outline"
+    subscriptSizing="dynamic"
+    class="accounts__search"
+  >
+    <mat-icon matPrefix>search</mat-icon>
+    <input
+      matInput
+      type="search"
+      placeholder="Nom, prénom, email…"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+      aria-label="Rechercher un compte"
+    />
+  </mat-form-field>
+
+  <div class="accounts">
+    <mat-chip-listbox
+      class="accounts__filters"
+      aria-label="Filtrer par rôle"
+      [value]="filter()"
+      (change)="onFilterChange($event)"
+    >
+      @for (f of filters; track f.value) {
+      <mat-chip-option [value]="f.value" [selected]="filter() === f.value"
+        >{{ f.label }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+    @if (errorMessage()) {
+    <p class="accounts__error" role="alert">{{ errorMessage() }}</p>
+    } @else if (loading()) {
+    <p>Chargement…</p>
+    } @else if (visible().length === 0) {
+    <p class="accounts__empty">Aucun compte ne correspond.</p>
+    } @else if (useCards()) {
+    <div class="accounts__sort-bar" data-testid="sort-bar">
+      <mat-chip-listbox
+        class="accounts__sort-keys"
+        aria-label="Trier par"
+        [value]="sortKey()"
+        (change)="onSortKeyChange($event)"
+      >
+        @for (o of sortOptions; track o.value) {
+        <mat-chip-option [value]="o.value" [selected]="sortKey() === o.value"
+          >{{ o.label }}</mat-chip-option
+        >
+        }
+      </mat-chip-listbox>
+      <button
+        mat-icon-button
+        type="button"
+        data-testid="sort-dir"
+        [attr.aria-label]="sortDirLabel()"
+        [matTooltip]="sortDirLabel()"
+        (click)="toggleSortDir()"
+      >
+        <mat-icon
+          >{{ sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward'
+          }}</mat-icon
+        >
+      </button>
+    </div>
+    <ul class="accounts__cards">
+      @for (a of visible(); track a.id) {
+      <li
+        class="accounts__card"
+        data-testid="account-row"
+        [attr.data-self]="isSelf(a)"
+        [class.accounts__card--self]="isSelf(a)"
+      >
+        <div class="accounts__card-head">
+          <div>
+            <div class="accounts__name">{{ a.lastName }} {{ a.firstName }}</div>
+            <div class="accounts__email">{{ a.email }}</div>
+            @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
+          </div>
+          <button
+            mat-flat-button
+            type="button"
+            [attr.aria-label]="editLabel(a)"
+            (click)="openEdit(a)"
+          >
+            Modifier
+          </button>
+        </div>
+        <ng-container
+          *ngTemplateOutlet="roles; context: { $implicit: a }"
+        ></ng-container>
+        <dl class="accounts__card-grid">
+          <div class="accounts__card-wide">
+            <dt>Naissance</dt>
+            <dd>
+              <span class="accounts__nowrap"
+                >{{ a.birthDate | date: 'dd/MM/yyyy' }}</span
+              >{{ ' ' }}<span class="accounts__nowrap">· {{ a.age }} ans</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Licence</dt>
+            <dd>{{ a.licenceNumber ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt>Catégorie</dt>
+            <dd>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</dd>
+          </div>
+          <div>
+            <dt>Équipes</dt>
+            <dd>{{ a.teamIds.length ? teamNames(a) : '—' }}</dd>
+          </div>
+          <div class="accounts__card-wide">
+            <dt>Diplômes</dt>
+            <dd>
+              <ng-container
+                *ngTemplateOutlet="diplomas; context: { $implicit: a }"
+              ></ng-container>
+            </dd>
+          </div>
+        </dl>
+      </li>
+      }
+    </ul>
+    } @else {
+    <div class="accounts__table-wrap">
+      <table class="accounts__table">
+        <thead>
+          <tr>
+            <th [attr.aria-sort]="ariaSort('lastName')">
+              <button
+                type="button"
+                class="accounts__sort"
+                (click)="setSort('lastName')"
+              >
+                Nom@if (sortIcon('lastName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
+              </button>
+            </th>
+            <th [attr.aria-sort]="ariaSort('firstName')">
+              <button
+                type="button"
+                class="accounts__sort"
+                (click)="setSort('firstName')"
+              >
+                Prénom@if (sortIcon('firstName'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
+              </button>
+            </th>
+            <th [attr.aria-sort]="ariaSort('birthDate')">
+              <button
+                type="button"
+                class="accounts__sort"
+                (click)="setSort('birthDate')"
+              >
+                Naissance@if (sortIcon('birthDate'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
+              </button>
+            </th>
+            <th class="accounts__num" [attr.aria-sort]="ariaSort('age')">
+              <button
+                type="button"
+                class="accounts__sort"
+                (click)="setSort('age')"
+              >
+                Âge@if (sortIcon('age'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
+              </button>
+            </th>
+            <th
+              class="accounts__num"
+              [attr.aria-sort]="ariaSort('licenceNumber')"
+            >
+              <button
+                type="button"
+                class="accounts__sort"
+                (click)="setSort('licenceNumber')"
+              >
+                Licence@if (sortIcon('licenceNumber'); as icon) {
+                <mat-icon class="accounts__sort-icon" aria-hidden="true"
+                  >{{ icon }}</mat-icon
+                >
+                }
+              </button>
+            </th>
+            <th>Catégorie</th>
+            <th>Équipes</th>
+            <th>Rôles</th>
+            <th>Diplômes</th>
+            <th class="accounts__actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of visible(); track a.id) {
+          <tr
+            data-testid="account-row"
+            [attr.data-self]="isSelf(a)"
+            [class.accounts__row--self]="isSelf(a)"
+          >
+            <td>
+              <div class="accounts__name">{{ a.lastName }}</div>
+              @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
+            </td>
+            <td>
+              <div>{{ a.firstName }}</div>
+              <div class="accounts__email">{{ a.email }}</div>
+            </td>
+            <td>{{ a.birthDate | date: 'dd/MM/yyyy' }}</td>
+            <td class="accounts__num">{{ a.age }}</td>
+            <td class="accounts__num">{{ a.licenceNumber ?? '—' }}</td>
+            <td>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</td>
+            <td>
+              @if (a.teamIds.length === 0) { — } @else {
+              <span class="accounts__chips"
+                >@for (t of a.teamIds; track t) {
+                <span class="accounts__chip">{{ resolveTeamName(t) }}</span>
+                }</span
+              >
+              }
+            </td>
+            <td>
+              <ng-container
+                *ngTemplateOutlet="roles; context: { $implicit: a }"
+              ></ng-container>
+            </td>
+            <td>
+              <ng-container
+                *ngTemplateOutlet="diplomas; context: { $implicit: a }"
+              ></ng-container>
+            </td>
+            <td class="accounts__actions">
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="editLabel(a)"
+                [matTooltip]="editLabel(a)"
+                (click)="openEdit(a)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </div>
+</app-page>
+
+<ng-template #roles let-a>
+  @if (a.roles.length === 0) {
+  <span class="accounts__no-role">Aucun rôle</span>
+  } @else {
+  <span class="accounts__chips">
+    @for (r of a.roles; track r) {
+    <span class="accounts__role" [class]="'accounts__role accounts__role--' + r"
+      >{{ roleLabel(r) }}</span
+    >
+    }
+  </span>
+  }
+</ng-template>
+
+<ng-template #diplomas let-a>
+  @if (a.diplomas.length === 0) {
+  <span class="accounts__no-role">Aucun diplôme</span>
+  } @else {
+  <span class="accounts__chips">
+    @for (d of a.diplomas; track d.code) {
+    <span class="accounts__chip">{{ diplomaShort(d.code) }}</span> }
+  </span>
+  }
+</ng-template>

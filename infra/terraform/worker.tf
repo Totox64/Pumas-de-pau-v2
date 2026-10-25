@@ -1,44 +1,66 @@
-# Worker Hono unique (`pumas-api-<env>`, DT-011) — empreinte Terraform.
+# Single Hono Worker (`pumas-api-<env>`, DT-011) - Terraform footprint.
 #
-# TENSION DT-003 / provider Cloudflare (actée DT-018, réalignée DT-024) :
-# Le provider ne permet pas de déclarer un Worker "vide" : la ressource
-# `cloudflare_workers_script` EXIGE le contenu du script — or déployer le CODE
-# du Worker via Terraform violerait DT-003. Le SCRIPT/SERVICE du Worker est donc
-# possédé exclusivement par WRANGLER/CI (déploiement + bindings via wrangler.toml).
+# DT-003 / Cloudflare provider TENSION (recorded in DT-018, realigned in DT-024):
+# The provider cannot declare an "empty" Worker: the `cloudflare_workers_script`
+# resource REQUIRES the script content, and deploying the Worker CODE through
+# Terraform would violate DT-003. The Worker SCRIPT/SERVICE is therefore owned
+# exclusively by WRANGLER/CI (deployment + bindings via wrangler.toml).
 #
-# TOPOLOGIE SAME-ORIGIN (DT-021/DT-024) : le front (Pages) porte le sous-domaine
-# dédié `app_hostname` (cf. pages.tf) et l'API est montée en ROUTE de chemin sous
-# cette MÊME origine — `${app_hostname}/api/*` — via `cloudflare_workers_route`,
-# et NON plus via un domaine custom séparé (`cloudflare_workers_custom_domain`,
-# modèle cross-origin abandonné). Ainsi `API_BASE_URL='/api'` reste relatif, le
-# cookie de session reste `SameSite=Lax` et il n'y a AUCUN CORS (DT-021).
+# SAME-ORIGIN TOPOLOGY (DT-021/DT-024), TWO HOSTS: each front (Pages, cf.
+# pages.tf) owns a dedicated host - `site_hostname` (showcase) and
+# `club_hostname` (club space) - and the API is mounted as a PATH ROUTE under
+# each of these origins (`<host>/api/*`) through `cloudflare_workers_route`, not
+# through a separate custom domain (abandoned cross-origin model). Hence
+# `apiBaseUrl='/api'` stays relative on both hosts, the session cookie stays
+# host-only `SameSite=Lax` and there is NO CORS (DT-021).
 #
-# L'empreinte du Worker dans Terraform se limite donc à son INFRASTRUCTURE DE
-# ROUTAGE : la route qui attache le service `pumas-api-<env>` au chemin
-# `/api/*` du sous-domaine dédié. Le nom du service apparaît ici (contrat
-# `infra/naming.md`) sans que Terraform ne gère le code (DT-003 respecté).
+# The Worker's Terraform footprint is thus limited to its ROUTING
+# INFRASTRUCTURE: one route per host attaching the `pumas-api-<env>` service to
+# `/api/*`. The service name appears here (`infra/naming.md` contract) without
+# Terraform managing the code (DT-003 respected).
 #
-# AUCUN `cloudflare_record` autonome n'est déclaré : le custom domain Pages
-# (pages.tf) crée l'enregistrement DNS du sous-domaine dédié, et la route se
-# greffe sur cette origine. Déclarer un record explicite serait inutile et
-# augmenterait la surface de collision DNS avec le tunnel/site existants (DT-024).
+# DNS: each host has an explicit proxied CNAME record declared in pages.tf
+# (`site_pages` / `club_pages`), required because of the existing wildcard ->
+# Tunnel; the routes attach to those proxied origins.
 #
-# Rattachement gated par enable_custom_domains (domaine = escalade E-C/E-D). Le
-# service référencé doit exister (déployé par wrangler) AVANT l'apply de cette
-# ressource — voir README §Ordre d'apply.
-resource "cloudflare_workers_route" "api" {
+# Attachment gated by enable_custom_domains (domain = escalation). The
+# referenced service must exist (deployed by wrangler) BEFORE these resources
+# are applied - see README, apply order.
+resource "cloudflare_workers_route" "api_site" {
   count = var.enable_custom_domains ? 1 : 0
 
   zone_id = var.zone_id
-  pattern = "${var.app_hostname}/api/*"
+  pattern = "${var.site_hostname}/api/*"
   script  = local.resource_names.worker_api
 
-  # Durcissement (F-US018-2) : échoue au PLAN, pas à l'APPLY, si le rattachement
-  # same-origin est activé sans ses entrées obligatoires.
+  # Hardening (F-US018-2): fails at PLAN time, not APPLY time, if same-origin
+  # attachment is enabled without its mandatory inputs.
   lifecycle {
     precondition {
-      condition     = var.zone_id != "" && var.app_hostname != ""
-      error_message = "enable_custom_domains=true requiert `zone_id` ET `app_hostname` non vides (route ${var.app_hostname}/api/*, DT-024)."
+      condition     = var.zone_id != "" && var.site_hostname != ""
+      error_message = "enable_custom_domains=true requires non-empty `zone_id` AND `site_hostname` (route ${var.site_hostname}/api/*, DT-024)."
+    }
+  }
+}
+
+# Renamed from `api` (single host) when the club host was introduced: keeps the
+# existing route in state instead of destroying/recreating it.
+moved {
+  from = cloudflare_workers_route.api
+  to   = cloudflare_workers_route.api_site
+}
+
+resource "cloudflare_workers_route" "api_club" {
+  count = var.enable_custom_domains ? 1 : 0
+
+  zone_id = var.zone_id
+  pattern = "${var.club_hostname}/api/*"
+  script  = local.resource_names.worker_api
+
+  lifecycle {
+    precondition {
+      condition     = var.zone_id != "" && var.club_hostname != ""
+      error_message = "enable_custom_domains=true requires non-empty `zone_id` AND `club_hostname` (route ${var.club_hostname}/api/*, DT-024)."
     }
   }
 }

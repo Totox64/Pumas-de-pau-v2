@@ -1,15 +1,15 @@
 name: Deploy PR to dev
 
-# Déploiement MANUEL d'une PR sur l'environnement dev (banc de test, une PR à la
-# fois), déclenché par workflow_dispatch avec le numéro de PR (DT-026). Déploie
-# le CODE de la PR + joue les migrations D1 sur dev (dev isolé de staging) +
-# applique l'infra dev, puis commente sur la PR (URL dev si succès, message
-# d'erreur si un job de déploiement échoue).
-# Frontière DT-003 : le code Worker et les migrations passent par wrangler ; seul
-# _terraform.yml applique l'infra.
-# Restriction DT-026 : refuse les PR issues d'un fork (le job `guard` échoue si
-# le HEAD de la PR n'est pas une branche de ce dépôt) — deploy-pr exécute code +
-# IaC du HEAD avec `secrets: inherit`, à réserver aux contributeurs du dépôt.
+# MANUAL deployment of a PR to the dev environment (test bench, one PR at a
+# time), triggered by workflow_dispatch with the PR number (DT-026). Deploys the
+# PR's CODE (both fronts, club and showcase) + runs the D1 migrations on dev
+# (dev isolated from staging) + applies the dev infra, then comments on the PR
+# (dev URLs on success, error message if a deploy job fails).
+# DT-003 boundary: the Worker code and the migrations go through wrangler; only
+# _terraform.yml applies the infra.
+# DT-026 restriction: refuses PRs coming from a fork (the `guard` job fails if
+# the PR HEAD is not a branch of this repo) — deploy-pr runs the HEAD's code +
+# IaC with `secrets: inherit`, to be reserved for repo contributors.
 
 on:
   workflow_dispatch:
@@ -20,31 +20,31 @@ on:
         type: string
 
 concurrency:
-  # DT-026 : dev = banc de test PARTAGÉ, UNE PR à la fois. Groupe CONSTANT (pas
-  # par pr_number) pour sérialiser les déploiements de PR *différentes* sur le
-  # dev partagé — sinon migrations/worker/pages de deux PR se courent après (seul
-  # l'apply tf-dev était sérialisé). cancel-in-progress:false : ne jamais couper
-  # un run en cours (cohérent avec le garde-fou tf-<env>) ; la PR suivante attend.
+  # DT-026: dev = SHARED test bench, ONE PR at a time. CONSTANT group (not per
+  # pr_number) to serialize deployments of *different* PRs on the shared dev —
+  # otherwise migrations/worker/pages of two PRs race each other (only the
+  # tf-dev apply was serialized). cancel-in-progress:false: never cut a running
+  # run short (consistent with the tf-<env> guard); the next PR waits.
   group: deploy-pr-dev
   cancel-in-progress: false
 
 permissions:
   contents: read
-  pull-requests: write # requis pour le commentaire de preview
+  pull-requests: write # required for the preview comment
 
 jobs:
   guard:
-    name: Guard (PR du dépôt · secrets Cloudflare + R2 présents ?)
+    name: Guard (repo PR · Cloudflare + R2 secrets present?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      # Refuse une PR issue d'un FORK (DT-026) : deploy-pr checkout puis exécute
-      # le CODE et applique l'IaC du HEAD de la PR avec `secrets: inherit`
-      # (Cloudflare/R2). Restreindre aux branches du même dépôt empêche un
-      # contributeur externe de faire tourner de l'IaC non revue avec les
-      # credentials du repo. Échec DUR (pas skip) : c'est un refus de sécurité.
-      - name: Refuser les PR de fork (même dépôt uniquement)
+      # Refuses a PR coming from a FORK (DT-026): deploy-pr checks out then runs
+      # the CODE and applies the IaC of the PR HEAD with `secrets: inherit`
+      # (Cloudflare/R2). Restricting to same-repo branches prevents an external
+      # contributor from running unreviewed IaC with the repo credentials.
+      # HARD failure (not skip): it is a security refusal.
+      - name: Refuse fork PRs (same repo only)
         uses: actions/github-script@v7
         env:
           PR_NUMBER: ${{ inputs.pr_number }}
@@ -66,10 +66,10 @@ jobs:
               );
             }
 
-      # Contrôle les 4 secrets (Cloudflare + R2), en miroir du guard de
-      # _terraform.yml : sinon l'apply infra dev serait `skipped` pendant que
-      # d1-migrate/deploy-worker tourneraient contre une infra jamais appliquée.
-      - name: Vérifier la présence des secrets Cloudflare + R2
+      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
+      # guard: otherwise the dev infra apply would be `skipped` while
+      # d1-migrate/deploy-worker would run against a never-applied infra.
+      - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -84,7 +84,7 @@ jobs:
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Infra dev : apply Terraform automatique (symétrie avec staging).
+  # Dev infra: automatic Terraform apply (symmetric with staging).
   infra-dev:
     name: Terraform apply (dev)
     needs: [guard]
@@ -92,8 +92,9 @@ jobs:
     uses: ./.github/workflows/_terraform.yml
     with:
       env: dev
-      # Applique l'infra DE LA PR (pas de main) : deploy-pr teste la PR de bout
-      # en bout, infra comprise (DT-025).
+      # Applies the PR's infra (not main's): deploy-pr tests the PR end to end,
+      # infra included (DT-025). `allow_destroy` is deliberately not passed: the
+      # plan guard (no delete/replace) always applies here.
       ref: refs/pull/${{ inputs.pr_number }}/head
     secrets: inherit
 
@@ -106,13 +107,13 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Checkout (HEAD de la PR)
+      - name: Checkout (PR HEAD)
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
-      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-dev.outputs.d1_id }}
           KV_SESSIONS_ID: ${{ needs.infra-dev.outputs.kv_sessions_id }}
@@ -123,9 +124,9 @@ jobs:
 
   deploy-worker:
     name: Deploy Worker dev (wrangler deploy)
-    # `infra-dev` dans les needs : le déploiement du Worker câble TOUS les
-    # bindings (D1 + 2 KV) — il lui faut les ids d'outputs Terraform, pas
-    # seulement l'ordre post-migration.
+    # `infra-dev` in needs: the Worker deployment wires ALL the bindings (D1 +
+    # 2 KV) — it needs the Terraform output ids, not only the post-migration
+    # ordering.
     needs: [d1-migrate, infra-dev, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
@@ -133,13 +134,13 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Checkout (HEAD de la PR)
+      - name: Checkout (PR HEAD)
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
-      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-dev.outputs.d1_id }}
           KV_SESSIONS_ID: ${{ needs.infra-dev.outputs.kv_sessions_id }}
@@ -148,6 +149,9 @@ jobs:
       - name: wrangler deploy (pumas-api-dev)
         run: pnpm exec nx run api:deploy --environment=dev
 
+  # Both fronts go to their own Pages project (direct upload): the club app on
+  # pumas-club-dev, the showcase on pumas-web-dev. The projects are created by
+  # Terraform (infra-dev) before the deployment.
   deploy-pages:
     name: Deploy Pages dev (wrangler pages deploy)
     needs: [infra-dev, guard]
@@ -157,12 +161,16 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Checkout (HEAD de la PR)
+      - name: Checkout (PR HEAD)
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
+      - name: Build club (production)
+        run: pnpm exec nx build club --configuration=production
+      - name: wrangler pages deploy (pumas-club-dev)
+        run: pnpm exec wrangler pages deploy dist/apps/club/browser --project-name=pumas-club-dev --branch=main
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production
       - name: wrangler pages deploy (pumas-web-dev)
@@ -174,7 +182,7 @@ jobs:
     if: always() && needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Poster/mettre à jour le commentaire
+      - name: Post/update the comment
         uses: actions/github-script@v7
         env:
           PR_NUMBER: ${{ inputs.pr_number }}
@@ -184,7 +192,8 @@ jobs:
             const marker = '<!-- pumas-pr-preview -->';
             const issue_number = Number(process.env.PR_NUMBER);
             const deployOk = process.env.DEPLOY_OK === 'true';
-            const url = 'https://dev.pumasdepau.totoshomelab.com';
+            const clubUrl = 'https://dev.club.pumasdepau.totoshomelab.com';
+            const siteUrl = 'https://dev.pumasdepau.totoshomelab.com';
             const { owner, repo } = context.repo;
             const pr = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
             const sha = pr.data.head.sha.slice(0, 7);
@@ -193,9 +202,12 @@ jobs:
                   marker,
                   '### 🚀 PR déployée sur l\'environnement dev',
                   '',
-                  `- **Application (same-origin)** : [${url}](${url})`,
+                  `- **Espace club** : [${clubUrl}](${clubUrl})`,
+                  `- **Vitrine (coquille)** : [${siteUrl}](${siteUrl})`,
                   '',
                   `_Déployé pour le commit ${sha} — environnement dev (une PR à la fois)._`,
+                  '',
+                  '_Une ancienne PWA installée depuis l\'hôte vitrine reste en cache : « vider les données du site » dans le navigateur, puis réinstaller depuis l\'espace club._',
                 ].join('\n')
               : [
                   marker,

@@ -1,0 +1,65 @@
+// ============================================================================
+// INJECTION POINT — club theme layer -> Angular Material 3 (DT-031)
+// ============================================================================
+// Single file where the tokens (`_palette.scss`, `_typography.scss`,
+// `_tokens.scss`, `_brand-tokens.scss`) are injected into `mat.theme()` and
+// emitted as CSS custom properties. Each app's `styles.scss` @uses ONLY this
+// module: any change to charter values happens in the token files above,
+// NEVER here nor in screens (screens consume `--mat-sys-*` and the
+// `--pumas-*` / `--space-*` / ... tokens, never hard-coded values).
+@use '@angular/material' as mat;
+@use './palette' as palette;
+@use './typography' as typography;
+@use './tokens' as tokens;
+@use './brand-tokens' as brand-tokens;
+
+// Re-exposed for `styles.scss` (single namespace on the consumer side).
+$color-scheme: tokens.$club-color-scheme;
+
+// Injects colour/typography/density into the existing M3 system. Call it
+// INSIDE a selector (e.g. `html { }`): `mat.theme()` emits CSS variables
+// scoped to the enclosing selector.
+@mixin apply-color-and-density {
+  @include mat.theme(
+    (
+      color: (
+        primary: palette.$club-primary-palette,
+        tertiary: palette.$club-tertiary-palette,
+      ),
+      typography: typography.$typography-font-family,
+      density: tokens.$club-density,
+    )
+  );
+}
+
+// Emits the self-hosted font pipeline (`@font-face`, DT-006). Call it OUTSIDE
+// any selector, at the stylesheet root: `@font-face` cannot be nested in a CSS
+// selector. Emits nothing if `typography.$club-font-faces` is empty.
+@mixin apply-font-faces {
+  @include typography.generate-font-faces;
+}
+
+// Emits the charter §B/§D/§H brand tokens as CSS custom properties
+// (`--pumas-gold`, `--space-*`, `--radius-*`, `--shadow-*`, `--focus-ring`,
+// `--font-sans`/`--font-label`...). Call it INSIDE a selector (e.g. `html { }`,
+// like `apply-color-and-density`): these are plain CSS declarations.
+@mixin apply-brand-tokens {
+  @include brand-tokens.apply;
+}
+
+// Emits the Material component overrides required by the charter, shared by
+// both apps (DT-031): filled button pinned to `--black`/`--white` (§E, the M3
+// `primary` role derived from black renders a mid grey) and the gold focus
+// ring (§D). Call it OUTSIDE any selector, after `apply-brand-tokens`
+// (`--focus-ring`, `--black`, `--white`).
+@mixin apply-charter-overrides {
+  .mat-mdc-unelevated-button {
+    --mat-button-filled-container-color: var(--black);
+    --mat-button-filled-label-text-color: var(--white);
+  }
+
+  .mat-mdc-button-base:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}

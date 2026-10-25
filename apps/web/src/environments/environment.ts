@@ -1,15 +1,15 @@
 /**
- * Configuration d'environnement par défaut (`ng serve`, configuration
- * `development`, et tests unitaires Vitest — qui n'appliquent PAS les
- * `fileReplacements` des configurations `build` de `apps/web/project.json`).
+ * Default environment configuration (`ng serve`, `development` configuration,
+ * and Vitest unit tests — which do NOT apply the `fileReplacements` of the
+ * `build` configurations of `apps/web/project.json`).
  *
- * `apiBaseUrl: '/api'` (DT-029, corrige le 404 auth en dev — US-BUG-002) :
- * aligné sur la prod (`environment.prod.ts`), le Worker portant déjà
- * `basePath('/api')`. En dev, `/api/*` est **proxifié** vers `wrangler dev`
- * (`http://127.0.0.1:8787`, sans réécriture de chemin) via
- * `apps/web/proxy.conf.json`, câblé sur le target `serve` de
- * `apps/web/project.json` — cela reproduit la topologie same-origin de la
- * prod (DT-021/DT-024) côté dev-server Angular.
+ * Not consumed yet: the showcase shell makes no API call. Kept on purpose so
+ * upcoming public content uses the same-origin `/api` (DT-021/DT-029) from
+ * day one.
+ *
+ * In dev, `/api/*` is **proxied** to `wrangler dev` (`http://127.0.0.1:8787`,
+ * no path rewriting: the Worker already carries `basePath('/api')`) via
+ * `apps/web/proxy.conf.json`, wired on the `serve` target.
  */
 export const environment = {
   production: false,

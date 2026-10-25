@@ -39,7 +39,7 @@ Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
 compte fraîchement inscrit démarre **sans rôle** : connecté, il ne voit rien
 de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
-bandeau « Votre compte attend ses accès » (`apps/web/src/app/pages/home/home.ts`)
+bandeau « Votre compte attend ses accès » (`apps/club/src/app/pages/home/home.ts`)
 expliquant que « Le bureau est informé de votre inscription et doit vous
 attribuer un rôle. En attendant, vous avez accès aux informations publiques
 du club et à votre profil. » (« votre profil » est un lien vers
@@ -116,7 +116,7 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   `user_roles`, `user_teams`) et référentiel, avec `batch()` (dette du double
   fake D1 résorbée, DT-032).
 
-### Front (`apps/web/src/app/`)
+### Front (`apps/club/src/app/`)
 - `core/auth/role.guard.ts` (`roleGuard(role)`) : garde de route par rôle
   requis, ou **liste de rôles** (un seul suffit) ; hydrate la session, laisse
   passer si `hasRole(auth.roles(), role)`, sinon redirige vers `/login` (non
@@ -153,7 +153,7 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   ↔ chips. Les chips sont dérivés de `ACCOUNT_FILTERS` avec une table de
   libellés exhaustive basée sur `ROLE_LABELS` ; un nouveau clic sur « Tous »
   déjà actif le laisse sélectionné (`keepAllChipSelected` de
-  `apps/web/src/app/shared/chips/filter-chip.ts`, valeur `'tous'`). Le
+  `apps/club/src/app/shared/chips/filter-chip.ts`, valeur `'tous'`). Le
   paramètre `?filtre=` est la cible de la notification « nouveau compte »
   (`accountsUrl('sans-role')`, soit `/comptes?filtre=sans-role`, DF-009), y
   compris après une reconnexion (retour à la page demandée, voir
@@ -323,12 +323,12 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
   `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
-- Front : `apps/web/src/app/core/auth/role.guard.ts`,
-  `apps/web/src/app/core/accounts/` (`accounts.service.ts`,
-  `account-filters.ts`), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
+- Front : `apps/club/src/app/core/auth/role.guard.ts`,
+  `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
+  `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`, `account-delete-confirmation.ts`),
-  `apps/web/src/app/pages/bureau-admin-hub/`,
-  `apps/web/src/app/pages/register/`, `apps/web/src/app/pages/home/`.
+  `apps/club/src/app/pages/bureau-admin-hub/`,
+  `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 

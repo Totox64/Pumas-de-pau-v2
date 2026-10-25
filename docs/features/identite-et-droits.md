@@ -135,8 +135,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - `apps/api/src/routes/auth.ts` et `routes/users.ts` : les endpoints
   ci-dessus et ceux de la page comptes.
 
-### Front (`apps/web/`)
-- `apps/web/src/app/core/auth/auth.service.ts` (`AuthService`, service
+### Front (`apps/club/`)
+- `apps/club/src/app/core/auth/auth.service.ts` (`AuthService`, service
   racine) : état de session réactif par **signal** (`currentUser`, `roles`
   dérivé — `[]` par défaut, `isAuthenticated`). Expose
   `register`/`login`/`logout`/`ensureHydrated`/`refresh`. Les appels HTTP
@@ -156,7 +156,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   connexion, effacement local et `sessionRenewed()` (rotation du cookie : à
   l'envoi d'un changement de mot de passe puis à son `204`) ; `isClosing()` est vrai pendant un
   `logout()`.
-- `apps/web/src/app/core/auth/session-expiry.interceptor.ts` : **règle
+- `apps/club/src/app/core/auth/session-expiry.interceptor.ts` : **règle
   unique de session perdue** (DT-048). Un `401` n'est traité que si un
   utilisateur était connecté à l'envoi, que `sessionMarker()` n'a pas changé
   depuis et qu'aucun `logout()` n'est en cours (les `401` de login, register,
@@ -171,7 +171,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Les déconnexions explicites (volontaire, rôles propres modifiés) ne posent
   pas de `retour`. C'est un **reflet UX**, jamais la source de vérité (DT-006) :
   toute action sensible reste revalidée côté serveur.
-- `apps/web/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
+- `apps/club/src/app/core/auth/role.guard.ts` (`roleGuard(role)`) : garde de
   route paramétrée, **alignée 1:1** sur `requireRole`/`requireAnyRole` côté
   API (même fonction `hasRole` du contrat partagé). Accepte un rôle unique
   ou une **liste** de rôles (`roleGuard(['coach', 'bureau-admin'])`) : avec
@@ -182,7 +182,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   - non connecté (`public`) → `/login?retour=<URL demandée>` (simple `/login`
     pour `/`) ;
   - connecté mais aucun rôle requis présent → `/access-denied`.
-- `apps/web/src/app/core/auth/safe-return-path.ts` (`safeReturnPath`) :
+- `apps/club/src/app/core/auth/safe-return-path.ts` (`safeReturnPath`) :
   valide le paramètre `retour` (anti redirection ouverte et anti-boucle, UX
   seulement, DT-006). Refusés : `//` et `/\` en tête, bruts ou décodés, schémas, caractères de
   contrôle, `/login` et `/register` (y compris suivis de `#`, `;` ou sous
@@ -191,21 +191,21 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (`'retour'`) et `loginRedirect`, qui construisent la redirection
   `/login?retour=` partagée par `authGuard` et `roleGuard` (simple `/login`
   pour `/`).
-- `apps/web/src/app/core/auth/guest.guard.ts` (`guestGuard`) : garde
+- `apps/club/src/app/core/auth/guest.guard.ts` (`guestGuard`) : garde
   « visiteurs seulement » de `/login` et `/register` ; un compte connecté est
   renvoyé vers `safeReturnPath(retour)` (DT-039), donc `/` par défaut, que le
   `landingGuard` redirige vers `/evenements` s'il porte un rôle.
-- `apps/web/src/app/core/auth/landing.guard.ts` (`landingGuard`) : garde de
+- `apps/club/src/app/core/auth/landing.guard.ts` (`landingGuard`) : garde de
   `/` (accueil provisoire, DF-013) ; tout compte portant au moins un rôle est
   renvoyé vers `/evenements`, le visiteur et le compte sans rôle restent sur
   `/`. Redirection d'ergonomie seulement (DT-006).
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
-  `apps/web/src/main.ts` au vrai démarrage de l'app, et paresseusement par
+  `apps/club/src/main.ts` au vrai démarrage de l'app, et paresseusement par
   les gardes de route sinon.
 - **Écrans** (Material, mobile-first, DT-009/DT-010) dans
-  `apps/web/src/app/pages/` :
+  `apps/club/src/app/pages/` :
   - `login/` : sous un titre de page `app-page` (sur-titre « Mon compte »,
     DT-041), formulaire réactif (email + mot de passe), message d'erreur
     générique en cas d'échec ; en cas de succès, navigation vers
@@ -269,7 +269,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   landmark `<main>` (WCAG 2.4.1 déjà tenu par ce dernier). Le tiroir compact
   (`mat-sidenav mode="over"`) fournit nativement focus-trap, fermeture à
   Échap, backdrop et restauration du focus.
-- **Routing** (`apps/web/src/app/app.routes.ts`) : `/login` et `/register`
+- **Routing** (`apps/club/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
   derrière `landingGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
   rôle) ;
@@ -351,13 +351,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0012_session_generation.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
-- Front : `apps/web/src/app/core/auth/` (`auth.service.ts`,
+- Front : `apps/club/src/app/core/auth/` (`auth.service.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
-  `role-label.ts`), `apps/web/src/app/pages/` (`login/`, `register/`,
+  `role-label.ts`), `apps/club/src/app/pages/` (`login/`, `register/`,
   `access-denied/`, `not-found/`, `bureau-admin-hub/`),
-  `apps/web/src/app/app.routes.ts`, `apps/web/src/main.ts`,
-  `apps/web/src/app/app.ts` / `app.html` (shell de navigation),
-  `apps/web/src/app/core/navigation/page-title.strategy.ts`.
+  `apps/club/src/app/app.routes.ts`, `apps/club/src/main.ts`,
+  `apps/club/src/app/app.ts` / `app.html` (shell de navigation),
+  `apps/club/src/app/core/navigation/page-title.strategy.ts`.
 - Voir aussi [`comptes.md`](comptes.md) pour la page d'administration des
   comptes et rôles, [`evenements.md`](evenements.md) pour un exemple d'écran
   ouvert à plusieurs rôles indépendants (`requireAnyRole`, `roleGuard` en

@@ -1,0 +1,102 @@
+{
+  "name": "club",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "app",
+  "sourceRoot": "apps/club/src",
+  "tags": ["scope:club", "type:app"],
+  "implicitDependencies": ["theme"],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/club",
+        "browser": "apps/club/src/main.ts",
+        "tsConfig": "apps/club/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/club/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "libs/theme/assets",
+            "output": "/"
+          }
+        ],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/theme/src"]
+        },
+        "styles": ["apps/club/src/styles.scss"]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "670kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "6kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all",
+          "serviceWorker": "apps/club/ngsw-config.json",
+          "fileReplacements": [
+            {
+              "replace": "apps/club/src/environments/environment.ts",
+              "with": "apps/club/src/environments/environment.prod.ts"
+            }
+          ]
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "proxyConfig": "apps/club/proxy.conf.json"
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "club:build:production"
+        },
+        "development": {
+          "buildTarget": "club:build:development"
+        }
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "club:build",
+        "staticFilePath": "dist/apps/club/browser",
+        "spa": true
+      }
+    },
+    "serve-stack": {
+      "continuous": true,
+      "executor": "nx:run-commands",
+      "options": {
+        "parallel": true,
+        "commands": ["nx run api:dev", "nx run club:serve"]
+      }
+    }
+  }
+}

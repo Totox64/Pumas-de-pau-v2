@@ -1,127 +1,50 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { LOCAL_CLUB_URL, HOSTNAME } from '../../club-url';
 import { Home } from './home';
 
-describe('Home', () => {
-  it('affiche un texte de bienvenue par défaut (non connecté)', () => {
-    TestBed.configureTestingModule({
-      imports: [Home],
-      providers: [
-        {
-          provide: AuthService,
-          useValue: {
-            isAuthenticated: () => false,
-            roles: () => [],
-            currentUser: () => null,
-          },
-        },
-      ],
-    });
+describe('Home — coquille de la vitrine', () => {
+  function render(hostname?: string): HTMLElement {
+    if (hostname) {
+      TestBed.configureTestingModule({
+        providers: [{ provide: HOSTNAME, useValue: hostname }],
+      });
+    }
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Bienvenue');
+  it('affiche le titre Pumas de Pau et le logo du club', () => {
+    const el = render();
+    expect(el.querySelector('h1')?.textContent).toContain('Pumas de Pau');
+    const logo = el.querySelector<HTMLImageElement>(
+      'img[src="/theme/logo/pumas-lockup-light.svg"]',
+    );
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('alt')).toBeTruthy();
   });
 
-  it('affiche le bandeau « attend ses accès » pour un connecté sans rôle', () => {
-    TestBed.configureTestingModule({
-      imports: [Home],
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: {
-            isAuthenticated: () => true,
-            roles: () => [],
-            currentUser: () => ({
-              id: 'u',
-              email: 'l@x.fr',
-              firstName: 'Lucas',
-              lastName: 'Etchegaray',
-              birthDate: '2011-11-28',
-              roles: [],
-              diplomas: [],
-              createdAt: '',
-            }),
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(Home);
-    fixture.detectChanges();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Bonjour Lucas');
-    expect(text).toContain('Votre compte attend ses accès');
-    expect(text).toContain(
-      'Le bureau est informé de votre inscription et doit vous attribuer un rôle.',
-    );
-    const link = (
-      fixture.nativeElement as HTMLElement
-    ).querySelector<HTMLAnchorElement>('.home__banner a');
-    expect(link?.textContent?.trim()).toBe('votre profil');
-    expect(link?.getAttribute('href')).toBe('/profil');
+  it('annonce le site en construction', () => {
+    expect(render().textContent).toContain('en construction');
   });
 
-  it("utilise l'en-tête de page pour un connecté sans rôle", () => {
-    TestBed.configureTestingModule({
-      imports: [Home],
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: {
-            isAuthenticated: () => true,
-            roles: () => [],
-            currentUser: () => ({ firstName: 'Jean' }),
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(Home);
-    fixture.detectChanges();
-    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'h1',
+  function clubLink(el: HTMLElement): HTMLAnchorElement {
+    const link = el.querySelector<HTMLAnchorElement>(
+      'a.mat-mdc-unelevated-button',
     );
-    expect(titles).toHaveLength(1);
-    expect(titles[0].textContent?.trim()).toBe('Bonjour Jean');
-    expect(
-      (fixture.nativeElement as HTMLElement)
-        .querySelector('.page__kicker')
-        ?.textContent?.trim(),
-    ).toBe('Bienvenue');
+    expect(link).not.toBeNull();
+    return link as HTMLAnchorElement;
+  }
+
+  it('le bouton Espace club pointe vers l’hôte club dérivé de la vitrine', () => {
+    const link = clubLink(render('dev.pumasdepau.totoshomelab.com'));
+    expect(link.getAttribute('href')).toBe(
+      'https://dev.club.pumasdepau.totoshomelab.com',
+    );
+    expect(link.textContent).toContain('Espace club');
   });
 
-  it("utilise l'en-tête de page « Accueil » par défaut", () => {
-    TestBed.configureTestingModule({
-      imports: [Home],
-      providers: [
-        {
-          provide: AuthService,
-          useValue: {
-            isAuthenticated: () => false,
-            roles: () => [],
-            currentUser: () => null,
-          },
-        },
-      ],
-    });
-    const fixture = TestBed.createComponent(Home);
-    fixture.detectChanges();
-    const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'h1',
-    );
-    expect(titles).toHaveLength(1);
-    expect(titles[0].textContent?.trim()).toBe('Accueil');
-    expect(
-      (fixture.nativeElement as HTMLElement)
-        .querySelector('.page__kicker')
-        ?.textContent?.trim(),
-    ).toBe('Pumas de Pau');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
-        ?.textContent,
-    ).toContain("Bienvenue sur l'application des Pumas de Pau.");
+  it('par défaut (jsdom localhost), le bouton pointe vers le serveur de dev du club', () => {
+    expect(clubLink(render()).getAttribute('href')).toBe(LOCAL_CLUB_URL);
   });
 });
