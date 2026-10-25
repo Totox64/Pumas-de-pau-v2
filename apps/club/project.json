@@ -5,6 +5,7 @@
   "prefix": "app",
   "sourceRoot": "apps/club/src",
   "tags": ["scope:club", "type:app"],
+  "implicitDependencies": ["theme"],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
@@ -19,8 +20,16 @@
           {
             "glob": "**/*",
             "input": "apps/club/public"
+          },
+          {
+            "glob": "**/*",
+            "input": "libs/theme/assets",
+            "output": "/"
           }
         ],
+        "stylePreprocessorOptions": {
+          "includePaths": ["libs/theme/src"]
+        },
         "styles": ["apps/club/src/styles.scss"]
       },
       "configurations": {

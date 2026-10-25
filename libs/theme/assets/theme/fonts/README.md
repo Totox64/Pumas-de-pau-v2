@@ -12,7 +12,7 @@ archivo-narrow/archivo-narrow-latin-400-normal.woff2
 archivo-narrow/archivo-narrow-latin-700-normal.woff2
 ```
 
-Déclarés dans `apps/club/src/styles/theme/_typography.scss`
+Déclarés dans `libs/theme/src/_typography.scss`
 (`$club-font-faces`) — pipeline `@font-face` ACTIF (voir ce fichier et
 `theme.spec.ts`).
 
@@ -42,7 +42,7 @@ littéral — « menu » tronqué en « M » — faute de police chargée).
 - Déclarée dans `$club-font-faces` (`_typography.scss`, même pipeline
   `@font-face` qu'Archivo). La règle CSS `.material-icons` (taille,
   ligatures, antialiasing) qu'attend `<mat-icon>` vit dans un fichier dédié
-  `apps/club/src/styles/theme/_icons.scss`, inclus depuis `styles.scss`.
+  `libs/theme/src/_icons.scss`, inclus depuis `styles.scss`.
 
 ## Pourquoi ici (et pas un CDN)
 
@@ -50,13 +50,14 @@ RGPD (DT-006) : toute police de la charte doit être servie en **asset local**
 (Cloudflare Pages, résidence UE), jamais via un CDN tiers
 (`fonts.googleapis.com` / `fonts.gstatic.com` sont interdits — l'IP du
 visiteur ne doit pas transiter hors UE pour charger une police).
-`apps/club/public/**` est servi tel quel en statique par Cloudflare Pages
-(voir `apps/club/project.json`, `assets.input: apps/club/public`).
+`libs/theme/assets/**` est servi tel quel en statique par Cloudflare Pages à
+la racine de chaque app (entrée `assets` `libs/theme/assets` → `/` du
+`project.json` de l'app).
 
 ## Convention (appliquée ci-dessus)
 
 ```
-apps/club/public/theme/fonts/<famille>/<famille>-<poids>-<style>.woff2
+libs/theme/assets/theme/fonts/<famille>/<famille>-<poids>-<style>.woff2
 ```
 
 - Format **`.woff2`** (compression, support navigateurs large).

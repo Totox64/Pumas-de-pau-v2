@@ -1,15 +1,15 @@
 // Angular Material 3 theming lives in the club theme layer
-// (`apps/club/src/styles/theme/`, DT-031): see that folder's README for the
+// (`libs/theme/src/`, DT-031): see that folder's README for the
 // architecture (palette / typography / density / injection point).
 // `styles.scss` only `@use`s that layer: no theme value (colour, font,
 // density) is declared here, and the Material theming mixin is called from
-// `styles/theme/_theme.scss`.
-@use './styles/theme/theme' as club-theme;
+// `libs/theme/src/_theme.scss`.
+@use 'theme' as club-theme;
 // `.material-icons` CSS rule expected by `<mat-icon>` (DT-030). Kept out of
 // the `theme.scss` injection point (no charter token to inject, only the
 // standard Material Icons rule): `@use` is enough to emit it, Sass outputs
 // the top-level CSS rules of a `@use`d module.
-@use './styles/theme/icons';
+@use 'icons';
 
 // Self-hosted font pipeline (GDPR, DT-006): emits the `@font-face` rules of
 // the theme layer (Archivo / Archivo Narrow and Material Icons). Called
@@ -21,7 +21,7 @@ html {
   @include club-theme.apply-color-and-density;
   // DT-031 brand tokens (`--pumas-*`, `--space-*`, `--radius-*`,
   // `--shadow-*`, `--focus-ring`, `--font-sans` / `--font-label`…), see
-  // `styles/theme/_brand-tokens.scss`.
+  // `libs/theme/src/_brand-tokens.scss`.
   @include club-theme.apply-brand-tokens;
 }
 

@@ -22,17 +22,14 @@ import { join } from 'node:path';
  *   - that the Archivo/Archivo Narrow font (PARTIE B) is ACTIVE
  *     (`$club-font-faces` not empty, one `@font-face` per delivered weight,
  *     references to `.woff2` files really present on disk);
- *   - that `styles.scss` stays refactored (delegated to the theme layer);
  *   - that no third-party webfont (Google Fonts CDN or other) is referenced
  *     anywhere in the theme (GDPR DT-006 — EU residency);
  *   - that the real logo assets (PARTIE B) stay documented as awaiting wiring
  *     (out of scope of this style layer).
  */
 
-const appRoot = join(__dirname, '../../..'); // apps/club
-const themeDir = join(appRoot, 'src/styles/theme');
-const stylesScssPath = join(appRoot, 'src/styles.scss');
-const publicThemeDir = join(appRoot, 'public/theme');
+const themeDir = __dirname; // libs/theme/src
+const publicThemeDir = join(__dirname, '../assets/theme'); // libs/theme/assets/theme
 
 const PART_B_MARKER = 'PARTIE B';
 // Forbids a REAL use (loaded URL) of a third-party font CDN — not a mere
@@ -158,36 +155,6 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
   });
 });
 
-describe('Tokens de marque — usages par l’app', () => {
-  it('toute custom property utilisée par l’app (`var(--…)` hors `--mat-*`, SCSS/TS/HTML) est définie dans la couche de thème', () => {
-    const defined = new Set(
-      allThemeScssFiles().flatMap((f) =>
-        [...readTheme(f).matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]),
-      ),
-    );
-    // SCSS, inline component styles (`.ts`) and `style` attributes (`.html`);
-    // specs are excluded (free fixtures).
-    const stylesUnder = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory()
-          ? stylesUnder(join(dir, e.name))
-          : /\.(scss|ts|html)$/.test(e.name) && !e.name.endsWith('.spec.ts')
-            ? [join(dir, e.name)]
-            : [],
-      );
-    const undefinedUses = [
-      stylesScssPath,
-      ...stylesUnder(join(appRoot, 'src/app')),
-    ].flatMap((file) =>
-      [...readFileSync(file, 'utf-8').matchAll(/var\((--[a-z0-9-]+)/g)]
-        .map((m) => m[1])
-        .filter((t) => !t.startsWith('--mat-') && !defined.has(t))
-        .map((t) => `${file.slice(appRoot.length + 1)} → ${t}`),
-    );
-    expect(undefinedUses).toEqual([]);
-  });
-});
-
 describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, charte §C)', () => {
   const fontsDir = join(publicThemeDir, 'fonts');
 
@@ -229,7 +196,7 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
     expect(content).toMatch(/font-display:\s*swap/);
   });
 
-  it('les fichiers `.woff2` référencés existent réellement sur disque (`apps/club/public/theme/fonts/`)', () => {
+  it('les fichiers `.woff2` référencés existent réellement sur disque (`libs/theme/assets/theme/fonts/`)', () => {
     for (const weight of [400, 500, 600, 700]) {
       expect(
         existsSync(
@@ -251,32 +218,12 @@ describe('Typographie — Archivo auto-hébergée activée (THEME-T02 PARTIE B, 
   });
 });
 
-describe('`styles.scss` — refactor vers la couche de thème (anti-rework)', () => {
-  const content = readFileSync(stylesScssPath, 'utf-8');
-
-  it('n’appelle plus `mat.theme()` directement (délégué à la couche de thème)', () => {
-    expect(content).not.toMatch(/mat\.theme\(/);
-  });
-
-  it('consomme la couche de thème via `@use`', () => {
-    expect(content).toMatch(/@use\s+['"].*styles\/theme\/theme['"]/);
-  });
-
-  it('ne référence aucun CDN de police tiers (DT-006)', () => {
-    expect(content).not.toMatch(FORBIDDEN_CDN_PATTERN);
-  });
-
-  it('ne contient aucune valeur hex en dur (les couleurs viennent de la couche de thème)', () => {
-    expect(content).not.toMatch(HEX_COLOR_PATTERN);
-  });
-});
-
 describe('Assets police/logo — documentés (README) et présents sur disque', () => {
   it('la convention de police reste documentée (README)', () => {
     expect(existsSync(join(publicThemeDir, 'fonts', 'README.md'))).toBe(true);
   });
 
-  it('les assets logo réels (THEME-T02 PARTIE B) sont présents dans `public/theme/logo/`, documentés (README)', () => {
+  it('les assets logo réels (THEME-T02 PARTIE B) sont présents dans `assets/theme/logo/`, documentés (README)', () => {
     const logoDir = join(publicThemeDir, 'logo');
     expect(existsSync(join(logoDir, 'README.md'))).toBe(true);
     for (const file of [

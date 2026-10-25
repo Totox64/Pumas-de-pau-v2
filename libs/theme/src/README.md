@@ -30,14 +30,14 @@ composant. Toute dérogation doit être justifiée en revue.
 Aucune webfont tierce (Google Fonts ou autre CDN) n'est chargée au runtime —
 contrainte dure RGPD (résidence UE, l'IP du visiteur ne doit pas quitter l'UE
 pour charger une police). Les fichiers de police réels de la charte doivent
-être déposés dans `apps/club/public/theme/fonts/<famille>/` (voir le README de
+être déposés dans `libs/theme/assets/theme/fonts/<famille>/` (voir le README de
 ce dossier) puis déclarés dans `_typography.scss` (`$club-font-faces`,
 `$club-font-family-name`). Servis en statique par Cloudflare Pages ⇒ UE,
 conforme DT-006.
 
 ## Logo & assets visuels
 
-Emplacement prévu : `apps/club/public/theme/logo/` (voir README de ce
+Emplacement prévu : `libs/theme/assets/theme/logo/` (voir README de ce
 dossier). Le câblage effectif (app-bar, favicon, manifest PWA, écran
 d'accueil) est **hors périmètre THEME-T01** (pas de composant/manifest
 touché ici) — à traiter par THEME-T02 ou la tâche pertinente, une fois les
@@ -51,8 +51,8 @@ fichiers réels fournis.
 | 2 | Palette **secondaire/tertiaire** | `_palette.scss` → `$club-tertiary-palette` |
 | 3 | Palette **erreur** (si la charte l'impose ; sinon garder le défaut M3) | `_palette.scss` → `$club-error-palette` |
 | 4 | Palette **neutre** (si la charte l'impose) | `_palette.scss` → `$club-neutral-palette` |
-| 5 | **Typographie** — famille(s) en fichiers auto-hébergeables (`.woff2` de préférence), licence vérifiée pour auto-hébergement | fichiers → `apps/club/public/theme/fonts/<famille>/` ; déclaration → `_typography.scss` (`$club-font-faces`, `$club-font-family-name`) |
-| 6 | **Logo** + déclinaisons (app-bar, favicon, icônes PWA, écran d'accueil) + règles d'usage | fichiers → `apps/club/public/theme/logo/` ; câblage manifest/composants hors périmètre THEME-T01 |
+| 5 | **Typographie** — famille(s) en fichiers auto-hébergeables (`.woff2` de préférence), licence vérifiée pour auto-hébergement | fichiers → `libs/theme/assets/theme/fonts/<famille>/` ; déclaration → `_typography.scss` (`$club-font-faces`, `$club-font-family-name`) |
+| 6 | **Logo** + déclinaisons (app-bar, favicon, icônes PWA, écran d'accueil) + règles d'usage | fichiers → `libs/theme/assets/theme/logo/` ; câblage manifest/composants hors périmètre THEME-T01 |
 | 7 | **Schéma clair/sombre** : clair seul (défaut socle) ou clair + sombre ? | `_tokens.scss` → `$club-color-scheme` |
 | 8 | **M3 vs M2**, **densité** — trancher seulement si la charte l'impose ; sinon défauts socle conservés | `_tokens.scss` → `$club-density` |
 

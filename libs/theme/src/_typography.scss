@@ -10,7 +10,7 @@
 //
 // PARTIE B (THEME-T02): charter §C sets the club font family (`Archivo` /
 // `Archivo Narrow`, self-hosted woff2). The real binaries (latin subset, SIL
-// OFL licence) are now stored in `apps/club/public/theme/fonts/<family>/`
+// OFL licence) are now stored in `libs/theme/assets/theme/fonts/<family>/`
 // (see that folder's README) and declared below in `$club-font-faces`: the
 // pipeline is ACTIVE.
 // Delivered weights: Archivo 400/500/600/700 (body text/headings, DT-031
@@ -21,7 +21,7 @@
 //
 // BUG001-T01: same pipeline reused for the classic "Material Icons" icon font
 // (DT-030, fixes US-BUG-001 — `<mat-icon>` rendered its ligature as text for
-// lack of a loaded font). Binary in `apps/club/public/theme/fonts/material-icons/`
+// lack of a loaded font). Binary in `libs/theme/assets/theme/fonts/material-icons/`
 // (see that folder's README), Apache-2.0 licence. The `.material-icons` CSS
 // rule that `<mat-icon>` expects is set separately in `_icons.scss`.
 
@@ -60,7 +60,7 @@ $icon-font-family-name: 'Material Icons';
 // the form:
 //   (family: $club-font-family-name, weight: 400, style: normal,
 //    src: url('/theme/fonts/<family>/<family>-regular.woff2') format('woff2'))
-// Files stored in `apps/club/public/theme/fonts/<family>/` (see that folder's
+// Files stored in `libs/theme/assets/theme/fonts/<family>/` (see that folder's
 // README), served statically by Cloudflare Pages (EU, DT-006).
 // Archivo: 400/500/600/700 (body text/headings, charter §C). Archivo Narrow:
 // 400/700 (700 = essential weight, capitals/labels §C/§F).

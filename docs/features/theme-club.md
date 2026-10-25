@@ -335,11 +335,11 @@ Material configurée sur `--font-sans`.
   dans `styles.scss`, une fois pour toute l'app (charte §E, cf. DT-031).
 
 ## Comment l'utiliser
-Couche de thème sous `apps/club/src/styles/theme/` : tokens `:root`, pipeline
+Couche de thème sous `libs/theme/src/`, partagée par l'espace club et la vitrine : tokens `:root`, pipeline
 `@font-face` d'auto-hébergement woff2 (`_typography.scss`, familles Archivo /
 Archivo Narrow), règle d'icônes (`_icons.scss`, cf. DT-030), le tout inclus depuis
-`apps/club/src/styles.scss`. Les binaires de police sont vendus sous
-`apps/club/public/theme/fonts/` (servis en statique, résidence UE). Un écran se
+`apps/club/src/styles.scss` (`@use 'theme'`, résolu par `includePaths`). Les binaires de police sont vendus sous
+`libs/theme/assets/theme/fonts/` (servis en statique, résidence UE). Un écran se
 construit exclusivement sur les tokens ci-dessus. Une nouvelle page commence
 par `<app-page>` (§E « En-tête de page »).
 
@@ -354,12 +354,12 @@ par `<app-page>` (§E « En-tête de page »).
   Material), `DT-006` (auto-hébergement des polices), `DT-009` (mobile-first),
   `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
   bundle).
-- Code : `apps/club/src/styles/theme/**`, `apps/club/src/styles.scss`,
+- Code : `libs/theme/src/**`, `apps/club/src/styles.scss`,
   `apps/club/src/app/shared/styles/_components.scss` (mixins chips, cartes,
   filtres et dialogues), `apps/club/src/app/shared/officials/_diploma-rows.scss`
   (lignes de diplômes),
   `apps/club/src/app/shared/nav-card/` (cartes de navigation),
-  `apps/club/public/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
+  `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
 **Dernière mise à jour** : 2026-10-23.
