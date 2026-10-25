@@ -369,15 +369,14 @@ courant**, pas l'historique du raisonnement.
   `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
   `<hôte>/api/*`, gated par `enable_custom_domains` ; Worker
   `basePath('/api')`, fronts `API_BASE_URL='/api'`. `enable_custom_domains`
-  (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt), **hors**
-  `<env>.tfvars`. Aucune ressource tunnel.
+  (+ `zone_id`) : knob **GLOBAL** (vars de dépôt), **hors** `<env>.tfvars`.
+  Aucune ressource tunnel.
 - **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le
   sous-domaine est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` :
-  il neutralisait l'override CI et forçait un apply domaines-on avant le 1er
-  `wrangler deploy`.
+  il neutralisait l'override CI (apply domaines-on avant le 1er deploy).
 - **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env
   (surface CI/config en plus, non requise).
-- **Impact** : ordre d'`apply` inchangé (socle domaines-off → `wrangler deploy` → `apply`
+- **Impact** : ordre d'`apply` inchangé (domaines-off → `wrangler deploy` →
   domaines-on) ; tunnel jamais dans le state ; DNS réversible. Production
   (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
   **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
