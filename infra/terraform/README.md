@@ -109,6 +109,12 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    export TF_VAR_cloudflare_api_token="..."      # bash
    $env:TF_VAR_cloudflare_api_token="..."         # PowerShell
    ```
+   La variable est déclarée **`ephemeral`** (Terraform ≥ 1.10) : le token n'est
+   pas écrit dans un plan enregistré (`-out=tfplan`, archivé par la CI), alors
+   qu'une variable seulement `sensitive` y figure en clair. Un
+   `terraform apply tfplan` exige donc de le fournir à nouveau
+   (`TF_VAR_cloudflare_api_token`, `terraform.tfvars` ou `-var`) ; la CI le
+   refournit par l'`env:` du job qui enchaîne plan et apply.
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
 4. **(Optionnel, quand le sous-domaine dédié est confirmé)**

@@ -389,17 +389,21 @@ courant**, pas l'historique du raisonnement.
   (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
   **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
 
-### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap
+### [DT-025] Apply infra auto par env + wrapper bootstrap + token éphémère
 - 2026-08-26 · actée (révisée 2026-10-25) · liens : DT-003, DT-019, DT-020 · arbitrage humain
 - **Décision** : l'`apply` Terraform est **automatique par env** dans les
   pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
   `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
   Plus de gate humain « 2 runs ». `deploy-infra.yml` reste un **wrapper manuel**
   (`workflow_dispatch`, inputs `env` + `mode`) pour le bootstrap et le one-off.
+  Le token Cloudflare est une variable **`ephemeral`** : absent du plan archivé,
+  refourni à l'`apply` par `TF_VAR_` dans le même job.
 - **Pourquoi** : staging doit refléter `main` sans intervention ; symétrie dev
-  pour tester une PR de bout en bout (infra comprise).
+  pour tester une PR de bout en bout (infra comprise). Un plan enregistré
+  contient en clair les variables `sensitive`, lisibles via l'artefact.
 - **Écarté** : gate 2-runs (friction incompatible avec l'auto) ; apply par
-  Terraform Cloud.
+  Terraform Cloud ; token lu par le provider dans `CLOUDFLARE_API_TOKEN` (change
+  l'usage local, retire la variable déclarée).
 - **Impact** : **dette assumée** — perte du checkpoint humain anti-apply
   accidentel ; atténuée par garde-fous conservés (backend != local, pas de
   `destroy`, plan sans delete/replace via `scripts/tf-plan-guard.mjs` sauf input
