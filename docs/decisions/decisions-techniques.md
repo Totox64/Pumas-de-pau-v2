@@ -299,14 +299,15 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée · liens : DT-003, DT-008, DT-025, DT-026
+- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-025, DT-026
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
   `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
   (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
-  Worker (`wrangler deploy --env staging`) ; `pages deploy`
-  (pumas-web-staging) en parallèle, dépendant seulement de l'infra. Targets Nx
+  Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
+  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
+  seulement de l'infra. Targets Nx
   **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
   wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.

@@ -125,16 +125,7 @@ jobs:
             terraform show -no-color tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      # The plan guard only needs Node (no pnpm install): it reads the JSON
-      # rendering of the plan and fails on any delete/replace.
-      - name: Setup Node (plan guard)
-        if: ${{ !inputs.allow_destroy }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Guard — refuse a plan with delete/replace
-        if: ${{ !inputs.allow_destroy }}
-        run: terraform show -json tfplan > tfplan.json && node ../../scripts/tf-plan-guard.mjs tfplan.json
+      # Archived before the guard so a refused plan can still be reviewed.
       - name: Archive the plan
         uses: actions/upload-artifact@v4
         with:
@@ -142,6 +133,16 @@ jobs:
           path: infra/terraform/tfplan
           retention-days: 5
           if-no-files-found: error
+      # The plan guard only needs Node (no pnpm install): it reads the JSON
+      # rendering of the plan and fails on any delete/replace.
+      - name: Setup Node (plan guard)
+        if: ${{ !inputs.allow_destroy }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Guard — refuse a plan with delete/replace
+        if: ${{ !inputs.allow_destroy }}
+        run: terraform show -json tfplan > tfplan.json && node ../../scripts/tf-plan-guard.mjs tfplan.json
       - name: Terraform apply (if mode=apply)
         if: inputs.mode == 'apply'
         run: terraform apply -input=false -no-color tfplan

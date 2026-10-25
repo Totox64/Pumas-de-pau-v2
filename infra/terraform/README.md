@@ -204,7 +204,13 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
 **Réversibilité** : `enable_custom_domains=false` puis `apply` retire les deux
 routes, les deux custom domains et les deux records DNS (que Terraform supprime),
-sans effet de bord DNS sur l'existant.
+sans effet de bord DNS sur l'existant. Ce plan contient des `delete` : le
+garde-fou de plan (`scripts/tf-plan-guard.mjs`) le refuse dans `cd.yml` et
+`deploy-pr.yml`. Il s'applique uniquement via `deploy-infra.yml` lancé avec
+`mode=apply` et `allow_destroy=true`, un env à la fois. `TF_ENABLE_CUSTOM_DOMAINS` étant une
+variable de dépôt **globale**, la repasser à `false` fait échouer les deux pipelines
+automatiques tant que `deploy-infra.yml` (`allow_destroy`) n'a pas été appliqué
+à chaque env.
 
 ### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
 

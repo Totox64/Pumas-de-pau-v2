@@ -43,6 +43,25 @@ describe('tf-plan-guard — refuse tout plan destructeur', () => {
     ).toEqual([]);
   });
 
+  it('un retrait du state sans destruction (forget, bloc removed) passe', () => {
+    expect(destructiveChanges(plan(['kept.remote', ['forget']]))).toEqual([]);
+  });
+
+  it('la destruction d’une instance deposed est signalée', () => {
+    expect(
+      destructiveChanges({
+        format_version: '1.2',
+        resource_changes: [
+          {
+            address: 'a.b',
+            deposed: '00000001',
+            change: { actions: ['delete'] },
+          },
+        ],
+      }),
+    ).toEqual([{ address: 'a.b', actions: ['delete'] }]);
+  });
+
   it('delete et replace (dans les deux ordres) sont signalés avec leur adresse', () => {
     expect(
       destructiveChanges(
