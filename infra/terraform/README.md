@@ -199,8 +199,9 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
    leurs records DNS **et** les routes Worker (`${site_hostname}/api/*` et
    `${club_hostname}/api/*`), pour cet env.
 
-**Réversibilité** : `enable_custom_domains=false` puis `apply` retire route +
-custom domain sans effet de bord DNS sur l'existant.
+**Réversibilité** : `enable_custom_domains=false` puis `apply` retire les deux
+routes, les deux custom domains et les deux records DNS (que Terraform supprime),
+sans effet de bord DNS sur l'existant.
 
 ### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
 
