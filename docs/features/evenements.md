@@ -146,12 +146,12 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 [`referentiel-commun.md`](referentiel-commun.md).
 
 ## Écran front
-`apps/web/src/app/pages/events/**`, route `/evenements` protégée par
+`apps/club/src/app/pages/events/**`, route `/evenements` protégée par
 `roleGuard(ROLES)` (garde à liste : un seul rôle suffit, alignée sur
 `requireAnyRole` côté API). Le `landingGuard` de la route `/` y renvoie tout
 compte avec un rôle (DF-013), y compris après connexion ; entrée
 de menu « Événements » affichée dès que le compte porte un rôle (et
-l'entrée « Accueil » alors masquée). Consomme `apps/web/src/app/core/events/events.service.ts`
+l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events/events.service.ts`
 (`EventsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
@@ -207,7 +207,7 @@ l'entrée « Accueil » alors masquée). Consomme `apps/web/src/app/core/events/
   (`empty-month-filtered`, bouton « Réinitialiser les filtres » qui remet
   équipe et type à « Toutes »/« Tous »). Sans filtre actif, les chips
   « Toutes »/« Tous » apparaissent sélectionnées (valeur sentinelle
-  `ALL_CHIP`, `apps/web/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
+  `ALL_CHIP`, `apps/club/src/app/shared/chips/filter-chip.ts` : `mat-chip-listbox` traite
   `null` comme « aucune sélection ») ; un nouveau clic sur « Tous » le
   laisse sélectionné (`keepAllChipSelected`).
 - **Création** : clic sur « Nouvel événement » (icône `add` ; bouton flottant
@@ -346,13 +346,13 @@ l'entrée « Accueil » alors masquée). Consomme `apps/web/src/app/core/events/
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`.
-- Front : `apps/web/src/app/core/events/events.service.ts`,
-  `apps/web/src/app/pages/events/` (`events.ts`, `events-month.ts`,
+- Front : `apps/club/src/app/core/events/events.service.ts`,
+  `apps/club/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-delete-confirmation.ts`,
   `events-filters-dialog.ts`, `calendar.ts`),
-  `apps/web/src/app/core/auth/role.guard.ts` (garde multi-rôles),
-  `apps/web/src/app/app.routes.ts`, `apps/web/src/app/app.html`/`app.ts`
+  `apps/club/src/app/core/auth/role.guard.ts` (garde multi-rôles),
+  `apps/club/src/app/app.routes.ts`, `apps/club/src/app/app.html`/`app.ts`
   (entrée de menu).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) (garde
   multi-rôles), [`referentiel-commun.md`](referentiel-commun.md) (garde-fou

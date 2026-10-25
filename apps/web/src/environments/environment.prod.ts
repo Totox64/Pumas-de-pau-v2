@@ -1,12 +1,13 @@
 /**
- * Configuration d'environnement du build **déployé** (production — swap via
- * `fileReplacements` sur la configuration `production` du target `build`,
- * cf. `apps/web/project.json`).
+ * Environment configuration of the **deployed** build (production — swapped
+ * via `fileReplacements` on the `production` configuration of the `build`
+ * target, see `apps/web/project.json`).
  *
- * `apiBaseUrl: '/api'` (DT-021/DT-024) : le Worker API est servi **same-
- * origin**, sous `${app_hostname}/api/*` (Cloudflare Workers route) — le
- * front consomme donc l'API via des requêtes relatives à `/api`. Aucun CORS,
- * cookie de session `SameSite=Lax` conservé.
+ * `apiBaseUrl: '/api'` (DT-021/DT-024): the API Worker is served
+ * **same-origin**, under `<host>/api/*` (Cloudflare Workers route, DT-024) —
+ * the front end therefore consumes the API through requests relative to
+ * `/api`. No CORS, `SameSite=Lax` session cookie preserved. Not consumed yet
+ * by the showcase shell (see `environment.ts`).
  */
 export const environment = {
   production: true,

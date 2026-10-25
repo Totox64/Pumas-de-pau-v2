@@ -151,13 +151,16 @@ courant**, pas l'historique du raisonnement.
   pour `prod` avant exploitation réelle.
 
 ### [DT-009] PWA et mobile-first obligatoires
-- 2026-08-10 · actée · liens : DT-002, DT-007, DT-014 · arbitrage humain
-- **Décision** : application **PWA installable** (manifest + service worker +
-  icônes), assets servis en statique par Pages (coût nul). **Mobile-first /
-  responsive obligatoire** pour toute UI : exigence transverse de la Definition
-  of Done. Service worker initial = app shell + cache des assets statiques
-  buildés ; pas de promesse d'usage hors-ligne des données. Le contenu runtime
-  (DT-007) n'est pas figé dans le cache : publication instantanée préservée.
+- 2026-08-10 · actée (révisée 2026-10-25) · liens : DT-002, DT-007, DT-014 · arbitrage humain
+- **Décision** : l'**espace club** (`apps/club`) est une **PWA installable**
+  (manifest + service worker + icônes) ; la **vitrine (`apps/web`) n'a pas de
+  PWA** (ni manifest, ni service worker, ni invitation à installer). Assets
+  servis en statique par Pages (coût nul). **Mobile-first / responsive
+  obligatoire** pour toute UI, vitrine comprise : exigence transverse de la
+  Definition of Done. Service worker initial = app shell + cache des assets
+  statiques buildés ; pas de promesse d'usage hors-ligne des données. Le
+  contenu runtime (DT-007) n'est pas figé dans le cache : publication
+  instantanée préservée.
 - **Pourquoi** : public cible majoritairement mobile (parents, licenciés, staff
   au bord du terrain).
 - **Écarté** : non instruit (contrainte dure).
@@ -195,12 +198,16 @@ courant**, pas l'historique du raisonnement.
   dédié, acceptable vu le modèle de menace ; migration de schéma possible.
 
 ### [DT-013] Structure du monorepo et frontières de modules
-- 2026-08-16 · actée · liens : DT-001, DT-015, DT-023
-- **Décision** : `apps/web` (SPA Angular + Material + PWA), `apps/api` (Worker
-  Hono), `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
-  `infra/terraform`, `migrations/` (schéma D1), `.github/workflows/`. **Règle** :
-  `web` et `api` ne partagent **que** via `shared-contracts` ; aucun import
-  croisé app ↔ app. Frontières portées par les tags Nx (`enforce-module-boundaries`).
+- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-001, DT-015, DT-023
+- **Décision** : `apps/club` (espace club, SPA Angular + Material + PWA),
+  `apps/web` (vitrine, SPA Angular + Material), `apps/api` (Worker Hono),
+  `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
+  `libs/theme` (couche de thème), `scripts` (projet Nx `scope:tooling` :
+  outillage CI testé consommé par les workflows, ex. le garde de plan
+  Terraform ; aucune app ne peut l'importer), `infra/terraform`, `migrations/`
+  (schéma D1), `.github/workflows/`. **Règle** : les apps ne partagent
+  **que** via les libs `scope:shared` ; aucun import croisé app ↔ app.
+  Frontières portées par les tags Nx (`enforce-module-boundaries`).
 - **Pourquoi** : éviter couplages et silos, contrat d'API typé unique.
 - **Écarté** : dépôts séparés (perte du partage de types) ; contrats dupliqués.
 - **Impact** : une responsabilité par unité ; toute constante partagée front/back
@@ -209,12 +216,14 @@ courant**, pas l'historique du raisonnement.
   chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache du service worker
-- 2026-08-16 · proposée (à acter ou escalader au démarrage du chantier vitrine) · liens : DT-007, DT-009, PO-T4
-- **Décision** : **network-first** sur les appels API de contenu ; **cache-first**
-  sur les assets versionnés (JS/CSS/fonts/icônes) ; invalidation du service worker
-  à chaque déploiement via le mécanisme standard `@angular/service-worker`
-  (`ngsw.json` régénéré avec hashes à chaque build de prod), sans dispositif ad
-  hoc. Pas d'usage hors-ligne des données au-delà de l'app shell.
+- 2026-08-16 · proposée, révisée 2026-10-25 (à acter ou escalader au prochain chantier de l'espace club) · liens : DT-007, DT-009, PO-T4
+- **Décision** : porte sur le service worker de l'**espace club**
+  (`apps/club`), la vitrine n'en a pas (DT-009). **network-first** sur les
+  appels API de contenu ; **cache-first** sur les assets versionnés
+  (JS/CSS/fonts/icônes) ; invalidation du service worker à chaque déploiement
+  via le mécanisme standard `@angular/service-worker` (`ngsw.json` régénéré
+  avec hashes à chaque build de prod), sans dispositif ad hoc. Pas d'usage
+  hors-ligne des données au-delà de l'app shell.
 - **Pourquoi** : concilier publication instantanée (DT-007) et cache PWA (DT-009).
 - **Écarté** : cache-first sur le contenu (casse la publication instantanée) ;
   offline complet des données (hors périmètre).
@@ -290,14 +299,15 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée · liens : DT-003, DT-008, DT-025, DT-026
+- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-025, DT-026
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
   `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
   (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
-  Worker (`wrangler deploy --env staging`) ; `pages deploy`
-  (pumas-web-staging) en parallèle, dépendant seulement de l'infra. Targets Nx
+  Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
+  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
+  seulement de l'infra. Targets Nx
   **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
   wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.
@@ -309,24 +319,30 @@ courant**, pas l'historique du raisonnement.
   gate manuel additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin
-- 2026-08-17 · actée · liens : DT-018, DT-024, PO-T8 · arbitrage humain
-- **Décision** : **une seule origine publique** : `<origine>/*` → Pages,
-  `<origine>/api/*` → Worker via route Cloudflare. `API_BASE_URL` relatif, cookie
-  `SameSite=Lax`, **pas de CORS**. Aucune bascule cross-domaine ne sera instruite.
-- **Pourquoi** : le socle identité & droits reposait sur deux hypothèses same-origin implicites
-  (`api-base-url.ts` à `''`, cookie Lax) qui basculent ensemble si les domaines
-  sont séparés.
+- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain
+- **Décision** : **une origine publique par front**, chacune same-origin :
+  `<hôte>/*` → son projet Pages, `<hôte>/api/*` → le Worker unique (route
+  Cloudflare). `API_BASE_URL` relatif, cookie host-only `SameSite=Lax`, **pas de
+  CORS**. La vitrine atteint l'espace club par un lien (`club.` inséré avant le
+  label `pumasdepau`, repli `localhost:4200`), jamais par appel cross-origin ;
+  Terraform impose la même règle à `club_hostname` (précondition, DT-024).
+  Aucune bascule cross-domaine ne sera instruite. Protection CSRF au-delà de
+  `Lax` : PO-T11.
+- **Pourquoi** : le socle identité & droits reposait sur deux hypothèses
+  same-origin implicites (URL d'API relative, cookie Lax) qui basculent ensemble
+  si les domaines sont séparés.
 - **Écarté** : cross-origin (impose CORS `credentials`, `SameSite=None; Secure`
   et surcharge d'`API_BASE_URL`) ; mélange des deux (cookies non émis).
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
   en œuvre.
 
 ### [DT-022] Budgets front : initial 670 kB, style par composant 6 kB
-- 2026-08-17 · actée (révisée 2026-10-17) · liens : DT-010 · arbitrage humain
-- **Décision** : `apps/web/project.json` : initial `maximumWarning` **670 kB**,
-  `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Tout
-  relèvement est justifié en revue et escaladé s'il traduit une dérive ;
-  priorité aux mitigations (lazy-loading, imports Material ciblés,
+- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-010 · arbitrage humain
+- **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
+  `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Vitrine
+  (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de
+  style. Tout relèvement est justifié en revue et escaladé s'il traduit une
+  dérive ; priorité aux mitigations (lazy-loading, imports Material ciblés,
   `@defer (on idle)` du menu de compte et des tooltips du shell). Style
   partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
   (`shared/styles/_components`) ou d'un partial du domaine
@@ -351,26 +367,30 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : valeur dupliquée en dur côté front et côté API.
 - **Impact** : toute évolution de la règle passe par le contrat.
 
-### [DT-024] Empreinte Terraform du Worker en route same-origin sous `app_hostname`
-- 2026-08-24 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-018, DT-021 · arbitrage humain
-- **Décision** : `app_hostname` est **par env** (`<env>.pumasdepau.totoshomelab.com`,
-  dans `<env>.tfvars`). Chaque env a son `cloudflare_workers_route` `${app_hostname}/api/*`,
-  son `cloudflare_pages_domain` et son `cloudflare_dns_record.app_pages` (CNAME `proxied`
-  → `<projet>.pages.dev`, `pages.tf`), gated par `enable_custom_domains` ; Worker
-  `basePath('/api')`, front `API_BASE_URL='/api'`. L'**activation** `enable_custom_domains`
-  (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`),
-  **hors** `<env>.tfvars`. Aucune ressource tunnel ; sous-domaine **distinct** du tunnel/site.
-- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le sous-domaine
-  est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` : dans les tfvars il
-  neutralisait l'override CI et forçait un apply domaines-on avant le 1er `wrangler deploy`.
-- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env (surface
-  CI/config en plus, non requise aujourd'hui).
-- **Impact** : ordre d'`apply` inchangé (socle domaines-off → `wrangler deploy` → `apply`
-  domaines-on) ; tunnel jamais dans le state ; DNS réversible. **Dette** : activation
-  domaines commune dev+staging (pas de dev ON / staging OFF via CI).
+### [DT-024] Empreinte Terraform du Worker en route same-origin sous `site_hostname` / `club_hostname`
+- 2026-08-24 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-018, DT-021, PO-T3 · arbitrage humain
+- **Décision** : `site_hostname` (vitrine) et `club_hostname` (espace club)
+  sont **par env** (`<env>.tfvars`), pattern `<env>.pumasdepau.<domaine>` /
+  `<env>.club.pumasdepau.<domaine>` (précondition). Deux projets Pages
+  (`pumas-web-<env>`, `pumas-club-<env>`) et, par hôte, un
+  `cloudflare_pages_domain`, un `cloudflare_dns_record` (CNAME `proxied` →
+  `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
+  `<hôte>/api/*`, gated par `enable_custom_domains` ; Worker
+  `basePath('/api')`, fronts `apiBaseUrl: '/api'`. `enable_custom_domains`
+  (+ `zone_id`) : knob **GLOBAL** (vars de dépôt), **hors** `<env>.tfvars`.
+  Aucune ressource tunnel.
+- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le
+  sous-domaine est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` :
+  il neutralisait l'override CI (apply domaines-on avant le 1er deploy).
+- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env
+  (surface CI/config en plus, non requise).
+- **Impact** : ordre d'`apply` inchangé (domaines-off → `wrangler deploy` →
+  domaines-on) ; tunnel jamais dans le state ; DNS réversible. Production
+  (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
+  **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
 
 ### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap
-- 2026-08-26 · actée (révisée 2026-09-20) · liens : DT-003, DT-019, DT-020 · arbitrage humain
+- 2026-08-26 · actée (révisée 2026-10-25) · liens : DT-003, DT-019, DT-020 · arbitrage humain
 - **Décision** : l'`apply` Terraform est **automatique par env** dans les
   pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
   `staging` sur push `main`, deploy-pr.yml applique `dev` au dispatch d'une PR.
@@ -382,17 +402,18 @@ courant**, pas l'historique du raisonnement.
   Terraform Cloud.
 - **Impact** : **dette assumée** — perte du checkpoint humain anti-apply
   accidentel ; atténuée par garde-fous conservés (backend != local, pas de
-  `destroy`, `concurrency` par env, plan archivé, `skipped` sans secrets).
+  `destroy`, plan sans delete/replace via `scripts/tf-plan-guard.mjs` sauf input
+  `allow_destroy`, `concurrency` par env, plan archivé, `skipped` sans secrets).
 
 ### [DT-026] Déploiement de PR sur l'environnement dev (`deploy-pr.yml`)
-- 2026-09-04 · actée (révisée 2026-09-20) · liens : DT-003, DT-008, DT-020, DT-025
+- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-020, DT-025
 - **Décision** : `deploy-pr.yml` en **`workflow_dispatch`** avec input
   `pr_number` (plus de trigger `pull_request` automatique). Déploie la PR sur
   l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
   → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
-  (pumas-web-dev) → commentaire sticky avec l'URL dev. Job `guard` → `skipped`
-  sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
-  branches du même dépôt).
+  des deux projets (pumas-web-dev, pumas-club-dev) → commentaire sticky avec
+  les deux URL dev. Job `guard` → `skipped` sans secrets, et **refuse les PR
+  issues d'un fork** (dispatch limité aux branches du même dépôt).
 - **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
   comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
   code **et** IaC du HEAD de la PR avec `secrets: inherit` (Cloudflare/R2) — un
@@ -432,7 +453,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
 - 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
 - **Décision** : aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'` (identique
-  à la prod) et ajouter un proxy dev-server `apps/web/proxy.conf.json` mappant
+  à la prod) et ajouter un proxy dev-server `apps/club/proxy.conf.json` mappant
   `/api` → `http://127.0.0.1:8787` (`wrangler dev`), **sans réécriture de chemin**
   (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les deux process
   (front :4200 + Worker :8787) via un target nx `run-commands` (`parallel`,
@@ -448,12 +469,12 @@ courant**, pas l'historique du raisonnement.
   asserant l'URL nue à passer à `/api`.
 
 ### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
-- 2026-09-04 · actée · liens : DT-006, DT-022, DT-031, US-BUG-001
+- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-022, DT-031, US-BUG-001
 - **Décision** : charger **Material Icons « classique »** (font-set défaut de
   `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
-  `apps/web/public/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
+  `libs/theme/assets/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
   `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
-  `.material-icons` dans un fichier dédié `styles/theme/_icons.scss`. Binaire
+  `.material-icons` dans un fichier dédié `libs/theme/src/_icons.scss`. Binaire
   obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec.
 - **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
   d'icône chargée, aucun CDN autorisé par DT-006).
@@ -465,26 +486,26 @@ courant**, pas l'historique du raisonnement.
   mentionne binaire + licence.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
-- 2026-09-04 · actée · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5
+- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5
 - **Décision** : le thème du club remplace le thème par défaut `azure-blue` comme
   cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
-  la structure `mat.theme()` existante (pas de réécriture du système de thème).
-  Palette primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss`
-  `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
-  **source unique de vérité**, aucune valeur en dur ni couleur hors palette. La
-  charte détaillée durable (palette, typo, grille, composants, do/don'ts, tokens)
-  vit dans [`docs/features/theme-club.md`](../features/theme-club.md).
+  la structure `mat.theme()` existante (pas de réécriture du système de thème). La
+  couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
+  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or
+  `#C5B358`, warn = `--loss` `#B23B3B` ; typo Material sur `--font-sans`
+  (Archivo). Tokens `:root` = **source unique de vérité**, aucune valeur en dur
+  ni couleur hors palette. Charte détaillée (palette, typo, grille, composants,
+  do/don'ts, tokens) : [`docs/features/theme-club.md`](../features/theme-club.md).
 - **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
-  avant la vague d'écrans du Sprint 2 évite le rework a posteriori.
+  avant la vague d'écrans du Sprint 2 évite le rework.
 - **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
   les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
   (M3 déjà en place) ; dark mode ce périmètre.
 - **Impact** : tout écran se bâtit sur les tokens. Le rôle M3 `primary` dérivé du
-  noir rend gris (ton ~40 HCT) : les tokens de composant des boutons pleins et
-  bascules sélectionnées sont épinglés sur `--black`/`--white` globalement
-  (`styles.scss`) — une variante « Or » en bouton plein exige une surcharge locale.
-  Non structurants à confirmer en revue : densité Material (défaut `0`), noms des
-  fichiers de tokens SCSS, câblage M3 exact de l'accent (secondary vs tertiary).
+  noir rend gris (ton ~40 HCT) : boutons pleins et bascules sélectionnées
+  épinglés sur `--black`/`--white`, bouton plein et anneau de focus via un mixin
+  de `libs/theme` commun aux deux apps. Bouton « Or » : surcharge locale.
+  À confirmer : densité Material (défaut `0`), câblage M3 de l'accent.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
 - 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
@@ -593,11 +614,11 @@ courant**, pas l'historique du raisonnement.
 - 2026-09-23 · actée · liens : DT-006, DT-009, DT-014, DT-022, DT-030 · arbitrage humain
 - **Décision** : l'OS mobile est déduit côté client (User-Agent Android / iOS,
   plus `MacIntel` tactile pour l'iPad en mode bureau) ; un service racine
-  (`apps/web/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
+  (`apps/club/src/app/core/pwa/`) retient `beforeinstallprompt` et expose
   plateforme, mode standalone et disponibilité du prompt en signaux. Le bouton
   « Installer » du shell n'apparaît qu'en format compact **et** sur Android/iOS
   **et** hors mode standalone ; la page `/installation` est publique et guide
-  par illustrations SVG statiques (`apps/web/public/installation/`).
+  par illustrations SVG statiques (`apps/club/public/installation/`).
 - **Pourquoi** : public mobile et non technique (DT-009, DF-001) : il faut un
   chemin d'installation guidé, avec le prompt natif quand le navigateur l'offre.
 - **Écarté** : `navigator.userAgentData` seul (absent sur iOS et Firefox) ;
@@ -669,7 +690,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-041] Modèle de page : composant `app-page`
 - 2026-10-11 · actée · liens : DT-009, DT-010, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
 - **Décision** : toute page routée se construit dans `<app-page>`
-  (`apps/web/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
+  (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
   charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
   (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
@@ -795,7 +816,7 @@ courant**, pas l'historique du raisonnement.
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
 - 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
 - **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
-  (`apps/web/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
+  (`apps/club/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
   renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
   (contrat `ConfirmDialogData`) par une fonction dédiée, testée à côté de sa page. Aucun
   dialogue de confirmation propre à une page.
@@ -859,11 +880,12 @@ courant**, pas l'historique du raisonnement.
 |----|-------|------|
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
 | PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; images hors CDN Meta (R2/proxy) et persistance différées |
-| PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle |
-| PO-T4 | Offline et cache du service worker (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader avant le chantier vitrine ; offline au-delà de l'app shell ouvert |
+| PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle ; hôtes `pumasdepau.com` / `club.pumasdepau.com`, autre zone (DT-024) |
+| PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader au prochain chantier de l'espace club ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |
+| PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |

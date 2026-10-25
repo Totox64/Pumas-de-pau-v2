@@ -1,56 +1,107 @@
-# Projet Cloudflare Pages — front SPA Angular servi en statique (DT-002/007).
+# Cloudflare Pages projects - two static Angular SPAs, one origin each
+# (DT-002/007/024):
+#   - `web`:  public showcase, served on `site_hostname`;
+#   - `club`: club space (PWA), served on `club_hostname`.
 #
-# Frontière DT-003 : Terraform déclare le PROJET Pages (ressource d'infra) ;
-# le déploiement des ARTEFACTS buildés (upload) relève de wrangler/CI, PAS de
-# Terraform. On ne configure donc volontairement AUCUN `source` (pas de build
-# Git piloté par Terraform) : projet en "direct upload", alimenté par la CI.
+# DT-003 boundary: Terraform declares the Pages PROJECTS (infra resources); the
+# upload of built ARTIFACTS is handled by wrangler/CI, NOT by Terraform. We
+# deliberately configure NO `source` (no Git build driven by Terraform):
+# "direct upload" projects fed by CI.
 resource "cloudflare_pages_project" "web" {
   account_id        = var.cloudflare_account_id
   name              = local.resource_names.pages_web
   production_branch = var.pages_production_branch
 }
 
-# Domaine custom du front (SPA Angular) sur le SOUS-DOMAINE DÉDIÉ same-origin
-# `app_hostname` (DT-021/DT-024) : associe le hostname au projet Pages côté
-# Cloudflare. Le ROUTAGE DNS est porté par `cloudflare_dns_record.app_pages`
-# ci-dessous (nécessaire à cause du wildcard existant, cf. son commentaire).
-# La route Worker `${app_hostname}/api/*` (worker.tf) se greffe sur la même
-# origine → same-origin, pas de CORS.
-# Gated par enable_custom_domains (domaine fourni par le bureau — escalade E-C/E-D).
+resource "cloudflare_pages_project" "club" {
+  account_id        = var.cloudflare_account_id
+  name              = local.resource_names.pages_club
+  production_branch = var.pages_production_branch
+}
+
+# Custom domain of the showcase on its dedicated SAME-ORIGIN host
+# `site_hostname` (DT-021/DT-024): binds the hostname to the Pages project on
+# the Cloudflare side. DNS ROUTING is carried by `cloudflare_dns_record.site_pages`
+# below (needed because of the existing wildcard, see its comment). The Worker
+# route `${site_hostname}/api/*` (worker.tf) attaches to the same origin, so
+# same-origin, no CORS.
+# Gated by enable_custom_domains (domain provided by the club office).
 resource "cloudflare_pages_domain" "web" {
   count = var.enable_custom_domains ? 1 : 0
 
   account_id   = var.cloudflare_account_id
   project_name = cloudflare_pages_project.web.name
-  name         = var.app_hostname
+  name         = var.site_hostname
 
-  # Durcissement (F-US018-2) : échoue au PLAN si le domaine custom est activé
-  # sans sous-domaine dédié renseigné.
+  # Hardening (F-US018-2): fails at PLAN time if custom domains are enabled
+  # without a site host.
   lifecycle {
     precondition {
-      condition     = var.app_hostname != ""
-      error_message = "enable_custom_domains=true requiert `app_hostname` non vide (sous-domaine dédié same-origin, DT-024)."
+      condition     = var.site_hostname != ""
+      error_message = "enable_custom_domains=true requires a non-empty `site_hostname` (dedicated same-origin host, DT-024)."
     }
   }
 }
 
-# Enregistrement DNS SPÉCIFIQUE du sous-domaine dédié → projet Pages.
+# Custom domain of the club space on its own same-origin host `club_hostname`.
+resource "cloudflare_pages_domain" "club" {
+  count = var.enable_custom_domains ? 1 : 0
+
+  account_id   = var.cloudflare_account_id
+  project_name = cloudflare_pages_project.club.name
+  name         = var.club_hostname
+
+  lifecycle {
+    precondition {
+      condition     = var.club_hostname != "" && var.club_hostname != var.site_hostname
+      error_message = "enable_custom_domains=true requires a non-empty `club_hostname` distinct from `site_hostname` (one origin per Pages project, DT-024)."
+    }
+    precondition {
+      condition     = local.expected_club_hostname != var.site_hostname
+      error_message = "`site_hostname` must contain a `pumasdepau` label: the showcase derives the club URL from it (clubUrlFor, DT-021) and would otherwise link to localhost."
+    }
+    precondition {
+      condition     = var.club_hostname == local.expected_club_hostname
+      error_message = "`club_hostname` must be `${local.expected_club_hostname}`: the showcase derives the club URL by inserting `club` before the `pumasdepau` label of its own host (clubUrlFor, DT-021)."
+    }
+  }
+}
+
+# SPECIFIC DNS records of the two hosts -> their Pages project.
 #
-# Pourquoi un record explicite (le design DT-024 l'évitait) : la zone
-# `totoshomelab.com` porte une entrée WILDCARD `*.totoshomelab.com` → Cloudflare
-# Tunnel. Sans enregistrement PLUS SPÉCIFIQUE, `${app_hostname}/` serait capté
-# par le wildcard et routé vers le Tunnel (→ 404, le front n'est pas servi). Un
-# record spécifique l'emporte sur le wildcard → la racine est servie par Pages.
-# La route Worker `${app_hostname}/api/*` reste prioritaire à l'edge pour l'API.
-# `proxied = true` (orange cloud) : requis pour que Pages serve le custom domain
-# et pour l'application de la route Worker. N'affecte NI le wildcard NI le Tunnel.
-resource "cloudflare_dns_record" "app_pages" {
+# Why explicit records: the zone `totoshomelab.com` carries a WILDCARD entry
+# `*.totoshomelab.com` -> Cloudflare Tunnel. Without a MORE SPECIFIC record,
+# `<host>/` would be caught by the wildcard and routed to the Tunnel (-> 404,
+# the front is not served). A specific record wins over the wildcard, so the
+# root is served by Pages. The Worker route `<host>/api/*` keeps priority at
+# the edge for the API. `proxied = true` (orange cloud) is required for Pages
+# to serve the custom domain and for the Worker route to apply. Affects
+# neither the wildcard nor the Tunnel.
+resource "cloudflare_dns_record" "site_pages" {
   count = var.enable_custom_domains ? 1 : 0
 
   zone_id = var.zone_id
-  name    = var.app_hostname
+  name    = var.site_hostname
   type    = "CNAME"
   content = "${cloudflare_pages_project.web.name}.pages.dev"
   proxied = true
-  ttl     = 1 # 1 = automatique (obligatoire quand proxied)
+  ttl     = 1 # 1 = automatic (mandatory when proxied)
+}
+
+# Renamed from `app_pages` (single host) when the club host was introduced:
+# keeps the existing record in state instead of destroying/recreating it.
+moved {
+  from = cloudflare_dns_record.app_pages
+  to   = cloudflare_dns_record.site_pages
+}
+
+resource "cloudflare_dns_record" "club_pages" {
+  count = var.enable_custom_domains ? 1 : 0
+
+  zone_id = var.zone_id
+  name    = var.club_hostname
+  type    = "CNAME"
+  content = "${cloudflare_pages_project.club.name}.pages.dev"
+  proxied = true
+  ttl     = 1 # 1 = automatic (mandatory when proxied)
 }

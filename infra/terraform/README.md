@@ -13,9 +13,12 @@ Terraform déclare **uniquement les ressources d'infra déclaratives** :
 | **KV** sessions                  | `kv.tf`      | `pumas-kv-sessions-<env>`               |
 | **KV** cache/config              | `kv.tf`      | `pumas-kv-cache-<env>`                  |
 | Bucket **R2** (`weur`, UE)       | `r2.tf`      | `pumas-media-<env>`                     |
-| Projet **Pages** (front)         | `pages.tf`   | `pumas-web-<env>`                       |
-| Custom domain **front** same-origin (E-C/E-D) | `pages.tf`   | `cloudflare_pages_domain` sur `app_hostname` (gated) |
-| Route **API/Worker** `${app_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route` → `pumas-api-<env>` (gated) |
+| Projet **Pages** vitrine (`web`) | `pages.tf`   | `pumas-web-<env>`                       |
+| Projet **Pages** espace club (`club`) | `pages.tf` | `pumas-club-<env>`                    |
+| Custom domain **vitrine** same-origin (E-C/E-D) | `pages.tf` | `cloudflare_pages_domain.web` sur `site_hostname` (gated) |
+| Custom domain **club** same-origin (E-C/E-D) | `pages.tf` | `cloudflare_pages_domain.club` sur `club_hostname` (gated) |
+| Record DNS **par hôte** (CNAME proxied → Pages) | `pages.tf` | `cloudflare_dns_record.site_pages` / `.club_pages` (gated) |
+| Route **API/Worker** par hôte `${site_hostname}/api/*` et `${club_hostname}/api/*` (E-C/E-D) | `worker.tf` | `cloudflare_workers_route.api_site` / `.api_club` → `pumas-api-<env>` (gated) |
 
 > **Note D1 — `read_replication` (DT-006)** : `d1.tf` fixe **explicitement**
 > `read_replication = { mode = "disabled" }` (pas de réplica de lecture hors UE,
@@ -43,29 +46,40 @@ violerait DT-003. Donc : le **script/service** du Worker appartient à
 
 Depuis **DT-024**, ce routage est une **route de chemin same-origin** et **non
 plus** un domaine custom séparé (`cloudflare_workers_custom_domain`, modèle
-cross-origin abandonné). Le front (Pages) porte le **sous-domaine dédié**
-`app_hostname` via `cloudflare_pages_domain` ; l'API est montée sous la **même
-origine** par `cloudflare_workers_route` de pattern **`${app_hostname}/api/*`**
-(`worker.tf`), qui référence le service `pumas-api-<env>` par son nom. Ainsi
-`API_BASE_URL='/api'` reste relatif, le cookie de session reste `SameSite=Lax`
-et il n'y a **aucun CORS** (DT-021).
+cross-origin abandonné). Chaque front (Pages) porte son **sous-domaine dédié**
+— `site_hostname` (vitrine, projet `pumas-web-<env>`) et `club_hostname`
+(espace club, projet `pumas-club-<env>`) — via `cloudflare_pages_domain` ;
+l'API est montée sous **chacune de ces origines** par une
+`cloudflare_workers_route` de pattern **`${site_hostname}/api/*`**
+(`api_site`) et **`${club_hostname}/api/*`** (`api_club`) (`worker.tf`), qui
+référencent le service `pumas-api-<env>` par son nom. Ainsi `apiBaseUrl='/api'`
+reste relatif sur les deux hôtes, le cookie de session reste host-only
+`SameSite=Lax` et il n'y a **aucun CORS** (DT-021).
 
-**Un `cloudflare_dns_record` spécifique du sous-domaine EST déclaré**
-(`pages.tf:47`, gated par `enable_custom_domains`) — **DT-024**. Raison : la
-zone porte un **wildcard préexistant** `*.totoshomelab.com` → **Cloudflare
-Tunnel** ; sans record **plus spécifique**,
-`${app_hostname}/` serait capté par le wildcard (→ 404). Le record (CNAME
-`proxied` → `<pages-project>.pages.dev`) l'emporte sur le wildcard, la route
-Worker `${app_hostname}/api/*` restant prioritaire à l'edge pour l'API. Il
-**n'écrase ni le wildcard ni le Tunnel** (il ajoute un record plus spécifique) —
-same-origin et non-régression préservés (DT-021/DT-024).
+**Un `cloudflare_dns_record` spécifique PAR HÔTE est déclaré**
+(`site_pages` et `club_pages` dans `pages.tf`, gated par
+`enable_custom_domains`) — **DT-024**. Raison : la zone porte un **wildcard
+préexistant** `*.totoshomelab.com` → **Cloudflare Tunnel** ; sans record **plus
+spécifique**, `<hôte>/` serait capté par le wildcard (→ 404). Chaque record
+(CNAME `proxied` → `<pages-project>.pages.dev`) l'emporte sur le wildcard, les
+routes Worker `<hôte>/api/*` restant prioritaires à l'edge pour l'API. Ils
+**n'écrasent ni le wildcard ni le Tunnel** (ils ajoutent des records plus
+spécifiques) — same-origin et non-régression préservés (DT-021/DT-024).
+
+Le renommage des ressources de l'hôte historique en ressources `site` est
+porté par des blocs `moved` (`cloudflare_dns_record.app_pages` →
+`site_pages`, `cloudflare_workers_route.api` → `api_site`) : le plan ne
+détruit ni ne remplace aucune ressource existante (projet Pages `web`, D1, KV,
+R2), il ajoute seulement le projet `club`, son domaine, son record et sa route.
 
 ## Terraform crée → wrangler référence
 
 Les `outputs` (`outputs.tf`) exposent les identifiants consommés par
 `apps/api/wrangler.toml` : `d1_database_id`, `kv_sessions_namespace_id`,
-`kv_cache_namespace_id`, `r2_bucket_name`, `pages_project_name`,
-`worker_service_name`.
+`kv_cache_namespace_id`, `r2_bucket_name`, `pages_project_name` (vitrine),
+`pages_club_project_name`, `worker_service_name` ; ainsi que, pour le suivi
+opérationnel, `site_url`, `club_url` et `api_route_patterns` (nuls tant que les
+domaines sont désactivés).
 
 Les ids **variables** (D1 `database_id`, KV `id`) ne sont **pas commités** : les
 blocs `[env.*]` de `wrangler.toml` portent un token distinct par binding
@@ -74,7 +88,7 @@ blocs `[env.*]` de `wrangler.toml` portent un token distinct par binding
 (via `apps/api/tools/inject-wrangler-ids.mjs`, appelé par `cd.yml`/`deploy-pr.yml`
 — DT-003/DT-025). L'`apply` Terraform expose ces ids en `outputs` de
 `_terraform.yml`. Les noms fixes (`r2_bucket_name`, `pages_project_name`,
-`worker_service_name`) restent, eux, écrits en clair dans `wrangler.toml`/CI.
+`pages_club_project_name`, `worker_service_name`) restent, eux, écrits en clair dans `wrangler.toml`/CI.
 
 ## Ce que l'humain doit fournir avant l'`apply` (escalade E4)
 
@@ -83,13 +97,13 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 1. **Account id Cloudflare** → `cloudflare_account_id`.
 2. **Token API Cloudflare** — **scopes granulaires** (source de vérité pour
    tout le dépôt ; les autres docs renvoient ici) :
-   1. Account → **Cloudflare Pages**: Edit — projet Pages.
+   1. Account → **Cloudflare Pages**: Edit — projets Pages (vitrine et club).
    2. Account → **Workers Scripts**: Edit — service Worker référencé par la route.
    3. Account → **Workers KV Storage**: Edit — namespaces KV.
    4. Account → **D1**: Edit — base D1.
    5. Account → **Workers R2 Storage**: Edit — bucket média (**et** activation R2).
-   6. Zone → **DNS**: Edit — record `cloudflare_dns_record` du sous-domaine (DT-024).
-   7. Zone → **Workers Routes**: Edit — route `${app_hostname}/api/*` (DT-024).
+   6. Zone → **DNS**: Edit — records `cloudflare_dns_record` des deux sous-domaines (DT-024).
+   7. Zone → **Workers Routes**: Edit — routes `${site_hostname}/api/*` et `${club_hostname}/api/*` (DT-024).
    À exporter, **jamais en clair dans le dépôt** :
    ```bash
    export TF_VAR_cloudflare_api_token="..."      # bash
@@ -98,19 +112,26 @@ Aucun credential n'est committé. Avant tout `apply` réel :
 3. **Activer R2** sur le compte (action gratuite, prérequis à la création du
    bucket).
 4. **(Optionnel, quand le sous-domaine dédié est confirmé)**
-   `enable_custom_domains=true` + `zone_id` (+ `app_hostname`, lui déjà dans
-   `<env>.tfvars`). **`enable_custom_domains` et `zone_id` ne vivent PAS dans
+   `enable_custom_domains=true` + `zone_id` (+ `site_hostname` et
+   `club_hostname`, eux déjà dans `<env>.tfvars`). **`enable_custom_domains` et `zone_id` ne vivent PAS dans
    `<env>.tfvars`** (un `-var-file` écraserait ces knobs et casserait le bootstrap
    « domaines off » — DT-024) : les fournir via `TF_VAR_enable_custom_domains` /
    `TF_VAR_zone_id`, ou en CI via les **vars de dépôt** `TF_ENABLE_CUSTOM_DOMAINS`
    / `TF_ZONE_ID`. Activer les domaines **exige** `TF_ZONE_ID` (précondition
    `zone_id != ""`, sinon le plan échoue). Le DNS de la zone est déjà géré chez
    Cloudflare — DT-002, pas de migration DNS. **Same-origin
-   (DT-021/DT-024)** : un seul `app_hostname` porte le front (`/*`) ET l'API
-   (`/api/*`) — plus de `web_hostname`/`api_hostname` séparés.
-   **⚠️ Contrainte dure (DT-024)** : `app_hostname` **DOIT être distinct** du FQDN
-   servi par le Cloudflare Tunnel existant et du site existant (voir l'avertissement
-   collision ci-dessous).
+   (DT-021/DT-024)** : deux hôtes par env, chacun portant son front (`/*`) ET
+   l'API (`/api/*`) — `site_hostname` (vitrine, ex. dev :
+   `dev.pumasdepau.totoshomelab.com`) et `club_hostname` (espace club, ex. dev :
+   `dev.club.pumasdepau.totoshomelab.com`). Pour une future prod, le schéma
+   serait `pumasdepau.com` / `club.pumasdepau.com` sur une autre zone (à
+   instruire avec PO-T3).
+   **⚠️ Contrainte dure (DT-024)** : `site_hostname` et `club_hostname` **DOIVENT
+   être distincts** entre eux et du FQDN servi par le Cloudflare Tunnel existant
+   et du site existant (voir l'avertissement collision ci-dessous). De plus,
+   `club_hostname` **DOIT** valoir `site_hostname` avec `club` inséré avant le
+   label `pumasdepau` (règle `clubUrlFor` de la vitrine, DT-021) : une
+   précondition de `pages.tf` fait échouer le plan sinon.
 
 5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY` et `META_PAGE_ACCESS_TOKEN`**
    (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
@@ -162,7 +183,8 @@ environnement** (`dev` puis `staging`, chacun avec sa clé de state et son
 exister (déployé une première fois par wrangler) **avant** d'appliquer la
 route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
 
-1. `apply` **socle** (domaines off) — D1/KV/R2 + projet Pages, pour cet env.
+1. `apply` **socle** (domaines off) — D1/KV/R2 + projets Pages (vitrine et
+   club), pour cet env.
 2. injection **locale et non commitée** des ids D1/KV dans `wrangler.toml`
    (`D1_ID=… KV_SESSIONS_ID=… KV_CACHE_ID=… node apps/api/tools/inject-wrangler-ids.mjs <e>`,
    ids repris des outputs Terraform — même mécanisme qu'en CI, ne pas committer)
@@ -172,29 +194,40 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
    `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5)
    + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` (cf. prérequis 5).
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
-4. `nx build web` + `wrangler pages deploy` → front sur Pages, pour cet env.
+4. `nx build club` / `nx build web` + `wrangler pages deploy` → fronts sur
+   Pages (`pumas-club-<env>` et `pumas-web-<env>`), pour cet env.
 5. `apply` avec **`enable_custom_domains=true`** + `zone_id` (via `TF_VAR_*` ou
    vars de dépôt `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`, **pas** dans `<env>.tfvars`)
-   → crée le custom domain Pages (`app_hostname`, `/*`) **et** la route Worker
-   (`${app_hostname}/api/*`), pour cet env.
+   → crée les custom domains Pages (`site_hostname` et `club_hostname`, `/*`),
+   leurs records DNS **et** les routes Worker (`${site_hostname}/api/*` et
+   `${club_hostname}/api/*`), pour cet env.
 
-**Réversibilité** : `enable_custom_domains=false` puis `apply` retire route +
-custom domain sans effet de bord DNS sur l'existant.
+**Réversibilité** : `enable_custom_domains=false` puis `apply` retire les deux
+routes, les deux custom domains et les deux records DNS (que Terraform supprime),
+sans effet de bord DNS sur l'existant. Ce plan contient des `delete` : le
+garde-fou de plan (`scripts/tf-plan-guard.mjs`) le refuse dans `cd.yml` et
+`deploy-pr.yml`. Il s'applique uniquement via `deploy-infra.yml` lancé avec
+`mode=apply` et `allow_destroy=true`, un env à la fois. `TF_ENABLE_CUSTOM_DOMAINS` étant une
+variable de dépôt **globale**, la repasser à `false` fait échouer les deux pipelines
+automatiques tant que `deploy-infra.yml` (`allow_destroy`) n'a pas été appliqué
+à chaque env.
 
 ### ⚠️ AVERTISSEMENT — collision avec le tunnel / le site existant (DT-024)
 
 Ce Terraform **ne déclare aucune ressource tunnel** (`cloudflare_tunnel` /
-`cloudflare_zero_trust_tunnel_cloudflared`). Il déclare **un seul** record DNS,
-`cloudflare_dns_record.app_pages` (le sous-domaine dédié → Pages, gated —
-DT-024), qui **coexiste** avec le wildcard sans le remplacer. Le state R2 démarre
+`cloudflare_zero_trust_tunnel_cloudflared`). Il déclare **un record DNS par hôte**,
+`cloudflare_dns_record.site_pages` et `cloudflare_dns_record.club_pages` (chaque
+sous-domaine dédié → son projet Pages, gated — DT-024), qui **coexistent** avec
+le wildcard sans le remplacer. Le state R2 démarre
 **vide** (DT-019) → **création pure, aucun import
 de l'existant** : le tunnel et le site existants ne sont **jamais** dans ce state,
 donc **jamais écrasés ni supprimés** par l'`apply`.
 
 Le **seul** risque résiduel est une **collision de nom DNS**. **Contrainte
-dure** : `app_hostname` **DOIT être distinct** du FQDN servi par le tunnel
-existant et du site existant. Le record `cloudflare_dns_record.app_pages` crée l'enregistrement DNS
-du sous-domaine dédié ; s'il réutilisait un FQDN déjà servi par le tunnel/site,
+dure** : `site_hostname` et `club_hostname` **DOIVENT être distincts** du FQDN
+servi par le tunnel existant et du site existant. Les records
+`cloudflare_dns_record.site_pages` / `.club_pages` créent l'enregistrement DNS
+de chaque sous-domaine dédié ; s'ils réutilisaient un FQDN déjà servi par le tunnel/site,
 la mise en ligne entrerait en conflit avec l'existant. Vérifier ce point (E-C/E-D)
 **avant** d'activer les domaines.
 

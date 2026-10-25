@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Routage automatique des reviewers en fin de développement.
+# Automatic reviewer routing at the end of a development.
 #
-# Calcule les fichiers touchés, les classe par zone de l'application et en
-# déduit les gates (sous-agents reviewer-*) à lancer, ainsi qu'un signal
-# « doc-writer candidat » quand du code de feature a bougé.
+# Computes the touched files, classifies them by application zone and derives
+# the gates (reviewer-* subagents) to run, plus a "doc-writer candidate"
+# signal when feature code moved.
 #
-# La table de routage fait foi ; elle est documentée dans docs/team/process.md.
+# The routing table is authoritative; it is documented in docs/team/process.md.
 #
-# Usage :
-#   scripts/review-routing.sh                 # diff vs main (ou vs HEAD si on est sur main) + non commité
-#   scripts/review-routing.sh --base <ref>    # diff vs une ref donnée + non commité
-#   scripts/review-routing.sh --staged        # uniquement l'index
-#   scripts/review-routing.sh --files f1 f2…  # liste explicite (tests / usage manuel)
+# Usage:
+#   scripts/review-routing.sh                 # diff vs main (or vs HEAD when on main) + uncommitted
+#   scripts/review-routing.sh --base <ref>    # diff vs a given ref + uncommitted
+#   scripts/review-routing.sh --staged        # index only
+#   scripts/review-routing.sh --files f1 f2…  # explicit list (tests / manual use)
 set -euo pipefail
 
 base=""
@@ -52,66 +52,68 @@ if [ ${#changed[@]} -eq 0 ]; then
   exit 0
 fi
 
-# --- Table de routage ------------------------------------------------------
-# zone → reviewers. Un fichier peut appartenir à plusieurs zones.
-declare -A zones=()          # zone → "1" si touchée
-declare -A zone_files=()     # zone → liste de fichiers (affichage)
+# --- Routing table ---------------------------------------------------------
+# zone -> reviewers. A file may belong to several zones.
+declare -A zones=()          # zone -> "1" if touched
+declare -A zone_files=()     # zone -> list of files (display)
 need_cq=0; need_arch=0; need_doc=0; need_sec=0; feature_code=0
 
 tag() { zones["$1"]=1; zone_files["$1"]+="    - $2"$'\n'; }
 
 for f in "${changed[@]}"; do
-  # Le case s'arrête au premier motif : les zones dont l'appartenance prime sur
-  # l'extension (contrats, process, docs, tests) viennent AVANT les arms de
-  # localisation code, sinon un README.md ou un *.spec.ts serait capté par un
-  # arm de code plus haut (ex. middleware/*, migrations/*, libs/*/src/*).
+  # The case stops at the first matching pattern: zones whose membership wins
+  # over the extension (contracts, process, docs, tests) come BEFORE the code
+  # location arms, otherwise a README.md or a *.spec.ts would be caught by a
+  # code arm placed higher (e.g. middleware/*, migrations/*, libs/*/src/*).
   case "$f" in
-    # Contrats partagés = API publique front/back : tout fichier ici (specs et
-    # doc inclus) engage le contrat → les quatre gates.
+    # Shared contracts = public front/back API: any file here (specs and docs
+    # included) engages the contract -> all four gates.
     libs/shared-contracts/*)
       tag contracts "$f"; need_cq=1; need_arch=1; need_doc=1; need_sec=1; feature_code=1 ;;
 
-    # Agents / instructions Claude (y compris .md) : documentation (cohérence du process).
+    # Claude agents / instructions (.md included): documentation (process consistency).
     .claude/*|CLAUDE.md) tag process "$f"; need_doc=1 ;;
 
-    # Documentation : tout .md restant, où qu'il soit.
+    # Documentation: any remaining .md, wherever it lives.
     docs/*|*.md)      tag docs "$f"; need_doc=1 ;;
 
-    # Specs de l'API : elles prouvent les garde-fous auth/rôles (DT-005, DT-032),
-    # leur affaiblissement passe donc aussi le gate sécurité.
+    # API specs: they prove the auth/role guardrails (DT-005, DT-032), so
+    # weakening them also goes through the security gate.
     apps/api/src/*.spec.ts)
       tag tests "$f"; need_cq=1; need_sec=1 ;;
 
-    # Tests et outillage de test : qualité de code seulement.
+    # Tests and test tooling: code quality only.
     *.spec.ts|*.spec.mjs|*/testing/*|*/test-setup.ts)
       tag tests "$f"; need_cq=1 ;;
 
-    # Fichiers de câblage / frontières (middleware, auth, guards) : architecture
-    # et sécurité en plus de la qualité.
+    # Wiring / boundary files (middleware, auth, guards): architecture and
+    # security on top of quality.
     apps/api/src/app.ts|apps/api/src/main.ts|apps/api/src/bindings.ts|apps/api/src/middleware/*|\
+    apps/club/src/app/app.config.ts|apps/club/src/app/app.routes.ts|apps/club/src/app/core/*|apps/club/src/main.ts|apps/club/src/index.html|\
     apps/web/src/app/app.config.ts|apps/web/src/app/app.routes.ts|apps/web/src/app/core/*|apps/web/src/main.ts|apps/web/src/index.html)
       tag wiring "$f"; need_cq=1; need_arch=1; need_sec=1; feature_code=1 ;;
 
-    # Code applicatif courant. L'API est la frontière de sécurité (DT-006) :
-    # toute route/requête touchée passe le gate sécurité ; le front, non.
+    # Regular application code. The API is the security boundary (DT-006):
+    # any touched route/query goes through the security gate; the front end
+    # does not.
     apps/api/src/*)   tag api "$f"; need_cq=1; need_sec=1; feature_code=1 ;;
-    apps/web/src/*)   tag web "$f"; need_cq=1; feature_code=1 ;;
+    apps/club/src/*|apps/web/src/*) tag front "$f"; need_cq=1; feature_code=1 ;;
     libs/*/src/*)     tag libs "$f"; need_cq=1; feature_code=1 ;;
 
-    # Schéma de données : engage durablement.
+    # Data schema: a lasting commitment.
     migrations/*)     tag migrations "$f"; need_cq=1; need_arch=1; need_sec=1 ;;
 
-    # Infra, CI/CD, déploiement, outillage de déploiement (apps/*/tools) et
-    # politique d'exclusion des secrets (.gitignore) : architecture +
-    # documentation (runbooks) + sécurité (secrets, permissions, surface exposée).
+    # Infra, CI/CD, deployment, deployment tooling (apps/*/tools) and the
+    # secrets exclusion policy (.gitignore): architecture + documentation
+    # (runbooks) + security (secrets, permissions, exposed surface).
     infra/*|.github/*|*/wrangler.toml|scripts/*|apps/*/tools/*|.gitignore|.gitattributes)
       tag infra "$f"; need_arch=1; need_doc=1; need_sec=1 ;;
 
-    # Dépendances (supply chain), racine ou par projet : architecture + sécurité.
+    # Dependencies (supply chain), root or per project: architecture + security.
     package.json|*/package.json|pnpm-lock.yaml)
       tag deps "$f"; need_arch=1; need_sec=1 ;;
 
-    # Configuration du monorepo / build.
+    # Monorepo / build configuration.
     nx.json|tsconfig.base.json|pnpm-workspace.yaml|\
     */project.json|*/tsconfig*.json|*eslint.config.*|*vitest.config.*|*vite.config.*|*/ngsw-config.json|commitlint.config.*)
       tag build "$f"; need_arch=1 ;;
@@ -120,7 +122,7 @@ for f in "${changed[@]}"; do
   esac
 done
 
-# Tout fichier AJOUTÉ dans le code applicatif = nouveau module potentiel → architecture.
+# Any file ADDED in application code = potential new module -> architecture.
 if [ "$mode" != "files" ]; then
   while IFS= read -r added; do
     case "$added" in
@@ -129,14 +131,14 @@ if [ "$mode" != "files" ]; then
   done < <({ [ "$mode" = staged ] && git diff --name-only --cached --diff-filter=A || git diff --name-only --diff-filter=A "$base" --; git ls-files --others --exclude-standard; } | sed '/^$/d' | sort -u)
 fi
 
-# Si du code applicatif a bougé sans doc touchée, le gate documentation n'est
-# requis que si le doc-writer est lancé (feature nouvelle/modifiée).
+# If application code moved without any doc touched, the documentation gate is
+# only required when the doc-writer is run (new/modified feature).
 doc_conditional=0
 [ "$feature_code" = 1 ] && [ "$need_doc" = 0 ] && doc_conditional=1
 
-# --- Sortie ----------------------------------------------------------------
+# --- Output ----------------------------------------------------------------
 echo "Fichiers touchés (${#changed[@]}) par zone :"
-for z in tests contracts wiring api web libs migrations infra deps build docs process nouveaux-fichiers autre; do
+for z in tests contracts wiring api front libs migrations infra deps build docs process nouveaux-fichiers autre; do
   [ -n "${zones[$z]:-}" ] || continue
   echo "  [$z]"
   printf '%s' "${zone_files[$z]}"
@@ -157,7 +159,7 @@ else
   echo "doc-writer : non requis (pas de code applicatif touché)."
 fi
 
-# Ligne machine, pour le chef d'orchestre.
+# Machine line, for the orchestrator.
 summary="ROUTING:"
 [ "$need_cq"   = 1 ] && summary+=" reviewer-code-quality"
 [ "$need_arch" = 1 ] && summary+=" reviewer-architecture"

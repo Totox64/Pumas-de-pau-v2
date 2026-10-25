@@ -7,6 +7,9 @@ Un bouton « Installer » apparaît dans la barre compacte du shell sur mobile
 iPhone-iPad) avec, sur Android quand le navigateur l'offre, un prompt natif
 « Installer maintenant » en un geste.
 
+> La PWA est celle de l'**espace club**, servi sur l'hôte `<env>.club.pumasdepau…`
+> (DT-009) ; la vitrine n'est pas installable.
+
 ## Pourquoi
 Le public cible est majoritairement mobile et non technique (DF-001, DT-009)
 et l'app doit être installable comme n'importe quelle app (DT-009). Reste à
@@ -17,7 +20,7 @@ rappel textuel. Décidé et détaillé dans
 
 ## Comment ça marche (vue d'ensemble)
 
-### Détection plateforme et état d'installation (`apps/web/src/app/core/pwa/`)
+### Détection plateforme et état d'installation (`apps/club/src/app/core/pwa/`)
 - `plateforme.ts` (`detecterPlateforme`) : heuristique **assumée**, jamais une
   décision de droit (DT-006) — User-Agent Android / iOS, plus le cas de
   l'iPad en mode « site de bureau » (se présente en `MacIntel` **tactile**).
@@ -51,7 +54,7 @@ rappel textuel. Décidé et détaillé dans
   page en barre compacte). Voir aussi
   [`identite-et-droits.md`](identite-et-droits.md#intégration-au-shell).
 
-### Page `/installation` (`apps/web/src/app/pages/installation/`)
+### Page `/installation` (`apps/club/src/app/pages/installation/`)
 Route publique (`app.routes.ts`), lazy-loadée, titre « Installer
 l'application ». Composant `Installation`, en-tête `app-page` (DT-041, voir
 [`theme-club.md`](theme-club.md)) : sur-titre « Application », bascule d'OS
@@ -59,13 +62,13 @@ dans les actions de l'en-tête :
 - `osChoisi` (`linkedSignal`) : suit `plateforme()` (iOS si détecté, Android
   sinon), modifiable par un sélecteur (`mat-button-toggle-group`, options
   Android / iPhone-iPad). À la construction, une présélection par lien
-  profond `?os=ios`/`?os=android` (garde `estOs`, voir ci-dessous) prend le
+  profond `?os=ios`/`?os=android` (garde `isOs`, voir ci-dessous) prend le
   pas une seule fois sur la détection ; un paramètre absent ou inconnu laisse
   la détection décider normalement. Utilisé par l'état `ios-non-installee`
   de `/notifications` (lien direct vers le guide iOS).
-- `etapes` (computed) : lit `ETAPES[osChoisi()]` dans `installation.etapes.ts`
+- `etapes` (computed) : lit `STEPS[osChoisi()]` dans `installation.steps.ts`
   — 4 étapes par OS (titre, texte autoporteur, illustration SVG statique sous
-  `apps/web/public/installation/`, `alt` descriptif), servies hors bundle
+  `apps/club/public/installation/`, `alt` descriptif), servies hors bundle
   (DT-022) et mises en cache par le service worker (DT-014). 8 SVG d'étapes
   (`android-1-menu` … `android-4-accueil`, `ios-1-partager` …
   `ios-4-accueil`) plus `pumas-icone.svg` pour l'encart « déjà installée »
@@ -88,13 +91,13 @@ dans les actions de l'en-tête :
   sélecteur, encarts et guide par un message + icône de l'app
   (`pumas-icone.svg`) + lien retour accueil.
 
-### Type et constantes partagés (`apps/web/src/app/core/pwa/guide-installation.ts`)
-Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `estOs`
-(valeur de `?os=` reconnue) et la constante `ICONE_APP` (chemin de l'icône de
-l'app) vivent dans `core/pwa/`, hors de `installation.etapes.ts` : ils sont
+### Type et constantes partagés (`apps/club/src/app/core/pwa/installation-guide.ts`)
+Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `isOs`
+(valeur de `?os=` reconnue) et la constante `APP_ICON` (chemin de l'icône de
+l'app) vivent dans `core/pwa/`, hors de `installation.steps.ts` : ils sont
 consommés à la fois par `/installation` et par l'état `ios-non-installee` de
 `/notifications` (icône + lien profond `?os=ios`), qui n'a pas besoin du
-contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
+contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
 
 ## Comment l'utiliser
 - **Depuis le shell** : en format compact, sur Android/iOS, tant que l'app
@@ -102,15 +105,18 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
   `/installation`.
 - **Accès direct** : `/installation` est publique, accessible sans compte
   (un parent doit pouvoir installer l'app avant d'en avoir un).
-- **Ajouter/mettre à jour une étape de guide** : éditer `ETAPES` dans
-  `installation.etapes.ts` (titre, texte, `image`, `alt`) et déposer le SVG
-  correspondant dans `apps/web/public/installation/`.
+- **Ajouter/mettre à jour une étape de guide** : éditer `STEPS` dans
+  `installation.steps.ts` (titre, texte, `image`, `alt`) et déposer le SVG
+  correspondant dans `apps/club/public/installation/`.
 - **Lien profond vers un guide** : `/installation?os=ios` ou `?os=android`
   présélectionne le guide correspondant (priorité sur la détection de
   plateforme) ; toute autre valeur, ou l'absence du paramètre, laisse la
   détection décider.
 
 ## Périmètre & limites connues
+- Ancienne installation faite sur l'hôte de la vitrine (`<env>.pumasdepau…`) :
+  vider les données du site dans le navigateur, puis réinstaller depuis l'hôte
+  `<env>.club.pumasdepau…`.
 - Détection de plateforme heuristique, **UX seulement** : ne conditionne
   jamais un droit (DT-006).
 - Pas de prompt natif sur iOS (Safari ne l'expose pas) : guide manuel seul.
@@ -131,16 +137,16 @@ contenu des guides (`ETAPES`, resté dans `installation.etapes.ts`).
 - Liens DT-037 : DT-006 (autorisation serveur), DT-009 (PWA/mobile-first),
   DT-014 (cache du service worker), DT-022 (budget de bundle), DT-030
   (icônes Material).
-- Code : `apps/web/src/app/core/pwa/plateforme.ts`,
-  `apps/web/src/app/core/pwa/installation.service.ts`,
-  `apps/web/src/app/core/pwa/guide-installation.ts` (type `Os`, `estOs`,
-  `ICONE_APP`, partagés avec `/notifications`),
-  `apps/web/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
-  `installation.etapes.ts`), `apps/web/public/installation/*.svg`,
-  `apps/web/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
-  `apps/web/src/app/app.routes.ts` (route `/installation`).
+- Code : `apps/club/src/app/core/pwa/plateforme.ts`,
+  `apps/club/src/app/core/pwa/installation.service.ts`,
+  `apps/club/src/app/core/pwa/installation-guide.ts` (type `Os`, `isOs`,
+  `APP_ICON`, partagés avec `/notifications`),
+  `apps/club/src/app/pages/installation/` (`installation.ts`, `.html`, `.scss`,
+  `installation.steps.ts`), `apps/club/public/installation/*.svg`,
+  `apps/club/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
+  `apps/club/src/app/app.routes.ts` (route `/installation`).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) pour
   l'intégration complète du shell de navigation.
 
 ## Dernière mise à jour
-2026-10-11
+2026-10-25

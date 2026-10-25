@@ -1,55 +1,60 @@
-# Exemple de variables Terraform — À COPIER en `terraform.tfvars` (non versionné)
-# ou à exporter en variables d'environnement TF_VAR_*.
+# Example Terraform variables - COPY to `terraform.tfvars` (unversioned)
+# or export as TF_VAR_* environment variables.
 #
-#   cp terraform.tfvars.example terraform.tfvars   puis renseigner les valeurs.
+#   cp terraform.tfvars.example terraform.tfvars   then fill in the values.
 #
-# ⚠️ NE JAMAIS committer terraform.tfvars ni de secret en clair.
-#    Le .gitignore racine exclut *.tfvars (sauf ce *.example).
+# WARNING: NEVER commit terraform.tfvars or any plaintext secret.
+#    The root .gitignore excludes *.tfvars (except this *.example).
 
-# --- Compte & authentification (escalade E4 — fournis par le bureau) --------
-cloudflare_account_id = "REMPLACER_PAR_ACCOUNT_ID"
-# Préférer l'export en variable d'environnement pour le token :
+# --- Account & authentication (escalation E4 - provided by the club office) -
+cloudflare_account_id = "REPLACE_WITH_ACCOUNT_ID"
+# Prefer exporting the token as an environment variable:
 #   export TF_VAR_cloudflare_api_token="..."   (bash)
 #   $env:TF_VAR_cloudflare_api_token="..."      (PowerShell)
-# cloudflare_api_token = "REMPLACER_PAR_TOKEN"   # secret — éviter en clair
+# cloudflare_api_token = "REPLACE_WITH_TOKEN"   # secret - avoid plaintext
 
-# --- Backend d'état R2 multi-env (DT-019) — secrets DISTINCTS du token provider
-# Le backend "s3"/R2 (versions.tf) est PARTIEL et multi-environnement : ne se
-# configure PAS via *.tfvars mais via variables d'environnement + init CLI.
-# Rappel :
+# --- Multi-env R2 state backend (DT-019) - secrets DISTINCT from the provider token
+# The "s3"/R2 backend (versions.tf) is PARTIAL and multi-environment: it is NOT
+# configured through *.tfvars but through environment variables + init CLI.
+# Reminder:
 #   export AWS_ACCESS_KEY_ID="<R2_ACCESS_KEY_ID>"          # R2 Access Keys
-#   export AWS_SECRET_ACCESS_KEY="<R2_SECRET_ACCESS_KEY>"  # (≠ token Cloudflare)
+#   export AWS_SECRET_ACCESS_KEY="<R2_SECRET_ACCESS_KEY>"  # (not the Cloudflare token)
 #   export AWS_ENDPOINT_URL_S3="https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
-# À l'init, fournir la clé d'état via :
-#   terraform init -backend-config="key=<env>/terraform.tfstate"  # ex. dev/terraform.tfstate
-# Voir README §Backend d'état pour bootstrap du bucket pumas-tfstate.
+# At init, provide the state key via:
+#   terraform init -backend-config="key=<env>/terraform.tfstate"  # e.g. dev/terraform.tfstate
+# See README, state backend section, to bootstrap the pumas-tfstate bucket.
 
-# --- Environnement (DT-008/DT-021 : multi-env) ----------
-# L'environnement n'est PAS fourni ici mais via `-var-file=<env>.tfvars` pour
-# garantir l'isolation des applys :
+# --- Environment (DT-008/DT-021: multi-env) ----------
+# The environment is NOT provided here but via `-var-file=<env>.tfvars` to
+# guarantee apply isolation:
 #   terraform apply -var-file=dev.tfvars ...
 #   terraform apply -var-file=staging.tfvars ...
-# Chaque fichier (dev.tfvars, staging.tfvars, prod.tfvars) fournit environment +
-# app_hostname + autres variables spécifiques à l'env (voir dev.tfvars).
+# Each file (dev.tfvars, staging.tfvars, prod.tfvars) provides environment +
+# site_hostname + club_hostname + other env-specific variables (see dev.tfvars).
 
-# --- Localisation des données (UE — DT-006) ---------------------------------
-# Fourni dans chaque *.tfvars par env (défaut : weur).
+# --- Data location (EU - DT-006) --------------------------------------------
+# Provided in each per-env *.tfvars (default: weur).
 # data_location = "weur"
 
 # --- Pages ------------------------------------------------------------------
-# Fourni dans chaque *.tfvars par env (aligné DT-020 : "main").
+# Provided in each per-env *.tfvars (aligned with DT-020: "main").
 # pages_production_branch = "main"
 
-# --- Domaine custom same-origin (DT-021/DT-024) ----------
-# Topologie same-origin : UN SEUL sous-domaine dédié (app_hostname) porte le
-# front (Pages, `/*`) ET l'API (route Worker, `/api/*`). Pas de web_hostname /
-# api_hostname séparés (modèle cross-origin abandonné).
+# --- Same-origin custom domains (DT-021/DT-024) ----------
+# Two hosts per environment, each carrying its Pages project (`/*`) AND the API
+# (Worker route, `/api/*`):
+#   - site_hostname: showcase   (dev: dev.pumasdepau.totoshomelab.com)
+#   - club_hostname: club space (dev: dev.club.pumasdepau.totoshomelab.com)
+# Future prod pattern: site_hostname = "pumasdepau.com" and
+# club_hostname = "club.pumasdepau.com", on another zone (to be settled with
+# PO-T3).
 #
-# ⚠️ CONTRAINTE DURE (DT-024) : app_hostname DOIT être DISTINCT du FQDN servi par
-#    le Cloudflare Tunnel existant et du site existant (sinon collision DNS).
+# WARNING - HARD CONSTRAINT (DT-024): both hostnames MUST be DISTINCT from the
+#    FQDN served by the existing Cloudflare Tunnel and from the existing site
+#    (otherwise DNS collision), and distinct from each other.
 #
-# Fourni dans chaque *.tfvars par env (ex. dev.pumasdepau.totoshomelab.com).
-# Laisser enable_custom_domains à false tant que le service Worker n'a pas été
-# créé par un premier `wrangler deploy` (voir README §Ordre d'apply).
+# Provided in each per-env *.tfvars. Leave enable_custom_domains at false until
+# the Worker service has been created by a first `wrangler deploy` (see README,
+# apply order).
 enable_custom_domains = false
-# zone_id = "REMPLACER_PAR_ZONE_ID"   # zone hébergeant app_hostname
+# zone_id = "REPLACE_WITH_ZONE_ID"   # zone hosting both hostnames

@@ -1,0 +1,171 @@
+// ============================================================================
+// TYPOGRAPHY — self-hosted font pipeline (GDPR DT-006 / charter §C)
+// ============================================================================
+@use 'sass:list';
+@use 'sass:map';
+// HARD RULE (DT-006): every charter font MUST be served as a LOCAL asset
+// (Cloudflare Pages/R2, EU residency), never through a third-party CDN
+// (`fonts.googleapis.com` / `fonts.gstatic.com` forbidden — the base removed
+// Google Fonts because the visitor's IP left the EU).
+//
+// PARTIE B (THEME-T02): charter §C sets the club font family (`Archivo` /
+// `Archivo Narrow`, self-hosted woff2). The real binaries (latin subset, SIL
+// OFL licence) are now stored in `libs/theme/assets/theme/fonts/<family>/`
+// (see that folder's README) and declared below in `$club-font-faces`: the
+// pipeline is ACTIVE.
+// Delivered weights: Archivo 400/500/600/700 (body text/headings, DT-031
+// §C); Archivo Narrow 400/700 (700 is the essential weight — capitals,
+// overlines, labels, charter §C/§F; 400 is supplied as a complement for
+// non-bold Narrow uses should they appear). Served statically by Cloudflare
+// Pages (EU residency, DT-006) — zero third-party CDN.
+//
+// BUG001-T01: same pipeline reused for the classic "Material Icons" icon font
+// (DT-030, fixes US-BUG-001 — `<mat-icon>` rendered its ligature as text for
+// lack of a loaded font). Binary in `libs/theme/assets/theme/fonts/material-icons/`
+// (see that folder's README), Apache-2.0 licence. The `.material-icons` CSS
+// rule that `<mat-icon>` expects is set separately in `_icons.scss`.
+
+// System font stack inherited from the base (SOCLE-FIX/M3, Sprint 1) — stays
+// at the end of the list as a fallback if `Archivo` fails to load (slow
+// network, missing asset…), in line with `font-display: swap`.
+$system-font-stack:
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  Roboto,
+  Helvetica,
+  Arial,
+  sans-serif;
+
+// Name of the club font family (charter §C, `--font-sans`). Set from PARTIE A
+// on; the real `.woff2` file (PARTIE B) is now supplied and loaded through
+// `$club-font-faces` below.
+$club-font-family-name: 'Archivo';
+
+// Name of the "label" family (charter §C, `--font-label`). Distinct from
+// `$club-font-family-name`: needed to emit its own `@font-face` (Archivo
+// Narrow is not the same CSS family as Archivo).
+$club-label-font-family-name: 'Archivo Narrow';
+
+// Name of the icon font family (BUG001-T01, DT-030). Classic "Material
+// Icons" font — Angular Material's DEFAULT font set (`<mat-icon>` without an
+// explicit `fontSet`/`fontIcon` renders its ligature via the
+// `.material-icons` class + this family): no TS wiring required. The
+// `.material-icons` CSS rule itself (size, ligatures, antialiasing) is set in
+// `_icons.scss` (one responsibility per file); this file only declares the
+// `@font-face` through the shared pipeline.
+$icon-font-family-name: 'Material Icons';
+
+// PARTIE B — one entry per font variant actually delivered (weight/style), in
+// the form:
+//   (family: $club-font-family-name, weight: 400, style: normal,
+//    src: url('/theme/fonts/<family>/<family>-regular.woff2') format('woff2'))
+// Files stored in `libs/theme/assets/theme/fonts/<family>/` (see that folder's
+// README), served statically by Cloudflare Pages (EU, DT-006).
+// Archivo: 400/500/600/700 (body text/headings, charter §C). Archivo Narrow:
+// 400/700 (700 = essential weight, capitals/labels §C/§F).
+$club-font-faces: (
+  (
+    family: $club-font-family-name,
+    weight: 400,
+    style: normal,
+    src: url('/theme/fonts/archivo/archivo-latin-400-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $club-font-family-name,
+    weight: 500,
+    style: normal,
+    src: url('/theme/fonts/archivo/archivo-latin-500-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $club-font-family-name,
+    weight: 600,
+    style: normal,
+    src: url('/theme/fonts/archivo/archivo-latin-600-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $club-font-family-name,
+    weight: 700,
+    style: normal,
+    src: url('/theme/fonts/archivo/archivo-latin-700-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $club-label-font-family-name,
+    weight: 400,
+    style: normal,
+    src:
+      url('/theme/fonts/archivo-narrow/archivo-narrow-latin-400-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $club-label-font-family-name,
+    weight: 700,
+    style: normal,
+    src:
+      url('/theme/fonts/archivo-narrow/archivo-narrow-latin-700-normal.woff2')
+      format('woff2'),
+  ),
+  (
+    family: $icon-font-family-name,
+    weight: 400,
+    style: normal,
+    src:
+      url('/theme/fonts/material-icons/material-icons-classic-400-normal.woff2')
+      format('woff2'),
+  )
+);
+
+// Generates the `@font-face` rules declared in `$club-font-faces`. Called
+// from `_theme.scss` (`apply-font-faces`), OUTSIDE any selector: `@font-face`
+// is not an at-rule that can be nested in a CSS selector.
+// NB: `map.get` (`sass:map` module) — the global `map-get` function is
+// deprecated by Dart Sass in favour of the module (truly enabled by PARTIE B:
+// the `$club-font-faces` list was empty until then, so this `@each` never ran
+// and the warning stayed invisible).
+@mixin generate-font-faces {
+  @each $face in $club-font-faces {
+    @font-face {
+      font-family: map.get($face, 'family');
+      font-weight: map.get($face, 'weight');
+      font-style: map.get($face, 'style');
+      // `swap`: tolerates a fallback (system stack) while the club font loads
+      // rather than invisible text (avoids FOIT).
+      font-display: swap;
+      src: map.get($face, 'src');
+    }
+  }
+}
+
+// EFFECTIVE font stack consumed by `mat.theme()` (see `_theme.scss`).
+// `$club-font-family-name` ("Archivo") is first in the list and loaded via
+// the `@font-face` rules of `$club-font-faces` (PARTIE B active) — the system
+// stack now only serves as a fallback (see comment above).
+// NB: `@if` (not the `if()` function, deprecated by Dart Sass in favour of
+// the native CSS syntax — https://sass-lang.com/d/if-function).
+// NB2: pre-declaration needed — a variable ONLY assigned in an `@if`/`@else`
+// branch stays local to that branch and is not exposed as a public member of
+// the `@use` module.
+$typography-font-family: $system-font-stack;
+@if $club-font-family-name != null {
+  $typography-font-family: list.join(
+    $club-font-family-name,
+    $system-font-stack,
+    $separator: comma
+  );
+}
+
+// Label font stack (charter §C, `--font-label`) — Archivo Narrow, capitals
+// only, NEVER in body text (see `_brand-tokens.scss` where this token is
+// exposed as a CSS variable). Not consumed by `mat.theme()` (Material stays
+// on `$typography-font-family` / `--font-sans` only — DT-031: "Material
+// typography on --font-sans"). Loaded via the Narrow `@font-face` rules of
+// `$club-font-faces` (PARTIE B active).
+$club-label-font-family: list.join(
+  ($club-label-font-family-name, $club-font-family-name),
+  $system-font-stack,
+  $separator: comma
+);

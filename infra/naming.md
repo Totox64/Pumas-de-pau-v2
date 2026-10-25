@@ -34,13 +34,15 @@ noms de ressources Cloudflare).
 
 | Ressource Cloudflare        | `dev`                    | `staging`                    |
 | --------------------------- | ------------------------ | ----------------------------- |
-| Pages project (front `web`) | `pumas-web-dev`          | `pumas-web-staging`          |
+| Pages project (vitrine `web`) | `pumas-web-dev`        | `pumas-web-staging`          |
+| Pages project (club)        | `pumas-club-dev`         | `pumas-club-staging`         |
 | Worker (`api`, Hono unique) | `pumas-api-dev`          | `pumas-api-staging`          |
 | D1 database                 | `pumas-db-dev`           | `pumas-db-staging`           |
 | KV namespace — sessions     | `pumas-kv-sessions-dev`  | `pumas-kv-sessions-staging`  |
 | KV namespace — cache/config | `pumas-kv-cache-dev`     | `pumas-kv-cache-staging`     |
 | R2 bucket — médias          | `pumas-media-dev`        | `pumas-media-staging`        |
-| Domaine custom (`app_hostname`) | `dev.pumasdepau.totoshomelab.com` | `staging.pumasdepau.totoshomelab.com` |
+| Hôte vitrine (`site_hostname`) | `dev.pumasdepau.totoshomelab.com` | `staging.pumasdepau.totoshomelab.com` |
+| Hôte espace club (`club_hostname`) | `dev.club.pumasdepau.totoshomelab.com` | `staging.club.pumasdepau.totoshomelab.com` |
 
 ## Noms de bindings dans le Worker (stables, indépendants de l'env)
 

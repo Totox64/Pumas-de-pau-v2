@@ -177,7 +177,7 @@ Procédure réalisée le 2026-10-24.
    fusionnés entre les deux réseaux, second appel servi par le cache de bord en 5 ms.
 
 ## Périmètre & limites connues
-- **Page `/feed` de test** (`apps/web/src/app/pages/feed/`) : réservée aux
+- **Page `/feed` de test** (`apps/club/src/app/pages/feed/`) : réservée aux
   comptes connectés (`authGuard`), parce que ses images sont chargées depuis le
   CDN Meta (dette DT-049) ; le stakeholder a accepté cette exposition pour les
   comptes connectés pendant la phase de test. Cartes avec petit carrousel
@@ -218,9 +218,9 @@ Procédure réalisée le 2026-10-24.
   export dans `libs/shared-contracts/src/index.ts`.
 - API : `apps/api/src/routes/social.ts` (monté dans `apps/api/src/app.ts`),
   `apps/api/src/social/meta-graph.ts`, `normalize.ts`, `feed.ts`.
-- Front (page de test) : `apps/web/src/app/pages/feed/` (`feed.ts`,
+- Front (page de test) : `apps/club/src/app/pages/feed/` (`feed.ts`,
   `feed.html`, `feed.scss`, `feed-carousel.ts`), route `/feed` dans
-  `apps/web/src/app/app.routes.ts`, liens dans `apps/web/src/app/app.html`.
+  `apps/club/src/app/app.routes.ts`, liens dans `apps/club/src/app/app.html`.
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`.
 - Décisions :
   [DT-049](../decisions/decisions-techniques.md#dt-049-relais-des-réseaux-sociaux--passe-plat-meta-avec-cache-de-bord),

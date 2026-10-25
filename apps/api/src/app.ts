@@ -21,7 +21,7 @@ import { socialRoute } from './routes/social';
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
  * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`), a **same-origin**
- * topology: the Worker answers `${app_hostname}/api/*` behind the same public
+ * topology: the Worker answers `<host>/api/*` (DT-024) behind the same public
  * origin as the front end (Cloudflare Pages). No CORS, `SameSite=Lax` session cookie kept (DT-021).
  */
 export function createApp(): Hono<AppEnv> {

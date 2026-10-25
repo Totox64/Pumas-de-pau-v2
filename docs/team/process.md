@@ -60,7 +60,7 @@ foi. Il classe chaque fichier touché dans une zone et en déduit les gates. Le
 l'ordre du tableau, du haut vers le bas**, et la première qui matche gagne. Les
 zones dont l'appartenance prime sur l'extension (`contracts`, `process`, `docs`,
 `tests`) passent **avant** les zones de localisation code (`wiring`, `api`,
-`web`, `libs`, `migrations`, `infra`, `deps`, `build`). Conséquence : **tout `**/*.md`
+`front`, `libs`, `migrations`, `infra`, `deps`, `build`). Conséquence : **tout `**/*.md`
 est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 `contracts` sous `libs/shared-contracts/**`) quel que soit son emplacement — un
 `.md` sous `infra/**` ou `.github/**` ne déclenche donc
@@ -73,9 +73,9 @@ est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 | `docs`              | `docs/**`, `**/*.md` (tout markdown restant, où qu'il soit)                                   |              |              | ✔             |          |
 | `tests` (API)       | `apps/api/src/**/*.spec.ts` (preuve des garde-fous auth/rôles, DT-005/DT-032)                | ✔            |              |               | ✔        |
 | `tests`             | `*.spec.ts`, `*.spec.mjs`, `*/testing/*`, `*/test-setup.ts` (hors `libs/shared-contracts/**`) | ✔            |              |               |          |
-| `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/web/src/main.ts`, `apps/web/src/index.html`, `apps/web/src/app/{app.config,app.routes}.ts`, `apps/web/src/app/core/**` | ✔ | ✔ |               | ✔        |
+| `wiring`            | `apps/api/src/{app,main,bindings}.ts`, `apps/api/src/middleware/**`, `apps/{club,web}/src/main.ts`, `apps/{club,web}/src/index.html`, `apps/{club,web}/src/app/{app.config,app.routes}.ts`, `apps/{club,web}/src/app/core/**` | ✔ | ✔ |               | ✔        |
 | `api`               | `apps/api/src/**` (frontière de sécurité, DT-006)                                             | ✔            |              | (si doc-writer) | ✔      |
-| `web` / `libs`      | `apps/web/src/**`, `libs/*/src/**`                                                            | ✔            |              | (si doc-writer) |        |
+| `front` / `libs`    | `apps/club/src/**`, `apps/web/src/**`, `libs/*/src/**`                                        | ✔            |              | (si doc-writer) |        |
 | `migrations`        | `migrations/**`                                                                               | ✔            | ✔            |               | ✔        |
 | `infra`             | `infra/**`, `.github/**`, `*/wrangler.toml`, `scripts/**`, `apps/*/tools/**`, `.gitignore`, `.gitattributes` (hors `.md`, captés par `docs`) | | ✔ | ✔     | ✔        |
 | `deps`              | `package.json` (racine ou par projet), `pnpm-lock.yaml` (supply chain)                        |              | ✔            |               | ✔        |
@@ -83,7 +83,7 @@ est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 | `nouveaux-fichiers` | tout fichier **ajouté** sous `apps/*/src/**` ou `libs/**` (nouveau module potentiel)          |              | ✔            |               |          |
 
 > **Markdown sous une arborescence de code/infra.** Comme `docs`/`process`
-> priment, un `.md` sous `wiring`, `api`/`web`/`libs`, `migrations`, `infra` ou
+> priment, un `.md` sous `wiring`, `api`/`front`/`libs`, `migrations`, `infra` ou
 > `.github` est traité comme de la **documentation seule**. Un runbook ou un
 > README d'infra édité isolément déclenche `documentation` **sans**
 > `architecture` : c'est assumé (un markdown est de la doc). Le code infra réel
@@ -92,7 +92,7 @@ est routé vers `docs`** (ou `process` pour `.claude/**`, `CLAUDE.md`, ou
 
 Règles complémentaires :
 
-- **`doc-writer?`** : signalé dès que du code applicatif (`api`, `web`, `libs`,
+- **`doc-writer?`** : signalé dès que du code applicatif (`api`, `front`, `libs`,
   `wiring`, `contracts`) a bougé. La session principale le lance **si et
   seulement si** le changement livre une feature nouvelle ou modifie une
   feature existante (pas pour un fix, un refactor, de la config).

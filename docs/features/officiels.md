@@ -277,7 +277,7 @@ La spec de concordance `apps/api/src/officials/diplomas-migration.spec.ts`,
 calée sur la 0010, doit alors suivre la nouvelle migration.
 
 ## Écran front
-`apps/web/src/app/pages/events/event-consultation-dialog.ts` est la
+`apps/club/src/app/pages/events/event-consultation-dialog.ts` est la
 **fenêtre unique de consultation** d'un événement, projetée selon ce que le
 serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
 officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
@@ -296,7 +296,7 @@ Verrouiller/Déverrouiller avec sélection des retenus par poste
 (`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND` → fermeture + rechargement de la fenêtre).
 
-Composants partagés (`apps/web/src/app/shared/officials/`) :
+Composants partagés (`apps/club/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
   personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
@@ -343,7 +343,7 @@ par la liste et le mois) : le statut personnel de l'officiel en priorité
 sinon l'effectif insuffisant (`warning`).
 
 Saisie des diplômes : la modale `account-diplomas-dialog.ts`
-(`apps/web/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
+(`apps/club/src/app/pages/officials/`, `PUT /users/:id/diplomas`) s'ouvre depuis
 l'écran `/officiels`, seul écran de saisie. Le dialogue d'édition de la page
 Comptes (`pages/accounts/account-edit-dialog.ts`, réservé `bureau-admin`) ne
 porte que l'identité, la catégorie, les équipes et les rôles, dont les cases `officiel`/`officiel-admin` ; la liste
@@ -360,7 +360,7 @@ Les services HTTP sont `AccountsService` (`core/accounts/accounts.service.ts`)
 et `OfficialsAdminService` (`core/officials/officials-admin.service.ts`, `GET
 /officiels` et `PUT /officiels/durees-validite`).
 
-Écran Officiels (`apps/web/src/app/pages/officials/`, route `/officiels` gardée
+Écran Officiels (`apps/club/src/app/pages/officials/`, route `/officiels` gardée
 par `roleGuard('officiel-admin')`, `app-page` d'en-tête) : tableau natif, une
 ligne par personne × diplôme, nom et prénom fusionnés sur les lignes d'une même
 personne ; colonnes Nom, Prénom, Diplôme, Actif/Inactif (avec l'année de
@@ -530,19 +530,19 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
   `migrations/0010_officiels_validite.sql`.
-- Front : `apps/web/src/app/pages/events/event-consultation-dialog.ts`,
-  `apps/web/src/app/pages/events/event-dialog.ts` (pré-remplissage
-  du besoin), `apps/web/src/app/pages/accounts/` (`accounts.ts`,
+- Front : `apps/club/src/app/pages/events/event-consultation-dialog.ts`,
+  `apps/club/src/app/pages/events/event-dialog.ts` (pré-remplissage
+  du besoin), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`),
-  `apps/web/src/app/pages/officials/` (`officials.ts`,
+  `apps/club/src/app/pages/officials/` (`officials.ts`,
   `account-diplomas-dialog.ts`, `officials-filters.ts`,
-  `validity-years-dialog.ts`), `apps/web/src/app/core/accounts/accounts.service.ts`,
-  `apps/web/src/app/core/officials/officials-admin.service.ts`,
-  `apps/web/src/app/pages/reference-data/teams/` (défaut d'équipe),
-  `apps/web/src/app/shared/officials/` (`officials-display.ts`,
+  `validity-years-dialog.ts`), `apps/club/src/app/core/accounts/accounts.service.ts`,
+  `apps/club/src/app/core/officials/officials-admin.service.ts`,
+  `apps/club/src/app/pages/reference-data/teams/` (défaut d'équipe),
+  `apps/club/src/app/shared/officials/` (`officials-display.ts`,
   `officials-need-fields.ts`, `official-status.ts`),
-  `apps/web/src/app/app.routes.ts`,
-  `apps/web/src/app/app.html`/`app.ts` (entrées de menu).
+  `apps/club/src/app/app.routes.ts`,
+  `apps/club/src/app/app.html`/`app.ts` (entrées de menu).
 - Voir aussi [`evenements.md`](evenements.md) (entité événement, périmètre
   d'équipes, garde-fous, liens profonds), [`notifications-push.md`](notifications-push.md)
   (émetteurs du volet), [`comptes.md`](comptes.md) (page comptes

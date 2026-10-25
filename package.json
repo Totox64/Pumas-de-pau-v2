@@ -4,7 +4,7 @@
   "license": "MIT",
   "packageManager": "pnpm@11.22.0",
   "scripts": {
-    "dev": "nx run web:serve-stack",
+    "dev": "nx run club:serve-stack",
     "lint": "nx run-many -t lint",
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",

@@ -1,0 +1,296 @@
+<!-- apps/club/src/app/pages/officials/officials.html -->
+<app-page heading="Officiels" kicker="Officiels">
+  <button
+    pageActions
+    mat-stroked-button
+    type="button"
+    class="officials__validity-years"
+    data-testid="validity-years"
+    [disabled]="!overview()"
+    (click)="openValidityYears()"
+  >
+    <mat-icon>schedule</mat-icon>
+    Durées de validité
+  </button>
+  @if (isCompact() && people().length > 0 && !errorMessage()) {
+  <button
+    pageActions
+    mat-stroked-button
+    type="button"
+    class="officials__filters-button"
+    data-testid="filters"
+    [attr.aria-label]="filtersActive() ? 'Filtres (actifs)' : 'Filtres'"
+    (click)="openFilters()"
+  >
+    <mat-icon>filter_list</mat-icon>
+    Filtres @if (filtersActive()) {
+    <span
+      class="officials__filters-dot"
+      data-testid="filters-active"
+      aria-hidden="true"
+    ></span>
+    }
+  </button>
+  } @if (errorMessage(); as message) {
+  <div class="officials__error" role="alert">
+    <span>{{ message }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+  </div>
+  } @else if (overview(); as o) { @if (people().length === 0) {
+  <div class="officials__empty">
+    <strong>Aucun officiel, coach ni diplôme</strong>
+    <span>Le bureau attribue les rôles Officiel et Coach.</span>
+  </div>
+  } @else { @if (!isCompact()) {
+  <div class="officials__filters" role="group" aria-label="Filtres">
+    <span class="officials__filter-label">Validité</span>
+    <mat-chip-listbox
+      aria-label="Filtrer par validité"
+      data-testid="filter-validity"
+      [value]="filters().validity ?? allChip"
+      (change)="
+        keepAllChipSelected($event, filters().validity === null) ||
+          setValidity(fromChip($event.value))
+      "
+    >
+      <mat-chip-option
+        [value]="allChip"
+        [selected]="filters().validity === null"
+        >Toutes</mat-chip-option
+      >
+      @for (v of validityOrder; track v) {
+      <mat-chip-option [value]="v" [selected]="filters().validity === v"
+        >{{ validityLabels[v] }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+    <span class="officials__filter-sep"></span>
+    <span class="officials__filter-label">Actif</span>
+    <mat-chip-listbox
+      aria-label="Filtrer par activité"
+      data-testid="filter-active"
+      [value]="filters().active ?? allChip"
+      (change)="
+        keepAllChipSelected($event, filters().active === null) ||
+          setActive(fromChip($event.value))
+      "
+    >
+      <mat-chip-option [value]="allChip" [selected]="filters().active === null"
+        >Tous</mat-chip-option
+      >
+      @for (a of [true, false]; track a) {
+      <mat-chip-option [value]="a" [selected]="filters().active === a"
+        >{{ activityLabel(a, false) }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+    <span class="officials__filter-sep"></span>
+    <span class="officials__filter-label">Diplômes</span>
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      class="officials__diplomas"
+      data-testid="filter-diplomas"
+    >
+      <mat-select
+        multiple
+        placeholder="Tous"
+        aria-label="Filtrer par diplôme"
+        [value]="filters().diplomas"
+        (selectionChange)="setDiplomas($event.value)"
+      >
+        <mat-select-trigger>{{ selectedDiplomas() }}</mat-select-trigger>
+        @for (group of diplomaGroups; track group.track) {
+        <mat-optgroup [label]="group.label">
+          @for (d of group.diplomas; track d.code) {
+          <mat-option
+            [value]="d.code"
+            [attr.data-testid]="'diploma-option-' + d.code"
+            >{{ d.short }}</mat-option
+          >
+          }
+        </mat-optgroup>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+  } @if (visiblePeople().length === 0) {
+  <div class="officials__empty" data-testid="empty-filtered">
+    <strong>Aucun diplôme ne correspond aux filtres</strong>
+    <button mat-stroked-button type="button" (click)="resetFilters()">
+      Réinitialiser les filtres
+    </button>
+  </div>
+  } @else if (isCompact()) {
+  <table
+    class="officials__table officials__table--compact"
+    [attr.aria-busy]="loading() || null"
+  >
+    <thead>
+      <tr>
+        <th>Personne</th>
+        <th>Diplôme</th>
+        <th>Actif</th>
+        <th>Validité</th>
+      </tr>
+    </thead>
+    @for (row of visiblePeople(); track row.person.id) { @let p = row.person;
+    <!-- Pointer shortcut only: the person's button below is the keyboard path. -->
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+    <tbody
+      data-testid="person"
+      class="officials__person"
+      (click)="openDiplomas(p)"
+    >
+      @for (d of lines(row); track d?.code ?? 'none'; let first = $first) {
+      <tr
+        [attr.data-testid]="d ? 'diploma-row' : null"
+        [attr.data-validity]="d?.validity"
+      >
+        @if (first) {
+        <td
+          class="officials__who"
+          [class.officials__self]="isSelf(p)"
+          [attr.rowspan]="rowCount(row)"
+        >
+          <button
+            type="button"
+            class="officials__who-button"
+            data-testid="diplomas"
+            (click)="openDiplomas(p); $event.stopPropagation()"
+          >
+            <span class="officials__name">{{ p.lastName }}</span>
+            <span class="officials__muted">{{ p.firstName }}</span>
+            @if (needsOfficialRole(p)) {
+            <span class="officials__tag">Sans rôle Off.</span>
+            }
+          </button>
+        </td>
+        } @if (d) {
+        <td>
+          <span class="officials__chip">{{ diplomaShort(d.code) }}</span>
+        </td>
+        <td
+          data-testid="activity"
+          [class.officials__active]="d.active"
+          [class.officials__muted]="!d.active"
+        >
+          {{ activityLabel(d.active, true) }}
+        </td>
+        <td>
+          <span class="officials__validity"
+            >{{ validityLabels[d.validity] }}</span
+          >
+        </td>
+        } @else {
+        <td colspan="3" class="officials__muted" data-testid="no-diploma">
+          Aucun diplôme
+        </td>
+        }
+      </tr>
+      }
+    </tbody>
+    }
+  </table>
+  } @else {
+  <table class="officials__table" [attr.aria-busy]="loading() || null">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Prénom</th>
+        <th>Diplôme</th>
+        <th>Actif {{ o.referenceYear }}</th>
+        <th>Dernière obtention</th>
+        <th>Validité</th>
+        <th class="officials__action">Action</th>
+      </tr>
+    </thead>
+    @for (row of visiblePeople(); track row.person.id) { @let p = row.person;
+    <tbody data-testid="person" class="officials__person">
+      @for (d of lines(row); track d?.code ?? 'none'; let first = $first) {
+      <tr
+        [attr.data-testid]="d ? 'diploma-row' : null"
+        [attr.data-validity]="d?.validity"
+      >
+        @if (first) {
+        <td
+          class="officials__who"
+          [class.officials__self]="isSelf(p)"
+          [attr.rowspan]="rowCount(row)"
+        >
+          <span class="officials__name">{{ p.lastName }}</span>
+          @if (isSelf(p)) {
+          <span class="officials__tag officials__tag--self">Vous</span>
+          } @if (needsOfficialRole(p)) {
+          <span class="officials__tag">Sans rôle Officiel</span>
+          }
+        </td>
+        <td class="officials__who" [attr.rowspan]="rowCount(row)">
+          {{ p.firstName }}
+        </td>
+        } @if (d) {
+        <td>
+          <span class="officials__chip">{{ diplomaShort(d.code) }}</span>
+          <span class="officials__detail">{{ diplomaLabel(d.code) }}</span>
+        </td>
+        <td
+          data-testid="activity"
+          [class.officials__active]="d.active"
+          [class.officials__muted]="!d.active"
+        >
+          {{ activityLabel(d.active, false) }}
+        </td>
+        <td [class.officials__muted]="!d.obtainedAt">
+          {{ d.obtainedAt ? formatIsoDate(d.obtainedAt) : '—' }}
+        </td>
+        <td>
+          <span class="officials__validity"
+            >{{ validityLabels[d.validity] }}</span
+          >
+          <span class="officials__detail"
+            >{{ validityDetail(d, o.validityYears[d.code]) }}</span
+          >
+        </td>
+        } @else {
+        <td colspan="4" class="officials__muted" data-testid="no-diploma">
+          Aucun diplôme
+        </td>
+        } @if (first) {
+        <td
+          class="officials__who officials__action"
+          [attr.rowspan]="rowCount(row)"
+        >
+          <button
+            mat-icon-button
+            type="button"
+            data-testid="diplomas"
+            [attr.aria-label]="editLabel(p)"
+            [matTooltip]="editLabel(p)"
+            (click)="openDiplomas(p)"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+        </td>
+        }
+      </tr>
+      }
+    </tbody>
+    }
+  </table>
+  } } } @else {
+  <div
+    class="officials__skeleton"
+    data-testid="skeleton"
+    role="status"
+    aria-label="Chargement des officiels"
+  >
+    @for (width of skeletonWidths; track $index) {
+    <div aria-hidden="true">
+      <span></span>
+      <span></span>
+      <span [style.width]="width"></span>
+    </div>
+    }
+  </div>
+  }
+</app-page>
