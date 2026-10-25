@@ -49,3 +49,20 @@ $color-scheme: tokens.$club-color-scheme;
 @mixin apply-brand-tokens {
   @include brand-tokens.apply;
 }
+
+// Émet les surcharges de composants Material imposées par la charte, communes
+// aux deux apps (DT-031) : bouton plein épinglé sur `--black`/`--white`
+// (§E, le rôle M3 `primary` dérivé du noir rend un gris moyen) et anneau de
+// focus doré (§D). Appeler HORS de tout sélecteur, après
+// `apply-brand-tokens` (`--focus-ring`, `--black`, `--white`).
+@mixin apply-charter-overrides {
+  .mat-mdc-unelevated-button {
+    --mat-button-filled-container-color: var(--black);
+    --mat-button-filled-label-text-color: var(--white);
+  }
+
+  .mat-mdc-button-base:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}

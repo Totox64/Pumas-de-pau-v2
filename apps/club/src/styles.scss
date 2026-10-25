@@ -47,23 +47,13 @@ body {
   scrollbar-color: var(--grey-200) transparent;
 }
 
-// Charter §E — primary button = `--black` background, white text; selected
-// toggle likewise. The M3 `primary` role derived from the charter black (§I)
-// renders mid grey (tone 40 HCT), never black: the component tokens of
-// filled buttons and `mat-button-toggle` are pinned on the brand black, once
-// for the whole app rather than screen by screen.
-.mat-mdc-unelevated-button {
-  --mat-button-filled-container-color: var(--black);
-  --mat-button-filled-label-text-color: var(--white);
-}
+// Charter component overrides (filled button §E, gold focus ring §D): shared
+// with the web app through the theme lib (DT-031).
+@include club-theme.apply-charter-overrides;
+
+// Charter §E — selected toggle = `--black` background, white text (same
+// M3 `primary` grey issue as filled buttons, club-only component).
 mat-button-toggle-group {
   --mat-button-toggle-selected-state-background-color: var(--black);
   --mat-button-toggle-selected-state-text-color: var(--white);
-}
-
-// Charter §D — keyboard focus: gold ring with a 2 px offset on every
-// Material button, whose own focus indicator is only a faint state layer.
-.mat-mdc-button-base:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
 }

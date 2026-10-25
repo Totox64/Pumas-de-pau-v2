@@ -91,7 +91,8 @@ les blocs de texte.
 
 **Focus** : `--focus-ring: 2px solid var(--pumas-gold)` avec `outline-offset: 2px`.
 Jamais `outline: none` sans remplacement visible. Appliqué globalement à tous
-les boutons Material au focus clavier (`styles.scss`).
+les boutons Material au focus clavier (mixin `apply-charter-overrides` de la lib
+de thème, inclus par les deux apps).
 
 ## E. Composants
 **Boutons** — hauteurs 36 / 46 / 56 px, rayon 3 px, graisse 600. Minimum tactile
@@ -332,7 +333,9 @@ Material configurée sur `--font-sans`.
   composant (ton ~40 HCT, gris moyen). On surcharge donc globalement les tokens
   de composant (`--mat-button-filled-container-color`,
   `--mat-button-toggle-selected-state-background-color`) sur `--black`/`--white`
-  dans `styles.scss`, une fois pour toute l'app (charte §E, cf. DT-031).
+  une fois pour toute l'app (charte §E, cf. DT-031) : le bouton plein vient du
+  mixin `apply-charter-overrides` de la lib (commun club et vitrine), la bascule
+  sélectionnée reste dans le `styles.scss` du club.
 
 ## Comment l'utiliser
 Couche de thème sous `libs/theme/src/`, partagée par l'espace club et la vitrine : tokens `:root`, pipeline

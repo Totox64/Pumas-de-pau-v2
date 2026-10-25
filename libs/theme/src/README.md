@@ -15,7 +15,7 @@ par **THEME-T02**, sans changer cette architecture.
 | `_palette.scss` | Palettes M3 (primaire/tertiaire/erreur/neutre) — placeholders hérités du défaut socle `azure-blue`. |
 | `_typography.scss` | Pile de police effective + pipeline `@font-face` auto-hébergé (RGPD DT-006). Vide/inactif tant que la charte n'est pas fournie. |
 | `_tokens.scss` | Densité, nom du thème, schéma clair/sombre. |
-| `_theme.scss` | **Point d'injection unique** dans `mat.theme()` (Angular Material). Compose les 3 fichiers ci-dessus. `styles.scss` n'`@use` que ce module. |
+| `_theme.scss` | **Point d'injection unique** dans `mat.theme()` (Angular Material). Compose les 3 fichiers ci-dessus. `styles.scss` n'`@use` que ce module. Mixins : `apply-color-and-density`, `apply-font-faces`, `apply-brand-tokens`, `apply-charter-overrides` (bouton plein épinglé sur `--black`, anneau de focus doré ; inclus par les deux apps). |
 | `theme.spec.ts` | Garde-fous structurels (TDD) : placeholders présents, aucune couleur hex en dur, aucun CDN de police tiers, toute custom property de marque utilisée par l’app existe dans le thème, refactor de `styles.scss` effectif. |
 
 ## Règle dure (anti-rework, DT-031)
@@ -37,8 +37,9 @@ conforme DT-006.
 
 ## Logo & assets visuels
 
-Emplacement prévu : `libs/theme/assets/theme/logo/` (voir README de ce
-dossier). Le câblage effectif (app-bar, favicon, manifest PWA, écran
+Tous les assets de la lib vivent sous `/theme/` pour ne jamais entrer en
+collision avec les fichiers du `public/` d'une app. Emplacement prévu :
+`libs/theme/assets/theme/logo/` (voir README de ce dossier). Le câblage effectif (app-bar, favicon, manifest PWA, écran
 d'accueil) est **hors périmètre THEME-T01** (pas de composant/manifest
 touché ici) — à traiter par THEME-T02 ou la tâche pertinente, une fois les
 fichiers réels fournis.

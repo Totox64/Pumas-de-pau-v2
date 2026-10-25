@@ -40,17 +40,6 @@ body {
   height: 100%;
 }
 
-// Charter §E — primary button = `--black` background, white text. The M3
-// `primary` role derived from the charter black (§I) renders mid grey, never
-// black: the filled-button component tokens are pinned on the brand black.
-.mat-mdc-unelevated-button {
-  --mat-button-filled-container-color: var(--black);
-  --mat-button-filled-label-text-color: var(--white);
-}
-
-// Charter §D — keyboard focus: gold ring with a 2 px offset on every
-// Material button, whose own focus indicator is only a faint state layer.
-.mat-mdc-button-base:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
+// Charter component overrides (filled button §E, gold focus ring §D): shared
+// with the club app through the theme lib (DT-031).
+@include club-theme.apply-charter-overrides;
