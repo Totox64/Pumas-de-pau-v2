@@ -128,7 +128,10 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    instruire avec PO-T3).
    **⚠️ Contrainte dure (DT-024)** : `site_hostname` et `club_hostname` **DOIVENT
    être distincts** entre eux et du FQDN servi par le Cloudflare Tunnel existant
-   et du site existant (voir l'avertissement collision ci-dessous).
+   et du site existant (voir l'avertissement collision ci-dessous). De plus,
+   `club_hostname` **DOIT** valoir `site_hostname` avec `club` inséré avant le
+   label `pumasdepau` (règle `clubUrlFor` de la vitrine, DT-021) : une
+   précondition de `pages.tf` fait échouer le plan sinon.
 
 5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY` et `META_PAGE_ACCESS_TOKEN`**
    (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via

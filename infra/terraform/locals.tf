@@ -19,4 +19,10 @@ locals {
     kv_cache    = "${local.name_prefix}-kv-cache-${local.env}"    # pumas-kv-cache-dev / pumas-kv-cache-staging
     r2_media    = "${local.name_prefix}-media-${local.env}"       # pumas-media-dev / pumas-media-staging
   }
+
+  # Club host derived from the showcase host with the showcase's `clubUrlFor`
+  # rule (DT-021): `club` inserted right before the first `pumasdepau` label.
+  # dev.pumasdepau.totoshomelab.com -> dev.club.pumasdepau.totoshomelab.com,
+  # pumasdepau.com -> club.pumasdepau.com. No `pumasdepau` label -> unchanged.
+  expected_club_hostname = replace(var.site_hostname, "/^((?:[^.]+\\.)*?)pumasdepau\\./", "$${1}club.pumasdepau.")
 }

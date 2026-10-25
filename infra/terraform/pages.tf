@@ -56,6 +56,14 @@ resource "cloudflare_pages_domain" "club" {
       condition     = var.club_hostname != "" && var.club_hostname != var.site_hostname
       error_message = "enable_custom_domains=true requires a non-empty `club_hostname` distinct from `site_hostname` (one origin per Pages project, DT-024)."
     }
+    precondition {
+      condition     = local.expected_club_hostname != var.site_hostname
+      error_message = "`site_hostname` must contain a `pumasdepau` label: the showcase derives the club URL from it (clubUrlFor, DT-021) and would otherwise link to localhost."
+    }
+    precondition {
+      condition     = var.club_hostname == local.expected_club_hostname
+      error_message = "`club_hostname` must be `${local.expected_club_hostname}`: the showcase derives the club URL by inserting `club` before the `pumasdepau` label of its own host (clubUrlFor, DT-021)."
+    }
   }
 }
 

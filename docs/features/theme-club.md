@@ -341,7 +341,8 @@ Material configurée sur `--font-sans`.
 Couche de thème sous `libs/theme/src/`, partagée par l'espace club et la vitrine : tokens `:root`, pipeline
 `@font-face` d'auto-hébergement woff2 (`_typography.scss`, familles Archivo /
 Archivo Narrow), règle d'icônes (`_icons.scss`, cf. DT-030), le tout inclus depuis
-`apps/club/src/styles.scss` (`@use 'theme'`, résolu par `includePaths`). Les binaires de police sont vendus sous
+le `styles.scss` de chaque app (`apps/club`, `apps/web` : `@use 'theme'`, résolu
+par `includePaths`). Les binaires de police sont vendus sous
 `libs/theme/assets/theme/fonts/` (servis en statique, résidence UE). Un écran se
 construit exclusivement sur les tokens ci-dessus. Une nouvelle page commence
 par `<app-page>` (§E « En-tête de page »).

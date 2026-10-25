@@ -71,6 +71,6 @@ variable "site_hostname" {
 }
 
 variable "club_hostname" {
-  description = "Club space host: Pages `pumas-club-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from site_hostname and from the existing tunnel/site FQDN (DT-024). Provided by <env>.tfvars (`<env>.club.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
+  description = "Club space host: Pages `pumas-club-<env>` on `/*`, Worker on `/api/*`. MUST be distinct from the existing tunnel/site FQDN (DT-024) and MUST equal site_hostname with `club` inserted before the `pumasdepau` label (showcase clubUrlFor rule, DT-021; checked by a precondition). Provided by <env>.tfvars (`<env>.club.pumasdepau.totoshomelab.com`). Required if enable_custom_domains = true."
   type        = string
 }

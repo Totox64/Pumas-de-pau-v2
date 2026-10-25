@@ -18,6 +18,8 @@ export const HOSTNAME = new InjectionToken<string>('HOSTNAME', {
  * the `pumasdepau` label (dev.pumasdepau.x -> dev.club.pumasdepau.x,
  * pumasdepau.com -> club.pumasdepau.com). Without that label (localhost,
  * pages.dev preview), fall back to the club dev server.
+ * Terraform enforces the same rule on `club_hostname`
+ * (`expected_club_hostname` in infra/terraform/locals.tf): change both together.
  */
 export function clubUrlFor(hostname: string): string {
   const labels = hostname.split('.');

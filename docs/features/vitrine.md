@@ -34,7 +34,10 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 - **Worker** : routé sur `/api/*` des deux hôtes ; chaque front appelle l'API
   sur sa propre origine.
 - **Terraform** : variables `site_hostname` et `club_hostname`, distinctes
-  entre elles et du FQDN du tunnel existant (DT-024).
+  entre elles et du FQDN du tunnel existant (DT-024). Une précondition impose
+  que `club_hostname` suive la règle de `clubUrlFor` appliquée à
+  `site_hostname` (`club` inséré avant `pumasdepau`) : le bouton de la vitrine
+  et l'hôte réellement déployé ne peuvent pas diverger.
 - **CI** : déploie les deux fronts sur Pages. Un garde-fou de plan Terraform
   (`scripts/tf-plan-guard.mjs`) fait échouer le run si le plan contient un
   delete ou un replace, sauf si l'input `allow_destroy` est activé.

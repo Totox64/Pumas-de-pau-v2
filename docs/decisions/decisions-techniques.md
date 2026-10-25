@@ -216,12 +216,14 @@ courant**, pas l'historique du raisonnement.
   chargement (déclarations seulement), sinon le tree-shaking les retire.
 
 ### [DT-014] Stratégie de cache du service worker
-- 2026-08-16 · proposée (à acter ou escalader au démarrage du chantier vitrine) · liens : DT-007, DT-009, PO-T4
-- **Décision** : **network-first** sur les appels API de contenu ; **cache-first**
-  sur les assets versionnés (JS/CSS/fonts/icônes) ; invalidation du service worker
-  à chaque déploiement via le mécanisme standard `@angular/service-worker`
-  (`ngsw.json` régénéré avec hashes à chaque build de prod), sans dispositif ad
-  hoc. Pas d'usage hors-ligne des données au-delà de l'app shell.
+- 2026-08-16 · proposée, révisée 2026-10-25 (à acter ou escalader au prochain chantier de l'espace club) · liens : DT-007, DT-009, PO-T4
+- **Décision** : porte sur le service worker de l'**espace club**
+  (`apps/club`), la vitrine n'en a pas (DT-009). **network-first** sur les
+  appels API de contenu ; **cache-first** sur les assets versionnés
+  (JS/CSS/fonts/icônes) ; invalidation du service worker à chaque déploiement
+  via le mécanisme standard `@angular/service-worker` (`ngsw.json` régénéré
+  avec hashes à chaque build de prod), sans dispositif ad hoc. Pas d'usage
+  hors-ligne des données au-delà de l'app shell.
 - **Pourquoi** : concilier publication instantanée (DT-007) et cache PWA (DT-009).
 - **Écarté** : cache-first sur le contenu (casse la publication instantanée) ;
   offline complet des données (hors périmètre).
@@ -316,16 +318,18 @@ courant**, pas l'historique du raisonnement.
   gate manuel additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin
-- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8 · arbitrage humain
+- 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain
 - **Décision** : **une origine publique par front**, chacune same-origin :
   `<hôte>/*` → son projet Pages, `<hôte>/api/*` → le Worker unique (route
   Cloudflare). `API_BASE_URL` relatif, cookie host-only `SameSite=Lax`, **pas de
   CORS**. La vitrine atteint l'espace club par un lien (`club.` inséré avant le
-  label `pumasdepau`, repli `localhost:4200`), jamais par appel cross-origin.
-  Aucune bascule cross-domaine ne sera instruite.
-- **Pourquoi** : le socle identité & droits reposait sur deux hypothèses same-origin implicites
-  (`api-base-url.ts` à `''`, cookie Lax) qui basculent ensemble si les domaines
-  sont séparés.
+  label `pumasdepau`, repli `localhost:4200`), jamais par appel cross-origin ;
+  Terraform impose la même règle à `club_hostname` (précondition, DT-024).
+  Aucune bascule cross-domaine ne sera instruite. Protection CSRF au-delà de
+  `Lax` : PO-T11.
+- **Pourquoi** : le socle identité & droits reposait sur deux hypothèses
+  same-origin implicites (URL d'API relative, cookie Lax) qui basculent ensemble
+  si les domaines sont séparés.
 - **Écarté** : cross-origin (impose CORS `credentials`, `SameSite=None; Secure`
   et surcharge d'`API_BASE_URL`) ; mélange des deux (cookies non émis).
 - **Impact** : toute évolution d'adressage doit se faire d'un bloc ; DT-024 met
@@ -366,7 +370,7 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-24 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-018, DT-021, PO-T3 · arbitrage humain
 - **Décision** : `site_hostname` (vitrine) et `club_hostname` (espace club)
   sont **par env** (`<env>.tfvars`), pattern `<env>.pumasdepau.<domaine>` /
-  `<env>.club.pumasdepau.<domaine>`. Chaque env a deux projets Pages
+  `<env>.club.pumasdepau.<domaine>` (précondition). Deux projets Pages
   (`pumas-web-<env>`, `pumas-club-<env>`) et, par hôte, un
   `cloudflare_pages_domain`, un `cloudflare_dns_record` (CNAME `proxied` →
   `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
@@ -487,10 +491,10 @@ courant**, pas l'historique du raisonnement.
   la structure `mat.theme()` existante (pas de réécriture du système de thème). La
   couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
   servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or
-  `#C5B358`, warn = `--loss` `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
-  **source unique de vérité**, aucune valeur en dur ni couleur hors palette. La
-  charte détaillée durable (palette, typo, grille, composants, do/don'ts, tokens)
-  vit dans [`docs/features/theme-club.md`](../features/theme-club.md).
+  `#C5B358`, warn = `--loss` `#B23B3B` ; typo Material sur `--font-sans`
+  (Archivo). Tokens `:root` = **source unique de vérité**, aucune valeur en dur
+  ni couleur hors palette. Charte détaillée (palette, typo, grille, composants,
+  do/don'ts, tokens) : [`docs/features/theme-club.md`](../features/theme-club.md).
 - **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
   avant la vague d'écrans du Sprint 2 évite le rework.
 - **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
@@ -876,10 +880,11 @@ courant**, pas l'historique du raisonnement.
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
 | PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; images hors CDN Meta (R2/proxy) et persistance différées |
 | PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle ; hôtes `pumasdepau.com` / `club.pumasdepau.com`, autre zone (DT-024) |
-| PO-T4 | Offline et cache du service worker (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader avant le chantier vitrine ; offline au-delà de l'app shell ouvert |
+| PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader au prochain chantier de l'espace club ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |
+| PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
