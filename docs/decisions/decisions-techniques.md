@@ -154,10 +154,11 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-10 · actée (révisée 2026-10-25) · liens : DT-002, DT-007, DT-014 · arbitrage humain
 - **Décision** : l'**espace club** (`apps/club`) est une **PWA installable**
   (manifest + service worker + icônes) ; la **vitrine (`apps/web`) n'a pas de
-  PWA** (ni manifest, ni service worker, ni invitation à installer). Assets servis en statique par Pages (coût nul). **Mobile-first /
-  responsive obligatoire** pour toute UI, vitrine comprise : exigence transverse de la Definition
-  of Done. Service worker initial = app shell + cache des assets statiques
-  buildés ; pas de promesse d'usage hors-ligne des données. Le contenu runtime
+  PWA** (ni manifest, ni service worker, ni invitation à installer). Assets
+  servis en statique par Pages (coût nul). **Mobile-first / responsive
+  obligatoire** pour toute UI, vitrine comprise : exigence transverse de la
+  Definition of Done. Service worker initial = app shell + cache des assets
+  statiques buildés ; pas de promesse d'usage hors-ligne des données. Le contenu runtime
   (DT-007) n'est pas figé dans le cache : publication instantanée préservée.
 - **Pourquoi** : public cible majoritairement mobile (parents, licenciés, staff
   au bord du terrain).
@@ -202,7 +203,8 @@ courant**, pas l'historique du raisonnement.
   `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
   `libs/theme` (couche de thème), `scripts` (outillage testé), `infra/terraform`,
   `migrations/` (schéma D1), `.github/workflows/`. **Règle** : les apps ne
-  partagent **que** via les libs `scope:shared` ; aucun import croisé app ↔ app. Frontières portées par les tags Nx (`enforce-module-boundaries`).
+  partagent **que** via les libs `scope:shared` ; aucun import croisé app ↔ app. Frontières portées par les tags Nx
+  (`enforce-module-boundaries`).
 - **Pourquoi** : éviter couplages et silos, contrat d'API typé unique.
 - **Écarté** : dépôts séparés (perte du partage de types) ; contrats dupliqués.
 - **Impact** : une responsabilité par unité ; toute constante partagée front/back
@@ -330,9 +332,9 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-010 · arbitrage humain
 - **Décision** : `apps/club/project.json` : initial `maximumWarning` **670 kB**,
   `maximumError` **1 Mo** ; `anyComponentStyle` **6 kB** / **8 kB**. Vitrine
-  (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de style. Tout
-  relèvement est justifié en revue et escaladé s'il traduit une dérive ;
-  priorité aux mitigations (lazy-loading, imports Material ciblés,
+  (`apps/web/project.json`) : initial **400 kB** / **600 kB**, mêmes seuils de
+  style. Tout relèvement est justifié en revue et escaladé s'il traduit une
+  dérive ; priorité aux mitigations (lazy-loading, imports Material ciblés,
   `@defer (on idle)` du menu de compte et des tooltips du shell). Style
   partagé par des écrans lazy : mixin inclus par ces écrans, de la charte
   (`shared/styles/_components`) ou d'un partial du domaine
@@ -359,25 +361,26 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-024] Empreinte Terraform du Worker en route same-origin sous `site_hostname` / `club_hostname`
 - 2026-08-24 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-018, DT-021, PO-T3 · arbitrage humain
-- **Décision** : `site_hostname` (vitrine) et `club_hostname` (espace club) sont
-  **par env** (dans `<env>.tfvars`), selon le pattern `<env>.pumasdepau.<domaine>` /
-  `<env>.club.pumasdepau.<domaine>` (dev, staging). Chaque env a deux projets Pages
-  (`pumas-web-<env>`, `pumas-club-<env>`) et, par hôte, un `cloudflare_pages_domain`,
-  un `cloudflare_dns_record` (CNAME `proxied` → `<projet>.pages.dev`, `pages.tf`) et
-  un `cloudflare_workers_route` `<hôte>/api/*`, gated par `enable_custom_domains` ;
-  Worker `basePath('/api')`, fronts `API_BASE_URL='/api'`. L'**activation**
-  `enable_custom_domains` (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt
-  `TF_ENABLE_CUSTOM_DOMAINS`/`TF_ZONE_ID`), **hors** `<env>.tfvars`. Aucune
-  ressource tunnel ; sous-domaines **distincts** du tunnel/site.
-- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le sous-domaine
-  est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` : dans les tfvars il
-  neutralisait l'override CI et forçait un apply domaines-on avant le 1er `wrangler deploy`.
-- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env (surface
-  CI/config en plus, non requise aujourd'hui).
+- **Décision** : `site_hostname` (vitrine) et `club_hostname` (espace club)
+  sont **par env** (`<env>.tfvars`), pattern `<env>.pumasdepau.<domaine>` /
+  `<env>.club.pumasdepau.<domaine>`. Chaque env a deux projets Pages
+  (`pumas-web-<env>`, `pumas-club-<env>`) et, par hôte, un
+  `cloudflare_pages_domain`, un `cloudflare_dns_record` (CNAME `proxied` →
+  `<projet>.pages.dev`, `pages.tf`) et un `cloudflare_workers_route`
+  `<hôte>/api/*`, gated par `enable_custom_domains` ; Worker
+  `basePath('/api')`, fronts `API_BASE_URL='/api'`. `enable_custom_domains`
+  (+ `zone_id`) est un knob **GLOBAL** (vars de dépôt), **hors**
+  `<env>.tfvars`. Aucune ressource tunnel.
+- **Pourquoi** : wildcard `*` → Tunnel sur la zone, sans record spécifique le
+  sous-domaine est capté (404). Knob hors tfvars car `-var-file` > `TF_VAR_` :
+  il neutralisait l'override CI et forçait un apply domaines-on avant le 1er
+  `wrangler deploy`.
+- **Écarté** : `cloudflare_workers_custom_domain` (cross-origin) ; knob par-env
+  (surface CI/config en plus, non requise).
 - **Impact** : ordre d'`apply` inchangé (socle domaines-off → `wrangler deploy` → `apply`
   domaines-on) ; tunnel jamais dans le state ; DNS réversible. Production
-  (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, à instruire avec PO-T3.
-  **Dette** : activation domaines commune dev+staging (pas de dev ON / staging OFF via CI).
+  (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
+  **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
 
 ### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap
 - 2026-08-26 · actée (révisée 2026-10-25) · liens : DT-003, DT-019, DT-020 · arbitrage humain
@@ -401,8 +404,8 @@ courant**, pas l'historique du raisonnement.
   `pr_number` (plus de trigger `pull_request` automatique). Déploie la PR sur
   l'environnement **dev** (une PR à la fois) : apply infra dev (`_terraform.yml`)
   → migrations D1 dev → `wrangler deploy --env dev` → `pages deploy`
-  des deux projets (pumas-web-dev, pumas-club-dev) → commentaire sticky avec les deux URL dev. Job `guard` → `skipped`
-  sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
+  des deux projets (pumas-web-dev, pumas-club-dev) → commentaire sticky avec
+  les deux URL dev. Job `guard` → `skipped` sans secrets, et **refuse les PR issues d'un fork** (dispatch limité aux
   branches du même dépôt).
 - **Pourquoi** : tester une PR précise sur un env isolé, à la demande, migrations
   comprises (dev est séparé de staging). Restriction fork : `deploy-pr` exécute
@@ -481,8 +484,7 @@ courant**, pas l'historique du raisonnement.
   cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
   la structure `mat.theme()` existante (pas de réécriture du système de thème). La
   couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
-  servis depuis chaque origine).
-  Palette primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss`
+  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss`
   `#B23B3B` ; typographie Material sur `--font-sans` (Archivo). Tokens `:root` =
   **source unique de vérité**, aucune valeur en dur ni couleur hors palette. La
   charte détaillée durable (palette, typo, grille, composants, do/don'ts, tokens)
