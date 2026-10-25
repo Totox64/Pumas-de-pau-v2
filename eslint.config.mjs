@@ -51,6 +51,11 @@ export default [
               sourceTag: 'scope:shared',
               onlyDependOnLibsWithTags: ['scope:shared'],
             },
+            // Tested CI tooling (scripts): no app depends on it.
+            {
+              sourceTag: 'scope:tooling',
+              onlyDependOnLibsWithTags: ['scope:tooling', 'scope:shared'],
+            },
           ],
         },
       ],
