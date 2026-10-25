@@ -1,33 +1,34 @@
 name: CD
 
-# Pipeline CD (SOCLE-T05) : déploiement de l'environnement staging (reflet de
-# main) sur Cloudflare.
+# CD pipeline (SOCLE-T05): deployment of the staging environment (mirror of
+# main) on Cloudflare.
 #
-# Frontière DT-003 (stricte, applicative) : ce workflow déploie du code déjà
-# existant (wrangler) :
-#   - migrations de schéma D1 (`wrangler d1 migrations apply --remote`) ;
-#   - déploiement du Worker (`wrangler deploy`) ;
-#   - déploiement du front buildé sur Cloudflare Pages (`wrangler pages deploy`).
-# L'infra staging (Terraform) est désormais appliquée AUTOMATIQUEMENT dans ce
-# pipeline (DT-025 réécrite), en réutilisant le workflow réutilisable
-# `_terraform.yml` (garde-fous conservés : backend non-local, pas de destroy,
-# plan archivé) — plus de gate 2-runs manuel.
+# DT-003 boundary (strict, application side): this workflow deploys already
+# existing code (wrangler):
+#   - D1 schema migrations (`wrangler d1 migrations apply --remote`);
+#   - Worker deployment (`wrangler deploy`);
+#   - deployment of the two built fronts (club and showcase) on Cloudflare
+#     Pages (`wrangler pages deploy`).
+# The staging infra (Terraform) is now applied AUTOMATICALLY in this pipeline
+# (DT-025 rewritten), by reusing the `_terraform.yml` reusable workflow
+# (safeguards kept: non-local backend, no delete/replace, archived plan) — no
+# more manual 2-run gate. `allow_destroy` is deliberately not passed: the plan
+# guard always applies here.
 #
-# Escalade E4 : tant que les secrets requis ne sont pas créés sur le repo
-# (fournis par l'humain), les jobs de déploiement se dégradent proprement en
-# `skipped` (pas d'échec, pas de déploiement). La liste exacte fait foi dans le
-# job `guard` ci-dessous (Cloudflare + R2, en miroir de `_terraform.yml`). Le job
-# `verify` (lint/test/build complet), lui, tourne toujours et ne nécessite aucun
-# secret.
+# Escalation E4: as long as the required secrets are not created on the repo
+# (provided by the human), the deploy jobs cleanly degrade to `skipped` (no
+# failure, no deployment). The exact list is authoritative in the `guard` job
+# below (Cloudflare + R2, mirroring `_terraform.yml`). The `verify` job (full
+# lint/test/build) always runs and needs no secret.
 #
-# NOTE (SOCLE-FIX / M1) : le contexte `secrets` n'est PAS accessible dans un
-# `if:` de JOB (ni de step) sur GitHub Actions — seuls `github`, `needs`,
-# `vars`, `inputs` le sont. Un `if: secrets.X != ''` au niveau job échouerait
-# donc à l'évaluation ("Unrecognized named-value: 'secrets'") au lieu de
-# "skipper" proprement. Pattern canonique appliqué ici : un job `guard` lit les
-# secrets dans une ÉTAPE (`env:` d'un `step`, où `secrets` EST accessible) et
-# expose un `output` booléen `has_secrets`, consommé par les jobs de
-# déploiement via `needs: guard` + `if: needs.guard.outputs.has_secrets == 'true'`.
+# NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a JOB-level
+# (nor step-level) `if:` on GitHub Actions — only `github`, `needs`, `vars`,
+# `inputs` are. A job-level `if: secrets.X != ''` would therefore fail at
+# evaluation ("Unrecognized named-value: 'secrets'") instead of cleanly
+# "skipping". Canonical pattern applied here: a `guard` job reads the secrets in
+# a STEP (`env:` of a `step`, where `secrets` IS available) and exposes a boolean
+# `output` `has_secrets`, consumed by the deploy jobs via `needs: guard` +
+# `if: needs.guard.outputs.has_secrets == 'true'`.
 
 on:
   push:
@@ -43,9 +44,9 @@ permissions:
   contents: read
 
 jobs:
-  # Gate complet (pas "affected" : on valide l'état COMPLET du repo avant de
-  # déployer quoi que ce soit, contrairement à ci.yml qui se limite au delta
-  # d'une PR). Ne nécessite aucun secret.
+  # Full gate (not "affected": we validate the COMPLETE repo state before
+  # deploying anything, unlike ci.yml which is limited to a PR's delta). Needs
+  # no secret.
   verify:
     name: Verify (lint · test · build, full repo)
     runs-on: ubuntu-latest
@@ -53,28 +54,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
 
-      - name: Lint · Test · Build (nx run-many, tous les projets)
+      - name: Lint · Test · Build (nx run-many, all projects)
         run: pnpm exec nx run-many -t lint test build
 
-  # Job de garde (SOCLE-FIX / M1) : lit les secrets Cloudflare dans une ÉTAPE
-  # (le contexte `secrets` y est accessible, contrairement à un `if:` de job)
-  # et expose un `output` booléen consommé par les jobs de déploiement. Sans
-  # secrets (E4 non fourni), `has_secrets` vaut `false` et les jobs avals sont
-  # `skipped` proprement — jamais en erreur (DT-020 : "CD skipped, jamais rouge").
+  # Guard job (SOCLE-FIX / M1): reads the Cloudflare secrets in a STEP (the
+  # `secrets` context is available there, unlike in a job `if:`) and exposes a
+  # boolean `output` consumed by the deploy jobs. Without secrets (E4 not
+  # provided), `has_secrets` is `false` and the downstream jobs are cleanly
+  # `skipped` — never an error (DT-020: "CD skipped, never red").
   guard:
-    name: Guard (secrets Cloudflare + R2 présents ?)
+    name: Guard (Cloudflare + R2 secrets present?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      # Contrôle les 4 secrets (Cloudflare + R2), en miroir du guard de
-      # _terraform.yml : si R2 manque, l'apply infra serait `skipped` mais
-      # d1-migrate/deploy-worker tourneraient contre une infra jamais appliquée.
-      # On skippe donc TOUT le chemin de déploiement de façon cohérente.
-      - name: Vérifier la présence des secrets Cloudflare + R2
+      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
+      # guard: if R2 is missing, the infra apply would be `skipped` while
+      # d1-migrate/deploy-worker would run against a never-applied infra. So the
+      # WHOLE deploy path is skipped consistently.
+      - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -89,8 +90,8 @@ jobs:
             echo "has_secrets=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Infra staging : apply Terraform AUTOMATIQUE (DT-025 réécrite). Réutilise le
-  # workflow _terraform.yml (garde-fous conservés). secrets: inherit requis.
+  # Staging infra: AUTOMATIC Terraform apply (DT-025 rewritten). Reuses the
+  # _terraform.yml workflow (safeguards kept). secrets: inherit required.
   infra-staging:
     name: Terraform apply (staging)
     needs: [verify]
@@ -99,10 +100,10 @@ jobs:
       env: staging
     secrets: inherit
 
-  # Migrations de schéma D1 sur la base réelle (pumas-db-staging --remote).
-  # Jouées AVANT le déploiement du Worker pour que le nouveau code trouve un
-  # schéma à jour (DT-003 : les migrations sont hors du périmètre Terraform),
-  # et APRÈS l'infra pour que la base existe (dépendance sur infra-staging).
+  # D1 schema migrations on the real database (pumas-db-staging --remote).
+  # Run BEFORE the Worker deployment so the new code finds an up-to-date schema
+  # (DT-003: migrations are outside the Terraform scope), and AFTER the infra so
+  # the database exists (dependency on infra-staging).
   d1-migrate:
     name: D1 migrations staging (--remote)
     needs: [infra-staging, guard]
@@ -115,10 +116,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
 
-      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-staging.outputs.d1_id }}
           KV_SESSIONS_ID: ${{ needs.infra-staging.outputs.kv_sessions_id }}
@@ -128,13 +129,13 @@ jobs:
       - name: Apply D1 migrations (pumas-db-staging, remote)
         run: pnpm exec nx run api:d1-migrate-remote --environment=staging
 
-  # Déploiement du Worker Hono unique (pumas-api-staging). L'artefact réel est
-  # bundlé par wrangler lui-même (pas par `nx build api`, qui ne sert qu'au
-  # gate typecheck du job `verify` — cf. progress/SOCLE-T03.md).
+  # Deployment of the single Hono Worker (pumas-api-staging). The real artifact
+  # is bundled by wrangler itself (not by `nx build api`, which only serves as
+  # the typecheck gate of the `verify` job — see progress/SOCLE-T03.md).
   deploy-worker:
     name: Deploy Worker staging (wrangler deploy)
-    # `infra-staging` dans les needs : le déploiement du Worker câble TOUS les
-    # bindings (D1 + 2 KV) — il lui faut les ids d'outputs Terraform.
+    # `infra-staging` in needs: the Worker deployment wires ALL the bindings
+    # (D1 + 2 KV) — it needs the Terraform output ids.
     needs: [d1-migrate, infra-staging, guard]
     if: needs.guard.outputs.has_secrets == 'true'
     runs-on: ubuntu-latest
@@ -145,10 +146,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
 
-      - name: Injecter les ids Cloudflare dans wrangler.toml (outputs Terraform)
+      - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-staging.outputs.d1_id }}
           KV_SESSIONS_ID: ${{ needs.infra-staging.outputs.kv_sessions_id }}
@@ -158,11 +159,13 @@ jobs:
       - name: wrangler deploy (pumas-api-staging)
         run: pnpm exec nx run api:deploy --environment=staging
 
-  # Déploiement du front (SPA Angular buildée) sur Cloudflare Pages, en
-  # direct-upload (le projet Pages "pumas-web-staging" est déclaré par
-  # Terraform sans contenu, cf. infra/terraform/pages.tf — DT-003). Indépendant
-  # du Worker (parallèle à d1-migrate/deploy-worker) : front et back sont deux
-  # artefacts découplés ; dépend seulement de l'infra staging.
+  # Deployment of the two fronts (built Angular SPAs) on Cloudflare Pages, in
+  # direct upload: the club app on "pumas-club-staging", the showcase on
+  # "pumas-web-staging". Both Pages projects are declared by Terraform without
+  # content (see infra/terraform/pages.tf — DT-003) and created in the
+  # infra-staging job. Independent of the Worker (parallel to
+  # d1-migrate/deploy-worker): front and back are decoupled artifacts; this job
+  # depends only on the staging infra.
   deploy-pages:
     name: Deploy Pages staging (wrangler pages deploy)
     needs: [infra-staging, guard]
@@ -175,8 +178,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup pnpm (+ cache du store, install)
+      - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
+
+      - name: Build club (production)
+        run: pnpm exec nx build club --configuration=production
+
+      - name: wrangler pages deploy (pumas-club-staging)
+        run: pnpm exec wrangler pages deploy dist/apps/club/browser --project-name=pumas-club-staging --branch=main
 
       - name: Build web (production)
         run: pnpm exec nx build web --configuration=production

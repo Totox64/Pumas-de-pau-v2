@@ -1,12 +1,13 @@
 name: Deploy Infra (manuel — bootstrap/one-off)
 
-# Wrapper MANUEL d'infra Terraform pour un env donné (dev|staging). Sert au
-# BOOTSTRAP initial (ordre d'apply same-origin DT-024 : socle -> 1er wrangler
-# deploy --env <e> -> apply enable_custom_domains=true) et aux opérations
-# ponctuelles. L'apply NOMINAL est désormais dans cd.yml (staging) et
-# deploy-pr.yml (dev) — DT-025 réécrite. Deux modes : plan-only (relecture) et
-# apply (init/plan/apply dans le même run, auto-approve). Garde-fous conservés :
-# backend != local, PAS de destroy, concurrency, plan archivé, guard secrets.
+# MANUAL Terraform infra wrapper for a given env (dev|staging). Used for the
+# initial BOOTSTRAP (same-origin apply order DT-024: base -> 1st wrangler
+# deploy --env <e> -> apply with enable_custom_domains=true) and for one-off
+# operations. The NOMINAL apply now lives in cd.yml (staging) and deploy-pr.yml
+# (dev) — DT-025 rewritten. Two modes: plan-only (review) and apply
+# (init/plan/apply in the same run, auto-approve). Safeguards kept: backend !=
+# local, NO delete/replace (the plan guard fails the run unless `allow_destroy`
+# is set), concurrency, archived plan, secrets guard.
 
 on:
   workflow_dispatch:
@@ -26,6 +27,13 @@ on:
         options:
           - plan-only
           - apply
+      allow_destroy:
+        description: >-
+          Autorise un plan contenant des delete/replace (désactive le garde-fou).
+          Défaut false : tout plan destructeur fait échouer le run.
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: tf-${{ inputs.env }}
@@ -40,12 +48,12 @@ env:
 
 jobs:
   guard:
-    name: Guard (secrets provider + R2 présents ?)
+    name: Guard (provider + R2 secrets present?)
     runs-on: ubuntu-latest
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      - name: Vérifier la présence des secrets
+      - name: Check that secrets are present
         id: check
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -80,14 +88,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Terraform (CLI épinglée)
+      - name: Setup Terraform (pinned CLI)
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
-      - name: Terraform init (backend R2, clé par env)
+      - name: Terraform init (R2 backend, per-env key)
         run: terraform init -input=false -backend-config="key=${{ inputs.env }}/terraform.tfstate"
-      - name: Garde-fou — refuser un backend d'état `local`
+      - name: Guard — refuse a `local` state backend
         run: |
           if [ ! -f .terraform/terraform.tfstate ]; then
             backend_type="local"
@@ -99,17 +107,17 @@ jobs:
             echo "::error::Backend d'état = 'local'. Refusé (DT-019)."
             exit 1
           fi
-      # `fmt -check` reste bloquant ICI (contrairement au chemin d'apply auto de
-      # _terraform.yml, où il a été sorti vers le gate PR de ci.yml) : deploy-infra
-      # est un wrapper MANUEL de bootstrap/one-off déclenché par un humain, pas un
-      # chemin de livraison auto — un refus sur drift de forme y est acceptable.
+      # `fmt -check` stays blocking HERE (unlike the automatic apply path of
+      # _terraform.yml, where it moved to the ci.yml PR gate): deploy-infra is a
+      # MANUAL bootstrap/one-off wrapper triggered by a human, not an automatic
+      # delivery path — refusing on a formatting drift is acceptable here.
       - name: Terraform fmt -check
         run: terraform fmt -check -recursive
       - name: Terraform validate
         run: terraform validate -no-color
       - name: Terraform plan (-var-file, -out=tfplan)
         run: terraform plan -input=false -no-color -var-file="${{ inputs.env }}.tfvars" -out=tfplan
-      - name: Résumé du plan ($GITHUB_STEP_SUMMARY)
+      - name: Plan summary ($GITHUB_STEP_SUMMARY)
         run: |
           {
             echo "## Terraform plan (${{ inputs.env }}, mode: ${{ inputs.mode }})"
@@ -117,13 +125,23 @@ jobs:
             terraform show -no-color tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Archiver le plan
+      # The plan guard only needs Node (no pnpm install): it reads the JSON
+      # rendering of the plan and fails on any delete/replace.
+      - name: Setup Node (plan guard)
+        if: ${{ !inputs.allow_destroy }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Guard — refuse a plan with delete/replace
+        if: ${{ !inputs.allow_destroy }}
+        run: terraform show -json tfplan > tfplan.json && node ../../scripts/tf-plan-guard.mjs tfplan.json
+      - name: Archive the plan
         uses: actions/upload-artifact@v4
         with:
           name: tfplan-${{ inputs.env }}
           path: infra/terraform/tfplan
           retention-days: 5
           if-no-files-found: error
-      - name: Terraform apply (si mode=apply)
+      - name: Terraform apply (if mode=apply)
         if: inputs.mode == 'apply'
         run: terraform apply -input=false -no-color tfplan
