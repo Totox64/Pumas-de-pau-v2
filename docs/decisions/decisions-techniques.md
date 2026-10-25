@@ -389,7 +389,7 @@ courant**, pas l'historique du raisonnement.
   (`pumasdepau.com` / `club.pumasdepau.com`) = autre zone, avec PO-T3.
   **Dette** : activation domaines commune dev+staging (pas de dev ON/staging OFF).
 
-### [DT-025] Apply infra automatique par environnement + wrapper manuel de bootstrap + token provider éphémère
+### [DT-025] Apply infra auto par env + wrapper bootstrap + token éphémère
 - 2026-08-26 · actée (révisée 2026-10-25) · liens : DT-003, DT-019, DT-020 · arbitrage humain
 - **Décision** : l'`apply` Terraform est **automatique par env** dans les
   pipelines via le workflow réutilisable `_terraform.yml` : cd.yml applique
