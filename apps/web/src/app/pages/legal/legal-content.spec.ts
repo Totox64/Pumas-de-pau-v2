@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_DATA } from '../../shared/site-data';
 import { LegalDocument, Segment } from './legal-content';
 import { LEGAL_NOTICE } from './legal-notice.content';
 import { PRIVACY_POLICY } from './privacy-policy.content';
@@ -61,11 +62,30 @@ describe('contenus légaux', () => {
     }
   });
 
-  it('la politique de confidentialité signale la messagerie du club hébergée par Gmail, hors UE', () => {
+  it('la localisation annonce deux exceptions encadrées et en liste exactement deux', () => {
+    const localisation = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'localisation',
+    );
+    const lists = localisation?.blocks.filter((b) => b.kind === 'list') ?? [];
+    expect(
+      flatText({ ...PRIVACY_POLICY, sections: [localisation!] }),
+    ).toContain('deux exceptions encadrées');
+    expect(lists.map((l) => l.items.length)).toEqual([2]);
+  });
+
+  it('la messagerie du club est déclarée à part : Gmail hors UE, transfert sous Data Privacy Framework', () => {
     const text = flatText(PRIVACY_POLICY);
-    expect(text).toContain('trois exceptions');
     expect(text).toContain('Gmail (Google)');
     expect(text).toContain("hors de l'Union européenne");
+    expect(text).toContain('Data Privacy Framework');
+    // The Gmail statement must stay true for the club address it describes.
+    expect(DEFAULT_SITE_DATA.email).toMatch(/@gmail\.com$/);
+  });
+
+  it('les droits s’exercent sans pièce d’identité envoyée par e-mail', () => {
+    expect(flatText(PRIVACY_POLICY)).toContain(
+      "n'envoyez pas de pièce d'identité par e-mail",
+    );
   });
 
   it('la politique de confidentialité couvre vitrine et espace club et renvoie à la CNIL', () => {

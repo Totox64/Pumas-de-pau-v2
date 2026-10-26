@@ -117,12 +117,14 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   (un champ optionnel omis masque son bloc) ; le nom du club alimente
   l'en-tête, l'onglet et le pied de page, l'e-mail le pied de page et les
   pages légales, l'adresse le pied de page. La politique de confidentialité
-  nomme l'hébergeur de cette messagerie (Gmail, hors UE, section « Localisation
-  des données », exception de DT-006) : à mettre à jour, avec DT-006, si
-  l'adresse change d'hébergeur. Le nom reste écrit en dur dans l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html` (affiché
-  avant le démarrage de l'application) et dans la section « Propriété
-  intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour aussi. Un
-  partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
+  nomme l'hébergeur de cette messagerie (Gmail, hors UE, Data Privacy
+  Framework, section « Localisation des données », DT-006) : à mettre à jour,
+  avec DT-006, si l'adresse change d'hébergeur (un test exige une adresse
+  `@gmail.com` tant que la politique cite Gmail). Le nom reste écrit en dur
+  dans l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html`
+  (affiché avant le démarrage de l'application) et dans la section « Propriété
+  intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour
+  aussi. Un partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
   et, s'il a un logo, son fichier sous `apps/web/public/brand/partners/` (sans
   logo, il s'affiche en sigle). L'identité juridique (dénomination, siège à
   Pau, SIREN, RNA, directeur de la publication) n'est pas une donnée du cadre :

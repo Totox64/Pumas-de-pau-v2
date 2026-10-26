@@ -93,7 +93,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Les données sont hébergées dans l'Union européenne, avec trois exceptions encadrées :",
+            "Les données sont hébergées dans l'Union européenne, avec deux exceptions encadrées :",
           ],
         },
         {
@@ -101,7 +101,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Notifications push : le contenu transite chiffré par le service du navigateur.',
             "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application.",
-            "E-mails adressés au club : la messagerie du club est hébergée par Gmail (Google), qui peut conserver les messages hors de l'Union européenne. N'y envoyez que les informations nécessaires à votre demande.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut conserver les e-mails adressés au club hors de l'Union européenne. Ce transfert vers les États-Unis est encadré par la décision d'adéquation UE–États-Unis (Data Privacy Framework). N'y envoyez que les informations nécessaires à votre demande.",
           ],
         },
       ],
@@ -141,7 +146,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           segments: [
             'Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement ou en demander la portabilité. Écrivez à ',
             { ref: 'clubEmail' },
-            ' ; la demande est traitée par le bureau.',
+            " ; la demande est traitée par le bureau, qui vérifie votre identité via votre compte de l'espace club ou en personne : n'envoyez pas de pièce d'identité par e-mail.",
           ],
         },
       ],
