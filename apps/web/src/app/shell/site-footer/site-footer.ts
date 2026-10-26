@@ -1,8 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { MatIcon, MatIconRegistry } from '@angular/material/icon';
-import { DomSanitizer } from '@angular/platform-browser';
+import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { registerBrandIcons } from '../../shared/brand-icons';
 import { SITE_DATA } from '../../shared/site-data';
 
 @Component({
@@ -14,8 +12,4 @@ import { SITE_DATA } from '../../shared/site-data';
 export class SiteFooter {
   protected readonly data = inject(SITE_DATA);
   protected readonly year = new Date().getFullYear();
-
-  constructor() {
-    registerBrandIcons(inject(MatIconRegistry), inject(DomSanitizer));
-  }
 }

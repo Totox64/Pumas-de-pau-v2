@@ -12,6 +12,13 @@ import {
 } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
+import { provideBrandIcons } from './shared/brand-icons';
+
+// Mirrors `$compact-max` in `shared/styles/_layout.scss`.
+const COMPACT_MEDIA_QUERY = '(max-width: 959.98px)';
+// Compact: the 64 px sticky header (`site-header.scss`) plus 24 px of air.
+const COMPACT_ANCHOR_OFFSET: [number, number] = [0, 88];
+const WIDE_ANCHOR_OFFSET: [number, number] = [0, 24];
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -26,14 +33,14 @@ export const appConfig: ApplicationConfig = {
     ),
     // Browser tab title: "Title · Pumas de Pau".
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
-    // Anchors land below the sticky compact header (64 px) with some air.
+    // Anchors land below the sticky compact header.
     provideAppInitializer(() => {
-      const compact = inject(DOCUMENT).defaultView?.matchMedia?.(
-        '(max-width: 959.98px)',
-      );
+      const compact =
+        inject(DOCUMENT).defaultView?.matchMedia?.(COMPACT_MEDIA_QUERY);
       inject(ViewportScroller).setOffset(() =>
-        compact?.matches ? [0, 88] : [0, 24],
+        compact?.matches ? COMPACT_ANCHOR_OFFSET : WIDE_ANCHOR_OFFSET,
       );
     }),
+    provideBrandIcons(),
   ],
 };

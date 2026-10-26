@@ -1,5 +1,10 @@
-import { DomSanitizer } from '@angular/platform-browser';
+import {
+  EnvironmentProviders,
+  inject,
+  provideAppInitializer,
+} from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
+import { DomSanitizer } from '@angular/platform-browser';
 
 const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
 
@@ -20,5 +25,12 @@ export function registerBrandIcons(
   registry.addSvgIconLiteral(
     'instagram',
     sanitizer.bypassSecurityTrustHtml(BRAND_ICONS.instagram),
+  );
+}
+
+/** Registers the brand icons once, at application start-up. */
+export function provideBrandIcons(): EnvironmentProviders {
+  return provideAppInitializer(() =>
+    registerBrandIcons(inject(MatIconRegistry), inject(DomSanitizer)),
   );
 }

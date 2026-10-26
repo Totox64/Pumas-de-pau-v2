@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideBrandIcons } from '../../shared/brand-icons';
 import { DEFAULT_SITE_DATA, SITE_DATA, SiteData } from '../../shared/site-data';
 import { SiteFooter } from './site-footer';
 
@@ -8,6 +9,7 @@ describe('SiteFooter', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideBrandIcons(),
         { provide: SITE_DATA, useValue: { ...DEFAULT_SITE_DATA, ...data } },
       ],
     });
@@ -74,8 +76,8 @@ describe('SiteFooter', () => {
       facebookUrl: 'https://facebook.com/pumas',
       instagramUrl: 'https://instagram.com/pumas',
     });
-    expect(el.querySelector('mat-icon[svgicon="facebook"]')).toBeTruthy();
-    expect(el.querySelector('mat-icon[svgicon="instagram"]')).toBeTruthy();
+    expect(el.querySelector('mat-icon[svgicon="facebook"] svg')).toBeTruthy();
+    expect(el.querySelector('mat-icon[svgicon="instagram"] svg')).toBeTruthy();
     expect(el.textContent).toContain('Suivre le club');
     expect(el.textContent).toContain('Facebook');
     expect(el.textContent).toContain('Instagram');
