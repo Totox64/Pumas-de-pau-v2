@@ -95,7 +95,7 @@
       "executor": "nx:run-commands",
       "options": {
         "parallel": true,
-        "commands": ["nx run api:dev", "nx run club:serve"]
+        "commands": ["nx run api:dev", "nx run club:serve", "nx run web:serve"]
       }
     }
   }

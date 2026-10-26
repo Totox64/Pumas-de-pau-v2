@@ -462,8 +462,8 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'` (identique
   à la prod) et ajouter un proxy dev-server `apps/club/proxy.conf.json` mappant
   `/api` → `http://127.0.0.1:8787` (`wrangler dev`), **sans réécriture de chemin**
-  (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les deux process
-  (front :4200 + Worker :8787) via un target nx `run-commands` (`parallel`,
+  (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les process
+  (club :4200 + vitrine :4201 + Worker :8787) via un target nx `run-commands` (`parallel`,
   `continuous`), **zéro nouvelle dépendance**.
 - **Pourquoi** : en dev, `apiBaseUrl:''` faisait partir `/auth/login` sur le
   dev-server Angular (404) ; front et API étaient sur deux origines sans proxy.
