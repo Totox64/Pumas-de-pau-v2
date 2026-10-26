@@ -120,11 +120,17 @@ describe('LegalPage', () => {
   });
 
   it('une ancre du sommaire amène le focus dans sa section', () => {
+    // jsdom does not implement scrolling; only the focus is under test.
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     const el = render();
     document.body.appendChild(el);
-    TestBed.inject(ViewportScroller).scrollToAnchor('seconde');
-    expect(document.activeElement).toBe(el.querySelector('section#seconde'));
-    el.remove();
+    try {
+      TestBed.inject(ViewportScroller).scrollToAnchor('seconde');
+      expect(document.activeElement).toBe(el.querySelector('section#seconde'));
+    } finally {
+      el.remove();
+      vi.restoreAllMocks();
+    }
   });
 
   it('chaque section est une région nommée par son titre', () => {

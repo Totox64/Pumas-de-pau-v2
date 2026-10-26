@@ -113,9 +113,9 @@ section {
     outline: none;
   }
 
-  // Body ink, underlined: `--pumas-gold-text` is below 4.5:1 for body text.
+  // Charter gold (3.5:1 threshold, DT-031), underlined so color is not the only cue.
   p a {
-    color: inherit;
+    color: var(--pumas-gold-text);
     text-decoration: underline;
   }
 }
