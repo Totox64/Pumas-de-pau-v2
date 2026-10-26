@@ -31,9 +31,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   id="contenu">` contenant le `<router-outlet>`, pied de page
   (`shell/site-footer`). L'en-tête affiche le blason, le nom du club et le
   bouton « Espace club » ; en mobile il est compact et collé en haut (les
-  ancres des pages légales atterrissent sous lui). En-tête et pied de page
-  occupent toute la largeur (mixin `full-width`), les pages restent dans la
-  colonne de 1180 px (mixin `container`).
+  ancres des pages légales atterrissent sous lui). Les bandeaux noirs de
+  l'en-tête et du pied de page couvrent toute la largeur ; leur contenu reste
+  aligné sur la colonne de 1180 px des pages (mixin `container`).
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué.

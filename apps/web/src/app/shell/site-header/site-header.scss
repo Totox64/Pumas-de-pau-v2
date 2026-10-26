@@ -16,7 +16,7 @@
 }
 
 .site-header__inner {
-  @include layout.full-width;
+  @include layout.container;
   display: flex;
   align-items: center;
   gap: var(--space-12);

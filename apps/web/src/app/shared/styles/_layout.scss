@@ -18,16 +18,6 @@ $wide-min: $compact-max + 0.02px;
   }
 }
 
-// Full-width row with responsive gutters (header and footer bands).
-@mixin full-width {
-  box-sizing: border-box;
-  padding-inline: var(--space-4);
-
-  @media (min-width: $wide-min) {
-    padding-inline: var(--space-8);
-  }
-}
-
 // Gold-rule eyebrow label (13 px with a 32 px rule, 12/24 in compact).
 @mixin kicker {
   display: flex;
