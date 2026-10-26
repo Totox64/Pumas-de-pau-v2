@@ -10,13 +10,13 @@ export const appRoutes: Route[] = [
     path: 'mentions-legales',
     title: 'Mentions légales',
     loadComponent: () =>
-      import('./pages/legal/mentions-legales').then((m) => m.MentionsLegales),
+      import('./pages/legal/legal-notice').then((m) => m.LegalNotice),
   },
   {
     path: 'confidentialite',
     title: 'Confidentialité',
     loadComponent: () =>
-      import('./pages/legal/confidentialite').then((m) => m.Confidentialite),
+      import('./pages/legal/privacy-policy').then((m) => m.PrivacyPolicy),
   },
   {
     path: '**',

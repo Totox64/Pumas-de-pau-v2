@@ -68,12 +68,12 @@ describe('cadre commun de la vitrine', () => {
 
   it('/mentions-legales et /confidentialite rendent leurs pages dans le cadre', async () => {
     const { root } = await renderAt('/mentions-legales');
-    expect(root.querySelector('main app-mentions-legales')).not.toBeNull();
+    expect(root.querySelector('main app-legal-notice')).not.toBeNull();
     expect(root.querySelector('app-site-header')).not.toBeNull();
     expect(root.querySelector('app-site-footer')).not.toBeNull();
 
     await TestBed.inject(Router).navigateByUrl('/confidentialite');
-    expect(root.querySelector('main app-confidentialite')).not.toBeNull();
-    expect(root.querySelector('app-mentions-legales')).toBeNull();
+    expect(root.querySelector('main app-privacy-policy')).not.toBeNull();
+    expect(root.querySelector('app-legal-notice')).toBeNull();
   });
 });

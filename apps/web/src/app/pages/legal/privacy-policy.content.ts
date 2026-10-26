@@ -1,6 +1,6 @@
 import { LegalDocument } from './legal-content';
 
-export const CONFIDENTIALITE: LegalDocument = {
+export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
   updatedOn: '26 octobre 2026',
   sections: [

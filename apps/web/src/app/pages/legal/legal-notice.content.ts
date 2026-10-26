@@ -1,6 +1,6 @@
 import { LegalDocument } from './legal-content';
 
-export const MENTIONS_LEGALES: LegalDocument = {
+export const LEGAL_NOTICE: LegalDocument = {
   heading: 'Mentions légales',
   updatedOn: '26 octobre 2026',
   sections: [

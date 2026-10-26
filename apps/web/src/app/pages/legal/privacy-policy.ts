@@ -1,12 +1,12 @@
 import { Component } from '@angular/core';
 import { LegalPage } from './legal-page/legal-page';
-import { MENTIONS_LEGALES } from './mentions-legales.content';
+import { PRIVACY_POLICY } from './privacy-policy.content';
 
 @Component({
-  selector: 'app-mentions-legales',
+  selector: 'app-privacy-policy',
   imports: [LegalPage],
   template: `<app-legal-page [document]="document" />`,
 })
-export class MentionsLegales {
-  protected readonly document = MENTIONS_LEGALES;
+export class PrivacyPolicy {
+  protected readonly document = PRIVACY_POLICY;
 }
