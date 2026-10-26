@@ -116,9 +116,12 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - **Modifier une donnée du cadre** : éditer le champ dans `DEFAULT_SITE_DATA`
   (un champ optionnel omis masque son bloc) ; le nom du club alimente
   l'en-tête, l'onglet et le pied de page, l'e-mail le pied de page et les
-  pages légales, l'adresse le pied de page (l'accueil provisoire écrit encore
-  le nom en dur). Un partenaire = une entrée `{ name, shortName, url, logo? }`
-  dans `partners`, avec son fichier sous `apps/web/public/brand/partners/`.
+  pages légales, l'adresse le pied de page. Le nom reste écrit en dur dans
+  l'accueil provisoire et dans le `<title>` de `apps/web/src/index.html`
+  (affiché avant le démarrage de l'application) : les mettre à jour aussi. Un
+  partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
+  et, s'il a un logo, son fichier sous `apps/web/public/brand/partners/` (sans
+  logo, il s'affiche en sigle).
 - **Compléter une page légale** : remplacer les marqueurs « [à compléter : … ] »
   dans les fichiers `*.content.ts` une fois les valeurs validées par le bureau.
 - Ancienne PWA installée depuis l'hôte vitrine : vider les données du site dans

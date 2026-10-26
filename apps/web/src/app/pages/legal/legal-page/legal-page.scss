@@ -113,8 +113,10 @@ section {
     outline: none;
   }
 
+  // Body ink, underlined: `--pumas-gold-text` is below 4.5:1 for body text.
   p a {
-    color: var(--pumas-gold-text);
+    color: inherit;
+    text-decoration: underline;
   }
 }
 

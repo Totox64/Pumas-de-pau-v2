@@ -1,3 +1,4 @@
+import { ViewportScroller } from '@angular/common';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -118,12 +119,21 @@ describe('LegalPage', () => {
     expect(link?.textContent?.trim()).toBe('contact@x.fr');
   });
 
-  it('chaque section peut recevoir le focus d’une ancre du sommaire', () => {
-    const sections = Array.from(render().querySelectorAll('article section'));
-    expect(sections.map((s) => s.getAttribute('tabindex'))).toEqual([
-      '-1',
-      '-1',
-    ]);
+  it('une ancre du sommaire amène le focus dans sa section', () => {
+    const el = render();
+    document.body.appendChild(el);
+    TestBed.inject(ViewportScroller).scrollToAnchor('seconde');
+    expect(document.activeElement).toBe(el.querySelector('section#seconde'));
+    el.remove();
+  });
+
+  it('chaque section est une région nommée par son titre', () => {
+    const section = render().querySelector('section#seconde');
+    const labelId = section?.getAttribute('aria-labelledby');
+    expect(labelId).toBeTruthy();
+    expect(section?.querySelector(`h2#${labelId}`)?.textContent?.trim()).toBe(
+      'Seconde section',
+    );
   });
 
   it('e-mail du club inconnu : marqueur « e-mail du club »', () => {

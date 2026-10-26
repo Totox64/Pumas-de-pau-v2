@@ -21,10 +21,10 @@
 
   <article>
     @for (s of sections(); track s.id; let i = $index) {
-    <section [id]="s.id" tabindex="-1">
+    <section [id]="s.id" tabindex="-1" [attr.aria-labelledby]="s.id + '-title'">
       <div class="legal__section-head">
         <span class="legal__num">{{ num(i) }}</span>
-        <h2>{{ s.title }}</h2>
+        <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
       </div>
       @for (b of s.blocks; track $index) { @switch (b.kind) { @case
       ('paragraph') {
