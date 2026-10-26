@@ -123,6 +123,28 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     expect(content).toMatch(/^\s*--nav-divider:\s*#262626;/m);
   });
 
+  it('--pumas-gold-text tient le seuil de la charte (3,5:1) sur ses fonds clairs (DT-031)', () => {
+    const content = readTheme('_brand-tokens.scss');
+    const token = (name: string): string =>
+      content.match(
+        new RegExp(`^\\s*${name}:\\s*(#[0-9a-f]{6});`, 'mi'),
+      )?.[1] ?? '';
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const gold = token('--pumas-gold-text');
+    for (const background of ['--white', '--grey-50', '--pumas-gold-pale']) {
+      expect(contrast(gold, token(background))).toBeGreaterThanOrEqual(3.5);
+    }
+  });
+
   it('`_brand-tokens.scss` émet les tokens transverses charte §D (espacements/rayons/ombres/focus)', () => {
     const content = readTheme('_brand-tokens.scss');
     for (const token of [

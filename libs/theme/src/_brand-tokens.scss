@@ -16,8 +16,8 @@
   // --- Brand (charter §B) ---------------------------------------------------
   --pumas-gold: #c5b358;
   --pumas-gold-dark: #a5943f;
-  // Only variant allowed for gold text on a white background (contrast 4.6:1,
-  // charter §B/§G: never use `--pumas-gold` for text on white).
+  // Only variant allowed for gold text on light backgrounds (4.0:1 on white;
+  // charter threshold 3.5:1, DT-031; never use `--pumas-gold` for text).
   --pumas-gold-text: #8f7f2f;
   --pumas-gold-light: #e6ddba;
   --pumas-gold-pale: #faf6e8;

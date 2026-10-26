@@ -26,7 +26,7 @@ RGPD d'auto-hébergement des polices : `DT-006`.
 | --- | --- | --- |
 | `--pumas-gold` | `#C5B358` | Accent officiel. Filets, états actifs, soulignés, CTA secondaire, chiffres clés. |
 | `--pumas-gold-dark` | `#A5943F` | Survol de l'or, aplats d'or sur fond blanc. |
-| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur blanc (contraste 4,6:1). |
+| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur fond clair (4,0:1 sur blanc ; seuil de la charte 3,5:1). |
 | `--pumas-gold-light` | `#E6DDBA` | Bordures et séparateurs teintés. |
 | `--pumas-gold-pale` | `#FAF6E8` | Fonds de mise en avant, lignes de tableau surlignées. |
 | `--black` | `#0E0E0E` | Barre de navigation, pied de page, CTA principal, cartes de mise en avant. |
@@ -43,8 +43,11 @@ Sur fond `--black` : `--nav-item #D8D8D8` (texte de navigation) ·
 `--pending #C07A1E` (à confirmer, match à venir) · `--info #2F5F7D` (information
 neutre).
 
-**Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 ·
-`--pumas-gold-text`/blanc 4,6:1 · encre/or 8,5:1.
+**Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 · encre/or 8,5:1 ·
+`--pumas-gold-text` 4,0:1 sur blanc, 3,7:1 sur `--pumas-gold-pale`, 3,5:1 sur
+`--grey-50`. **Seuil de la charte pour l'or des textes : 3,5:1** (DT-031), sous
+le niveau WCAG AA du texte courant (4,5:1), assumé ; vérifié par
+`libs/theme/src/theme.spec.ts`.
 
 ## C. Typographie
 Deux familles, **auto-hébergées en woff2** avec `font-display: swap`. **Aucun

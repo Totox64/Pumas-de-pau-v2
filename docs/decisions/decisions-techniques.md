@@ -497,16 +497,15 @@ courant**, pas l'historique du raisonnement.
   mentionne binaire + licence.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
-- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5
-- **Décision** : le thème du club remplace le thème par défaut `azure-blue` comme
-  cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
-  la structure `mat.theme()` existante (pas de réécriture du système de thème). La
-  couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
-  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or
-  `#C5B358`, warn = `--loss` `#B23B3B` ; typo Material sur `--font-sans`
-  (Archivo). Tokens `:root` = **source unique de vérité**, aucune valeur en dur
-  ni couleur hors palette. Charte détaillée (palette, typo, grille, composants,
-  do/don'ts, tokens) : [`docs/features/theme-club.md`](../features/theme-club.md).
+- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
+- **Décision** : thème clair Material 3 du club branché dans `mat.theme()`, couche
+  `libs/theme` consommée par les deux apps (assets servis par chaque origine).
+  Primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss` `#B23B3B` ;
+  typo sur `--font-sans` (Archivo). Tokens `:root` = **source unique de vérité**,
+  aucune valeur en dur ni couleur hors palette. Or des textes
+  `--pumas-gold-text` `#8F7F2F` : seuil de contraste de la charte **3,5:1** sur
+  fond clair, sous l'AA du texte courant (4,5:1), assumé. Charte détaillée :
+  [`docs/features/theme-club.md`](../features/theme-club.md).
 - **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
   avant la vague d'écrans du Sprint 2 évite le rework.
 - **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
