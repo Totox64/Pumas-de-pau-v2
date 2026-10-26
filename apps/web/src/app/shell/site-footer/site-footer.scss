@@ -48,8 +48,9 @@ footer {
     grid-column: span 3;
   }
 
+  // Anchored to the right edge, with or without the social block.
   .footer__federations {
-    grid-column: span 4;
+    grid-column: span 4 / -1;
   }
 }
 
@@ -277,6 +278,6 @@ a {
 }
 
 a:focus-visible {
-  outline: 2px solid var(--pumas-gold);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
