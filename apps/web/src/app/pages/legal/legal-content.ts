@@ -1,8 +1,9 @@
-import { DEFAULT_SITE_DATA } from '../../shared/site-data';
-
 // Typed model of the legal documents rendered by `LegalPage`.
 
-export type Segment = string | { readonly placeholder: string };
+// Text, a "to be completed" marker, or a value resolved from the site data
+// at render time (`clubEmail`: `SiteData.email`, a marker when unknown).
+export type Segment =
+  string | { readonly placeholder: string } | { readonly ref: 'clubEmail' };
 
 export type LegalBlock =
   | { readonly kind: 'paragraph'; readonly segments: readonly Segment[] }
@@ -22,10 +23,3 @@ export interface LegalDocument {
 
 // Rendered as `[à compléter : <placeholder>]`.
 export const PLACEHOLDER_PREFIX = '[à compléter : ';
-
-/** The club e-mail as written in the footer, or a placeholder when unknown. */
-export function clubEmailSegment(email?: string): Segment {
-  return email ?? { placeholder: 'e-mail du club' };
-}
-
-export const CLUB_EMAIL: Segment = clubEmailSegment(DEFAULT_SITE_DATA.email);

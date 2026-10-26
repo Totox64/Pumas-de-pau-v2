@@ -1,4 +1,4 @@
-import { CLUB_EMAIL, LegalDocument } from './legal-content';
+import { LegalDocument } from './legal-content';
 
 export const LEGAL_NOTICE: LegalDocument = {
   heading: 'Mentions légales',
@@ -24,7 +24,7 @@ export const LEGAL_NOTICE: LegalDocument = {
         },
         {
           kind: 'paragraph',
-          segments: ['Contact : ', CLUB_EMAIL, '.'],
+          segments: ['Contact : ', { ref: 'clubEmail' }, '.'],
         },
       ],
     },
