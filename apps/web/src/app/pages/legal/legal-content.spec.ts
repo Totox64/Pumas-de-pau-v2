@@ -78,7 +78,9 @@ describe('contenus légaux', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('Gmail (Google)');
     expect(text).toContain("hors de l'Union européenne");
+    expect(text).toContain('notamment vers les États-Unis');
     expect(text).toContain('Data Privacy Framework');
+    expect(text).toContain('servent uniquement à répondre à votre demande');
     // The Gmail statement must stay true for the club address it describes.
     expect(DEFAULT_SITE_DATA.email).toMatch(/@gmail\.com$/);
   });
