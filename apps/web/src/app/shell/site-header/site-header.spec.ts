@@ -111,4 +111,22 @@ describe('SiteHeader (en-tête)', () => {
     fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('Escape dans le panneau ouvert rend le focus au bouton menu', () => {
+    const { fixture, el } = render({ entries: FIVE_ENTRIES });
+    const toggle = el.querySelector(
+      'button[data-testid="nav-toggle"]',
+    ) as HTMLButtonElement;
+    toggle.click();
+    fixture.detectChanges();
+    const link = el.querySelector('nav a:nth-child(3)') as HTMLAnchorElement;
+    link.focus();
+    expect(document.activeElement).toBe(link);
+    link.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+  });
 });

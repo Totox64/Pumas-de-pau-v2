@@ -1,4 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
@@ -10,13 +16,16 @@ import { NAV_ENTRIES } from '../../core/navigation/nav-entries';
   imports: [MatIcon, MatIconButton, RouterLink, RouterLinkActive],
   templateUrl: './site-header.html',
   styleUrl: './site-header.scss',
-  host: { '(keydown.escape)': 'closeMenu()' },
+  host: { '(keydown.escape)': 'closeMenuFromKeyboard()' },
 })
 export class SiteHeader {
   protected readonly entries = inject(NAV_ENTRIES);
   protected readonly showMenu = this.entries.length > 1;
   protected readonly clubUrl = clubUrlFor(inject(HOSTNAME));
   protected readonly menuOpen = signal(false);
+  private readonly toggle = viewChild('menuToggle', {
+    read: ElementRef<HTMLButtonElement>,
+  });
 
   toggleMenu(): void {
     this.menuOpen.update((open) => !open);
@@ -24,5 +33,12 @@ export class SiteHeader {
 
   closeMenu(): void {
     this.menuOpen.set(false);
+  }
+
+  /** Escape closes the open panel and hands focus back to its toggle. */
+  closeMenuFromKeyboard(): void {
+    if (!this.menuOpen()) return;
+    this.closeMenu();
+    this.toggle()?.nativeElement.focus();
   }
 }
