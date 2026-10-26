@@ -35,7 +35,7 @@ describe('contenus légaux', () => {
     }
   });
 
-  it('les mentions légales identifient l’association, son siège, son SIREN et le directeur de la publication', () => {
+  it('les mentions légales identifient l’association, son siège, son SIREN, son RNA et le directeur de la publication', () => {
     expect(placeholders(LEGAL_NOTICE)).toEqual([]);
     const text = flatText(LEGAL_NOTICE);
     expect(text).toContain('Les Pumas Pau Baseball et Softball Club');
