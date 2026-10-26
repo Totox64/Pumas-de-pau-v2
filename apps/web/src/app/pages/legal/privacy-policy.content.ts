@@ -1,4 +1,4 @@
-import { LegalDocument } from './legal-content';
+import { CLUB_EMAIL, LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
@@ -14,7 +14,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Le responsable du traitement est l'association ",
             { placeholder: 'nom officiel' },
             ', joignable à ',
-            { placeholder: 'e-mail du club' },
+            CLUB_EMAIL,
             '.',
           ],
         },
@@ -141,7 +141,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             'Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement ou en demander la portabilité. Écrivez à ',
-            { placeholder: 'e-mail du club' },
+            CLUB_EMAIL,
             ' ; la demande est traitée par le bureau.',
           ],
         },

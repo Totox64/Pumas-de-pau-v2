@@ -1,4 +1,5 @@
-import { LegalDocument } from './legal-content';
+import { DEFAULT_SITE_DATA } from '../../shared/site-data';
+import { CLUB_EMAIL, clubEmailSegment, LegalDocument } from './legal-content';
 import { LEGAL_NOTICE } from './legal-notice.content';
 import { PRIVACY_POLICY } from './privacy-policy.content';
 
@@ -51,5 +52,31 @@ describe('contenus légaux', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('espace club');
     expect(text).toContain('CNIL');
+  });
+
+  it('l’e-mail du club vient des données du site : connu, il s’affiche en clair ; inconnu, il devient un placeholder', () => {
+    expect(clubEmailSegment('contact@pumasdepau.fr')).toBe(
+      'contact@pumasdepau.fr',
+    );
+    expect(clubEmailSegment(undefined)).toEqual({
+      placeholder: 'e-mail du club',
+    });
+  });
+
+  it('les deux documents utilisent le même e-mail que le pied de page', () => {
+    expect(CLUB_EMAIL).toEqual(clubEmailSegment(DEFAULT_SITE_DATA.email));
+    for (const doc of [LEGAL_NOTICE, PRIVACY_POLICY]) {
+      const segments = doc.sections.flatMap((s) =>
+        s.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.segments : [])),
+      );
+      expect(segments).toContain(CLUB_EMAIL);
+      const inlined = segments.filter(
+        (g) =>
+          g !== CLUB_EMAIL &&
+          typeof g !== 'string' &&
+          g.placeholder === 'e-mail du club',
+      );
+      expect(inlined).toEqual([]);
+    }
   });
 });
