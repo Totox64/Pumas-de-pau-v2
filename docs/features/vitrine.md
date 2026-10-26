@@ -58,10 +58,10 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) est
   rendu par le composant `LegalPage` ; les contenus sont dans
   `legal-notice.content.ts` (`/mentions-legales`) et
-  `privacy-policy.content.ts` (`/confidentialite`). Les informations inconnues
-  s'affichent en marqueurs « [à compléter : … ] » : nom officiel, adresse du
-  siège, numéro, nom et qualité, durées de conservation par
-  catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
+  `privacy-policy.content.ts` (`/confidentialite`). L'identité de l'éditeur
+  reprend la fiche officielle de l'association (dénomination, siège, SIREN,
+  RNA) ; une information inconnue s'affiche en marqueur « [à compléter : … ] »,
+  il ne reste que les durées de conservation par catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
   `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois), et
   rendu en lien `mailto:` ; s'il est absent, le marqueur « [à compléter :
   e-mail du club] » s'affiche. Ce sont des **brouillons à valider par le bureau** avant
@@ -131,7 +131,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 
 ## Périmètre & limites connues
 - La vitrine n'a qu'une page d'accueil d'attente, sans contenu éditorial.
-- Pages légales en brouillon : marqueurs « [à compléter : … ] » à résoudre et
+- Pages légales en brouillon : durées de conservation à compléter et
   validation du bureau requise avant publication.
 - Partenaires du pied de page encore inconnus (bloc masqué).
 - Page introuvable en soft 404 (statut HTTP non 404).

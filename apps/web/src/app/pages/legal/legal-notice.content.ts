@@ -11,16 +11,12 @@ export const LEGAL_NOTICE: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Le site pumasdepau.com est édité par l'association ",
-            { placeholder: 'nom officiel' },
-            ', association loi 1901 dont le siège est situé ',
-            { placeholder: 'adresse du siège' },
-            '.',
+            "Le site pumasdepau.com est édité par l'association Les Pumas Pau Baseball et Softball Club, association loi 1901 dont le siège est situé 2 avenue Rhin et Danube, 64000 Pau.",
           ],
         },
         {
           kind: 'paragraph',
-          segments: ['Numéro RNA ou SIREN : ', { placeholder: 'numéro' }, '.'],
+          segments: ['SIREN : 420 121 832 · RNA : W643004737.'],
         },
         {
           kind: 'paragraph',
@@ -35,9 +31,7 @@ export const LEGAL_NOTICE: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            'Le directeur de la publication est ',
-            { placeholder: 'nom et qualité' },
-            '.',
+            'Le directeur de la publication est Thomas ARAGUES, responsable des outils numériques.',
           ],
         },
       ],

@@ -11,9 +11,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Le responsable du traitement est l'association ",
-            { placeholder: 'nom officiel' },
-            ', joignable à ',
+            "Le responsable du traitement est l'association Les Pumas Pau Baseball et Softball Club, joignable à ",
             { ref: 'clubEmail' },
             '.',
           ],

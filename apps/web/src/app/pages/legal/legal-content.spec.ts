@@ -35,15 +35,23 @@ describe('contenus légaux', () => {
     }
   });
 
-  it('les mentions légales portent les placeholders nom officiel, adresse du siège, numéro, nom et qualité', () => {
-    expect(placeholders(LEGAL_NOTICE)).toEqual(
-      expect.arrayContaining([
-        'nom officiel',
-        'adresse du siège',
-        'numéro',
-        'nom et qualité',
-      ]),
+  it('les mentions légales identifient l’association, son siège, son SIREN et le directeur de la publication', () => {
+    expect(placeholders(LEGAL_NOTICE)).toEqual([]);
+    const text = flatText(LEGAL_NOTICE);
+    expect(text).toContain('Les Pumas Pau Baseball et Softball Club');
+    expect(text).toContain('2 avenue Rhin et Danube, 64000 Pau');
+    expect(text).toContain('SIREN : 420 121 832');
+    expect(text).toContain('RNA : W643004737');
+    expect(text).toContain('Thomas ARAGUES');
+  });
+
+  it('la politique de confidentialité nomme le responsable ; seules les durées de conservation restent à compléter', () => {
+    expect(flatText(PRIVACY_POLICY)).toContain(
+      'Les Pumas Pau Baseball et Softball Club',
     );
+    expect(placeholders(PRIVACY_POLICY)).toEqual([
+      'durées par catégorie de données',
+    ]);
   });
 
   it('les deux documents renvoient à l’e-mail du club des données du site, jamais en dur', () => {
