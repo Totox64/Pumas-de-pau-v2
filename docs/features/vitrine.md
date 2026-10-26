@@ -60,8 +60,8 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`). L'identité de l'éditeur
   reprend la fiche officielle de l'association (dénomination, siège, SIREN,
-  RNA) ; une information inconnue s'affiche en marqueur « [à compléter : … ] »,
-  il ne reste que les durées de conservation par catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
+  RNA) ; les durées de conservation par catégorie de données s'affichent en
+  marqueur « [à compléter : … ] ». L'e-mail du club est résolu par `LegalPage` depuis
   `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois), et
   rendu en lien `mailto:` ; s'il est absent, le marqueur « [à compléter :
   e-mail du club] » s'affiche. Ce sont des **brouillons à valider par le bureau** avant
@@ -122,9 +122,13 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour aussi. Un
   partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
   et, s'il a un logo, son fichier sous `apps/web/public/brand/partners/` (sans
-  logo, il s'affiche en sigle).
-- **Compléter une page légale** : remplacer les marqueurs « [à compléter : … ] »
-  dans les fichiers `*.content.ts` une fois les valeurs validées par le bureau.
+  logo, il s'affiche en sigle). L'identité juridique (dénomination, siège à
+  Pau, SIREN, RNA, directeur de la publication) n'est pas une donnée du cadre :
+  elle se modifie dans `legal-notice.content.ts` et `privacy-policy.content.ts`
+  (le siège diffère de l'adresse du terrain affichée en pied de page).
+- **Compléter une page légale** : remplacer le marqueur « [à compléter : durées
+  par catégorie de données] » de `privacy-policy.content.ts` une fois les
+  durées validées par le bureau.
 - Ancienne PWA installée depuis l'hôte vitrine : vider les données du site dans
   le navigateur puis réinstaller depuis l'espace club (voir
   [installation-pwa.md](installation-pwa.md)).
