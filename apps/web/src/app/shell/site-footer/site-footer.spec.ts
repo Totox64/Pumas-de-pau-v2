@@ -1,0 +1,105 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { DEFAULT_SITE_DATA, SITE_DATA, SiteData } from '../../shared/site-data';
+import { SiteFooter } from './site-footer';
+
+describe('SiteFooter', () => {
+  function render(data: Partial<SiteData> = {}): HTMLElement {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: SITE_DATA, useValue: { ...DEFAULT_SITE_DATA, ...data } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SiteFooter);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('affiche le blason, le nom du club et le copyright de l’année courante', () => {
+    const el = render();
+    expect(el.querySelector('img[alt="Logo des Pumas de Pau"]')).toBeTruthy();
+    expect(el.textContent).toContain(
+      `© ${new Date().getFullYear()} Pumas de Pau`,
+    );
+  });
+
+  it('lie Mentions légales et Confidentialité', () => {
+    const el = render();
+    const nav = el.querySelector('nav[aria-label="Informations légales"]');
+    expect(nav?.querySelector('a[href="/mentions-legales"]')).toBeTruthy();
+    expect(nav?.querySelector('a[href="/confidentialite"]')).toBeTruthy();
+  });
+
+  it('rend adresse et e-mail quand ils sont connus', () => {
+    const el = render({ address: '1 rue X', email: 'contact@x.fr' });
+    expect(el.textContent).toContain('place');
+    expect(el.textContent).toContain('1 rue X');
+    expect(el.querySelector('a[href="mailto:contact@x.fr"]')).toBeTruthy();
+  });
+
+  it('masque adresse, e-mail, réseaux et partenaires inconnus sans titre orphelin', () => {
+    const el = render({
+      address: undefined,
+      email: undefined,
+      facebookUrl: undefined,
+      instagramUrl: undefined,
+      partners: [],
+    });
+    const text = el.textContent ?? '';
+    expect(text).not.toContain('Suivre le club');
+    expect(text).not.toContain('Partenaires');
+    expect(text).not.toContain('undefined');
+    expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(el.innerHTML).not.toContain('mailto:undefined');
+  });
+
+  it('les liens externes s’ouvrent dans un nouvel onglet avec noopener', () => {
+    const el = render({
+      facebookUrl: 'https://facebook.com/pumas',
+      instagramUrl: 'https://instagram.com/pumas',
+      partners: [{ name: 'Acme', shortName: 'Acme', url: 'https://acme.fr' }],
+    });
+    const links = el.querySelectorAll('a[href^="http"]');
+    expect(links.length).toBeGreaterThanOrEqual(5);
+    links.forEach((a) => {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toContain('noopener');
+      expect(a.getAttribute('rel')).toContain('noreferrer');
+    });
+  });
+
+  it('réseaux : icône de marque svgIcon et libellé', () => {
+    const el = render({
+      facebookUrl: 'https://facebook.com/pumas',
+      instagramUrl: 'https://instagram.com/pumas',
+    });
+    expect(el.querySelector('mat-icon[svgicon="facebook"]')).toBeTruthy();
+    expect(el.querySelector('mat-icon[svgicon="instagram"]')).toBeTruthy();
+    expect(el.textContent).toContain('Suivre le club');
+    expect(el.textContent).toContain('Facebook');
+    expect(el.textContent).toContain('Instagram');
+  });
+
+  it('fédération et ligue : logo si fourni, sigle sinon', () => {
+    const el = render({
+      federations: [
+        {
+          name: 'Fédération française de baseball et softball',
+          shortName: 'FFBS',
+          url: 'https://ffbs.fr',
+          logo: '/brand/ffbs.png',
+        },
+        {
+          name: 'Ligue Nouvelle-Aquitaine de baseball',
+          shortName: 'LNA',
+          url: 'http://lna-baseball.com',
+        },
+      ],
+    });
+    expect(
+      el.querySelector('img[src="/brand/ffbs.png"][alt="FFBS"]'),
+    ).toBeTruthy();
+    expect(el.textContent).toContain('LNA');
+  });
+});
