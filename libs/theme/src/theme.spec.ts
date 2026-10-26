@@ -3,13 +3,13 @@ import { join } from 'node:path';
 
 /**
  * Structural guardrails of the club theme (THEME-T01 structure + THEME-T02
- * PARTIE A colour/token/Material-mapping wiring + PARTIE B self-hosted Archivo
+ * part A colour/token/Material-mapping wiring + part B self-hosted Archivo
  * fonts, DT-031, DT-006).
  *
  * DT-031 (`docs/decisions/decisions-techniques.md`) is the DURABLE and
  * SELF-CONTAINED source of truth of the graphic charter (palette, tokens,
- * Material mapping, typography §C). THEME-T02 PARTIE A draws the colours/tokens
- * from it; PARTIE B activates the real binaries (Archivo `.woff2` font, logo)
+ * Material mapping, typography §C). THEME-T02 part A draws the colours/tokens
+ * from it; part B activates the real binaries (Archivo `.woff2` font, logo)
  * supplied by the stakeholder — these tests therefore check:
  *   - that the dedicated theme layer exists, one responsibility per file
  *     (including `_brand-tokens.scss`, added in T02);
@@ -19,12 +19,12 @@ import { join } from 'node:path';
  *   - that colours/tokens are CONFINED to these two "colour source" files —
  *     the rest of the theme layer (composition, config, font) stays free of
  *     hard-coded hex;
- *   - that the Archivo/Archivo Narrow font (PARTIE B) is ACTIVE
+ *   - that the Archivo/Archivo Narrow font (part B) is ACTIVE
  *     (`$club-font-faces` not empty, one `@font-face` per delivered weight,
  *     references to `.woff2` files really present on disk);
  *   - that no third-party webfont (Google Fonts CDN or other) is referenced
  *     anywhere in the theme (GDPR DT-006 — EU residency);
- *   - that the real logo assets (PARTIE B) stay documented as awaiting wiring
+ *   - that the real logo assets (part B) stay documented as awaiting wiring
  *     (out of scope of this style layer).
  */
 
