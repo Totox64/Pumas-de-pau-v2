@@ -1,0 +1,62 @@
+// Shared layout mixins for the showcase frame and its pages (DT-031: tokens
+// only). Consumed via `@use '../../shared/styles/layout'`.
+
+// Compact/wide switch at 960 px (content width 1180 px).
+$compact-max: 959.98px;
+
+// Centered content column with responsive gutters.
+@mixin container {
+  box-sizing: border-box;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+
+  @media (min-width: #{$compact-max + 0.02px}) {
+    padding-inline: var(--space-6);
+  }
+}
+
+// Gold-rule eyebrow label.
+@mixin kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pumas-gold-text);
+
+  &::before {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 2px;
+    background: var(--pumas-gold);
+  }
+}
+
+// Page title (40/44).
+@mixin page-h1 {
+  margin: 0;
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+// Display title (60/62, 40/44 in compact).
+@mixin display {
+  margin: 0;
+  font-size: 60px;
+  line-height: 62px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+
+  @media (max-width: $compact-max) {
+    font-size: 40px;
+    line-height: 44px;
+  }
+}
