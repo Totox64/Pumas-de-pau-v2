@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Route } from '@angular/router';
 import { appRoutes } from './app.routes';
 
 const pagesRoot = join(__dirname, 'pages');
@@ -21,6 +22,10 @@ function pageFiles(dir: string): string[] {
       ? [path]
       : [];
   });
+}
+
+function allRoutes(routes: readonly Route[]): Route[] {
+  return routes.flatMap((route) => [route, ...allRoutes(route.children ?? [])]);
 }
 
 function frameViolationsIn(content: string): string[] {
@@ -57,11 +62,16 @@ describe('pages dans le cadre commun (DT-050)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('toute route est une page lazy rendue dans l’outlet du cadre', () => {
-    for (const route of appRoutes) {
-      expect(typeof route.loadComponent).toBe('function');
-      expect(route.outlet).toBeUndefined();
-      expect(route.component).toBeUndefined();
-    }
+  it('toute route, imbriquée comprise, charge à la demande une page de pages/ dans l’outlet du cadre', () => {
+    const outsideFrame = allRoutes(appRoutes)
+      .filter(
+        (route) =>
+          typeof route.loadComponent !== 'function' ||
+          !/[/\\]pages[/\\]/.test(route.loadComponent.toString()) ||
+          route.outlet !== undefined ||
+          route.component !== undefined,
+      )
+      .map((route) => route.path);
+    expect(outsideFrame).toEqual([]);
   });
 });

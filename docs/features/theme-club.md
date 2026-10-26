@@ -221,7 +221,7 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
 
 ### En-tête de page
 Chaque page routée de l'espace club s'ouvre sur le même en-tête, porté par
-`app-page` (DT-041 ; la vitrine suit les mixins de `_layout.scss`) :
+`app-page` (DT-041 ; la vitrine suit DT-050, mixins de `_layout.scss`) :
 1. **Contexte** : `--font-label` 13 px, graisse 700, `letter-spacing: 0.16em`,
    capitales. Sur une page imbriquée, un fil d'Ariane
    (`aria-label="Fil d'Ariane"`) : ancêtres en `--pumas-gold-text`, page

@@ -104,10 +104,11 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - Plan Terraform volontairement destructif : lancer le workflow avec
   `allow_destroy`.
 - **Ajouter une page** (règle DT-050) : (1) créer le composant de page dans
-  `pages/`, mis en page avec les mixins de `_layout.scss`, sans `<main>`,
-  en-tête ni pied de page du site ; (2) ajouter une route lazy dans
-  `app.routes.ts` avec son `title` (avant `**`) ; (3) ajouter une entrée
-  `{ label, path }` à `DEFAULT_NAV_ENTRIES`. Rien d'autre : le menu apparaît
+  `pages/`, mis en page avec les mixins de `_layout.scss`, avec un seul `h1`,
+  sans `<main>`, en-tête ni pied de page du site ; (2) ajouter une route lazy
+  dans `app.routes.ts` avec son `title` (avant `**`) ; (3) si la page figure au
+  menu, ajouter une entrée `{ label, path }` à `DEFAULT_NAV_ENTRIES`. Rien
+  d'autre : le menu apparaît
   dès la deuxième entrée et le titre d'onglet suit. Le test
   `page-frame.spec.ts` échoue si une page embarque son propre cadre.
 - **Renseigner une donnée du pied de page** : remplacer `undefined` par la

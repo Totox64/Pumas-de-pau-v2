@@ -886,13 +886,14 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
 - 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
-- **Décision** : toute page de la vitrine (`apps/web`) est une route lazy de
-  `app.routes.ts` (avec son `title`), rendue dans le cadre de `App` : lien
-  d'évitement, `app-site-header`, `<main id="contenu">`, `app-site-footer`. Si
-  elle figure au menu, elle a une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
-  porte ni `<main>`, ni en-tête, ni pied de page du site ; aucune route ne
-  contourne le cadre (pas d'outlet nommé) ; ajouter une page ne modifie jamais
-  le cadre. Sa mise en page utilise les mixins de
+- **Décision** : toute page de la vitrine (`apps/web`) est un composant de
+  `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
+  son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
+  de `App` : lien d'évitement, `app-site-header`, `<main id="contenu">`,
+  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
+  porte ni `<main>`, ni en-tête, ni pied de page du site, et un seul `h1` ;
+  aucune route ne contourne le cadre (ni outlet nommé, ni redirection) ; ajouter
+  une page ne modifie jamais le cadre. Mise en page par les mixins de
   `apps/web/src/app/shared/styles/_layout.scss` (`container`, `kicker`,
   `page-h1`, `display`).
 - **Pourquoi** : les pages de contenu arrivent une à une ; sans règle, chacune
@@ -900,7 +901,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : réutiliser `app-page` du club (import interdit, DT-013) ; composant
   de page dédié à la vitrine (forme des en-têtes encore propre à chaque page).
 - **Impact** : garde-fou `apps/web/src/app/page-frame.spec.ts` (aucun cadre dans
-  `pages/**`, routes lazy sans outlet) ; les gates bloquent une page hors règle.
+  `pages/**` ; toute route, imbriquée comprise, charge une page de `pages/` sans
+  outlet) ; les gates bloquent une page hors règle.
 
 ---
 
