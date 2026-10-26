@@ -3,6 +3,7 @@
 
 // Compact/wide switch at 960 px (content width 1180 px).
 $compact-max: 959.98px;
+$wide-min: $compact-max + 0.02px;
 
 // Centered content column with responsive gutters.
 @mixin container {
@@ -11,12 +12,12 @@ $compact-max: 959.98px;
   margin-inline: auto;
   padding-inline: var(--space-4);
 
-  @media (min-width: #{$compact-max + 0.02px}) {
+  @media (min-width: $wide-min) {
     padding-inline: var(--space-6);
   }
 }
 
-// Gold-rule eyebrow label.
+// Gold-rule eyebrow label (13 px with a 32 px rule, 12/24 in compact).
 @mixin kicker {
   display: flex;
   align-items: center;
@@ -32,19 +33,32 @@ $compact-max: 959.98px;
   &::before {
     content: '';
     display: block;
-    width: 32px;
+    width: var(--space-8);
     height: 2px;
     background: var(--pumas-gold);
   }
+
+  @media (max-width: $compact-max) {
+    font-size: 12px;
+
+    &::before {
+      width: var(--space-6);
+    }
+  }
 }
 
-// Page title (40/44).
+// Page title (40/44, 32/36 in compact).
 @mixin page-h1 {
   margin: 0;
   font-size: 40px;
   line-height: 44px;
   font-weight: 700;
   letter-spacing: -0.025em;
+
+  @media (max-width: $compact-max) {
+    font-size: 32px;
+    line-height: 36px;
+  }
 }
 
 // Display title (60/62, 40/44 in compact).

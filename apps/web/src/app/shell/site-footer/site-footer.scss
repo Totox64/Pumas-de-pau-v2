@@ -1,7 +1,5 @@
 @use '../../shared/styles/layout';
 
-$min-wide: #{layout.$compact-max + 0.02px};
-
 :host {
   display: block;
 }
@@ -41,7 +39,7 @@ footer {
   gap: var(--space-3);
 }
 
-@media (min-width: $min-wide) {
+@media (min-width: layout.$wide-min) {
   .footer__club {
     grid-column: span 5;
   }

@@ -1,7 +1,5 @@
 @use '../../shared/styles/layout';
 
-$min-wide: #{layout.$compact-max + 0.02px};
-
 :host {
   display: block;
 }
@@ -167,7 +165,7 @@ a {
     --mat-icon-button-icon-color: var(--pumas-gold);
   }
 
-  @media (min-width: $min-wide) {
+  @media (min-width: layout.$wide-min) {
     display: none;
   }
 }

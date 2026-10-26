@@ -158,7 +158,7 @@ ul {
   border-radius: var(--radius-input);
   font-weight: 600;
 
-  @media (min-width: #{layout.$compact-max + 0.02px}) {
+  @media (min-width: layout.$wide-min) {
     white-space: nowrap;
   }
 }
