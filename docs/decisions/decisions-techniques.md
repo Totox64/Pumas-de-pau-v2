@@ -110,8 +110,8 @@ courant**, pas l'historique du raisonnement.
 - 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DF-004, DT-038, DT-049 ·
   arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 =
-  Europe, aucun service hors-UE). L'autorisation par rôle (`requireRole`) est
-  appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
+  Europe, aucun service hors-UE). L'autorisation (`requireAuth`, `requireRole`,
+  contrôle par ressource) est appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
   détenues par l'application **jamais servies à un visiteur non authentifié**.
   Deux **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC
   8291), le push service potentiellement hors UE ne voit qu'endpoint, IP et
