@@ -31,7 +31,7 @@ export const appConfig: ApplicationConfig = {
         anchorScrolling: 'enabled',
       }),
     ),
-    // Browser tab title: "Title · Pumas de Pau".
+    // Browser tab title: "Title · <club name>".
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
     // Anchors land below the sticky compact header.
     provideAppInitializer(() => {

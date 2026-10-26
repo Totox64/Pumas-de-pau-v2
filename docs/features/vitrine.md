@@ -37,10 +37,10 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué.
-- **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · Pumas de Pau »
-  à partir du `title` de la route ; sans `title` (accueil), « Pumas de Pau ».
+- **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
+  à partir du `title` de la route ; sans `title` (accueil), le nom du club seul.
 - **Navigation** : retour en haut de page à chaque navigation, ancres activées.
-- **Données du pied de page** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
+- **Données du site** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, adresse, e-mail, URL
   Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
   champ optionnel absent masque son bloc. Le nom du club alimente aussi
@@ -114,10 +114,11 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   si une route (imbriquée comprise) ne charge pas une page de `pages/` à la
   demande, passe par un outlet nommé ou redirige.
 - **Modifier une donnée du cadre** : éditer le champ dans `DEFAULT_SITE_DATA`
-  (un champ optionnel omis masque son bloc) ; nom du club, e-mail et adresse
-  s'y lisent partout (en-tête, onglet, pied de page, pages légales). Un
-  partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`,
-  avec son fichier sous `apps/web/public/brand/partners/`.
+  (un champ optionnel omis masque son bloc) ; le nom du club alimente
+  l'en-tête, l'onglet et le pied de page, l'e-mail le pied de page et les
+  pages légales, l'adresse le pied de page (l'accueil provisoire écrit encore
+  le nom en dur). Un partenaire = une entrée `{ name, shortName, url, logo? }`
+  dans `partners`, avec son fichier sous `apps/web/public/brand/partners/`.
 - **Compléter une page légale** : remplacer les marqueurs « [à compléter : … ] »
   dans les fichiers `*.content.ts` une fois les valeurs validées par le bureau.
 - Ancienne PWA installée depuis l'hôte vitrine : vider les données du site dans
