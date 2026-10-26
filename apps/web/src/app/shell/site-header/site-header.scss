@@ -44,6 +44,10 @@ a {
   align-items: center;
   gap: var(--space-3);
 
+  @media (max-width: layout.$compact-max) {
+    min-height: 44px;
+  }
+
   img {
     display: block;
     width: 40px;
@@ -157,7 +161,11 @@ a {
 }
 
 .site-header__toggle {
-  color: var(--pumas-gold);
+  --mat-icon-button-icon-color: var(--white);
+
+  &[aria-expanded='true'] {
+    --mat-icon-button-icon-color: var(--pumas-gold);
+  }
 
   @media (min-width: $min-wide) {
     display: none;
