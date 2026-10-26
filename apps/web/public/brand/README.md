@@ -8,4 +8,4 @@ Contenu attendu (copié à la racine du build, servi sous `/brand/<fichier>`) :
 
 Origine : site actuel (`pumasdepau.com/static/media/`), sites de la FFBS et de
 la ligue. Ces logos restent la propriété de leurs titulaires ; aucun logo n'est
-inventé ni substitué : un fichier absent est remplacé par le sigle.
+inventé : un fichier absent est affiché sous forme de sigle.

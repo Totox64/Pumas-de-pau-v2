@@ -9,7 +9,7 @@ export const DEFAULT_NAV_ENTRIES: readonly NavEntry[] = [
   { label: 'Accueil', path: '/' },
 ];
 
-/** Entries listed by the header navigation; override to add pages. */
+/** Header navigation entries; pages are added to `DEFAULT_NAV_ENTRIES`. */
 export const NAV_ENTRIES = new InjectionToken<readonly NavEntry[]>(
   'NAV_ENTRIES',
   { factory: () => DEFAULT_NAV_ENTRIES },

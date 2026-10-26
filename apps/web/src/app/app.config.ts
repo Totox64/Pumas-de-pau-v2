@@ -1,5 +1,8 @@
+import { DOCUMENT, ViewportScroller } from '@angular/common';
 import {
   ApplicationConfig,
+  inject,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import {
@@ -23,5 +26,14 @@ export const appConfig: ApplicationConfig = {
     ),
     // Browser tab title: "Title · Pumas de Pau".
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
+    // Anchors land below the sticky compact header (64 px) with some air.
+    provideAppInitializer(() => {
+      const compact = inject(DOCUMENT).defaultView?.matchMedia?.(
+        '(max-width: 959.98px)',
+      );
+      inject(ViewportScroller).setOffset(() =>
+        compact?.matches ? [0, 88] : [0, 24],
+      );
+    }),
   ],
 };
