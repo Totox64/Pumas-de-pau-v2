@@ -45,30 +45,35 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   et partenaires sont encore inconnus (non inventés) : leurs blocs sont donc
   masqués. Ces données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
-  dans `MatIconRegistry` et rendus par `<mat-icon svgIcon>` (DT-030).
+  dans `MatIconRegistry` au démarrage (`provideBrandIcons()` dans
+  `app.config.ts`) et rendus par `<mat-icon svgIcon>` (DT-030).
 - **Liens légaux** : le pied de page lie « Mentions légales » et
   « Confidentialité » dans `<nav aria-label="Informations légales">`, à côté
   du copyright « © <année> Pumas de Pau ». Les pages légales et la page
   introuvable ne figurent pas dans le menu de l'en-tête.
 - **Pages légales** : le modèle `LegalDocument` (sections de paragraphes et de
-  listes, segments texte ou marqueur) est rendu par le composant `LegalPage` ;
-  les contenus sont dans `legal-notice.content.ts` (`/mentions-legales`) et
+  listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) est
+  rendu par le composant `LegalPage` ; les contenus sont dans
+  `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`). Les informations inconnues
   s'affichent en marqueurs « [à compléter : … ] » : nom officiel, adresse du
   siège, numéro, e-mail du club, nom et qualité, durées de conservation par
-  catégorie de données. L'e-mail du club est tiré de `SITE_DATA` (donc
-  renseigné une seule fois) ; tant qu'il est inconnu, le marqueur
-  « [à compléter : e-mail du club] » s'affiche. Ce sont des **brouillons à
-  valider par le bureau** avant publication.
+  catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
+  `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois) ;
+  tant qu'il est inconnu, le marqueur « [à compléter : e-mail du club] »
+  s'affiche. Ce sont des **brouillons à valider par le bureau** avant
+  publication.
 - **Page introuvable** : la route `**` affiche « Page introuvable », cite
   l'adresse demandée et propose un retour à l'accueil. C'est un soft 404
   (SPA : le statut HTTP reste celui du fichier servi).
 - **Assets de marque** : `apps/web/public/brand/` (logos FFBS et LNA) est copié
-  à la racine du build et servi sous `/brand/`. Un logo absent est remplacé
-  par le sigle. Le garde-fou `self-hosted-assets.spec.ts` fait échouer les
-  tests si un fichier source de la vitrine charge une ressource tierce
-  (URL absolue ou sans protocole dans `src`, `url()`, `<link href>`,
-  `@import`) ou si un logo des données n'est pas servi par le site (DT-006).
+  à la racine du build et servi sous `/brand/`. Une entrée sans `logo` dans
+  les données est affichée sous forme de sigle ; un fichier référencé mais
+  absent donne une image cassée. Le garde-fou `self-hosted-assets.spec.ts`
+  fait échouer les tests si un fichier source de la vitrine charge une
+  ressource tierce (URL absolue ou sans protocole dans `src`, `url()`,
+  `<link href>`, `@import`) ou si un logo des données n'est pas servi par le
+  site (DT-006).
 - **Bouton « Espace club »** : l'URL est calculée au runtime par
   `clubUrlFor(hostname)` (`apps/web/src/app/club-url.ts`), qui insère `club`
   avant le label `pumasdepau` (`dev.pumasdepau.x` -> `dev.club.pumasdepau.x`).

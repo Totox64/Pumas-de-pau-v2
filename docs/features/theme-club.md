@@ -294,6 +294,7 @@ composant : tout passe par ces variables.
   --grey-200: #e2e0da;
   --grey-50: #f2f1ee;
   --nav-item: #d8d8d8;
+  --nav-divider: #262626;
   --white: #ffffff;
 
   --win: #2f7d4f;
