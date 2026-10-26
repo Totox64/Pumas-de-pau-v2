@@ -512,8 +512,8 @@ courant**, pas l'historique du raisonnement.
   webfont via CDN (DT-006) ; M2 ; dark mode ; foncer l'or des textes jusqu'à
   l'AA 4,5:1 (`#7D6E25`, teinte trop éloignée de l'or).
 - **Impact** : tout écran se bâtit sur les tokens. Le `primary` M3 dérivé du noir
-  rend gris : boutons pleins et bascules épinglés sur `--black`/`--white` via un
-  mixin commun de `libs/theme` ; bouton « Or » en surcharge locale. Garde-fou de
+  rend gris : bouton plein et anneau de focus via un mixin commun de `libs/theme`,
+  bascules sélectionnées épinglées localement ; bouton « Or » en surcharge locale. Garde-fou de
   contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin

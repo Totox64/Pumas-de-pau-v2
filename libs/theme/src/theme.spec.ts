@@ -139,14 +139,22 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
       const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
       return (hi + 0.05) / (lo + 0.05);
     };
+    // Page background = Material surface, i.e. tone 98 of the neutral palette.
+    const neutral = readTheme('_palette.scss').match(
+      /neutral:\s*\(([^)]*)\)/,
+    )?.[1];
+    const pageSurface = neutral?.match(/\b98:\s*(#[0-9a-f]{6})/i)?.[1] ?? '';
     const gold = token('--pumas-gold-text');
+    const backgrounds: Record<string, string> = {
+      'fond de page (neutral 98)': pageSurface,
+      '--white': token('--white'),
+      '--grey-50': token('--grey-50'),
+      '--pumas-gold-pale': token('--pumas-gold-pale'),
+    };
     expect(gold).toMatch(/^#/);
-    for (const background of ['--white', '--grey-50', '--pumas-gold-pale']) {
-      expect(token(background), background).toMatch(/^#/);
-      expect(
-        contrast(gold, token(background)),
-        background,
-      ).toBeGreaterThanOrEqual(3.5);
+    for (const [name, hex] of Object.entries(backgrounds)) {
+      expect(hex, name).toMatch(/^#/);
+      expect(contrast(gold, hex), name).toBeGreaterThanOrEqual(3.5);
     }
   });
 

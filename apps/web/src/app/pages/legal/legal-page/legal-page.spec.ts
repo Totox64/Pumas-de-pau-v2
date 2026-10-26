@@ -124,14 +124,12 @@ describe('LegalPage', () => {
     const scrollTo = vi
       .spyOn(window, 'scrollTo')
       .mockImplementation(() => undefined);
-    let el: HTMLElement | undefined;
     try {
-      el = render();
-      document.body.appendChild(el);
+      // TestBed already attaches the fixture to the document.
+      const el = render();
       TestBed.inject(ViewportScroller).scrollToAnchor('seconde');
       expect(document.activeElement).toBe(el.querySelector('section#seconde'));
     } finally {
-      el?.remove();
       scrollTo.mockRestore();
     }
   });

@@ -44,9 +44,9 @@ Sur fond `--black` : `--nav-item #D8D8D8` (texte de navigation) ·
 neutre).
 
 **Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 · encre/or 8,5:1 ·
-`--pumas-gold-text` 4,0:1 sur blanc, 3,7:1 sur `--pumas-gold-pale`, 3,5:1 sur
-`--grey-50`, ses **seuls fonds autorisés** (blanc, `--grey-50`,
-`--pumas-gold-pale`). **Seuil de la charte pour l'or des textes : 3,5:1** (DT-031), sous
+`--pumas-gold-text` 4,0:1 sur blanc, 3,8:1 sur le fond de page (surface M3,
+neutral 98 `#FDF8F8`), 3,7:1 sur `--pumas-gold-pale`, 3,5:1 sur `--grey-50` : ses
+**seuls fonds autorisés**. **Seuil de la charte pour l'or des textes : 3,5:1** (DT-031), sous
 le niveau WCAG AA du texte courant (4,5:1), assumé ; vérifié par
 `libs/theme/src/theme.spec.ts`.
 
