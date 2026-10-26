@@ -12,7 +12,7 @@ la vitrine sans toucher à l'espace club et garder la PWA sur un hôte dédié.
 Chaque hôte reste en same-origin avec l'API, sans CORS (DT-021). Décisions
 liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
-DT-026, DT-030 (icônes), DT-031 (thème partagé).
+DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre).
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -103,10 +103,13 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   son `<env>.tfvars`.
 - Plan Terraform volontairement destructif : lancer le workflow avec
   `allow_destroy`.
-- **Ajouter une page** : (1) créer le composant de page ; (2) ajouter une
-  route lazy dans `app.routes.ts` avec son `title` (avant `**`) ; (3) ajouter
-  une entrée `{ label, path }` à `DEFAULT_NAV_ENTRIES`. Rien d'autre : le menu
-  apparaît dès la deuxième entrée et le titre d'onglet suit.
+- **Ajouter une page** (règle DT-050) : (1) créer le composant de page dans
+  `pages/`, mis en page avec les mixins de `_layout.scss`, sans `<main>`,
+  en-tête ni pied de page du site ; (2) ajouter une route lazy dans
+  `app.routes.ts` avec son `title` (avant `**`) ; (3) ajouter une entrée
+  `{ label, path }` à `DEFAULT_NAV_ENTRIES`. Rien d'autre : le menu apparaît
+  dès la deuxième entrée et le titre d'onglet suit. Le test
+  `page-frame.spec.ts` échoue si une page embarque son propre cadre.
 - **Renseigner une donnée du pied de page** : remplacer `undefined` par la
   valeur dans `DEFAULT_SITE_DATA` ; le bloc s'affiche (et l'e-mail remplace le
   marqueur des pages légales).
@@ -137,6 +140,6 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
 - `apps/club/`, `libs/theme/`
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-050
 
 Dernière mise à jour : 2026-10-26

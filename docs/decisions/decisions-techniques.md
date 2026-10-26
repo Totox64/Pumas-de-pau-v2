@@ -707,7 +707,7 @@ courant**, pas l'historique du raisonnement.
   (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
   shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
   de ce composant ; un titre de carte n'est jamais le titre de la page. La
-  vitrine (DT-013) suit les mixins de `apps/web/src/app/shared/styles/_layout.scss`.
+  vitrine (DT-013) a sa propre règle : DT-050.
 - **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
   coexistaient ; chaque nouvelle page réinventait le sien.
 - **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
@@ -883,6 +883,24 @@ courant**, pas l'historique du raisonnement.
   `images` sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2 ou proxy)
   avant tout affichage public ; la page de test `/feed` les montre aux seuls comptes connectés,
   exposition acceptée en phase de test. Version Graph à monter avant son retrait (~2 ans).
+
+### [DT-050] Vitrine : toute page routée vit dans le cadre commun
+- 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- **Décision** : toute page de la vitrine (`apps/web`) est une route lazy de
+  `app.routes.ts` (avec son `title`), rendue dans le cadre de `App` : lien
+  d'évitement, `app-site-header`, `<main id="contenu">`, `app-site-footer`. Si
+  elle figure au menu, elle a une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
+  porte ni `<main>`, ni en-tête, ni pied de page du site ; aucune route ne
+  contourne le cadre (pas d'outlet nommé) ; ajouter une page ne modifie jamais
+  le cadre. Sa mise en page utilise les mixins de
+  `apps/web/src/app/shared/styles/_layout.scss` (`container`, `kicker`,
+  `page-h1`, `display`).
+- **Pourquoi** : les pages de contenu arrivent une à une ; sans règle, chacune
+  réinventerait son cadre, comme dans le club avant DT-041.
+- **Écarté** : réutiliser `app-page` du club (import interdit, DT-013) ; composant
+  de page dédié à la vitrine (forme des en-têtes encore propre à chaque page).
+- **Impact** : garde-fou `apps/web/src/app/page-frame.spec.ts` (aucun cadre dans
+  `pages/**`, routes lazy sans outlet) ; les gates bloquent une page hors règle.
 
 ---
 
