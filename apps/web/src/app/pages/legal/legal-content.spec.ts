@@ -66,6 +66,7 @@ describe('contenus légaux', () => {
     const localisation = PRIVACY_POLICY.sections.find(
       (s) => s.id === 'localisation',
     );
+    expect(localisation).toBeDefined();
     const lists = localisation?.blocks.filter((b) => b.kind === 'list') ?? [];
     expect(
       flatText({ ...PRIVACY_POLICY, sections: [localisation!] }),
