@@ -1,0 +1,85 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { LegalDocument } from '../legal-content';
+import { LegalPage } from './legal-page';
+
+const DOCUMENT: LegalDocument = {
+  heading: 'Document de test',
+  updatedOn: '1 janvier 2026',
+  sections: [
+    {
+      id: 'premiere',
+      title: 'Première section',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: ['Contact : ', { placeholder: 'e-mail du club' }, '.'],
+        },
+      ],
+    },
+    {
+      id: 'seconde',
+      title: 'Seconde section',
+      blocks: [{ kind: 'list', items: ['Un', 'Deux'] }],
+    },
+  ],
+};
+
+@Component({
+  imports: [LegalPage],
+  template: `<app-legal-page [document]="document" />`,
+})
+class Host {
+  readonly document = DOCUMENT;
+}
+
+describe('LegalPage', () => {
+  function render(): HTMLElement {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('rend le bandeau : sur-titre, h1 et date de mise à jour', () => {
+    const el = render();
+    expect(el.querySelector('.kicker')?.textContent).toContain(
+      'Informations légales',
+    );
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe(
+      'Document de test',
+    );
+    expect(el.querySelector('.legal__updated')?.textContent?.trim()).toBe(
+      'Dernière mise à jour : 1 janvier 2026',
+    );
+  });
+
+  it('numérote les sections 01, 02 et leur donne un id ancrable', () => {
+    const el = render();
+    expect(el.querySelector('section#premiere > * > h2')).not.toBeNull();
+    expect(el.querySelector('section#seconde h2')?.textContent).toContain(
+      'Seconde section',
+    );
+    const nums = Array.from(el.querySelectorAll('article .legal__num')).map(
+      (n) => n.textContent?.trim(),
+    );
+    expect(nums).toEqual(['01', '02']);
+  });
+
+  it('la navigation « Sur cette page » lie chaque section par son fragment', () => {
+    const el = render();
+    const nav = el.querySelector('nav[aria-label="Sur cette page"]');
+    expect(nav?.querySelectorAll('a[href$="#premiere"]').length).toBe(1);
+    expect(nav?.querySelectorAll('a[href$="#seconde"]').length).toBe(1);
+  });
+
+  it('rend un marqueur « [à compléter : …] » pour chaque placeholder', () => {
+    const marker = render().querySelector('.legal__placeholder');
+    expect(marker?.textContent).toBe('[à compléter : e-mail du club]');
+  });
+
+  it('rend une liste à puces pour un bloc list', () => {
+    expect(render().querySelectorAll('ul > li').length).toBe(2);
+  });
+});

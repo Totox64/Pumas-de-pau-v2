@@ -1,0 +1,49 @@
+<header class="legal__band">
+  <div class="legal__band-inner">
+    <p class="kicker">Informations légales</p>
+    <h1>{{ document().heading }}</h1>
+    <p class="legal__updated">
+      Dernière mise à jour : {{ document().updatedOn }}
+    </p>
+  </div>
+</header>
+
+<div class="legal__body">
+  <nav aria-label="Sur cette page">
+    <span class="legal__nav-title">Sur cette page</span>
+    @for (s of document().sections; track s.id; let i = $index) {
+    <a [routerLink]="[]" [fragment]="s.id">
+      <span class="legal__num">{{ num(i) }}</span>
+      <span>{{ s.title }}</span>
+    </a>
+    }
+  </nav>
+
+  <article>
+    @for (s of document().sections; track s.id; let i = $index) {
+    <section [id]="s.id">
+      <div class="legal__section-head">
+        <span class="legal__num">{{ num(i) }}</span>
+        <h2>{{ s.title }}</h2>
+      </div>
+      @for (b of s.blocks; track $index) { @switch (b.kind) { @case
+      ('paragraph') {
+      <p>
+        @for (g of b.segments; track $index) { @if (typeof g === 'string') { {{
+        g }} } @else {
+        <span class="legal__placeholder"
+          >{{ placeholderPrefix }}{{ g.placeholder }}]</span
+        >
+        } }
+      </p>
+      } @case ('list') {
+      <ul>
+        @for (item of b.items; track $index) {
+        <li>{{ item }}</li>
+        }
+      </ul>
+      } } }
+    </section>
+    }
+  </article>
+</div>
