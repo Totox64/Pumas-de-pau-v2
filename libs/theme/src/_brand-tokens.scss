@@ -46,9 +46,8 @@
   --info: #2f5f7d;
 
   // --- Typography (charter §C) ----------------------------------------------
-  // Family names (single source: `_typography.scss`). While no `.woff2` is
-  // loaded (inactive `@font-face`), the browser silently falls back to the
-  // system stack at the end of the list.
+  // Family names (single source: `_typography.scss`); Archivo and Archivo
+  // Narrow are self-hosted `.woff2` files, the system stack is the fallback.
   --font-sans: #{typography.$typography-font-family};
   --font-label: #{typography.$club-label-font-family};
 
