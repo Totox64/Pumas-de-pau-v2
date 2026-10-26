@@ -36,6 +36,9 @@
   // 14 px #D8D8D8, actif blanc). Contraste ≈ 13:1 sur noir.
   --nav-item: #d8d8d8;
 
+  // Rules, chip borders and footer separators on a `--black` background.
+  --nav-divider: #262626;
+
   // --- Sémantiques — statut UNIQUEMENT, jamais décoratif (charte §B) --------
   --win: #2f7d4f;
   --loss: #b23b3b;

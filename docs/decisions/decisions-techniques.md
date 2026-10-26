@@ -126,10 +126,13 @@ courant**, pas l'historique du raisonnement.
   réseaux relèvent de sa politique de publication (droit à l'image), pas de ce filtre.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée · liens : DF-001, DT-009, DT-014 · arbitrage humain
-- **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le contenu de la
-  vitrine est servi au runtime par l'API Worker depuis D1 : publication
-  instantanée, aucun rebuild à l'édition. **SEO plus faible assumé**.
+- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain
+- **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
+  éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
+  (publication instantanée, aucun rebuild à l'édition) ; les **données du
+  cadre** (coordonnées, réseaux, partenaires) et les **pages légales** vivent
+  dans le code tant qu'aucune spec de contenu éditable ne les reprend. **SEO
+  plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
 - **Écarté** : prerender/SSG au build (recommandation initiale, meilleur SEO à
@@ -473,17 +476,21 @@ courant**, pas l'historique du raisonnement.
   asserant l'URL nue à passer à `/api`.
 
 ### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
-- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-022, DT-031, US-BUG-001
+- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-022, DT-031, US-BUG-001
 - **Décision** : charger **Material Icons « classique »** (font-set défaut de
   `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
   `libs/theme/assets/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
   `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
   `.material-icons` dans un fichier dédié `libs/theme/src/_icons.scss`. Binaire
-  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec.
+  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec. Les **logos de
+  marque** absents de la police (Facebook, Instagram) sont des SVG
+  **auto-hébergés**, enregistrés dans `MatIconRegistry` par
+  `addSvgIconLiteral` et rendus par `<mat-icon svgIcon>` ; la police reste la
+  règle pour toute icône générique.
 - **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
   d'icône chargée, aucun CDN autorisé par DT-006).
 - **Écarté** : Material Symbols Outlined (non défaut de `<mat-icon>`, câblage
-  `fontSet` global, fonte plus lourde) ; SVG icons (refonte de tous les usages) ;
+  `fontSet` global, fonte plus lourde) ; SVG icons *pour les icônes génériques* (refonte de tous les usages) ;
   CDN Google (interdit DT-006, fuite d'IP hors UE).
 - **Impact** : glyphes rendus, auto-hébergés et RGPD-conformes via le pipeline
   existant ; ~128 kB woff2 en asset statique (hors bundle JS) ; `fonts/README.md`

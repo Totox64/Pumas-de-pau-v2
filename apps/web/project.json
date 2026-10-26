@@ -21,6 +21,11 @@
             "glob": "**/*",
             "input": "libs/theme/assets",
             "output": "/"
+          },
+          {
+            "glob": "**/*",
+            "input": "apps/web/public",
+            "output": "/"
           }
         ],
         "stylePreprocessorOptions": {

@@ -118,6 +118,11 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     }
   });
 
+  it('expose --nav-divider pour les filets sur fond --black (vitrine)', () => {
+    const content = readTheme('_brand-tokens.scss');
+    expect(content).toMatch(/^\s*--nav-divider:\s*#262626;/m);
+  });
+
   it('`_brand-tokens.scss` émet les tokens transverses charte §D (espacements/rayons/ombres/focus)', () => {
     const content = readTheme('_brand-tokens.scss');
     for (const token of [

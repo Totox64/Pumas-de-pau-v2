@@ -35,6 +35,8 @@ RGPD d'auto-hébergement des polices : `DT-006`.
 **Neutres** : `--ink #1A1A1A` (texte courant) · `--grey-700 #4A4A4A` (texte
 secondaire) · `--grey-400 #9A9A9A` (texte tertiaire, étiquettes) · `--grey-200
 #E2E0DA` (bordures) · `--grey-50 #F2F1EE` (fond de page, en-têtes de tableau).
+Sur fond `--black` : `--nav-item #D8D8D8` (texte de navigation) ·
+`--nav-divider #262626` (filets, bordures).
 
 **Sémantiques (statut UNIQUEMENT, jamais décoratif)** : `--win #2F7D4F`
 (victoire / présent) · `--loss #B23B3B` (défaite / absent / erreur de saisie) ·
