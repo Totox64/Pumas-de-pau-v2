@@ -20,7 +20,11 @@ describe('SiteFooter', () => {
 
   it('affiche le blason, le nom du club et le copyright de l’année courante', () => {
     const el = render();
-    expect(el.querySelector('img[alt="Logo des Pumas de Pau"]')).toBeTruthy();
+    // Decorative blazon: the club name is written right next to it.
+    expect(el.querySelector('.footer__brand img')?.getAttribute('alt')).toBe(
+      '',
+    );
+    expect(el.querySelector('.footer__name')?.textContent).toBe('Pumas de Pau');
     expect(el.textContent).toContain(
       `© ${new Date().getFullYear()} Pumas de Pau`,
     );

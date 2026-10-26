@@ -2,9 +2,22 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { appConfig } from '../../app.config';
+import { DEFAULT_SITE_DATA, SITE_DATA } from '../../shared/site-data';
 
-async function setup() {
-  TestBed.configureTestingModule({ providers: appConfig.providers });
+async function setup(clubName?: string) {
+  TestBed.configureTestingModule({
+    providers: [
+      ...appConfig.providers,
+      ...(clubName
+        ? [
+            {
+              provide: SITE_DATA,
+              useValue: { ...DEFAULT_SITE_DATA, clubName },
+            },
+          ]
+        : []),
+    ],
+  });
   const harness = await RouterTestingHarness.create();
   return { harness, title: TestBed.inject(Title) };
 }
@@ -21,6 +34,12 @@ describe('PageTitleStrategy', () => {
     await harness.navigateByUrl('/confidentialite');
     await harness.navigateByUrl('/');
     expect(title.getTitle()).toBe('Pumas de Pau');
+  });
+
+  it('le nom de l’onglet vient de SITE_DATA', async () => {
+    const { harness, title } = await setup('Club X');
+    await harness.navigateByUrl('/confidentialite');
+    expect(title.getTitle()).toBe('Confidentialité · Club X');
   });
 
   it('titre une route inconnue « Page introuvable »', async () => {

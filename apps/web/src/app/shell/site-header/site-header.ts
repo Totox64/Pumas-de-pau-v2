@@ -10,6 +10,7 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { clubUrlFor, HOSTNAME } from '../../club-url';
 import { NAV_ENTRIES } from '../../core/navigation/nav-entries';
+import { SITE_DATA } from '../../shared/site-data';
 
 @Component({
   selector: 'app-site-header',
@@ -22,6 +23,7 @@ export class SiteHeader {
   protected readonly entries = inject(NAV_ENTRIES);
   protected readonly showMenu = this.entries.length > 1;
   protected readonly clubUrl = clubUrlFor(inject(HOSTNAME));
+  protected readonly clubName = inject(SITE_DATA).clubName;
   protected readonly menuOpen = signal(false);
   private readonly toggle = viewChild('menuToggle', {
     read: ElementRef<HTMLButtonElement>,

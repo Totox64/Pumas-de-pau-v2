@@ -109,10 +109,21 @@ describe('LegalPage', () => {
     );
   });
 
-  it('affiche l’e-mail du club fourni par SITE_DATA', () => {
-    expect(paragraphs(render({ email: 'contact@x.fr' }))[1]).toBe(
-      'Contact : contact@x.fr.',
+  it('affiche l’e-mail du club fourni par SITE_DATA, en lien mailto', () => {
+    const el = render({ email: 'contact@x.fr' });
+    expect(paragraphs(el)[1]).toBe('Contact : contact@x.fr.');
+    const link = el.querySelector(
+      'section#premiere a[href="mailto:contact@x.fr"]',
     );
+    expect(link?.textContent?.trim()).toBe('contact@x.fr');
+  });
+
+  it('chaque section peut recevoir le focus d’une ancre du sommaire', () => {
+    const sections = Array.from(render().querySelectorAll('article section'));
+    expect(sections.map((s) => s.getAttribute('tabindex'))).toEqual([
+      '-1',
+      '-1',
+    ]);
   });
 
   it('e-mail du club inconnu : marqueur « e-mail du club »', () => {

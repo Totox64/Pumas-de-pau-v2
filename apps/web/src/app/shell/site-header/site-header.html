@@ -1,13 +1,12 @@
 <header class="site-header">
   <div class="site-header__inner">
-    <a routerLink="/" class="site-header__brand">
-      <img
-        src="/theme/logo/pumas-blason.svg"
-        alt="Pumas de Pau, accueil"
-        width="40"
-        height="40"
-      />
-      <span class="site-header__name">Pumas de Pau</span>
+    <a
+      routerLink="/"
+      class="site-header__brand"
+      [attr.aria-label]="clubName + ', accueil'"
+    >
+      <img src="/theme/logo/pumas-blason.svg" alt="" width="40" height="40" />
+      <span class="site-header__name">{{ clubName }}</span>
     </a>
     @if (showMenu) {
     <nav

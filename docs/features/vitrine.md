@@ -42,8 +42,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - **Navigation** : retour en haut de page à chaque navigation, ancres activées.
 - **Données du pied de page** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, adresse, e-mail, URL
-  Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Une
-  valeur `undefined` masque son bloc. Adresse, e-mail et URL Facebook/Instagram
+  Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
+  champ optionnel absent masque son bloc. Le nom du club alimente aussi
+  l'en-tête et le titre d'onglet. Adresse, e-mail et URL Facebook/Instagram
   sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
   données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
@@ -61,9 +62,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   s'affichent en marqueurs « [à compléter : … ] » : nom officiel, adresse du
   siège, numéro, nom et qualité, durées de conservation par
   catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
-  `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois) ;
-  tant qu'il est inconnu, le marqueur « [à compléter : e-mail du club] »
-  s'affiche. Ce sont des **brouillons à valider par le bureau** avant
+  `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois), et
+  rendu en lien `mailto:` ; s'il est absent, le marqueur « [à compléter :
+  e-mail du club] » s'affiche. Ce sont des **brouillons à valider par le bureau** avant
   publication.
 - **Page introuvable** : la route `**` affiche « Page introuvable », cite
   l'adresse demandée et propose un retour à l'accueil. C'est un soft 404
@@ -112,9 +113,11 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   Le test `page-frame.spec.ts` échoue si une page embarque son propre cadre ou
   si une route (imbriquée comprise) ne charge pas une page de `pages/` à la
   demande, passe par un outlet nommé ou redirige.
-- **Renseigner une donnée du pied de page** : remplacer `undefined` par la
-  valeur dans `DEFAULT_SITE_DATA` ; le bloc s'affiche (et l'e-mail remplace le
-  marqueur des pages légales).
+- **Modifier une donnée du cadre** : éditer le champ dans `DEFAULT_SITE_DATA`
+  (un champ optionnel omis masque son bloc) ; nom du club, e-mail et adresse
+  s'y lisent partout (en-tête, onglet, pied de page, pages légales). Un
+  partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`,
+  avec son fichier sous `apps/web/public/brand/partners/`.
 - **Compléter une page légale** : remplacer les marqueurs « [à compléter : … ] »
   dans les fichiers `*.content.ts` une fois les valeurs validées par le bureau.
 - Ancienne PWA installée depuis l'hôte vitrine : vider les données du site dans

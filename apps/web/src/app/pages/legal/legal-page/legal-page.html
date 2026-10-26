@@ -21,7 +21,7 @@
 
   <article>
     @for (s of sections(); track s.id; let i = $index) {
-    <section [id]="s.id">
+    <section [id]="s.id" tabindex="-1">
       <div class="legal__section-head">
         <span class="legal__num">{{ num(i) }}</span>
         <h2>{{ s.title }}</h2>
@@ -31,6 +31,8 @@
       <p>
         @for (g of b.segments; track $index) { @if (g.kind === 'text') {
         <ng-container>{{ g.text }}</ng-container>
+        } @else if (g.kind === 'email') {
+        <a [href]="'mailto:' + g.email">{{ g.email }}</a>
         } @else {
         <span class="legal__placeholder"
           >{{ placeholderPrefix }}{{ g.label }}]</span

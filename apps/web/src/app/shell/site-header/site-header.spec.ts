@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { HOSTNAME, LOCAL_CLUB_URL } from '../../club-url';
 import { NAV_ENTRIES, NavEntry } from '../../core/navigation/nav-entries';
+import { DEFAULT_SITE_DATA, SITE_DATA } from '../../shared/site-data';
 import { SiteHeader } from './site-header';
 
 const FIVE_ENTRIES: NavEntry[] = [
@@ -14,11 +15,21 @@ const FIVE_ENTRIES: NavEntry[] = [
 ];
 
 describe('SiteHeader (en-tête)', () => {
-  function render(opts: { entries?: NavEntry[]; hostname?: string } = {}) {
+  function render(
+    opts: { entries?: NavEntry[]; hostname?: string; clubName?: string } = {},
+  ) {
     const entries = opts.entries ?? [FIVE_ENTRIES[0]];
     TestBed.configureTestingModule({
       providers: [
         { provide: NAV_ENTRIES, useValue: entries },
+        ...(opts.clubName
+          ? [
+              {
+                provide: SITE_DATA,
+                useValue: { ...DEFAULT_SITE_DATA, clubName: opts.clubName },
+              },
+            ]
+          : []),
         provideRouter(
           entries.map((e) => ({ path: e.path.slice(1), children: [] })),
         ),
@@ -35,10 +46,17 @@ describe('SiteHeader (en-tête)', () => {
   it('le logo et le nom mènent à l’accueil', () => {
     const { el } = render();
     const home = el.querySelector('a[href="/"]');
-    expect(
-      home?.querySelector('img[alt="Pumas de Pau, accueil"]'),
-    ).toBeTruthy();
+    // One accessible name, on the link: the blazon is decorative next to it.
+    expect(home?.getAttribute('aria-label')).toBe('Pumas de Pau, accueil');
+    expect(home?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(home?.textContent).toContain('Pumas de Pau');
+  });
+
+  it('le nom du club vient de SITE_DATA', () => {
+    const { el } = render({ clubName: 'Club X' });
+    const home = el.querySelector('a[href="/"]');
+    expect(home?.getAttribute('aria-label')).toBe('Club X, accueil');
+    expect(home?.textContent).toContain('Club X');
   });
 
   it('le bouton Espace club pointe vers l’hôte club dérivé', () => {

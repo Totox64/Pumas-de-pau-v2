@@ -10,6 +10,7 @@ import {
 
 type RenderedSegment =
   | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'email'; readonly email: string }
   | { readonly kind: 'placeholder'; readonly label: string };
 
 type RenderedBlock =
@@ -59,7 +60,7 @@ export class LegalPage {
     }
     const email = this.site.email;
     return email
-      ? { kind: 'text', text: email }
+      ? { kind: 'email', email }
       : { kind: 'placeholder', label: 'e-mail du club' };
   }
 }

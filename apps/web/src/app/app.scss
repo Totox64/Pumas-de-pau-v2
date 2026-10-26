@@ -8,8 +8,9 @@ main {
   flex: 1;
 }
 
-// Programmatic focus (skip link) must not draw a ring around the whole page.
-main:focus:not(:focus-visible) {
+// Focus target of the skip link only, not a control: no ring around the page
+// (the skip link keeps its own).
+main:focus {
   outline: none;
 }
 

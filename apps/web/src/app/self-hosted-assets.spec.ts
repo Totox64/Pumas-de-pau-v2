@@ -8,7 +8,7 @@ const srcRoot = join(__dirname, '..'); // apps/web/src
 // absolute or protocol-relative URLs in src, url(), link href and @import
 // (the `@import url(…)` form is caught by the url() pattern).
 const FORBIDDEN_PATTERNS: readonly RegExp[] = [
-  /src\s*=\s*["'](?:https?:)?\/\//i,
+  /\[?(?:attr\.)?src\]?\s*=\s*["']'?(?:https?:)?\/\//i,
   /url\(\s*["']?(?:https?:)?\/\//i,
   /<link\b[^>]*\bhref\s*=\s*["'](?:https?:)?\/\//i,
   /@import\s+["'](?:https?:)?\/\//i,
@@ -49,7 +49,10 @@ describe('assets auto-hébergés (DT-006)', () => {
     expect(violationsIn('<link rel="icon" href="//x/y.ico">')).toHaveLength(1);
     expect(violationsIn("@import url('https://x/y.css');")).toHaveLength(1);
     expect(violationsIn('@import "//x/y.css";')).toHaveLength(1);
+    expect(violationsIn(`<img [src]="'https://x/y.png'">`)).toHaveLength(1);
+    expect(violationsIn(`<img [attr.src]="'//x/y.png'">`)).toHaveLength(1);
     expect(violationsIn('<img src="/brand/ffbs.png">')).toEqual([]);
+    expect(violationsIn('<img [src]="f.logo">')).toEqual([]);
     expect(violationsIn("@use '../../shared/styles/layout';")).toEqual([]);
   });
 
