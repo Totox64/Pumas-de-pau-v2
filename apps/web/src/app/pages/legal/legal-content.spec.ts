@@ -74,7 +74,7 @@ describe('contenus légaux', () => {
     expect(lists.map((l) => l.items.length)).toEqual([2]);
   });
 
-  it('la messagerie du club est déclarée à part : Gmail hors UE, transfert sous Data Privacy Framework', () => {
+  it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('Gmail (Google)');
     expect(text).toContain("hors de l'Union européenne");
