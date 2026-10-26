@@ -114,9 +114,9 @@ courant**, pas l'historique du raisonnement.
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
   détenues par l'application **jamais servies à un visiteur non authentifié**.
   Deux **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC
-  8291), le push service ne voit qu'endpoint, IP et horodatage ; **relais Meta
-  (DT-049)**, lecture seule du contenu publié par le club, rien persisté hors UE
-  ni envoyé à Meta. À part, hors application : la **messagerie du club** (Gmail,
+  8291), le push service potentiellement hors UE ne voit qu'endpoint, IP et
+  horodatage ; **relais Meta (DT-049)**, lecture seule du contenu publié par le
+  club, rien persisté hors UE ni envoyé à Meta. À part, hors application : la **messagerie du club** (Gmail,
   hors UE ; Data Privacy Framework et clauses contractuelles types), déclarée
   dans la politique de confidentialité.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
