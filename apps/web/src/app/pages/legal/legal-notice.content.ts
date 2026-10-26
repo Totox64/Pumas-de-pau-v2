@@ -31,7 +31,7 @@ export const LEGAL_NOTICE: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            'Le directeur de la publication est Thomas ARAGUES, responsable des outils numériques.',
+            'Le directeur de la publication est Cyril CLAUSURE, président du club.',
           ],
         },
       ],

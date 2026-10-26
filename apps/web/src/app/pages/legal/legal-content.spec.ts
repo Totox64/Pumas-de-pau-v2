@@ -42,7 +42,7 @@ describe('contenus légaux', () => {
     expect(text).toContain('2 avenue Rhin et Danube, 64000 Pau');
     expect(text).toContain('SIREN : 420 121 832');
     expect(text).toContain('RNA : W643004737');
-    expect(text).toContain('Thomas ARAGUES, responsable des outils numériques');
+    expect(text).toContain('Cyril CLAUSURE, président du club');
   });
 
   it('la politique de confidentialité nomme le responsable ; seules les durées de conservation restent à compléter', () => {
