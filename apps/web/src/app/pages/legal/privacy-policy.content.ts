@@ -106,7 +106,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut conserver les e-mails adressés au club hors de l'Union européenne, notamment vers les États-Unis ; ce transfert est encadré par la décision d'adéquation UE–États-Unis (Data Privacy Framework). Ces e-mails servent uniquement à répondre à votre demande, sur la base de l'intérêt légitime de l'association. N'y envoyez que les informations nécessaires à votre demande.",
+            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut transférer et conserver les e-mails adressés au club hors de l'Union européenne, notamment vers les États-Unis ; ce transfert est encadré par la décision d'adéquation UE–États-Unis (Data Privacy Framework). Ces e-mails servent uniquement à répondre à votre demande, sur la base de l'intérêt légitime de l'association. N'y envoyez que les informations nécessaires à votre demande.",
           ],
         },
       ],
