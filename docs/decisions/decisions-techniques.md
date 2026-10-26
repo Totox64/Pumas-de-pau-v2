@@ -699,14 +699,15 @@ courant**, pas l'historique du raisonnement.
   contrat, versionné et volontaire ; règle tenue en revue, sans outillage.
 
 ### [DT-041] Modèle de page : composant `app-page`
-- 2026-10-11 · actée · liens : DT-009, DT-010, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
-- **Décision** : toute page routée se construit dans `<app-page>`
+- 2026-10-11 · actée (révisée 2026-10-26) · liens : DT-009, DT-010, DT-013, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
+- **Décision** : toute page routée **de l'espace club** se construit dans `<app-page>`
   (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
   charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
   (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
   shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
-  de ce composant ; un titre de carte n'est jamais le titre de la page.
+  de ce composant ; un titre de carte n'est jamais le titre de la page. La
+  vitrine (DT-013) suit les mixins de `apps/web/src/app/shared/styles/_layout.scss`.
 - **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
   coexistaient ; chaque nouvelle page réinventait le sien.
 - **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
