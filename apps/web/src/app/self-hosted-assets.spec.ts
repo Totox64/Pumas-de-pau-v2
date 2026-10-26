@@ -21,14 +21,34 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+function violationsIn(content: string): string[] {
+  return FORBIDDEN_PATTERNS.filter((p) => p.test(content)).map((p) => p.source);
+}
+
 describe('assets auto-hébergés (DT-006)', () => {
+  it('le parcours trouve bien des fichiers html, ts et scss, dont des fichiers imbriqués', () => {
+    const files = sourceFiles(srcRoot).map((f) => f.slice(srcRoot.length + 1));
+    expect(files.some((f) => f.endsWith('.html'))).toBe(true);
+    expect(files.some((f) => f.endsWith('.ts'))).toBe(true);
+    expect(files.some((f) => f.endsWith('.scss'))).toBe(true);
+    expect(files.some((f) => f.startsWith('app/pages/'))).toBe(true);
+  });
+
+  it('les motifs détectent des ressources tierces connues', () => {
+    expect(violationsIn('<img src="http://x">')).toHaveLength(1);
+    expect(violationsIn("a { background: url('https://x') }")).toHaveLength(1);
+    expect(
+      violationsIn('<link rel="stylesheet" href="https://x">'),
+    ).toHaveLength(1);
+    expect(violationsIn('<img src="/brand/ffbs.png">')).toEqual([]);
+  });
+
   it('aucun fichier source de la vitrine ne charge de ressource tierce', () => {
-    const violations = sourceFiles(srcRoot).flatMap((file) => {
-      const content = readFileSync(file, 'utf-8');
-      return FORBIDDEN_PATTERNS.filter((p) => p.test(content)).map(
-        (p) => `${file.slice(srcRoot.length + 1)}: ${p.source}`,
-      );
-    });
+    const violations = sourceFiles(srcRoot).flatMap((file) =>
+      violationsIn(readFileSync(file, 'utf-8')).map(
+        (p) => `${file.slice(srcRoot.length + 1)}: ${p}`,
+      ),
+    );
     expect(violations).toEqual([]);
   });
 });
