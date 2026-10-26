@@ -93,7 +93,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Les données sont hébergées dans l'Union européenne, avec deux exceptions encadrées :",
+            "Les données sont hébergées dans l'Union européenne, avec trois exceptions encadrées :",
           ],
         },
         {
@@ -101,6 +101,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Notifications push : le contenu transite chiffré par le service du navigateur.',
             "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application.",
+            "E-mails adressés au club : la messagerie du club est hébergée par Gmail (Google), qui peut conserver les messages hors de l'Union européenne. N'y envoyez que les informations nécessaires à votre demande.",
           ],
         },
       ],

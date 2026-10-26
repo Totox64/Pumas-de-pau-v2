@@ -116,7 +116,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - **Modifier une donnée du cadre** : éditer le champ dans `DEFAULT_SITE_DATA`
   (un champ optionnel omis masque son bloc) ; le nom du club alimente
   l'en-tête, l'onglet et le pied de page, l'e-mail le pied de page et les
-  pages légales, l'adresse le pied de page. Le nom reste écrit en dur dans
+  pages légales, l'adresse le pied de page. La politique de confidentialité
+  nomme l'hébergeur de cette messagerie (Gmail, hors UE, section « Localisation
+  des données ») : à mettre à jour si l'adresse change d'hébergeur. Le nom reste écrit en dur dans
   l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html` (affiché
   avant le démarrage de l'application) et dans la section « Propriété
   intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour aussi. Un

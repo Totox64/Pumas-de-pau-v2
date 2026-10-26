@@ -61,6 +61,13 @@ describe('contenus légaux', () => {
     }
   });
 
+  it('la politique de confidentialité signale la messagerie du club hébergée par Gmail, hors UE', () => {
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain('trois exceptions');
+    expect(text).toContain('Gmail (Google)');
+    expect(text).toContain("hors de l'Union européenne");
+  });
+
   it('la politique de confidentialité couvre vitrine et espace club et renvoie à la CNIL', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('espace club');
