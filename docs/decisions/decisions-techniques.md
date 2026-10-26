@@ -107,17 +107,17 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-10-24) · liens : DF-001, DF-004, DT-038, DT-049 ·
+- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DF-004, DT-038, DT-049 ·
   arbitrage humain
-- **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
-  service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
-  **côté API Worker** ; le front ne fait pas foi. Données personnelles de
-  mineurs détenues par l'application **jamais servies à un visiteur non
-  authentifié (`public`)**. Deux **exceptions encadrées** : **Web Push (DT-038)**,
-  contenu chiffré de bout en bout (RFC 8291), le push service potentiellement hors
-  UE ne voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule
-  par le Worker du contenu que le club publie lui-même, rien persisté hors UE,
-  aucune donnée de l'application envoyée à Meta.
+- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 =
+  Europe, aucun service hors-UE). L'autorisation par rôle (`requireRole`) est
+  appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
+  détenues par l'application **jamais servies en `public`**. Trois **exceptions
+  encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC 8291), le push service
+  potentiellement hors UE ne voit qu'endpoint, IP et horodatage ; **relais Meta
+  (DT-049)**, lecture seule du contenu que le club publie, rien persisté hors UE ni
+  envoyé à Meta ; **messagerie du club** (Gmail, hors UE), hors application,
+  déclarée dans la politique de confidentialité.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
 - **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
