@@ -121,15 +121,18 @@ describe('LegalPage', () => {
 
   it('une ancre du sommaire amène le focus dans sa section', () => {
     // jsdom does not implement scrolling; only the focus is under test.
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-    const el = render();
-    document.body.appendChild(el);
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => undefined);
+    let el: HTMLElement | undefined;
     try {
+      el = render();
+      document.body.appendChild(el);
       TestBed.inject(ViewportScroller).scrollToAnchor('seconde');
       expect(document.activeElement).toBe(el.querySelector('section#seconde'));
     } finally {
-      el.remove();
-      vi.restoreAllMocks();
+      el?.remove();
+      scrollTo.mockRestore();
     }
   });
 

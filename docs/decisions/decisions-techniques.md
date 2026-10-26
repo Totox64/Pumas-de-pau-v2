@@ -506,16 +506,15 @@ courant**, pas l'historique du raisonnement.
   `--pumas-gold-text` `#8F7F2F` : seuil de contraste de la charte **3,5:1** sur
   fond clair, sous l'AA du texte courant (4,5:1), assumé. Charte détaillée :
   [`docs/features/theme-club.md`](../features/theme-club.md).
-- **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
-  avant la vague d'écrans du Sprint 2 évite le rework.
-- **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
-  les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
-  (M3 déjà en place) ; dark mode ce périmètre.
-- **Impact** : tout écran se bâtit sur les tokens. Le rôle M3 `primary` dérivé du
-  noir rend gris (ton ~40 HCT) : boutons pleins et bascules sélectionnées
-  épinglés sur `--black`/`--white`, bouton plein et anneau de focus via un mixin
-  de `libs/theme` commun aux deux apps. Bouton « Or » : surcharge locale.
-  À confirmer : densité Material (défaut `0`), câblage M3 de l'accent.
+- **Pourquoi** : PO-T5 (DT-010) : habiller aux couleurs du club avant le Sprint 2
+  évite le rework ; le seuil 3,5:1 garde la teinte de l'or de la charte.
+- **Écarté** : `azure-blue` (rework) ; valeurs en dur (tokens = source unique) ;
+  webfont via CDN (DT-006) ; M2 ; dark mode ; foncer l'or des textes jusqu'à
+  l'AA 4,5:1 (`#7D6E25`, teinte trop éloignée de l'or).
+- **Impact** : tout écran se bâtit sur les tokens. Le `primary` M3 dérivé du noir
+  rend gris : boutons pleins et bascules épinglés sur `--black`/`--white` via un
+  mixin commun de `libs/theme` ; bouton « Or » en surcharge locale. Garde-fou de
+  contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
 - 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain

@@ -140,8 +140,13 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
       return (hi + 0.05) / (lo + 0.05);
     };
     const gold = token('--pumas-gold-text');
+    expect(gold).toMatch(/^#/);
     for (const background of ['--white', '--grey-50', '--pumas-gold-pale']) {
-      expect(contrast(gold, token(background))).toBeGreaterThanOrEqual(3.5);
+      expect(token(background), background).toMatch(/^#/);
+      expect(
+        contrast(gold, token(background)),
+        background,
+      ).toBeGreaterThanOrEqual(3.5);
     }
   });
 
