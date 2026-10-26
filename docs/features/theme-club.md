@@ -34,7 +34,8 @@ RGPD d'auto-hébergement des polices : `DT-006`.
 
 **Neutres** : `--ink #1A1A1A` (texte courant) · `--grey-700 #4A4A4A` (texte
 secondaire) · `--grey-400 #9A9A9A` (texte tertiaire, étiquettes) · `--grey-200
-#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (fond de page, en-têtes de tableau).
+#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (bandeaux, en-têtes de tableau, zones
+en retrait). Le fond de page est la surface M3 (neutral 98 `#FDF8F8`).
 Sur fond `--black` : `--nav-item #D8D8D8` (texte de navigation) ·
 `--nav-divider #262626` (filets, bordures).
 

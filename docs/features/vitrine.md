@@ -119,7 +119,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   pages légales, l'adresse le pied de page. Le nom reste écrit en dur dans
   l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html` (affiché
   avant le démarrage de l'application) et dans la section « Propriété
-  intellectuelle » de `legal-notice.content.ts` : les mettre à jour aussi. Un
+  intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour aussi. Un
   partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
   et, s'il a un logo, son fichier sous `apps/web/public/brand/partners/` (sans
   logo, il s'affiche en sigle).
