@@ -106,7 +106,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut transférer et conserver les e-mails adressés au club hors de l'Union européenne, notamment vers les États-Unis ; ce transfert est encadré par la décision d'adéquation UE–États-Unis (Data Privacy Framework). Ces e-mails servent uniquement à répondre à votre demande, sur la base de l'intérêt légitime de l'association. N'y envoyez que les informations nécessaires à votre demande.",
+            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut transférer et conserver les e-mails adressés au club hors de l'Union européenne, notamment vers les États-Unis ; ces transferts sont encadrés par la décision d'adéquation UE–États-Unis (Data Privacy Framework) et, pour les autres pays, par les clauses contractuelles types de la Commission européenne. Ces e-mails servent uniquement à répondre à votre demande, sur la base de l'intérêt légitime de l'association, ou de l'obligation légale lorsqu'il s'agit d'exercer vos droits. N'y envoyez que les informations nécessaires à votre demande.",
           ],
         },
       ],
@@ -146,7 +146,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           segments: [
             'Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement ou en demander la portabilité. Écrivez à ',
             { ref: 'clubEmail' },
-            " ; la demande est traitée par le bureau, qui vérifie votre identité via votre compte de l'espace club ou en personne : n'envoyez pas de pièce d'identité par e-mail.",
+            " ; la demande est traitée par le bureau, qui vérifie votre identité en vous répondant à l'adresse e-mail de votre compte de l'espace club ou, à défaut, par un autre moyen proportionné : n'envoyez pas de pièce d'identité par e-mail.",
           ],
         },
       ],

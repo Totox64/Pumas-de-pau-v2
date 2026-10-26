@@ -118,7 +118,8 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   l'en-tête, l'onglet et le pied de page, l'e-mail le pied de page et les
   pages légales, l'adresse le pied de page. La politique de confidentialité
   nomme l'hébergeur de cette messagerie (Gmail, hors UE, Data Privacy
-  Framework, section « Localisation des données », DT-006) : à mettre à jour,
+  Framework et clauses contractuelles types, section « Localisation des
+  données », DT-006) : à mettre à jour,
   avec DT-006, si l'adresse change d'hébergeur (un test exige une adresse
   `@gmail.com` tant que la politique cite Gmail). Le nom reste écrit en dur
   dans l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html`

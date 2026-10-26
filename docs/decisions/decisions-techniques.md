@@ -114,17 +114,18 @@ courant**, pas l'historique du raisonnement.
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
   détenues par l'application **jamais servies à un visiteur non authentifié**.
   Deux **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC
-  8291), le push service potentiellement hors UE ne voit qu'endpoint, IP et
-  horodatage ; **relais Meta (DT-049)**, lecture seule du contenu que le club
-  publie, rien persisté hors UE ni envoyé à Meta. À part, hors application : la
-  **messagerie du club** (Gmail, hors UE, transfert sous Data Privacy Framework),
-  déclarée dans la politique de confidentialité.
+  8291), le push service ne voit qu'endpoint, IP et horodatage ; **relais Meta
+  (DT-049)**, lecture seule du contenu publié par le club, rien persisté hors UE
+  ni envoyé à Meta. À part, hors application : la **messagerie du club** (Gmail,
+  hors UE ; Data Privacy Framework et clauses contractuelles types), déclarée
+  dans la politique de confidentialité.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
-- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
-- **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
-  une responsabilité serveur transverse ; chaque exception reste bornée à son canal,
-  jamais un précédent pour d'autres données ; les publications du club sur ses
-  réseaux relèvent de sa politique de publication (droit à l'image), pas de ce filtre.
+- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ;
+  messagerie hébergée en UE (boîte Gmail existante du club conservée à ce stade).
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception
+  reste bornée à son canal, jamais un précédent pour d'autres données ; les
+  publications du club sur ses réseaux relèvent de sa politique de publication
+  (droit à l'image), pas de ce filtre.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain

@@ -81,14 +81,18 @@ describe('contenus légaux', () => {
     expect(text).toContain('notamment vers les États-Unis');
     expect(text).toContain('Data Privacy Framework');
     expect(text).toContain('servent uniquement à répondre à votre demande');
+    expect(text).toContain('clauses contractuelles types');
+    expect(text).toContain(
+      "l'obligation légale lorsqu'il s'agit d'exercer vos droits",
+    );
     // The Gmail statement must stay true for the club address it describes.
     expect(DEFAULT_SITE_DATA.email).toMatch(/@gmail\.com$/);
   });
 
   it('les droits s’exercent sans pièce d’identité envoyée par e-mail', () => {
-    expect(flatText(PRIVACY_POLICY)).toContain(
-      "n'envoyez pas de pièce d'identité par e-mail",
-    );
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain("n'envoyez pas de pièce d'identité par e-mail");
+    expect(text).toContain('par un autre moyen proportionné');
   });
 
   it('la politique de confidentialité couvre vitrine et espace club et renvoie à la CNIL', () => {
