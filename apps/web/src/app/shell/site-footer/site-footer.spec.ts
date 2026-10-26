@@ -33,6 +33,25 @@ describe('SiteFooter', () => {
     expect(nav?.querySelector('a[href="/confidentialite"]')).toBeTruthy();
   });
 
+  it('affiche par défaut l’adresse, l’e-mail et les réseaux du club', () => {
+    const el = render();
+    expect(el.textContent).toContain(
+      '17 Av. du Corps Franc Pommiès, 64320 Bizanos',
+    );
+    expect(
+      el.querySelector('a[href="mailto:paupumas@gmail.com"]'),
+    ).toBeTruthy();
+    expect(
+      el.querySelector(
+        'a[href="https://www.facebook.com/paupumasbaseballsoftball"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      el.querySelector('a[href="https://www.instagram.com/pumasdepau"]'),
+    ).toBeTruthy();
+    expect(el.textContent).toContain('Suivre le club');
+  });
+
   it('rend adresse et e-mail quand ils sont connus', () => {
     const el = render({ address: '1 rue X', email: 'contact@x.fr' });
     expect(el.textContent).toContain('place');

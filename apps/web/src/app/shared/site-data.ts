@@ -18,14 +18,13 @@ export interface SiteData {
   readonly partners: readonly LogoLink[];
 }
 
-// Address, e-mail and social URLs are intentionally left undefined: they are
-// to be provided by the stakeholder, never invented.
+// Club contact values provided by the stakeholder; never invent one.
 export const DEFAULT_SITE_DATA: SiteData = {
   clubName: 'Pumas de Pau',
-  address: undefined,
-  email: undefined,
-  facebookUrl: undefined,
-  instagramUrl: undefined,
+  address: '17 Av. du Corps Franc Pommiès, 64320 Bizanos',
+  email: 'paupumas@gmail.com',
+  facebookUrl: 'https://www.facebook.com/paupumasbaseballsoftball',
+  instagramUrl: 'https://www.instagram.com/pumasdepau',
   federations: [
     {
       name: 'Fédération française de baseball et softball',

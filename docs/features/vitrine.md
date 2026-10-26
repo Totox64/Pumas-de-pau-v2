@@ -31,7 +31,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   id="contenu">` contenant le `<router-outlet>`, pied de page
   (`shell/site-footer`). L'en-tête affiche le blason, le nom du club et le
   bouton « Espace club » ; en mobile il est compact et collé en haut (les
-  ancres des pages légales atterrissent sous lui).
+  ancres des pages légales atterrissent sous lui). En-tête et pied de page
+  occupent toute la largeur (mixin `full-width`), les pages restent dans la
+  colonne de 1180 px (mixin `container`).
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué.
@@ -41,9 +43,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
 - **Données du pied de page** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, adresse, e-mail, URL
   Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Une
-  valeur `undefined` masque son bloc. Adresse, e-mail, URL Facebook/Instagram
-  et partenaires sont encore inconnus (non inventés) : leurs blocs sont donc
-  masqués. Ces données vivent dans le code (DT-007). Les icônes Facebook et
+  valeur `undefined` masque son bloc. Adresse, e-mail et URL Facebook/Instagram
+  sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
+  données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
   dans `MatIconRegistry` au démarrage (`provideBrandIcons()` dans
   `app.config.ts`) et rendus par `<mat-icon svgIcon>` (DT-030).
@@ -57,7 +59,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`). Les informations inconnues
   s'affichent en marqueurs « [à compléter : … ] » : nom officiel, adresse du
-  siège, numéro, e-mail du club, nom et qualité, durées de conservation par
+  siège, numéro, nom et qualité, durées de conservation par
   catégorie de données. L'e-mail du club est résolu par `LegalPage` depuis
   `SITE_DATA`, comme dans le pied de page (donc renseigné une seule fois) ;
   tant qu'il est inconnu, le marqueur « [à compléter : e-mail du club] »
@@ -94,8 +96,9 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
   delete ou un replace, sauf si l'input `allow_destroy` est activé.
 
 ## Comment l'utiliser
-- Local : servir `club` sur `http://localhost:4200` ; la vitrine (projet `web`)
-  y pointe par défaut.
+- Local : `pnpm dev` lance l'API (:8787), l'espace club
+  (`http://localhost:4200`) et la vitrine (`http://localhost:4201`), dont le
+  bouton « Espace club » pointe par défaut sur le club local.
 - Ajouter un environnement : renseigner `site_hostname` et `club_hostname` dans
   son `<env>.tfvars`.
 - Plan Terraform volontairement destructif : lancer le workflow avec
@@ -117,8 +120,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé).
 - La vitrine n'a qu'une page d'accueil d'attente, sans contenu éditorial.
 - Pages légales en brouillon : marqueurs « [à compléter : … ] » à résoudre et
   validation du bureau requise avant publication.
-- Adresse, e-mail, URL des réseaux et partenaires du pied de page encore
-  inconnus (blocs masqués).
+- Partenaires du pied de page encore inconnus (bloc masqué).
 - Page introuvable en soft 404 (statut HTTP non 404).
 - Aucune redirection des anciennes URL de l'application vers l'espace club.
 - La dérivation de l'URL club suppose le label `pumasdepau` dans le hostname.
