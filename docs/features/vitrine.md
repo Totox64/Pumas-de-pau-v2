@@ -135,7 +135,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 
 ## Périmètre & limites connues
 - La vitrine n'a qu'une page d'accueil d'attente, sans contenu éditorial.
-- Pages légales en brouillon : durées de conservation à compléter et
+- Pages légales en brouillon : durées de conservation à compléter (PO-T12) et
   validation du bureau requise avant publication.
 - Partenaires du pied de page encore inconnus (bloc masqué).
 - Page introuvable en soft 404 (statut HTTP non 404).
