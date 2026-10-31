@@ -9,14 +9,13 @@
   @include layout.container;
   display: flex;
   align-items: center;
-  gap: var(--space-12);
-  padding-block: var(--space-12);
+  gap: var(--space-8);
+  padding-block: var(--space-6);
 
   @media (max-width: layout.$compact-max) {
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-4);
-    padding-block: var(--space-6);
   }
 }
 
@@ -26,7 +25,7 @@
 
   img {
     display: block;
-    width: 264px;
+    width: 160px;
     max-width: 100%;
     height: auto;
 
@@ -49,8 +48,8 @@
 .hero__line {
   max-width: 15ch;
   margin: 0;
-  font-size: 40px;
-  line-height: 44px;
+  font-size: 32px;
+  line-height: 38px;
   font-weight: 600;
   color: var(--white);
 
