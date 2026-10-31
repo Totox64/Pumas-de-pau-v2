@@ -9,6 +9,10 @@ export interface LogoLink {
 
 export interface SiteData {
   readonly clubName: string;
+  /** Identity line shown under the club name. */
+  readonly disciplines?: string;
+  /** Undefined means unknown: the "Voir sur la carte" link is hidden. */
+  readonly mapUrl?: string;
   /** Undefined means unknown: the matching footer block is hidden. */
   readonly address?: string;
   readonly email?: string;
@@ -21,6 +25,7 @@ export interface SiteData {
 // Club contact values provided by the stakeholder; never invent one.
 export const DEFAULT_SITE_DATA: SiteData = {
   clubName: 'Pumas de Pau',
+  disciplines: 'Club de baseball et softball · Pau – Bizanos',
   address: '17 Av. du Corps Franc Pommiès, 64320 Bizanos',
   email: 'paupumas@gmail.com',
   facebookUrl: 'https://www.facebook.com/paupumasbaseballsoftball',

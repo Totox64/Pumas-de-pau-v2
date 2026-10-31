@@ -1,4 +1,5 @@
 import { DOCUMENT, ViewportScroller } from '@angular/common';
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
@@ -42,5 +43,6 @@ export const appConfig: ApplicationConfig = {
       );
     }),
     provideBrandIcons(),
+    provideHttpClient(withFetch()),
   ],
 };
