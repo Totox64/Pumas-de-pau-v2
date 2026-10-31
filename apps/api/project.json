@@ -84,7 +84,7 @@
       "continuous": true,
       "executor": "nx:run-commands",
       "options": {
-        "command": "wrangler dev --test-scheduled --persist-to \"$(../../scripts/wrangler-state-dir.sh)\"",
+        "command": "../../scripts/wrangler-dev.sh",
         "cwd": "apps/api"
       }
     },

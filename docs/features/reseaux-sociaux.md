@@ -134,7 +134,7 @@ pour ne pas masquer la panne.
 **Appel** : `GET /api/social/posts`, sans authentification.
 
 ```
-curl http://localhost:8788/api/social/posts
+curl http://localhost:8787/api/social/posts
 # { "posts": [ { id, publishedAt, title, text, images, links: [{ network, permalink }] }, ... ] }
 ```
 
@@ -163,8 +163,9 @@ Procédure réalisée le 2026-10-24.
    Facebook, perd l'admin de la Page ou si l'app est supprimée. Il faut alors
    refaire l'étape 3.
 5. **Déploiement** :
-   - en local, `apps/api/.dev.vars` (gitignoré) avec
-     `META_PAGE_ACCESS_TOKEN=…` ;
+   - en local, `apps/api/.dev.vars` (gitignoré) du dépôt principal avec
+     `META_PAGE_ACCESS_TOKEN=…` : `nx run api:dev` le lit aussi depuis les
+     worktrees (DT-045) ;
    - en dev/staging, depuis `apps/api` (où se trouve `wrangler.toml`),
      `pnpm exec wrangler secret put META_PAGE_ACCESS_TOKEN --env <dev|staging>` ;
    - jamais dans les `[env.*.vars]` de `wrangler.toml`.
@@ -172,7 +173,7 @@ Procédure réalisée le 2026-10-24.
    Les identifiants publics (`META_FACEBOOK_PAGE_ID`,
    `META_INSTAGRAM_ACCOUNT_ID`) sont déjà en `[vars]` de chaque environnement.
    Sans secret, l'endpoint répond 503 `SOCIAL_NOT_CONFIGURED`.
-6. **Vérification** : `curl http://localhost:8788/api/social/posts` renvoie
+6. **Vérification** : `curl http://localhost:8787/api/social/posts` renvoie
    `{ posts: [...] }`. Smoke test du 2026-10-24 : 40 posts lus, 30 servis dont 10
    fusionnés entre les deux réseaux, second appel servi par le cache de bord en 5 ms.
 

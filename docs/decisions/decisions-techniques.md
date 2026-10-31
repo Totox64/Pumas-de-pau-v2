@@ -782,18 +782,20 @@ courant**, pas l'historique du raisonnement.
   (référencée par FK : `defer_foreign_keys`) et le suivi de la spec de concordance.
 
 ### [DT-045] État local wrangler partagé entre worktrees
-- 2026-10-19 · actée · liens : DT-029 · arbitrage humain
-- **Décision** : `api:dev` et `api:d1-migrate-local` (`apps/api/project.json`)
+- 2026-10-19 · actée (révisée 2026-10-31) · liens : DT-029, DT-049 · arbitrage humain
+- **Décision** : `api:dev` (`scripts/wrangler-dev.sh`) et `api:d1-migrate-local`
   passent `--persist-to` vers `apps/api/.wrangler/state` du **dépôt principal**,
   calculé par `scripts/wrangler-state-dir.sh` : tous les worktrees partagent la
   même base D1 locale (et les autres bindings simulés). Toute commande wrangler
   locale lancée à la main (`d1 execute --local`…) le reprend, depuis `apps/api` :
-  `--persist-to "$(../../scripts/wrangler-state-dir.sh)"`.
-- **Pourquoi** : chaque worktree démarrait sur une base vide (sans schéma ni
-  comptes), la connexion y échouait en 500.
-- **Écarté** : copier la base dans chaque worktree (copies qui divergent, piège
-  du journal SQLite si le serveur tourne) ; base vierge par worktree (comptes à
-  recréer à chaque fois).
+  `--persist-to "$(../../scripts/wrangler-state-dir.sh)"`. `api:dev` relie aussi
+  le `apps/api/.dev.vars` d'un worktree qui n'en a pas à celui du dépôt principal.
+- **Pourquoi** : un worktree démarrait sans schéma ni comptes (connexion en 500)
+  ni secrets (relais Meta, DT-049, en 503).
+- **Écarté** : copier la base ou les secrets dans chaque worktree (copies qui
+  divergent, piège du journal SQLite si le serveur tourne) ; base vierge par
+  worktree (comptes à recréer) ; `--env-file` (lecture différente du `.dev.vars`
+  natif : valeurs contenant `$` tronquées).
 - **Impact** : une migration jouée depuis une branche modifie la base de tous ;
   une branche abandonnée peut y laisser son schéma (repartir d'une base propre
   au besoin). `wrangler dev` n'applique pas les migrations : lancer
