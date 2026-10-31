@@ -80,13 +80,10 @@ describe('Home — identité et Venir au club', () => {
     expect(mail?.textContent).toContain(DEFAULT_SITE_DATA.email);
   });
 
-  it('par défaut, le lien carte ouvre Google Maps sur l’adresse du club', () => {
-    const mapUrl = new URL(DEFAULT_SITE_DATA.mapUrl ?? '');
-    expect(mapUrl.origin + mapUrl.pathname).toBe(
-      'https://www.google.com/maps/search/',
+  it('par défaut, le lien carte ouvre la fiche Google Maps du club', () => {
+    expect(new URL(DEFAULT_SITE_DATA.mapUrl ?? '').origin).toBe(
+      'https://maps.app.goo.gl',
     );
-    expect(mapUrl.searchParams.get('api')).toBe('1');
-    expect(mapUrl.searchParams.get('query')).toBe(DEFAULT_SITE_DATA.address);
   });
 
   it('sans mapUrl, le lien carte est absent ; sans email, le lien e-mail est absent', () => {

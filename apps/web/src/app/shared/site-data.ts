@@ -27,8 +27,7 @@ export const DEFAULT_SITE_DATA: SiteData = {
   clubName: 'Pumas de Pau',
   disciplines: 'Club de baseball et softball · Pumas de Pau',
   address: '17 Av. du Corps Franc Pommiès, 64320 Bizanos',
-  mapUrl:
-    'https://www.google.com/maps/search/?api=1&query=17%20Av.%20du%20Corps%20Franc%20Pommi%C3%A8s%2C%2064320%20Bizanos',
+  mapUrl: 'https://maps.app.goo.gl/12z4pRJTXuaKeHjb8',
   email: 'paupumas@gmail.com',
   facebookUrl: 'https://www.facebook.com/paupumasbaseballsoftball',
   instagramUrl: 'https://www.instagram.com/pumasdepau',

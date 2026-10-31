@@ -68,7 +68,7 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
     du club, jamais du fuseau de l'appareil.
   - **Venir au club** : adresse (`address`), lien « Voir sur la carte »
-    (`mapUrl`, recherche Google Maps sur l'adresse, nouvel onglet) et lien
+    (`mapUrl`, fiche Google Maps du club, nouvel onglet) et lien
     `mailto:` de l'e-mail (`email`), chacun masqué s'il est absent de
     `SITE_DATA`.
   - Les deux sections de données utilisent `HttpClient` (`withFetch()`, fourni
