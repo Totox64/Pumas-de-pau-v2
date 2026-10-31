@@ -211,7 +211,18 @@ function parseInput(
   if (title === undefined || location === undefined || notes === undefined)
     return null;
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
-  const base = { teamId, title, startsAt, endsAt, meetingAt, location, notes };
+  const isPrivate = b['isPrivate'];
+  if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null;
+  const base = {
+    teamId,
+    title,
+    startsAt,
+    endsAt,
+    meetingAt,
+    location,
+    notes,
+    isPrivate,
+  };
   if (type === 'match') {
     if (b['officials'] === undefined) return { ...base, type: 'match' };
     if (!options.allowOfficials) return null;

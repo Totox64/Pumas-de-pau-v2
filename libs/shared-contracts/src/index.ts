@@ -11,3 +11,4 @@ export * from './lib/diploma-validity';
 export * from './lib/club-time';
 export * from './lib/profile';
 export * from './lib/social';
+export * from './lib/public-events';

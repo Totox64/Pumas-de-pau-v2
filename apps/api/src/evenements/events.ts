@@ -34,6 +34,7 @@ interface EventRow {
   meeting_at: string | null;
   location: string | null;
   notes: string | null;
+  is_private: number;
   created_at: string;
   updated_at: string;
 }
@@ -96,6 +97,7 @@ export function toEventDto(
     meetingAt: row.meeting_at,
     location: row.location,
     notes: row.notes,
+    isPrivate: row.is_private === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -137,7 +139,7 @@ export class EventRepository {
     const statements = [
       this.db
         .prepare(
-          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .bind(
           id,
@@ -149,6 +151,7 @@ export class EventRepository {
           input.meetingAt,
           input.location,
           input.notes,
+          (input.isPrivate ?? false) ? 1 : 0,
         ),
     ];
     if (input.type === 'match' && seed)
@@ -209,7 +212,7 @@ export class EventRepository {
     const statements = [
       this.db
         .prepare(
-          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         )
         .bind(
           input.teamId,
@@ -220,6 +223,7 @@ export class EventRepository {
           input.meetingAt,
           input.location,
           input.notes,
+          (input.isPrivate ?? existing.isPrivate) ? 1 : 0,
           id,
         ),
     ];

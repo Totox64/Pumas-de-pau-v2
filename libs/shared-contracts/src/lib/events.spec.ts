@@ -3,10 +3,12 @@ import {
   EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
   checkEventTimes,
+  eventLabel,
   eventsUrl,
   isEventType,
   parseOfficialsRequirementInput,
   pendingFacets,
+  typeLabel,
   validLocalDate,
   validLocalDateTime,
   type MatchEventDto,
@@ -192,6 +194,19 @@ describe('eventsUrl', () => {
   it('encode un id contenant des caractères réservés', () => {
     expect(eventsUrl({ eventId: 'a b&c' })).toBe(
       '/evenements?evenement=a%20b%26c',
+    );
+  });
+});
+
+describe('libellés d’événement', () => {
+  it('typeLabel et eventLabel : titre saisi, sinon « <Type> <équipe> »', () => {
+    expect(typeLabel('match')).toBe('Match');
+    expect(typeLabel('entrainement')).toBe('Entraînement');
+    expect(
+      eventLabel({ type: 'match', title: 'Pumas – Anglet' }, 'Seniors'),
+    ).toBe('Pumas – Anglet');
+    expect(eventLabel({ type: 'entrainement', title: null }, '12U')).toBe(
+      'Entraînement 12U',
     );
   });
 });
