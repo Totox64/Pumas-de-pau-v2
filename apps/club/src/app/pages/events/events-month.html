@@ -92,7 +92,17 @@
       >
         @if (pillIconOf(i); as icon) {
         <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
-        timeOf(i.event.startsAt) }} {{ label(i.event) }}
+        timeOf(i.event.startsAt) }} {{ label(i.event) }} @if (i.event.isPrivate)
+        {
+        <mat-icon
+          class="month__pill-private"
+          data-testid="private"
+          aria-label="Privé"
+          aria-hidden="false"
+          role="img"
+          >visibility_off</mat-icon
+        >
+        }
       </button>
       } } }
     </div>
@@ -129,6 +139,7 @@
               class="month__private"
               data-testid="private"
               aria-label="Privé"
+              aria-hidden="false"
               role="img"
               >visibility_off</mat-icon
             >

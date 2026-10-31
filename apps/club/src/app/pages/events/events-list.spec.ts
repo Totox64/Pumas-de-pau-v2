@@ -93,6 +93,7 @@ describe('EventsList — événement privé', () => {
       const icons = el.querySelectorAll('[data-testid="private"]');
       expect(icons).toHaveLength(1);
       expect(icons[0].getAttribute('aria-label')).toBe('Privé');
+      expect(icons[0].getAttribute('aria-hidden')).toBe('false');
       expect(icons[0].textContent).toContain('visibility_off');
     },
   );

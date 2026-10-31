@@ -165,6 +165,7 @@ describe('EventConsultationDialog — commun', () => {
     });
     const icon = el.querySelector('[data-testid="private"]');
     expect(icon?.getAttribute('aria-label')).toBe('Privé');
+    expect(icon?.getAttribute('aria-hidden')).toBe('false');
   });
 
   it('un entraînement n’appelle pas le détail et n’affiche pas de bloc officiels', () => {

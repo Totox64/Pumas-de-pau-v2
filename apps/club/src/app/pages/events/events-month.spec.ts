@@ -178,6 +178,24 @@ describe('EventsMonth — événement privé', () => {
     const icons = el.querySelectorAll('[data-testid="private"]');
     expect(icons).toHaveLength(1);
     expect(icons[0].getAttribute('aria-label')).toBe('Privé');
+    expect(icons[0].getAttribute('aria-hidden')).toBe('false');
+  });
+
+  it('desktop : l’icône Privé apparaît dans la puce d’un événement privé seulement', () => {
+    const day = { startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' };
+    const { el } = setupWith([
+      item({ id: 'p', isPrivate: true, ...day }),
+      item({ id: 'q', ...day }),
+    ]);
+    const pills = el.querySelectorAll(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    expect(pills).toHaveLength(2);
+    const icons = el.querySelectorAll('[data-testid="private"]');
+    expect(icons).toHaveLength(1);
+    expect(pills[0].contains(icons[0])).toBe(true);
+    expect(icons[0].getAttribute('aria-label')).toBe('Privé');
+    expect(icons[0].getAttribute('aria-hidden')).toBe('false');
   });
 });
 
