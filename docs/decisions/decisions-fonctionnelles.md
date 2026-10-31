@@ -274,6 +274,6 @@ pas l'historique du raisonnement.
 - **Pourquoi** : le visiteur doit comprendre le club en trente secondes, avec les horaires
   tirés des événements réellement saisis.
 - **Écarté** : slogan (aucun texte de marque validé) ; marqueur « public » opt-in (agenda
-  vide tant que personne ne le coche) ; horaires déduits du référentiel équipes (non fiables).
+  vide tant que personne ne le coche) ; horaires déduits du référentiel équipes.
 - **Impact** : le bureau saisit « privé » sur les événements internes ; l'agenda dépend de la
   tenue des événements dans l'espace club ; l'endpoint est décrit par DT-051.
