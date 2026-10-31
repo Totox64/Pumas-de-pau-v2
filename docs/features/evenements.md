@@ -9,8 +9,11 @@ et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
 est découpé en **volets** validés par leur rôle propriétaire : le volet
 officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
-Tant que la page d'accueil n'est pas développée, c'est aussi l'écran
-d'atterrissage de tout compte avec un rôle (voir « Écran front »).
+Tant que la page d'accueil de l'espace club n'est pas développée, c'est aussi
+l'écran d'atterrissage de tout compte avec un rôle (voir « Écran front »).
+Les événements sont **publics par défaut** : ceux des sept prochains jours
+alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
+marqués **privés** (voir « Agenda public »).
 
 ## Pourquoi
 Réalise l'**entité Matchs** entrée au MVP par
@@ -31,7 +34,11 @@ le 2026-09-22) sont détaillés dans [`officiels.md`](officiels.md), acté par
 et [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union).
 Le découpage en volets validés par leur rôle propriétaire est acté par
 [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels) (le besoin en officiels relève de
-l'admin officiels, pas du coach) et la convention technique « volet »
+l'admin officiels, pas du coach). L'agenda public et le marqueur « privé » sont
+actés par
+[DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
+et [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements).
+La convention technique « volet »
 (satellite porteur de sa validation, `pendingFacets` pour l'état global) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
 
 ## L'entité
@@ -48,6 +55,7 @@ point d'accroche des champs propres aux matchs :
 | `endsAt` | `string` | Idem, strictement après `startsAt`. |
 | `meetingAt` | `string \| null` | Idem, antérieur ou égal à `startsAt`, ou absent. |
 | `location`, `notes` | `string \| null` | Texte libre borné (`EVENT_TEXT_MAX`) : `location` ≤ 200, `notes` ≤ 2000 caractères. |
+| `isPrivate` | `boolean` | `true` = retiré de l'agenda public de la vitrine (DF-014). Faux par défaut. En écriture (`EventInput`) le champ est optionnel : absent, il vaut `false` à la création et conserve la valeur existante à la modification (compatibilité des PWA déjà installées). |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
 | `officials`, `locked`, `lockedAt`, `officialsValidatedAt` (`MatchEventDto` seulement) | — | Besoin en officiels, verrou et horodatage de validation du volet officiels (`null` = à valider), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
 
@@ -107,6 +115,31 @@ venir (un match à valider déjà commencé reste à valider sans push), ou « M
 pourvoir » vers les officiels éligibles si le match naît validé. Détail dans
 [`notifications-push.md`](notifications-push.md).
 
+## Agenda public
+`GET /api/public/events` (`apps/api/src/routes/public-events.ts`, DT-051) est
+**sans authentification** et alimente la vitrine.
+
+- **Fenêtre fixe** : de l'instant courant (`clubNow()`, heure du club) à la fin
+  du 7e jour, aujourd'hui compris (`publicEventsWindow`,
+  `PUBLIC_EVENTS_WINDOW_DAYS` = 7). Elle n'est pas paramétrable ; la réponse
+  rappelle `from` et `to`.
+- **Sélection** : événements non privés (`is_private = 0`) dont `starts_at` est
+  dans la fenêtre, triés par début, nom d'équipe puis id (une requête D1
+  jointe à `teams`, `EventRepository.listPublic`).
+- **Projection anonyme figée** (`PublicEventDto`) : `id`, `type`, `title`,
+  `teamName`, `startsAt`, `endsAt`, `location`. Jamais d'identifiant d'équipe,
+  de notes, d'heure de rendez-vous, d'officiels ni de marqueur privé (DT-006).
+  `title` n'est jamais nul : à défaut de titre saisi, le libellé dérivé
+  (`eventLabel`, « Match <équipe> » / « Entraînement <équipe> ») est calculé
+  côté API.
+- **Cache** : `Cache-Control: public, max-age=60`. Pas de cache de bord ; une
+  lecture D1 par appel non servi par le navigateur.
+- **Réponse** : `200 { events, from, to }`, liste vide si rien n'est prévu. Une
+  panne D1 donne le `500` par défaut de Hono.
+
+Un événement privé reste visible de l'espace club selon les règles de
+périmètre habituelles ; seul l'agenda public l'ignore.
+
 ## Périmètre (union résolue à chaque requête)
 `apps/api/src/evenements/scope.ts` (`resolveAccess`) résout, à **chaque
 requête**, jamais en session : les équipes **éditables** (`teamScope` —
@@ -127,6 +160,9 @@ réponse déjà donnée) est projetée par `apps/api/src/evenements/access.ts` �
 `migrations/0005_evenements.sql` (additive) : table `events` unique (`id`,
 `team_id` FK `teams`, `type` avec `CHECK` SQL, `title`, `starts_at`,
 `ends_at`, `meeting_at`, `location`, `notes`, `created_at`/`updated_at`).
+`migrations/0014_evenements_prive.sql` (additive) ajoute `is_private INTEGER NOT
+NULL DEFAULT 0 CHECK (is_private IN (0, 1))` : les événements existants restent
+publics.
 Index `idx_events_team_starts (team_id, starts_at)` et `idx_events_starts
 (starts_at)`. Aucune donnée personnelle dans cette table. Le besoin et le
 verrou d'un match vivent dans le satellite 1:1 `match_officials`
@@ -160,9 +196,10 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
-| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». |
+| `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) précède le panneau officiels, avec une aide : un événement privé n'apparaît pas sur le site public ; le lieu, le titre et l'horaire des événements publics y sont visibles, les notes et l'heure de rendez-vous jamais. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer ». |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
+| Icône « Privé » | Un événement privé porte une icône `visibility_off` (libellé accessible « Privé ») dans la liste (compacte et étendue), dans la grille mois (pastille, et détail du jour sélectionné) et dans l'en-tête de la fenêtre de consultation. |
 | `calendar.ts` | Utilitaires **purs** (dates/formatage, sans lire l'horloge ni le fuseau du navigateur) partagés par la page et ses sous-composants. |
 
 **Comportements clés** :
@@ -273,6 +310,11 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   dernières via le dialogue ⋮ en compact). **Par statut/effectif**
   (officiels) : bouton ⋮ → dialogue de filtres, desktop comme compact,
   sélection appliquée immédiatement.
+- **Garder un événement hors du site public** : cocher « Événement privé »
+  dans le dialogue de création ou d'édition (`isPrivate` dans le corps de
+  `POST` / `PUT /events`, booléen ; toute autre valeur donne `400
+  VALIDATION_ERROR`).
+- **Lire l'agenda public** : `GET /api/public/events`, sans authentification.
 - **Lister les équipes accessibles** (sélecteur/filtre) : `GET /events/teams`.
 - **Intégrer un nouveau champ propre aux matchs** : étendre `MatchEventDto`
   dans le contrat partagé, la migration (colonne `NULL`) et le formulaire —
@@ -285,6 +327,10 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (par
   exemple `officials` désormais refusé par `PUT /events/:id`) peut donc casser
   ces clients (dette PO-T10, `docs/decisions/decisions-techniques.md`).
+- **Agenda public** : fenêtre de 7 jours fixe, sans cache de bord ; l'agenda
+  n'est aussi complet que la saisie des événements dans l'espace club, et le
+  bureau doit cocher « privé » sur les événements internes. Un événement
+  multi-jours est rattaché à son jour de début.
 - **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
@@ -328,7 +374,9 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
   (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)
-  (événements ouverts à tout rôle, atterrissage provisoire sur `/evenements`).
+  (événements ouverts à tout rôle, atterrissage provisoire sur `/evenements`),
+  [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
+  (agenda public, événements publics par défaut).
 - Décisions techniques : [DT-034](../decisions/decisions-techniques.md#dt-034-événements-sportifs--table-unique-typée-heure-locale-périmètre-par-équipes)
   (modélisation, heure locale, périmètre), [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
   (modèle officiels), [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)
@@ -336,16 +384,23 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (persistance D1), [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (autorisation côté serveur), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
-  (budget de bundle, pas de bibliothèque calendrier).
+  (budget de bundle, pas de bibliothèque calendrier),
+  [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements)
+  (endpoint public, marqueur privé).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
-  `libs/shared-contracts/src/lib/club-time.ts` (`clubNow`, `clubToday`).
-- Back : `apps/api/src/routes/events.ts`, `apps/api/src/evenements/`
+  `libs/shared-contracts/src/lib/public-events.ts` (`PublicEventDto`,
+  `publicEventsWindow`),
+  `libs/shared-contracts/src/lib/club-time.ts` (`clubNow`, `clubToday`,
+  `addDays`).
+- Back : `apps/api/src/routes/events.ts`,
+  `apps/api/src/routes/public-events.ts`, `apps/api/src/evenements/`
   (`events.ts`, `scope.ts`, `access.ts`, `official-responses.ts`,
   `pending-match-notification.ts`, `match-open-notification.ts`),
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
-  `migrations/0008_evenements_validation.sql`.
+  `migrations/0008_evenements_validation.sql`,
+  `migrations/0014_evenements_prive.sql`.
 - Front : `apps/club/src/app/core/events/events.service.ts`,
   `apps/club/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
@@ -361,4 +416,4 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-10-23
+2026-10-31

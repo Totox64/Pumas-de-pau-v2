@@ -4,26 +4,32 @@
 Un endpoint **public** `GET /api/social/posts` relaie en passe-plat les
 derniers posts Facebook et Instagram du club sous la forme d'un flux unique
 normalisé, du plus récent au plus ancien ; un post publié sur les deux
-réseaux n'y figure qu'une fois. Une page de **test** `/feed`, réservée aux comptes
-connectés, l'affiche.
+réseaux n'y figure qu'une fois. La section « Actualités » de l'accueil de la
+vitrine en affiche les trois derniers posts ; une page de **test** `/feed`,
+réservée aux comptes connectés, les affiche tous.
 
 ## Pourquoi
 Le club veut une page qui regroupe ses publications Facebook et Instagram.
-Cette première brique (point ouvert PO-T2) évite toute base et toute tâche
+Cette brique (point ouvert PO-T2), consommée par l'accueil de la vitrine
+([DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)),
+évite toute base et toute tâche
 planifiée : les posts sont lus à la demande chez Meta et gardés 5 minutes en
 cache de bord, pour qu'une page très visitée (ou une panne de Meta) ne
 consomme pas le quota horaire de l'API Graph. Le contenu relayé est ce que le
 club publie lui-même sur ses réseaux : c'est l'exception encadrée « relais
 Meta » de DT-006 (lecture seule, rien de persisté hors UE, aucune donnée de
 l'application envoyée à Meta) ; ces publications relèvent de la politique de
-publication du club (droit à l'image), pas du filtre UE. Décision de fond :
+publication du club (droit à l'image), pas du filtre UE. Les photos sont
+chargées **directement par le navigateur du visiteur** depuis le CDN Meta (hors
+UE) : c'est la seule ressource tierce côté visiteur, déclarée dans la politique
+de confidentialité. Décision de fond :
 [DT-049](../decisions/decisions-techniques.md#dt-049-relais-des-réseaux-sociaux--passe-plat-meta-avec-cache-de-bord).
 Voir aussi
 [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)
 (quota gratuit du KV, partagé avec les sessions, qui écarte le KV comme
 cache),
 [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
-(dette sur les images, voir plus bas),
+(exception encadrée du relais Meta et chargement des images),
 [DT-011](../decisions/decisions-techniques.md#dt-011-worker-hono-unique) (route montée dans le Worker Hono
 unique) et
 [DT-027](../decisions/decisions-techniques.md#dt-027-enveloppe-derreur-dapi-unifiée--helper-error-générique)
@@ -47,6 +53,9 @@ unique) et
 5. Normalisation et fusion (`apps/api/src/social/normalize.ts`) puis écriture
    du résultat en cache, en best effort : un cache illisible ou non
    inscriptible ne masque jamais le flux.
+6. La route applique ensuite le paramètre optionnel `limit` (voir « Paramètre
+   `limit` ») : le cache de bord contient toujours le flux complet, `limit`
+   ne fait que tronquer la réponse.
 
 Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
 
@@ -68,8 +77,9 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
   `instagram` ; `links` compte un lien par réseau où le post est publié,
   Facebook en premier.
 - `SocialPostsResponse` : `{ posts: SocialPost[] }`.
-- `SOCIAL_ERROR_CODES` : `SOCIAL_NOT_CONFIGURED` (503) et
-  `SOCIAL_UPSTREAM_UNAVAILABLE` (502).
+- `SOCIAL_ERROR_CODES` : `VALIDATION_ERROR` (400, `limit` invalide),
+  `SOCIAL_NOT_CONFIGURED` (503) et `SOCIAL_UPSTREAM_UNAVAILABLE` (502).
+- `SOCIAL_POSTS_LIMIT_MAX` (40) : borne haute de `limit`.
 - `SOCIAL_TITLE_MAX_LENGTH` (80 caractères).
 
 ### Normalisation
@@ -117,9 +127,19 @@ Rien n'est stocké en D1 ni en KV et aucun Cron n'intervient.
   une `MetaUpstreamError` générique remonte, qui distingue Meta injoignable,
   refus et réponse inattendue (journalisés comme tels).
 
+### Paramètre `limit`
+`GET /api/social/posts?limit=N` ne renvoie que les `N` posts les plus récents.
+`N` est un entier strictement positif écrit sans signe ni zéro de tête, au plus
+`SOCIAL_POSTS_LIMIT_MAX` (40) ; sinon `400 VALIDATION_ERROR` (« Paramètre limit
+invalide (1 à 40). »), avant toute lecture du cache ou de Meta. Absent, tout le
+flux est servi. La troncature a lieu après le cache de bord, donc `limit`
+n'ajoute aucun appel à Meta ; la réponse reste servie avec le même
+`Cache-Control`. L'accueil de la vitrine demande `limit=3`.
+
 ### Erreurs et cache HTTP
 | Situation | Réponse |
 |-----------|---------|
+| `limit` présent mais invalide | 400 `VALIDATION_ERROR` |
 | Jeton ou identifiant absent | 503 `SOCIAL_NOT_CONFIGURED`, sans `Cache-Control` |
 | Meta en échec, ou réponse dans un format que la projection ne sait pas lire, pour au moins un réseau | 502 `SOCIAL_UPSTREAM_UNAVAILABLE`, sans `Cache-Control` ; échec gardé 60 s en cache de bord ; jamais le contenu de Meta dans les logs (statut HTTP pour un refus ou une réponse sans tableau `data`, classe d'erreur si Meta est injoignable ou si la projection échoue) |
 | OK | 200 `{ posts }` avec `Cache-Control: public, max-age=60` (`SOCIAL_BROWSER_TTL_SECONDS`) |
@@ -131,7 +151,8 @@ Pas de réponse partielle : un réseau en échec rend tout le flux indisponible,
 pour ne pas masquer la panne.
 
 ## Comment l'utiliser
-**Appel** : `GET /api/social/posts`, sans authentification.
+**Appel** : `GET /api/social/posts` (option `?limit=N`, 1 à 40), sans
+authentification.
 
 ```
 curl http://localhost:8788/api/social/posts
@@ -177,13 +198,20 @@ Procédure réalisée le 2026-10-24.
    fusionnés entre les deux réseaux, second appel servi par le cache de bord en 5 ms.
 
 ## Périmètre & limites connues
+- **Accueil de la vitrine** : la section « Actualités » (`NewsSection`,
+  `apps/web/src/app/pages/home/`) appelle `SocialPostsApi.latest(3)`. Le plus
+  récent est mis en avant, les deux autres sont des cartes ; chaque post
+  affiche sa date (fuseau du club), sa première image si elle existe (sinon un
+  extrait du texte), son titre et un lien par réseau, le lien principal étant le
+  premier de `links`. Les images portent `referrerpolicy="no-referrer"`. Pendant
+  le chargement, des squelettes sont affichés ; si l'API échoue ou ne renvoie
+  aucun post, un repli invite à suivre le club sur Facebook et Instagram (liens
+  de `SITE_DATA`). Détail dans [`vitrine.md`](vitrine.md).
 - **Page `/feed` de test** (`apps/club/src/app/pages/feed/`) : réservée aux
-  comptes connectés (`authGuard`), parce que ses images sont chargées depuis le
-  CDN Meta (dette DT-049) ; le stakeholder a accepté cette exposition pour les
-  comptes connectés pendant la phase de test. Cartes avec petit carrousel
+  comptes connectés (`authGuard`), page de contrôle du flux complet. Cartes avec petit carrousel
   d'images (`feed-carousel.ts`), un lien par réseau, dates en français à
   l'heure du club. Lien « Feed » dans la barre du haut et dans le menu mobile
-  (`app.html`). Sans tests front ; à réécrire avant tout affichage public.
+  (`app.html`). Sans tests front.
 - **Passe-plat** : si Meta est en panne, l'endpoint répond 502 dès que le
   cache est vide ou expiré (rien n'est persisté pour servir une version
   ancienne).
@@ -200,10 +228,11 @@ Procédure réalisée le 2026-10-24.
 - **Bas de liste** : chaque réseau est lu sur ses 20 derniers posts ; le
   partenaire d'un post publié sur les deux réseaux peut sortir de cette
   fenêtre d'un côté, et ce post apparaît alors deux fois en fin de flux.
-- **Dette assumée (DT-006)** : les `images` pointent sur le CDN Meta, **hors
-  UE**. À recopier dans R2 ou à proxifier **avant tout affichage public**.
-  Ces URL sont signées et périssables côté Meta ; le cache de 5 minutes reste
-  en deçà de leur durée de vie.
+- **Images sur le CDN Meta** (DT-006) : les `images` pointent sur le CDN Meta,
+  **hors UE**, et le navigateur du visiteur les charge directement (Meta reçoit
+  son adresse IP et l'URL de l'image). C'est déclaré dans la politique de
+  confidentialité. Ces URL sont signées et périssables côté Meta ; le cache de
+  5 minutes reste en deçà de leur durée de vie.
 - **Jeton à régénérer à la main** quand il est invalidé (voir l'exploitation).
 - 20 posts par réseau, sans pagination.
 - **Poids de la réponse** : avec les albums et carrousels, la réponse réelle
@@ -221,10 +250,12 @@ Procédure réalisée le 2026-10-24.
 - Front (page de test) : `apps/club/src/app/pages/feed/` (`feed.ts`,
   `feed.html`, `feed.scss`, `feed-carousel.ts`), route `/feed` dans
   `apps/club/src/app/app.routes.ts`, liens dans `apps/club/src/app/app.html`.
+- Front (vitrine) : `apps/web/src/app/core/api/social-posts-api.ts`,
+  `apps/web/src/app/pages/home/news-section.*`, `post-date.ts`.
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`.
 - Décisions :
   [DT-049](../decisions/decisions-techniques.md#dt-049-relais-des-réseaux-sociaux--passe-plat-meta-avec-cache-de-bord),
-  DT-002, DT-006, DT-011, DT-027 ; point ouvert PO-T2 (résolu par DT-049).
+  DT-002, DT-006, DT-011, DT-027, [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours) ; point ouvert PO-T2 (résolu par DT-049).
 
 ## Dernière mise à jour
-2026-10-24
+2026-10-31
