@@ -20,6 +20,7 @@ const item = (
     meetingAt: null,
     location: null,
     notes: null,
+    isPrivate: false,
     createdAt: '',
     updatedAt: '',
     ...p,
@@ -164,6 +165,19 @@ describe('EventsMonth — desktop', () => {
     expect(host.month()).toBe('2026-10');
     (el.querySelector('[data-testid="today"]') as HTMLElement).click();
     expect(host.month()).toBe('2026-09');
+  });
+});
+
+describe('EventsMonth — événement privé', () => {
+  it('l’icône Privé n’apparaît que pour un événement privé (carte du jour)', () => {
+    const day = { startsAt: '2026-09-26T13:00', endsAt: '2026-09-26T15:00' };
+    const { el } = setupWith(
+      [item({ id: 'p', isPrivate: true, ...day }), item({ id: 'q', ...day })],
+      true,
+    );
+    const icons = el.querySelectorAll('[data-testid="private"]');
+    expect(icons).toHaveLength(1);
+    expect(icons[0].getAttribute('aria-label')).toBe('Privé');
   });
 });
 

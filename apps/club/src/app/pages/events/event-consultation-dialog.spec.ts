@@ -38,6 +38,7 @@ const MATCH: EventListItemDto = {
     meetingAt: '2026-09-26T13:15',
     location: 'Stade Jean Lacoste, terrain 1',
     notes: null,
+    isPrivate: false,
     officials: REQ,
     locked: false,
     lockedAt: null,
@@ -155,6 +156,15 @@ describe('EventConsultationDialog — commun', () => {
     expect(el.querySelector('[data-testid="staffing"]')?.textContent).toContain(
       'Effectif insuffisant',
     );
+  });
+
+  it('l’icône Privé n’apparaît que pour un événement privé', () => {
+    expect(setup().el.querySelector('[data-testid="private"]')).toBeNull();
+    const { el } = setup({
+      item: { ...MATCH, event: { ...MATCH.event, isPrivate: true } },
+    });
+    const icon = el.querySelector('[data-testid="private"]');
+    expect(icon?.getAttribute('aria-label')).toBe('Privé');
   });
 
   it('un entraînement n’appelle pas le détail et n’affiche pas de bloc officiels', () => {

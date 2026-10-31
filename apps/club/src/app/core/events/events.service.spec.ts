@@ -21,6 +21,7 @@ const EVENT: EventDto = {
   meetingAt: null,
   location: null,
   notes: null,
+  isPrivate: false,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -37,6 +38,7 @@ const INPUT: EventInput = {
   meetingAt: null,
   location: null,
   notes: null,
+  isPrivate: false,
   officials: EMPTY_REQUIREMENT,
 };
 

@@ -112,6 +112,16 @@
         [attr.maxlength]="textMax.notes"
       ></textarea>
     </mat-form-field>
+    <div class="dlg__span dlg__private">
+      <mat-checkbox formControlName="isPrivate" data-testid="is-private"
+        >Événement privé</mat-checkbox
+      >
+      <p class="dlg__hint">
+        Un événement privé n'apparaît pas sur le site public. Le lieu, le titre
+        et l'horaire des événements publics y sont visibles ; les notes et
+        l'heure de rendez-vous ne le sont jamais.
+      </p>
+    </div>
     @if (showOfficials()) {
     <mat-expansion-panel
       class="dlg__span dlg__officials"

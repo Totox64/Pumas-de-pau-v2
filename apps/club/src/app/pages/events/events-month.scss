@@ -307,3 +307,11 @@
     border-color: var(--black);
   }
 }
+.month__private {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--grey-400);
+  vertical-align: -4px;
+  margin-left: var(--space-2);
+}

@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -27,8 +28,10 @@ import {
   EVENT_TYPES,
   checkEventTimes,
   clubToday,
+  eventLabel,
   hasRole,
   sameRequirement,
+  typeLabel,
   validLocalDateTime,
   type EventDto,
   type EventInput,
@@ -44,13 +47,7 @@ import {
   PENDING_ICON,
   requirementSummary,
 } from '../../shared/officials/officials-display';
-import {
-  addMinutes,
-  dateOf,
-  eventLabel,
-  formatDayFull,
-  typeLabel,
-} from './calendar';
+import { addMinutes, dateOf, formatDayFull } from './calendar';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { eventDeleteConfirmation } from './event-delete-confirmation';
 
@@ -139,6 +136,7 @@ function meetingBeforeStart(
     ReactiveFormsModule,
     MatButtonModule,
     MatButtonToggleModule,
+    MatCheckboxModule,
     MatDialogModule,
     MatExpansionModule,
     MatFormFieldModule,
@@ -231,6 +229,7 @@ export class EventDialog {
       this.data.event?.notes ?? '',
       [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
     ],
+    isPrivate: this.fb.control<boolean>(this.data.event?.isPrivate ?? false),
     officials: this.fb.control<OfficialsRequirement>(
       this.data.event?.type === 'match'
         ? this.data.event.officials
@@ -332,6 +331,7 @@ export class EventDialog {
       meetingAt: raw.meetingAt ? raw.meetingAt : null,
       location: text(raw.location),
       notes: text(raw.notes),
+      isPrivate: raw.isPrivate,
     };
     if (raw.type === 'match') {
       return this.showOfficials()

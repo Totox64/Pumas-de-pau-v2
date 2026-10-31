@@ -208,5 +208,8 @@ describe('libellés d’événement', () => {
     expect(eventLabel({ type: 'entrainement', title: null }, '12U')).toBe(
       'Entraînement 12U',
     );
+    expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
+      'Match Séniors F',
+    );
   });
 });

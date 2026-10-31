@@ -124,6 +124,14 @@
             <mat-icon class="month__state" [attr.data-icon]="icon"
               >{{ icon }}</mat-icon
             >
+            }@if (i.event.isPrivate) {
+            <mat-icon
+              class="month__private"
+              data-testid="private"
+              aria-label="Privé"
+              role="img"
+              >visibility_off</mat-icon
+            >
             }</span
           >
           @if (statusOf(i) && i.officials; as o) {

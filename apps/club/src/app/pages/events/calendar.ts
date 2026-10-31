@@ -1,4 +1,4 @@
-import type { EventDto, EventType } from '@pumas/shared-contracts';
+import type { EventType } from '@pumas/shared-contracts';
 
 /**
  * **Pure** helpers of the Events screen. Event dates are local-time strings
@@ -113,19 +113,8 @@ export function groupByDay<T>(
   return groups;
 }
 
-export function typeLabel(type: EventType): string {
-  return type === 'match' ? 'Match' : 'Entraînement';
-}
-
 export function typeLabelShort(type: EventType): string {
   return type === 'match' ? 'Match' : 'Entraîn.';
-}
-
-export function eventLabel(
-  event: Pick<EventDto, 'type' | 'title'>,
-  teamName: string,
-): string {
-  return event.title ?? `${typeLabel(event.type)} ${teamName}`;
 }
 
 const capitalize = (s: string): string =>

@@ -35,6 +35,14 @@
             <mat-icon class="list__state" [attr.data-icon]="icon"
               >{{ icon }}</mat-icon
             >
+            }@if (i.event.isPrivate) {
+            <mat-icon
+              class="list__private"
+              data-testid="private"
+              aria-label="Privé"
+              role="img"
+              >visibility_off</mat-icon
+            >
             }</span
           >
           @if (statusOf(i) && i.officials; as o) {
@@ -87,7 +95,16 @@
             <mat-icon class="list__state" [attr.data-icon]="icon"
               >{{ icon }}</mat-icon
             >
-            }<span class="list__label">{{ label(i.event) }}</span></span
+            }<span class="list__label">{{ label(i.event) }}</span>@if
+            (i.event.isPrivate) {
+            <mat-icon
+              class="list__private"
+              data-testid="private"
+              aria-label="Privé"
+              role="img"
+              >visibility_off</mat-icon
+            >
+            }</span
           >@if (details(i.event)) {
           <span class="list__details">{{ details(i.event) }}</span> }@if
           (officialsLine(i)) {

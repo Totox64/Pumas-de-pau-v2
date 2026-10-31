@@ -4,7 +4,6 @@ import {
   addMinutes,
   addMonths,
   dateOf,
-  eventLabel,
   formatDayFull,
   formatDayLong,
   formatDayShort,
@@ -15,7 +14,6 @@ import {
   monthOf,
   pastWindow,
   timeOf,
-  typeLabel,
   upcomingWindow,
 } from './calendar';
 
@@ -118,18 +116,6 @@ describe('calendrier — fenêtres et groupement', () => {
 });
 
 describe('calendrier — libellés', () => {
-  it('eventLabel : titre sinon type + équipe', () => {
-    expect(eventLabel({ type: 'entrainement', title: null }, 'U13')).toBe(
-      'Entraînement U13',
-    );
-    expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
-      'Match Séniors F',
-    );
-    expect(
-      eventLabel({ type: 'match', title: 'Plateau U13 à Nay' }, 'U13'),
-    ).toBe('Plateau U13 à Nay');
-    expect(typeLabel('entrainement')).toBe('Entraînement');
-  });
   it('formats français, indépendants du fuseau', () => {
     expect(formatDayLong('2026-09-21')).toBe('Lundi 21 septembre');
     expect(formatDayShort('2026-09-21')).toBe('Lun. 21 sept.');
