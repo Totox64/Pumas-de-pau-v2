@@ -119,4 +119,71 @@ describe('GET /api/social/posts (relais public des réseaux sociaux)', () => {
     });
     expect(text).not.toContain('Invalid OAuth');
   });
+
+  describe('paramètre limit', () => {
+    beforeEach(() => {
+      const posts = ['f1', 'f2', 'f3'].map((id, index) => ({
+        ...FACEBOOK_POST,
+        id,
+        created_time: `2026-10-1${8 - index}T14:24:27+0000`,
+      }));
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.includes('/posts?')
+            ? jsonResponse({ data: posts })
+            : jsonResponse({ data: [] }),
+        ),
+      );
+    });
+
+    it('limit=2 renvoie les deux plus récents sans changer la clé de cache', async () => {
+      const stored = new Map<string, string>();
+      vi.stubGlobal('caches', {
+        default: {
+          match: async (key: string) =>
+            stored.has(key) ? new Response(stored.get(key)) : undefined,
+          put: async (key: string, response: Response) => {
+            stored.set(key, await response.text());
+          },
+        },
+      });
+
+      const res = await createApp().request(
+        'https://app.pumas.test/api/social/posts?limit=2',
+        {},
+        env,
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { posts: { id: string }[] };
+      expect(body.posts.map((p) => p.id)).toEqual(['f1', 'f2']);
+      expect([...stored.keys()]).toEqual([
+        'https://app.pumas.test/__cache/social/posts/v3',
+      ]);
+    });
+
+    it.each(['0', '41', 'abc', '03', '3.5', '+3', ' 3'])(
+      'limit=%s → 400 VALIDATION_ERROR',
+      async (raw) => {
+        const res = await createApp().request(
+          `/api/social/posts?limit=${encodeURIComponent(raw)}`,
+          {},
+          env,
+        );
+
+        expect(res.status).toBe(400);
+        await expect(res.json()).resolves.toMatchObject({
+          error: { code: SOCIAL_ERROR_CODES.VALIDATION_ERROR },
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sans limit, le flux complet est servi', async () => {
+      const res = await createApp().request('/api/social/posts', {}, env);
+
+      const body = (await res.json()) as { posts: { id: string }[] };
+      expect(body.posts.map((p) => p.id)).toEqual(['f1', 'f2', 'f3']);
+    });
+  });
 });

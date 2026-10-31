@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   SOCIAL_ERROR_CODES,
+  SOCIAL_POSTS_LIMIT_MAX,
   type SocialPostsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -37,9 +38,29 @@ function edgeCache(requestUrl: string): SocialCache | null {
   };
 }
 
+/**
+ * Parses the optional `limit` query parameter: a plain positive integer up
+ * to `SOCIAL_POSTS_LIMIT_MAX`. `undefined` = absent, `null` = invalid.
+ */
+function parseLimit(raw: string | undefined): number | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!/^[1-9]\d*$/.test(raw)) return null;
+  const limit = Number(raw);
+  return limit <= SOCIAL_POSTS_LIMIT_MAX ? limit : null;
+}
+
 export const socialRoute = new Hono<AppEnv>().get(
   '/social/posts',
   async (c) => {
+    const limit = parseLimit(c.req.query('limit'));
+    if (limit === null) {
+      return error(
+        c,
+        400,
+        SOCIAL_ERROR_CODES.VALIDATION_ERROR,
+        `Paramètre limit invalide (1 à ${SOCIAL_POSTS_LIMIT_MAX}).`,
+      );
+    }
     const result = await loadSocialPosts(c.env, edgeCache(c.req.url));
     switch (result.kind) {
       case 'not-configured':
@@ -57,7 +78,9 @@ export const socialRoute = new Hono<AppEnv>().get(
           'Les réseaux sociaux ne répondent pas, réessayez plus tard.',
         );
       case 'ok': {
-        const body: SocialPostsResponse = { posts: result.posts };
+        const body: SocialPostsResponse = {
+          posts: result.posts.slice(0, limit),
+        };
         c.header(
           'cache-control',
           `public, max-age=${SOCIAL_BROWSER_TTL_SECONDS}`,
