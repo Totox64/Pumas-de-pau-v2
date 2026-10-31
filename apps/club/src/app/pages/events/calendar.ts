@@ -47,3 +47,17 @@ export function pastWindow(today: string): { from: string; to: string } {
 export function typeLabelShort(type: EventType): string {
   return type === 'match' ? 'Match' : 'Entraîn.';
 }
+
+export function groupByDay<T>(
+  items: readonly T[],
+  dateOfItem: (item: T) => string,
+): readonly { date: string; events: readonly T[] }[] {
+  const groups: { date: string; events: T[] }[] = [];
+  for (const item of items) {
+    const date = dateOfItem(item);
+    const last = groups[groups.length - 1];
+    if (last && last.date === date) last.events.push(item);
+    else groups.push({ date, events: [item] });
+  }
+  return groups;
+}

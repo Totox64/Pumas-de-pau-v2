@@ -8,7 +8,6 @@ import {
   dateOf,
   formatDayLong,
   formatDayShort,
-  groupByDay,
   timeOf,
 } from '@pumas/shared-contracts';
 import {
@@ -18,7 +17,7 @@ import {
 } from '../../shared/officials/officials-display';
 import type { MyStatus } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import { typeLabelShort } from './calendar';
+import { groupByDay, typeLabelShort } from './calendar';
 
 /**
  * Chronological list grouped by day (design screens 02 / 05). Purely

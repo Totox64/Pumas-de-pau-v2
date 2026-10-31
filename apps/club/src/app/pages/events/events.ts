@@ -27,7 +27,6 @@ import {
   type EventType,
   dateOf,
   formatMonthName,
-  groupByDay,
   monthBounds,
   monthOf,
 } from '@pumas/shared-contracts';
@@ -43,7 +42,7 @@ import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
-import { pastWindow, upcomingWindow } from './calendar';
+import { groupByDay, pastWindow, upcomingWindow } from './calendar';
 import {
   EventConsultationDialog,
   type EventConsultationData,

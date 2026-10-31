@@ -1,8 +1,10 @@
 /**
- * Contract of `GET /public/events` (DT-051, DF-014): the club's public events
- * of the week shown on the showcase home page. Anonymous projection: exactly
- * the seven fields of `PublicEventDto`, nothing else (no team id, notes,
- * meeting time, officials or private flag). Private events are never served.
+ * Contract of `GET /public/events` (DT-051, DF-014, DF-015): the club's public
+ * events of the week shown on the showcase home page (default window) or of a
+ * whole month for the showcase calendar (`month=`). Anonymous projection:
+ * exactly the seven fields of `PublicEventDto`, nothing else (no team id,
+ * notes, meeting time, officials or private flag). Private events are never
+ * served.
  */
 
 import { addMonths, monthBounds, monthOf } from './calendar';

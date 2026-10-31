@@ -5,7 +5,6 @@ import {
   formatDayLong,
   formatDayShort,
   formatMonthTitle,
-  groupByDay,
   monthBounds,
   monthCells,
   monthOf,
@@ -58,20 +57,6 @@ describe('calendrier — mois', () => {
     expect(dates).toHaveLength(31);
     expect(new Set(dates).size).toBe(31);
     expect(dates).toContain('2026-03-29');
-  });
-});
-
-describe('calendrier — groupement', () => {
-  it('groupByDay conserve l’ordre et regroupe par date', () => {
-    const a = { id: 'a', startsAt: '2026-09-21T19:00' };
-    const b = { id: 'b', startsAt: '2026-09-23T18:00' };
-    const c = { id: 'c', startsAt: '2026-09-23T19:00' };
-    const byStart = (e: { startsAt: string }) => dateOf(e.startsAt);
-    expect(groupByDay([a, b, c], byStart)).toEqual([
-      { date: '2026-09-21', events: [a] },
-      { date: '2026-09-23', events: [b, c] },
-    ]);
-    expect(groupByDay([], byStart)).toEqual([]);
   });
 });
 

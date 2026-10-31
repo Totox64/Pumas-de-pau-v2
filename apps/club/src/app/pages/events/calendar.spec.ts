@@ -1,4 +1,5 @@
-import { addMinutes, pastWindow, upcomingWindow } from './calendar';
+import { dateOf } from '@pumas/shared-contracts';
+import { addMinutes, groupByDay, pastWindow, upcomingWindow } from './calendar';
 
 describe('calendrier — arithmétique en texte', () => {
   it('addMinutes : +90 min, passage de minuit, et jour du changement d’heure sans décalage', () => {
@@ -19,5 +20,19 @@ describe('calendrier — fenêtres', () => {
       from: '2025-09-21',
       to: '2026-09-20',
     });
+  });
+});
+
+describe('calendrier — groupement', () => {
+  it('groupByDay conserve l’ordre et regroupe par date', () => {
+    const a = { id: 'a', startsAt: '2026-09-21T19:00' };
+    const b = { id: 'b', startsAt: '2026-09-23T18:00' };
+    const c = { id: 'c', startsAt: '2026-09-23T19:00' };
+    const byStart = (e: { startsAt: string }) => dateOf(e.startsAt);
+    expect(groupByDay([a, b, c], byStart)).toEqual([
+      { date: '2026-09-21', events: [a] },
+      { date: '2026-09-23', events: [b, c] },
+    ]);
+    expect(groupByDay([], byStart)).toEqual([]);
   });
 });

@@ -16,9 +16,10 @@ const PUBLIC_EVENTS_BROWSER_TTL_SECONDS = 60;
 /**
  * `GET /public/events` (DT-051, DF-014, DF-015): public events of the next
  * seven days on the showcase home page, or of a whole month with the optional
- * `month=YYYY-MM` (current club month up to 12 months ahead, else 400). Public: no session, no scope. Anonymous projection
- * (DT-006): the seven `PublicEventDto` fields only, private events excluded
- * by the query. Short browser cache; no try/catch (default Hono 500).
+ * `month=YYYY-MM` (current club month up to 12 months ahead, else 400).
+ * Public: no session, no scope. Anonymous projection (DT-006): the seven
+ * `PublicEventDto` fields only, private events excluded by the query. Short
+ * browser cache; no try/catch (default Hono 500).
  */
 export const publicEventsRoute = new Hono<AppEnv>().get(
   '/public/events',
