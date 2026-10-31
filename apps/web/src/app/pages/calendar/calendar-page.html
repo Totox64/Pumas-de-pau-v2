@@ -1,1 +1,77 @@
-<h1>Calendrier</h1>
+<section class="calendar">
+  <h1 class="calendar__title">Calendrier</h1>
+
+  <div class="calendar__bar">
+    <div class="calendar__nav">
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Mois précédent"
+        [disabled]="navigation().previous === null"
+        (click)="goToMonth(navigation().previous)"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <h2 class="calendar__month" aria-live="polite">{{ title() }}</h2>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Mois suivant"
+        [disabled]="navigation().next === null"
+        (click)="goToMonth(navigation().next)"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+      @if (!navigation().isCurrent) {
+      <button mat-stroked-button type="button" (click)="goToToday()">
+        Aujourd'hui
+      </button>
+      }
+    </div>
+
+    <mat-form-field class="calendar__team" subscriptSizing="dynamic">
+      <mat-label>Équipe</mat-label>
+      <mat-select
+        [value]="team()"
+        [disabled]="teams().length === 0"
+        [canSelectNullableOptions]="true"
+        (selectionChange)="selectTeam($event.value)"
+      >
+        <mat-option [value]="null">Toutes les équipes</mat-option>
+        @for (name of teams(); track name) {
+        <mat-option [value]="name">{{ name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @switch (banner()) { @case ('month') {
+  <p class="calendar__banner">Aucun événement public en {{ title() }}.</p>
+  } @case ('team') {
+  <p class="calendar__banner">
+    Aucun événement pour {{ team() }} en {{ title() }}.
+    <button mat-button type="button" (click)="selectTeam(null)">
+      Toutes les équipes
+    </button>
+  </p>
+  } @case ('error') {
+  <p class="calendar__banner">Le calendrier est indisponible pour le moment.</p>
+  } }
+
+  <div class="calendar__body" [attr.aria-busy]="state().kind === 'loading'">
+    <app-calendar-grid
+      [month]="month()"
+      [today]="today"
+      [byDate]="byDate()"
+      [selectedDay]="selectedDay()"
+      [compact]="compact()"
+      (selectDay)="selectDay($event)"
+      (openEvent)="openEvent($event)"
+    />
+    <app-day-list
+      [date]="selectedDay()"
+      [events]="dayEvents()"
+      (openEvent)="openEvent($event)"
+    />
+  </div>
+</section>
