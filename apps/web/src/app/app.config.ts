@@ -13,10 +13,9 @@ import {
 } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
+import { COMPACT_MEDIA_QUERY } from './shared/breakpoints';
 import { provideBrandIcons } from './shared/brand-icons';
 
-// Mirrors `$compact-max` in `shared/styles/_layout.scss`.
-const COMPACT_MEDIA_QUERY = '(max-width: 959.98px)';
 // The sticky header (`$header-height-*` in `shared/styles/_layout.scss`) plus
 // 24 px of air, same as `scroll-padding-top` in `styles.scss`.
 const COMPACT_ANCHOR_OFFSET: [number, number] = [0, 88];
