@@ -1,0 +1,12 @@
+<h2 mat-dialog-title>{{ event.title }}</h2>
+<mat-dialog-content>
+  <p class="line">{{ typeLabel(event.type) }}</p>
+  <p class="line">{{ when }}</p>
+  <p class="line">{{ event.teamName }}</p>
+  @if (event.location) {
+  <p class="line place"><mat-icon>place</mat-icon>{{ event.location }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-button type="button" mat-dialog-close>Fermer</button>
+</mat-dialog-actions>

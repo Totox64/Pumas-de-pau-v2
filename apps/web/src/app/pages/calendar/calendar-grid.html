@@ -1,0 +1,67 @@
+<div class="grid" role="grid">
+  <div class="row" role="row">
+    @for (day of weekdays; track $index) {
+    <div class="head" role="columnheader">
+      <abbr [attr.title]="day.long">{{ day.short }}</abbr>
+    </div>
+    }
+  </div>
+  @for (week of weeks(); track week[0].date) {
+  <div class="row" role="row">
+    @for (cell of week; track cell.date) {
+    <div
+      class="cell"
+      role="gridcell"
+      [class.is-outside]="!cell.inMonth"
+      [class.is-today]="cell.inMonth && cell.date === today()"
+      [class.is-past]="cell.inMonth && cell.date < today()"
+      [class.is-selected]="cell.inMonth && cell.date === selectedDay()"
+    >
+      @if (cell.inMonth) {
+      <button
+        type="button"
+        class="day"
+        [attr.aria-label]="dayLabel(cell.date, cell.count)"
+        [attr.aria-pressed]="cell.date === selectedDay()"
+        (click)="selectDay.emit(cell.date)"
+      >
+        <span class="day-number">{{ cell.day }}</span>
+        @if (compact()) {
+        <span class="dots" aria-hidden="true">
+          @for (event of cell.dots; track event.id) {
+          <span class="dot" [attr.data-type]="event.type"></span>
+          } @if (cell.more) {
+          <span class="more">+{{ cell.more }}</span>
+          }
+        </span>
+        }
+      </button>
+      @if (!compact()) { @for (event of cell.shown; track event.id) {
+      <button
+        type="button"
+        class="cell-event"
+        [attr.data-type]="event.type"
+        (click)="openEvent.emit(event)"
+      >
+        <span class="cell-event-time">{{ timeOf(event.startsAt) }}</span>
+        <span class="cell-event-title">{{ event.title }}</span>
+        <span class="cell-event-meta">
+          {{ typeLabel(event.type) }} @if (showTeam(event)) {
+          <span class="cell-event-team">{{ event.teamName }}</span>
+          }
+        </span>
+      </button>
+      } @if (cell.more) {
+      <button
+        type="button"
+        class="cell-more"
+        (click)="selectDay.emit(cell.date)"
+      >
+        +{{ cell.more }}
+      </button>
+      } } }
+    </div>
+    }
+  </div>
+  }
+</div>
