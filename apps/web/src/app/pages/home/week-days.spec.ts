@@ -1,16 +1,20 @@
 import type { PublicEventDto } from '@pumas/shared-contracts';
 import { formatPeriod, groupByDay, showTeam, timeRange } from './week-days';
 
-function event(startsAt: string, endsAt: string, title = 'Entraînement') {
+function event(
+  startsAt: string,
+  endsAt: string,
+  title = 'Entraînement',
+): PublicEventDto {
   return {
     id: startsAt,
-    type: 'training',
+    type: 'entrainement',
     title,
     teamName: 'Pumas',
     startsAt,
     endsAt,
     location: null,
-  } as PublicEventDto;
+  };
 }
 
 describe('week-days', () => {
