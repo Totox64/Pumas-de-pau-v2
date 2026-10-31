@@ -54,10 +54,6 @@ export function groupByDay(
   }));
 }
 
-export function timeRange(startsAt: string, endsAt: string): string {
-  return `${startsAt.slice(11, 16)} – ${endsAt.slice(11, 16)}`;
-}
-
 export function formatPeriod(from: string, to: string): string {
   const start = toUtcDate(from);
   const end = toUtcDate(to);
@@ -69,8 +65,4 @@ export function formatPeriod(from: string, to: string): string {
     return `${startDay} – ${endDay} ${endMonth}`;
   }
   return `${startDay} ${startMonth} – ${endDay} ${endMonth}`;
-}
-
-export function showTeam(event: PublicEventDto): boolean {
-  return !event.title.includes(event.teamName);
 }

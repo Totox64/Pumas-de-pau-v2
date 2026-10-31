@@ -14,13 +14,8 @@ import {
   typeLabel,
 } from '@pumas/shared-contracts';
 import { PublicEventsApi } from '../../core/api/public-events-api';
-import {
-  formatPeriod,
-  groupByDay,
-  showTeam,
-  timeRange,
-  type DayGroup,
-} from './week-days';
+import { formatPeriod, groupByDay, type DayGroup } from './week-days';
+import { showTeam, timeRange } from '../../shared/event-format';
 
 type WeekState =
   | { kind: 'loading' }
