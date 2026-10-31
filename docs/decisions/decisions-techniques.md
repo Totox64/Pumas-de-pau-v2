@@ -906,7 +906,7 @@ courant**, pas l'historique du raisonnement.
   outlet) ; les gates bloquent une page hors règle.
 
 ### [DT-051] Endpoint public des événements
-- 2026-10-31 · actée · liens : DF-014, DT-011, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
+- 2026-10-31 · actée · liens : DF-014, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
 - **Décision** : `GET /api/public/events` sans authentification renvoie une projection
   anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
   location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours depuis
@@ -917,10 +917,11 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs,
   convocations, notes) ni dépendre d'une session.
 - **Écarté** : réutiliser `GET /events` avec un rôle `public` (un oubli de filtre exposerait
-  des données internes) ; fenêtre paramétrable (surface et cache inutiles) ; marqueur
-  « public » opt-in (agenda vide tant que le bureau ne le coche pas).
+  des données internes) ; fenêtre paramétrable (surface et variantes de cache inutiles) ;
+  marqueur « public » opt-in (agenda vide tant que le bureau ne le coche pas).
 - **Impact** : toute évolution des champs publics passe par `PublicEventDto` ; une lecture D1
-  par appel, sans cache ; migration additive de `events`.
+  par appel non servi par le navigateur, cache navigateur de 60 s, pas de cache de bord ;
+  migration additive de `events`.
 
 ---
 

@@ -327,10 +327,10 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (par
   exemple `officials` désormais refusé par `PUT /events/:id`) peut donc casser
   ces clients (dette PO-T10, `docs/decisions/decisions-techniques.md`).
-- **Agenda public** : fenêtre de 7 jours fixe, sans cache de bord ; l'agenda
-  n'est aussi complet que la saisie des événements dans l'espace club, et le
-  bureau doit cocher « privé » sur les événements internes. Un événement
-  multi-jours est rattaché à son jour de début.
+- **Agenda public** : fenêtre de 7 jours fixe, sans cache de bord, cache
+  navigateur 60 s ; l'agenda n'est aussi complet que la saisie des événements
+  dans l'espace club, et le bureau doit cocher « privé » sur les événements
+  internes. Un événement multi-jours est rattaché à son jour de début.
 - **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
