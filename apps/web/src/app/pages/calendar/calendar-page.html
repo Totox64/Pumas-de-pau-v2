@@ -46,16 +46,20 @@
   </div>
 
   @switch (banner()) { @case ('month') {
-  <p class="calendar__banner">Aucun événement public en {{ title() }}.</p>
+  <p class="calendar__banner" role="status">
+    Aucun événement public en {{ monthPhrase() }}.
+  </p>
   } @case ('team') {
-  <p class="calendar__banner">
-    Aucun événement pour {{ team() }} en {{ title() }}.
+  <p class="calendar__banner" role="status">
+    Aucun événement pour {{ team() }} en {{ monthPhrase() }}.
     <button mat-button type="button" (click)="selectTeam(null)">
       Toutes les équipes
     </button>
   </p>
   } @case ('error') {
-  <p class="calendar__banner">Le calendrier est indisponible pour le moment.</p>
+  <p class="calendar__banner" role="alert">
+    Le calendrier est indisponible pour le moment.
+  </p>
   } }
 
   <div class="calendar__body" [attr.aria-busy]="state().kind === 'loading'">

@@ -1,4 +1,4 @@
-<div class="grid" role="grid">
+<div class="grid" role="table">
   <div class="row" role="row">
     @for (day of weekdays; track $index) {
     <div class="head" role="columnheader">
@@ -11,7 +11,7 @@
     @for (cell of week; track cell.date) {
     <div
       class="cell"
-      role="gridcell"
+      role="cell"
       [class.is-outside]="!cell.inMonth"
       [class.is-today]="cell.inMonth && cell.date === today()"
       [class.is-past]="cell.inMonth && cell.date < today()"
@@ -55,6 +55,7 @@
       <button
         type="button"
         class="cell-more"
+        [attr.aria-label]="moreLabel(cell.date, cell.count)"
         (click)="selectDay.emit(cell.date)"
       >
         +{{ cell.more }}

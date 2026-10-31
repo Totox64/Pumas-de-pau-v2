@@ -49,14 +49,17 @@ describe('DayList', () => {
     expect(opened).toEqual([EVENT]);
   });
 
-  it('liste vide ou sans jour : « Aucun événement ce jour »', () => {
-    expect(
-      setup('2026-11-05', []).el.querySelector('.day-list-empty')?.textContent,
-    ).toBe('Aucun événement ce jour');
-    const none = setup(null, []);
-    expect(none.el.querySelector('.day-list-empty')?.textContent).toBe(
+  it('jour sans événement : « Aucun événement ce jour » sous l’en-tête du jour', () => {
+    const { el } = setup('2026-11-05', []);
+    expect(el.querySelector('h3')?.textContent).toBe('Jeudi 5 novembre');
+    expect(el.querySelector('.day-list-empty')?.textContent).toBe(
       'Aucun événement ce jour',
     );
-    expect(none.el.querySelector('h3')).toBeNull();
+  });
+
+  it('sans jour sélectionné : rien n’est affiché', () => {
+    const { el } = setup(null, []);
+    expect(el.textContent?.trim()).toBe('');
+    expect(el.querySelector('.day-list')).toBeNull();
   });
 });

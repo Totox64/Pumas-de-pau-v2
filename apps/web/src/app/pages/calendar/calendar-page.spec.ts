@@ -5,6 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import type {
@@ -41,7 +42,6 @@ describe('CalendarPage', () => {
   let http: HttpTestingController;
   let location: { replaceState: ReturnType<typeof vi.fn> };
   let dialog: { open: ReturnType<typeof vi.fn> };
-  let router: { navigate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -55,14 +55,13 @@ describe('CalendarPage', () => {
   function setup(teamParam: string | null = null) {
     location = { replaceState: vi.fn() };
     dialog = { open: vi.fn() };
-    router = { navigate: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Location, useValue: location },
         { provide: MatDialog, useValue: dialog },
-        { provide: Router, useValue: router },
+        { provide: Router, useValue: { events: EMPTY } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -197,14 +196,19 @@ describe('CalendarPage', () => {
     expect(title(el)).toBe('Décembre 2026');
   });
 
-  it('mois sans événement → « Aucun événement public en Novembre 2026. »', () => {
+  it('mois sans événement → « Aucun événement public en novembre 2026. »', () => {
     const { fixture, el } = setup();
     expectMonth('2026-10').flush(response('2026-10', []));
     fixture.detectChanges();
     click(fixture, el, '[aria-label="Mois suivant"]');
     expectMonth('2026-11').flush(response('2026-11', []));
     fixture.detectChanges();
-    expect(banner(el)).toContain('Aucun événement public en Novembre 2026.');
+    expect(banner(el)).toContain('Aucun événement public en novembre 2026.');
+    expect(el.querySelector('.calendar__banner')?.getAttribute('role')).toBe(
+      'status',
+    );
+    expect(el.querySelector('app-day-list')?.textContent?.trim()).toBe('');
+    expect(el.textContent).not.toContain('Aucun événement ce jour');
   });
 
   it('erreur 500 → message figé sans code, grille vide ; « Mois suivant » relance un appel et affiche sa réponse', () => {
@@ -217,9 +221,12 @@ describe('CalendarPage', () => {
     expect(banner(el)).toContain(
       'Le calendrier est indisponible pour le moment.',
     );
+    expect(el.querySelector('.calendar__banner')?.getAttribute('role')).toBe(
+      'alert',
+    );
     expect(el.textContent).not.toContain('500');
     expect(el.querySelector('app-day-list')).toBeNull();
-    expect(el.querySelectorAll('[role="gridcell"]').length).toBe(35);
+    expect(el.querySelectorAll('[role="cell"]').length).toBe(35);
 
     click(fixture, el, '[aria-label="Mois suivant"]');
     expectMonth('2026-11').flush(
@@ -283,7 +290,7 @@ describe('CalendarPage', () => {
     expect(el.querySelectorAll('.cell-event').length).toBe(2);
   });
 
-  it('équipe sans événement ce mois : option conservée, bandeau « Aucun événement pour Softball en Octobre 2026. », bouton « Toutes les équipes » retire le filtre', async () => {
+  it('équipe sans événement ce mois : option conservée, bandeau « Aucun événement pour Softball en octobre 2026. », bouton « Toutes les équipes » retire le filtre', async () => {
     const { fixture, el } = setup('Softball');
     expectMonth('2026-10').flush(
       response('2026-10', [event({ id: 'a', teamName: '12U' })]),
@@ -293,7 +300,7 @@ describe('CalendarPage', () => {
       el.querySelector('.mat-mdc-select-value-text')?.textContent?.trim(),
     ).toBe('Softball');
     expect(banner(el)).toContain(
-      'Aucun événement pour Softball en Octobre 2026.',
+      'Aucun événement pour Softball en octobre 2026.',
     );
     expect(el.querySelectorAll('.cell-event').length).toBe(0);
 
@@ -346,7 +353,7 @@ describe('CalendarPage', () => {
     expect(dialog.open).toHaveBeenCalledWith(EventDetailDialog, { data: e });
   });
 
-  it('aucun paramètre d’URL n’est posé au changement de mois, et Router.navigate n’est jamais appelé ; l’équipe est conservée', () => {
+  it('aucun paramètre d’URL n’est posé au changement de mois, ; l’équipe est conservée', () => {
     const { fixture, el } = setup('12U');
     expect(location.replaceState).not.toHaveBeenCalled();
     expectMonth('2026-10').flush(response('2026-10', []));
@@ -360,7 +367,6 @@ describe('CalendarPage', () => {
     );
     fixture.detectChanges();
     expect(location.replaceState).not.toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
     expect(el.querySelectorAll('.cell-event').length).toBe(1);
     expect(el.querySelector('.calendar__banner')).toBeNull();
   });
@@ -369,7 +375,7 @@ describe('CalendarPage', () => {
     const { fixture, el } = setup('12U');
     expectMonth('2026-10').flush(response('2026-10', []));
     await settle(fixture);
-    expect(banner(el)).toContain('Aucun événement public en Octobre 2026.');
+    expect(banner(el)).toContain('Aucun événement public en octobre 2026.');
     expect(el.querySelector('.calendar__banner button')).toBeNull();
     expect(el.querySelector('mat-select')?.getAttribute('aria-disabled')).toBe(
       'false',

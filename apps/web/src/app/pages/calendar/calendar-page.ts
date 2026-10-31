@@ -1,19 +1,20 @@
 import { Location } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatOption, MatSelect } from '@angular/material/select';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
   clubToday,
+  formatMonthName,
   formatMonthTitle,
   monthOf,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
 import { PublicEventsApi } from '../../core/api/public-events-api';
 import { injectIsCompact } from '../../shared/breakpoints';
 import { CalendarGrid } from './calendar-grid';
@@ -55,6 +56,7 @@ const NO_EVENTS: readonly PublicEventDto[] = [];
 export class CalendarPage {
   private readonly api = inject(PublicEventsApi);
   private readonly location = inject(Location);
+  private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
 
   protected readonly today = clubToday();
@@ -68,6 +70,10 @@ export class CalendarPage {
     const { name, year } = formatMonthTitle(this.month());
     return `${name} ${year}`;
   });
+  // Lower case, for use inside a sentence (the heading is capitalised).
+  protected readonly monthPhrase = computed(
+    () => `${formatMonthName(this.month())} ${this.month().slice(0, 4)}`,
+  );
   protected readonly navigation = computed(() =>
     monthNavigation(this.month(), this.today),
   );
@@ -94,10 +100,19 @@ export class CalendarPage {
   });
 
   constructor() {
-    const teamParam =
-      inject(ActivatedRoute).snapshot.queryParamMap.get('equipe');
-    if (teamParam === '') this.location.replaceState(CALENDAR_PATH, '');
-    else this.team.set(teamParam);
+    this.applyRouteTeam();
+    // `selectTeam` writes the URL behind the Router's back, so a navigation to
+    // the same page (the menu entry) is the only signal that the URL changed:
+    // the page shows what the URL says.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        this.applyRouteTeam();
+        this.resetSelectedDay();
+      });
 
     // `catchError` sits inside `switchMap` so a failed month does not end the
     // stream; `switchMap` drops the response of a superseded month.
@@ -110,6 +125,7 @@ export class CalendarPage {
             startWith<CalendarState>({ kind: 'loading' }),
           ),
         ),
+        takeUntilDestroyed(),
       )
       .subscribe((state) => {
         this.state.set(state);
@@ -140,6 +156,12 @@ export class CalendarPage {
 
   protected openEvent(event: PublicEventDto): void {
     this.dialog.open(EventDetailDialog, { data: event });
+  }
+
+  private applyRouteTeam(): void {
+    const teamParam = this.route.snapshot.queryParamMap.get('equipe');
+    if (teamParam === '') this.location.replaceState(CALENDAR_PATH, '');
+    this.team.set(teamParam === '' ? null : teamParam);
   }
 
   private resetSelectedDay(): void {

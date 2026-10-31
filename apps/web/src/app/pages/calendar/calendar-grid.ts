@@ -65,4 +65,9 @@ export class CalendarGrid {
     if (count === 0) return label;
     return `${label}, ${count} événement${count > 1 ? 's' : ''}`;
   }
+
+  protected moreLabel(date: string, count: number): string {
+    const label = formatDayLong(date);
+    return `Voir les ${count} événements du ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  }
 }

@@ -73,6 +73,8 @@ describe('CalendarGrid', () => {
     const { el } = setup();
     const heads = el.querySelectorAll('[role="columnheader"]');
     expect(heads.length).toBe(7);
+    expect(el.querySelector('.grid')?.getAttribute('role')).toBe('table');
+    expect(el.querySelectorAll('[role="cell"]').length).toBe(42);
     expect(heads[0].querySelector('abbr')?.getAttribute('title')).toBe('Lundi');
   });
 
@@ -101,6 +103,9 @@ describe('CalendarGrid', () => {
     expect(cell.querySelectorAll('.cell-event').length).toBe(2);
     const more = cell.querySelector<HTMLButtonElement>('.cell-more');
     expect(more?.textContent?.trim()).toBe('+2');
+    expect(more?.getAttribute('aria-label')).toBe(
+      'Voir les 4 événements du jeudi 5 novembre',
+    );
     more?.click();
     expect(selected).toEqual(['2026-11-05']);
   });

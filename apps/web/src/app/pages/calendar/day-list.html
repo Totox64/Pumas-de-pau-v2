@@ -1,8 +1,7 @@
-@let day = date();
+@let day = date(); @if (day !== null) {
 <section class="day-list">
-  @if (day !== null) {
   <h3 class="day-list-title">{{ formatDayLong(day) }}</h3>
-  } @if (day === null || events().length === 0) {
+  @if (events().length === 0) {
   <p class="day-list-empty">Aucun événement ce jour</p>
   } @else {
   <ul class="day-list-items">
@@ -29,3 +28,4 @@
   </ul>
   }
 </section>
+}
