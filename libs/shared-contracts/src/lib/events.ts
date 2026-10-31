@@ -52,6 +52,8 @@ interface EventBase {
   readonly meetingAt: string | null;
   readonly location: string | null;
   readonly notes: string | null;
+  /** `true` = removed from the public showcase (DF-014). */
+  readonly isPrivate: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -74,6 +76,17 @@ export interface TrainingEventDto extends EventBase {
 
 /** Event, discriminated by `type`. */
 export type EventDto = MatchEventDto | TrainingEventDto;
+
+export function typeLabel(type: EventType): string {
+  return type === 'match' ? 'Match' : 'Entraînement';
+}
+
+export function eventLabel(
+  event: Pick<EventDto, 'type' | 'title'>,
+  teamName: string,
+): string {
+  return event.title ?? `${typeLabel(event.type)} ${teamName}`;
+}
 
 /**
  * Facets still waiting for their owner's validation. Derived, never stored.
@@ -116,6 +129,11 @@ interface EventInputBase {
   readonly meetingAt: string | null;
   readonly location: string | null;
   readonly notes: string | null;
+  /**
+   * Optional for earlier PWA clients: absent -> `false` on creation, the
+   * existing value on update (DT-051).
+   */
+  readonly isPrivate?: boolean;
 }
 
 /**

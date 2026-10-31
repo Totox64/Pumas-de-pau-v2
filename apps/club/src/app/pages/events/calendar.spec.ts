@@ -1,10 +1,8 @@
 import type { EventDto } from '@pumas/shared-contracts';
 import {
-  addDays,
   addMinutes,
   addMonths,
   dateOf,
-  eventLabel,
   formatDayFull,
   formatDayLong,
   formatDayShort,
@@ -15,7 +13,6 @@ import {
   monthOf,
   pastWindow,
   timeOf,
-  typeLabel,
   upcomingWindow,
 } from './calendar';
 
@@ -41,10 +38,7 @@ describe('calendrier — arithmétique en texte', () => {
     expect(timeOf('2026-09-26T13:00')).toBe('13:00');
     expect(monthOf('2026-09-26')).toBe('2026-09');
   });
-  it('addDays et addMonths traversent fin de mois, fin d’année et années bissextiles', () => {
-    expect(addDays('2026-09-30', 1)).toBe('2026-10-01');
-    expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
-    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+  it('addMonths traverse la fin et le début d’année', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01');
     expect(addMonths('2026-01', -1)).toBe('2025-12');
   });
@@ -118,18 +112,6 @@ describe('calendrier — fenêtres et groupement', () => {
 });
 
 describe('calendrier — libellés', () => {
-  it('eventLabel : titre sinon type + équipe', () => {
-    expect(eventLabel({ type: 'entrainement', title: null }, 'U13')).toBe(
-      'Entraînement U13',
-    );
-    expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
-      'Match Séniors F',
-    );
-    expect(
-      eventLabel({ type: 'match', title: 'Plateau U13 à Nay' }, 'U13'),
-    ).toBe('Plateau U13 à Nay');
-    expect(typeLabel('entrainement')).toBe('Entraînement');
-  });
   it('formats français, indépendants du fuseau', () => {
     expect(formatDayLong('2026-09-21')).toBe('Lundi 21 septembre');
     expect(formatDayShort('2026-09-21')).toBe('Lun. 21 sept.');

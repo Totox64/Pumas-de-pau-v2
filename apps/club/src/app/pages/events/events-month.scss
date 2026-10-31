@@ -307,3 +307,22 @@
     border-color: var(--black);
   }
 }
+.month__private {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--grey-400);
+  vertical-align: -4px;
+  margin-left: var(--space-2);
+}
+// Before the time, like `.month__state`: the pill truncates its end with an
+// ellipsis, so an icon after the label would be cut off.
+.month__pill-private {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
+  vertical-align: -3px;
+  margin-right: 4px;
+  color: inherit;
+}

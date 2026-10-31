@@ -10,6 +10,7 @@
 // standard Material Icons rule): `@use` is enough to emit it, Sass outputs
 // the top-level CSS rules of a `@use`d module.
 @use 'icons';
+@use './app/shared/styles/layout';
 
 // Self-hosted font pipeline (GDPR, DT-006): emits the `@font-face` rules of
 // the theme layer (Archivo / Archivo Narrow and Material Icons). Called
@@ -18,6 +19,13 @@
 
 html {
   height: 100%;
+  // Keeps keyboard focus and the skip link's target below the sticky header.
+  scroll-padding-top: calc(layout.$header-height-wide + var(--space-6));
+
+  @media (max-width: layout.$compact-max) {
+    scroll-padding-top: calc(layout.$header-height-compact + var(--space-6));
+  }
+
   @include club-theme.apply-color-and-density;
   // DT-031 brand tokens (`--pumas-*`, `--space-*`, `--radius-*`,
   // `--shadow-*`, `--focus-ring`, `--font-sans` / `--font-label`…), see

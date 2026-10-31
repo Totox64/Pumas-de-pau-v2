@@ -1,4 +1,4 @@
-import { CLUB_TIME_ZONE, clubNow, clubToday } from './club-time';
+import { CLUB_TIME_ZONE, addDays, clubNow, clubToday } from './club-time';
 
 describe('club-time (date et heure du club, Europe/Paris)', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -67,5 +67,12 @@ describe('club-time (date et heure du club, Europe/Paris)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('addDays enjambe fin de mois, fin d’année et année bissextile', () => {
+    expect(addDays('2026-10-31', 6)).toBe('2026-11-06');
+    expect(addDays('2026-12-29', 6)).toBe('2027-01-04');
+    expect(addDays('2028-02-27', 3)).toBe('2028-03-01');
+    expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
   });
 });

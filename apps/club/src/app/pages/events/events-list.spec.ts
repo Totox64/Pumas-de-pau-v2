@@ -17,6 +17,7 @@ const item = (
     meetingAt: null,
     location: null,
     notes: null,
+    isPrivate: false,
     createdAt: '',
     updatedAt: '',
     ...p,
@@ -77,6 +78,26 @@ function setupWith(items: EventListItemDto[], compact = false) {
   fixture.detectChanges();
   return { fixture, el, host };
 }
+
+describe('EventsList — événement privé', () => {
+  it.each([
+    ['ligne', false],
+    ['carte', true],
+  ])(
+    'l’icône Privé n’apparaît que pour un événement privé (%s)',
+    (_, compact) => {
+      const { el } = setupWith(
+        [item({ id: 'p', isPrivate: true }), item({ id: 'q' })],
+        compact,
+      );
+      const icons = el.querySelectorAll('[data-testid="private"]');
+      expect(icons).toHaveLength(1);
+      expect(icons[0].getAttribute('aria-label')).toBe('Privé');
+      expect(icons[0].getAttribute('aria-hidden')).toBe('false');
+      expect(icons[0].textContent).toContain('visibility_off');
+    },
+  );
+});
 
 describe('EventsList', () => {
   it('groupe par jour, marque Aujourd’hui, dérive le libellé, affiche lieu et RDV seulement s’ils existent', () => {

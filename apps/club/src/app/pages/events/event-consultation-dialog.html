@@ -8,6 +8,16 @@
       <span class="cons__lock"
         ><mat-icon inline>lock</mat-icon> Verrouillé</span
       >
+      } @if (event.isPrivate) {
+      <mat-icon
+        class="cons__private"
+        data-testid="private"
+        aria-label="Privé"
+        aria-hidden="false"
+        role="img"
+        inline
+        >visibility_off</mat-icon
+      >
       }
     </p>
     <h2 mat-dialog-title class="dlg__title">{{ label }}</h2>

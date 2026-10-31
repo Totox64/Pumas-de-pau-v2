@@ -13,6 +13,7 @@ const EVENT: EventDto = {
   meetingAt: null,
   location: 'Stade municipal de Nay',
   notes: null,
+  isPrivate: false,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,

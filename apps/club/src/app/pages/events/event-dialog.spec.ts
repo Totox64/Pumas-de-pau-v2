@@ -63,6 +63,7 @@ const EVENT: EventDto = {
   meetingAt: '2026-09-26T11:30',
   location: 'Nay',
   notes: null,
+  isPrivate: false,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -217,6 +218,7 @@ describe('EventDialog — création', () => {
       meetingAt: null,
       location: 'Stade',
       notes: null,
+      isPrivate: false,
     });
     req.flush({ event: { ...EVENT, id: 'new' } });
     expect(close).toHaveBeenCalledWith({
@@ -383,6 +385,41 @@ describe('EventDialog — officiels', () => {
   });
 });
 
+describe('EventDialog — événement privé', () => {
+  const checkbox = (el: HTMLElement) =>
+    el.querySelector('[data-testid="is-private"] input') as HTMLInputElement;
+
+  it('la case « Événement privé » est décochée par défaut et envoyée dans le corps', () => {
+    const { c, el, http } = setup();
+    expect(checkbox(el).checked).toBe(false);
+    expect(el.textContent).toContain('Événement privé');
+    c['save']();
+    expect(http.expectOne('/api/events').request.body.isPrivate).toBe(false);
+  });
+
+  it('cocher la case envoie isPrivate: true', () => {
+    const { c, fixture, el, http } = setup();
+    checkbox(el).click();
+    fixture.detectChanges();
+    c['save']();
+    expect(http.expectOne('/api/events').request.body.isPrivate).toBe(true);
+  });
+
+  it('un événement privé ouvre le dialogue case cochée ; la décocher envoie isPrivate: false', () => {
+    const { c, fixture, el, http } = setup({
+      mode: 'edit',
+      event: { ...EVENT, isPrivate: true },
+    });
+    expect(checkbox(el).checked).toBe(true);
+    checkbox(el).click();
+    fixture.detectChanges();
+    c['save']();
+    expect(
+      http.expectOne(`/api/events/${EVENT.id}`).request.body.isPrivate,
+    ).toBe(false);
+  });
+});
+
 describe('EventDialog — volet officiels (DF-010)', () => {
   function pickType(
     fixture: { detectChanges(): void },
@@ -439,6 +476,7 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       meetingAt: null,
       location: null,
       notes: null,
+      isPrivate: false,
       createdAt: '',
       updatedAt: '',
     };

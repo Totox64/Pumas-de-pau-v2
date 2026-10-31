@@ -1,5 +1,6 @@
-import { EMPTY_REQUIREMENT } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, eventLabel } from '@pumas/shared-contracts';
 import type {
+  PublicEventDto,
   EventDto,
   EventInput,
   EventsQuery,
@@ -34,6 +35,7 @@ interface EventRow {
   meeting_at: string | null;
   location: string | null;
   notes: string | null;
+  is_private: number;
   created_at: string;
   updated_at: string;
 }
@@ -96,6 +98,7 @@ export function toEventDto(
     meetingAt: row.meeting_at,
     location: row.location,
     notes: row.notes,
+    isPrivate: row.is_private === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -112,6 +115,34 @@ export function toEventDto(
   }
   const training: TrainingEventDto = { ...base, type: 'entrainement' };
   return training;
+}
+
+/** Public showcase listing (DT-051): non-private events of the window, with the team name. */
+const SELECT_PUBLIC_EVENTS =
+  'SELECT e.id, e.type, e.title, e.starts_at, e.ends_at, e.location, t.name AS team_name FROM events e JOIN teams t ON t.id = e.team_id WHERE e.is_private = 0 AND e.starts_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at, t.name, e.id';
+
+export interface PublicEventRow {
+  id: string;
+  type: string;
+  title: string | null;
+  starts_at: string;
+  ends_at: string;
+  location: string | null;
+  team_name: string;
+}
+
+/** Anonymous projection: exactly the seven `PublicEventDto` fields. */
+export function toPublicEventDto(row: PublicEventRow): PublicEventDto {
+  const type = row.type === 'match' ? 'match' : 'entrainement';
+  return {
+    id: row.id,
+    type,
+    title: eventLabel({ type, title: row.title }, row.team_name),
+    teamName: row.team_name,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    location: row.location,
+  };
 }
 
 export class EventRepository {
@@ -137,7 +168,7 @@ export class EventRepository {
     const statements = [
       this.db
         .prepare(
-          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .bind(
           id,
@@ -149,6 +180,7 @@ export class EventRepository {
           input.meetingAt,
           input.location,
           input.notes,
+          (input.isPrivate ?? false) ? 1 : 0,
         ),
     ];
     if (input.type === 'match' && seed)
@@ -193,6 +225,15 @@ export class EventRepository {
       .map((r) => toEventDto(r, officialsBy.get(r.id) ?? null));
   }
 
+  /** Public events starting in `[from, to]` (club time), sorted by start then team name. */
+  async listPublic(from: string, to: string): Promise<PublicEventDto[]> {
+    const { results } = await this.db
+      .prepare(SELECT_PUBLIC_EVENTS)
+      .bind(from, to)
+      .all<PublicEventRow>();
+    return results.map(toPublicEventDto);
+  }
+
   /**
    * `proposal` non-null: writes the team proposal of a pending facet
    * (training -> match: new pending row; team change of a pending match:
@@ -209,7 +250,7 @@ export class EventRepository {
     const statements = [
       this.db
         .prepare(
-          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         )
         .bind(
           input.teamId,
@@ -220,6 +261,7 @@ export class EventRepository {
           input.meetingAt,
           input.location,
           input.notes,
+          (input.isPrivate ?? existing.isPrivate) ? 1 : 0,
           id,
         ),
     ];

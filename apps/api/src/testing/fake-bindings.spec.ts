@@ -83,7 +83,7 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
 
 describe('FakeD1Database — events', () => {
   const INSERT_EVENT =
-    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
   it('insère, lit par id, met à jour et supprime un événement', async () => {
     const db = new FakeD1Database();
@@ -99,6 +99,7 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     const row = await db
@@ -109,7 +110,7 @@ describe('FakeD1Database — events', () => {
     expect(row?.created_at).toMatch(/Z$/);
     await db
       .prepare(
-        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
       )
       .bind(
         't1',
@@ -120,6 +121,7 @@ describe('FakeD1Database — events', () => {
         '2026-09-26T12:00',
         'Nay',
         'notes',
+        1,
         'e1',
       )
       .run();
@@ -152,6 +154,7 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     await db
@@ -166,6 +169,7 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     await db
@@ -180,6 +184,7 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     const { results } = await db
@@ -199,7 +204,7 @@ describe('FakeD1Database — events', () => {
 
 describe('FakeD1Database — officiels', () => {
   const INSERT_EVENT =
-    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
   const UPSERT_MATCH =
     'INSERT INTO match_officials (event_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
   const UPSERT_RESPONSE =
@@ -311,6 +316,7 @@ describe('FakeD1Database — officiels', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     await db.prepare(UPSERT_MATCH).bind('e1', 2, 1, 1, 1).run();
@@ -354,6 +360,7 @@ describe('FakeD1Database — officiels', () => {
         null,
         null,
         null,
+        0,
       )
       .run();
     await db

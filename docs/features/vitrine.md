@@ -2,9 +2,10 @@
 
 ## Résumé
 Le produit est servi sur deux hôtes par environnement : une **vitrine**
-publique (`apps/web`, page « site en construction » dans un cadre commun
-en-tête / pied de page avec un bouton « Espace club ») et l'**espace club** (`apps/club`, l'application PWA), chacun avec son
-projet Pages, le Worker `/api/*` étant routé sur les deux.
+publique (`apps/web`, page d'accueil du club dans un cadre commun
+en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
+(`apps/club`, l'application PWA), chacun avec son projet Pages, le Worker
+`/api/*` étant routé sur les deux.
 
 ## Pourquoi
 Séparer le site public du club de l'application connectée, pour faire évoluer
@@ -12,7 +13,8 @@ la vitrine sans toucher à l'espace club et garder la PWA sur un hôte dédié.
 Chaque hôte reste en same-origin avec l'API, sans CORS (DT-021). Décisions
 liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
-DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre).
+DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
+DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -23,15 +25,16 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
 - **Projets Nx** : `club` (`apps/club`, ex-application unique, PWA) et `web`
   (`apps/web`, sans PWA, donc non installable).
 - **Vitrine** : cadre commun (shell) + pages routées en lazy loading. Routes :
-  `''` (accueil, « site en construction »), `/mentions-legales`,
+  `''` (accueil), `/mentions-legales`,
   `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
   redirigées.
 - **Cadre commun** (`app.html`) : lien d'évitement « Aller au contenu » (donne
   le focus à `<main id="contenu">`), en-tête (`shell/site-header`), `<main
   id="contenu">` contenant le `<router-outlet>`, pied de page
   (`shell/site-footer`). L'en-tête affiche le blason, le nom du club et le
-  bouton « Espace club » ; en mobile il est compact et collé en haut (les
-  ancres des pages légales atterrissent sous lui). Les bandeaux noirs de
+  bouton « Espace club » ; il reste collé en haut au défilement, à toutes les
+  largeurs (plus compact en mobile). Les ancres, le focus clavier et le sommaire
+  des pages légales (en large) se placent sous lui. Les bandeaux noirs de
   l'en-tête et du pied de page couvrent toute la largeur ; leur contenu reste
   aligné sur la colonne de 1180 px des pages (mixin `container`).
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
@@ -39,13 +42,48 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué.
 - **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
   à partir du `title` de la route ; sans `title` (accueil), le nom du club seul.
+- **Accueil** (`pages/home/`, DF-014) : quatre zones empilées, sans slogan.
+  - **Identité** (`home.html`) : bandeau noir avec le logo du club (titre `h1`,
+    texte alternatif « Pumas de Pau ») et la ligne `disciplines` de `SITE_DATA`
+    (masquée si absente).
+  - **Actualités** (`NewsSection`) : les 3 derniers posts Facebook et
+    Instagram, via `GET /api/social/posts?limit=3` (voir
+    [reseaux-sociaux.md](reseaux-sociaux.md)). Le plus récent est mis en
+    avant, les deux autres sont des cartes ; date en français à l'heure du
+    club, titre, image éventuelle (sinon extrait du texte), un lien par réseau
+    ouvert dans un nouvel onglet. Les images viennent du CDN Meta et sont
+    chargées par le navigateur du visiteur (`referrerpolicy="no-referrer"`,
+    DT-006). Squelettes pendant le chargement ; en cas d'erreur de l'API ou
+    d'absence de post, un repli renvoie vers les pages Facebook et Instagram
+    de `SITE_DATA`.
+  - **Cette semaine au club** (`WeekSection`) : les événements publics des
+    7 jours à partir d'aujourd'hui (tous ceux du jour même, terminés ou non), via `GET /api/public/events` (voir
+    [evenements.md](evenements.md)). Groupés par jour (`week-days.ts` :
+    « Aujourd'hui », « Demain », puis le jour de la semaine), dans une piste
+    défilante avec deux boutons « Jours précédents / suivants ». Chaque
+    événement montre l'horaire, le titre, le type (Match / Entraînement),
+    l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
+    (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
+    au chargement, « Aucun entraînement ni match public n'est prévu dans les
+    7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
+    le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
+    du club, jamais du fuseau de l'appareil.
+  - **Venir au club** : adresse (`address`), lien « Voir sur la carte »
+    (`mapUrl`, fiche Google Maps du club, nouvel onglet) et lien
+    `mailto:` de l'e-mail (`email`), chacun masqué s'il est absent de
+    `SITE_DATA`.
+  - Les deux sections de données utilisent `HttpClient` (`withFetch()`, fourni
+    dans `app.config.ts`) sur le préfixe same-origin `/api` (`API_BASE_URL`,
+    DT-021) ; les services sont `SocialPostsApi` et `PublicEventsApi`
+    (`core/api/`).
 - **Navigation** : retour en haut de page à chaque navigation, ancres activées.
 - **Données du site** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
-  par défaut `DEFAULT_SITE_DATA`) : nom du club, adresse, e-mail, URL
+  par défaut `DEFAULT_SITE_DATA`) : nom du club, ligne d'identité
+  (`disciplines`), lien de carte (`mapUrl`), adresse, e-mail, URL
   Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
   champ optionnel absent masque son bloc. Le nom du club alimente aussi
-  l'en-tête et le titre d'onglet. Adresse, e-mail et URL Facebook/Instagram
-  sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
+  l'en-tête et le titre d'onglet. Adresse, lien de carte, e-mail et URL
+  Facebook/Instagram sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
   données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
   dans `MatIconRegistry` au démarrage (`provideBrandIcons()` dans
@@ -122,7 +160,7 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   données », DT-006) : à mettre à jour,
   avec DT-006, si l'adresse change d'hébergeur (un test exige une adresse
   `@gmail.com` tant que la politique cite Gmail). Le nom reste écrit en dur
-  dans l'accueil provisoire, dans le `<title>` de `apps/web/src/index.html`
+  dans le texte alternatif du logo de l'accueil, dans le `<title>` de `apps/web/src/index.html`
   (affiché avant le démarrage de l'application) et dans la section « Propriété
   intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour
   aussi. Un partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
@@ -139,7 +177,17 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   [installation-pwa.md](installation-pwa.md)).
 
 ## Périmètre & limites connues
-- La vitrine n'a qu'une page d'accueil d'attente, sans contenu éditorial.
+- **Seule ressource tierce côté visiteur** : les photos de « Actualités »,
+  chargées depuis le CDN Meta (hors UE). Elles arrivent par l'API et non par
+  les sources de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts`
+  ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
+  DT-006). Ces URL sont signées et périssables côté Meta.
+- L'agenda de l'accueil dépend de la tenue des événements dans l'espace club ;
+  ceux marqués « privé » n'y figurent pas. Un événement du jour déjà terminé
+  reste affiché jusqu'à minuit ; un événement commencé la veille et qui se
+  poursuit après minuit n'y figure plus (la fenêtre porte sur le début).
+- Accueil sans rendu côté serveur (SPA, DT-007) : actualités et agenda
+  apparaissent après deux appels d'API, avec leur état de chargement.
 - Pages légales en brouillon : durées de conservation à compléter (PO-T12) et
   validation du bureau requise avant publication.
 - Partenaires du pied de page encore inconnus (bloc masqué).
@@ -154,11 +202,16 @@ DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-050 (pages dans le cadre)
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
 - `apps/web/src/app/shared/` (`site-data.ts`, `brand-icons.ts`)
-- `apps/web/src/app/pages/` (`home`, `legal`, `not-found`)
+- `apps/web/src/app/core/api/` (`social-posts-api.ts`,
+  `public-events-api.ts`, `api-base-url.ts`)
+- `apps/web/src/app/pages/` (`home` : `home.*`, `news-section.*`,
+  `week-section.*`, `week-days.ts`, `post-date.ts` ; `legal` ; `not-found`)
+- API et contrats : `apps/api/src/routes/public-events.ts`,
+  `libs/shared-contracts/src/lib/public-events.ts`, `social.ts`
 - `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`
 - `apps/club/`, `libs/theme/`
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-050
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DF-014
 
-Dernière mise à jour : 2026-10-26
+Dernière mise à jour : 2026-10-31

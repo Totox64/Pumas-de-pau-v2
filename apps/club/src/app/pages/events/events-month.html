@@ -90,7 +90,16 @@
         [class.month__pill--match]="i.event.type === 'match'"
         (click)="pick($event, i)"
       >
-        @if (pillIconOf(i); as icon) {
+        @if (i.event.isPrivate) {
+        <mat-icon
+          class="month__pill-private"
+          data-testid="private"
+          aria-label="Privé"
+          aria-hidden="false"
+          role="img"
+          >visibility_off</mat-icon
+        >
+        } @if (pillIconOf(i); as icon) {
         <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
         timeOf(i.event.startsAt) }} {{ label(i.event) }}
       </button>
@@ -123,6 +132,15 @@
             (iconOf(i); as icon) {
             <mat-icon class="month__state" [attr.data-icon]="icon"
               >{{ icon }}</mat-icon
+            >
+            }@if (i.event.isPrivate) {
+            <mat-icon
+              class="month__private"
+              data-testid="private"
+              aria-label="Privé"
+              aria-hidden="false"
+              role="img"
+              >visibility_off</mat-icon
             >
             }</span
           >

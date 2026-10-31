@@ -35,3 +35,11 @@ export function clubNow(now: Date = new Date()): string {
 export function clubToday(now: Date = new Date()): string {
   return clubNow(now).slice(0, 10);
 }
+
+/** Adds `days` (possibly negative) to a `YYYY-MM-DD` date; UTC arithmetic, no DST effect. */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}

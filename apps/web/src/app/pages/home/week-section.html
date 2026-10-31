@@ -1,0 +1,84 @@
+<section class="week" aria-labelledby="week-title">
+  @let current = state();
+  <div class="week__inner">
+    <div class="week__head">
+      <h2 id="week-title" class="week__title">Cette semaine au club</h2>
+      <div class="week__tools">
+        @if (current.kind !== 'loading') {
+        <span class="week__period">{{ current.period }}</span>
+        } @if (current.kind === 'ok') {
+        <div class="week__arrows">
+          <button
+            mat-icon-button
+            type="button"
+            class="week__arrow"
+            aria-label="Jours précédents"
+            (click)="scrollTrack(-1)"
+          >
+            <mat-icon>arrow_back</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            class="week__arrow"
+            aria-label="Jours suivants"
+            (click)="scrollTrack(1)"
+          >
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        </div>
+        }
+      </div>
+    </div>
+
+    @switch (current.kind) { @case ('loading') {
+    <div class="week__track week__track--static" aria-hidden="true">
+      @for (n of skeletons; track n) {
+      <div class="week__skeleton" data-testid="week-skeleton"></div>
+      }
+    </div>
+    } @case ('ok') {
+    <div #track class="week__track">
+      @for (day of current.days; track day.date) {
+      <article
+        class="week__day"
+        data-testid="week-day"
+        [class.week__day--today]="day.isToday"
+      >
+        <header class="week__day-head">
+          <span class="week__num">{{ day.dayNumber }}</span>
+          <span class="week__day-text">
+            <span class="week__label">{{ day.label }}</span>
+            <span class="week__month">{{ day.month }}</span>
+          </span>
+        </header>
+        @for (event of day.events; track event.id) {
+        <div class="week__event">
+          <span class="week__time"
+            >{{ timeRange(event.startsAt, event.endsAt) }}</span
+          >
+          <span class="week__event-title">{{ event.title }}</span>
+          <div class="week__meta">
+            <span class="week__type">{{ typeLabel(event.type) }}</span>
+            @if (showTeam(event)) {
+            <span class="week__team">{{ event.teamName }}</span>
+            } @if (event.location) {
+            <span class="week__place"
+              ><mat-icon>place</mat-icon>{{ event.location }}</span
+            >
+            }
+          </div>
+        </div>
+        }
+      </article>
+      }
+    </div>
+    } @case ('empty') {
+    <p class="week__message">
+      Aucun entraînement ni match public n'est prévu dans les 7 prochains jours.
+    </p>
+    } @case ('error') {
+    <p class="week__message">L'agenda est indisponible pour le moment.</p>
+    } }
+  </div>
+</section>

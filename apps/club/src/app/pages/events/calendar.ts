@@ -1,4 +1,4 @@
-import type { EventDto, EventType } from '@pumas/shared-contracts';
+import { addDays, type EventType } from '@pumas/shared-contracts';
 
 /**
  * **Pure** helpers of the Events screen. Event dates are local-time strings
@@ -43,10 +43,6 @@ function toUtc(date: string): number {
 export const dateOf = (dt: string): string => dt.slice(0, 10);
 export const timeOf = (dt: string): string => dt.slice(11, 16);
 export const monthOf = (date: string): string => date.slice(0, 7);
-
-export function addDays(date: string, days: number): string {
-  return toDate(toUtc(date) + days * 86_400_000);
-}
 
 export function addMonths(month: string, delta: number): string {
   const y = Number(month.slice(0, 4));
@@ -113,19 +109,8 @@ export function groupByDay<T>(
   return groups;
 }
 
-export function typeLabel(type: EventType): string {
-  return type === 'match' ? 'Match' : 'Entraînement';
-}
-
 export function typeLabelShort(type: EventType): string {
   return type === 'match' ? 'Match' : 'Entraîn.';
-}
-
-export function eventLabel(
-  event: Pick<EventDto, 'type' | 'title'>,
-  teamName: string,
-): string {
-  return event.title ?? `${typeLabel(event.type)} ${teamName}`;
 }
 
 const capitalize = (s: string): string =>

@@ -1,6 +1,11 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
+import {
+  eventLabel,
+  typeLabel,
+  type EventDto,
+  type EventListItemDto,
+} from '@pumas/shared-contracts';
 import {
   eventStateIcon,
   myStatus,
@@ -10,12 +15,10 @@ import type { MyStatus } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import {
   dateOf,
-  eventLabel,
   formatDayLong,
   formatDayShort,
   groupByDay,
   timeOf,
-  typeLabel,
   typeLabelShort,
 } from './calendar';
 

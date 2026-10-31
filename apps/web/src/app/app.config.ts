@@ -1,4 +1,5 @@
 import { DOCUMENT, ViewportScroller } from '@angular/common';
+import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
@@ -16,9 +17,10 @@ import { provideBrandIcons } from './shared/brand-icons';
 
 // Mirrors `$compact-max` in `shared/styles/_layout.scss`.
 const COMPACT_MEDIA_QUERY = '(max-width: 959.98px)';
-// Compact: the 64 px sticky header (`site-header.scss`) plus 24 px of air.
+// The sticky header (`$header-height-*` in `shared/styles/_layout.scss`) plus
+// 24 px of air, same as `scroll-padding-top` in `styles.scss`.
 const COMPACT_ANCHOR_OFFSET: [number, number] = [0, 88];
-const WIDE_ANCHOR_OFFSET: [number, number] = [0, 24];
+const WIDE_ANCHOR_OFFSET: [number, number] = [0, 96];
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -33,7 +35,7 @@ export const appConfig: ApplicationConfig = {
     ),
     // Browser tab title: "Title · <club name>".
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
-    // Anchors land below the sticky compact header.
+    // Anchors land below the sticky header.
     provideAppInitializer(() => {
       const compact =
         inject(DOCUMENT).defaultView?.matchMedia?.(COMPACT_MEDIA_QUERY);
@@ -42,5 +44,6 @@ export const appConfig: ApplicationConfig = {
       );
     }),
     provideBrandIcons(),
+    provideHttpClient(withFetch()),
   ],
 };

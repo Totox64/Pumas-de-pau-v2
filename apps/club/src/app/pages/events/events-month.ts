@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import type { EventDto, EventListItemDto } from '@pumas/shared-contracts';
+import {
+  eventLabel,
+  type EventDto,
+  type EventListItemDto,
+} from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
   eventStateIcon,
@@ -24,7 +28,6 @@ import {
   WEEKDAYS_SHORT,
   addMonths,
   dateOf,
-  eventLabel,
   formatDayLong,
   formatMonthTitle,
   monthCells,

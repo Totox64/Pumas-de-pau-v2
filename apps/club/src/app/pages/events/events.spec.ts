@@ -55,6 +55,7 @@ const ev = (p: Partial<EventDto>): EventDto =>
     meetingAt: null,
     location: null,
     notes: null,
+    isPrivate: false,
     createdAt: '',
     updatedAt: '',
     ...p,

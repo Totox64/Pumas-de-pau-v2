@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '26 octobre 2026',
+  updatedOn: '31 octobre 2026',
   sections: [
     {
       id: 'responsable',
@@ -32,6 +32,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Le site vitrine ne collecte aucune donnée personnelle. Il ne dépose aucun cookie et n'utilise aucun outil de mesure d'audience.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les photos de la section « Actualités » sont chargées par votre navigateur depuis les serveurs de Meta Platforms (Facebook et Instagram), situés hors de l'Union européenne. Meta reçoit alors votre adresse IP et l'adresse de l'image, rien d'autre ; aucune donnée de l'application ne lui est transmise. Ce chargement repose sur l'intérêt légitime de l'association à informer sur la vie du club.",
           ],
         },
         {
@@ -100,7 +106,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'list',
           items: [
             'Notifications push : le contenu transite chiffré par le service du navigateur.',
-            "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application.",
+            "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application ; les photos des publications sont chargées par votre navigateur depuis les serveurs de Meta, qui reçoit votre adresse IP.",
           ],
         },
         {

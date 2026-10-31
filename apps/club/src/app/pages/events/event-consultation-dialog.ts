@@ -16,6 +16,8 @@ import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
   OFFICIAL_POSTS,
+  eventLabel,
+  typeLabel,
 } from '@pumas/shared-contracts';
 import type {
   EventListItemDto,
@@ -39,13 +41,7 @@ import {
   staffingLabel,
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import {
-  dateOf,
-  eventLabel,
-  formatDayFull,
-  timeOf,
-  typeLabel,
-} from './calendar';
+import { dateOf, formatDayFull, timeOf } from './calendar';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { eventDeleteConfirmation } from './event-delete-confirmation';
 

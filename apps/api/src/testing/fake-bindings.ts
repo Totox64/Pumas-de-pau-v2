@@ -77,6 +77,7 @@ export interface EventRow {
   meeting_at: string | null;
   location: string | null;
   notes: string | null;
+  is_private: number;
   created_at: string;
   updated_at: string;
 }
@@ -366,6 +367,36 @@ export class FakeStatement {
         .sort(
           (x, y) =>
             x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
+        );
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT e.id, e.type, e.title')) {
+      const [from, to] = a as [string, string];
+      const rows = db.events
+        .filter(
+          (e) => e.is_private === 0 && e.starts_at >= from && e.starts_at <= to,
+        )
+        .flatMap((e) => {
+          const team = db.teams.find((t) => t.id === e.team_id);
+          return team
+            ? [
+                {
+                  id: e.id,
+                  type: e.type,
+                  title: e.title,
+                  starts_at: e.starts_at,
+                  ends_at: e.ends_at,
+                  location: e.location,
+                  team_name: team.name,
+                },
+              ]
+            : [];
+        })
+        .sort(
+          (x, y) =>
+            x.starts_at.localeCompare(y.starts_at) ||
+            x.team_name.localeCompare(y.team_name) ||
+            x.id.localeCompare(y.id),
         );
       return { results: rows as T[] };
     }
@@ -855,6 +886,7 @@ export class FakeStatement {
         meetingAt,
         location,
         notes,
+        isPrivate,
       ] = a as [
         string,
         string,
@@ -865,6 +897,7 @@ export class FakeStatement {
         string | null,
         string | null,
         string | null,
+        number,
       ];
       db.events.push({
         id,
@@ -876,6 +909,7 @@ export class FakeStatement {
         meeting_at: meetingAt,
         location,
         notes,
+        is_private: isPrivate,
         created_at: ts,
         updated_at: ts,
       });
@@ -891,6 +925,7 @@ export class FakeStatement {
         meetingAt,
         location,
         notes,
+        isPrivate,
         id,
       ] = a as [
         string,
@@ -901,6 +936,7 @@ export class FakeStatement {
         string | null,
         string | null,
         string | null,
+        number,
         string,
       ];
       const row = db.events.find((r) => r.id === id);
@@ -913,6 +949,7 @@ export class FakeStatement {
         row.meeting_at = meetingAt;
         row.location = location;
         row.notes = notes;
+        row.is_private = isPrivate;
         row.updated_at = ts;
       }
       return { success: true };

@@ -1,14 +1,13 @@
-import { EVENT_ERROR_CODES, type EventDto } from '@pumas/shared-contracts';
+import {
+  EVENT_ERROR_CODES,
+  eventLabel,
+  typeLabel,
+  type EventDto,
+} from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
-import {
-  dateOf,
-  eventLabel,
-  formatDayFull,
-  timeOf,
-  typeLabel,
-} from './calendar';
+import { dateOf, formatDayFull, timeOf } from './calendar';
 
 /**
  * Delete confirmation of an event (design screen 04, shared dialog DT-047):

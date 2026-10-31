@@ -107,25 +107,26 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DF-004, DT-038, DT-049 ·
+- 2026-08-09 · actée (révisée 2026-10-31) · liens : DF-001, DF-004, DT-038, DT-049 ·
   arbitrage humain
-- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 =
-  Europe, aucun service hors-UE). L'autorisation (`requireAuth`, `requireRole`,
-  contrôle par ressource) est appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
-  détenues par l'application **jamais servies à un visiteur non authentifié**.
-  Deux **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC
-  8291), le push service potentiellement hors UE ne voit qu'endpoint, IP et
-  horodatage ; **relais Meta (DT-049)**, lecture seule du contenu publié par le
-  club, rien persisté hors UE ni envoyé à Meta. À part, hors application : la **messagerie du club** (Gmail,
-  hors UE ; Data Privacy Framework et clauses contractuelles types), déclarée
-  dans la politique de confidentialité.
+- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
+  service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
+  appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
+  l'application **jamais servies à un visiteur non authentifié**. Deux **exceptions encadrées** :
+  **Web Push (DT-038)**, contenu chiffré (RFC 8291), le push service potentiellement hors UE ne
+  voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule par le Worker du
+  contenu que le club publie lui-même, rien persisté hors UE, aucune donnée de l'application
+  envoyée à Meta, et cette exception couvre **les photos de ces publications rendues publiques, chargées par le
+  navigateur du visiteur depuis le CDN Meta (`referrerpolicy=no-referrer`), seule ressource
+  tierce autorisée côté visiteur, déclarée dans la politique de confidentialité**. À part, hors application : la
+  **messagerie du club** (Gmail, hors UE ; Data Privacy Framework et clauses contractuelles
+  types), déclarée dans la politique de confidentialité.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
-- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ;
-  messagerie hébergée en UE (boîte Gmail existante du club conservée à ce stade).
-- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception
-  reste bornée à son canal, jamais un précédent pour d'autres données ; les
-  publications du club sur ses réseaux relèvent de sa politique de publication
-  (droit à l'image), pas de ce filtre.
+- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ; messagerie
+  hébergée en UE (boîte Gmail existante du club conservée à ce stade).
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à
+  son canal, jamais un précédent ; les publications du club relèvent de sa politique de
+  publication (droit à l'image), pas de ce filtre.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain
@@ -866,7 +867,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-049] Relais des réseaux sociaux : passe-plat Meta avec cache de bord
-- 2026-10-24 · actée · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
+- 2026-10-24 · actée (révisée 2026-10-31) · liens : DT-002, DT-006, DT-011, DT-027, PO-T2 · arbitrage humain
 - **Décision** : `GET /api/social/posts`, public, lit à la demande les posts de la Page
   Facebook et les médias Instagram du club via l'API Graph Meta v26.0 (20 par réseau, 10
   images par album ou carrousel) et écarte les items incomplets. Un post publié sur les deux
@@ -881,10 +882,10 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : D1 + Cron (inutile en passe-plat) ; KV (288 écritures/jour/env sur un quota de
   1 000 partagé avec les sessions, DT-002) ; plugin ou iframe Facebook (visiteurs exposés à
   Meta) ; réponse partielle (masquerait la panne) ; comparer le texte entier (légendes adaptées).
-- **Impact** : cache par point de présence, inactif sur `*.workers.dev`. **Dette DT-006** :
-  `images` sur le CDN Meta, hors UE, URL signées et périssables : à rapatrier (R2 ou proxy)
-  avant tout affichage public ; la page de test `/feed` les montre aux seuls comptes connectés,
-  exposition acceptée en phase de test. Version Graph à monter avant son retrait (~2 ans).
+- **Impact** : cache par point de présence, inactif sur `*.workers.dev`. `images` sur le CDN
+  Meta, servies telles quelles au navigateur du visiteur (révision DT-006 du 2026-10-31) ;
+  paramètre `limit` (1 à 40) appliqué après le cache de bord. Version Graph à monter avant son
+  retrait (~2 ans).
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
 - 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
@@ -906,6 +907,24 @@ courant**, pas l'historique du raisonnement.
   `pages/**` ; toute route, imbriquée comprise, charge une page de `pages/` sans
   outlet) ; les gates bloquent une page hors règle.
 
+### [DT-051] Endpoint public des événements
+- 2026-10-31 · actée · liens : DF-014, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
+- **Décision** : `GET /api/public/events` sans authentification renvoie une projection
+  anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
+  location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours à partir de minuit
+  du jour (`clubNow()`) : tous les événements du jour, terminés ou non. La colonne `events.is_private` (défaut 0) retire un événement de la vitrine ;
+  `isPrivate` est optionnel à l'écriture (absent : `false` en création, inchangé en
+  modification, compatibilité PWA). Le libellé dérivé est calculé côté API (`eventLabel` /
+  `typeLabel` dans le contrat partagé).
+- **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs,
+  convocations, notes) ni dépendre d'une session.
+- **Écarté** : réutiliser `GET /events` avec un rôle `public` (un oubli de filtre exposerait
+  des données internes) ; fenêtre paramétrable (surface et variantes de cache inutiles) ;
+  marqueur « public » opt-in (agenda vide tant que le bureau ne le coche pas).
+- **Impact** : toute évolution des champs publics passe par `PublicEventDto` ; une lecture D1
+  par appel non servi par le navigateur, cache navigateur de 60 s, pas de cache de bord ;
+  migration additive de `events`.
+
 ---
 
 ## Points ouverts / différés
@@ -913,7 +932,7 @@ courant**, pas l'historique du raisonnement.
 | Id | Sujet | État |
 |----|-------|------|
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
-| PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; images hors CDN Meta (R2/proxy) et persistance différées |
+| PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; persistance différée |
 | PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle ; hôtes `pumasdepau.com` / `club.pumasdepau.com`, autre zone (DT-024) |
 | PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader au prochain chantier de l'espace club ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |

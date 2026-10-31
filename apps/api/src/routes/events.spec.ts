@@ -1825,3 +1825,80 @@ describe('diplômes périmés', () => {
     expect(user.diplomas).toEqual(['SF1']);
   });
 });
+
+describe('marqueur privé — POST / PUT /events (DF-014, DT-051)', () => {
+  type Res = { event: { id: string; isPrivate: boolean } };
+
+  it('POST sans isPrivate crée un événement public ; avec isPrivate: true un événement privé', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const pub = await body<Res>(
+      await admin('/api/events', json('POST', INPUT)),
+    );
+    expect(pub.event.isPrivate).toBe(false);
+    expect(h.db.events.find((r) => r.id === pub.event.id)?.is_private).toBe(0);
+    const priv = await body<Res>(
+      await admin('/api/events', json('POST', { ...INPUT, isPrivate: true })),
+    );
+    expect(priv.event.isPrivate).toBe(true);
+    expect(h.db.events.find((r) => r.id === priv.event.id)?.is_private).toBe(1);
+  });
+
+  it('PUT sans isPrivate conserve la valeur existante (jamais rendu public en silence)', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const created = await body<Res>(
+      await admin('/api/events', json('POST', { ...INPUT, isPrivate: true })),
+    );
+    const res = await admin(
+      `/api/events/${created.event.id}`,
+      json('PUT', { ...INPUT, title: 'Modifié' }),
+    );
+    expect(res.status).toBe(200);
+    expect((await body<Res>(res)).event.isPrivate).toBe(true);
+  });
+
+  it('PUT avec isPrivate: false rend public ; isPrivate non booléen → 400 VALIDATION_ERROR', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const created = await body<Res>(
+      await admin('/api/events', json('POST', { ...INPUT, isPrivate: true })),
+    );
+    const url = `/api/events/${created.event.id}`;
+    const made = await admin(url, json('PUT', { ...INPUT, isPrivate: false }));
+    expect(made.status).toBe(200);
+    expect((await body<Res>(made)).event.isPrivate).toBe(false);
+    for (const bad of ['true', 1, null]) {
+      const res = await admin(url, json('PUT', { ...INPUT, isPrivate: bad }));
+      expect(res.status).toBe(400);
+      expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+        'VALIDATION_ERROR',
+      );
+    }
+    const post = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, isPrivate: 'oui' }),
+    );
+    expect(post.status).toBe(400);
+  });
+
+  it('un match verrouillé accepte le changement de isPrivate seul', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const match: EventInput = {
+      ...INPUT,
+      type: 'match',
+      startsAt: '2026-09-26T13:00',
+      endsAt: '2026-09-26T15:00',
+    };
+    const m = await h.events.create(match, validated(REQ));
+    h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at =
+      '2026-09-22T16:42:00.000Z';
+    const res = await admin(
+      `/api/events/${m.id}`,
+      json('PUT', { ...match, isPrivate: true }),
+    );
+    expect(res.status).toBe(200);
+    expect((await body<Res>(res)).event.isPrivate).toBe(true);
+  });
+});

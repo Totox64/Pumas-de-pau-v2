@@ -256,6 +256,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
       meeting_at: null,
       location: null,
       notes: null,
+      is_private: 0,
       created_at: '',
       updated_at: '',
     });

@@ -41,6 +41,8 @@ export interface SocialPostsResponse {
 }
 
 export const SOCIAL_ERROR_CODES = {
+  /** Invalid query parameter, e.g. `limit` (400). */
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
   /** No Meta access token on this environment (503). */
   NOT_CONFIGURED: 'SOCIAL_NOT_CONFIGURED',
   /** Meta refused or did not answer (502). */
@@ -53,3 +55,6 @@ export type SocialErrorCode =
 /** Upper bound of a derived title, in characters (code points), ellipsis
  * included. */
 export const SOCIAL_TITLE_MAX_LENGTH = 80;
+
+/** Upper bound of the `limit` query parameter of `GET /social/posts`. */
+export const SOCIAL_POSTS_LIMIT_MAX = 40;
