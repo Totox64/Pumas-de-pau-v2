@@ -67,10 +67,10 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
     du club, jamais du fuseau de l'appareil.
-  - **Venir au club** : adresse (`address`) et lien `mailto:` de l'e-mail
-    (`email`), chacun masqué s'il est absent de `SITE_DATA`. Le lien « Voir sur
-    la carte » (`mapUrl`) n'est affiché que si `mapUrl` est renseigné ; il ne
-    l'est pas aujourd'hui, donc le lien est masqué.
+  - **Venir au club** : adresse (`address`), lien « Voir sur la carte »
+    (`mapUrl`, recherche Google Maps sur l'adresse, nouvel onglet) et lien
+    `mailto:` de l'e-mail (`email`), chacun masqué s'il est absent de
+    `SITE_DATA`.
   - Les deux sections de données utilisent `HttpClient` (`withFetch()`, fourni
     dans `app.config.ts`) sur le préfixe same-origin `/api` (`API_BASE_URL`,
     DT-021) ; les services sont `SocialPostsApi` et `PublicEventsApi`
@@ -78,7 +78,7 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
 - **Navigation** : retour en haut de page à chaque navigation, ancres activées.
 - **Données du site** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, ligne d'identité
-  (`disciplines`), lien de carte (`mapUrl`, non fourni), adresse, e-mail, URL
+  (`disciplines`), lien de carte (`mapUrl`), adresse, e-mail, URL
   Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
   champ optionnel absent masque son bloc. Le nom du club alimente aussi
   l'en-tête et le titre d'onglet. Adresse, e-mail et URL Facebook/Instagram
@@ -181,7 +181,6 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   les sources de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts`
   ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
   DT-006). Ces URL sont signées et périssables côté Meta.
-- Lien « Voir sur la carte » masqué tant que `mapUrl` n'est pas fourni.
 - L'agenda de l'accueil dépend de la tenue des événements dans l'espace club ;
   ceux marqués « privé » n'y figurent pas.
 - Accueil sans rendu côté serveur (SPA, DT-007) : actualités et agenda

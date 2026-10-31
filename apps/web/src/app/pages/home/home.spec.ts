@@ -35,7 +35,7 @@ describe('Home — identité et Venir au club', () => {
     expect(logo?.getAttribute('src')).toBe('/theme/logo/pumas-lockup-dark.svg');
     expect(logo?.getAttribute('alt')).toBe('Pumas de Pau');
     expect(el.querySelector('.hero__line')?.textContent?.trim()).toBe(
-      'Club de baseball et softball · Pau – Bizanos',
+      'Club de baseball et softball · Pumas de Pau',
     );
   });
 
@@ -57,7 +57,7 @@ describe('Home — identité et Venir au club', () => {
     expect(text).not.toContain('Site en construction');
     expect(
       el.querySelector('.hero')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('Club de baseball et softball · Pau – Bizanos');
+    ).toBe('Club de baseball et softball · Pumas de Pau');
     expect(el.querySelector('#visit-title')?.textContent?.trim()).toBe(
       'Venir au club',
     );
@@ -72,11 +72,21 @@ describe('Home — identité et Venir au club', () => {
     expect(map?.getAttribute('target')).toBe('_blank');
     expect(map?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(map?.textContent).toContain('Voir sur la carte');
+    expect(map?.querySelector('mat-icon[iconPositionEnd]')).not.toBeNull();
     const mail = visit?.querySelector<HTMLAnchorElement>('.visit__mail');
     expect(mail?.getAttribute('href')).toBe(
       `mailto:${DEFAULT_SITE_DATA.email}`,
     );
     expect(mail?.textContent).toContain(DEFAULT_SITE_DATA.email);
+  });
+
+  it('par défaut, le lien carte ouvre Google Maps sur l’adresse du club', () => {
+    const mapUrl = new URL(DEFAULT_SITE_DATA.mapUrl ?? '');
+    expect(mapUrl.origin + mapUrl.pathname).toBe(
+      'https://www.google.com/maps/search/',
+    );
+    expect(mapUrl.searchParams.get('api')).toBe('1');
+    expect(mapUrl.searchParams.get('query')).toBe(DEFAULT_SITE_DATA.address);
   });
 
   it('sans mapUrl, le lien carte est absent ; sans email, le lien e-mail est absent', () => {
