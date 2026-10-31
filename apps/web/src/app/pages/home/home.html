@@ -1,10 +1,42 @@
-<section class="home">
-  <div class="home__copy">
-    <p class="kicker">Site en construction</p>
-    <h1>Pumas de Pau</h1>
-    <p class="home__lead">Le nouveau site du club est en construction.</p>
+<section class="hero">
+  <div class="hero__inner">
+    <h1 class="hero__title">
+      <img
+        src="/theme/logo/pumas-lockup-dark.svg"
+        alt="Pumas de Pau"
+        width="264"
+      />
+    </h1>
+    <span class="hero__rule" aria-hidden="true"></span>
+    @if (data.disciplines) {
+    <p class="hero__line">{{ data.disciplines }}</p>
+    }
   </div>
-  <div class="home__visual">
-    <img src="/theme/logo/pumas-lockup-light.svg" alt="Logo des Pumas de Pau" />
+</section>
+
+<section class="visit" aria-labelledby="visit-title">
+  <div class="visit__where">
+    <h2 id="visit-title" class="kicker">Venir au club</h2>
+    @if (data.address) {
+    <p class="visit__address">
+      <mat-icon class="visit__pin">place</mat-icon>{{ data.address }}
+    </p>
+    }
+  </div>
+  <div class="visit__actions">
+    @if (data.mapUrl) {
+    <a
+      mat-flat-button
+      class="visit__map"
+      [href]="data.mapUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Voir sur la carte <mat-icon>open_in_new</mat-icon></a
+    >
+    } @if (data.email) {
+    <a mat-stroked-button class="visit__mail" [href]="'mailto:' + data.email"
+      ><mat-icon>mail</mat-icon>{{ data.email }}</a
+    >
+    }
   </div>
 </section>
