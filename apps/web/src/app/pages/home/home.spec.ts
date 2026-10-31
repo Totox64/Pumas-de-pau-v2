@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { provideBrandIcons } from '../../shared/brand-icons';
 import { DEFAULT_SITE_DATA, SITE_DATA, SiteData } from '../../shared/site-data';
 import { Home } from './home';
 
@@ -83,5 +87,82 @@ describe('Home — identité et Venir au club', () => {
     const el = render();
     expect(el.querySelector('main')).toBeNull();
     expect(el.textContent).not.toContain('Espace club');
+  });
+});
+
+describe('Home — indépendance des zones', () => {
+  const POSTS_URL = '/api/social/posts?limit=3';
+  const EVENTS_URL = '/api/public/events';
+  const EVENTS = {
+    from: '2026-10-31T14:05',
+    to: '2026-11-06T23:59',
+    events: [
+      {
+        id: 'e1',
+        type: 'entrainement',
+        title: 'Entraînement 12U',
+        teamName: '12U',
+        startsAt: '2026-10-31T18:00',
+        endsAt: '2026-10-31T20:00',
+        location: null,
+      },
+    ],
+  };
+  const POSTS = {
+    posts: [
+      {
+        id: 'p1',
+        publishedAt: '2026-10-28T10:00:00.000Z',
+        title: 'Titre p1',
+        text: 'Texte p1',
+        images: [],
+        links: [{ network: 'facebook', permalink: 'https://fb.example/p1' }],
+      },
+    ],
+  };
+
+  function setup() {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SITE_DATA, useValue: DEFAULT_SITE_DATA },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideBrandIcons(),
+      ],
+    });
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    return {
+      fixture,
+      http: TestBed.inject(HttpTestingController),
+      el: fixture.nativeElement as HTMLElement,
+    };
+  }
+
+  it('l’échec des publications ne masque pas la semaine, et inversement', () => {
+    const failedPosts = setup();
+    failedPosts.http
+      .expectOne(POSTS_URL)
+      .flush({}, { status: 502, statusText: 'x' });
+    failedPosts.http.expectOne(EVENTS_URL).flush(EVENTS);
+    failedPosts.fixture.detectChanges();
+    expect(
+      failedPosts.el.querySelector('[data-testid="week-day"]'),
+    ).not.toBeNull();
+    expect(failedPosts.el.querySelector('.news__fallback')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    const failedEvents = setup();
+    failedEvents.http.expectOne(POSTS_URL).flush(POSTS);
+    failedEvents.http
+      .expectOne(EVENTS_URL)
+      .flush({}, { status: 500, statusText: 'x' });
+    failedEvents.fixture.detectChanges();
+    expect(
+      failedEvents.el.querySelector('[data-testid="news-main"]'),
+    ).not.toBeNull();
+    expect(
+      failedEvents.el.querySelector('.week__message')?.textContent,
+    ).toContain("L'agenda est indisponible");
   });
 });

@@ -1,0 +1,266 @@
+@use '../../shared/styles/layout';
+
+.week {
+  background: var(--grey-50);
+  border-block: 1px solid var(--grey-200);
+}
+
+.week__inner {
+  @include layout.container;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-block: var(--space-16);
+
+  @media (max-width: layout.$compact-max) {
+    gap: var(--space-4);
+    padding-block: var(--space-8);
+  }
+}
+
+.week__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.week__title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+
+  @media (max-width: layout.$compact-max) {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}
+
+.week__tools {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.week__period {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--grey-700);
+}
+
+.week__arrows {
+  display: flex;
+  gap: var(--space-2);
+
+  @media (max-width: layout.$compact-max) {
+    display: none;
+  }
+}
+
+// Square 40 px outline buttons, inverted on hover.
+.week__arrow.mat-mdc-icon-button {
+  --mat-icon-button-state-layer-size: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+
+  &:hover {
+    color: var(--white);
+    background: var(--black);
+  }
+}
+
+.week__track {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding-bottom: var(--space-1);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (max-width: layout.$compact-max) {
+    // Bleed to the screen edges; the first card lines up at 20 px.
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: 20px;
+    scroll-padding-inline: 20px;
+  }
+}
+
+.week__track--static {
+  overflow: hidden;
+}
+
+.week__skeleton {
+  flex: 0 0 264px;
+  height: 180px;
+  background: var(--grey-200);
+  border-radius: var(--radius-card);
+
+  @media (max-width: layout.$compact-max) {
+    flex-basis: 248px;
+
+    &:nth-child(n + 3) {
+      display: none;
+    }
+  }
+}
+
+.week__day {
+  display: flex;
+  flex: 0 0 264px;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  scroll-snap-align: start;
+
+  @media (max-width: layout.$compact-max) {
+    flex-basis: 248px;
+  }
+}
+
+.week__day-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.week__num {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.week__day-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.week__label {
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pumas-gold-text);
+}
+
+.week__month {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+}
+
+.week__event {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--grey-200);
+}
+
+.week__time,
+.week__event-title {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.week__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.week__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+}
+
+.week__type {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.week__place {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+
+  mat-icon {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    color: var(--grey-400);
+
+    @media (max-width: layout.$compact-max) {
+      display: none;
+    }
+  }
+
+  @media (max-width: layout.$compact-max) {
+    flex-basis: 100%;
+  }
+}
+
+// Today's card is black.
+.week__day--today {
+  color: var(--white);
+  background: var(--black);
+  border-color: var(--black);
+
+  .week__num,
+  .week__type {
+    color: var(--pumas-gold);
+  }
+
+  .week__label {
+    color: var(--white);
+  }
+
+  .week__month,
+  .week__meta {
+    color: var(--nav-item);
+  }
+
+  .week__event {
+    border-top-color: var(--nav-divider);
+  }
+}
+
+.week__message {
+  margin: 0;
+  padding: var(--space-6);
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--grey-700);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+
+  @media (max-width: layout.$compact-max) {
+    padding: var(--space-4);
+  }
+}
