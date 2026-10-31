@@ -90,13 +90,14 @@ export class CalendarPage {
     const state = this.state();
     if (state.kind === 'error') return 'error';
     if (state.kind === 'loading' || this.filtered().length > 0) return null;
-    return this.team() === null ? 'month' : 'team';
+    return this.loaded().length === 0 ? 'month' : 'team';
   });
 
   constructor() {
-    const equipe = inject(ActivatedRoute).snapshot.queryParamMap.get('equipe');
-    if (equipe === '') this.location.replaceState(CALENDAR_PATH, '');
-    else this.team.set(equipe);
+    const teamParam =
+      inject(ActivatedRoute).snapshot.queryParamMap.get('equipe');
+    if (teamParam === '') this.location.replaceState(CALENDAR_PATH, '');
+    else this.team.set(teamParam);
 
     // `catchError` sits inside `switchMap` so a failed month does not end the
     // stream; `switchMap` drops the response of a superseded month.

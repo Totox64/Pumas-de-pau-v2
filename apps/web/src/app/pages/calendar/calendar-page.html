@@ -68,10 +68,12 @@
       (selectDay)="selectDay($event)"
       (openEvent)="openEvent($event)"
     />
+    @if (state().kind === 'ok') {
     <app-day-list
       [date]="selectedDay()"
       [events]="dayEvents()"
       (openEvent)="openEvent($event)"
     />
+    }
   </div>
 </section>

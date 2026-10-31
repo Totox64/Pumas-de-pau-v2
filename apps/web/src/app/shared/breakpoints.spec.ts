@@ -1,7 +1,8 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { COMPACT_MEDIA_QUERY, injectIsCompact } from './breakpoints';
+import { injectIsCompact } from './breakpoints';
+import { COMPACT_MEDIA_QUERY } from './compact-query';
 
 function isCompactWhen(matches: boolean): boolean {
   const observe = vi.fn(() => of({ matches, breakpoints: {} }));

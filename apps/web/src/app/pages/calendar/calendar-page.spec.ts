@@ -52,7 +52,7 @@ describe('CalendarPage', () => {
     vi.useRealTimers();
   });
 
-  function setup(equipe: string | null = null) {
+  function setup(teamParam: string | null = null) {
     location = { replaceState: vi.fn() };
     dialog = { open: vi.fn() };
     router = { navigate: vi.fn() };
@@ -68,7 +68,7 @@ describe('CalendarPage', () => {
           useValue: {
             snapshot: {
               queryParamMap: convertToParamMap(
-                equipe === null ? {} : { equipe },
+                teamParam === null ? {} : { equipe: teamParam },
               ),
             },
           },
@@ -216,6 +216,7 @@ describe('CalendarPage', () => {
       'Le calendrier est indisponible pour le moment.',
     );
     expect(el.textContent).not.toContain('500');
+    expect(el.querySelector('app-day-list')).toBeNull();
     expect(el.querySelectorAll('[role="gridcell"]').length).toBe(35);
 
     click(fixture, el, '[aria-label="Mois suivant"]');
@@ -343,16 +344,48 @@ describe('CalendarPage', () => {
     expect(dialog.open).toHaveBeenCalledWith(EventDetailDialog, { data: e });
   });
 
-  it('aucun paramètre d’URL n’est posé au changement de mois, et Router.navigate n’est jamais appelé', () => {
+  it('aucun paramètre d’URL n’est posé au changement de mois, et Router.navigate n’est jamais appelé ; l’équipe est conservée', () => {
     const { fixture, el } = setup('12U');
+    expect(location.replaceState).not.toHaveBeenCalled();
     expectMonth('2026-10').flush(response('2026-10', []));
     fixture.detectChanges();
     click(fixture, el, '[aria-label="Mois suivant"]');
-    expectMonth('2026-11').flush(response('2026-11', []));
+    expectMonth('2026-11').flush(
+      response('2026-11', [
+        event({ id: 'a', teamName: '12U', startsAt: '2026-11-05T18:00' }),
+        event({ id: 'b', teamName: '15U', startsAt: '2026-11-06T18:00' }),
+      ]),
+    );
     fixture.detectChanges();
     expect(location.replaceState).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
-    // The team selection persists across month changes.
-    expect(banner(el)).toContain('Aucun événement pour 12U en Novembre 2026.');
+    expect(el.querySelectorAll('.cell-event').length).toBe(1);
+    expect(el.querySelector('.calendar__banner')).toBeNull();
+  });
+
+  it('équipe dans l’URL et mois sans aucun événement : bandeau du mois, sans bouton, sélecteur actif', async () => {
+    const { fixture, el } = setup('12U');
+    expectMonth('2026-10').flush(response('2026-10', []));
+    await settle(fixture);
+    expect(banner(el)).toContain('Aucun événement public en Octobre 2026.');
+    expect(el.querySelector('.calendar__banner button')).toBeNull();
+    expect(el.querySelector('mat-select')?.getAttribute('aria-disabled')).toBe(
+      'false',
+    );
+  });
+
+  it('la liste du jour est filtrée par équipe', () => {
+    const { fixture, el } = setup('15U');
+    expectMonth('2026-10').flush(
+      response('2026-10', [
+        event({ id: 'a', teamName: '12U', title: 'Douze' }),
+        event({ id: 'b', teamName: '15U', title: 'Quinze' }),
+      ]),
+    );
+    fixture.detectChanges();
+    const titles = Array.from(el.querySelectorAll('.item-title')).map(
+      (t) => t.textContent,
+    );
+    expect(titles).toEqual(['Quinze']);
   });
 });

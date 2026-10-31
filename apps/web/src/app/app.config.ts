@@ -13,7 +13,7 @@ import {
 } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
-import { COMPACT_MEDIA_QUERY } from './shared/breakpoints';
+import { COMPACT_MEDIA_QUERY } from './shared/compact-query';
 import { provideBrandIcons } from './shared/brand-icons';
 
 // The sticky header (`$header-height-*` in `shared/styles/_layout.scss`) plus
