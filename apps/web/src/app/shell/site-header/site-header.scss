@@ -125,6 +125,8 @@ a {
     }
 
     a {
+      // The open panel scrolls on its own, with no scroll padding to offset.
+      scroll-margin-top: 0;
       min-height: 60px;
       font-size: 22px;
       border-bottom: 1px solid var(--nav-divider);
