@@ -7,14 +7,14 @@ import {
 import type { AppEnv } from '../bindings';
 import { EventRepository } from '../evenements/events';
 
+const PUBLIC_EVENTS_BROWSER_TTL_SECONDS = 60;
+
 /**
  * `GET /public/events` (DT-051, DF-014): upcoming public events of the
  * showcase home page. Public: no session, no scope. Anonymous projection
  * (DT-006): the seven `PublicEventDto` fields only, private events excluded
  * by the query. Short browser cache; no try/catch (default Hono 500).
  */
-export const PUBLIC_EVENTS_BROWSER_TTL_SECONDS = 60;
-
 export const publicEventsRoute = new Hono<AppEnv>().get(
   '/public/events',
   async (c) => {

@@ -115,6 +115,22 @@ describe('GET /api/public/events', () => {
     expect(e.title).toBe('Entraînement 12U');
   });
 
+  it('renvoie tel quel un titre saisi, et « Match <équipe> » pour un match sans titre', async () => {
+    const { add, get } = setup();
+    add({
+      id: 'named',
+      type: 'match',
+      title: 'Finale régionale',
+      starts_at: '2026-11-01T08:00',
+    });
+    add({ id: 'untitled', type: 'match', starts_at: '2026-11-01T09:00' });
+    const body = await bodyOf(await get());
+    expect(body.events.map((e) => e.title)).toEqual([
+      'Finale régionale',
+      'Match 12U',
+    ]);
+  });
+
   it('trie par début puis nom d’équipe', async () => {
     const { add, get } = setup();
     add({ id: 'b', team_id: 't2', starts_at: '2026-11-01T10:00' });

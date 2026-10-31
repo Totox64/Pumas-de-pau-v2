@@ -162,7 +162,22 @@ describe('GET /api/social/posts (relais public des réseaux sociaux)', () => {
       ]);
     });
 
-    it.each(['0', '41', 'abc', '03', '3.5', '+3', ' 3'])(
+    it.each([
+      ['1', ['f1']],
+      ['40', ['f1', 'f2', 'f3']],
+    ])('limit=%s est accepté', async (raw, expected) => {
+      const res = await createApp().request(
+        `/api/social/posts?limit=${raw}`,
+        {},
+        env,
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { posts: { id: string }[] };
+      expect(body.posts.map((p) => p.id)).toEqual(expected);
+    });
+
+    it.each(['', '0', '41', 'abc', '03', '3.5', '+3', ' 3'])(
       'limit=%s → 400 VALIDATION_ERROR',
       async (raw) => {
         const res = await createApp().request(
