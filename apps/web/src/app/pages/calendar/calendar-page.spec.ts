@@ -162,6 +162,8 @@ describe('CalendarPage', () => {
     expect(el.querySelectorAll('[role="columnheader"]').length).toBe(7);
     expect(el.querySelector('.day-number')?.textContent).toBeTruthy();
     expect(el.querySelector('.calendar__banner')).toBeNull();
+    expect(el.querySelector('app-day-list')).toBeNull();
+    expect(el.textContent).not.toContain('Aucun événement ce jour');
     expect(el.querySelector('.calendar__body')?.getAttribute('aria-busy')).toBe(
       'true',
     );
