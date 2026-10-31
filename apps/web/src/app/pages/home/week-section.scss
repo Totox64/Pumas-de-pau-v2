@@ -23,6 +23,12 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-4);
+
+  // Phone header: title, then the period beneath it.
+  @media (max-width: layout.$compact-max) {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
 }
 
 .week__title {
@@ -45,6 +51,7 @@
 }
 
 .week__period {
+  white-space: nowrap;
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;

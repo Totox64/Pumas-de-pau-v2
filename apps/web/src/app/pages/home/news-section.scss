@@ -98,6 +98,21 @@
   }
 }
 
+// No image: title and text only, no empty area.
+.news__main--text {
+  grid-template-rows: auto;
+  align-content: start;
+  min-height: 0;
+
+  .news__body {
+    grid-row: 1;
+  }
+
+  .news__nets {
+    grid-row: 1;
+  }
+}
+
 .news__cover {
   display: grid;
   grid-template-rows: subgrid;
@@ -269,6 +284,9 @@
   padding: var(--space-4);
 
   @media (max-width: layout.$compact-max) {
+    // Fills the row beside the thumbnail so the title wraps (flex: none would
+    // keep the text at its max-content width and the card would clip it).
+    flex: 1 1 0;
     gap: var(--space-1);
     padding: 0;
   }

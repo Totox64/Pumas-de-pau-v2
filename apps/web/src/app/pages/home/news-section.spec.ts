@@ -13,7 +13,7 @@ const URL = '/api/social/posts?limit=3';
 
 function post(overrides: Partial<SocialPost> & { id: string }): SocialPost {
   return {
-    publishedAt: '2026-10-28T10:00:00.000Z',
+    publishedAt: '2026-10-28T23:30:00.000Z',
     title: `Titre ${overrides.id}`,
     text: `Texte ${overrides.id}`,
     images: [`https://cdn.example/${overrides.id}.jpg`],
@@ -74,7 +74,7 @@ describe('NewsSection', () => {
     expect(cover?.getAttribute('target')).toBe('_blank');
     expect(cover?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(main?.querySelector('h3')?.textContent).toBe('Titre p1');
-    expect(main?.textContent).toContain('28 octobre 2026');
+    expect(main?.textContent).toContain('29 octobre 2026');
     const secondary = el.querySelectorAll<HTMLAnchorElement>(
       '[data-testid="news-secondary"]',
     );
@@ -110,6 +110,27 @@ describe('NewsSection', () => {
     expect(noImage.querySelector('p')?.textContent).toBe('Texte p3');
     expect(withImage.querySelector('img')).not.toBeNull();
     expect(withImage.querySelector('p')).toBeNull();
+  });
+
+  it('les blocs <h3> et <p> ne sont pas imbriqués dans un <span>', () => {
+    const { el } = answer([MAIN, THIRD]);
+    expect(el.querySelector('span h3, span p')).toBeNull();
+  });
+
+  it('la carte principale sans image est marquée « texte seul », avec image elle ne l’est pas', () => {
+    const withImage = answer([MAIN, SECOND]).el;
+    expect(
+      withImage
+        .querySelector('[data-testid="news-main"]')
+        ?.classList.contains('news__main--text'),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    const noImage = answer([NO_TEXT, SECOND]).el;
+    expect(
+      noImage
+        .querySelector('[data-testid="news-main"]')
+        ?.classList.contains('news__main--text'),
+    ).toBe(true);
   });
 
   it('un texte vide ne rend aucun <p>, sur la carte principale', () => {
@@ -156,6 +177,10 @@ describe('NewsSection', () => {
       expect(links[1].getAttribute('href')).toBe(
         DEFAULT_SITE_DATA.instagramUrl,
       );
+      for (const link of Array.from(links)) {
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      }
       expect(el.querySelector('[data-testid="news-main"]')).toBeNull();
       expect(el.querySelector('[data-testid="news-skeleton"]')).toBeNull();
       expect(el.textContent).not.toMatch(/50[23]|SOCIAL_|erreur/i);

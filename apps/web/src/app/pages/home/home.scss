@@ -142,6 +142,7 @@
 .visit__map {
   --mat-button-filled-container-color: var(--black);
   --mat-button-filled-label-text-color: var(--white);
+  --mat-button-filled-container-shape: 3px;
 
   &:hover {
     box-shadow: inset 0 -3px 0 var(--pumas-gold);
@@ -151,6 +152,7 @@
 .visit__mail {
   --mat-button-outlined-label-text-color: var(--ink);
   --mat-button-outlined-outline-color: var(--ink);
+  --mat-button-outlined-container-shape: 3px;
 
   &:hover {
     --mat-button-outlined-label-text-color: var(--white);

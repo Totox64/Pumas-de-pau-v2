@@ -40,9 +40,13 @@
       }
     </div>
   </div>
-  } @case ('ok') { @if (current.kind === 'ok') {
+  } @case ('ok') {
   <div class="news__grid">
-    <article class="news__main" data-testid="news-main">
+    <article
+      class="news__main"
+      data-testid="news-main"
+      [class.news__main--text]="!current.main.images[0]"
+    >
       <a
         class="news__cover"
         [href]="primaryLink(current.main)"
@@ -59,7 +63,7 @@
           />
         </span>
         }
-        <span class="news__body">
+        <div class="news__body">
           <span class="news__date"
             >{{ formatDate(current.main.publishedAt) }}</span
           >
@@ -67,7 +71,7 @@
           @if (current.main.text) {
           <p class="news__main-text">{{ current.main.text }}</p>
           }
-        </span>
+        </div>
       </a>
       <div class="news__nets">
         @for (link of current.main.links; track link.network) {
@@ -104,7 +108,7 @@
           />
         </span>
         }
-        <span class="news__card-body">
+        <div class="news__card-body">
           <span class="news__card-date"
             >{{ formatDate(post.publishedAt) }}</span
           >
@@ -112,11 +116,11 @@
           @if (!post.images[0] && post.text) {
           <p class="news__card-text">{{ post.text }}</p>
           }
-        </span>
+        </div>
       </a>
       }
     </div>
     }
   </div>
-  } } }
+  } }
 </section>
