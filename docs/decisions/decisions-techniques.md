@@ -888,17 +888,18 @@ courant**, pas l'historique du raisonnement.
   retrait (~2 ans).
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
-- 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- 2026-10-26 · actée (révisée 2026-10-31) · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
 - **Décision** : toute page de la vitrine (`apps/web`) est un composant de
   `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
   son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
   de `App` : lien d'évitement, `app-site-header`, `<main id="contenu">`,
-  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
-  porte ni `<main>`, ni en-tête, ni pied de page du site, et un seul `h1` ;
-  aucune route ne contourne le cadre (ni outlet nommé, ni redirection) ; ajouter
-  une page ne modifie jamais le cadre. Mise en page par les mixins de
-  `apps/web/src/app/shared/styles/_layout.scss` (`container`, `kicker`,
-  `page-h1`, `display`).
+  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`, active selon le
+  chemin exact, en ignorant paramètres de requête, matriciels et fragment : une page à
+  paramètres n'a rien à faire pour rester active. Une page ne porte ni `<main>`, ni
+  en-tête, ni pied de page, et un seul `h1` ; aucune route ne contourne le cadre (ni
+  outlet nommé, ni redirection) ; ajouter une page ne modifie jamais le cadre. Mise en
+  page par les mixins de `apps/web/src/app/shared/styles/_layout.scss` (`container`,
+  `kicker`, `page-h1`, `display`).
 - **Pourquoi** : les pages de contenu arrivent une à une ; sans règle, chacune
   réinventerait son cadre, comme dans le club avant DT-041.
 - **Écarté** : réutiliser `app-page` du club (import interdit, DT-013) ; composant
@@ -908,22 +909,24 @@ courant**, pas l'historique du raisonnement.
   outlet) ; les gates bloquent une page hors règle.
 
 ### [DT-051] Endpoint public des événements
-- 2026-10-31 · actée · liens : DF-014, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
+- 2026-10-31 · actée (révisée 2026-10-31) · liens : DF-014, DF-015, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
 - **Décision** : `GET /api/public/events` sans authentification renvoie une projection
   anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
-  location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours à partir de minuit
-  du jour (`clubNow()`) : tous les événements du jour, terminés ou non. La colonne `events.is_private` (défaut 0) retire un événement de la vitrine ;
-  `isPrivate` est optionnel à l'écriture (absent : `false` en création, inchangé en
-  modification, compatibilité PWA). Le libellé dérivé est calculé côté API (`eventLabel` /
-  `typeLabel` dans le contrat partagé).
+  location). Sans paramètre : sept jours (`PUBLIC_EVENTS_WINDOW_DAYS`) depuis minuit du jour
+  (`clubNow()`), événements terminés compris. Paramètre optionnel `month=YYYY-MM` : fenêtre =
+  le mois entier, borné au mois courant → +`PUBLIC_CALENDAR_MONTHS_AHEAD` (12),
+  `400 VALIDATION_ERROR` au-delà ou mal formé. `events.is_private` (défaut 0) retire un
+  événement de la vitrine ; `isPrivate` est optionnel à l'écriture (absent : `false` en
+  création, inchangé en modification, compatibilité PWA). Libellé dérivé calculé côté API
+  (`eventLabel` / `typeLabel`, contrat partagé).
 - **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs,
   convocations, notes) ni dépendre d'une session.
-- **Écarté** : réutiliser `GET /events` avec un rôle `public` (un oubli de filtre exposerait
-  des données internes) ; fenêtre paramétrable (surface et variantes de cache inutiles) ;
-  marqueur « public » opt-in (agenda vide tant que le bureau ne le coche pas).
-- **Impact** : toute évolution des champs publics passe par `PublicEventDto` ; une lecture D1
-  par appel non servi par le navigateur, cache navigateur de 60 s, pas de cache de bord ;
-  migration additive de `events`.
+- **Écarté** : `GET /events` avec un rôle `public` (un oubli de filtre exposerait des données
+  internes) ; second endpoint ; fenêtre `from`/`to` libre ; identifiant d'équipe public et
+  liste publique des équipes ; marqueur « public » opt-in (agenda vide).
+- **Impact** : évolution des champs publics via `PublicEventDto` ; une lecture D1 par appel,
+  cache navigateur 60 s, pas de cache de bord ; migration additive de `events` ; helpers de
+  calendrier purs (`calendar.ts`) dans le contrat partagé, importés par l'API, la vitrine et le club.
 
 ---
 
