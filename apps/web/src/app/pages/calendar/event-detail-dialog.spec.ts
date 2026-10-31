@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { PublicEventDto } from '@pumas/shared-contracts';
+import { firstValueFrom } from 'rxjs';
 import { EventDetailDialog } from './event-detail-dialog';
 
 const EVENT: PublicEventDto = {
@@ -37,14 +38,29 @@ describe('EventDetailDialog', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('affiche titre, type, date et horaire, équipe, sans ligne lieu', async () => {
+  function lines(): (string | undefined)[] {
+    return Array.from(content().querySelectorAll('.line')).map((line) =>
+      line.textContent?.trim(),
+    );
+  }
+
+  it('affiche titre, puis exactement type, date et horaire, équipe, sans ligne lieu', async () => {
+    await settle(open({ ...EVENT, title: 'Tournoi de Bizanos' }));
+    expect(content().querySelector('h2')?.textContent).toBe(
+      'Tournoi de Bizanos',
+    );
+    expect(lines()).toEqual([
+      'Entraînement',
+      'Jeudi 5 novembre 2026 · 18:00 – 20:00',
+      '12U',
+    ]);
+    expect(content().querySelector('mat-icon')).toBeNull();
+  });
+
+  it('affiche l’équipe même si le titre la contient', async () => {
     await settle(open(EVENT));
     expect(content().querySelector('h2')?.textContent).toBe('Entraînement 12U');
-    const text = content().textContent ?? '';
-    expect(text).toContain('Entraînement');
-    expect(text).toContain('Jeudi 5 novembre 2026 · 18:00 – 20:00');
-    expect(text).toContain('12U');
-    expect(content().querySelector('mat-icon')).toBeNull();
+    expect(lines()).toContain('12U');
   });
 
   it('affiche le lieu avec son icône quand il existe', async () => {
@@ -53,9 +69,20 @@ describe('EventDetailDialog', () => {
     expect(content().querySelector('mat-icon')?.textContent).toBe('place');
   });
 
-  it('ne montre aucun autre champ que ceux du contrat public', async () => {
-    await settle(open(EVENT));
-    expect(content().textContent?.toLowerCase()).not.toContain('notes');
+  it('rend le focus à l’élément déclencheur à la fermeture', async () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const ref = open(EVENT);
+    await settle(ref);
+    await firstValueFrom(ref.afterOpened());
+    await settle(ref);
+    expect(document.activeElement).not.toBe(trigger);
+    ref.close();
+    await firstValueFrom(ref.afterClosed());
+    await settle(ref);
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
   });
 
   it('le bouton « Fermer » ferme le panneau', async () => {
