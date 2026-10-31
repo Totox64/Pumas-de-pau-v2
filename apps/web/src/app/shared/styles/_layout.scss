@@ -2,7 +2,7 @@
 // only). Consumed via `@use '../../shared/styles/layout'`.
 
 // Compact/wide switch at 960 px (content width 1180 px).
-// Mirrored by COMPACT_MEDIA_QUERY in `app.config.ts` (anchor offset).
+// Mirrored by COMPACT_MEDIA_QUERY in `shared/breakpoints.ts`.
 $compact-max: 959.98px;
 $wide-min: $compact-max + 0.02px;
 
