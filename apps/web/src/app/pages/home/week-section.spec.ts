@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type {
   PublicEventDto,
   PublicEventsResponse,
@@ -67,7 +68,11 @@ describe('WeekSection', () => {
 
   function setup() {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
     });
     const fixture = TestBed.createComponent(WeekSection);
     fixture.detectChanges();
@@ -155,6 +160,23 @@ describe('WeekSection', () => {
     );
     expect(el.querySelector('button')).toBeNull();
     expect(el.textContent).not.toMatch(/500|erreur/i);
+  });
+
+  it('le lien Voir le calendrier est présent dans les quatre états', () => {
+    const expectLink = (el: HTMLElement) => {
+      const link = el.querySelector('a[href="/calendrier"]');
+      expect(link?.textContent).toContain('Voir le calendrier');
+    };
+    expectLink(setup().el);
+    TestBed.resetTestingModule();
+    expectLink(answer(RESPONSE).el);
+    TestBed.resetTestingModule();
+    expectLink(answer({ ...RESPONSE, events: [] }).el);
+    TestBed.resetTestingModule();
+    const { http, fixture, el } = setup();
+    http.expectOne(URL).flush(null, { status: 500, statusText: 'x' });
+    fixture.detectChanges();
+    expectLink(el);
   });
 
   it('les flèches font défiler la piste de 280 px', () => {

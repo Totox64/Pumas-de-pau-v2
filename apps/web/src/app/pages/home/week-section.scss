@@ -50,6 +50,23 @@
   align-items: center;
 }
 
+.week__calendar-link {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .week__period {
   white-space: nowrap;
   font-size: 13px;

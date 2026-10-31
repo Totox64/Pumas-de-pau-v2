@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import {
   clubNow,
   clubToday,
@@ -28,7 +29,7 @@ const SKELETONS = [1, 2, 3, 4, 5];
 
 @Component({
   selector: 'app-week-section',
-  imports: [MatIcon, MatIconButton],
+  imports: [MatIcon, MatIconButton, RouterLink],
   templateUrl: './week-section.html',
   styleUrl: './week-section.scss',
 })
