@@ -147,6 +147,22 @@ describe('NewsSection', () => {
     expect(card?.querySelector('p')).toBeNull();
   });
 
+  it('un post sans légende (titre vide) ne rend aucun <h3> vide, sur les deux types de carte', () => {
+    const { el } = answer([
+      post({ id: 'p5', title: '' }),
+      post({ id: 'p6', title: '' }),
+    ]);
+    expect(el.querySelector('h3')).toBeNull();
+    expect(
+      el.querySelector('[data-testid="news-main"] img')?.getAttribute('alt'),
+    ).toBe('');
+    expect(
+      el
+        .querySelector('[data-testid="news-secondary"] img')
+        ?.getAttribute('alt'),
+    ).toBe('');
+  });
+
   it('l’image principale est chargée sans lazy, les secondaires en lazy, toutes avec referrerpolicy=no-referrer et decoding=async ; alt = titre', () => {
     const { el } = answer([MAIN, SECOND, THIRD]);
     const main = el.querySelector<HTMLImageElement>(

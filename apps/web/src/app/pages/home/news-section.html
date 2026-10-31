@@ -67,8 +67,9 @@
           <span class="news__date"
             >{{ formatDate(current.main.publishedAt) }}</span
           >
+          @if (current.main.title) {
           <h3 class="news__main-title">{{ current.main.title }}</h3>
-          @if (current.main.text) {
+          } @if (current.main.text) {
           <p class="news__main-text">{{ current.main.text }}</p>
           }
         </div>
@@ -112,8 +113,9 @@
           <span class="news__card-date"
             >{{ formatDate(post.publishedAt) }}</span
           >
+          @if (post.title) {
           <h3 class="news__card-title">{{ post.title }}</h3>
-          @if (!post.images[0] && post.text) {
+          } @if (!post.images[0] && post.text) {
           <p class="news__card-text">{{ post.text }}</p>
           }
         </div>

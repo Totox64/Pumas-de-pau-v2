@@ -37,7 +37,7 @@
       <div class="week__skeleton" data-testid="week-skeleton"></div>
       }
     </div>
-    } @case ('ok') { @if (current.kind === 'ok') {
+    } @case ('ok') {
     <div #track class="week__track">
       @for (day of current.days; track day.date) {
       <article
@@ -73,7 +73,7 @@
       </article>
       }
     </div>
-    } } @case ('empty') {
+    } @case ('empty') {
     <p class="week__message">
       Aucun entraînement ni match public n'est prévu dans les 7 prochains jours.
     </p>

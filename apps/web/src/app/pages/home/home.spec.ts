@@ -39,9 +39,15 @@ describe('Home — identité et Venir au club', () => {
     );
   });
 
-  it('sans disciplines, la ligne d’identité est absente', () => {
+  it('avec disciplines, le filet doré précède la ligne d’identité', () => {
+    const el = render();
+    expect(el.querySelector('.hero__rule + .hero__line')).not.toBeNull();
+  });
+
+  it('sans disciplines, la ligne d’identité et le filet doré sont absents', () => {
     const el = render({ disciplines: undefined });
     expect(el.querySelector('.hero__line')).toBeNull();
+    expect(el.querySelector('.hero__rule')).toBeNull();
   });
 
   it('n’affiche aucun slogan : le texte de la page hors sections se limite au nom, à la ligne d’identité et aux titres de section', () => {

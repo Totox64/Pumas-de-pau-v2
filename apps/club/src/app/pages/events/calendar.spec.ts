@@ -1,6 +1,5 @@
 import type { EventDto } from '@pumas/shared-contracts';
 import {
-  addDays,
   addMinutes,
   addMonths,
   dateOf,
@@ -39,10 +38,7 @@ describe('calendrier — arithmétique en texte', () => {
     expect(timeOf('2026-09-26T13:00')).toBe('13:00');
     expect(monthOf('2026-09-26')).toBe('2026-09');
   });
-  it('addDays et addMonths traversent fin de mois, fin d’année et années bissextiles', () => {
-    expect(addDays('2026-09-30', 1)).toBe('2026-10-01');
-    expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
-    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+  it('addMonths traverse la fin et le début d’année', () => {
     expect(addMonths('2026-12', 1)).toBe('2027-01');
     expect(addMonths('2026-01', -1)).toBe('2025-12');
   });

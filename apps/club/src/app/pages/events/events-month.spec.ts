@@ -196,6 +196,26 @@ describe('EventsMonth — événement privé', () => {
     expect(pills[0].contains(icons[0])).toBe(true);
     expect(icons[0].getAttribute('aria-label')).toBe('Privé');
     expect(icons[0].getAttribute('aria-hidden')).toBe('false');
+    expect(icons[0].getAttribute('role')).toBe('img');
+  });
+
+  it('desktop : l’icône Privé précède l’horaire et le libellé, sinon l’ellipse de la puce la masque', () => {
+    const { el } = setupWith([
+      item({
+        id: 'p',
+        isPrivate: true,
+        startsAt: '2026-09-26T13:00',
+        endsAt: '2026-09-26T15:00',
+      }),
+    ]);
+    const pill = el.querySelector(
+      '[data-date="2026-09-26"] [data-testid="pill"]',
+    );
+    const icon = pill?.querySelector('[data-testid="private"]');
+    expect(pill?.firstElementChild).toBe(icon);
+    expect(pill?.textContent?.trim().startsWith(icon?.textContent ?? 'x')).toBe(
+      true,
+    );
   });
 });
 
