@@ -76,6 +76,31 @@ describe('contenus légaux', () => {
     expect(lists.map((l) => l.items.length)).toEqual([2]);
   });
 
+  it('le site vitrine déclare le chargement des photos depuis Meta, hors UE, avec l’adresse IP et la base légale', () => {
+    const vitrine = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'site-vitrine',
+    );
+    const text = flatText({ ...PRIVACY_POLICY, sections: [vitrine!] });
+    expect(text).toContain('Meta Platforms');
+    expect(text).toContain("hors de l'Union européenne");
+    expect(text).toContain('adresse IP');
+    expect(text).toContain('intérêt légitime');
+  });
+
+  it('l’exception Meta de la localisation couvre les images chargées par le visiteur', () => {
+    const localisation = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'localisation',
+    );
+    const list = localisation?.blocks.find((b) => b.kind === 'list');
+    expect(list?.items).toHaveLength(2);
+    expect(list?.items[1]).toContain('photos');
+    expect(list?.items[1]).toContain('navigateur');
+  });
+
+  it('la date de mise à jour de la politique est le 31 octobre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('31 octobre 2026');
+  });
+
   it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('Gmail (Google)');
