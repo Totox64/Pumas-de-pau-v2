@@ -80,12 +80,17 @@ describe('EventRepository.listPublic — requête réelle sur les migrations ré
     expect((await list()).map((e) => e.id)).toEqual(['public']);
   });
 
-  it('inclut la borne from et 23:59 du 7e jour, exclut un événement déjà commencé et le 8e jour', async () => {
-    addEvent('from', NOW);
-    addEvent('last', '2026-11-06T23:59');
+  it('inclut minuit du jour, un événement déjà commencé et 23:59 du 7e jour, exclut la veille et le 8e jour', async () => {
+    addEvent('from', '2026-10-31T00:00');
     addEvent('started', '2026-10-31T14:04');
+    addEvent('last', '2026-11-06T23:59');
+    addEvent('yesterday', '2026-10-30T23:59');
     addEvent('day8', '2026-11-07T00:00');
-    expect((await list()).map((e) => e.id)).toEqual(['from', 'last']);
+    expect((await list()).map((e) => e.id)).toEqual([
+      'from',
+      'started',
+      'last',
+    ]);
   });
 
   it('trie par début puis nom d’équipe', async () => {

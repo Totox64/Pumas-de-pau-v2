@@ -116,7 +116,7 @@ courant**, pas l'historique du raisonnement.
   **Web Push (DT-038)**, contenu chiffré (RFC 8291), le push service potentiellement hors UE ne
   voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule par le Worker du
   contenu que le club publie lui-même, rien persisté hors UE, aucune donnée de l'application
-  envoyée à Meta ; **les photos de ces publications rendues publiques sont chargées par le
+  envoyée à Meta, et cette exception couvre **les photos de ces publications rendues publiques, chargées par le
   navigateur du visiteur depuis le CDN Meta (`referrerpolicy=no-referrer`), seule ressource
   tierce autorisée côté visiteur, déclarée dans la politique de confidentialité**. À part, hors application : la
   **messagerie du club** (Gmail, hors UE ; Data Privacy Framework et clauses contractuelles
@@ -909,8 +909,8 @@ courant**, pas l'historique du raisonnement.
 - 2026-10-31 · actée · liens : DF-014, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
 - **Décision** : `GET /api/public/events` sans authentification renvoie une projection
   anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
-  location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours depuis
-  `clubNow()`. La colonne `events.is_private` (défaut 0) retire un événement de la vitrine ;
+  location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours à partir de minuit
+  du jour (`clubNow()`) : tous les événements du jour, terminés ou non. La colonne `events.is_private` (défaut 0) retire un événement de la vitrine ;
   `isPrivate` est optionnel à l'écriture (absent : `false` en création, inchangé en
   modification, compatibilité PWA). Le libellé dérivé est calculé côté API (`eventLabel` /
   `typeLabel` dans le contrat partagé).

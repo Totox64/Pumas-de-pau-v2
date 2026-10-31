@@ -56,13 +56,13 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
     d'absence de post, un repli renvoie vers les pages Facebook et Instagram
     de `SITE_DATA`.
   - **Cette semaine au club** (`WeekSection`) : les événements publics des
-    7 prochains jours, via `GET /api/public/events` (voir
+    7 jours à partir d'aujourd'hui (tous ceux du jour même, terminés ou non), via `GET /api/public/events` (voir
     [evenements.md](evenements.md)). Groupés par jour (`week-days.ts` :
     « Aujourd'hui », « Demain », puis le jour de la semaine), dans une piste
     défilante avec deux boutons « Jours précédents / suivants ». Chaque
     événement montre l'horaire, le titre, le type (Match / Entraînement),
     l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
-    (ex. « 31 – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
+    (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes
     au chargement, « Aucun entraînement ni match public n'est prévu dans les
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
@@ -81,8 +81,8 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   (`disciplines`), lien de carte (`mapUrl`), adresse, e-mail, URL
   Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
   champ optionnel absent masque son bloc. Le nom du club alimente aussi
-  l'en-tête et le titre d'onglet. Adresse, e-mail et URL Facebook/Instagram
-  sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
+  l'en-tête et le titre d'onglet. Adresse, lien de carte, e-mail et URL
+  Facebook/Instagram sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
   données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
   dans `MatIconRegistry` au démarrage (`provideBrandIcons()` dans
@@ -182,7 +182,9 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
   DT-006). Ces URL sont signées et périssables côté Meta.
 - L'agenda de l'accueil dépend de la tenue des événements dans l'espace club ;
-  ceux marqués « privé » n'y figurent pas.
+  ceux marqués « privé » n'y figurent pas. Un événement du jour déjà terminé
+  reste affiché jusqu'à minuit ; un événement commencé la veille et qui se
+  poursuit après minuit n'y figure plus (la fenêtre porte sur le début).
 - Accueil sans rendu côté serveur (SPA, DT-007) : actualités et agenda
   apparaissent après deux appels d'API, avec leur état de chargement.
 - Pages légales en brouillon : durées de conservation à compléter (PO-T12) et

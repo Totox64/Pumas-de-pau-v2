@@ -60,7 +60,7 @@ describe('week-days', () => {
   });
 
   it('formatPeriod : mois différents, même mois et changement d’année', () => {
-    expect(formatPeriod('2026-10-31T14:05', '2026-11-06T23:59')).toBe(
+    expect(formatPeriod('2026-10-31T00:00', '2026-11-06T23:59')).toBe(
       '31 octobre – 6 novembre',
     );
     expect(formatPeriod('2026-11-03T08:00', '2026-11-09T23:59')).toBe(

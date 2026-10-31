@@ -30,7 +30,7 @@ function event(
 }
 
 const RESPONSE: PublicEventsResponse = {
-  from: '2026-10-31T14:05',
+  from: '2026-10-31T00:00',
   to: '2026-11-06T23:59',
   events: [
     event({ id: 'e1', location: 'Stade de Bizanos' }),

@@ -1,6 +1,6 @@
 /**
- * Contract of `GET /public/events` (DT-051, DF-014): the club's upcoming
- * public events shown on the showcase home page. Anonymous projection: exactly
+ * Contract of `GET /public/events` (DT-051, DF-014): the club's public events
+ * of the week shown on the showcase home page. Anonymous projection: exactly
  * the seven fields of `PublicEventDto`, nothing else (no team id, notes,
  * meeting time, officials or private flag). Private events are never served.
  */
@@ -31,10 +31,11 @@ export interface PublicEventsResponse {
   readonly to: string;
 }
 
-/** From `now` to the end of the 7th day, today included (club time). */
+/** From the start of today to the end of the 7th day (club time). */
 export function publicEventsWindow(now: string): { from: string; to: string } {
+  const today = now.slice(0, 10);
   return {
-    from: now,
-    to: `${addDays(now.slice(0, 10), PUBLIC_EVENTS_WINDOW_DAYS - 1)}T23:59`,
+    from: `${today}T00:00`,
+    to: `${addDays(today, PUBLIC_EVENTS_WINDOW_DAYS - 1)}T23:59`,
   };
 }

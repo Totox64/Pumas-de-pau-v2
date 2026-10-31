@@ -268,9 +268,9 @@ pas l'historique du raisonnement.
 - 2026-10-31 · actée · liens : DF-001, DT-007, DT-049, DT-050, DT-051 · arbitrage humain
 - **Décision** : l'accueil de la vitrine compte quatre zones : identité du club, actualités
   (trois publications Facebook et Instagram), « Cette semaine au club » (événements des sept
-  jours glissants) et « Venir au club » (coordonnées). Aucun slogan. Les événements sont
-  **publics par défaut** ; un marqueur « privé » les retire de l'agenda public. Adresse et
-  e-mail sont dans le code, repris du fichier de données du cadre (DT-007).
+  jours glissants, avec tous ceux du jour, même terminés) et « Venir au club » (coordonnées).
+  Aucun slogan. Les événements sont **publics par défaut** ; un marqueur « privé » les retire
+  de l'agenda public. Adresse et e-mail sont dans le code, repris du fichier de données du cadre (DT-007).
 - **Pourquoi** : le visiteur doit comprendre le club en trente secondes, avec les horaires
   tirés des événements réellement saisis.
 - **Écarté** : slogan (aucun texte de marque validé) ; marqueur « public » opt-in (agenda

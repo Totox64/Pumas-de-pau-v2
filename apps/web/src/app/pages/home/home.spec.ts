@@ -107,7 +107,7 @@ describe('Home — indépendance des zones', () => {
   const POSTS_URL = '/api/social/posts?limit=3';
   const EVENTS_URL = '/api/public/events';
   const EVENTS = {
-    from: '2026-10-31T14:05',
+    from: '2026-10-31T00:00',
     to: '2026-11-06T23:59',
     events: [
       {

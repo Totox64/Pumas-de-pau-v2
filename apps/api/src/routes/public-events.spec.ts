@@ -76,18 +76,23 @@ describe('GET /api/public/events', () => {
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
     expect(await bodyOf(res)).toEqual({
       events: [],
-      from: '2026-10-31T14:05',
+      from: '2026-10-31T00:00',
       to: '2026-11-06T23:59',
     });
   });
 
-  it('inclut un événement à 23:59 du 7e jour, exclut le 8e jour et un événement déjà commencé', async () => {
+  it('inclut tous les événements du jour, même terminés, et 23:59 du 7e jour ; exclut la veille et le 8e jour', async () => {
     const { add, get } = setup();
+    add({
+      id: 'finished',
+      starts_at: '2026-10-31T09:00',
+      ends_at: '2026-10-31T10:00',
+    });
     add({ id: 'last', starts_at: '2026-11-06T23:59' });
     add({ id: 'day8', starts_at: '2026-11-07T00:00' });
-    add({ id: 'started', starts_at: '2026-10-31T14:04' });
+    add({ id: 'yesterday', starts_at: '2026-10-30T23:59' });
     const body = await bodyOf(await get());
-    expect(body.events.map((e) => e.id)).toEqual(['last']);
+    expect(body.events.map((e) => e.id)).toEqual(['finished', 'last']);
   });
 
   it('exclut les événements privés', async () => {

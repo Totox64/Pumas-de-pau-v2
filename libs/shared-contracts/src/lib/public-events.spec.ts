@@ -5,9 +5,9 @@ describe('publicEventsWindow', () => {
     expect(PUBLIC_EVENTS_WINDOW_DAYS).toBe(7);
   });
 
-  it('va de maintenant à la fin du 7e jour inclus', () => {
+  it('va du début du jour à la fin du 7e jour inclus', () => {
     expect(publicEventsWindow('2026-10-31T14:05')).toEqual({
-      from: '2026-10-31T14:05',
+      from: '2026-10-31T00:00',
       to: '2026-11-06T23:59',
     });
   });

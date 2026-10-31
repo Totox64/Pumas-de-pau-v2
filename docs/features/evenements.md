@@ -11,8 +11,8 @@ officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
 Tant que la page d'accueil de l'espace club n'est pas développée, c'est aussi
 l'écran d'atterrissage de tout compte avec un rôle (voir « Écran front »).
-Les événements sont **publics par défaut** : ceux des sept prochains jours
-alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
+Les événements sont **publics par défaut** : ceux des sept jours à partir
+d'aujourd'hui (ceux du jour même inclus, terminés ou non) alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
 marqués **privés** (voir « Agenda public »).
 
 ## Pourquoi
@@ -119,10 +119,11 @@ pourvoir » vers les officiels éligibles si le match naît validé. Détail dan
 `GET /api/public/events` (`apps/api/src/routes/public-events.ts`, DT-051) est
 **sans authentification** et alimente la vitrine.
 
-- **Fenêtre fixe** : de l'instant courant (`clubNow()`, heure du club) à la fin
-  du 7e jour, aujourd'hui compris (`publicEventsWindow`,
-  `PUBLIC_EVENTS_WINDOW_DAYS` = 7). Elle n'est pas paramétrable ; la réponse
-  rappelle `from` et `to`.
+- **Fenêtre fixe** : de minuit du jour (`clubNow()`, heure du club) à la fin du
+  7e jour, aujourd'hui compris (`publicEventsWindow`,
+  `PUBLIC_EVENTS_WINDOW_DAYS` = 7) : tous les événements du jour restent
+  affichés, terminés ou non. Elle n'est pas paramétrable ; la réponse rappelle
+  `from` et `to`.
 - **Sélection** : événements non privés (`is_private = 0`) dont `starts_at` est
   dans la fenêtre, triés par début, nom d'équipe puis id (une requête D1
   jointe à `teams`, `EventRepository.listPublic`).
@@ -330,7 +331,10 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
 - **Agenda public** : fenêtre de 7 jours fixe, sans cache de bord, cache
   navigateur 60 s ; l'agenda n'est aussi complet que la saisie des événements
   dans l'espace club, et le bureau doit cocher « privé » sur les événements
-  internes. Un événement multi-jours est rattaché à son jour de début.
+  internes. Un événement multi-jours est rattaché à son jour de début : la
+  fenêtre est bornée sur `starts_at`, donc un événement commencé la veille et
+  qui se poursuit après minuit n'apparaît plus dès minuit (heure du club). Un
+  événement du jour déjà terminé reste affiché jusqu'à minuit.
 - **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
