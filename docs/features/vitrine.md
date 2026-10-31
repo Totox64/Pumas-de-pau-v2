@@ -32,8 +32,9 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   le focus à `<main id="contenu">`), en-tête (`shell/site-header`), `<main
   id="contenu">` contenant le `<router-outlet>`, pied de page
   (`shell/site-footer`). L'en-tête affiche le blason, le nom du club et le
-  bouton « Espace club » ; en mobile il est compact et collé en haut (les
-  ancres des pages légales atterrissent sous lui). Les bandeaux noirs de
+  bouton « Espace club » ; il reste collé en haut au défilement, et est plus
+  compact en mobile (les ancres et le sommaire des pages légales se placent
+  sous lui). Les bandeaux noirs de
   l'en-tête et du pied de page couvrent toute la largeur ; leur contenu reste
   aligné sur la colonne de 1180 px des pages (mixin `container`).
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`

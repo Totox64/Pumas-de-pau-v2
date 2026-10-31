@@ -6,6 +6,10 @@
 $compact-max: 959.98px;
 $wide-min: $compact-max + 0.02px;
 
+// Height of the sticky header. Mirrored by the anchor offsets in `app.config.ts`.
+$header-height-wide: 72px;
+$header-height-compact: 64px;
+
 // Centered content column with responsive gutters.
 @mixin container {
   box-sizing: border-box;
