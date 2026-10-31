@@ -20,7 +20,7 @@
         [routerLink]="entry.path"
         routerLinkActive="active"
         ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{ exact: true }"
+        [routerLinkActiveOptions]="activeOptions"
         (click)="closeMenu()"
         >{{ entry.label }}</a
       >

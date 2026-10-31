@@ -32,4 +32,19 @@ describe('PublicEventsApi', () => {
     req.flush(response);
     expect(result).toEqual(response);
   });
+
+  it('month() appelle GET /api/public/events avec le paramètre month', () => {
+    const response = { events: [] } as unknown as PublicEventsResponse;
+    let result: PublicEventsResponse | undefined;
+
+    api.month('2026-11').subscribe((value) => (result = value));
+
+    const req = http.expectOne(
+      (r) =>
+        r.url === '/api/public/events' && r.params.get('month') === '2026-11',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush(response);
+    expect(result).toEqual(response);
+  });
 });
