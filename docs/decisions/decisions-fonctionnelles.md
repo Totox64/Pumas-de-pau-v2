@@ -283,8 +283,8 @@ pas l'historique du raisonnement.
 - **Décision** : la vitrine propose une page « Calendrier », vue mois des événements publics,
   du mois courant à 12 mois plus tard, sans passé. Un filtre par équipe (une seule, choisie par
   nom ; les homonymes sont fusionnées, des noms distincts restent à la charge du bureau).
-  Un panneau de détail montre les sept champs publics. L'équipe est dans l'URL, jamais le
-  mois. Un lien « Voir le calendrier » part de l'accueil, et une entrée de menu y mène.
+  Un panneau de détail montre titre, type, date et horaire, équipe et lieu. L'équipe est dans
+  l'URL, jamais le mois. Un lien « Voir le calendrier » part de l'accueil, et une entrée de menu y mène.
 - **Pourquoi** : le visiteur doit voir plus loin que la semaine de l'accueil, pour une équipe
   précise, sans compte ni donnée interne.
 - **Écarté** : filtre par type ou catégorie ; sélection multiple d'équipes ; vue liste ; mois
