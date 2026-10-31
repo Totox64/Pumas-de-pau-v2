@@ -1,5 +1,6 @@
-import { EMPTY_REQUIREMENT } from '@pumas/shared-contracts';
+import { EMPTY_REQUIREMENT, eventLabel } from '@pumas/shared-contracts';
 import type {
+  PublicEventDto,
   EventDto,
   EventInput,
   EventsQuery,
@@ -116,6 +117,34 @@ export function toEventDto(
   return training;
 }
 
+/** Public showcase listing (DT-051): non-private events of the window, with the team name. */
+const SELECT_PUBLIC_EVENTS =
+  'SELECT e.id, e.type, e.title, e.starts_at, e.ends_at, e.location, t.name AS team_name FROM events e JOIN teams t ON t.id = e.team_id WHERE e.is_private = 0 AND e.starts_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at, t.name, e.id';
+
+export interface PublicEventRow {
+  id: string;
+  type: string;
+  title: string | null;
+  starts_at: string;
+  ends_at: string;
+  location: string | null;
+  team_name: string;
+}
+
+/** Anonymous projection: exactly the seven `PublicEventDto` fields. */
+export function toPublicEventDto(row: PublicEventRow): PublicEventDto {
+  const type = row.type === 'match' ? 'match' : 'entrainement';
+  return {
+    id: row.id,
+    type,
+    title: eventLabel({ type, title: row.title }, row.team_name),
+    teamName: row.team_name,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    location: row.location,
+  };
+}
+
 export class EventRepository {
   constructor(private readonly db: D1Database) {}
 
@@ -194,6 +223,15 @@ export class EventRepository {
       .filter((r) => !query.teamId || r.team_id === query.teamId)
       .filter((r) => !query.type || r.type === query.type)
       .map((r) => toEventDto(r, officialsBy.get(r.id) ?? null));
+  }
+
+  /** Public events starting in `[from, to]` (club time), sorted by start then team name. */
+  async listPublic(from: string, to: string): Promise<PublicEventDto[]> {
+    const { results } = await this.db
+      .prepare(SELECT_PUBLIC_EVENTS)
+      .bind(from, to)
+      .all<PublicEventRow>();
+    return results.map(toPublicEventDto);
   }
 
   /**

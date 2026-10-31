@@ -9,6 +9,7 @@ import { pushRoute } from './routes/push';
 import { officialsRoute } from './routes/officials';
 import { profileRoute } from './routes/profile';
 import { socialRoute } from './routes/social';
+import { publicEventsRoute } from './routes/public-events';
 
 /**
  * Factory for the `api` Worker's Hono application (single Worker, DT-011).
@@ -20,7 +21,7 @@ import { socialRoute } from './routes/social';
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
- * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`), a **same-origin**
+ * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`, `/api/public/events`), a **same-origin**
  * topology: the Worker answers `<host>/api/*` (DT-024) behind the same public
  * origin as the front end (Cloudflare Pages). No CORS, `SameSite=Lax` session cookie kept (DT-021).
  */
@@ -36,6 +37,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', officialsRoute);
   app.route('/', profileRoute);
   app.route('/', socialRoute);
+  app.route('/', publicEventsRoute);
 
   return app;
 }

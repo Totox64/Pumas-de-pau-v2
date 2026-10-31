@@ -370,6 +370,36 @@ export class FakeStatement {
         );
       return { results: rows as T[] };
     }
+    if (sql.startsWith('SELECT e.id, e.type, e.title')) {
+      const [from, to] = a as [string, string];
+      const rows = db.events
+        .filter(
+          (e) => e.is_private === 0 && e.starts_at >= from && e.starts_at <= to,
+        )
+        .flatMap((e) => {
+          const team = db.teams.find((t) => t.id === e.team_id);
+          return team
+            ? [
+                {
+                  id: e.id,
+                  type: e.type,
+                  title: e.title,
+                  starts_at: e.starts_at,
+                  ends_at: e.ends_at,
+                  location: e.location,
+                  team_name: team.name,
+                },
+              ]
+            : [];
+        })
+        .sort(
+          (x, y) =>
+            x.starts_at.localeCompare(y.starts_at) ||
+            x.team_name.localeCompare(y.team_name) ||
+            x.id.localeCompare(y.id),
+        );
+      return { results: rows as T[] };
+    }
     if (
       sql.startsWith(
         'SELECT first_name, last_name, phone, email FROM user_guardians WHERE user_id = ? ORDER BY position',
