@@ -5,6 +5,13 @@
   top: 0;
   z-index: 10;
   display: block;
+
+  // Sticky controls sit inside the html `scroll-padding-top` band: without this
+  // offset, focusing one scrolls the page without ever bringing it closer. The
+  // wide value also exceeds the compact band, so no media query is needed.
+  * {
+    scroll-margin-top: calc(-1 * (layout.$header-height-wide + var(--space-6)));
+  }
 }
 
 .site-header {
