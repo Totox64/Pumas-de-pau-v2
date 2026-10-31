@@ -93,7 +93,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Les données sont hébergées dans l'Union européenne, avec deux exceptions encadrées :",
+            "Les données du site et de l'espace club sont hébergées dans l'Union européenne, avec deux exceptions encadrées :",
           ],
         },
         {

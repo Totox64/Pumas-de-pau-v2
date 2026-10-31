@@ -68,9 +68,11 @@ describe('contenus légaux', () => {
     );
     expect(localisation).toBeDefined();
     const lists = localisation?.blocks.filter((b) => b.kind === 'list') ?? [];
-    expect(
-      flatText({ ...PRIVACY_POLICY, sections: [localisation!] }),
-    ).toContain('deux exceptions encadrées');
+    const text = flatText({ ...PRIVACY_POLICY, sections: [localisation!] });
+    expect(text).toContain('deux exceptions encadrées');
+    expect(text).toContain(
+      "Les données du site et de l'espace club sont hébergées dans l'Union européenne",
+    );
     expect(lists.map((l) => l.items.length)).toEqual([2]);
   });
 
@@ -89,9 +91,12 @@ describe('contenus légaux', () => {
     expect(DEFAULT_SITE_DATA.email).toMatch(/@gmail\.com$/);
   });
 
-  it('les droits s’exercent sans pièce d’identité envoyée par e-mail', () => {
+  it('l’identité se vérifie par l’adresse du compte, sans pièce d’identité envoyée par e-mail', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain("n'envoyez pas de pièce d'identité par e-mail");
+    expect(text).toContain(
+      "en vous répondant à l'adresse e-mail de votre compte",
+    );
     expect(text).toContain('par un autre moyen proportionné');
   });
 
