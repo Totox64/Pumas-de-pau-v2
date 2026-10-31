@@ -6,16 +6,23 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = ['wrangler-dev.sh', 'wrangler-state-dir.sh'];
-// Prints its arguments, then what wrangler would read natively as .dev.vars.
+// Prints each argument between brackets (a split one shows), then what wrangler
+// would read natively as .dev.vars.
 const FAKE_WRANGLER = `#!/bin/sh
-printf '%s\\n' "$*"
+printf '[%s]' "$@"
+echo
 cat .dev.vars 2>/dev/null || echo no-vars
 `;
 // GIT_DIR and the like (`git rebase --exec`) override `git -C`: left in, they
-// would point this spec at the real repository and its real .dev.vars.
-const ENV_WITHOUT_GIT = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
-);
+// would point this spec at the real repository and its real .dev.vars. The
+// developer's git config (hooks, signing) must not apply to the throwaway repo.
+const ISOLATED_GIT_ENV = {
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+  ),
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+};
 
 describe('wrangler-dev — .dev.vars partagé avec les worktrees', () => {
   let root;
@@ -26,17 +33,21 @@ describe('wrangler-dev — .dev.vars partagé avec les worktrees', () => {
   const git = (...args) =>
     execFileSync('git', ['-C', mainCheckout, ...args], {
       stdio: 'pipe',
-      env: ENV_WITHOUT_GIT,
+      env: ISOLATED_GIT_ENV,
     });
   const devVars = (checkout) => path.join(checkout, 'apps/api/.dev.vars');
   const isLink = (file) => fs.lstatSync(file).isSymbolicLink();
 
   function runIn(checkout) {
-    const result = spawnSync('../../scripts/wrangler-dev.sh', ['--port', '1'], {
-      cwd: path.join(checkout, 'apps/api'),
-      encoding: 'utf8',
-      env: { ...ENV_WITHOUT_GIT, PATH: `${binDir}:${process.env.PATH}` },
-    });
+    const result = spawnSync(
+      '../../scripts/wrangler-dev.sh',
+      ['--var', 'a b'],
+      {
+        cwd: path.join(checkout, 'apps/api'),
+        encoding: 'utf8',
+        env: { ...ISOLATED_GIT_ENV, PATH: `${binDir}:${process.env.PATH}` },
+      },
+    );
     expect(result.status).toBe(0);
     const [args, ...vars] = result.stdout.trim().split('\n');
     return { args, vars: vars.join('\n') };
@@ -65,17 +76,7 @@ describe('wrangler-dev — .dev.vars partagé avec les worktrees', () => {
 
     git('init', '-q');
     git('add', '-A');
-    git(
-      '-c',
-      'user.name=t',
-      '-c',
-      'user.email=t@t',
-      '-c',
-      'commit.gpgsign=false',
-      'commit',
-      '-qm',
-      'init',
-    );
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
     git('worktree', 'add', '-q', worktree, '-b', 'wt');
     fs.mkdirSync(path.join(worktree, 'apps/api'), { recursive: true });
   });
@@ -126,7 +127,7 @@ describe('wrangler-dev — .dev.vars partagé avec les worktrees', () => {
     const { args } = runIn(worktree);
 
     expect(args).toBe(
-      `dev --test-scheduled --persist-to ${path.join(mainCheckout, 'apps/api/.wrangler/state')} --port 1`,
+      `[dev][--test-scheduled][--persist-to][${path.join(mainCheckout, 'apps/api/.wrangler/state')}][--var][a b]`,
     );
   });
 });
