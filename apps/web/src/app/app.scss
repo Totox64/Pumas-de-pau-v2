@@ -1,0 +1,39 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main {
+  flex: 1;
+}
+
+// Focus target of the skip link only, not a control: no ring around the page
+// (the skip link keeps its own).
+main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  transform: translateY(-100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 2px solid var(--pumas-gold);
+
+  &:focus {
+    transform: translateY(0);
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}

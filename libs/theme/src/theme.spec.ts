@@ -3,13 +3,13 @@ import { join } from 'node:path';
 
 /**
  * Structural guardrails of the club theme (THEME-T01 structure + THEME-T02
- * PARTIE A colour/token/Material-mapping wiring + PARTIE B self-hosted Archivo
+ * part A colour/token/Material-mapping wiring + part B self-hosted Archivo
  * fonts, DT-031, DT-006).
  *
  * DT-031 (`docs/decisions/decisions-techniques.md`) is the DURABLE and
  * SELF-CONTAINED source of truth of the graphic charter (palette, tokens,
- * Material mapping, typography §C). THEME-T02 PARTIE A draws the colours/tokens
- * from it; PARTIE B activates the real binaries (Archivo `.woff2` font, logo)
+ * Material mapping, typography §C). THEME-T02 part A draws the colours/tokens
+ * from it; part B activates the real binaries (Archivo `.woff2` font, logo)
  * supplied by the stakeholder — these tests therefore check:
  *   - that the dedicated theme layer exists, one responsibility per file
  *     (including `_brand-tokens.scss`, added in T02);
@@ -19,12 +19,12 @@ import { join } from 'node:path';
  *   - that colours/tokens are CONFINED to these two "colour source" files —
  *     the rest of the theme layer (composition, config, font) stays free of
  *     hard-coded hex;
- *   - that the Archivo/Archivo Narrow font (PARTIE B) is ACTIVE
+ *   - that the Archivo/Archivo Narrow font (part B) is ACTIVE
  *     (`$club-font-faces` not empty, one `@font-face` per delivered weight,
  *     references to `.woff2` files really present on disk);
  *   - that no third-party webfont (Google Fonts CDN or other) is referenced
  *     anywhere in the theme (GDPR DT-006 — EU residency);
- *   - that the real logo assets (PARTIE B) stay documented as awaiting wiring
+ *   - that the real logo assets (part B) stay documented as awaiting wiring
  *     (out of scope of this style layer).
  */
 
@@ -115,6 +115,46 @@ describe('Mapping Material — couleurs DT-031 branchées (THEME-T02 PARTIE A)',
     };
     for (const [token, hex] of Object.entries(expectedTokens)) {
       expect(content).toMatch(new RegExp(`${token}\\s*:\\s*${hex}`, 'i'));
+    }
+  });
+
+  it('expose --nav-divider pour les filets sur fond --black (vitrine)', () => {
+    const content = readTheme('_brand-tokens.scss');
+    expect(content).toMatch(/^\s*--nav-divider:\s*#262626;/m);
+  });
+
+  it('--pumas-gold-text tient le seuil de la charte (3,5:1) sur ses fonds clairs (DT-031)', () => {
+    const content = readTheme('_brand-tokens.scss');
+    const token = (name: string): string =>
+      content.match(
+        new RegExp(`^\\s*${name}:\\s*(#[0-9a-f]{6});`, 'mi'),
+      )?.[1] ?? '';
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    // Page background = Material surface, i.e. tone 98 of the neutral palette.
+    const neutral = readTheme('_palette.scss').match(
+      /neutral:\s*\(([^)]*)\)/,
+    )?.[1];
+    const pageSurface = neutral?.match(/\b98:\s*(#[0-9a-f]{6})/i)?.[1] ?? '';
+    const gold = token('--pumas-gold-text');
+    const backgrounds: Record<string, string> = {
+      'fond de page (neutral 98)': pageSurface,
+      '--white': token('--white'),
+      '--grey-50': token('--grey-50'),
+      '--pumas-gold-pale': token('--pumas-gold-pale'),
+    };
+    expect(gold).toMatch(/^#/);
+    for (const [name, hex] of Object.entries(backgrounds)) {
+      expect(hex, name).toMatch(/^#/);
+      expect(contrast(gold, hex), name).toBeGreaterThanOrEqual(3.5);
     }
   });
 

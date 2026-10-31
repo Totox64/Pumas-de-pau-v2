@@ -26,7 +26,7 @@ RGPD d'auto-hébergement des polices : `DT-006`.
 | --- | --- | --- |
 | `--pumas-gold` | `#C5B358` | Accent officiel. Filets, états actifs, soulignés, CTA secondaire, chiffres clés. |
 | `--pumas-gold-dark` | `#A5943F` | Survol de l'or, aplats d'or sur fond blanc. |
-| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur blanc (contraste 4,6:1). |
+| `--pumas-gold-text` | `#8F7F2F` | **Seule** variante autorisée pour du texte or sur fond clair (4,0:1 sur blanc ; seuil de la charte 3,5:1). |
 | `--pumas-gold-light` | `#E6DDBA` | Bordures et séparateurs teintés. |
 | `--pumas-gold-pale` | `#FAF6E8` | Fonds de mise en avant, lignes de tableau surlignées. |
 | `--black` | `#0E0E0E` | Barre de navigation, pied de page, CTA principal, cartes de mise en avant. |
@@ -34,15 +34,22 @@ RGPD d'auto-hébergement des polices : `DT-006`.
 
 **Neutres** : `--ink #1A1A1A` (texte courant) · `--grey-700 #4A4A4A` (texte
 secondaire) · `--grey-400 #9A9A9A` (texte tertiaire, étiquettes) · `--grey-200
-#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (fond de page, en-têtes de tableau).
+#E2E0DA` (bordures) · `--grey-50 #F2F1EE` (bandeaux, en-têtes de tableau, zones
+en retrait). Le fond de page est la surface M3 (neutral 98 `#FDF8F8`).
+Sur fond `--black` : `--nav-item #D8D8D8` (texte de navigation) ·
+`--nav-divider #262626` (filets, bordures).
 
 **Sémantiques (statut UNIQUEMENT, jamais décoratif)** : `--win #2F7D4F`
 (victoire / présent) · `--loss #B23B3B` (défaite / absent / erreur de saisie) ·
 `--pending #C07A1E` (à confirmer, match à venir) · `--info #2F5F7D` (information
 neutre).
 
-**Contrastes validés** : blanc/noir 19,6:1 · or/noir 9,1:1 ·
-`--pumas-gold-text`/blanc 4,6:1 · encre/or 8,5:1.
+**Contrastes validés** : blanc/noir 19,3:1 · or/noir 9,2:1 · encre/or 8,3:1 ·
+`--pumas-gold-text` 4,0:1 sur blanc, 3,8:1 sur le fond de page (surface M3,
+neutral 98 `#FDF8F8`), 3,7:1 sur `--pumas-gold-pale`, 3,5:1 sur `--grey-50` : ses
+**seuls fonds autorisés**. **Seuil de la charte pour l'or des textes : 3,5:1** (DT-031), sous
+le niveau WCAG AA du texte courant (4,5:1), assumé ; vérifié par
+`libs/theme/src/theme.spec.ts`.
 
 ## C. Typographie
 Deux familles, **auto-hébergées en woff2** avec `font-display: swap`. **Aucun
@@ -218,7 +225,8 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   page courte et une page longue.
 
 ### En-tête de page
-Chaque page routée s'ouvre sur le même en-tête, porté par `app-page` (DT-041) :
+Chaque page routée de l'espace club s'ouvre sur le même en-tête, porté par
+`app-page` (DT-041 ; la vitrine suit DT-050, mixins de `_layout.scss`) :
 1. **Contexte** : `--font-label` 13 px, graisse 700, `letter-spacing: 0.16em`,
    capitales. Sur une page imbriquée, un fil d'Ariane
    (`aria-label="Fil d'Ariane"`) : ancêtres en `--pumas-gold-text`, page
@@ -292,6 +300,7 @@ composant : tout passe par ces variables.
   --grey-200: #e2e0da;
   --grey-50: #f2f1ee;
   --nav-item: #d8d8d8;
+  --nav-divider: #262626;
   --white: #ffffff;
 
   --win: #2f7d4f;

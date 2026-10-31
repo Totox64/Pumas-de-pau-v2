@@ -1,0 +1,48 @@
+<header class="site-header">
+  <div class="site-header__inner">
+    <a
+      routerLink="/"
+      class="site-header__brand"
+      [attr.aria-label]="clubName + ', accueil'"
+    >
+      <img src="/theme/logo/pumas-blason.svg" alt="" width="40" height="40" />
+      <span class="site-header__name">{{ clubName }}</span>
+    </a>
+    @if (showMenu) {
+    <nav
+      id="site-nav"
+      class="site-header__nav"
+      aria-label="Menu principal"
+      [class.site-header__nav--open]="menuOpen()"
+    >
+      @for (entry of entries; track entry.path) {
+      <a
+        [routerLink]="entry.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeMenu()"
+        >{{ entry.label }}</a
+      >
+      }
+    </nav>
+    }
+    <a class="site-header__club" data-testid="club-link" [href]="clubUrl"
+      >Espace club <mat-icon>arrow_forward</mat-icon></a
+    >
+    @if (showMenu) {
+    <button
+      #menuToggle
+      mat-icon-button
+      class="site-header__toggle"
+      data-testid="nav-toggle"
+      aria-controls="site-nav"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Fermer le menu' : 'Ouvrir le menu'"
+      (click)="toggleMenu()"
+    >
+      <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
+    </button>
+    }
+  </div>
+</header>

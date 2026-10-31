@@ -1,0 +1,167 @@
+import { LegalDocument } from './legal-content';
+
+export const PRIVACY_POLICY: LegalDocument = {
+  heading: 'Politique de confidentialité',
+  updatedOn: '26 octobre 2026',
+  sections: [
+    {
+      id: 'responsable',
+      title: 'Responsable du traitement',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "Le responsable du traitement est l'association Les Pumas Pau Baseball et Softball Club, joignable à ",
+            { ref: 'clubEmail' },
+            '.',
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Cette politique couvre le site vitrine et l'espace club.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'site-vitrine',
+      title: 'Site vitrine',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "Le site vitrine ne collecte aucune donnée personnelle. Il ne dépose aucun cookie et n'utilise aucun outil de mesure d'audience.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "L'hébergeur conserve des journaux techniques (adresse IP, date, page demandée) nécessaires à la sécurité du service.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'donnees-espace-club',
+      title: "Données de l'espace club",
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: ["L'espace club traite les données suivantes :"],
+        },
+        {
+          kind: 'list',
+          items: [
+            'Compte : identité, date de naissance, adresse e-mail et mot de passe, stocké haché.',
+            'Rôles au sein du club et équipes.',
+            'Joueurs, y compris mineurs, et leurs responsables légaux.',
+            'Officiels : diplômes et disponibilités.',
+            'Abonnements aux notifications.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'finalites',
+      title: 'Finalités et base légale',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "Ces données servent à la gestion de la vie du club. Le traitement repose sur l'exécution de l'adhésion et sur l'intérêt légitime de l'association.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'cookies',
+      title: 'Cookies',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "L'espace club utilise un seul cookie de session, strictement nécessaire à la connexion. Il ne requiert pas de consentement.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'localisation',
+      title: 'Localisation des données',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les données du site et de l'espace club sont hébergées dans l'Union européenne, avec deux exceptions encadrées :",
+          ],
+        },
+        {
+          kind: 'list',
+          items: [
+            'Notifications push : le contenu transite chiffré par le service du navigateur.',
+            "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Par ailleurs, la messagerie du club est hébergée par Gmail (Google), qui peut transférer et conserver les e-mails adressés au club hors de l'Union européenne, notamment vers les États-Unis ; ces transferts sont encadrés par la décision d'adéquation UE–États-Unis (Data Privacy Framework) et, pour les autres pays, par les clauses contractuelles types de la Commission européenne. Ces e-mails servent uniquement à répondre à votre demande, sur la base de l'intérêt légitime de l'association, ou de l'obligation légale lorsqu'il s'agit d'exercer vos droits. N'y envoyez que les informations nécessaires à votre demande.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'acces',
+      title: 'Accès aux données',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            "L'accès est cloisonné selon le rôle de chaque membre. Les données des mineurs ne sont jamais publiques.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'conservation',
+      title: 'Durées de conservation',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            'Durées de conservation : ',
+            { placeholder: 'durées par catégorie de données' },
+            '.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'droits',
+      title: 'Vos droits',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            'Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement ou en demander la portabilité. Écrivez à ',
+            { ref: 'clubEmail' },
+            " ; la demande est traitée par le bureau, qui vérifie votre identité en vous répondant à l'adresse e-mail de votre compte de l'espace club ou, à défaut, par un autre moyen proportionné : n'envoyez pas de pièce d'identité par e-mail.",
+          ],
+        },
+      ],
+    },
+    {
+      id: 'reclamation',
+      title: 'Réclamation',
+      blocks: [
+        {
+          kind: 'paragraph',
+          segments: [
+            'Vous pouvez adresser une réclamation à la CNIL (cnil.fr).',
+          ],
+        },
+      ],
+    },
+  ],
+};

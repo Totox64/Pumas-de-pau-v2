@@ -107,29 +107,34 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-10-24) · liens : DF-001, DF-004, DT-038, DT-049 ·
+- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DF-004, DT-038, DT-049 ·
   arbitrage humain
-- **Décision** : toute donnée persistée l'est en **UE** (D1 = Europe, aucun
-  service hors-UE). L'autorisation par rôle (`requireRole`) est appliquée
-  **côté API Worker** ; le front ne fait pas foi. Données personnelles de
-  mineurs détenues par l'application **jamais servies à un visiteur non
-  authentifié (`public`)**. Deux **exceptions encadrées** : **Web Push (DT-038)**,
-  contenu chiffré de bout en bout (RFC 8291), le push service potentiellement hors
-  UE ne voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule
-  par le Worker du contenu que le club publie lui-même, rien persisté hors UE,
-  aucune donnée de l'application envoyée à Meta.
+- **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 =
+  Europe, aucun service hors-UE). L'autorisation (`requireAuth`, `requireRole`,
+  contrôle par ressource) est appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs
+  détenues par l'application **jamais servies à un visiteur non authentifié**.
+  Deux **exceptions encadrées** : **Web Push (DT-038)**, contenu chiffré (RFC
+  8291), le push service potentiellement hors UE ne voit qu'endpoint, IP et
+  horodatage ; **relais Meta (DT-049)**, lecture seule du contenu publié par le
+  club, rien persisté hors UE ni envoyé à Meta. À part, hors application : la **messagerie du club** (Gmail,
+  hors UE ; Data Privacy Framework et clauses contractuelles types), déclarée
+  dans la politique de confidentialité.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
-- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable).
-- **Impact** : filtre UE obligatoire pour tout service futur ; l'autorisation est
-  une responsabilité serveur transverse ; chaque exception reste bornée à son canal,
-  jamais un précédent pour d'autres données ; les publications du club sur ses
-  réseaux relèvent de sa politique de publication (droit à l'image), pas de ce filtre.
+- **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ;
+  messagerie hébergée en UE (boîte Gmail existante du club conservée à ce stade).
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception
+  reste bornée à son canal, jamais un précédent pour d'autres données ; les
+  publications du club sur ses réseaux relèvent de sa politique de publication
+  (droit à l'image), pas de ce filtre.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée · liens : DF-001, DT-009, DT-014 · arbitrage humain
-- **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le contenu de la
-  vitrine est servi au runtime par l'API Worker depuis D1 : publication
-  instantanée, aucun rebuild à l'édition. **SEO plus faible assumé**.
+- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain
+- **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
+  éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
+  (publication instantanée, aucun rebuild à l'édition) ; les **données du
+  cadre** (coordonnées, réseaux, partenaires) et les **pages légales** vivent
+  dans le code tant qu'aucune spec de contenu éditable ne les reprend. **SEO
+  plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
 - **Écarté** : prerender/SSG au build (recommandation initiale, meilleur SEO à
@@ -455,13 +460,13 @@ courant**, pas l'historique du raisonnement.
   référentiel séparé) **résolue** : `fake-referentiel-d1.ts` supprimé.
 
 ### [DT-029] Topologie dev locale front↔back — `apiBaseUrl='/api'` + proxy dev-server
-- 2026-09-04 · actée · liens : DT-021, DT-024, US-BUG-002
+- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-021, DT-024, US-BUG-002
 - **Décision** : aligner `environment.ts` (dev) sur `apiBaseUrl:'/api'` (identique
   à la prod) et ajouter un proxy dev-server `apps/club/proxy.conf.json` mappant
   `/api` → `http://127.0.0.1:8787` (`wrangler dev`), **sans réécriture de chemin**
-  (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les deux process
-  (front :4200 + Worker :8787) via un target nx `run-commands` (`parallel`,
-  `continuous`), **zéro nouvelle dépendance**.
+  (le Worker porte déjà `basePath('/api')`). `pnpm dev` orchestre les process
+  (club :4200 + vitrine :4201 + Worker :8787) via un target nx `run-commands`
+  (`parallel`, `continuous`), **zéro nouvelle dépendance**.
 - **Pourquoi** : en dev, `apiBaseUrl:''` faisait partir `/auth/login` sur le
   dev-server Angular (404) ; front et API étaient sur deux origines sans proxy.
 - **Écarté** : `apiBaseUrl:'/api'` seul (ne route rien vers le Worker) ; servir le
@@ -473,43 +478,45 @@ courant**, pas l'historique du raisonnement.
   asserant l'URL nue à passer à `/api`.
 
 ### [DT-030] Police d'icônes Material auto-hébergée (RGPD DT-006)
-- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-022, DT-031, US-BUG-001
+- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-022, DT-031, US-BUG-001
 - **Décision** : charger **Material Icons « classique »** (font-set défaut de
   `<mat-icon>`, aucun câblage TS requis), **auto-hébergée** en woff2 sous
   `libs/theme/assets/theme/fonts/material-icons/` (comme Archivo, zéro CDN). Entrée
   `@font-face` ajoutée à `$club-font-faces` (`_typography.scss`) ; règle CSS
   `.material-icons` dans un fichier dédié `libs/theme/src/_icons.scss`. Binaire
-  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec.
+  obtenu hors-ligne (source Apache-2.0), LICENSE vendue avec. Les **logos de
+  marque** absents de la police (Facebook, Instagram) sont des SVG
+  **auto-hébergés**, enregistrés dans `MatIconRegistry` par
+  `addSvgIconLiteral` et rendus par `<mat-icon svgIcon>` ; la police reste la
+  règle pour toute icône générique.
 - **Pourquoi** : les `<mat-icon>` rendaient leur ligature en texte (aucune police
   d'icône chargée, aucun CDN autorisé par DT-006).
 - **Écarté** : Material Symbols Outlined (non défaut de `<mat-icon>`, câblage
-  `fontSet` global, fonte plus lourde) ; SVG icons (refonte de tous les usages) ;
+  `fontSet` global, fonte plus lourde) ; SVG icons *pour les icônes génériques* (refonte de tous les usages) ;
   CDN Google (interdit DT-006, fuite d'IP hors UE).
 - **Impact** : glyphes rendus, auto-hébergés et RGPD-conformes via le pipeline
   existant ; ~128 kB woff2 en asset statique (hors bundle JS) ; `fonts/README.md`
   mentionne binaire + licence.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
-- 2026-09-04 · actée (révisée 2026-10-25) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5
-- **Décision** : le thème du club remplace le thème par défaut `azure-blue` comme
-  cible de tous les écrans. **Thème clair, Material 3** : on branche la charte dans
-  la structure `mat.theme()` existante (pas de réécriture du système de thème). La
-  couche de thème vit dans `libs/theme`, consommée par les deux apps (assets
-  servis depuis chaque origine). Palette primary = noir `#0E0E0E`, accent = or
-  `#C5B358`, warn = `--loss` `#B23B3B` ; typo Material sur `--font-sans`
-  (Archivo). Tokens `:root` = **source unique de vérité**, aucune valeur en dur
-  ni couleur hors palette. Charte détaillée (palette, typo, grille, composants,
-  do/don'ts, tokens) : [`docs/features/theme-club.md`](../features/theme-club.md).
-- **Pourquoi** : DT-010 avait laissé PO-T5 ouvert ; habiller aux couleurs du club
-  avant la vague d'écrans du Sprint 2 évite le rework.
-- **Écarté** : garder `azure-blue` (rework ultérieur) ; couleurs/typo en dur dans
-  les composants (tokens = source unique) ; webfont via CDN (DT-006) ; bascule M2
-  (M3 déjà en place) ; dark mode ce périmètre.
-- **Impact** : tout écran se bâtit sur les tokens. Le rôle M3 `primary` dérivé du
-  noir rend gris (ton ~40 HCT) : boutons pleins et bascules sélectionnées
-  épinglés sur `--black`/`--white`, bouton plein et anneau de focus via un mixin
-  de `libs/theme` commun aux deux apps. Bouton « Or » : surcharge locale.
-  À confirmer : densité Material (défaut `0`), câblage M3 de l'accent.
+- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
+- **Décision** : thème clair Material 3 du club branché dans `mat.theme()`, couche
+  `libs/theme` consommée par les deux apps (assets servis par chaque origine).
+  Primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss` `#B23B3B` ;
+  typo sur `--font-sans` (Archivo). Tokens `:root` = **source unique de vérité**,
+  aucune valeur en dur ni couleur hors palette. Or des textes
+  `--pumas-gold-text` `#8F7F2F` : seuil de contraste de la charte **3,5:1** sur
+  fond clair, sous l'AA du texte courant (4,5:1), assumé. Charte détaillée :
+  [`docs/features/theme-club.md`](../features/theme-club.md).
+- **Pourquoi** : PO-T5 (DT-010) : habiller aux couleurs du club avant le Sprint 2
+  évite le rework ; le seuil 3,5:1 garde la teinte de l'or de la charte.
+- **Écarté** : `azure-blue` (rework) ; valeurs en dur (tokens = source unique) ;
+  webfont via CDN (DT-006) ; M2 ; dark mode ; foncer l'or des textes pour
+  atteindre l'AA 4,5:1 (`#7D6E25`, 5,1:1, teinte trop éloignée de l'or).
+- **Impact** : tout écran se bâtit sur les tokens. Le `primary` M3 dérivé du noir
+  rend gris : bouton plein et anneau de focus via un mixin commun de `libs/theme`,
+  bascules sélectionnées épinglées localement ; bouton « Or » en surcharge locale. Garde-fou de
+  contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
 - 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
@@ -692,14 +699,15 @@ courant**, pas l'historique du raisonnement.
   contrat, versionné et volontaire ; règle tenue en revue, sans outillage.
 
 ### [DT-041] Modèle de page : composant `app-page`
-- 2026-10-11 · actée · liens : DT-009, DT-010, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
-- **Décision** : toute page routée se construit dans `<app-page>`
+- 2026-10-11 · actée (révisée 2026-10-26) · liens : DT-009, DT-010, DT-013, DT-022, DT-031, DT-037, DT-040 · arbitrage humain
+- **Décision** : toute page routée **de l'espace club** se construit dans `<app-page>`
   (`apps/club/src/app/shared/page/`) : contexte (fil d'Ariane déclaré par la page
   pour une page imbriquée, sur-titre sinon), un seul `h1` au style H1 de la
   charte, résumé et actions projetés, largeur `wide` (1180 px) ou `narrow`
   (720 px). En compact (< 960 px), le `h1` est masqué visuellement : la barre du
   shell porte le titre. Aucun `h1`, `max-width` de page ni en-tête maison hors
-  de ce composant ; un titre de carte n'est jamais le titre de la page.
+  de ce composant ; un titre de carte n'est jamais le titre de la page. La
+  vitrine (DT-013) a sa propre règle : DT-050.
 - **Pourquoi** : six motifs d'en-tête, cinq largeurs et quatre retours arrière
   coexistaient ; chaque nouvelle page réinventait le sien.
 - **Écarté** : variante compacte à deux tailles de h1 (charte à rouvrir) ;
@@ -876,6 +884,26 @@ courant**, pas l'historique du raisonnement.
   avant tout affichage public ; la page de test `/feed` les montre aux seuls comptes connectés,
   exposition acceptée en phase de test. Version Graph à monter avant son retrait (~2 ans).
 
+### [DT-050] Vitrine : toute page routée vit dans le cadre commun
+- 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- **Décision** : toute page de la vitrine (`apps/web`) est un composant de
+  `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
+  son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
+  de `App` : lien d'évitement, `app-site-header`, `<main id="contenu">`,
+  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
+  porte ni `<main>`, ni en-tête, ni pied de page du site, et un seul `h1` ;
+  aucune route ne contourne le cadre (ni outlet nommé, ni redirection) ; ajouter
+  une page ne modifie jamais le cadre. Mise en page par les mixins de
+  `apps/web/src/app/shared/styles/_layout.scss` (`container`, `kicker`,
+  `page-h1`, `display`).
+- **Pourquoi** : les pages de contenu arrivent une à une ; sans règle, chacune
+  réinventerait son cadre, comme dans le club avant DT-041.
+- **Écarté** : réutiliser `app-page` du club (import interdit, DT-013) ; composant
+  de page dédié à la vitrine (forme des en-têtes encore propre à chaque page).
+- **Impact** : garde-fou `apps/web/src/app/page-frame.spec.ts` (aucun cadre dans
+  `pages/**` ; toute route, imbriquée comprise, charge une page de `pages/` sans
+  outlet) ; les gates bloquent une page hors règle.
+
 ---
 
 ## Points ouverts / différés
@@ -893,3 +921,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`, `DELETE /players/:id`), et les fiches joueurs (`players`, table distincte) ne sont rattachées à aucun compte (`users.player_id` réservé, jamais renseigné) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; **fiches joueurs `players`** (nom, prénom, date de naissance ; mineurs sans prolongation) : la non-réinscription d'un compte ne les atteint pas, critère de purge propre à arbitrer avec le bureau (ex. fiche hors effectif ou non reconduite pour la saison) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge couvrant comptes **et** fiches joueurs, compte avant fiche si le lien `player_id` est un jour alimenté (sa clé bloquerait sinon la suppression de la fiche) (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |

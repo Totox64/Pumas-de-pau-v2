@@ -1,0 +1,108 @@
+import { DEFAULT_SITE_DATA } from '../../shared/site-data';
+import { LegalDocument, Segment } from './legal-content';
+import { LEGAL_NOTICE } from './legal-notice.content';
+import { PRIVACY_POLICY } from './privacy-policy.content';
+
+function segments(doc: LegalDocument): Segment[] {
+  return doc.sections.flatMap((s) =>
+    s.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.segments : [])),
+  );
+}
+
+function flatText(doc: LegalDocument): string {
+  return doc.sections
+    .flatMap((s) =>
+      s.blocks.flatMap((b) =>
+        b.kind === 'list'
+          ? b.items
+          : b.segments.filter((g) => typeof g === 'string'),
+      ),
+    )
+    .join(' ');
+}
+
+function placeholders(doc: LegalDocument): string[] {
+  return segments(doc).flatMap((g) =>
+    typeof g !== 'string' && 'placeholder' in g ? [g.placeholder] : [],
+  );
+}
+
+describe('contenus légaux', () => {
+  it('les deux documents ont des ids de section uniques et non vides', () => {
+    for (const doc of [LEGAL_NOTICE, PRIVACY_POLICY]) {
+      const ids = doc.sections.map((s) => s.id);
+      expect(ids.every((id) => id.length > 0)).toBe(true);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it('les mentions légales identifient l’association, son siège, son SIREN, son RNA et le directeur de la publication', () => {
+    expect(placeholders(LEGAL_NOTICE)).toEqual([]);
+    const text = flatText(LEGAL_NOTICE);
+    expect(text).toContain('Les Pumas Pau Baseball et Softball Club');
+    expect(text).toContain('2 avenue Rhin et Danube, 64000 Pau');
+    expect(text).toContain('SIREN : 420 121 832');
+    expect(text).toContain('RNA : W643004737');
+    expect(text).toContain('Cyril CLAUSURE, président du club');
+  });
+
+  it('la politique de confidentialité nomme le responsable ; seules les durées de conservation restent à compléter', () => {
+    expect(flatText(PRIVACY_POLICY)).toContain(
+      'Les Pumas Pau Baseball et Softball Club',
+    );
+    expect(placeholders(PRIVACY_POLICY)).toEqual([
+      'durées par catégorie de données',
+    ]);
+  });
+
+  it('les deux documents renvoient à l’e-mail du club des données du site, jamais en dur', () => {
+    for (const doc of [LEGAL_NOTICE, PRIVACY_POLICY]) {
+      expect(segments(doc)).toContainEqual({ ref: 'clubEmail' });
+      expect(placeholders(doc)).not.toContain('e-mail du club');
+    }
+  });
+
+  it('la localisation annonce deux exceptions encadrées et en liste exactement deux', () => {
+    const localisation = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'localisation',
+    );
+    expect(localisation).toBeDefined();
+    const lists = localisation?.blocks.filter((b) => b.kind === 'list') ?? [];
+    const text = flatText({ ...PRIVACY_POLICY, sections: [localisation!] });
+    expect(text).toContain('deux exceptions encadrées');
+    expect(text).toContain(
+      "Les données du site et de l'espace club sont hébergées dans l'Union européenne",
+    );
+    expect(lists.map((l) => l.items.length)).toEqual([2]);
+  });
+
+  it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain('Gmail (Google)');
+    expect(text).toContain("hors de l'Union européenne");
+    expect(text).toContain('notamment vers les États-Unis');
+    expect(text).toContain('Data Privacy Framework');
+    expect(text).toContain('servent uniquement à répondre à votre demande');
+    expect(text).toContain('clauses contractuelles types');
+    expect(text).toContain(
+      "l'obligation légale lorsqu'il s'agit d'exercer vos droits",
+    );
+    // The Gmail statement must stay true for the club address it describes.
+    expect(DEFAULT_SITE_DATA.email).toMatch(/@gmail\.com$/);
+  });
+
+  it('l’identité se vérifie par l’adresse du compte, sans pièce d’identité envoyée par e-mail', () => {
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain("n'envoyez pas de pièce d'identité par e-mail");
+    expect(text).toContain(
+      "en vous répondant à l'adresse e-mail de votre compte",
+    );
+    expect(text).toContain('par un autre moyen proportionné');
+  });
+
+  it('la politique de confidentialité couvre vitrine et espace club et renvoie à la CNIL', () => {
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain('espace club');
+    expect(text).toContain('CNIL');
+  });
+});

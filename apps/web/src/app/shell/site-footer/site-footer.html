@@ -1,0 +1,113 @@
+<footer>
+  <div class="footer__inner">
+    <div class="footer__grid">
+      <div class="footer__club">
+        <div class="footer__brand">
+          <img
+            src="/theme/logo/pumas-blason.svg"
+            alt=""
+            width="48"
+            height="48"
+          />
+          <span class="footer__name">{{ data.clubName }}</span>
+        </div>
+        @if (data.address) {
+        <span class="footer__line">
+          <mat-icon aria-hidden="true">place</mat-icon>{{ data.address }}
+        </span>
+        } @if (data.email) {
+        <a class="footer__line footer__mail" [href]="'mailto:' + data.email">
+          <mat-icon aria-hidden="true">mail</mat-icon>{{ data.email }}
+        </a>
+        }
+      </div>
+
+      @if (data.facebookUrl || data.instagramUrl) {
+      <div class="footer__block footer__social">
+        <span class="footer__title">Suivre le club</span>
+        <div class="footer__links">
+          @if (data.facebookUrl) {
+          <a
+            [href]="data.facebookUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="footer__chip">
+              <mat-icon svgIcon="facebook" aria-hidden="true"></mat-icon>
+            </span>
+            Facebook
+            <mat-icon class="footer__external" aria-hidden="true"
+              >open_in_new</mat-icon
+            >
+          </a>
+          } @if (data.instagramUrl) {
+          <a
+            [href]="data.instagramUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="footer__chip">
+              <mat-icon svgIcon="instagram" aria-hidden="true"></mat-icon>
+            </span>
+            Instagram
+            <mat-icon class="footer__external" aria-hidden="true"
+              >open_in_new</mat-icon
+            >
+          </a>
+          }
+        </div>
+      </div>
+      }
+
+      <div class="footer__block footer__federations">
+        <span class="footer__title">Fédération et ligue</span>
+        <div class="footer__tiles">
+          @for (f of data.federations; track f.url) {
+          <a
+            class="footer__tile"
+            [href]="f.url"
+            [attr.title]="f.name"
+            [attr.aria-label]="f.name"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @if (f.logo) {
+            <img [src]="f.logo" [alt]="f.shortName" />
+            } @else { {{ f.shortName }} }
+          </a>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (data.partners.length) {
+    <div class="footer__partners">
+      <span class="footer__title">Partenaires</span>
+      <div class="footer__tiles">
+        @for (p of data.partners; track p.url) {
+        <a
+          class="footer__partner"
+          [href]="p.url"
+          [attr.title]="p.name"
+          [attr.aria-label]="p.name"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          @if (p.logo) {
+          <img [src]="p.logo" [alt]="p.shortName" />
+          } @else { {{ p.shortName }} }
+        </a>
+        }
+      </div>
+    </div>
+    }
+
+    <div class="footer__legal">
+      <span>© {{ year }} {{ data.clubName }}</span>
+      <nav aria-label="Informations légales">
+        <a routerLink="/mentions-legales">Mentions légales</a>
+        <a routerLink="/confidentialite">Confidentialité</a>
+      </nav>
+    </div>
+  </div>
+</footer>
