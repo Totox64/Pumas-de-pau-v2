@@ -5,6 +5,7 @@
  * meeting time, officials or private flag). Private events are never served.
  */
 
+import { addMonths, monthBounds, monthOf } from './calendar';
 import { addDays } from './club-time';
 import type { EventType } from './events';
 
@@ -38,4 +39,36 @@ export function publicEventsWindow(now: string): { from: string; to: string } {
     from: `${today}T00:00`,
     to: `${addDays(today, PUBLIC_EVENTS_WINDOW_DAYS - 1)}T23:59`,
   };
+}
+
+/** How many months ahead of the current one the public calendar reaches. */
+export const PUBLIC_CALENDAR_MONTHS_AHEAD = 12;
+
+/** Navigable months (`YYYY-MM`): the current month up to 12 months ahead. */
+export function publicCalendarMonths(today: string): {
+  first: string;
+  last: string;
+} {
+  const first = monthOf(today);
+  return { first, last: addMonths(first, PUBLIC_CALENDAR_MONTHS_AHEAD) };
+}
+
+/** From the start of the first day to the end of the last day of a month. */
+export function publicMonthWindow(month: string): { from: string; to: string } {
+  const { from, to } = monthBounds(month);
+  return { from: `${from}T00:00`, to: `${to}T23:59` };
+}
+
+/**
+ * Validates the `month` query parameter: `undefined` when absent, `null` when
+ * malformed or outside the navigable months, the month otherwise.
+ */
+export function parsePublicMonth(
+  raw: string | undefined,
+  today: string,
+): string | null | undefined {
+  if (raw === undefined) return undefined;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) return null;
+  const { first, last } = publicCalendarMonths(today);
+  return raw >= first && raw <= last ? raw : null;
 }

@@ -11,6 +11,15 @@ import {
   eventLabel,
   type EventDto,
   type EventListItemDto,
+  WEEKDAYS_LONG,
+  WEEKDAYS_SHORT,
+  addMonths,
+  dateOf,
+  formatDayLong,
+  formatMonthTitle,
+  monthCells,
+  monthOf,
+  timeOf,
 } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
@@ -23,18 +32,7 @@ import type {
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import {
-  WEEKDAYS_LONG,
-  WEEKDAYS_SHORT,
-  addMonths,
-  dateOf,
-  formatDayLong,
-  formatMonthTitle,
-  monthCells,
-  monthOf,
-  timeOf,
-  typeLabelShort,
-} from './calendar';
+import { typeLabelShort } from './calendar';
 
 /** Maximum number of marks (dots or "+N") per day in compact mode. */
 const MAX_DOTS = 3;
