@@ -465,6 +465,7 @@ describe('EventDialog — modifier une séance de série', () => {
       meetingAt: '2027-01-12T20:00',
     });
     expect(el.textContent).not.toContain('Fin le lendemain');
+    expect(el.textContent).toContain('Rendez-vous la veille du début.');
     typeTime(fixture, el, 'following-meeting', '');
     expect(el.textContent).not.toContain('Rendez-vous la veille');
   });
