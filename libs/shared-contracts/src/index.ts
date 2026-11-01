@@ -4,6 +4,7 @@ export * from './lib/auth';
 export * from './lib/birth-date';
 export * from './lib/referentiel';
 export * from './lib/events';
+export * from './lib/event-series';
 export * from './lib/officials';
 export * from './lib/push';
 export * from './lib/accounts';

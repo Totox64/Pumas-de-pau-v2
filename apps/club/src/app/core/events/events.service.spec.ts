@@ -22,6 +22,7 @@ const EVENT: EventDto = {
   location: null,
   notes: null,
   isPrivate: false,
+  seriesId: null,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,

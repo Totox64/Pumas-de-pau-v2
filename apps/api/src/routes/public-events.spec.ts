@@ -47,6 +47,7 @@ function setup() {
       location: null,
       notes: null,
       is_private: 0,
+      series_id: null,
       created_at: '',
       updated_at: '',
       ...over,

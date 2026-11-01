@@ -64,6 +64,7 @@ const EVENT: EventDto = {
   location: 'Nay',
   notes: null,
   isPrivate: false,
+  seriesId: null,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -477,6 +478,7 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       location: null,
       notes: null,
       isPrivate: false,
+      seriesId: null,
       createdAt: '',
       updatedAt: '',
     };

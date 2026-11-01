@@ -133,6 +133,7 @@ const MATCH: MatchEventDto = {
   location: null,
   notes: null,
   isPrivate: false,
+  seriesId: null,
   officials: {
     arbitre: { count: 1, minLevel: 1 },
     scoreur: { count: 0, minLevel: null },

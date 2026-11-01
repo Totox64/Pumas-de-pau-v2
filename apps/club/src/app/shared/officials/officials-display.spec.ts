@@ -271,6 +271,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     location: null,
     notes: null,
     isPrivate: false,
+    seriesId: null,
     createdAt: '',
     updatedAt: '',
     officials: REQ,
@@ -326,6 +327,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
       location: null,
       notes: null,
       isPrivate: false,
+      seriesId: null,
       createdAt: '',
       updatedAt: '',
     };

@@ -78,6 +78,7 @@ export interface EventRow {
   location: string | null;
   notes: string | null;
   is_private: number;
+  series_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -875,6 +876,41 @@ export class FakeStatement {
       return { success: true };
     }
     // ── events ────────────────────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO events (id, series_id')) {
+      const [seriesId, teamId, title, location, notes, isPrivate, sessions] =
+        a as [
+          string,
+          string,
+          string | null,
+          string | null,
+          string | null,
+          number,
+          string,
+        ];
+      const occurrences = JSON.parse(sessions) as {
+        id: string;
+        startsAt: string;
+        endsAt: string;
+        meetingAt: string | null;
+      }[];
+      for (const occurrence of occurrences)
+        db.events.push({
+          id: occurrence.id,
+          team_id: teamId,
+          type: 'entrainement',
+          title,
+          starts_at: occurrence.startsAt,
+          ends_at: occurrence.endsAt,
+          meeting_at: occurrence.meetingAt,
+          location,
+          notes,
+          is_private: isPrivate,
+          series_id: seriesId,
+          created_at: ts,
+          updated_at: ts,
+        });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO events')) {
       const [
         id,
@@ -910,6 +946,7 @@ export class FakeStatement {
         location,
         notes,
         is_private: isPrivate,
+        series_id: null,
         created_at: ts,
         updated_at: ts,
       });

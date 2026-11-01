@@ -54,6 +54,8 @@ interface EventBase {
   readonly notes: string | null;
   /** `true` = removed from the public showcase (DF-014). */
   readonly isPrivate: boolean;
+  /** Series of a training session (DF-015); `null` outside a series, always on a match. */
+  readonly seriesId: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -260,6 +262,8 @@ export const EVENT_ERROR_CODES = {
   NOT_A_MATCH: 'NOT_A_MATCH',
   /** Officials facet still pending: lock and official responses refused. */
   OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
+  /** `/suivantes` route called on an event outside any series. */
+  NOT_IN_SERIES: 'NOT_IN_SERIES',
 } as const;
 
 export type EventErrorCode =

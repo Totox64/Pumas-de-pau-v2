@@ -3,10 +3,13 @@ import type {
   PublicEventDto,
   EventDto,
   EventInput,
+  EventSeriesDto,
   EventsQuery,
   MatchEventDto,
   OfficialsRequirement,
+  SeriesOccurrence,
   TrainingEventDto,
+  TrainingEventInput,
 } from '@pumas/shared-contracts';
 import {
   requirementParams,
@@ -36,6 +39,7 @@ interface EventRow {
   location: string | null;
   notes: string | null;
   is_private: number;
+  series_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -99,6 +103,7 @@ export function toEventDto(
     location: row.location,
     notes: row.notes,
     isPrivate: row.is_private === 1,
+    seriesId: row.series_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -116,6 +121,13 @@ export function toEventDto(
   const training: TrainingEventDto = { ...base, type: 'entrainement' };
   return training;
 }
+
+/**
+ * All the sessions of a series in one statement, whatever their number (DT-052):
+ * one JSON parameter instead of one query or one set of parameters per session.
+ */
+export const INSERT_EVENT_SERIES =
+  "INSERT INTO events (id, series_id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) SELECT json_extract(value, '$.id'), ?, ?, 'entrainement', ?, json_extract(value, '$.startsAt'), json_extract(value, '$.endsAt'), json_extract(value, '$.meetingAt'), ?, ?, ? FROM json_each(?)";
 
 /** Public showcase listing (DT-051): non-private events of the window, with the team name. */
 const SELECT_PUBLIC_EVENTS =
@@ -189,6 +201,37 @@ export class EventRepository {
     const created = await this.findById(id);
     if (!created) throw new Error('Event creation failed: row not found');
     return created;
+  }
+
+  /** Atomic: a single statement writes every session. `occurrences` is never empty. */
+  async createSeries(
+    input: TrainingEventInput,
+    occurrences: readonly SeriesOccurrence[],
+  ): Promise<EventSeriesDto> {
+    const seriesId = crypto.randomUUID();
+    await this.db
+      .prepare(INSERT_EVENT_SERIES)
+      .bind(
+        seriesId,
+        input.teamId,
+        input.title,
+        input.location,
+        input.notes,
+        (input.isPrivate ?? false) ? 1 : 0,
+        JSON.stringify(
+          occurrences.map((occurrence) => ({
+            id: crypto.randomUUID(),
+            ...occurrence,
+          })),
+        ),
+      )
+      .run();
+    return {
+      seriesId,
+      count: occurrences.length,
+      firstStartsAt: occurrences[0].startsAt,
+      lastStartsAt: occurrences[occurrences.length - 1].startsAt,
+    };
   }
 
   async findById(id: string): Promise<EventDto | null> {

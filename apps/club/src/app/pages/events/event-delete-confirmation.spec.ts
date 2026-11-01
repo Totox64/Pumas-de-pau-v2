@@ -14,6 +14,7 @@ const EVENT: EventDto = {
   location: 'Stade municipal de Nay',
   notes: null,
   isPrivate: false,
+  seriesId: null,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
