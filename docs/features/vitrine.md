@@ -65,7 +65,8 @@ calendrier : DF-015.
     7 jours à partir d'aujourd'hui (tous ceux du jour même, terminés ou non), via `GET /api/public/events` (voir
     [evenements.md](evenements.md)). Groupés par jour (`week-days.ts` :
     « Aujourd'hui », « Demain », puis le jour de la semaine), dans une piste
-    défilante avec deux boutons « Jours précédents / suivants ». Chaque
+    défilante avec deux boutons « Jours précédents / suivants », affichés
+    seulement quand les jours dépassent de la piste. Chaque
     événement montre l'horaire, le titre, le type (Match / Entraînement),
     l'équipe si elle n'est pas déjà dans le titre, et le lieu. La période
     (ex. « 31 octobre – 6 novembre ») s'affiche en en-tête. Trois états : squelettes

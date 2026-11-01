@@ -81,6 +81,12 @@
       >
       }</mat-form-field
     >
+    <mat-checkbox
+      class="dlg__span"
+      formControlName="isPrivate"
+      data-testid="is-private"
+      >Événement privé</mat-checkbox
+    >
     @if (following()) {
     <ng-container formGroupName="followingTimes">
       <mat-form-field appearance="outline" subscriptSizing="dynamic"
@@ -197,16 +203,6 @@
         [attr.maxlength]="textMax.notes"
       ></textarea>
     </mat-form-field>
-    <div class="dlg__span">
-      <mat-checkbox formControlName="isPrivate" data-testid="is-private"
-        >Événement privé</mat-checkbox
-      >
-      <p class="dlg__hint">
-        Un événement privé n'apparaît pas sur le site public. Le lieu, le titre
-        et l'horaire des événements publics y sont visibles ; les notes et
-        l'heure de rendez-vous ne le sont jamais.
-      </p>
-    </div>
     @if (showRepeat()) {
     <app-event-repeat-fields
       class="dlg__span"

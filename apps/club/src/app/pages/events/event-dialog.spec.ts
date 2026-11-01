@@ -891,6 +891,22 @@ describe('EventDialog — événement privé', () => {
     expect(http.expectOne('/api/events').request.body.isPrivate).toBe(false);
   });
 
+  it('la case se place entre le titre et les dates, sans phrase descriptive', () => {
+    const { el } = setup();
+    const box = el.querySelector('[data-testid="is-private"]') as HTMLElement;
+    const title = el.querySelector('[formcontrolname="title"]') as HTMLElement;
+    const start = el.querySelector(
+      '[formcontrolname="startsAt"]',
+    ) as HTMLElement;
+    expect(title.compareDocumentPosition(box)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(box.compareDocumentPosition(start)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(el.textContent).not.toContain("n'apparaît pas sur le site public");
+  });
+
   it('cocher la case envoie isPrivate: true', () => {
     const { c, fixture, el, http } = setup();
     checkbox(el).click();

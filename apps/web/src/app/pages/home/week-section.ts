@@ -1,5 +1,6 @@
 import {
   Component,
+  effect,
   ElementRef,
   inject,
   signal,
@@ -39,9 +40,20 @@ export class WeekSection {
   protected readonly typeLabel = typeLabel;
   protected readonly timeRange = timeRange;
   protected readonly showTeam = showTeam;
+  protected readonly overflowing = signal(false);
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
 
   constructor() {
+    effect((onCleanup) => {
+      const track = this.track()?.nativeElement;
+      if (!track) return;
+      const observer = new ResizeObserver(() =>
+        this.overflowing.set(track.scrollWidth > track.clientWidth),
+      );
+      observer.observe(track);
+      onCleanup(() => observer.disconnect());
+    });
+
     inject(PublicEventsApi)
       .thisWeek()
       .subscribe({

@@ -30,9 +30,6 @@ const WEEK = [
   template: `
     <mat-checkbox [checked]="repeat()" (change)="toggleRepeat($event.checked)">
       <span class="repeat__title">Répéter chaque semaine</span>
-      <span class="repeat__sub"
-        >Mêmes horaires, même lieu, jusqu'à une date de fin.</span
-      >
     </mat-checkbox>
     @if (repeat()) {
       <div class="repeat__fields">
@@ -127,7 +124,6 @@ const WEEK = [
       font-size: 15px;
       font-weight: 600;
     }
-    .repeat__sub,
     .repeat__help {
       display: block;
       font-size: 12.5px;
