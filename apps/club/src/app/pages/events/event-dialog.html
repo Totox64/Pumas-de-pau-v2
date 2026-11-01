@@ -191,6 +191,17 @@
         formControlName="location"
         [attr.maxlength]="textMax.location"
     /></mat-form-field>
+    @if (showRepeat()) {
+    <app-event-repeat-fields
+      class="dlg__span"
+      data-testid="repeat-fields"
+      [startDate]="startDate()"
+      [(repeat)]="repeat"
+      [(weekdays)]="weekdays"
+      [(daysFollowStart)]="daysFollowStart"
+      [(until)]="until"
+    />
+    }
     <mat-form-field
       appearance="outline"
       subscriptSizing="dynamic"
@@ -203,17 +214,7 @@
         [attr.maxlength]="textMax.notes"
       ></textarea>
     </mat-form-field>
-    @if (showRepeat()) {
-    <app-event-repeat-fields
-      class="dlg__span"
-      data-testid="repeat-fields"
-      [startDate]="startDate()"
-      [(repeat)]="repeat"
-      [(weekdays)]="weekdays"
-      [(daysFollowStart)]="daysFollowStart"
-      [(until)]="until"
-    />
-    } @if (following()) {
+    @if (following()) {
     <p class="dlg__span dlg__recap" data-testid="following-recap">
       {{ followingRecap() }} Les modifications faites séance par séance seront
       remplacées. Les séances antérieures ne changent pas.
