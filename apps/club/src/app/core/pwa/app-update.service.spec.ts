@@ -117,6 +117,15 @@ describe('AppUpdateService', () => {
     await settle();
 
     expect(openUpdatePrompt).toHaveBeenCalledOnce();
+    expect(openUpdatePrompt.mock.calls[0][1]).toBe('unrecoverable');
+  });
+
+  it('indique une nouvelle version quand elle est prête', async () => {
+    await start();
+
+    await versionReady();
+
+    expect(openUpdatePrompt.mock.calls[0][1]).toBe('new-version');
   });
 
   it('propose à nouveau pour une version ultérieure', async () => {

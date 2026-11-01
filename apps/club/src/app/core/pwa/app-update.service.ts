@@ -7,7 +7,7 @@ import {
   inject,
 } from '@angular/core';
 import { SwUpdate } from '@angular/service-worker';
-import { filter, merge, type Observable } from 'rxjs';
+import { filter, map, merge, type Observable } from 'rxjs';
 
 /** How often a session left open looks for a new version. */
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -15,10 +15,13 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 /** How long the reload waits for the service worker to activate the version. */
 const ACTIVATION_TIMEOUT_MS = 3000;
 
+/** Why the reload is offered: optional for a new version, needed otherwise. */
+export type UpdateReason = 'new-version' | 'unrecoverable';
+
 /** What the service needs from the snack-bar's lazy chunk. */
 export interface UpdatePromptChunk {
   /** Opens the snack-bar; emits when the user asks to reload. */
-  openUpdatePrompt(injector: Injector): Observable<void>;
+  openUpdatePrompt(injector: Injector, reason: UpdateReason): Observable<void>;
 }
 
 /**
@@ -53,9 +56,12 @@ export class AppUpdateService {
     merge(
       this.swUpdate.versionUpdates.pipe(
         filter((event) => event.type === 'VERSION_READY'),
+        map((): UpdateReason => 'new-version'),
       ),
-      this.swUpdate.unrecoverable,
-    ).subscribe(() => void this.promptReload());
+      this.swUpdate.unrecoverable.pipe(
+        map((): UpdateReason => 'unrecoverable'),
+      ),
+    ).subscribe((reason) => void this.promptReload(reason));
     void this.appRef.whenStable().then(() => this.startChecks());
   }
 
@@ -81,9 +87,9 @@ export class AppUpdateService {
    * A chunk that cannot load rejects up to the global error listeners: no
    * prompt until the next signal from the service worker.
    */
-  private async promptReload(): Promise<void> {
+  private async promptReload(reason: UpdateReason): Promise<void> {
     const { openUpdatePrompt } = await this.loadPrompt();
-    openUpdatePrompt(this.injector).subscribe(() => void this.reload());
+    openUpdatePrompt(this.injector, reason).subscribe(() => void this.reload());
   }
 
   private async reload(): Promise<void> {

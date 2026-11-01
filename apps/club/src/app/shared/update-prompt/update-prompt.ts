@@ -2,6 +2,7 @@ import { Component, Injector, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import {
+  MAT_SNACK_BAR_DATA,
   MatSnackBar,
   MatSnackBarAction,
   MatSnackBarActions,
@@ -9,10 +10,17 @@ import {
   MatSnackBarRef,
 } from '@angular/material/snack-bar';
 import type { Observable } from 'rxjs';
+import type { UpdateReason } from '../../core/pwa/app-update.service';
+
+const MESSAGES: Record<UpdateReason, string> = {
+  'new-version': 'Nouvelle version disponible',
+  // Not optional: the current version can no longer load its lazy screens.
+  unrecoverable: "L'application doit être rechargée",
+};
 
 /**
- * "New version" snack-bar, without duration. It can be closed: a persistent
- * snack-bar could otherwise cover a dialog's buttons on mobile.
+ * Reload snack-bar, without duration. It can be closed: a persistent snack-bar
+ * could otherwise cover a dialog's buttons on mobile.
  */
 @Component({
   selector: 'app-update-prompt',
@@ -25,7 +33,7 @@ import type { Observable } from 'rxjs';
     MatSnackBarAction,
   ],
   template: `
-    <span matSnackBarLabel>Nouvelle version disponible</span>
+    <span matSnackBarLabel>{{ message }}</span>
     <span matSnackBarActions>
       <button
         mat-button
@@ -60,6 +68,8 @@ import type { Observable } from 'rxjs';
 })
 export class UpdatePrompt {
   protected readonly ref = inject(MatSnackBarRef);
+  protected readonly message =
+    MESSAGES[inject<UpdateReason>(MAT_SNACK_BAR_DATA)];
 }
 
 /**
@@ -68,6 +78,12 @@ export class UpdatePrompt {
  * Another snack-bar replaces it for good ("Profil enregistré."): accepted, as
  * the case is rare and the new version applies on the next launch anyway.
  */
-export function openUpdatePrompt(injector: Injector): Observable<void> {
-  return injector.get(MatSnackBar).openFromComponent(UpdatePrompt).onAction();
+export function openUpdatePrompt(
+  injector: Injector,
+  reason: UpdateReason,
+): Observable<void> {
+  return injector
+    .get(MatSnackBar)
+    .openFromComponent(UpdatePrompt, { data: reason })
+    .onAction();
 }

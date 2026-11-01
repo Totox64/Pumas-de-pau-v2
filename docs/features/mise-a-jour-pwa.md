@@ -3,7 +3,8 @@
 ## Résumé
 Quand une nouvelle version de l'espace club est prête, une snack-bar
 « Nouvelle version disponible » propose de recharger l'app (bouton
-« Recharger »), refermable par un bouton de fermeture.
+« Recharger »), refermable par un bouton de fermeture. Si la version en cours
+est irrécupérable, le libellé devient « L'application doit être rechargée ».
 
 > Concerne l'**espace club** (`apps/club`), seul à avoir un service worker
 > (DT-009) ; la vitrine n'est pas concernée.
@@ -22,9 +23,9 @@ hors du bundle initial (DT-022).
 - Service racine démarré au bootstrap (`start()` appelé dans `main.ts`, comme
   l'hydratation de session). Si le service worker est désactivé (`ng serve`,
   `SwUpdate.isEnabled` faux), il ne fait rien.
-- Deux signaux déclenchent la **même** snack-bar : `SwUpdate.versionUpdates`
-  (événement `VERSION_READY`) et `SwUpdate.unrecoverable` (version en cours
-  irrécupérable).
+- Deux signaux déclenchent la snack-bar, chacun avec son libellé :
+  `SwUpdate.versionUpdates` (événement `VERSION_READY`) et
+  `SwUpdate.unrecoverable` (version en cours irrécupérable).
 - Vérification active (`checkForUpdate()`) au retour au premier plan
   (`visibilitychange`) et toutes les heures, **seulement si la page est
   visible**. Un échec de vérification (hors ligne) est ignoré ; la suivante
@@ -36,8 +37,10 @@ hors du bundle initial (DT-022).
 ### Snack-bar (`UpdatePrompt`)
 - Chargée en lazy via le jeton `LOAD_UPDATE_PROMPT`, déclaré dans `core/` et
   fourni par `app.config.ts` pour que `core/` ne dépende pas de `shared/`.
-  Libellé « Nouvelle version disponible », actions « Recharger » et fermeture
-  (`aria-label` « Fermer », icône Material `close`).
+  Libellé « Nouvelle version disponible », ou « L'application doit être
+  rechargée » si la version en cours est irrécupérable : ses écrans lazy peuvent
+  ne plus se charger. Actions « Recharger » et fermeture (`aria-label`
+  « Fermer », icône Material `close`).
 - **Sans durée** : elle reste jusqu'à une action ou jusqu'à ce qu'un toast la
   remplace. Elle est refermable car une snack-bar persistante pourrait masquer
   les boutons d'un dialogue sur mobile.

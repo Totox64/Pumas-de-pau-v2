@@ -37,7 +37,7 @@ describe('openUpdatePrompt', () => {
 
   it('annonce la nouvelle version sans disparaître toute seule', async () => {
     const open = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
-    openUpdatePrompt(TestBed.inject(Injector));
+    openUpdatePrompt(TestBed.inject(Injector), 'new-version');
 
     await button('Recharger');
 
@@ -47,8 +47,20 @@ describe('openUpdatePrompt', () => {
     expect(open.mock.calls[0][1]?.duration ?? 0).toBe(0);
   });
 
+  it('dit que le rechargement est nécessaire quand la version est irrécupérable', async () => {
+    openUpdatePrompt(TestBed.inject(Injector), 'unrecoverable');
+
+    await button('Recharger');
+
+    const text = document.querySelector('mat-snack-bar-container')?.textContent;
+    expect(text).toContain("L'application doit être rechargée");
+    expect(text).not.toContain('Nouvelle version disponible');
+  });
+
   it('demande le rechargement au clic sur « Recharger »', async () => {
-    const reload = firstValueFrom(openUpdatePrompt(TestBed.inject(Injector)));
+    const reload = firstValueFrom(
+      openUpdatePrompt(TestBed.inject(Injector), 'new-version'),
+    );
 
     (await button('Recharger')).click();
 
@@ -57,7 +69,7 @@ describe('openUpdatePrompt', () => {
 
   it('se ferme sans demander de rechargement au clic sur « Fermer »', async () => {
     const requests = firstValueFrom(
-      openUpdatePrompt(TestBed.inject(Injector)).pipe(toArray()),
+      openUpdatePrompt(TestBed.inject(Injector), 'new-version').pipe(toArray()),
     );
 
     (await button('Fermer')).click();
