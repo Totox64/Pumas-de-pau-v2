@@ -94,20 +94,23 @@ calendrier : DF-015.
     « Aujourd'hui » n'apparaît que hors du mois courant. Chaque changement de
     mois appelle `GET /api/public/events?month=YYYY-MM` (`PublicEventsApi.month`) ;
     la réponse d'un mois supplanté est abandonnée. Le mois n'est pas dans l'URL.
+    Chaque changement de mois demandé (flèches, « Aujourd'hui ») recalcule la
+    date du jour : un onglet resté ouvert après le changement de mois ne demande
+    jamais le mois écoulé.
   - **Grille** (`CalendarGrid`) : lundi → dimanche, un événement reste sur son
     jour de début. Les jours passés du mois courant sont atténués. En format
     étendu, chaque cellule liste ses événements (horaire, titre, type, équipe
     si absente du titre) ; au-delà de 3, deux événements puis « +N », qui
     sélectionne le jour. Un clic sur un événement ouvre le détail **et**
-    sélectionne son jour. En format compact, la cellule ne montre que des
-    points par type (jusqu'à 3, sinon 2 puis « +N ») ; toucher un jour le
+    sélectionne son jour. En format compact, la cellule ne montre qu'un
+    point par événement, coloré selon son type (jusqu'à 3, sinon 2 puis « +N ») ; toucher un jour le
     sélectionne. Pendant le chargement, des squelettes occupent la grille en largeur étendue.
   - **Comportement clavier des cases** : fourni par la directive `MonthDayCell`
     de `libs/event-calendar` (voir « Calendrier partagé » plus bas) : rôle
     `gridcell`, sélection au clic, à Entrée et à Espace, flèches dans le mois,
     une seule case dans l'ordre de tabulation.
   - **Liste du jour** (`DayList`) : les événements du jour sélectionné (horaire
-    début – fin, titre, équipe, lieu, type en libellé précédé d'un point doré
+    début – fin, titre, équipe si absente du titre, lieu, type en libellé précédé d'un point doré
     pour un match ou noir pour un entraînement) ou « Aucun événement ce jour ».
     Le jour sélectionné par défaut est aujourd'hui dans le mois courant ; dans
     un autre mois, le premier jour avec événement, à défaut le 1er du mois. La
@@ -119,14 +122,17 @@ calendrier : DF-015.
     la grille ou la liste du jour.
   - **Filtre par équipe** : liste native « Équipe » (« Toutes les équipes »
     par défaut) construite à partir des noms d'équipe du mois chargé, triés en
-    français ; désactivée si le mois n'en contient aucune. La sélection
+    français ; désactivée si le mois n'en contient aucune et qu'aucune équipe n'est
+    sélectionnée. La sélection
     est portée par l'URL (`/calendrier?equipe=<nom>`) : elle est lue à
     l'ouverture, écrite sans navigation à chaque changement (`Location.replaceState`) et un `?equipe=` vide est nettoyé. Elle se conserve en
     changeant de mois. Une équipe de l'URL absente du mois reste sélectionnée
     et sa ligne est conservée dans la liste.
-  - **Clic sur le menu** : un clic sur « Calendrier » depuis la page
-    elle-même retire le filtre (navigation vers `/calendrier` sans paramètre) ;
-    la page suit l'URL, sélectionne de nouveau le jour par défaut.
+  - **Clic sur le menu** : avec un filtre actif, un clic sur « Calendrier »
+    depuis la page elle-même retire le filtre (navigation vers `/calendrier`
+    sans paramètre) ; la page suit l'URL, sélectionne de nouveau le jour par
+    défaut et garde le mois affiché, absent de l'URL. Sans filtre, l'URL ne
+    change pas et le clic reste sans effet.
   - **États** : un bandeau « Aucun événement public en <mois> » si le mois est
     vide ; « Aucun événement pour <équipe> en <mois> » avec un bouton « Toutes
     les équipes » si seul le filtre masque tout ; « Le calendrier est
