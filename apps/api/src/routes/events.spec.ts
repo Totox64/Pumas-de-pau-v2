@@ -2015,3 +2015,213 @@ describe('POST /events/series', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('/events/:id/suivantes', () => {
+  const SESSION = {
+    ...INPUT,
+    startsAt: '2099-09-02T18:00',
+    endsAt: '2099-09-02T19:30',
+  };
+
+  /** A coach of t1 and three Wednesdays: returns the sessions in date order. */
+  async function series(h: ReturnType<typeof harness>) {
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    await coach(
+      '/api/events/series',
+      json('POST', { ...SESSION, weekdays: [3], until: '2099-09-16' }),
+    );
+    return { coach, sessions: [...h.db.events] };
+  }
+
+  const CHANGES = {
+    ...SESSION,
+    title: 'Nouvelle',
+    startsAt: '2099-09-09T18:30',
+    endsAt: '2099-09-09T20:00',
+    location: 'Gymnase',
+    isPrivate: false,
+  };
+
+  const CALLS: [string, (id: string) => [string, RequestInit?]][] = [
+    ['GET', (id) => [`/api/events/${id}/suivantes`]],
+    ['PUT', (id) => [`/api/events/${id}/suivantes`, json('PUT', CHANGES)]],
+    ['DELETE', (id) => [`/api/events/${id}/suivantes`, { method: 'DELETE' }]],
+  ];
+
+  it.each(CALLS)(
+    '%s : même 404 pour un évènement inexistant ou hors périmètre',
+    async (_method, call) => {
+      const h = harness();
+      const { sessions } = await series(h);
+      const other = await loginAs(h, 'd@x.fr', ['coach'], ['t2']);
+      const official = await loginAs(h, 'o@x.fr', ['officiel']);
+
+      const missing = await other(...call('absent'));
+      const outOfScope = await other(...call(sessions[1].id));
+      const notEditor = await official(...call(sessions[1].id));
+
+      expect(missing.status).toBe(404);
+      expect(outOfScope.status).toBe(404);
+      expect(notEditor.status).toBe(404);
+      expect(await outOfScope.json()).toEqual(await missing.json());
+      expect(h.db.events).toHaveLength(3);
+    },
+  );
+
+  it.each(CALLS)(
+    '%s : 409 NOT_IN_SERIES sur un évènement sans série',
+    async (_method, call) => {
+      const h = harness();
+      const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+      const created = await coach('/api/events', json('POST', SESSION));
+      const { event } = await body<{ event: { id: string } }>(created);
+
+      const res = await coach(...call(event.id));
+
+      expect(res.status).toBe(409);
+      expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+        'NOT_IN_SERIES',
+      );
+    },
+  );
+
+  it('GET résume les séances concernées', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(`/api/events/${sessions[1].id}/suivantes`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      count: 2,
+      firstStartsAt: '2099-09-09T18:00',
+      lastStartsAt: '2099-09-16T18:00',
+    });
+  });
+
+  it('PUT modifie la séance et les suivantes, sans toucher aux précédentes', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(
+      `/api/events/${sessions[1].id}/suivantes`,
+      json('PUT', CHANGES),
+    );
+    expect(res.status).toBe(200);
+    const payload = await body<{
+      count: number;
+      event: { startsAt: string; location: string };
+    }>(res);
+    expect(payload.count).toBe(2);
+    expect(payload.event).toMatchObject({
+      startsAt: '2099-09-09T18:30',
+      location: 'Gymnase',
+    });
+    expect(h.db.events.map((e) => [e.starts_at, e.location])).toEqual([
+      ['2099-09-02T18:00', null],
+      ['2099-09-09T18:30', 'Gymnase'],
+      ['2099-09-16T18:30', 'Gymnase'],
+    ]);
+  });
+
+  it.each([
+    ['une autre équipe', { teamId: 't2' }],
+    ['un autre type', { type: 'match' }],
+    [
+      'une autre date',
+      { startsAt: '2099-09-10T18:30', endsAt: '2099-09-10T20:00' },
+    ],
+    ['sans booléen privé', { isPrivate: undefined }],
+    ['des officiels', { officials: EMPTY_REQUIREMENT }],
+    ['des horaires incohérents', { endsAt: '2099-09-09T17:00' }],
+  ])('PUT refuse %s', async (_label, override) => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(
+      `/api/events/${sessions[1].id}/suivantes`,
+      json('PUT', { ...CHANGES, ...override }),
+    );
+    expect(res.status).toBe(400);
+    expect(h.db.events.every((e) => e.location === null)).toBe(true);
+  });
+
+  it('DELETE retire la séance et les suivantes, garde les précédentes', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const res = await coach(`/api/events/${sessions[1].id}/suivantes`, {
+      method: 'DELETE',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ count: 2 });
+    expect(h.db.events.map((e) => e.starts_at)).toEqual(['2099-09-02T18:00']);
+  });
+
+  describe('modifier une seule séance avec PUT /events/:id', () => {
+    it('la garde dans la série quand seule la date change', async () => {
+      const h = harness();
+      const { coach, sessions } = await series(h);
+      const res = await coach(
+        `/api/events/${sessions[1].id}`,
+        json('PUT', {
+          ...SESSION,
+          startsAt: '2099-09-10T18:00',
+          endsAt: '2099-09-10T19:30',
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(
+        (await body<{ event: { seriesId: string | null } }>(res)).event
+          .seriesId,
+      ).toBe(sessions[1].series_id);
+    });
+
+    it('la sort de la série quand l’équipe change', async () => {
+      const h = harness();
+      const { sessions } = await series(h);
+      const bureau = await loginAs(h, 'b@x.fr', ['bureau-admin']);
+      const res = await bureau(
+        `/api/events/${sessions[1].id}`,
+        json('PUT', {
+          ...SESSION,
+          teamId: 't2',
+          startsAt: '2099-09-09T18:00',
+          endsAt: '2099-09-09T19:30',
+        }),
+      );
+      expect(
+        (await body<{ event: { seriesId: string | null } }>(res)).event
+          .seriesId,
+      ).toBeNull();
+    });
+
+    it('la sort de la série quand elle passe en match, avec la proposition d’officiels', async () => {
+      const h = harness();
+      const { coach, sessions } = await series(h);
+      const res = await coach(
+        `/api/events/${sessions[1].id}`,
+        json('PUT', {
+          ...SESSION,
+          type: 'match',
+          startsAt: '2099-09-09T18:00',
+          endsAt: '2099-09-09T19:30',
+        }),
+      );
+      const { event } = await body<{
+        event: { seriesId: string | null; officialsValidatedAt: string | null };
+      }>(res);
+      expect(event.seriesId).toBeNull();
+      expect(event.officialsValidatedAt).toBeNull();
+      expect(pendingMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('une seule séance supprimée laisse les autres', async () => {
+      const h = harness();
+      const { coach, sessions } = await series(h);
+      const res = await coach(`/api/events/${sessions[1].id}`, {
+        method: 'DELETE',
+      });
+      expect(res.status).toBe(204);
+      expect(h.db.events.map((e) => e.id)).toEqual([
+        sessions[0].id,
+        sessions[2].id,
+      ]);
+    });
+  });
+});

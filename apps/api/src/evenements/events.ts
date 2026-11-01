@@ -1,10 +1,15 @@
-import { EMPTY_REQUIREMENT, eventLabel } from '@pumas/shared-contracts';
+import {
+  EMPTY_REQUIREMENT,
+  dayOffset,
+  eventLabel,
+} from '@pumas/shared-contracts';
 import type {
   PublicEventDto,
   EventDto,
   EventInput,
   EventSeriesDto,
   EventsQuery,
+  FollowingSessionsDto,
   MatchEventDto,
   OfficialsRequirement,
   SeriesOccurrence,
@@ -129,6 +134,19 @@ export function toEventDto(
 export const INSERT_EVENT_SERIES =
   "INSERT INTO events (id, series_id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) SELECT json_extract(value, '$.id'), ?, ?, 'entrainement', ?, json_extract(value, '$.startsAt'), json_extract(value, '$.endsAt'), json_extract(value, '$.meetingAt'), ?, ?, ? FROM json_each(?)";
 
+/**
+ * A session and the following ones, in one statement. Each one keeps its date;
+ * end and meeting are rebuilt from a date modifier: a NULL modifier or time gives
+ * a NULL meeting.
+ */
+export const UPDATE_FOLLOWING_SESSIONS =
+  "UPDATE events SET title = ?, starts_at = substr(starts_at, 1, 10) || 'T' || ?, ends_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, meeting_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE series_id = ? AND starts_at >= ?";
+
+/** SQLite date modifier moving a date by `days`. */
+function daysModifier(days: number): string {
+  return `${days >= 0 ? '+' : ''}${days} days`;
+}
+
 /** Public showcase listing (DT-051): non-private events of the window, with the team name. */
 const SELECT_PUBLIC_EVENTS =
   'SELECT e.id, e.type, e.title, e.starts_at, e.ends_at, e.location, t.name AS team_name FROM events e JOIN teams t ON t.id = e.team_id WHERE e.is_private = 0 AND e.starts_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at, t.name, e.id';
@@ -234,6 +252,72 @@ export class EventRepository {
     };
   }
 
+  /** Sessions of the series from `fromStartsAt` on (the session itself included). */
+  async followingSessions(
+    seriesId: string,
+    fromStartsAt: string,
+  ): Promise<FollowingSessionsDto> {
+    const row = await this.db
+      .prepare(
+        'SELECT COUNT(*) AS n, MIN(starts_at) AS first_starts_at, MAX(starts_at) AS last_starts_at FROM events WHERE series_id = ? AND starts_at >= ?',
+      )
+      .bind(seriesId, fromStartsAt)
+      .first<{
+        n: number;
+        first_starts_at: string | null;
+        last_starts_at: string | null;
+      }>();
+    return {
+      count: row?.n ?? 0,
+      firstStartsAt: row?.first_starts_at ?? fromStartsAt,
+      lastStartsAt: row?.last_starts_at ?? fromStartsAt,
+    };
+  }
+
+  /**
+   * Applies the times and texts of `input` to the session of `fromStartsAt` and
+   * the following ones; each keeps its date, individual edits are overwritten.
+   * Returns the number of sessions written.
+   */
+  async updateFollowing(
+    seriesId: string,
+    fromStartsAt: string,
+    input: Required<TrainingEventInput>,
+  ): Promise<number> {
+    const startDate = input.startsAt.slice(0, 10);
+    const gap = (moment: string) =>
+      daysModifier(dayOffset(startDate, moment.slice(0, 10)));
+    const { meta } = await this.db
+      .prepare(UPDATE_FOLLOWING_SESSIONS)
+      .bind(
+        input.title,
+        input.startsAt.slice(11),
+        gap(input.endsAt),
+        input.endsAt.slice(11),
+        input.meetingAt === null ? null : gap(input.meetingAt),
+        input.meetingAt === null ? null : input.meetingAt.slice(11),
+        input.location,
+        input.notes,
+        input.isPrivate ? 1 : 0,
+        seriesId,
+        fromStartsAt,
+      )
+      .run();
+    return meta.changes;
+  }
+
+  /** Deletes the session of `fromStartsAt` and the following ones; returns how many. */
+  async deleteFollowing(
+    seriesId: string,
+    fromStartsAt: string,
+  ): Promise<number> {
+    const { meta } = await this.db
+      .prepare('DELETE FROM events WHERE series_id = ? AND starts_at >= ?')
+      .bind(seriesId, fromStartsAt)
+      .run();
+    return meta.changes;
+  }
+
   async findById(id: string): Promise<EventDto | null> {
     const row = await this.db
       .prepare('SELECT * FROM events WHERE id = ?')
@@ -290,10 +374,15 @@ export class EventRepository {
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
+    // A session changing team or type leaves its series (DF-015).
+    const seriesId =
+      existing.teamId === input.teamId && existing.type === input.type
+        ? existing.seriesId
+        : null;
     const statements = [
       this.db
         .prepare(
-          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         )
         .bind(
           input.teamId,
@@ -305,6 +394,7 @@ export class EventRepository {
           input.location,
           input.notes,
           (input.isPrivate ?? existing.isPrivate) ? 1 : 0,
+          seriesId,
           id,
         ),
     ];

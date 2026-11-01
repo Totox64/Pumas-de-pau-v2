@@ -20,6 +20,7 @@ import {
   validLocalDateTime,
 } from '@pumas/shared-contracts';
 import type {
+  EventDto,
   EventInput,
   EventListItemDto,
   EventTeamDto,
@@ -259,6 +260,59 @@ function parseSeriesInput(body: unknown): {
   if (!end || end > seriesUntilMax(input.startsAt.slice(0, 10))) return null;
   const occurrences = seriesOccurrences(input, end, weekdays as number[]);
   return occurrences.length > 0 ? { input, occurrences } : null;
+}
+
+/**
+ * The session targeted by a `/suivantes` route, or the refusal to send: missing
+ * OR out of scope → same 404 (existence oracle, see PUT), outside a series → 409.
+ */
+async function loadSeriesSession(c: Context<AppEnv>): Promise<
+  | Response
+  | {
+      events: EventRepository;
+      session: EventDto;
+      seriesId: string;
+    }
+> {
+  const events = new EventRepository(c.env.DB);
+  const session = await events.findById(c.req.param('id') ?? '');
+  const { access } = await resolveRequest(c);
+  if (!session || !inScope(access.teamScope, session.teamId))
+    return error(
+      c,
+      404,
+      EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+      'Événement introuvable.',
+    );
+  if (session.seriesId === null)
+    return error(
+      c,
+      409,
+      EVENT_ERROR_CODES.NOT_IN_SERIES,
+      'Cet événement ne fait pas partie d’une série.',
+    );
+  return { events, session, seriesId: session.seriesId };
+}
+
+/**
+ * Validates a `PUT /events/:id/suivantes` body against its session: team, type
+ * and date cannot change on a group of sessions, and `isPrivate` is required
+ * (no earlier client calls this route).
+ */
+function parseFollowingInput(
+  body: unknown,
+  session: EventDto,
+): Required<TrainingEventInput> | null {
+  const input = parseInput(body, { allowOfficials: false });
+  if (
+    !input ||
+    input.type !== 'entrainement' ||
+    input.isPrivate === undefined ||
+    input.teamId !== session.teamId ||
+    input.startsAt.slice(0, 10) !== session.startsAt.slice(0, 10)
+  )
+    return null;
+  return { ...input, isPrivate: input.isPrivate };
 }
 
 // Open to every role (landing page of any account with a role, DF-013): what
@@ -560,6 +614,45 @@ export const eventsRoute = new Hono<AppEnv>()
       parsed.occurrences,
     );
     return c.json({ series }, 201);
+  })
+  .get('/events/:id/suivantes', anyRole, async (c) => {
+    const target = await loadSeriesSession(c);
+    if (target instanceof Response) return target;
+    return c.json(
+      await target.events.followingSessions(
+        target.seriesId,
+        target.session.startsAt,
+      ),
+      200,
+    );
+  })
+  .put('/events/:id/suivantes', anyRole, async (c) => {
+    const target = await loadSeriesSession(c);
+    if (target instanceof Response) return target;
+    const input = parseFollowingInput(await readJson(c), target.session);
+    if (!input)
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
+        'Champs invalides.',
+      );
+    const count = await target.events.updateFollowing(
+      target.seriesId,
+      target.session.startsAt,
+      input,
+    );
+    const event = await target.events.findById(target.session.id);
+    return c.json({ event, count }, 200);
+  })
+  .delete('/events/:id/suivantes', anyRole, async (c) => {
+    const target = await loadSeriesSession(c);
+    if (target instanceof Response) return target;
+    const count = await target.events.deleteFollowing(
+      target.seriesId,
+      target.session.startsAt,
+    );
+    return c.json({ count }, 200);
   })
   .put('/events/:id', anyRole, async (c) => {
     const id = c.req.param('id');

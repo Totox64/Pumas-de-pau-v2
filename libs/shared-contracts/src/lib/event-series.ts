@@ -78,6 +78,13 @@ export interface EventSeriesInput extends TrainingEventInput {
   readonly until: string;
 }
 
+/** Sessions a "this one and the following" action applies to. */
+export interface FollowingSessionsDto {
+  readonly count: number;
+  readonly firstStartsAt: string;
+  readonly lastStartsAt: string;
+}
+
 /** A created series. */
 export interface EventSeriesDto {
   readonly seriesId: string;

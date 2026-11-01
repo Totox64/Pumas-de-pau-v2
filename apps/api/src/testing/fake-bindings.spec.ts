@@ -110,7 +110,7 @@ describe('FakeD1Database — events', () => {
     expect(row?.created_at).toMatch(/Z$/);
     await db
       .prepare(
-        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
       )
       .bind(
         't1',
@@ -122,6 +122,7 @@ describe('FakeD1Database — events', () => {
         'Nay',
         'notes',
         1,
+        null,
         'e1',
       )
       .run();
