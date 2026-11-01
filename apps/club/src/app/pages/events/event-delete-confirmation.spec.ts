@@ -142,6 +142,23 @@ describe('openEventDelete', () => {
     });
   });
 
+  it('« Suivantes » sur une séance déjà supprimée : pas de faux succès, les suivantes existent peut-être encore', () => {
+    const { option } = run(SESSION);
+    expect(
+      option('following')?.failureMessage?.(httpError('EVENT_NOT_FOUND')),
+    ).toBe(
+      "Cette séance n'existe plus. Rechargez la page pour voir la série à jour.",
+    );
+    expect(option('following')?.failureMessage?.(httpError('INTERNAL'))).toBe(
+      'La suppression a échoué. Réessayez.',
+    );
+    expect(option('one')?.failureMessage).toBeUndefined();
+  });
+
+  it('nomme le groupe de portées pour les lecteurs d’écran', () => {
+    expect(run(SESSION).data.choice?.label).toBe('Portée de la suppression');
+  });
+
   it('échecs : déjà supprimé = succès, séance sortie de la série expliquée', () => {
     const { data } = run(SESSION);
     expect(data.failureMessage?.(httpError('EVENT_NOT_FOUND'))).toBeNull();

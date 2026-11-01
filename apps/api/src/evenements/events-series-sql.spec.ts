@@ -229,11 +229,12 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         seriesOccurrences(TRAINING, '2026-09-30', [3]),
       );
 
-      await events.updateFollowing(seriesId, '2026-09-30T18:00', {
+      // Selected session: September 23. The gaps must land on September 30 too.
+      await events.updateFollowing(seriesId, '2026-09-23T18:00', {
         ...NEW_VALUES,
-        startsAt: '2026-09-30T23:00',
-        endsAt: '2026-10-01T00:30',
-        meetingAt: '2026-09-29T21:00',
+        startsAt: '2026-09-23T23:00',
+        endsAt: '2026-09-24T00:30',
+        meetingAt: '2026-09-22T21:00',
       });
 
       expect(rows().at(-1)).toMatchObject({
@@ -241,6 +242,35 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         ends_at: '2026-10-01T00:30',
         meeting_at: '2026-09-29T21:00',
       });
+    });
+
+    it('recule le rendez-vous d’un jour à travers un début de mois', async () => {
+      const start = {
+        ...TRAINING,
+        startsAt: '2026-10-01T18:00',
+        endsAt: '2026-10-01T19:30',
+      };
+      const { seriesId } = await events.createSeries(
+        start,
+        seriesOccurrences(start, '2026-10-08', [4]),
+      );
+
+      await events.updateFollowing(seriesId, '2026-10-08T18:00', {
+        ...NEW_VALUES,
+        startsAt: '2026-10-08T18:00',
+        endsAt: '2026-10-08T19:30',
+        meetingAt: '2026-10-07T20:00',
+      });
+      expect(rows()[1].meeting_at).toBe('2026-10-07T20:00');
+
+      await events.updateFollowing(seriesId, '2026-10-01T18:00', {
+        ...NEW_VALUES,
+        startsAt: '2026-10-01T18:00',
+        endsAt: '2026-10-01T19:30',
+        meetingAt: '2026-09-30T20:00',
+      });
+      expect(rows()[0].meeting_at).toBe('2026-09-30T20:00');
+      expect(rows()[1].meeting_at).toBe('2026-10-07T20:00');
     });
 
     it('vide le rendez-vous de toutes les séances concernées', async () => {

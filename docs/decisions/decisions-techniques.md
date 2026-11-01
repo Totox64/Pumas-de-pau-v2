@@ -829,7 +829,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
-- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
+- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DT-052, DF-012 · arbitrage humain
 - **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
   (`apps/club/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
   renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données

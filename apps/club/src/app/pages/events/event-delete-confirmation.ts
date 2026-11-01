@@ -79,6 +79,16 @@ export function eventDeleteConfirmation(
   };
 }
 
+/**
+ * The session is gone, but the following ones may remain: unlike a single
+ * deletion, the intent is not met, so a 404 must not read as a success.
+ */
+function followingFailureMessage(err: unknown): string | null {
+  return apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND
+    ? "Cette séance n'existe plus. Rechargez la page pour voir la série à jour."
+    : deleteFailureMessage(err);
+}
+
 /** "This session and the following ones"; without figures when the summary is missing. */
 function followingChoice(
   event: EventDto,
@@ -102,6 +112,7 @@ function followingChoice(
       ],
       confirmLabel: `Supprimer ${sessions.count} séances`,
       action,
+      failureMessage: followingFailureMessage,
     };
   }
   return {
@@ -115,6 +126,7 @@ function followingChoice(
     ],
     confirmLabel: sessions ? 'Supprimer' : 'Supprimer les séances',
     action,
+    failureMessage: followingFailureMessage,
   };
 }
 
@@ -130,6 +142,7 @@ function seriesDeleteConfirmation(
     detail: eventDetail(event, teamName),
     confirmLabel: 'Supprimer',
     choice: {
+      label: 'Portée de la suppression',
       initial: 'one',
       options: [
         {

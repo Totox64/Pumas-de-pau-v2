@@ -40,6 +40,7 @@ describe('ConfirmDialog — choix', () => {
       title: 'Supprimer cet entraînement ?',
       confirmLabel: 'ignoré',
       choice: {
+        label: 'Portée',
         initial: 'one',
         options: [
           {
@@ -95,12 +96,54 @@ describe('ConfirmDialog — choix', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
+  it('names the group of cards', () => {
+    const { el } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [],
+      },
+    });
+    expect(
+      el.querySelector('[role="radiogroup"]')?.getAttribute('aria-label'),
+    ).toBe('Portée');
+  });
+
+  it('an option can have its own failure message', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      failureMessage: () => null,
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'A',
+            sub: '',
+            paragraphs: [],
+            confirmLabel: 'OK',
+            action: () => throwError(() => new Error('x')),
+            failureMessage: () => 'Message de l’option',
+          },
+        ],
+      },
+    });
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Message de l’option');
+  });
+
   it('locks the choice while the action runs', () => {
     const pending = new Subject<void>();
     const { fixture, el, button } = setup({
       title: 'T',
       confirmLabel: 'ignoré',
       choice: {
+        label: 'Portée',
         initial: 'one',
         options: [
           {

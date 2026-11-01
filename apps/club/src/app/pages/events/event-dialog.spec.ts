@@ -458,6 +458,60 @@ describe('EventDialog — modifier une séance de série', () => {
     expect(saveButton(el)?.disabled).toBe(false);
   });
 
+  it('une saisie faite en « Cette séance » ne passe pas dans les champs figés de « Suivantes »', () => {
+    const { fixture, c, http, el } = session();
+    c['form'].controls.teamId.setValue('t2');
+    c['form'].controls.type.setValue('match');
+    c['form'].controls.startsAt.setValue('2027-01-20T18:00');
+    fixture.detectChanges();
+
+    scopes(el)[1].click();
+    fixture.detectChanges();
+
+    expect(c['form'].controls.teamId.value).toBe('t1');
+    expect(c['form'].controls.type.value).toBe('entrainement');
+    expect(el.textContent).toContain('Mercredi 13 janvier 2027');
+    saveButton(el)?.click();
+    expect(http.expectOne(FOLLOWING_URL).request.body).toMatchObject({
+      teamId: 't1',
+      type: 'entrainement',
+      startsAt: '2027-01-13T18:00',
+    });
+  });
+
+  it('revenir à « Cette séance » rend ce qui y avait été saisi', () => {
+    const { fixture, c, el } = session();
+    c['form'].controls.teamId.setValue('t2');
+    c['form'].controls.startsAt.setValue('2027-01-20T18:00');
+    c['form'].controls.endsAt.setValue('2027-01-20T19:30');
+    fixture.detectChanges();
+
+    scopes(el)[1].click();
+    fixture.detectChanges();
+    scopes(el)[0].click();
+    fixture.detectChanges();
+
+    expect(c['form'].controls.teamId.value).toBe('t2');
+    expect(c['form'].controls.startsAt.value).toBe('2027-01-20T18:00');
+    expect(c['form'].controls.endsAt.value).toBe('2027-01-20T19:30');
+  });
+
+  it('« Suivantes » refusé car la séance a changé ailleurs : message clair et rechargement', () => {
+    const { fixture, http, el } = following();
+    saveButton(el)?.click();
+    http
+      .expectOne(FOLLOWING_URL)
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: 'x' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="server-banner"]')?.textContent,
+    ).toContain('Cette séance a peut-être changé entre-temps.');
+    expect(el.querySelector('[data-testid="reload"]')).not.toBeNull();
+  });
+
   it('revenir à « Cette séance » restitue la saisie et les champs', () => {
     const { fixture, c, el } = following();
     c['form'].controls.location.setValue('Gymnase');

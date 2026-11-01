@@ -313,6 +313,13 @@ export class EventDialog {
   protected readonly inSeries =
     this.data.mode === 'edit' && Boolean(this.data.event?.seriesId);
   protected readonly scope = signal('one');
+  private typedForOneSession: {
+    teamId: string;
+    type: EventType;
+    startsAt: string;
+    endsAt: string;
+    meetingAt: string;
+  } | null = null;
   protected readonly following = computed(() => this.scope() === 'following');
   /** `null` until loaded, or if unavailable: the labels then go without figures. */
   private readonly followingSessions = signal<FollowingSessionsDto | null>(
@@ -448,16 +455,35 @@ export class EventDialog {
 
   /** The following sessions keep their team, type and date: time fields replace the dates. */
   protected setScope(scope: string): void {
+    const event = this.data.event;
+    if (!event || scope === this.scope()) return;
     this.scope.set(scope);
     const { teamId, type, startsAt, endsAt, meetingAt, followingTimes } =
       this.form.controls;
     const onlyOne = [teamId, type, startsAt, endsAt, meetingAt];
     if (scope === 'following') {
+      // Frozen on the session itself; what was typed comes back with "this session".
+      this.typedForOneSession = {
+        teamId: teamId.value,
+        type: type.value,
+        startsAt: startsAt.value,
+        endsAt: endsAt.value,
+        meetingAt: meetingAt.value,
+      };
+      this.form.patchValue({
+        teamId: event.teamId,
+        type: event.type,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        meetingAt: event.meetingAt ?? '',
+      });
       onlyOne.forEach((control) => control.disable());
       followingTimes.enable();
     } else {
       onlyOne.forEach((control) => control.enable());
       followingTimes.disable();
+      if (this.typedForOneSession)
+        this.form.patchValue(this.typedForOneSession);
     }
   }
 
@@ -595,6 +621,13 @@ export class EventDialog {
     text: string;
     reload?: boolean;
   } {
+    // Team, type and date are frozen on the session: only a change made
+    // elsewhere can make the server refuse them.
+    if (this.following() && code === EVENT_ERROR_CODES.VALIDATION_ERROR)
+      return {
+        text: 'Cette séance a peut-être changé entre-temps. Rechargez pour réessayer.',
+        reload: true,
+      };
     switch (code) {
       case EVENT_ERROR_CODES.TEAM_FORBIDDEN:
         return { text: 'Cette équipe ne fait pas partie de votre périmètre.' };

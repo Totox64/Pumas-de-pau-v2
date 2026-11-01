@@ -29,6 +29,8 @@ export interface ConfirmDialogChoice extends ChoiceCard {
   readonly paragraphs: readonly string[];
   readonly confirmLabel: string;
   readonly action: () => Observable<unknown>;
+  /** Replaces the dialog's `failureMessage` for this option. */
+  readonly failureMessage?: (err: unknown) => string | null;
 }
 
 export interface ConfirmDialogData {
@@ -50,6 +52,8 @@ export interface ConfirmDialogData {
    * `confirmLabel` and `action`.
    */
   readonly choice?: {
+    /** Name of the group, for screen readers. */
+    readonly label: string;
     readonly initial: string;
     readonly options: readonly ConfirmDialogChoice[];
   };
@@ -124,6 +128,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       }
       @if (data.choice; as choice) {
         <app-choice-cards
+          [label]="choice.label"
           [options]="choice.options"
           [stacked]="true"
           [disabled]="running()"
@@ -296,9 +301,9 @@ export class ConfirmDialog {
     action().subscribe({
       complete: () => this.close(true),
       error: (err: unknown) => {
-        const message = this.data.failureMessage
-          ? this.data.failureMessage(err)
-          : GENERIC_FAILURE;
+        const failureMessage =
+          this.option()?.failureMessage ?? this.data.failureMessage;
+        const message = failureMessage ? failureMessage(err) : GENERIC_FAILURE;
         if (message === null) {
           this.close(true);
           return;
