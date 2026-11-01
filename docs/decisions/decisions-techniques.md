@@ -586,7 +586,7 @@ courant**, pas l'historique du raisonnement.
   navigateur (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille
   maison).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
-  `birth-date.ts` (âge, mineur) ; récurrence, annulation, vue joueur à venir ; officiels : DT-035.
+  `birth-date.ts` (âge, mineur) ; annulation, vue joueur à venir ; officiels : DT-035 ; séries : DT-053.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
@@ -830,7 +830,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
-- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DF-012 · arbitrage humain
+- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DT-053, DF-012 · arbitrage humain
 - **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
   (`apps/club/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
   renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
@@ -842,6 +842,7 @@ courant**, pas l'historique du raisonnement.
   pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
 - **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
   sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
+  (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053)
   plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
 
@@ -948,6 +949,21 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : le club gagne les flèches et la tabulation unique ; une évolution du comportement
   d'une case touche les deux fronts ; le tag `platform:angular` et `enforce-module-boundaries`
   interdisent la lib à l'API et à l'outillage.
+
+### [DT-053] Séries d'entraînements : séances matérialisées, écriture en une instruction
+- 2026-11-01 · actée · liens : DF-016, DT-002, DT-034, DT-047, DT-051 · revue humaine
+- **Décision** : chaque séance est une ligne de `events`, reliée aux autres par `series_id` (nul hors
+  série, jamais renseigné sur un match, absent de `PublicEventDto`) ; ni table de série ni règle
+  stockée. `event-series.ts` calcule les séances pour le dialogue et l'API. `POST /events/series`
+  crée ; `GET`, `PUT` et `DELETE /events/:id/suivantes` résument, modifient et suppriment à partir de
+  la date réelle de la séance. Chaque écriture de groupe tient en une seule instruction SQL.
+- **Pourquoi** : grille, liste, agenda public et droits restent inchangés (DT-034) ; une série peut
+  compter 367 séances et le free tier limite D1 à 50 requêtes par invocation et 100 paramètres par
+  requête (DT-002) ; une seule instruction est atomique.
+- **Écarté** : table de série ou RRULE (rien ne les relit sans prolongation) ; séances calculées à la
+  lecture (retouches impossibles, agenda et droits à réécrire) ; un `INSERT` par séance (limites D1).
+- **Impact** : migration additive `0015` ; prolonger une série ou changer ses jours demanderait de
+  stocker la règle ; le faux D1 réimplémente ces requêtes, testées aussi sur SQLite réel.
 
 ---
 

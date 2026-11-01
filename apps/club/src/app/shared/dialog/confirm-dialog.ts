@@ -9,6 +9,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
+import { ChoiceCards, type ChoiceCard } from './choice-cards';
 
 /** Bulleted consequence; `kept` marks what the action leaves in place. */
 export interface ConfirmDialogItem {
@@ -24,6 +25,14 @@ export interface ConfirmDialogDetail {
   readonly lines: readonly string[];
 }
 
+export interface ConfirmDialogChoice extends ChoiceCard {
+  readonly paragraphs: readonly string[];
+  readonly confirmLabel: string;
+  readonly action: () => Observable<unknown>;
+  /** Replaces the dialog's `failureMessage` for this option. */
+  readonly failureMessage?: (err: unknown) => string | null;
+}
+
 export interface ConfirmDialogData {
   readonly title: string;
   /** Capitals line above the title; red with a red rule in the `danger` tone. */
@@ -37,6 +46,17 @@ export interface ConfirmDialogData {
   readonly confirmWord?: string;
   /** Run on confirm: the dialog stays open until it succeeds, then closes with `true`. */
   readonly action?: () => Observable<unknown>;
+  /**
+   * Several ways to confirm: cards after the detail card; the text, the button
+   * label and the action follow the chosen option and replace `paragraphs`,
+   * `confirmLabel` and `action`.
+   */
+  readonly choice?: {
+    /** Name of the group, for screen readers. */
+    readonly label: string;
+    readonly initial: string;
+    readonly options: readonly ConfirmDialogChoice[];
+  };
   /**
    * Message shown in the dialog when `action` fails; `null` when the intent
    * is met anyway (e.g. already deleted elsewhere): the dialog then closes
@@ -56,6 +76,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
 @Component({
   selector: 'app-confirm-dialog',
   imports: [
+    ChoiceCards,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -74,8 +95,10 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       <h2 mat-dialog-title class="confirm__title">{{ data.title }}</h2>
     </div>
     <mat-dialog-content class="confirm__content">
-      @for (paragraph of data.paragraphs ?? []; track $index) {
-        <p class="confirm__text">{{ paragraph }}</p>
+      @if (!data.choice) {
+        @for (paragraph of data.paragraphs ?? []; track $index) {
+          <p class="confirm__text">{{ paragraph }}</p>
+        }
       }
       @if (data.items?.length) {
         <ul class="confirm__items">
@@ -102,6 +125,18 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
             <div class="confirm__meta">{{ line }}</div>
           }
         </div>
+      }
+      @if (data.choice; as choice) {
+        <app-choice-cards
+          [label]="choice.label"
+          [options]="choice.options"
+          [stacked]="true"
+          [disabled]="running()"
+          [(value)]="chosen"
+        />
+        @for (paragraph of option()?.paragraphs; track $index) {
+          <p class="confirm__text">{{ paragraph }}</p>
+        }
       }
       @if (data.confirmWord; as word) {
         <mat-form-field appearance="outline" class="confirm__field">
@@ -136,7 +171,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
         [attr.aria-busy]="running() || null"
         (click)="confirm()"
       >
-        {{ data.confirmLabel }}
+        {{ option()?.confirmLabel ?? data.confirmLabel }}
       </button>
     </mat-dialog-actions>
   `,
@@ -246,13 +281,17 @@ export class ConfirmDialog {
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly chosen = signal(this.data.choice?.initial ?? '');
+  protected readonly option = computed(() =>
+    this.data.choice?.options.find((o) => o.key === this.chosen()),
+  );
   protected readonly canConfirm = computed(
     () => !this.data.confirmWord || this.typed() === this.data.confirmWord,
   );
 
   protected confirm(): void {
     if (!this.canConfirm() || this.running()) return;
-    const action = this.data.action;
+    const action = this.option()?.action ?? this.data.action;
     if (!action) {
       this.close(true);
       return;
@@ -262,9 +301,9 @@ export class ConfirmDialog {
     action().subscribe({
       complete: () => this.close(true),
       error: (err: unknown) => {
-        const message = this.data.failureMessage
-          ? this.data.failureMessage(err)
-          : GENERIC_FAILURE;
+        const failureMessage =
+          this.option()?.failureMessage ?? this.data.failureMessage;
+        const message = failureMessage ? failureMessage(err) : GENERIC_FAILURE;
         if (message === null) {
           this.close(true);
           return;

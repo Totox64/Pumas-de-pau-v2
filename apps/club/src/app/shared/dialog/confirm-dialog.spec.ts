@@ -32,6 +32,137 @@ function setup(data: ConfirmDialogData) {
   return { fixture, el, close, button, ref };
 }
 
+describe('ConfirmDialog — choix', () => {
+  function withChoice() {
+    const one = vi.fn(() => of(null));
+    const following = vi.fn(() => of(null));
+    const data: ConfirmDialogData = {
+      title: 'Supprimer cet entraînement ?',
+      confirmLabel: 'ignoré',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'Cette séance',
+            sub: 'Mercredi 13 janvier uniquement',
+            paragraphs: ['La séance est retirée.'],
+            confirmLabel: 'Supprimer',
+            action: one,
+          },
+          {
+            key: 'following',
+            label: 'Cette séance et les suivantes',
+            sub: '49 séances',
+            paragraphs: ['Les 49 séances sont retirées.'],
+            confirmLabel: 'Supprimer 49 séances',
+            action: following,
+          },
+        ],
+      },
+    };
+    return { ...setup(data), one, following };
+  }
+  const radios = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+
+  it('starts on the initial option, with its text and label', () => {
+    const { el, button } = withChoice();
+    expect(radios(el)).toHaveLength(2);
+    expect(radios(el)[0].checked).toBe(true);
+    expect(el.textContent).toContain('La séance est retirée.');
+    expect(el.textContent).not.toContain('Les 49 séances sont retirées.');
+    expect(button('confirm').textContent).toContain('Supprimer');
+    expect(button('confirm').textContent).not.toContain('49');
+  });
+
+  it('text and label follow the choice', () => {
+    const { fixture, el, button } = withChoice();
+    radios(el)[1].click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Les 49 séances sont retirées.');
+    expect(el.textContent).not.toContain('La séance est retirée.');
+    expect(button('confirm').textContent).toContain('Supprimer 49 séances');
+  });
+
+  it('runs the action of the chosen option only', () => {
+    const { fixture, el, button, one, following, close } = withChoice();
+    radios(el)[1].click();
+    fixture.detectChanges();
+    button('confirm').click();
+    expect(following).toHaveBeenCalledTimes(1);
+    expect(one).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('names the group of cards', () => {
+    const { el } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [],
+      },
+    });
+    expect(
+      el.querySelector('[role="radiogroup"]')?.getAttribute('aria-label'),
+    ).toBe('Portée');
+  });
+
+  it('an option can have its own failure message', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      failureMessage: () => null,
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'A',
+            sub: '',
+            paragraphs: [],
+            confirmLabel: 'OK',
+            action: () => throwError(() => new Error('x')),
+            failureMessage: () => 'Message de l’option',
+          },
+        ],
+      },
+    });
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Message de l’option');
+  });
+
+  it('locks the choice while the action runs', () => {
+    const pending = new Subject<void>();
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'ignoré',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'A',
+            sub: '',
+            paragraphs: [],
+            confirmLabel: 'OK',
+            action: () => pending,
+          },
+        ],
+      },
+    });
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(radios(el)[0].disabled).toBe(true);
+  });
+});
+
 describe('ConfirmDialog', () => {
   it('shows the title, kicker, paragraphs, items and detail card', () => {
     const { el, button } = setup({

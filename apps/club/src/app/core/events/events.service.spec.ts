@@ -22,6 +22,7 @@ const EVENT: EventDto = {
   location: null,
   notes: null,
   isPrivate: false,
+  seriesId: null,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -227,5 +228,77 @@ describe('EventsService', () => {
     expect(call.request.body).toEqual({ officials: requirement });
     call.flush({ event: EVENT, officials: { validated: true } });
     expect(got).toEqual({ validated: true });
+  });
+
+  const SESSION = {
+    teamId: 't1',
+    type: 'entrainement',
+    title: null,
+    startsAt: '2026-09-02T18:00',
+    endsAt: '2026-09-02T19:30',
+    meetingAt: null,
+    location: null,
+    notes: null,
+    isPrivate: false,
+  } as const;
+
+  it('createSeries : POST /events/series, déballe series', () => {
+    const { service, http } = setup();
+    const input = { ...SESSION, weekdays: [1, 3], until: '2027-06-30' };
+    const series = {
+      seriesId: 's1',
+      count: 87,
+      firstStartsAt: '2026-09-02T18:00',
+      lastStartsAt: '2027-06-30T18:00',
+    };
+    let got: unknown;
+    service.createSeries(input).subscribe((s) => (got = s));
+    const call = http.expectOne('/api/events/series');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.withCredentials).toBe(true);
+    expect(call.request.body).toEqual(input);
+    call.flush({ series });
+    expect(got).toEqual(series);
+  });
+
+  it('following : GET /events/:id/suivantes', () => {
+    const { service, http } = setup();
+    const summary = {
+      count: 49,
+      firstStartsAt: '2027-01-13T18:00',
+      lastStartsAt: '2027-06-30T18:00',
+    };
+    let got: unknown;
+    service.following('e1').subscribe((s) => (got = s));
+    const call = http.expectOne('/api/events/e1/suivantes');
+    expect(call.request.method).toBe('GET');
+    expect(call.request.withCredentials).toBe(true);
+    call.flush(summary);
+    expect(got).toEqual(summary);
+  });
+
+  it('updateFollowing : PUT /events/:id/suivantes, déballe event', () => {
+    const { service, http } = setup();
+    let got: unknown;
+    service.updateFollowing('e1', SESSION).subscribe((e) => (got = e));
+    const call = http.expectOne('/api/events/e1/suivantes');
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.withCredentials).toBe(true);
+    expect(call.request.body).toEqual(SESSION);
+    call.flush({ event: EVENT, count: 49 });
+    expect(got).toEqual(EVENT);
+  });
+
+  it('removeFollowing : DELETE /events/:id/suivantes', () => {
+    const { service, http } = setup();
+    let completed = false;
+    service.removeFollowing('e1').subscribe({
+      complete: () => (completed = true),
+    });
+    const call = http.expectOne('/api/events/e1/suivantes');
+    expect(call.request.method).toBe('DELETE');
+    expect(call.request.withCredentials).toBe(true);
+    call.flush({ count: 49 });
+    expect(completed).toBe(true);
   });
 });

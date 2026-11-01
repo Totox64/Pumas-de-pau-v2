@@ -39,6 +39,7 @@ const MATCH: EventListItemDto = {
     location: 'Stade Jean Lacoste, terrain 1',
     notes: null,
     isPrivate: false,
+    seriesId: null,
     officials: REQ,
     locked: false,
     lockedAt: null,

@@ -1,6 +1,7 @@
 import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
+  addDays,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
 
@@ -78,6 +79,7 @@ export interface EventRow {
   location: string | null;
   notes: string | null;
   is_private: number;
+  series_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -267,6 +269,17 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM events WHERE id = ?')) {
       return (db.events.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n, MIN(starts_at)')) {
+      const starts = db.events
+        .filter((r) => r.series_id === a[0] && r.starts_at >= (a[1] as string))
+        .map((r) => r.starts_at)
+        .sort();
+      return {
+        n: starts.length,
+        first_starts_at: starts[0] ?? null,
+        last_starts_at: starts.at(-1) ?? null,
+      } as T;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
       return { n: db.events.filter((r) => r.team_id === a[0]).length } as T;
@@ -875,6 +888,41 @@ export class FakeStatement {
       return { success: true };
     }
     // ── events ────────────────────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO events (id, series_id')) {
+      const [seriesId, teamId, title, location, notes, isPrivate, sessions] =
+        a as [
+          string,
+          string,
+          string | null,
+          string | null,
+          string | null,
+          number,
+          string,
+        ];
+      const occurrences = JSON.parse(sessions) as {
+        id: string;
+        startsAt: string;
+        endsAt: string;
+        meetingAt: string | null;
+      }[];
+      for (const occurrence of occurrences)
+        db.events.push({
+          id: occurrence.id,
+          team_id: teamId,
+          type: 'entrainement',
+          title,
+          starts_at: occurrence.startsAt,
+          ends_at: occurrence.endsAt,
+          meeting_at: occurrence.meetingAt,
+          location,
+          notes,
+          is_private: isPrivate,
+          series_id: seriesId,
+          created_at: ts,
+          updated_at: ts,
+        });
+      return { success: true };
+    }
     if (sql.startsWith('INSERT INTO events')) {
       const [
         id,
@@ -910,6 +958,7 @@ export class FakeStatement {
         location,
         notes,
         is_private: isPrivate,
+        series_id: null,
         created_at: ts,
         updated_at: ts,
       });
@@ -926,6 +975,7 @@ export class FakeStatement {
         location,
         notes,
         isPrivate,
+        seriesId,
         id,
       ] = a as [
         string,
@@ -937,6 +987,7 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        string | null,
         string,
       ];
       const row = db.events.find((r) => r.id === id);
@@ -950,9 +1001,63 @@ export class FakeStatement {
         row.location = location;
         row.notes = notes;
         row.is_private = isPrivate;
+        row.series_id = seriesId;
         row.updated_at = ts;
       }
       return { success: true };
+    }
+    if (sql.startsWith('UPDATE events SET title = ?, starts_at = substr')) {
+      const [
+        title,
+        startTime,
+        endGap,
+        endTime,
+        meetingGap,
+        meetingTime,
+        location,
+        notes,
+        isPrivate,
+        seriesId,
+        from,
+      ] = a as [
+        string | null,
+        string,
+        string,
+        string,
+        string | null,
+        string | null,
+        string | null,
+        string | null,
+        number,
+        string,
+        string,
+      ];
+      const rows = db.events.filter(
+        (r) => r.series_id === seriesId && r.starts_at >= from,
+      );
+      for (const row of rows) {
+        const date = row.starts_at.slice(0, 10);
+        row.title = title;
+        row.starts_at = `${date}T${startTime}`;
+        row.ends_at = `${addDays(date, parseInt(endGap, 10))}T${endTime}`;
+        row.meeting_at =
+          meetingGap === null
+            ? null
+            : `${addDays(date, parseInt(meetingGap, 10))}T${meetingTime}`;
+        row.location = location;
+        row.notes = notes;
+        row.is_private = isPrivate;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: rows.length } };
+    }
+    if (sql.startsWith('DELETE FROM events WHERE series_id = ?')) {
+      const before = db.events.length;
+      removeAll(
+        db.events,
+        (r) => r.series_id === a[0] && r.starts_at >= (a[1] as string),
+      );
+      return { success: true, meta: { changes: before - db.events.length } };
     }
     if (sql.startsWith('DELETE FROM events WHERE id = ?')) {
       removeAll(db.events, (r) => r.id === a[0]);

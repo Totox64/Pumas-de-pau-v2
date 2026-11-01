@@ -14,7 +14,10 @@ l'écran d'atterrissage de tout compte avec un rôle (voir « Écran front »).
 Les événements sont **publics par défaut** : ceux des sept jours à partir
 d'aujourd'hui (ceux du jour même inclus, terminés ou non) alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
 marqués **privés** (voir « Agenda public »). Les événements publics des douze
-mois à venir alimentent aussi la page « Calendrier » de la vitrine.
+mois à venir alimentent aussi la page « Calendrier » de la vitrine. Un entraînement
+peut aussi être **répété chaque semaine** jusqu'à une date de fin : il crée alors
+une **série** de séances, modifiables ou supprimables « cette séance » ou « cette
+séance et les suivantes » (voir « Séries d'entraînements »).
 
 ## Pourquoi
 Réalise l'**entité Matchs** entrée au MVP par
@@ -40,6 +43,12 @@ actés par
 [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
 et [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements) ;
 la vue mois publique par [DF-015](../decisions/decisions-fonctionnelles.md#df-015-calendrier-de-la-vitrine--vue-mois-des-événements-publics).
+Les **séries d'entraînements** viennent de
+[DF-016](../decisions/decisions-fonctionnelles.md#df-016-séries-dentraînements--hebdomadaires-bornées-modifiables-à-partir-dune-séance)
+(recréer chaque entraînement d'une saison, un dialogue par séance, décourage la
+saisie dont dépendent l'espace club et l'agenda public) et de
+[DT-053](../decisions/decisions-techniques.md#dt-053-séries-dentraînements--séances-matérialisées-écriture-en-une-instruction)
+(séances matérialisées, écriture en une instruction SQL).
 La convention technique « volet »
 (satellite porteur de sa validation, `pendingFacets` pour l'état global) par [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation).
 
@@ -58,6 +67,7 @@ point d'accroche des champs propres aux matchs :
 | `meetingAt` | `string \| null` | Idem, antérieur ou égal à `startsAt`, ou absent. |
 | `location`, `notes` | `string \| null` | Texte libre borné (`EVENT_TEXT_MAX`) : `location` ≤ 200, `notes` ≤ 2000 caractères. |
 | `isPrivate` | `boolean` | `true` = retiré de l'agenda public de la vitrine (DF-014). Faux par défaut. En écriture (`EventInput`) le champ est optionnel : absent, il vaut `false` à la création et conserve la valeur existante à la modification (compatibilité des PWA déjà installées). |
+| `seriesId` | `string \| null` | Série d'une séance d'entraînement (DF-016) : les séances d'une série partagent le même identifiant. `null` hors série et **toujours `null` sur un match**. Absent de `PublicEventDto`. Jamais fourni en écriture : il est posé par `POST /events/series` et retiré par `PUT /events/:id` (voir « Séries d'entraînements »). |
 | `createdAt`, `updatedAt` | `string` | Horodatage UTC (comme le reste du schéma). |
 | `officials`, `locked`, `lockedAt`, `officialsValidatedAt` (`MatchEventDto` seulement) | — | Besoin en officiels, verrou et horodatage de validation du volet officiels (`null` = à valider), portés par le satellite 1:1 `match_officials` (pas des colonnes de `events`) — voir [`officiels.md`](officiels.md). |
 
@@ -102,13 +112,18 @@ serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 | `GET /events` | `EventListItemDto[]` (`{ event, editable, officials }`) sur une **fenêtre obligatoire** `from`/`to` (`YYYY-MM-DD`, inclusifs), filtrable par `teamId` et `type`, restreint à ce que l'appelant peut voir (`canSee`, voir [`officiels.md`](officiels.md)). `400 VALIDATION_ERROR` si la fenêtre est absente/invalide, `from > to` ou son amplitude dépasse `EVENT_WINDOW_MAX_DAYS` ; `403 TEAM_FORBIDDEN` si `teamId` demandé est hors périmètre. |
 | `GET /events/:id` | `EventListItemDto` d'un seul évènement (même projection que la liste), utilisé par les liens profonds. `404 EVENT_NOT_FOUND` identique pour un évènement inexistant et pour un évènement invisible de l'appelant (par exemple un match à valider pour un `officiel`) — pas d'oracle d'existence. |
 | `POST /events` | Crée un événement (`EventInput` : remplacement complet, nullables explicites). Pour un match, `officials` est **optionnel et réservé à l'`officiel-admin`** (`403 FORBIDDEN` sinon) : fourni, le match naît validé ; absent, le serveur recopie le défaut de l'équipe (0 × 0 sinon) comme proposition et le match naît « à valider ». `400 VALIDATION_ERROR` (format/règles temporelles, texte au-delà de `EVENT_TEXT_MAX`), `403 TEAM_FORBIDDEN` (équipe hors périmètre), `404 NOT_FOUND` (équipe inexistante). |
-| `PUT /events/:id` | Remplace un événement ; **ne porte jamais le besoin en officiels** (`400 VALIDATION_ERROR` si `officials` est fourni — le besoin passe par `PUT /events/:id/officiels/besoin`, voir [`officiels.md`](officiels.md)). Un entraînement passé en match reçoit la proposition de l'équipe (à valider) ; un match à valider changé d'équipe reçoit celle de la nouvelle équipe ; un besoin déjà validé n'est jamais écrasé quelle que soit l'équipe. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : type figé). |
+| `POST /events/series` | Crée une série d'entraînements (`EventSeriesInput` : un `TrainingEventInput` plus `weekdays` et `until`) et répond `201 { series }` (`EventSeriesDto` : `seriesId`, `count`, `firstStartsAt`, `lastStartsAt`). `400 VALIDATION_ERROR` (pas un entraînement, `officials` fourni, jours hors 0–6, date de fin invalide ou au-delà de 366 jours après le début, aucune séance à créer, champs invalides comme pour `POST /events`), `403 TEAM_FORBIDDEN`, `404 NOT_FOUND` (équipe inexistante). Aucune notification. |
+| `GET /events/:id/suivantes` | Résumé de « cette séance et les suivantes » (`FollowingSessionsDto` : `count`, `firstStartsAt`, `lastStartsAt`), séance ouverte incluse. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `409 NOT_IN_SERIES` (l'événement n'appartient à aucune série). |
+| `PUT /events/:id/suivantes` | Applique à la séance et aux suivantes les horaires, lieu, titre, notes et `isPrivate` du corps (`TrainingEventInput` avec `isPrivate` **obligatoire**) ; répond `200 { event, count }` (la séance ouverte relue, nombre de séances écrites). Équipe, type et **jour** de la séance ouverte doivent rester identiques, sinon `400 VALIDATION_ERROR` (aussi pour un match ou `officials`). Chaque séance garde sa date ; fin et rendez-vous conservent leur écart en jours avec le début. `404 EVENT_NOT_FOUND`, `409 NOT_IN_SERIES`. |
+| `DELETE /events/:id/suivantes` | Supprime la séance et les suivantes ; répond `200 { count }`. `404 EVENT_NOT_FOUND`, `409 NOT_IN_SERIES`. |
+| `PUT /events/:id` | Remplace un événement ; **ne porte jamais le besoin en officiels** (`400 VALIDATION_ERROR` si `officials` est fourni — le besoin passe par `PUT /events/:id/officiels/besoin`, voir [`officiels.md`](officiels.md)). Un entraînement passé en match reçoit la proposition de l'équipe (à valider) ; un match à valider changé d'équipe reçoit celle de la nouvelle équipe ; un besoin déjà validé n'est jamais écrasé quelle que soit l'équipe. `404 EVENT_NOT_FOUND` (événement inexistant **ou** hors périmètre — indistinguable, pas d'oracle d'existence), `400 VALIDATION_ERROR`, `403 TEAM_FORBIDDEN` (uniquement si l'équipe **cible** du corps est hors périmètre), `404 NOT_FOUND` (équipe cible inexistante), `409 MATCH_LOCKED` (match verrouillé : type figé). Une séance dont l'**équipe ou le type change quitte sa série** (`seriesId` remis à `null`) ; sinon elle y reste, les autres séances ne bougent pas. |
 | `DELETE /events/:id` | Supprime un événement. `404 EVENT_NOT_FOUND` (inexistant **ou** hors périmètre — indistinguable), `409 MATCH_LOCKED` (match verrouillé), `204` sans corps. |
 
 Codes d'erreur stables (`EVENT_ERROR_CODES`) : `VALIDATION_ERROR`,
 `EVENT_NOT_FOUND`, `NOT_FOUND`, `TEAM_FORBIDDEN`, plus `MATCH_LOCKED`,
 `MATCH_STARTED`, `NOT_ELIGIBLE`, `NOT_A_MATCH`, `OFFICIALS_NOT_VALIDATED`
-propres aux routes officiels (voir [`officiels.md`](officiels.md)).
+propres aux routes officiels (voir [`officiels.md`](officiels.md)), et
+`NOT_IN_SERIES` propre aux routes `/suivantes`.
 
 **Notifications push** : la création d'un match (ou le passage d'un
 entraînement en match) déclenche, hors chemin de réponse, « Officiels à valider »
@@ -116,6 +131,33 @@ vers les `officiel-admin` hors appelant si le volet est à valider et le match �
 venir (un match à valider déjà commencé reste à valider sans push), ou « Match à
 pourvoir » vers les officiels éligibles si le match naît validé. Détail dans
 [`notifications-push.md`](notifications-push.md).
+
+## Séries d'entraînements
+Un entraînement peut être répété chaque semaine (DF-016, DT-053). Il n'existe
+**ni table de série ni règle stockée** : chaque séance est une ligne ordinaire de
+`events`, reliée aux autres par `series_id`. Les jours cochés et la date de fin
+ne servent qu'à la création et ne sont jamais conservés ; la grille, la liste,
+l'agenda public (une séance non privée y figure comme tout événement) et les
+droits ne changent donc pas.
+
+- **Calcul** : `libs/shared-contracts/src/lib/event-series.ts` (fonctions pures
+  `seriesDates`, `seriesOccurrences`, `seriesUntilMax`, `dayOffset`,
+  `weekdayOf`), partagé par le dialogue (compteur en direct) et l'API (écriture).
+  Les séances partent de la date de début et ont les mêmes heures ; une fin ou un
+  rendez-vous tombant un autre jour que le début garde son écart en jours. Jours
+  codés comme `getUTCDay()` (0 = dimanche … 6 = samedi).
+- **Création** : `EventRepository.createSeries` écrit toutes les séances en
+  **une seule instruction SQL** (`INSERT … SELECT … FROM json_each(?)`, un
+  paramètre JSON pour toutes les séances). Raison : une série peut compter 367
+  séances, alors que D1 gratuit limite à 50 requêtes par invocation et 100
+  paramètres par requête ; une instruction est aussi atomique (tout ou rien).
+- **Modification et suppression** : `updateFollowing` et `deleteFollowing`
+  ciblent `series_id = ? AND starts_at >= <début réel de la séance ouverte>`, en
+  une instruction. Seuls horaires, lieu, titre, notes et privé s'appliquent en
+  groupe ; les retouches individuelles des séances suivantes sont écrasées ; les
+  séances antérieures ne changent jamais.
+- **Sortie de série** : une séance éditée seule dont l'équipe ou le type change
+  quitte sa série ; un match n'est jamais dans une série.
 
 ## Agenda public
 `GET /api/public/events` (`apps/api/src/routes/public-events.ts`, DT-051) est
@@ -172,6 +214,9 @@ réponse déjà donnée) est projetée par `apps/api/src/evenements/access.ts` �
 `migrations/0014_evenements_prive.sql` (additive) ajoute `is_private INTEGER NOT
 NULL DEFAULT 0 CHECK (is_private IN (0, 1))` : les événements existants restent
 publics.
+`migrations/0015_evenements_series.sql` (additive) ajoute `series_id TEXT`
+(nul : les événements existants restent hors série) et l'index
+`idx_events_series_starts (series_id, starts_at)`.
 Index `idx_events_team_starts (team_id, starts_at)` et `idx_events_starts
 (starts_at)`. Aucune donnée personnelle dans cette table. Le besoin et le
 verrou d'un match vivent dans le satellite 1:1 `match_officials`
@@ -206,8 +251,10 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) précède le panneau officiels, avec une aide : un événement privé n'apparaît pas sur le site public ; le lieu, le titre et l'horaire des événements publics y sont visibles, les notes et l'heure de rendez-vous jamais. |
-| `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer ». |
+| `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
+| `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
+| `shared/dialog/choice-cards.ts` | Cartes radio (`ChoiceCards`, radios natifs) : un choix dont chaque option demande une ligne d'explication. Utilisées par le dialogue d'édition (portée) et par `ConfirmDialog` (`choice`, DT-047 : texte, libellé du bouton et action suivent le choix). |
 | Icône « Privé » | Un événement privé porte une icône `visibility_off` (libellé accessible « Privé ») dans la liste (compacte et étendue), dans la grille mois (pastille, et détail du jour sélectionné) et dans l'en-tête de la fenêtre de consultation. |
 | `calendar.ts` | Utilitaires **purs** propres à l'écran (fenêtres « À venir » / « Passé », libellé court de type, `addMinutes`, regroupement par jour de l'écran), sans lire l'horloge ni le fuseau du navigateur. Les helpers de dates et de format du calendrier (`monthCells`, `monthBounds`, `addMonths`, `formatDay*`, `WEEKDAYS_*`…) vivent dans `libs/shared-contracts/src/lib/calendar.ts`, partagés avec l'API et la vitrine (DT-051). |
 
@@ -263,6 +310,39 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   modifie pas). En compact, le clic sur un jour sélectionne seulement (la
   création reste un geste explicite via le bouton flottant, qui pré-remplit
   alors le jour sélectionné, à défaut le jour courant).
+- **Créer une série** : dans le dialogue de **création** d'un entraînement,
+  la case « Répéter chaque semaine » (« Mêmes horaires, même lieu, jusqu'à une
+  date de fin. ») affiche les jours et « Jusqu'au * » (« 12 mois au plus après le
+  début », date minimale = jour de début). Le jour de début est coché d'office et
+  suit la date de début tant qu'aucun jour n'a été touché. Le bouton devient « Créer N
+  entraînements » (N calculé en direct) ; sans séance à créer (aucun jour coché,
+  fin absente ou antérieure au début) il est désactivé, et au-delà du plafond un
+  encart « Série trop longue » donne la date limite. Le bloc disparaît pour un
+  match. Envoie `POST /events/series`. En cas d'échec, le bandeau précise
+  qu'**aucune séance n'a été créée** (création atomique). Après succès, un
+  message « N entraînements créés · <équipe> jusqu'au <date> » (« 1 entraînement
+  créé » pour une seule) s'affiche 8 s avec l'action « Voir », qui ouvre la vue
+  Mois sur la première séance sans modifier la préférence de vue.
+- **Modifier une séance de série** : le dialogue d'édition s'ouvre sur le choix
+  « Appliquer à » : « Cette séance » (tout reste modifiable ; changer d'équipe ou
+  de type la retire de la série, une aide le rappelle) ou « Cette séance et les
+  suivantes » (le nombre de séances et la date de la dernière viennent de
+  `GET /events/:id/suivantes` ; sans réponse, les deux choix restent utilisables
+  sans chiffres). En groupe, équipe, type et jour sont figés (« Jour : Inchangé »),
+  seuls début, fin, rendez-vous (heures), lieu, titre, notes et privé se
+  modifient ; une fin ou un rendez-vous tombant un autre jour que le début le
+  signale sous le champ (« Fin le lendemain du début. », « Rendez-vous la veille
+  du début. ») ; un récapitulatif rappelle que les modifications séance par séance
+  seront remplacées et que les séances antérieures ne changent pas ; le bouton
+  devient « Enregistrer N séances ». Envoie `PUT /events/:id/suivantes`.
+- **Supprimer une séance de série** : la confirmation (« Supprimer cet
+  entraînement ? ») propose « Cette séance » (les autres ne changent pas) ou
+  « Cette séance et les suivantes » (nombre et période, les séances antérieures
+  sont conservées, action définitive) ; le bouton suit le choix (« Supprimer » /
+  « Supprimer N séances ») et reste noir (DT-047). Envoie `DELETE
+  /events/:id` ou `DELETE /events/:id/suivantes`. Après la suppression d'une
+  séance de série, la page recharge la fenêtre (le serveur seul sait combien de
+  séances ont disparu) et affiche « Suppression effectuée. ».
 - **Consultation puis édition** : clic sur un événement (grille ou liste)
   ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
@@ -311,6 +391,12 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   consultation → « Modifier » (si éditable) → dialogue pré-rempli
   (`PUT /events/:id`) → bouton « Supprimer » → confirmation
   (`DELETE /events/:id`).
+- **Planifier une série d'entraînements** : dialogue de création, type
+  Entraînement, case « Répéter chaque semaine », jours, « Jusqu'au »
+  (`POST /events/series`).
+- **Modifier ou supprimer les séances suivantes** : ouvrir une séance de série →
+  « Modifier » ou « Supprimer » → choisir « Cette séance et les suivantes »
+  (`PUT` / `DELETE /events/:id/suivantes`).
 - **Répondre, valider le besoin ou gérer les officiels d'un match** : depuis
   la fenêtre de consultation — voir [`officiels.md`](officiels.md).
 - **Retrouver les matchs à valider** (`officiel-admin`) : lien de la
@@ -346,7 +432,17 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   fenêtre est bornée sur `starts_at`, donc un événement commencé la veille et
   qui se poursuit après minuit n'apparaît plus dès minuit (heure du club). Un
   événement du jour déjà terminé reste affiché jusqu'à minuit.
-- **Hors périmètre** (DF-003/DT-034) : récurrence d'événements, champs
+- **Séries d'entraînements** : réservées aux **entraînements** (pas de match
+  récurrent) ; rythme hebdomadaire uniquement, date de fin obligatoire au plus 366
+  jours (`SERIES_MAX_DAYS`) après le début. **Pas de prolongation** : la règle
+  n'étant pas stockée, continuer une saison crée une nouvelle série (prolonger ou
+  changer les jours demanderait de stocker la règle, DT-053). Pas d'action « toute
+  la série » (seulement « cette séance » ou « cette séance et les suivantes »), pas
+  de dates à décocher (vacances : supprimer après coup), pas de marqueur visuel
+  des séances de série. Toute écriture de groupe est une **seule instruction SQL**
+  (limites D1 et atomicité) ; le faux D1 des tests réimplémente ces requêtes,
+  vérifiées aussi sur SQLite réel. Aucune notification à la création.
+- **Hors périmètre** (DF-003/DT-034) : champs
   propres aux matchs autres que les officiels (adversaire, score…), statut
   annulé, convocations, vue joueur. Aucun de ces éléments n'est présent dans
   le contrat, le schéma ou l'écran livrés ici. Les limites propres aux
@@ -405,9 +501,14 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements)
   (endpoint public, marqueur privé),
   [DT-052](../decisions/decisions-techniques.md)
-  (calendrier partagé `libs/event-calendar`).
+  (calendrier partagé `libs/event-calendar`),
+  [DT-053](../decisions/decisions-techniques.md#dt-053-séries-dentraînements--séances-matérialisées-écriture-en-une-instruction)
+  (séries : séances matérialisées, écriture en une instruction), DT-047
+  (dialogue de confirmation partagé, cartes de choix).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
+  `libs/shared-contracts/src/lib/event-series.ts` (`EventSeriesInput`,
+  `EventSeriesDto`, `FollowingSessionsDto`, `seriesOccurrences`),
   `libs/shared-contracts/src/lib/public-events.ts` (`PublicEventDto`,
   `publicEventsWindow`, `publicMonthWindow`, `parsePublicMonth`,
   `publicCalendarMonths`), `libs/shared-contracts/src/lib/calendar.ts`
@@ -421,12 +522,13 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   `apps/api/src/middleware/auth.ts` (`requireAnyRole`),
   `migrations/0005_evenements.sql`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
-  `migrations/0014_evenements_prive.sql`.
+  `migrations/0014_evenements_prive.sql`, `migrations/0015_evenements_series.sql`.
 - Front : `apps/club/src/app/core/events/events.service.ts`,
   `apps/club/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
-  `event-dialog.ts`, `event-delete-confirmation.ts`,
+  `event-dialog.ts`, `event-repeat-fields.ts`, `event-delete-confirmation.ts`,
   `events-filters-dialog.ts`, `calendar.ts`), `libs/event-calendar/`,
+  `apps/club/src/app/shared/dialog/` (`choice-cards.ts`, `confirm-dialog.ts`),
   `apps/club/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/app/app.html`/`app.ts`
   (entrée de menu).

@@ -26,6 +26,7 @@ const MATCH: MatchEventDto = {
   location: null,
   notes: null,
   isPrivate: false,
+  seriesId: null,
   officials: REQ,
   locked: false,
   lockedAt: null,

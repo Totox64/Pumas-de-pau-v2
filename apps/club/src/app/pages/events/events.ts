@@ -23,9 +23,11 @@ import {
   hasRole,
   type EventDto,
   type EventListItemDto,
+  type EventSeriesDto,
   type EventTeamDto,
   type EventType,
   dateOf,
+  formatDayMonthYear,
   formatMonthName,
   monthBounds,
   monthOf,
@@ -524,14 +526,8 @@ export class Events {
       .subscribe((result) => {
         if (!result) return;
         if (result.kind === 'edit') this.openEdit(item.event);
-        else if (result.kind === 'deleted') {
-          this.events.update((list) =>
-            list.filter((i) => i.event.id !== item.event.id),
-          );
-          this.snackBar.open('Événement supprimé.', 'Fermer', {
-            duration: 4000,
-          });
-        } else this.load();
+        else if (result.kind === 'deleted') this.afterDelete(item.event);
+        else this.load();
       });
   }
 
@@ -571,12 +567,47 @@ export class Events {
   ): void {
     if (!result) return;
     if (result.kind === 'deleted') {
-      this.events.update((list) =>
-        list.filter((i) => i.event.id !== edited?.id),
-      );
-      this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
+      if (edited) this.afterDelete(edited);
     } else {
       this.load();
+      if (result.kind === 'series-created') this.announceSeries(result);
     }
+  }
+
+  /** A session of a series may have taken the following ones with it: only the server knows. */
+  private afterDelete(event: EventDto): void {
+    if (event.seriesId) {
+      this.load();
+      this.snackBar.open('Suppression effectuée.', 'Fermer', {
+        duration: 4000,
+      });
+      return;
+    }
+    this.events.update((list) => list.filter((i) => i.event.id !== event.id));
+    this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
+  }
+
+  /** "Voir" opens the month of the first session; the stored view preference is left untouched. */
+  private announceSeries({
+    series,
+    teamName,
+  }: {
+    series: EventSeriesDto;
+    teamName: string;
+  }): void {
+    const created =
+      series.count > 1
+        ? `${series.count} entraînements créés`
+        : '1 entraînement créé';
+    const last = formatDayMonthYear(dateOf(series.lastStartsAt));
+    this.snackBar
+      .open(`${created} · ${teamName} jusqu’au ${last}`, 'Voir', {
+        duration: 8000,
+      })
+      .onAction()
+      .subscribe(() => {
+        this.chosenView.set('mois');
+        this.setMonth(monthOf(dateOf(series.firstStartsAt)));
+      });
   }
 }

@@ -203,6 +203,7 @@ describe('EventRepository — besoin en officiels (match_officials)', () => {
       location: null,
       notes: null,
       is_private: 0,
+      series_id: null,
       created_at: '',
       updated_at: '',
     });

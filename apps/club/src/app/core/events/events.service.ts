@@ -5,8 +5,11 @@ import type {
   EventDto,
   EventInput,
   EventListItemDto,
+  EventSeriesDto,
+  EventSeriesInput,
   EventTeamDto,
   EventsQuery,
+  FollowingSessionsDto,
   LockRequest,
   MatchOfficialsDetailDto,
   MatchOfficialsSummaryDto,
@@ -95,6 +98,44 @@ export class EventsService {
         withCredentials: true,
       },
     );
+  }
+
+  /** Creates every session of a training series at once. */
+  createSeries(input: EventSeriesInput): Observable<EventSeriesDto> {
+    return this.http
+      .post<{ series: EventSeriesDto }>(
+        `${this.baseUrl}/events/series`,
+        input,
+        { withCredentials: true },
+      )
+      .pipe(map((r) => r.series));
+  }
+
+  /** What "this session and the following ones" covers. */
+  following(id: string): Observable<FollowingSessionsDto> {
+    return this.http.get<FollowingSessionsDto>(
+      `${this.baseUrl}/events/${this.segment(id)}/suivantes`,
+      { withCredentials: true },
+    );
+  }
+
+  updateFollowing(id: string, input: EventInput): Observable<EventDto> {
+    return this.http
+      .put<{ event: EventDto }>(
+        `${this.baseUrl}/events/${this.segment(id)}/suivantes`,
+        input,
+        { withCredentials: true },
+      )
+      .pipe(map((r) => r.event));
+  }
+
+  removeFollowing(id: string): Observable<void> {
+    return this.http
+      .delete<{ count: number }>(
+        `${this.baseUrl}/events/${this.segment(id)}/suivantes`,
+        { withCredentials: true },
+      )
+      .pipe(map(() => undefined));
   }
 
   officials(id: string): Observable<MatchOfficialsDetailDto> {

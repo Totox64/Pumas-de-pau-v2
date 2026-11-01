@@ -11,7 +11,24 @@
 </header>
 
 <mat-dialog-content>
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="dlg__form">
+  <form
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    novalidate
+    class="dlg__form"
+    [class.dlg__form--following]="following()"
+  >
+    @if (inSeries) {
+    <div class="dlg__span dlg__scope" data-testid="scope">
+      <span class="dlg__scope-label">Appliquer à</span>
+      <app-choice-cards
+        label="Appliquer à"
+        [options]="scopeOptions()"
+        [value]="scope()"
+        (valueChange)="setScope($event)"
+      />
+    </div>
+    }
     <mat-form-field appearance="outline" subscriptSizing="dynamic"
       ><mat-label>Équipe</mat-label>
       <mat-select formControlName="teamId" required>
@@ -33,6 +50,18 @@
         <mat-button-toggle [value]="t">{{ typeLabel(t) }}</mat-button-toggle> }
       </mat-button-toggle-group>
     </div>
+    @if (following()) {
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      data-testid="following-day"
+      ><mat-label>Jour</mat-label><input matInput disabled value="Inchangé"
+    /></mat-form-field>
+    } @else if (inSeries) {
+    <p class="dlg__span dlg__hint dlg__hint--tight">
+      Changer d'équipe ou de type retire cette séance de la série.
+    </p>
+    }
     <mat-form-field
       appearance="outline"
       subscriptSizing="dynamic"
@@ -52,6 +81,58 @@
       >
       }</mat-form-field
     >
+    @if (following()) {
+    <ng-container formGroupName="followingTimes">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Début</mat-label
+        ><input
+          matInput
+          type="time"
+          formControlName="startTime"
+          data-testid="following-start"
+          required
+        />
+        @if
+        (form.controls.followingTimes.controls.startTime.hasError('required')) {
+        <mat-error>Le début est obligatoire.</mat-error> }</mat-form-field
+      >
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Fin</mat-label
+        ><input
+          matInput
+          type="time"
+          formControlName="endTime"
+          data-testid="following-end"
+          required
+        />
+        @if (form.controls.followingTimes.controls.endTime.hasError('required'))
+        { <mat-error>La fin est obligatoire.</mat-error> } @else if
+        (form.controls.followingTimes.controls.endTime.hasError('endNotAfterStart'))
+        {
+        <mat-error>Le même jour, la fin doit suivre le début.</mat-error>
+        } @if (endDayHint) {
+        <mat-hint>{{ endDayHint }}</mat-hint>
+        }</mat-form-field
+      >
+      <mat-form-field appearance="outline" subscriptSizing="dynamic"
+        ><mat-label>Rendez-vous</mat-label
+        ><input
+          matInput
+          type="time"
+          formControlName="meetingTime"
+          data-testid="following-meeting"
+        />
+        @if
+        (form.controls.followingTimes.controls.meetingTime.hasError('meetingAfterStart'))
+        {
+        <mat-error>Le rendez-vous doit précéder le début.</mat-error>
+        } @if (meetingDayHint &&
+        form.controls.followingTimes.controls.meetingTime.value) {
+        <mat-hint>{{ meetingDayHint }}</mat-hint>
+        }</mat-form-field
+      >
+    </ng-container>
+    } @else {
     <mat-form-field appearance="outline" subscriptSizing="dynamic"
       ><mat-label>Début</mat-label
       ><input
@@ -93,7 +174,11 @@
       <mat-error>Le rendez-vous doit précéder le début.</mat-error>
       }</mat-form-field
     >
-    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+    }
+    <mat-form-field
+      appearance="outline"
+      subscriptSizing="dynamic"
+      [class.dlg__span]="following()"
       ><mat-label>Lieu</mat-label
       ><input
         matInput
@@ -122,7 +207,22 @@
         l'heure de rendez-vous ne le sont jamais.
       </p>
     </div>
-    @if (showOfficials()) {
+    @if (showRepeat()) {
+    <app-event-repeat-fields
+      class="dlg__span"
+      data-testid="repeat-fields"
+      [startDate]="startDate()"
+      [(repeat)]="repeat"
+      [(weekdays)]="weekdays"
+      [(daysFollowStart)]="daysFollowStart"
+      [(until)]="until"
+    />
+    } @if (following()) {
+    <p class="dlg__span dlg__recap" data-testid="following-recap">
+      {{ followingRecap() }} Les modifications faites séance par séance seront
+      remplacées. Les séances antérieures ne changent pas.
+    </p>
+    } @if (showOfficials()) {
     <mat-expansion-panel
       class="dlg__span dlg__officials"
       data-testid="officials-panel"
@@ -196,9 +296,9 @@
     mat-flat-button
     type="button"
     data-testid="save"
-    [disabled]="form.invalid || saving()"
+    [disabled]="form.invalid || saving() || seriesBlocked()"
     (click)="save()"
   >
-    {{ data.mode === 'edit' ? 'Enregistrer' : "Créer l'événement" }}
+    {{ data.mode === 'edit' ? editLabel() : createLabel() }}
   </button>
 </mat-dialog-actions>

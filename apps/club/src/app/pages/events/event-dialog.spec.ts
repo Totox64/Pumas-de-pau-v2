@@ -64,6 +64,7 @@ const EVENT: EventDto = {
   location: 'Nay',
   notes: null,
   isPrivate: false,
+  seriesId: null,
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -120,6 +121,499 @@ function setup(
     el: fixture.nativeElement as HTMLElement,
   };
 }
+
+describe('EventDialog — série à la création', () => {
+  const repeatBox = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>(
+      '[data-testid="repeat-fields"] input[type="checkbox"]',
+    );
+  const pickType = (
+    fixture: { detectChanges(): void },
+    c: EventDialog,
+    type: 'match' | 'entrainement',
+  ) => {
+    c['form'].controls.type.setValue(type);
+    fixture.detectChanges();
+  };
+
+  /** Mockup input: from Wednesday September 2, 2026, Monday and Wednesday until June 30, 2027. */
+  function repeating() {
+    const ctx = setup({ initialDate: '2026-09-02' });
+    repeatBox(ctx.el)?.click();
+    ctx.fixture.detectChanges();
+    ctx.c['weekdays'].set([1, 3]);
+    ctx.c['until'].set('2027-06-30');
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  const saveButton = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="save"]');
+
+  it('le bloc n’apparaît qu’en création d’un entraînement', () => {
+    const creation = setup();
+    expect(repeatBox(creation.el)).not.toBeNull();
+    pickType(creation.fixture, creation.c, 'match');
+    expect(repeatBox(creation.el)).toBeNull();
+
+    const edition = setup({ mode: 'edit', event: EVENT });
+    expect(repeatBox(edition.el)).toBeNull();
+  });
+
+  it('le bouton porte le nombre de séances', () => {
+    const { el } = repeating();
+    expect(saveButton(el)?.textContent).toContain('Créer 87 entraînements');
+    expect(saveButton(el)?.disabled).toBe(false);
+  });
+
+  it('au singulier pour une seule séance', () => {
+    const { fixture, c, el } = repeating();
+    c['weekdays'].set([3]);
+    c['until'].set('2026-09-02');
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer 1 entraînement');
+    expect(saveButton(el)?.textContent).not.toContain('entraînements');
+  });
+
+  it.each([
+    ['sans aucun jour', { weekdays: [], until: '2027-06-30' }],
+    ['sans date de fin', { weekdays: [1, 3], until: '' }],
+    ['au-delà du plafond', { weekdays: [1, 3], until: '2027-09-04' }],
+    [
+      'si aucun jour ne tombe dans la période',
+      { weekdays: [1], until: '2026-09-03' },
+    ],
+  ])('le bouton est désactivé %s', (_label, { weekdays, until }) => {
+    const { fixture, c, el } = repeating();
+    c['weekdays'].set(weekdays);
+    c['until'].set(until);
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer les entraînements');
+    expect(saveButton(el)?.disabled).toBe(true);
+  });
+
+  it('envoie la série et ferme avec son résumé', () => {
+    const { fixture, http, close, el } = repeating();
+    saveButton(el)?.click();
+    fixture.detectChanges();
+    const call = http.expectOne('/api/events/series');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toMatchObject({
+      type: 'entrainement',
+      startsAt: '2026-09-02T18:00',
+      endsAt: '2026-09-02T19:30',
+      weekdays: [1, 3],
+      until: '2027-06-30',
+    });
+    const series = {
+      seriesId: 's1',
+      count: 87,
+      firstStartsAt: '2026-09-02T18:00',
+      lastStartsAt: '2027-06-30T18:00',
+    };
+    call.flush({ series });
+    expect(close).toHaveBeenCalledWith({
+      kind: 'series-created',
+      series,
+      teamName: 'U13',
+    });
+  });
+
+  it('le jour coché d’office suit le début jusqu’à l’envoi, même après un passage par Match', () => {
+    const { fixture, c, http, el } = setup({ initialDate: '2026-09-02' });
+    repeatBox(el)?.click();
+    fixture.detectChanges();
+    pickType(fixture, c, 'match');
+    c['form'].controls.startsAt.setValue('2026-09-04T18:00');
+    pickType(fixture, c, 'entrainement');
+    c['until'].set('2026-09-18');
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer 3 entraînements');
+    saveButton(el)?.click();
+    expect(http.expectOne('/api/events/series').request.body.weekdays).toEqual([
+      5,
+    ]);
+  });
+
+  it('« Répéter » coché puis type Match : création simple, sans jours ni fin', () => {
+    const { fixture, c, http, el } = repeating();
+    pickType(fixture, c, 'match');
+    expect(saveButton(el)?.textContent).toContain("Créer l'événement");
+    saveButton(el)?.click();
+    const call = http.expectOne('/api/events');
+    expect(call.request.body.type).toBe('match');
+    expect(call.request.body.weekdays).toBeUndefined();
+    expect(call.request.body.until).toBeUndefined();
+    http.expectNone('/api/events/series');
+  });
+
+  it.each([
+    [
+      400,
+      'VALIDATION_ERROR',
+      "Aucune séance n'a été créée. Corrigez la saisie puis réessayez.",
+    ],
+    [
+      403,
+      'TEAM_FORBIDDEN',
+      'Cette équipe ne fait pas partie de votre périmètre.',
+    ],
+    [500, 'INTERNAL', "Aucune séance n'a été créée. Réessayez."],
+  ])('échec %i %s : message dédié', (status, code, text) => {
+    const { fixture, http, close, el } = repeating();
+    saveButton(el)?.click();
+    http
+      .expectOne('/api/events/series')
+      .flush(
+        { error: { code, message: 'x' } },
+        { status, statusText: 'Erreur' },
+      );
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="server-banner"]')?.textContent,
+    ).toContain(text);
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('EventDialog — modifier une séance de série', () => {
+  const SESSION: EventDto = {
+    id: 'e9',
+    teamId: 't1',
+    type: 'entrainement',
+    title: 'Séance',
+    startsAt: '2027-01-13T18:00',
+    endsAt: '2027-01-13T19:30',
+    meetingAt: '2027-01-13T17:45',
+    location: 'Stade',
+    notes: null,
+    isPrivate: false,
+    seriesId: 's1',
+    createdAt: '',
+    updatedAt: '',
+  };
+  const SUMMARY = {
+    count: 49,
+    firstStartsAt: '2027-01-13T18:00',
+    lastStartsAt: '2027-06-30T18:00',
+  };
+  const FOLLOWING_URL = '/api/events/e9/suivantes';
+  const scopes = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLInputElement>(
+      '[data-testid="scope"] input[type="radio"]',
+    );
+  const saveButton = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="save"]');
+  const recap = (el: HTMLElement) =>
+    el.querySelector('[data-testid="following-recap"]');
+
+  function session(event: EventDto = SESSION, summary: unknown = SUMMARY) {
+    const ctx = setup({ mode: 'edit', event });
+    const call = ctx.http.expectOne(FOLLOWING_URL);
+    expect(call.request.method).toBe('GET');
+    if (summary) call.flush(summary);
+    else
+      call.flush(
+        { error: { code: 'INTERNAL', message: 'x' } },
+        { status: 500, statusText: 'Erreur' },
+      );
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  function following(event?: EventDto, summary?: unknown) {
+    const ctx = session(event, summary);
+    scopes(ctx.el)[1].click();
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  const time = (el: HTMLElement, id: string) =>
+    el.querySelector<HTMLInputElement>(`[data-testid="${id}"]`);
+  const typeTime = (
+    fixture: { detectChanges(): void },
+    el: HTMLElement,
+    id: string,
+    value: string,
+  ) => {
+    const input = time(el, id);
+    if (!input) throw new Error(`missing ${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  it('hors série : ni cartes, ni appel de résumé', () => {
+    const { el, http } = setup({
+      mode: 'edit',
+      event: { ...SESSION, seriesId: null },
+    });
+    expect(scopes(el)).toHaveLength(0);
+    http.expectNone(FOLLOWING_URL);
+    expect(saveButton(el)?.textContent).toContain('Enregistrer');
+  });
+
+  it('propose les deux portées, « Cette séance » présélectionnée', () => {
+    const { el } = session();
+    expect(el.textContent).toContain('Appliquer à');
+    expect(scopes(el)[0].checked).toBe(true);
+    expect(el.textContent).toContain('Tout reste modifiable.');
+    expect(el.textContent).toContain('49 séances jusqu’au 30 juin');
+  });
+
+  it('« Cette séance » : avertit de la sortie de série et envoie sur la route habituelle', () => {
+    const { fixture, c, http, el } = session();
+    expect(el.textContent).toContain(
+      "Changer d'équipe ou de type retire cette séance de la série.",
+    );
+    expect(time(el, 'following-start')).toBeNull();
+    c['form'].controls.location.setValue('Gymnase');
+    fixture.detectChanges();
+    saveButton(el)?.click();
+    const call = http.expectOne('/api/events/e9');
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body.location).toBe('Gymnase');
+  });
+
+  it('« Suivantes » : équipe, type et jour figés, heures seules, reste modifiable', () => {
+    const { c, el } = following();
+    expect(c['form'].controls.teamId.disabled).toBe(true);
+    expect(c['form'].controls.type.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="following-day"]')).not.toBeNull();
+    expect(time(el, 'following-start')?.type).toBe('time');
+    expect(time(el, 'following-start')?.value).toBe('18:00');
+    expect(time(el, 'following-end')?.value).toBe('19:30');
+    expect(time(el, 'following-meeting')?.value).toBe('17:45');
+    expect(el.querySelector('input[type="datetime-local"]')).toBeNull();
+    expect(c['form'].controls.title.enabled).toBe(true);
+    expect(c['form'].controls.notes.enabled).toBe(true);
+    expect(c['form'].controls.isPrivate.enabled).toBe(true);
+    expect(el.textContent).not.toContain(
+      "Changer d'équipe ou de type retire cette séance de la série.",
+    );
+  });
+
+  it('« Suivantes » : annonce la portée et l’écrasement des retouches', () => {
+    const { el } = following();
+    expect(recap(el)?.textContent?.replace(/\s+/g, ' ')).toContain(
+      "S'applique aux 49 séances du 13 janvier au 30 juin 2027. Les modifications faites séance par séance seront remplacées. Les séances antérieures ne changent pas.",
+    );
+    expect(saveButton(el)?.textContent).toContain('Enregistrer 49 séances');
+  });
+
+  it('« Suivantes » : envoie la date de la séance avec les heures saisies', () => {
+    const { fixture, http, el, close } = following();
+    typeTime(fixture, el, 'following-start', '18:30');
+    typeTime(fixture, el, 'following-end', '20:00');
+    typeTime(fixture, el, 'following-meeting', '18:15');
+    saveButton(el)?.click();
+    const call = http.expectOne(FOLLOWING_URL);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.body).toMatchObject({
+      teamId: 't1',
+      type: 'entrainement',
+      startsAt: '2027-01-13T18:30',
+      endsAt: '2027-01-13T20:00',
+      meetingAt: '2027-01-13T18:15',
+      isPrivate: false,
+    });
+    call.flush({ event: SESSION, count: 49 });
+    expect(close).toHaveBeenCalledWith({ kind: 'updated', event: SESSION });
+  });
+
+  it('« Suivantes » : conserve l’écart de jours de la fin et du rendez-vous', () => {
+    const { fixture, http, el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-14T00:30',
+      meetingAt: '2027-01-12T20:00',
+    });
+    typeTime(fixture, el, 'following-end', '01:00');
+    typeTime(fixture, el, 'following-meeting', '21:00');
+    saveButton(el)?.click();
+    expect(http.expectOne(FOLLOWING_URL).request.body).toMatchObject({
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-14T01:00',
+      meetingAt: '2027-01-12T21:00',
+    });
+  });
+
+  it('« Suivantes » : signale une fin et un rendez-vous tombant un autre jour', () => {
+    const { el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-14T00:30',
+      meetingAt: '2027-01-12T20:00',
+    });
+    expect(el.textContent).toContain('Fin le lendemain du début.');
+    expect(el.textContent).toContain('Rendez-vous la veille du début.');
+  });
+
+  it('« Suivantes » : signale un écart de plusieurs jours', () => {
+    const { el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T18:00',
+      endsAt: '2027-01-15T19:30',
+      meetingAt: '2027-01-10T17:00',
+    });
+    expect(el.textContent).toContain('Fin 2 jours après le début.');
+    expect(el.textContent).toContain('Rendez-vous 3 jours avant le début.');
+  });
+
+  it('« Suivantes » : rien à signaler le jour même, ni sans rendez-vous', () => {
+    const { fixture, el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-13T23:30',
+      meetingAt: '2027-01-12T20:00',
+    });
+    expect(el.textContent).not.toContain('Fin le lendemain');
+    expect(el.textContent).toContain('Rendez-vous la veille du début.');
+    typeTime(fixture, el, 'following-meeting', '');
+    expect(el.textContent).not.toContain('Rendez-vous la veille');
+  });
+
+  it('« Suivantes » : un rendez-vous vidé part à null', () => {
+    const { fixture, http, el } = following();
+    typeTime(fixture, el, 'following-meeting', '');
+    saveButton(el)?.click();
+    expect(http.expectOne(FOLLOWING_URL).request.body.meetingAt).toBeNull();
+  });
+
+  it.each([
+    [
+      'une fin avant le début',
+      'following-end',
+      '17:00',
+      'Le même jour, la fin doit suivre le début.',
+    ],
+    [
+      'un rendez-vous après le début',
+      'following-meeting',
+      '18:30',
+      'Le rendez-vous doit précéder le début.',
+    ],
+  ])('« Suivantes » : bloque %s', (_label, id, value, message) => {
+    const { fixture, c, http, el } = following();
+    typeTime(fixture, el, id, value);
+    const control = id === 'following-end' ? 'endTime' : 'meetingTime';
+    c['form'].controls.followingTimes.controls[control].markAsTouched();
+    fixture.detectChanges();
+    expect(saveButton(el)?.disabled).toBe(true);
+    expect(el.textContent).toContain(message);
+    http.expectNone(FOLLOWING_URL);
+  });
+
+  it('changer le début réévalue la fin', () => {
+    const { fixture, el } = following();
+    typeTime(fixture, el, 'following-start', '20:00');
+    expect(saveButton(el)?.disabled).toBe(true);
+    typeTime(fixture, el, 'following-start', '18:30');
+    expect(saveButton(el)?.disabled).toBe(false);
+  });
+
+  it('une saisie faite en « Cette séance » ne passe pas dans les champs figés de « Suivantes »', () => {
+    const { fixture, c, http, el } = session();
+    c['form'].controls.teamId.setValue('t2');
+    c['form'].controls.type.setValue('match');
+    c['form'].controls.startsAt.setValue('2027-01-20T18:00');
+    fixture.detectChanges();
+
+    scopes(el)[1].click();
+    fixture.detectChanges();
+
+    expect(c['form'].controls.teamId.value).toBe('t1');
+    expect(c['form'].controls.type.value).toBe('entrainement');
+    expect(el.textContent).toContain('Mercredi 13 janvier 2027');
+    saveButton(el)?.click();
+    expect(http.expectOne(FOLLOWING_URL).request.body).toMatchObject({
+      teamId: 't1',
+      type: 'entrainement',
+      startsAt: '2027-01-13T18:00',
+    });
+  });
+
+  it('revenir à « Cette séance » rend ce qui y avait été saisi', () => {
+    const { fixture, c, el } = session();
+    c['form'].controls.teamId.setValue('t2');
+    c['form'].controls.startsAt.setValue('2027-01-20T18:00');
+    c['form'].controls.endsAt.setValue('2027-01-20T19:30');
+    fixture.detectChanges();
+
+    scopes(el)[1].click();
+    fixture.detectChanges();
+    scopes(el)[0].click();
+    fixture.detectChanges();
+
+    expect(c['form'].controls.teamId.value).toBe('t2');
+    expect(c['form'].controls.startsAt.value).toBe('2027-01-20T18:00');
+    expect(c['form'].controls.endsAt.value).toBe('2027-01-20T19:30');
+  });
+
+  it('« Suivantes » refusé car la séance a changé ailleurs : message clair et rechargement', () => {
+    const { fixture, http, el } = following();
+    saveButton(el)?.click();
+    http
+      .expectOne(FOLLOWING_URL)
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: 'x' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="server-banner"]')?.textContent,
+    ).toContain('Cette séance a peut-être changé entre-temps.');
+    expect(el.querySelector('[data-testid="reload"]')).not.toBeNull();
+  });
+
+  it('revenir à « Cette séance » restitue la saisie et les champs', () => {
+    const { fixture, c, el } = following();
+    c['form'].controls.location.setValue('Gymnase');
+    scopes(el)[0].click();
+    fixture.detectChanges();
+    expect(c['form'].controls.teamId.enabled).toBe(true);
+    expect(c['form'].controls.type.enabled).toBe(true);
+    expect(c['form'].controls.startsAt.enabled).toBe(true);
+    expect(c['form'].controls.location.value).toBe('Gymnase');
+    expect(el.querySelector('input[type="datetime-local"]')).not.toBeNull();
+    expect(saveButton(el)?.textContent).not.toContain('49');
+  });
+
+  it('résumé indisponible : libellés sans chiffre, envoi possible', () => {
+    const { el, http } = following(SESSION, null);
+    expect(el.textContent).toContain('Toutes les séances à partir de celle-ci');
+    expect(recap(el)?.textContent).not.toMatch(/\d/);
+    expect(saveButton(el)?.textContent?.trim()).toBe('Enregistrer');
+    saveButton(el)?.click();
+    expect(http.expectOne(FOLLOWING_URL).request.method).toBe('PUT');
+  });
+
+  it('dernière séance de la série : une seule séance, au singulier', () => {
+    const { el } = following(SESSION, {
+      count: 1,
+      firstStartsAt: '2027-01-13T18:00',
+      lastStartsAt: '2027-01-13T18:00',
+    });
+    expect(recap(el)?.textContent).toContain("S'applique à cette seule séance");
+    expect(saveButton(el)?.textContent?.trim()).toBe('Enregistrer');
+  });
+
+  it('409 NOT_IN_SERIES : message dédié et rechargement', () => {
+    const { fixture, http, el, close } = following();
+    saveButton(el)?.click();
+    http
+      .expectOne(FOLLOWING_URL)
+      .flush(
+        { error: { code: 'NOT_IN_SERIES', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="server-banner"]')?.textContent,
+    ).toContain(
+      "Cette séance ne fait plus partie d'une série. Rechargez pour la modifier seule.",
+    );
+    el.querySelector<HTMLButtonElement>('[data-testid="reload"]')?.click();
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+});
 
 describe('EventDialog — création', () => {
   it('pré-remplit équipe, type entraînement, début à 18:00 le jour choisi et fin = début + 1 h 30', () => {
@@ -477,6 +971,7 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       location: null,
       notes: null,
       isPrivate: false,
+      seriesId: null,
       createdAt: '',
       updatedAt: '',
     };

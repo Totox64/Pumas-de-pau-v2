@@ -12,9 +12,32 @@
   }
 }
 .dlg__span {
+  grid-column: 1 / -1;
+}
+// "This session and the following ones": team, type, day, then the three times.
+.dlg__form--following {
   @media (min-width: 640px) {
-    grid-column: span 2;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+.dlg__scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dlg__scope-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+.dlg__recap {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  line-height: 1.55;
 }
 // "Type" field lined up with the neighbouring outline `mat-form-field`s: the
 // toggle acts as the field box (56 px, same top as the "Équipe" select box)
@@ -69,6 +92,9 @@
   margin: var(--space-2) 0 0;
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
+}
+.dlg__hint--tight {
+  margin: calc(-1 * var(--space-2)) 0 0;
 }
 .dlg__banner {
   display: flex;
