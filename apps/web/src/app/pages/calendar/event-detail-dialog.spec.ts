@@ -96,13 +96,12 @@ describe('EventDetailDialog', () => {
     expect(panel?.getAttribute('aria-labelledby')).toBe(title?.id);
   });
 
-  it('la classe de la feuille englobe le contenu, seulement en compact', async () => {
-    const sheet = open(EVENT, true);
-    await settle(sheet);
+  it('la classe de la feuille englobe le contenu en compact', async () => {
+    await settle(open(EVENT, true));
     expect(content().closest('.event-detail-panel--sheet')).not.toBeNull();
-    sheet.close();
-    await settle(sheet);
+  });
 
+  it('la classe de la feuille est absente du dialogue centré', async () => {
     await settle(open(EVENT));
     expect(content().closest('.event-detail-panel--sheet')).toBeNull();
   });
