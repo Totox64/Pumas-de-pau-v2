@@ -2,8 +2,8 @@
 
 ## Résumé
 Le produit est servi sur deux hôtes par environnement : une **vitrine**
-publique (`apps/web`, page d'accueil du club dans un cadre commun
-en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
+publique (`apps/web`, page d'accueil et calendrier du club dans un cadre
+commun en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
 (`apps/club`, l'application PWA), chacun avec son projet Pages, le Worker
 `/api/*` étant routé sur les deux.
 
@@ -14,7 +14,9 @@ Chaque hôte reste en same-origin avec l'API, sans CORS (DT-021). Décisions
 liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
-DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
+DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
+partagé) ; accueil : DF-014 ;
+calendrier : DF-015.
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -25,7 +27,7 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
 - **Projets Nx** : `club` (`apps/club`, ex-application unique, PWA) et `web`
   (`apps/web`, sans PWA, donc non installable).
 - **Vitrine** : cadre commun (shell) + pages routées en lazy loading. Routes :
-  `''` (accueil), `/mentions-legales`,
+  `''` (accueil), `/calendrier`, `/mentions-legales`,
   `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
   redirigées.
 - **Cadre commun** (`app.html`) : lien d'évitement « Aller au contenu » (donne
@@ -39,7 +41,10 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   aligné sur la colonne de 1180 px des pages (mixin `container`).
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
-  qu'une entrée, le menu (et son bouton burger en mobile) est masqué.
+  qu'une entrée, le menu (et son bouton burger en mobile) est masqué ; il
+  compte aujourd'hui « Accueil » et « Calendrier ». Une entrée est active selon
+  le chemin exact, sans tenir compte des paramètres de requête, matriciels ni
+  du fragment (`/calendrier?equipe=…` garde « Calendrier » actif, DT-050).
 - **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
   à partir du `title` de la route ; sans `title` (accueil), le nom du club seul.
 - **Accueil** (`pages/home/`, DF-014) : quatre zones empilées, sans slogan.
@@ -67,7 +72,8 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
     au chargement, « Aucun entraînement ni match public n'est prévu dans les
     7 prochains jours. » si la liste est vide, « L'agenda est indisponible pour
     le moment. » en cas d'erreur. Les dates sont formatées à partir de la date
-    du club, jamais du fuseau de l'appareil.
+    du club, jamais du fuseau de l'appareil. Un lien « Voir le calendrier »
+    en tête de la section mène à `/calendrier`.
   - **Venir au club** : adresse (`address`), lien « Voir sur la carte »
     (`mapUrl`, fiche Google Maps du club, nouvel onglet) et lien
     `mailto:` de l'e-mail (`email`), chacun masqué s'il est absent de
@@ -76,6 +82,75 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
     dans `app.config.ts`) sur le préfixe same-origin `/api` (`API_BASE_URL`,
     DT-021) ; les services sont `SocialPostsApi` et `PublicEventsApi`
     (`core/api/`).
+- **Calendrier** (`pages/calendar/`, DF-015) : `/calendrier`, vue mois des
+  événements publics (voir [evenements.md](evenements.md), « Agenda public »),
+  qui suit la maquette du stakeholder.
+  - **Mise en page** : en format étendu, la grille est à gauche et la liste du
+    jour dans une colonne de droite qui reste visible au défilement ; en
+    format **compact** (même seuil de 960 px que le reste du site,
+    `injectIsCompact`), la liste passe sous la grille.
+  - **Mois** : du mois courant (heure du club) à 12 mois plus tard, jamais le
+    passé. Les boutons « Mois précédent / suivant » sont désactivés aux bornes ;
+    « Aujourd'hui » n'apparaît que hors du mois courant. Chaque changement de
+    mois appelle `GET /api/public/events?month=YYYY-MM` (`PublicEventsApi.month`) ;
+    la réponse d'un mois supplanté est abandonnée. Le mois n'est pas dans l'URL.
+    Chaque changement de mois demandé (flèches, « Aujourd'hui ») recalcule la
+    date du jour : un onglet resté ouvert après le changement de mois ne demande
+    jamais le mois écoulé.
+  - **Grille** (`CalendarGrid`) : lundi → dimanche, un événement reste sur son
+    jour de début. Les jours passés du mois courant sont atténués. En format
+    étendu, chaque cellule liste ses événements (horaire, titre, type, équipe
+    si absente du titre) ; au-delà de 3, deux événements puis « +N », qui
+    sélectionne le jour. Un clic sur un événement ouvre le détail **et**
+    sélectionne son jour. En format compact, la cellule ne montre qu'un
+    point par événement, coloré selon son type (jusqu'à 3, sinon 2 puis « +N ») ; toucher un jour le
+    sélectionne. Pendant le chargement, des squelettes occupent la grille en largeur étendue.
+  - **Comportement clavier des cases** : fourni par la directive `MonthDayCell`
+    de `libs/event-calendar` (voir « Calendrier partagé » plus bas) : rôle
+    `gridcell`, sélection au clic, à Entrée et à Espace, flèches dans le mois,
+    une seule case dans l'ordre de tabulation.
+  - **Liste du jour** (`DayList`) : les événements du jour sélectionné (horaire
+    début – fin, titre, équipe si absente du titre, lieu, type en libellé précédé d'un point doré
+    pour un match ou noir pour un entraînement) ou « Aucun événement ce jour ».
+    Le jour sélectionné par défaut est aujourd'hui dans le mois courant ; dans
+    un autre mois, le premier jour avec événement, à défaut le 1er du mois. La
+    liste est affichée pendant le chargement (squelettes) et **masquée**
+    seulement en cas d'erreur.
+  - **Détail** (`EventDetailDialog`) : type (libellé et point), titre, date et
+    horaire, équipe et lieu éventuel, bouton de fermeture. Dialogue centré en
+    format étendu, **feuille en bas d'écran** en format compact. Ouvert depuis
+    la grille ou la liste du jour.
+  - **Filtre par équipe** : liste native « Équipe » (« Toutes les équipes »
+    par défaut) construite à partir des noms d'équipe du mois chargé, triés en
+    français ; désactivée si le mois n'en contient aucune et qu'aucune équipe n'est
+    sélectionnée. La sélection
+    est portée par l'URL (`/calendrier?equipe=<nom>`) : elle est lue à
+    l'ouverture, écrite sans navigation à chaque changement (`Location.replaceState`) et un `?equipe=` vide est nettoyé. Elle se conserve en
+    changeant de mois. Une équipe de l'URL absente du mois reste sélectionnée
+    et sa ligne est conservée dans la liste.
+  - **Clic sur le menu** : avec un filtre actif, un clic sur « Calendrier »
+    depuis la page elle-même retire le filtre (navigation vers `/calendrier`
+    sans paramètre) ; la page suit l'URL, sélectionne de nouveau le jour par
+    défaut et garde le mois affiché, absent de l'URL. Sans filtre, l'URL ne
+    change pas et le clic reste sans effet.
+  - **États** : un bandeau « Aucun événement public en <mois> » si le mois est
+    vide ; « Aucun événement pour <équipe> en <mois> » avec un bouton « Toutes
+    les équipes » si seul le filtre masque tout ; « Le calendrier est
+    indisponible pour le moment. » en cas d'erreur de l'API. La grille est
+    marquée `aria-busy` pendant le chargement.
+  - **Calendrier partagé** (`libs/event-calendar`, `@pumas/event-calendar`,
+    DT-052) : bibliothèque Angular sans gabarit ni style, utilisée par la
+    vitrine et par la vue mois de l'espace club. Elle fournit `monthWeeks`
+    (semaines du mois et état de chaque jour : dans le mois, aujourd'hui,
+    passé, sélectionné, case tabulable), `groupByDate` (regroupement par jour
+    de début), `visibleInDay` (règle « +N ») et la directive `MonthDayCell`.
+    Chaque app garde son HTML, son SCSS, le rendu d'un événement et son
+    dialogue de détail.
+  - **Autre code partagé** : les helpers de dates et de format du calendrier
+    sont dans `libs/shared-contracts` (`calendar.ts`), importés par la vitrine,
+    par l'espace club et par `public-events.ts`, que l'API utilise. La requête
+    du format compact (`COMPACT_MEDIA_QUERY`) reprend `$compact-max` de
+    `_layout.scss`.
 - **Navigation** : retour en haut de page à chaque navigation, ancres activées.
 - **Données du site** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, ligne d'identité
@@ -182,6 +257,13 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
   les sources de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts`
   ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
   DT-006). Ces URL sont signées et périssables côté Meta.
+- **Calendrier** : un seul filtre (équipe, choisie par nom : deux équipes aux
+  noms identiques sont fusionnées, des noms distincts pour une même équipe
+  restent à la charge du bureau). Pas de filtre par type ou catégorie, pas de
+  sélection multiple, pas de vue liste, pas de lien partageable vers un
+  événement ni de mois dans l'URL, pas d'export `.ics`, pas d'identifiant
+  d'équipe public (DF-015). Un événement multi-jours reste sur son jour de
+  début. Mise en forme en attente de la maquette du stakeholder.
 - L'agenda de l'accueil dépend de la tenue des événements dans l'espace club ;
   ceux marqués « privé » n'y figurent pas. Un événement du jour déjà terminé
   reste affiché jusqu'à minuit ; un événement commencé la veille et qui se
@@ -201,17 +283,21 @@ DT-050 (pages dans le cadre), DT-051 (agenda public) ; accueil : DF-014.
 - `apps/web/src/app/shell/` (`site-header`, `site-footer`),
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
-- `apps/web/src/app/shared/` (`site-data.ts`, `brand-icons.ts`)
+- `apps/web/src/app/shared/` (`site-data.ts`, `brand-icons.ts`,
+  `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
   `public-events-api.ts`, `api-base-url.ts`)
 - `apps/web/src/app/pages/` (`home` : `home.*`, `news-section.*`,
-  `week-section.*`, `week-days.ts`, `post-date.ts` ; `legal` ; `not-found`)
+  `week-section.*`, `week-days.ts`, `post-date.ts` ; `calendar` :
+  `calendar-page.*`, `calendar-grid.*`, `calendar-state.ts`, `day-list.*`,
+  `event-detail-dialog.*` ; `legal` ; `not-found`)
 - API et contrats : `apps/api/src/routes/public-events.ts`,
-  `libs/shared-contracts/src/lib/public-events.ts`, `social.ts`
+  `libs/shared-contracts/src/lib/public-events.ts`, `calendar.ts`, `social.ts`
 - `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`
-- `apps/club/`, `libs/theme/`
+- `apps/club/`, `libs/theme/`, `libs/event-calendar/src/lib/` (`month-weeks.ts`,
+  `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DF-014
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DF-014, DF-015
 
-Dernière mise à jour : 2026-10-31
+Dernière mise à jour : 2026-11-01

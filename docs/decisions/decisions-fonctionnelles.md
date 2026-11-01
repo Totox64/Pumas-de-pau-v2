@@ -278,8 +278,21 @@ pas l'historique du raisonnement.
 - **Impact** : le bureau saisit « privé » sur les événements internes ; l'agenda dépend de la
   tenue des événements dans l'espace club ; l'endpoint est décrit par DT-051.
 
-### [DF-015] Séries d'entraînements : hebdomadaires, bornées, modifiables à partir d'une séance
-- 2026-11-01 · actée · liens : DF-003, DF-010, DF-014, DT-034, DT-047, DT-052 · arbitrage humain
+### [DF-015] Calendrier de la vitrine : vue mois des événements publics
+- 2026-10-31 · actée · liens : DF-014, DT-050, DT-051 · arbitrage humain
+- **Décision** : la vitrine propose une page « Calendrier », vue mois des événements publics,
+  du mois courant à 12 mois plus tard, sans passé. Un filtre par équipe (une seule, choisie par
+  nom ; les homonymes sont fusionnées, des noms distincts restent à la charge du bureau).
+  Un panneau de détail montre titre, type, date et horaire, équipe et lieu. L'équipe est dans
+  l'URL, jamais le mois. Un lien « Voir le calendrier » part de l'accueil, et une entrée de menu y mène.
+- **Pourquoi** : le visiteur doit voir plus loin que la semaine de l'accueil, pour une équipe
+  précise, sans compte ni donnée interne.
+- **Écarté** : filtre par type ou catégorie ; sélection multiple d'équipes ; vue liste ; mois
+  dans l'URL ; lien partageable vers un événement ; export `.ics` ; identifiant d'équipe public.
+- **Impact** : le bureau garde des noms d'équipe cohérents ; l'endpoint est décrit par DT-051.
+
+### [DF-016] Séries d'entraînements : hebdomadaires, bornées, modifiables à partir d'une séance
+- 2026-11-01 · actée · liens : DF-003, DF-010, DF-014, DF-015, DT-034, DT-047, DT-053 · arbitrage humain
 - **Décision** : à la création d'un entraînement, on peut répéter chaque semaine sur un ou plusieurs
   jours, jusqu'à une date de fin obligatoire, au plus 366 jours après le début. Une modification ou
   une suppression porte sur « cette séance » ou « cette séance et les suivantes », jamais sur les

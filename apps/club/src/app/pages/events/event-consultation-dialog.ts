@@ -18,6 +18,9 @@ import {
   OFFICIAL_POSTS,
   eventLabel,
   typeLabel,
+  dateOf,
+  formatDayFull,
+  timeOf,
 } from '@pumas/shared-contracts';
 import type {
   EventListItemDto,
@@ -41,7 +44,6 @@ import {
   staffingLabel,
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import { dateOf, formatDayFull, timeOf } from './calendar';
 import { openEventDelete } from './event-delete-confirmation';
 
 export interface EventConsultationData {

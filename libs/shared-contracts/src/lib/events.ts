@@ -54,7 +54,7 @@ interface EventBase {
   readonly notes: string | null;
   /** `true` = removed from the public showcase (DF-014). */
   readonly isPrivate: boolean;
-  /** Series of a training session (DF-015); `null` outside a series, always on a match. */
+  /** Series of a training session (DF-016); `null` outside a series, always on a match. */
   readonly seriesId: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;

@@ -289,3 +289,16 @@ describe('Assets police/logo — documentés (README) et présents sur disque', 
     }
   });
 });
+
+describe('Forme des boutons (charte §E, DT-031)', () => {
+  const themeScss = readFileSync(join(__dirname, '_theme.scss'), 'utf-8');
+
+  it.each(['filled', 'outlined', 'protected', 'text', 'tonal'])(
+    'le bouton Material %s prend le rayon de la charte, pas la pilule de Material 3',
+    (variant) => {
+      expect(themeScss).toContain(
+        `--mat-button-${variant}-container-shape: var(--radius-card);`,
+      );
+    },
+  );
+});

@@ -1,0 +1,62 @@
+<div class="grid" role="grid" aria-label="Événements du mois">
+  <div class="weekdays" role="row">
+    @for (weekday of weekdays(); track weekday.long) {
+    <span class="weekday" role="columnheader" [attr.aria-label]="weekday.long"
+      >{{ weekday.label }}</span
+    >
+    }
+  </div>
+  <div class="days" role="rowgroup">
+    @for (week of weeks(); track week[0].day.date) {
+    <div class="week" role="row">
+      @for (cell of week; track cell.day.date) {
+      <div
+        class="cell"
+        [pumasMonthDayCell]="cell.day"
+        [class.is-outside]="!cell.day.inMonth"
+        [class.is-today]="cell.day.inMonth && cell.day.isToday"
+        [class.is-past]="cell.day.inMonth && cell.day.isPast"
+        [class.is-selected]="cell.day.inMonth && cell.day.isSelected"
+        [attr.aria-label]="
+          cell.day.inMonth ? dayLabel(cell.day.date, cell.count) : null
+        "
+        (daySelect)="selectDay.emit($event)"
+      >
+        <div class="cell-content">
+          <span class="day-number">{{ cell.day.day }}</span>
+          @if (cell.day.inMonth) { @if (compact()) {
+          <span class="dots" aria-hidden="true">
+            @for (event of cell.shown; track event.id) {
+            <span class="dot" [attr.data-type]="event.type"></span>
+            } @if (cell.more) {
+            <span class="more">+{{ cell.more }}</span>
+            }
+          </span>
+          } @else { @for (event of cell.shown; track event.id) {
+          <button
+            type="button"
+            class="cell-event"
+            [attr.aria-label]="eventLabel(event)"
+            (click)="open(cell.day.date, event)"
+          >
+            <span class="cell-event-time"
+              ><span class="dot" [attr.data-type]="event.type"></span>{{
+              timeOf(event.startsAt) }}</span
+            >
+            <span class="cell-event-title">{{ event.title }}</span>
+            @if (showTeam(event)) {
+            <span class="cell-event-team">{{ event.teamName }}</span>
+            }
+          </button>
+          } @if (cell.more) {
+          <span class="cell-more">+{{ cell.more }}</span>
+          } @if (loading()) {
+          <span class="cell-skeleton"></span>
+          } } }
+        </div>
+      </div>
+      }
+    </div>
+    }
+  </div>
+</div>

@@ -47,7 +47,7 @@ body {
   scrollbar-color: var(--grey-200) transparent;
 }
 
-// Charter component overrides (filled button §E, gold focus ring §D): shared
+// Charter component overrides (button colour, radius §E, focus ring §D): shared
 // with the web app through the theme lib (DT-031).
 @include club-theme.apply-charter-overrides;
 

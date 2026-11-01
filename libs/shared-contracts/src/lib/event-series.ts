@@ -2,7 +2,7 @@ import { addDays } from './club-time';
 import type { TrainingEventInput } from './events';
 
 /**
- * Weekly training series (DF-015, DT-052): each session is a real `events` row
+ * Weekly training series (DF-016, DT-053): each session is a real `events` row
  * sharing a `seriesId`; the checked days and the end date only serve at
  * creation and are never stored. Pure helpers, shared by the dialog (live
  * counter) and the API (writing). Local dates, no timezone (DT-034).

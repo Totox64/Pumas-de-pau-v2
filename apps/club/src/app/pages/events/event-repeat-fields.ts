@@ -1,12 +1,13 @@
 import { Component, computed, effect, input, model } from '@angular/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
+  formatDayMonthYear,
+  formatDayShortYear,
   seriesDates,
   seriesUntilMax,
   validLocalDate,
   weekdayOf,
 } from '@pumas/shared-contracts';
-import { formatDayMonthYear, formatDayShortYear } from './calendar';
 
 /** Monday first; `value` is coded like `getUTCDay()`. */
 const WEEK = [
@@ -20,7 +21,7 @@ const WEEK = [
 ] as const;
 
 /**
- * "Repeat every week" block of the event dialog (DF-015): checked days, end date
+ * "Repeat every week" block of the event dialog (DF-016): checked days, end date
  * and live count of the sessions, recomputed with the helper the API writes with.
  */
 @Component({

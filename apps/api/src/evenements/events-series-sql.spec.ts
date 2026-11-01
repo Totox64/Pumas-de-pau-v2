@@ -6,7 +6,7 @@ import { EventRepository } from './events';
 /**
  * Runs the real series statements against a real SQLite database built from
  * the real `migrations/` files: the fake D1 re-implements them, so it cannot
- * detect an error in their `json_each` or date arithmetic (DT-052).
+ * detect an error in their `json_each` or date arithmetic (DT-053).
  */
 const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
 

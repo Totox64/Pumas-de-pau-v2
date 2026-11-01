@@ -128,7 +128,7 @@ export function toEventDto(
 }
 
 /**
- * All the sessions of a series in one statement, whatever their number (DT-052):
+ * All the sessions of a series in one statement, whatever their number (DT-053):
  * one JSON parameter instead of one query or one set of parameters per session.
  */
 export const INSERT_EVENT_SERIES =
@@ -374,7 +374,7 @@ export class EventRepository {
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
-    // A session changing team or type leaves its series (DF-015).
+    // A session changing team or type leaves its series (DF-016).
     const seriesId =
       existing.teamId === input.teamId && existing.type === input.type
         ? existing.seriesId

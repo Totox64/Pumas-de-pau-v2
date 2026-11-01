@@ -102,7 +102,9 @@ les boutons Material au focus clavier (mixin `apply-charter-overrides` de la lib
 de thème, inclus par les deux apps).
 
 ## E. Composants
-**Boutons** — hauteurs 36 / 46 / 56 px, rayon 3 px, graisse 600. Minimum tactile
+**Boutons** — hauteurs 36 / 46 / 56 px, rayon 4 px (`--radius-card`, posé sur
+les boutons Material à texte par le mixin `apply-charter-overrides` ; les boutons
+à icône et les bascules ont leur propre forme), graisse 600. Minimum tactile
 44 px sur mobile (cohérent DT-009).
 
 | Variante | Style | Emploi |
@@ -375,4 +377,4 @@ par `<app-page>` (§E « En-tête de page »).
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-10-25.
+**Dernière mise à jour** : 2026-11-01.

@@ -51,6 +51,16 @@ export default [
               sourceTag: 'scope:shared',
               onlyDependOnLibsWithTags: ['scope:shared'],
             },
+            // A lib tagged platform:angular would bring Angular into the Worker
+            // or the CI tooling (DT-052).
+            {
+              sourceTag: 'scope:api',
+              notDependOnLibsWithTags: ['platform:angular'],
+            },
+            {
+              sourceTag: 'scope:tooling',
+              notDependOnLibsWithTags: ['platform:angular'],
+            },
             // Tested CI tooling (scripts): no app depends on it.
             {
               sourceTag: 'scope:tooling',

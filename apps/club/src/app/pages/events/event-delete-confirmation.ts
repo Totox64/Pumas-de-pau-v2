@@ -5,6 +5,12 @@ import {
   typeLabel,
   type EventDto,
   type FollowingSessionsDto,
+  dateOf,
+  formatDayFull,
+  formatDayLong,
+  formatDayMonth,
+  formatDayRange,
+  timeOf,
 } from '@pumas/shared-contracts';
 import { catchError, of, switchMap, type Observable } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
@@ -13,14 +19,6 @@ import {
   type ConfirmDialogChoice,
   type ConfirmDialogData,
 } from '../../shared/dialog/confirm-dialog';
-import {
-  dateOf,
-  formatDayFull,
-  formatDayLong,
-  formatDayMonth,
-  formatDayRange,
-  timeOf,
-} from './calendar';
 
 /** Summary card of the event at stake. */
 function eventDetail(

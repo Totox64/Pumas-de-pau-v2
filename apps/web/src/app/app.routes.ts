@@ -7,6 +7,12 @@ export const appRoutes: Route[] = [
     loadComponent: () => import('./pages/home/home').then((m) => m.Home),
   },
   {
+    path: 'calendrier',
+    title: 'Calendrier',
+    loadComponent: () =>
+      import('./pages/calendar/calendar-page').then((m) => m.CalendarPage),
+  },
+  {
     path: 'mentions-legales',
     title: 'Mentions légales',
     loadComponent: () =>

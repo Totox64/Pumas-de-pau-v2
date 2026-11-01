@@ -4,6 +4,9 @@
     <div class="week__head">
       <h2 id="week-title" class="week__title">Cette semaine au club</h2>
       <div class="week__tools">
+        <a class="week__calendar-link" routerLink="/calendrier"
+          ><mat-icon>calendar_month</mat-icon>Voir le calendrier</a
+        >
         @if (current.kind !== 'loading') {
         <span class="week__period">{{ current.period }}</span>
         } @if (current.kind === 'ok') {

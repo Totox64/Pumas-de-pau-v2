@@ -48,6 +48,6 @@ body {
   height: 100%;
 }
 
-// Charter component overrides (filled button §E, gold focus ring §D): shared
+// Charter component overrides (button colour, radius §E, focus ring §D): shared
 // with the club app through the theme lib (DT-031).
 @include club-theme.apply-charter-overrides;

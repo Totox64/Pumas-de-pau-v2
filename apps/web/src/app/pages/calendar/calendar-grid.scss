@@ -1,0 +1,215 @@
+@use '../../shared/styles/layout';
+@use './event-dot';
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  @media (max-width: layout.$compact-max) {
+    gap: 6px;
+  }
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  padding-inline: 9px;
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey-700);
+
+  @media (max-width: layout.$compact-max) {
+    padding-inline: 0;
+    text-align: center;
+    letter-spacing: 0.08em;
+  }
+}
+
+// Thin rules: the 1 px gaps let the background show through.
+.days {
+  gap: 1px;
+  background: var(--grey-200);
+  border: 1px solid var(--grey-200);
+}
+
+// A week is a row for assistive technologies only; the cells stay on the grid.
+.week {
+  display: contents;
+}
+
+.cell {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 124px;
+  padding: var(--space-2);
+  color: var(--ink);
+  background: var(--white);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  &.is-outside {
+    background: var(--grey-50);
+    cursor: default;
+  }
+
+  &.is-selected {
+    background: var(--pumas-gold-pale);
+    box-shadow: inset 0 -4px 0 var(--pumas-gold);
+  }
+
+  // After `.is-selected`: on today the black stays and only the gold rule shows.
+  &.is-today {
+    color: var(--white);
+    background: var(--black);
+  }
+
+  @media (max-width: layout.$compact-max) {
+    min-height: 0;
+    height: 52px;
+    padding: 0;
+  }
+}
+
+.cell-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  .is-past & {
+    opacity: 0.42;
+  }
+
+  @media (max-width: layout.$compact-max) {
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 100%;
+  }
+}
+
+.day-number {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+
+  .is-outside & {
+    color: var(--grey-400);
+  }
+
+  .is-today & {
+    color: var(--pumas-gold);
+  }
+
+  @media (max-width: layout.$compact-max) {
+    font-size: 15px;
+    line-height: 18px;
+  }
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: var(--space-2);
+}
+
+.dot {
+  @include event-dot.event-dot;
+
+  .is-today & {
+    background: var(--white);
+  }
+
+  .is-today &[data-type='match'] {
+    background: var(--pumas-gold);
+  }
+
+  .dots & {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+.more {
+  font-size: 10px;
+  line-height: var(--space-2);
+  font-weight: 700;
+}
+
+.cell-event {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--pumas-gold);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+
+.cell-event-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-event-title,
+.cell-event-team {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cell-event-team {
+  color: var(--grey-700);
+
+  .is-today & {
+    color: var(--nav-item);
+  }
+}
+
+.cell-more {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.cell-skeleton {
+  display: block;
+  height: var(--space-8);
+  border-radius: var(--radius-input);
+  background: var(--grey-50);
+}

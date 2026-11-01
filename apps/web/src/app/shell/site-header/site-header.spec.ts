@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { HOSTNAME, LOCAL_CLUB_URL } from '../../club-url';
-import { NAV_ENTRIES, NavEntry } from '../../core/navigation/nav-entries';
+import {
+  DEFAULT_NAV_ENTRIES,
+  NAV_ENTRIES,
+  NavEntry,
+} from '../../core/navigation/nav-entries';
 import { DEFAULT_SITE_DATA, SITE_DATA } from '../../shared/site-data';
 import { SiteHeader } from './site-header';
 
@@ -91,6 +95,26 @@ describe('SiteHeader (en-tête)', () => {
     const active = el.querySelectorAll('nav a[aria-current="page"]');
     expect(active.length).toBe(1);
     expect(active[0].textContent?.trim()).toBe('Calendrier');
+  });
+
+  it('l’entrée reste active avec des paramètres de requête', async () => {
+    const { fixture, el } = render({ entries: FIVE_ENTRIES });
+    const harness = await RouterTestingHarness.create('/calendrier?equipe=12U');
+    harness.detectChanges();
+    fixture.detectChanges();
+    const active = el.querySelectorAll('nav a[aria-current="page"]');
+    expect(active.length).toBe(1);
+    expect(active[0].textContent?.trim()).toBe('Calendrier');
+  });
+
+  it('avec les entrées par défaut, le menu est visible : Accueil puis Calendrier', () => {
+    const { el } = render({ entries: [...DEFAULT_NAV_ENTRIES] });
+    const links = el.querySelectorAll('nav[aria-label="Menu principal"] a');
+    expect(Array.from(links).map((a) => a.textContent?.trim())).toEqual([
+      'Accueil',
+      'Calendrier',
+    ]);
+    expect(el.querySelector('button[data-testid="nav-toggle"]')).toBeTruthy();
   });
 
   it('le bouton menu ouvre et ferme le panneau (aria-expanded, icônes menu/close)', () => {

@@ -26,6 +26,11 @@ import {
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
+  dateOf,
+  formatDayMonthYear,
+  formatMonthName,
+  monthBounds,
+  monthOf,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -39,16 +44,7 @@ import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
-import {
-  dateOf,
-  formatDayMonthYear,
-  formatMonthName,
-  groupByDay,
-  monthBounds,
-  monthOf,
-  pastWindow,
-  upcomingWindow,
-} from './calendar';
+import { groupByDay, pastWindow, upcomingWindow } from './calendar';
 import {
   EventConsultationDialog,
   type EventConsultationData,

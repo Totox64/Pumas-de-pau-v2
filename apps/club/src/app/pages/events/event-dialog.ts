@@ -44,6 +44,11 @@ import {
   type EventType,
   type FollowingSessionsDto,
   type OfficialsRequirement,
+  dateOf,
+  formatDayFull,
+  formatDayMonth,
+  formatDayRange,
+  timeOf,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
@@ -53,14 +58,7 @@ import {
   PENDING_ICON,
   requirementSummary,
 } from '../../shared/officials/officials-display';
-import {
-  addMinutes,
-  dateOf,
-  formatDayFull,
-  formatDayMonth,
-  formatDayRange,
-  timeOf,
-} from './calendar';
+import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventRepeatFields } from './event-repeat-fields';
@@ -328,7 +326,7 @@ export class EventDialog {
     }),
   });
 
-  /** Editing a session of a series: the scope comes first (DF-015). */
+  /** Editing a session of a series: the scope comes first (DF-016). */
   protected readonly inSeries =
     this.data.mode === 'edit' && Boolean(this.data.event?.seriesId);
   protected readonly scope = signal('one');
@@ -400,7 +398,7 @@ export class EventDialog {
     this.form.controls.startsAt.valueChanges,
     { initialValue: this.form.controls.startsAt.value },
   );
-  /** Series fields (DF-015): offered at creation of a training only. */
+  /** Series fields (DF-016): offered at creation of a training only. */
   protected readonly repeat = signal(false);
   protected readonly weekdays = signal<readonly number[]>([]);
   protected readonly daysFollowStart = signal(false);

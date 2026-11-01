@@ -77,7 +77,7 @@ mat-form-field {
 
 .profile__badge {
   padding: 3px 7px;
-  border-radius: 3px;
+  border-radius: var(--radius-card);
   background: var(--pumas-gold-pale);
   border: 1px solid var(--pumas-gold-light);
   font-family: var(--font-label);
@@ -177,8 +177,6 @@ mat-form-field {
 .profile__add {
   min-height: 48px;
   border: 1.5px dashed var(--grey-400);
-  // A drop zone rather than a button: card radius, not Material's pill.
-  --mat-button-text-container-shape: var(--radius-card);
   --mat-button-text-label-text-color: var(--ink);
 }
 

@@ -204,11 +204,12 @@ courant**, pas l'historique du raisonnement.
   dédié, acceptable vu le modèle de menace ; migration de schéma possible.
 
 ### [DT-013] Structure du monorepo et frontières de modules
-- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-001, DT-015, DT-023
+- 2026-08-16 · actée (révisée 2026-11-01) · liens : DT-001, DT-015, DT-023, DT-052
 - **Décision** : `apps/club` (espace club, SPA Angular + Material + PWA),
   `apps/web` (vitrine, SPA Angular + Material), `apps/api` (Worker Hono),
   `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
-  `libs/theme` (couche de thème), `scripts` (projet Nx `scope:tooling` :
+  `libs/theme` (couche de thème), `libs/event-calendar` (calendrier des deux
+  fronts, DT-052), `scripts` (projet Nx `scope:tooling` :
   outillage CI testé consommé par les workflows, ex. le garde de plan
   Terraform ; aucune app ne peut l'importer), `infra/terraform`, `migrations/`
   (schéma D1), `.github/workflows/`. **Règle** : les apps ne partagent
@@ -500,12 +501,12 @@ courant**, pas l'historique du raisonnement.
   mentionne binaire + licence.
 
 ### [DT-031] Thème club (identité visuelle) — mapping Angular Material
-- 2026-09-04 · actée (révisée 2026-10-26) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
+- 2026-09-04 · actée (révisée 2026-11-01) · liens : DT-006, DT-010, DT-030, US-002 · résout PO-T5 · arbitrage humain
 - **Décision** : thème clair Material 3 du club branché dans `mat.theme()`, couche
   `libs/theme` consommée par les deux apps (assets servis par chaque origine).
   Primary = noir `#0E0E0E`, accent = or `#C5B358`, warn = `--loss` `#B23B3B` ;
   typo sur `--font-sans` (Archivo). Tokens `:root` = **source unique de vérité**,
-  aucune valeur en dur ni couleur hors palette. Or des textes
+  aucune valeur en dur ni couleur hors palette. Boutons au rayon `--radius-card`. Or des textes
   `--pumas-gold-text` `#8F7F2F` : seuil de contraste de la charte **3,5:1** sur
   fond clair, sous l'AA du texte courant (4,5:1), assumé. Charte détaillée :
   [`docs/features/theme-club.md`](../features/theme-club.md).
@@ -515,7 +516,7 @@ courant**, pas l'historique du raisonnement.
   webfont via CDN (DT-006) ; M2 ; dark mode ; foncer l'or des textes pour
   atteindre l'AA 4,5:1 (`#7D6E25`, 5,1:1, teinte trop éloignée de l'or).
 - **Impact** : tout écran se bâtit sur les tokens. Le `primary` M3 dérivé du noir
-  rend gris : bouton plein et anneau de focus via un mixin commun de `libs/theme`,
+  rend gris : bouton plein, rayon et anneau de focus via un mixin commun de `libs/theme`,
   bascules sélectionnées épinglées localement ; bouton « Or » en surcharge locale. Garde-fou de
   contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
@@ -585,7 +586,7 @@ courant**, pas l'historique du raisonnement.
   navigateur (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille
   maison).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
-  `birth-date.ts` (âge, mineur) ; annulation, vue joueur à venir ; officiels : DT-035 ; séries : DT-052.
+  `birth-date.ts` (âge, mineur) ; annulation, vue joueur à venir ; officiels : DT-035 ; séries : DT-053.
 
 ### [DT-035] Modèle officiels : diplômes codés, satellites 1:1, périmètre union
 - 2026-09-22 · actée (révisée 2026-10-11) · liens : DF-007, DF-011, DT-004, DT-006, DT-013, DT-028, DT-032, DT-034, DT-042, DT-044 · arbitrage humain
@@ -829,7 +830,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-047] Confirmations : dialogue partagé `ConfirmDialog`
-- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DT-052, DF-012 · arbitrage humain
+- 2026-10-22 · actée · liens : DT-010, DT-022, DT-031, DT-053, DF-012 · arbitrage humain
 - **Décision** : toute action qui demande une confirmation ouvre `ConfirmDialog`
   (`apps/club/src/app/shared/dialog/confirm-dialog.ts`) via `openConfirmDialog`, qui
   renvoie `true` seulement si l'action est confirmée. Chaque usage fournit ses données
@@ -841,7 +842,7 @@ courant**, pas l'historique du raisonnement.
   pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
 - **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
   sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
-  (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-052)
+  (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053)
   plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
 
@@ -889,17 +890,18 @@ courant**, pas l'historique du raisonnement.
   retrait (~2 ans).
 
 ### [DT-050] Vitrine : toute page routée vit dans le cadre commun
-- 2026-10-26 · actée · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
+- 2026-10-26 · actée (révisée 2026-11-01) · liens : DT-007, DT-013, DT-031, DT-040, DT-041 · arbitrage humain
 - **Décision** : toute page de la vitrine (`apps/web`) est un composant de
   `apps/web/src/app/pages/`, chargé par une route lazy de `app.routes.ts` avec
   son `title` (sauf l'accueil : onglet au seul nom du site), rendu dans le cadre
   de `App` : lien d'évitement, `app-site-header`, `<main id="contenu">`,
-  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`. Une page ne
-  porte ni `<main>`, ni en-tête, ni pied de page du site, et un seul `h1` ;
-  aucune route ne contourne le cadre (ni outlet nommé, ni redirection) ; ajouter
-  une page ne modifie jamais le cadre. Mise en page par les mixins de
-  `apps/web/src/app/shared/styles/_layout.scss` (`container`, `kicker`,
-  `page-h1`, `display`).
+  `app-site-footer`. Au menu, une entrée dans `DEFAULT_NAV_ENTRIES`, active selon le
+  chemin exact, en ignorant paramètres de requête, matriciels et fragment : une page à
+  paramètres n'a rien à faire pour rester active. Une page ne porte ni `<main>`, ni
+  en-tête, ni pied de page, et un seul `h1` ; aucune route ne contourne le cadre (ni
+  outlet nommé, ni redirection) ; ajouter une page ne modifie jamais le cadre. Mise en
+  page par les mixins de `apps/web/src/app/shared/styles/_layout.scss` (`container`,
+  `kicker`, `page-h1`, `display`). Boutons à icône : `mat-icon-button`.
 - **Pourquoi** : les pages de contenu arrivent une à une ; sans règle, chacune
   réinventerait son cadre, comme dans le club avant DT-041.
 - **Écarté** : réutiliser `app-page` du club (import interdit, DT-013) ; composant
@@ -909,25 +911,47 @@ courant**, pas l'historique du raisonnement.
   outlet) ; les gates bloquent une page hors règle.
 
 ### [DT-051] Endpoint public des événements
-- 2026-10-31 · actée · liens : DF-014, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
+- 2026-10-31 · actée (révisée 2026-10-31) · liens : DF-014, DF-015, DT-006, DT-011, DT-013, DT-027, DT-034, DT-040, DT-050 · arbitrage humain
 - **Décision** : `GET /api/public/events` sans authentification renvoie une projection
   anonyme figée `PublicEventDto` (id, type, title non nul, teamName, startsAt, endsAt,
-  location) sur une fenêtre fixe de `PUBLIC_EVENTS_WINDOW_DAYS` = 7 jours à partir de minuit
-  du jour (`clubNow()`) : tous les événements du jour, terminés ou non. La colonne `events.is_private` (défaut 0) retire un événement de la vitrine ;
-  `isPrivate` est optionnel à l'écriture (absent : `false` en création, inchangé en
-  modification, compatibilité PWA). Le libellé dérivé est calculé côté API (`eventLabel` /
-  `typeLabel` dans le contrat partagé).
+  location). Sans paramètre : sept jours (`PUBLIC_EVENTS_WINDOW_DAYS`) depuis minuit du jour
+  (`clubNow()`), événements terminés compris. Paramètre optionnel `month=YYYY-MM` : fenêtre =
+  le mois entier, borné au mois courant → +`PUBLIC_CALENDAR_MONTHS_AHEAD` (12),
+  `400 VALIDATION_ERROR` au-delà ou mal formé. `events.is_private` (défaut 0) retire un
+  événement de la vitrine ; `isPrivate` est optionnel à l'écriture (absent : `false` en
+  création, inchangé en modification, compatibilité PWA). Libellé dérivé calculé côté API
+  (`eventLabel` / `typeLabel`, contrat partagé).
 - **Pourquoi** : la vitrine affiche l'agenda sans exposer les champs internes (mineurs,
   convocations, notes) ni dépendre d'une session.
-- **Écarté** : réutiliser `GET /events` avec un rôle `public` (un oubli de filtre exposerait
-  des données internes) ; fenêtre paramétrable (surface et variantes de cache inutiles) ;
-  marqueur « public » opt-in (agenda vide tant que le bureau ne le coche pas).
-- **Impact** : toute évolution des champs publics passe par `PublicEventDto` ; une lecture D1
-  par appel non servi par le navigateur, cache navigateur de 60 s, pas de cache de bord ;
-  migration additive de `events`.
+- **Écarté** : `GET /events` avec un rôle `public` (un oubli de filtre exposerait des données
+  internes) ; second endpoint ; fenêtre `from`/`to` libre ; identifiant d'équipe public et
+  liste publique des équipes ; marqueur « public » opt-in (agenda vide).
+- **Impact** : évolution des champs publics via `PublicEventDto` ; une lecture D1 par appel,
+  cache navigateur 60 s, pas de cache de bord ; migration additive de `events` ; helpers de
+  calendrier purs (`calendar.ts`) dans le contrat partagé, importés par l'API, la vitrine et le club.
 
-### [DT-052] Séries d'entraînements : séances matérialisées, écriture en une instruction
-- 2026-11-01 · actée · liens : DF-015, DT-002, DT-034, DT-047, DT-051 · revue humaine
+### [DT-052] Calendrier commun aux deux fronts : `libs/event-calendar`, sans gabarit
+- 2026-11-01 · actée · liens : DT-013, DT-022, DT-031, DT-051, DF-015 · arbitrage humain
+- **Décision** : `libs/event-calendar` (`scope:shared`, Angular, réservée aux deux fronts)
+  porte ce que l'espace club et la vitrine ont en commun : semaines du mois et état de chaque
+  jour, groupement par jour, règle « +N », et une directive de case (rôle `gridcell`, sélection
+  au clic, à Entrée et à Espace, flèches dans le mois, une seule case dans l'ordre de tabulation).
+  Elle n'a ni gabarit ni style : chaque app garde son HTML et son SCSS. Restent dans chaque app :
+  le rendu d'un événement et le dialogue de détail. Les helpers de dates purs restent dans
+  `shared-contracts`.
+- **Pourquoi** : les deux grilles dupliquaient cette logique, mais leurs maquettes divergent
+  (case d'aujourd'hui, puces ou lignes de texte), et l'encapsulation Angular empêche une app de
+  styler les cases d'un composant partagé.
+- **Écarté** : composant de grille partagé (styles à percer ou variables CSS pour chaque état) ;
+  aligner le visuel du club sur la vitrine (non demandé) ; dialogue de détail commun (le club
+  y porte les officiels et l'édition, la vitrine sept champs publics) ; helpers dans
+  `shared-contracts` (l'API ne doit pas dépendre d'Angular).
+- **Impact** : le club gagne les flèches et la tabulation unique ; une évolution du comportement
+  d'une case touche les deux fronts ; le tag `platform:angular` et `enforce-module-boundaries`
+  interdisent la lib à l'API et à l'outillage.
+
+### [DT-053] Séries d'entraînements : séances matérialisées, écriture en une instruction
+- 2026-11-01 · actée · liens : DF-016, DT-002, DT-034, DT-047, DT-051 · revue humaine
 - **Décision** : chaque séance est une ligne de `events`, reliée aux autres par `series_id` (nul hors
   série, jamais renseigné sur un match, absent de `PublicEventDto`) ; ni table de série ni règle
   stockée. `event-series.ts` calcule les séances pour le dialogue et l'API. `POST /events/series`

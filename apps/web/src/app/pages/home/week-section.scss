@@ -50,6 +50,23 @@
   align-items: center;
 }
 
+.week__calendar-link {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .week__period {
   white-space: nowrap;
   font-size: 13px;
@@ -67,20 +84,8 @@
   }
 }
 
-// Square 40 px outline buttons, inverted on hover.
 .week__arrow.mat-mdc-icon-button {
-  --mat-icon-button-state-layer-size: 40px;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
-  border-radius: 3px;
-
-  &:hover {
-    color: var(--white);
-    background: var(--black);
-  }
+  @include layout.outline-icon-button;
 }
 
 .week__track {

@@ -8,9 +8,22 @@ import {
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
+  MonthDayCell,
+  groupByDate,
+  monthWeeks,
+  visibleInDay,
+} from '@pumas/event-calendar';
+import {
   eventLabel,
   type EventDto,
   type EventListItemDto,
+  WEEKDAYS_LONG,
+  WEEKDAYS_SHORT,
+  addMonths,
+  formatDayLong,
+  formatMonthTitle,
+  monthOf,
+  timeOf,
 } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
@@ -23,28 +36,14 @@ import type {
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import {
-  WEEKDAYS_LONG,
-  WEEKDAYS_SHORT,
-  addMonths,
-  dateOf,
-  formatDayLong,
-  formatMonthTitle,
-  monthCells,
-  monthOf,
-  timeOf,
-  typeLabelShort,
-} from './calendar';
-
-/** Maximum number of marks (dots or "+N") per day in compact mode. */
-const MAX_DOTS = 3;
+import { typeLabelShort } from './calendar';
 
 /** Dots shown for a day in compact mode and the number of events without a dot. */
 interface DayDots {
   readonly shown: readonly EventListItemDto[];
-  readonly hidden: number;
+  readonly more: number;
 }
-const NO_DOTS: DayDots = { shown: [], hidden: 0 };
+const NO_DOTS: DayDots = { shown: [], more: 0 };
 
 /**
  * In-house month grid (CSS grid, Monday → Sunday; design screens 01 and 05),
@@ -53,7 +52,7 @@ const NO_DOTS: DayDots = { shown: [], hidden: 0 };
  */
 @Component({
   selector: 'app-events-month',
-  imports: [MatIconButton, MatIconModule, OfficialStatus],
+  imports: [MatIconButton, MatIconModule, MonthDayCell, OfficialStatus],
   templateUrl: './events-month.html',
   styleUrl: './events-month.scss',
 })
@@ -88,16 +87,13 @@ export class EventsMonth {
   protected readonly title = computed(() =>
     formatMonthTitle(this.displayMonth()),
   );
-  protected readonly cells = computed(() => monthCells(this.displayMonth()));
+  protected readonly weeks = computed(() =>
+    monthWeeks(this.displayMonth(), this.today(), this.selectedDay()),
+  );
   /** Items per day (`YYYY-MM-DD` → list), input order preserved. */
-  protected readonly byDay = computed(() => {
-    const map = new Map<string, EventListItemDto[]>();
-    for (const i of this.events()) {
-      const d = dateOf(i.event.startsAt);
-      map.set(d, [...(map.get(d) ?? []), i]);
-    }
-    return map;
-  });
+  protected readonly byDay = computed(() =>
+    groupByDate(this.events(), (i) => i.event.startsAt),
+  );
   /**
    * Compact: dots sorted "à répondre" first (otherwise input order), at most
    * 3 marks per day (readable in the cell); beyond that, 2 dots followed by
@@ -109,11 +105,7 @@ export class EventsMonth {
       const urgentFirst = [...dayItems].sort(
         (a, b) => this.urgency(a) - this.urgency(b),
       );
-      const shown =
-        dayItems.length <= MAX_DOTS
-          ? urgentFirst
-          : urgentFirst.slice(0, MAX_DOTS - 1);
-      out.set(day, { shown, hidden: dayItems.length - shown.length });
+      out.set(day, visibleInDay(urgentFirst));
     }
     return out;
   });

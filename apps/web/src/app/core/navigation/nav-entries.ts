@@ -7,6 +7,7 @@ export interface NavEntry {
 
 export const DEFAULT_NAV_ENTRIES: readonly NavEntry[] = [
   { label: 'Accueil', path: '/' },
+  { label: 'Calendrier', path: '/calendrier' },
 ];
 
 /** Header navigation entries; pages are added to `DEFAULT_NAV_ENTRIES`. */
