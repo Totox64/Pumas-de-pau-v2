@@ -4,6 +4,7 @@ import {
   addMonths,
   dateOf,
   formatDayFull,
+  formatDayRange,
   formatDayLong,
   formatDayShort,
   formatMonthTitle,
@@ -116,6 +117,12 @@ describe('calendrier — libellés', () => {
     expect(formatDayLong('2026-09-21')).toBe('Lundi 21 septembre');
     expect(formatDayShort('2026-09-21')).toBe('Lun. 21 sept.');
     expect(formatDayFull('2026-09-26')).toBe('Samedi 26 septembre 2026');
+    expect(formatDayRange('2027-01-13', '2027-06-30')).toBe(
+      'du 13 janvier au 30 juin 2027',
+    );
+    expect(formatDayRange('2026-09-02', '2027-06-30')).toBe(
+      'du 2 septembre 2026 au 30 juin 2027',
+    );
     expect(formatMonthTitle('2026-09')).toEqual({
       name: 'Septembre',
       year: '2026',

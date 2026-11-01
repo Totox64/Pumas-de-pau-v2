@@ -157,6 +157,15 @@ export function formatDayMonthYear(date: string): string {
   return fmt(date, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/** "du 13 janvier au 30 juin 2027"; both years when they differ. */
+export function formatDayRange(first: string, last: string): string {
+  const from =
+    first.slice(0, 4) === last.slice(0, 4)
+      ? formatDayMonth(first)
+      : formatDayMonthYear(first);
+  return `du ${from} au ${formatDayMonthYear(last)}`;
+}
+
 /** "Samedi 26 septembre 2026". */
 export function formatDayFull(date: string): string {
   return capitalize(
