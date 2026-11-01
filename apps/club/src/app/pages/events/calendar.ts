@@ -137,6 +137,26 @@ export function formatDayShort(date: string): string {
   );
 }
 
+/** "mer. 2 sept. 2026". */
+export function formatDayShortYear(date: string): string {
+  return fmt(date, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** "13 janvier". */
+export function formatDayMonth(date: string): string {
+  return fmt(date, { day: 'numeric', month: 'long' });
+}
+
+/** "30 juin 2027". */
+export function formatDayMonthYear(date: string): string {
+  return fmt(date, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 /** "Samedi 26 septembre 2026". */
 export function formatDayFull(date: string): string {
   return capitalize(

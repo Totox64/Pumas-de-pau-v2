@@ -122,7 +122,16 @@
         l'heure de rendez-vous ne le sont jamais.
       </p>
     </div>
-    @if (showOfficials()) {
+    @if (showRepeat()) {
+    <app-event-repeat-fields
+      class="dlg__span"
+      data-testid="repeat-fields"
+      [startDate]="startDate()"
+      [(repeat)]="repeat"
+      [(weekdays)]="weekdays"
+      [(until)]="until"
+    />
+    } @if (showOfficials()) {
     <mat-expansion-panel
       class="dlg__span dlg__officials"
       data-testid="officials-panel"
@@ -196,9 +205,9 @@
     mat-flat-button
     type="button"
     data-testid="save"
-    [disabled]="form.invalid || saving()"
+    [disabled]="form.invalid || saving() || seriesBlocked()"
     (click)="save()"
   >
-    {{ data.mode === 'edit' ? 'Enregistrer' : "Créer l'événement" }}
+    {{ data.mode === 'edit' ? 'Enregistrer' : createLabel() }}
   </button>
 </mat-dialog-actions>

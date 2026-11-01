@@ -26,6 +26,11 @@ export function dayOffset(from: string, to: string): number {
   return (utcMs(to) - utcMs(from)) / 86_400_000;
 }
 
+/** Weekday of a `YYYY-MM-DD` date, like `getUTCDay()`: 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(date: string): number {
+  return new Date(utcMs(date)).getUTCDay();
+}
+
 /**
  * Sorted dates from `startDate` to `until` (both included) falling on a checked
  * weekday, coded like `getUTCDay()`: 0 = Sunday … 6 = Saturday.
@@ -39,7 +44,7 @@ export function seriesDates(
   const checked = new Set(weekdays);
   if (checked.size === 0) return dates;
   for (let date = startDate; date <= until; date = addDays(date, 1)) {
-    if (checked.has(new Date(utcMs(date)).getUTCDay())) dates.push(date);
+    if (checked.has(weekdayOf(date))) dates.push(date);
   }
   return dates;
 }

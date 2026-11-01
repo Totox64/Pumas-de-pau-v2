@@ -31,10 +31,14 @@ import {
   eventLabel,
   hasRole,
   sameRequirement,
+  seriesDates,
+  seriesUntilMax,
   typeLabel,
+  validLocalDate,
   validLocalDateTime,
   type EventDto,
   type EventInput,
+  type EventSeriesDto,
   type EventTeamDto,
   type EventType,
   type OfficialsRequirement,
@@ -50,6 +54,7 @@ import {
 import { addMinutes, dateOf, formatDayFull } from './calendar';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { eventDeleteConfirmation } from './event-delete-confirmation';
+import { EventRepeatFields } from './event-repeat-fields';
 
 export interface EventDialogData {
   readonly mode: 'create' | 'edit';
@@ -62,6 +67,11 @@ export interface EventDialogData {
 
 export type EventDialogResult =
   | { readonly kind: 'created' | 'updated'; readonly event: EventDto }
+  | {
+      readonly kind: 'series-created';
+      readonly series: EventSeriesDto;
+      readonly teamName: string;
+    }
   | { readonly kind: 'deleted' }
   /** The event no longer exists server-side (`EVENT_NOT_FOUND`): the page reloads. */
   | { readonly kind: 'stale' };
@@ -134,6 +144,7 @@ function meetingBeforeStart(
   selector: 'app-event-dialog',
   imports: [
     ReactiveFormsModule,
+    EventRepeatFields,
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,
@@ -251,6 +262,41 @@ export class EventDialog {
     initialValue: this.form.controls.teamId.value,
   });
 
+  private readonly startsAt = toSignal(
+    this.form.controls.startsAt.valueChanges,
+    { initialValue: this.form.controls.startsAt.value },
+  );
+  /** Series fields (DF-015): offered at creation of a training only. */
+  protected readonly repeat = signal(false);
+  protected readonly weekdays = signal<readonly number[]>([]);
+  protected readonly until = signal('');
+  protected readonly showRepeat = computed(
+    () => this.data.mode === 'create' && this.type() === 'entrainement',
+  );
+  /** Start date for the repeat block; today while the field is incomplete. */
+  protected readonly startDate = computed((): string => {
+    const start = validLocalDateTime(this.startsAt());
+    return start ? dateOf(start) : clubToday();
+  });
+  private readonly repeating = computed(
+    () => this.showRepeat() && this.repeat(),
+  );
+  private readonly seriesCount = computed(() => {
+    const until = validLocalDate(this.until());
+    if (!until || until > seriesUntilMax(this.startDate())) return 0;
+    return seriesDates(this.startDate(), until, this.weekdays()).length;
+  });
+  /** A repeat with nothing to create (or beyond the cap) cannot be sent. */
+  protected readonly seriesBlocked = computed(
+    () => this.repeating() && this.seriesCount() === 0,
+  );
+  protected readonly createLabel = computed(() => {
+    if (!this.repeating()) return "Créer l'événement";
+    const count = this.seriesCount();
+    if (count === 0) return 'Créer les entraînements';
+    return count > 1 ? `Créer ${count} entraînements` : 'Créer 1 entraînement';
+  });
+
   /** "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default, otherwise the summary alone. */
   protected readonly officialsSummary = computed(() => {
     const team = this.data.teams.find((t) => t.id === this.teamId());
@@ -346,9 +392,33 @@ export class EventDialog {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.seriesBlocked()) return;
     this.banner.set(null);
     this.saving.set(true);
     const input = this.toInput();
+    if (this.repeating() && input.type === 'entrainement') {
+      this.eventsApi
+        .createSeries({
+          ...input,
+          weekdays: this.weekdays(),
+          until: this.until(),
+        })
+        .subscribe({
+          next: (series) => {
+            this.saving.set(false);
+            this.ref.close({
+              kind: 'series-created',
+              series,
+              teamName: this.data.teamName(input.teamId),
+            });
+          },
+          error: (err: unknown) => {
+            this.saving.set(false);
+            this.banner.set(this.seriesBannerFor(apiErrorCode(err)));
+          },
+        });
+      return;
+    }
     const call =
       this.data.mode === 'edit' && this.data.event
         ? this.eventsApi.update(this.data.event.id, input)
@@ -366,6 +436,21 @@ export class EventDialog {
         this.banner.set(this.bannerFor(apiErrorCode(err)));
       },
     });
+  }
+
+  /** Creation is atomic: the failure says that no session exists. */
+  private seriesBannerFor(code: string | undefined): { text: string } {
+    switch (code) {
+      case EVENT_ERROR_CODES.VALIDATION_ERROR:
+        return {
+          text: "Aucune séance n'a été créée. Corrigez la saisie puis réessayez.",
+        };
+      case EVENT_ERROR_CODES.TEAM_FORBIDDEN:
+      case EVENT_ERROR_CODES.NOT_FOUND:
+        return this.bannerFor(code);
+      default:
+        return { text: "Aucune séance n'a été créée. Réessayez." };
+    }
   }
 
   private bannerFor(code: string | undefined): {

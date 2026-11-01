@@ -122,6 +122,143 @@ function setup(
   };
 }
 
+describe('EventDialog — série à la création', () => {
+  const repeatBox = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>(
+      '[data-testid="repeat-fields"] input[type="checkbox"]',
+    );
+  const pickType = (
+    fixture: { detectChanges(): void },
+    c: EventDialog,
+    type: 'match' | 'entrainement',
+  ) => {
+    c['form'].controls.type.setValue(type);
+    fixture.detectChanges();
+  };
+
+  /** Mockup input: from Wednesday September 2, 2026, Monday and Wednesday until June 30, 2027. */
+  function repeating() {
+    const ctx = setup({ initialDate: '2026-09-02' });
+    repeatBox(ctx.el)?.click();
+    ctx.fixture.detectChanges();
+    ctx.c['weekdays'].set([1, 3]);
+    ctx.c['until'].set('2027-06-30');
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  const saveButton = (el: HTMLElement) =>
+    el.querySelector<HTMLButtonElement>('[data-testid="save"]');
+
+  it('le bloc n’apparaît qu’en création d’un entraînement', () => {
+    const creation = setup();
+    expect(repeatBox(creation.el)).not.toBeNull();
+    pickType(creation.fixture, creation.c, 'match');
+    expect(repeatBox(creation.el)).toBeNull();
+
+    const edition = setup({ mode: 'edit', event: EVENT });
+    expect(repeatBox(edition.el)).toBeNull();
+  });
+
+  it('le bouton porte le nombre de séances', () => {
+    const { el } = repeating();
+    expect(saveButton(el)?.textContent).toContain('Créer 87 entraînements');
+    expect(saveButton(el)?.disabled).toBe(false);
+  });
+
+  it('au singulier pour une seule séance', () => {
+    const { fixture, c, el } = repeating();
+    c['weekdays'].set([3]);
+    c['until'].set('2026-09-02');
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer 1 entraînement');
+    expect(saveButton(el)?.textContent).not.toContain('entraînements');
+  });
+
+  it.each([
+    ['sans aucun jour', { weekdays: [], until: '2027-06-30' }],
+    ['sans date de fin', { weekdays: [1, 3], until: '' }],
+    ['au-delà du plafond', { weekdays: [1, 3], until: '2027-09-04' }],
+    [
+      'si aucun jour ne tombe dans la période',
+      { weekdays: [1], until: '2026-09-03' },
+    ],
+  ])('le bouton est désactivé %s', (_label, { weekdays, until }) => {
+    const { fixture, c, el } = repeating();
+    c['weekdays'].set(weekdays);
+    c['until'].set(until);
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer les entraînements');
+    expect(saveButton(el)?.disabled).toBe(true);
+  });
+
+  it('envoie la série et ferme avec son résumé', () => {
+    const { fixture, http, close, el } = repeating();
+    saveButton(el)?.click();
+    fixture.detectChanges();
+    const call = http.expectOne('/api/events/series');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toMatchObject({
+      type: 'entrainement',
+      startsAt: '2026-09-02T18:00',
+      endsAt: '2026-09-02T19:30',
+      weekdays: [1, 3],
+      until: '2027-06-30',
+    });
+    const series = {
+      seriesId: 's1',
+      count: 87,
+      firstStartsAt: '2026-09-02T18:00',
+      lastStartsAt: '2027-06-30T18:00',
+    };
+    call.flush({ series });
+    expect(close).toHaveBeenCalledWith({
+      kind: 'series-created',
+      series,
+      teamName: 'U13',
+    });
+  });
+
+  it('« Répéter » coché puis type Match : création simple, sans jours ni fin', () => {
+    const { fixture, c, http, el } = repeating();
+    pickType(fixture, c, 'match');
+    expect(saveButton(el)?.textContent).toContain("Créer l'événement");
+    saveButton(el)?.click();
+    const call = http.expectOne('/api/events');
+    expect(call.request.body.type).toBe('match');
+    expect(call.request.body.weekdays).toBeUndefined();
+    expect(call.request.body.until).toBeUndefined();
+    http.expectNone('/api/events/series');
+  });
+
+  it.each([
+    [
+      400,
+      'VALIDATION_ERROR',
+      "Aucune séance n'a été créée. Corrigez la saisie puis réessayez.",
+    ],
+    [
+      403,
+      'TEAM_FORBIDDEN',
+      'Cette équipe ne fait pas partie de votre périmètre.',
+    ],
+    [500, 'INTERNAL', "Aucune séance n'a été créée. Réessayez."],
+  ])('échec %i %s : message dédié', (status, code, text) => {
+    const { fixture, http, close, el } = repeating();
+    saveButton(el)?.click();
+    http
+      .expectOne('/api/events/series')
+      .flush(
+        { error: { code, message: 'x' } },
+        { status, statusText: 'Erreur' },
+      );
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="server-banner"]')?.textContent,
+    ).toContain(text);
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventDialog — création', () => {
   it('pré-remplit équipe, type entraînement, début à 18:00 le jour choisi et fin = début + 1 h 30', () => {
     const { c, el } = setup();

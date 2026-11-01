@@ -6,6 +6,11 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import {
+  MatSnackBar,
+  type MatSnackBarRef,
+  type TextOnlySnackBar,
+} from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   ActivatedRoute,
@@ -13,7 +18,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   EventDto,
@@ -169,6 +174,86 @@ function setup({
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe('Events — série créée', () => {
+  const CREATED = {
+    kind: 'series-created',
+    teamName: 'U13',
+    series: {
+      seriesId: 's1',
+      count: 87,
+      firstStartsAt: '2026-11-04T18:00',
+      lastStartsAt: '2027-06-30T18:00',
+    },
+  };
+  const WINDOW = '/api/events?from=2026-09-01&to=2026-09-30';
+
+  function created(storedView: 'liste' | 'mois' = 'mois') {
+    const action = new Subject<void>();
+    const open = vi.fn(
+      (..._args: unknown[]) =>
+        ({
+          onAction: () => action,
+        }) as unknown as MatSnackBarRef<TextOnlySnackBar>,
+    );
+    // The page imports `MatSnackBarModule`: it injects its own instance.
+    TestBed.overrideProvider(MatSnackBar, { useValue: { open } });
+    return { ...setup({ storedView }), action, open };
+  }
+
+  it('recharge et annonce le nombre de séances, l’équipe et la dernière date', () => {
+    const { fixture, http, c, dialogOpen, open } = created();
+    http.expectOne(WINDOW).flush({ events: [] });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(CREATED) });
+    c['openCreate']();
+    fixture.detectChanges();
+    http.expectOne(WINDOW).flush({ events: [] });
+    expect(open).toHaveBeenCalledWith(
+      '87 entraînements créés · U13 jusqu’au 30 juin 2027',
+      'Voir',
+      expect.anything(),
+    );
+  });
+
+  it('dit « entraînement créé » pour une seule séance', () => {
+    const { fixture, http, c, dialogOpen, open } = created();
+    http.expectOne(WINDOW).flush({ events: [] });
+    dialogOpen.mockReturnValueOnce({
+      afterClosed: () =>
+        of({
+          ...CREATED,
+          series: {
+            ...CREATED.series,
+            count: 1,
+            lastStartsAt: CREATED.series.firstStartsAt,
+          },
+        }),
+    });
+    c['openCreate']();
+    fixture.detectChanges();
+    http.expectOne(WINDOW).flush({ events: [] });
+    expect(open.mock.calls[0][0]).toBe(
+      '1 entraînement créé · U13 jusqu’au 4 novembre 2026',
+    );
+  });
+
+  it('« Voir » ouvre le mois de la première séance sans changer la préférence de vue', () => {
+    const { fixture, http, c, dialogOpen, action } = created('liste');
+    http.match(() => true).forEach((r) => r.flush({ events: [] }));
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of(CREATED) });
+    c['openCreate']();
+    fixture.detectChanges();
+    http.match(() => true).forEach((r) => r.flush({ events: [] }));
+
+    action.next();
+    fixture.detectChanges();
+
+    expect(c['view']()).toBe('mois');
+    expect(c['month']()).toBe('2026-11');
+    expect(localStorage.getItem('evenements.vue')).toBe('liste');
+    http.match(() => true).forEach((r) => r.flush({ events: [] }));
+  });
 });
 
 /**

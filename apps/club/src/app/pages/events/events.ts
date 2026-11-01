@@ -23,6 +23,7 @@ import {
   hasRole,
   type EventDto,
   type EventListItemDto,
+  type EventSeriesDto,
   type EventTeamDto,
   type EventType,
 } from '@pumas/shared-contracts';
@@ -40,6 +41,7 @@ import type {
 } from '../../shared/officials/officials-display';
 import {
   dateOf,
+  formatDayMonthYear,
   formatMonthName,
   groupByDay,
   monthBounds,
@@ -581,6 +583,31 @@ export class Events {
       this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
     } else {
       this.load();
+      if (result.kind === 'series-created') this.announceSeries(result);
     }
+  }
+
+  /** "Voir" opens the month of the first session; the stored view preference is left untouched. */
+  private announceSeries({
+    series,
+    teamName,
+  }: {
+    series: EventSeriesDto;
+    teamName: string;
+  }): void {
+    const created =
+      series.count > 1
+        ? `${series.count} entraînements créés`
+        : '1 entraînement créé';
+    const last = formatDayMonthYear(dateOf(series.lastStartsAt));
+    this.snackBar
+      .open(`${created} · ${teamName} jusqu’au ${last}`, 'Voir', {
+        duration: 8000,
+      })
+      .onAction()
+      .subscribe(() => {
+        this.chosenView.set('mois');
+        this.setMonth(monthOf(dateOf(series.firstStartsAt)));
+      });
   }
 }
