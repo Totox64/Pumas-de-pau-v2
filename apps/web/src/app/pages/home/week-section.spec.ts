@@ -57,13 +57,31 @@ const RESPONSE: PublicEventsResponse = {
 };
 
 describe('WeekSection', () => {
+  let notifyResize: () => void;
+  let disconnectSpy: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-31T13:05:00Z'));
+    notifyResize = () => {
+      throw new Error('no ResizeObserver created');
+    };
+    disconnectSpy = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notifyResize = callback;
+        }
+        observe = vi.fn();
+        disconnect = disconnectSpy;
+      },
+    );
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   function setup() {
@@ -86,6 +104,26 @@ describe('WeekSection', () => {
     s.http.expectOne(URL).flush(response);
     s.fixture.detectChanges();
     return s;
+  }
+
+  /** Gives the track a layout (jsdom has none), then reports the resize. */
+  function layOutTrack(
+    { fixture, el }: ReturnType<typeof setup>,
+    scrollWidth: number,
+    clientWidth: number,
+  ) {
+    const track = el.querySelector<HTMLElement>('.week__track') as HTMLElement;
+    Object.defineProperty(track, 'scrollWidth', {
+      configurable: true,
+      value: scrollWidth,
+    });
+    Object.defineProperty(track, 'clientWidth', {
+      configurable: true,
+      value: clientWidth,
+    });
+    notifyResize();
+    fixture.detectChanges();
+    return track;
   }
 
   it('pendant la requête, affiche les squelettes', () => {
@@ -180,8 +218,9 @@ describe('WeekSection', () => {
   });
 
   it('les flèches font défiler la piste de 280 px', () => {
-    const { fixture, el } = answer(RESPONSE);
-    const track = el.querySelector<HTMLElement>('.week__track') as HTMLElement;
+    const section = answer(RESPONSE);
+    const { fixture, el } = section;
+    const track = layOutTrack(section, 1200, 800);
     const scrollBy = vi.fn();
     track.scrollBy = scrollBy;
     const buttons = el.querySelectorAll<HTMLButtonElement>('button');
@@ -198,5 +237,34 @@ describe('WeekSection', () => {
       left: 280,
       behavior: 'smooth',
     });
+  });
+
+  it('les flèches sont absentes quand les jours tiennent dans la piste', () => {
+    const section = answer(RESPONSE);
+    layOutTrack(section, 800, 800);
+    expect(section.el.querySelector('.week__arrows')).toBeNull();
+  });
+
+  it('les flèches ignorent un dépassement dû à l’arrondi (1 px) et apparaissent dès 2 px', () => {
+    const section = answer(RESPONSE);
+    layOutTrack(section, 801, 800);
+    expect(section.el.querySelector('.week__arrows')).toBeNull();
+    layOutTrack(section, 802, 800);
+    expect(section.el.querySelector('.week__arrows')).not.toBeNull();
+  });
+
+  it('la destruction du composant déconnecte l’observateur', () => {
+    const { fixture } = answer(RESPONSE);
+    expect(disconnectSpy).not.toHaveBeenCalled();
+    fixture.destroy();
+    expect(disconnectSpy).toHaveBeenCalledOnce();
+  });
+
+  it('les flèches suivent la largeur de la piste', () => {
+    const section = answer(RESPONSE);
+    layOutTrack(section, 1200, 800);
+    expect(section.el.querySelector('.week__arrows')).not.toBeNull();
+    layOutTrack(section, 1200, 1200);
+    expect(section.el.querySelector('.week__arrows')).toBeNull();
   });
 });

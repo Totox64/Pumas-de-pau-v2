@@ -36,8 +36,8 @@ describe('EventRepeatFields', () => {
   it('hides days and end date until the box is checked', () => {
     const { el, days } = setup({ repeat: false });
     expect(el.textContent).toContain('Répéter chaque semaine');
-    expect(el.textContent).toContain(
-      "Mêmes horaires, même lieu, jusqu'à une date de fin.",
+    expect(el.querySelector('mat-checkbox')?.textContent?.trim()).toBe(
+      'Répéter chaque semaine',
     );
     expect(days()).toHaveLength(0);
     expect(el.querySelector('input[type="date"]')).toBeNull();

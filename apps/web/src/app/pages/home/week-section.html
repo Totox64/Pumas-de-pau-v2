@@ -9,7 +9,7 @@
         >
         @if (current.kind !== 'loading') {
         <span class="week__period">{{ current.period }}</span>
-        } @if (current.kind === 'ok') {
+        } @if (current.kind === 'ok' && overflowing()) {
         <div class="week__arrows">
           <button
             mat-icon-button
