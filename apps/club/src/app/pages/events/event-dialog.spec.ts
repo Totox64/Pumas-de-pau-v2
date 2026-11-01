@@ -372,6 +372,19 @@ describe('EventDialog — modifier une séance de série', () => {
     expect(call.request.body.location).toBe('Gymnase');
   });
 
+  it('« Suivantes » : la case privée reste entre le titre et les heures', () => {
+    const { el } = following();
+    const box = el.querySelector('[data-testid="is-private"]') as HTMLElement;
+    const title = el.querySelector('[formcontrolname="title"]') as HTMLElement;
+    const start = time(el, 'following-start') as HTMLElement;
+    expect(title.compareDocumentPosition(box)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(box.compareDocumentPosition(start)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('« Suivantes » : équipe, type et jour figés, heures seules, reste modifiable', () => {
     const { c, el } = following();
     expect(c['form'].controls.teamId.disabled).toBe(true);

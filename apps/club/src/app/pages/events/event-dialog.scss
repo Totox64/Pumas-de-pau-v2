@@ -14,7 +14,8 @@
 .dlg__span {
   grid-column: 1 / -1;
 }
-// "This session and the following ones": team, type, day, then the three times.
+// "This session and the following ones": team, type, day, title, private box,
+// then the three times.
 .dlg__form--following {
   @media (min-width: 640px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));

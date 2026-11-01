@@ -47,8 +47,9 @@ export class WeekSection {
     effect((onCleanup) => {
       const track = this.track()?.nativeElement;
       if (!track) return;
+      // Both widths are rounded: 1 px of difference may be nothing to scroll.
       const observer = new ResizeObserver(() =>
-        this.overflowing.set(track.scrollWidth > track.clientWidth),
+        this.overflowing.set(track.scrollWidth - track.clientWidth > 1),
       );
       observer.observe(track);
       onCleanup(() => observer.disconnect());

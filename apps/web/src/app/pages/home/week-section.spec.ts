@@ -58,10 +58,15 @@ const RESPONSE: PublicEventsResponse = {
 
 describe('WeekSection', () => {
   let notifyResize: () => void;
+  let disconnect: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-31T13:05:00Z'));
+    notifyResize = () => {
+      throw new Error('no ResizeObserver created');
+    };
+    disconnect = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -69,7 +74,7 @@ describe('WeekSection', () => {
           notifyResize = callback;
         }
         observe = vi.fn();
-        disconnect = vi.fn();
+        disconnect = disconnect;
       },
     );
   });
@@ -238,6 +243,21 @@ describe('WeekSection', () => {
     const section = answer(RESPONSE);
     layOutTrack(section, 800, 800);
     expect(section.el.querySelector('.week__arrows')).toBeNull();
+  });
+
+  it('les flèches ignorent un dépassement dû à l’arrondi (1 px) et apparaissent dès 2 px', () => {
+    const section = answer(RESPONSE);
+    layOutTrack(section, 801, 800);
+    expect(section.el.querySelector('.week__arrows')).toBeNull();
+    layOutTrack(section, 802, 800);
+    expect(section.el.querySelector('.week__arrows')).not.toBeNull();
+  });
+
+  it('la destruction du composant déconnecte l’observateur', () => {
+    const { fixture } = answer(RESPONSE);
+    expect(disconnect).not.toHaveBeenCalled();
+    fixture.destroy();
+    expect(disconnect).toHaveBeenCalledOnce();
   });
 
   it('les flèches suivent la largeur de la piste', () => {
