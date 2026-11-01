@@ -9,6 +9,7 @@ import { TitleStrategy, provideRouter } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { sessionExpiryInterceptor } from './core/auth/session-expiry.interceptor';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
+import { LOAD_UPDATE_PROMPT } from './core/pwa/app-update.service';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -30,5 +31,9 @@ export const appConfig: ApplicationConfig = {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
+    {
+      provide: LOAD_UPDATE_PROMPT,
+      useValue: () => import('./shared/update-prompt/update-prompt'),
+    },
   ],
 };

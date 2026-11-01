@@ -419,10 +419,11 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   donnée d'une autre entité — voir [`officiels.md`](officiels.md)).
 
 ## Périmètre & limites connues
-- **Mise à jour de l'application** : sans `SwUpdate`, une PWA ouverte garde
-  l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (par
-  exemple `officials` désormais refusé par `PUT /events/:id`) peut donc casser
-  ces clients (dette PO-T10, `docs/decisions/decisions-techniques.md`).
+- **Mise à jour de l'application** : une PWA ouverte garde l'ancien bundle tant
+  que l'utilisateur n'a pas accepté de recharger
+  ([mise-a-jour-pwa.md](mise-a-jour-pwa.md)) ; un changement de contrat d'API
+  (par exemple `officials` désormais refusé par `PUT /events/:id`) peut donc
+  casser ces clients.
 - **Agenda public** : fenêtre de 7 jours (ou un mois de la plage courant → +12),
   sans cache de bord, cache
   navigateur 60 s ; l'agenda n'est aussi complet que la saisie des événements

@@ -146,7 +146,8 @@ contenu des guides (`STEPS`, resté dans `installation.steps.ts`).
   `apps/club/src/app/app.ts` / `app.html` / `app.scss` (bouton du shell),
   `apps/club/src/app/app.routes.ts` (route `/installation`).
 - Voir aussi [`identite-et-droits.md`](identite-et-droits.md) pour
-  l'intégration complète du shell de navigation.
+  l'intégration complète du shell de navigation, et
+  [`mise-a-jour-pwa.md`](mise-a-jour-pwa.md) pour la mise à jour de la PWA.
 
 ## Dernière mise à jour
-2026-10-25
+2026-11-01
