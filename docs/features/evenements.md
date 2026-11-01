@@ -202,14 +202,14 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
 | Composant | Rôle |
 |-----------|------|
 | `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
-| `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier (DT-022, DT-034). |
+| `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier externe (DT-022, DT-034). Semaines, état des jours, règle « +N » et comportement des cases viennent de `libs/event-calendar` (DT-052) ; le HTML et le SCSS restent dans l'écran. Les cases ont le rôle `gridcell`, se sélectionnent au clic, à Entrée et à Espace, se parcourent aux flèches dans le mois et n'occupent qu'un arrêt dans l'ordre de tabulation. |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) précède le panneau officiels, avec une aide : un événement privé n'apparaît pas sur le site public ; le lieu, le titre et l'horaire des événements publics y sont visibles, les notes et l'heure de rendez-vous jamais. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer ». |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | Icône « Privé » | Un événement privé porte une icône `visibility_off` (libellé accessible « Privé ») dans la liste (compacte et étendue), dans la grille mois (pastille, et détail du jour sélectionné) et dans l'en-tête de la fenêtre de consultation. |
-| `calendar.ts` | Utilitaires **purs** propres à l'écran (fenêtres « À venir » / « Passé », libellé court de type, regroupement par jour, `addMinutes`), sans lire l'horloge ni le fuseau du navigateur. Les helpers de dates et de format du calendrier (`monthCells`, `monthBounds`, `addMonths`, `formatDay*`, `WEEKDAYS_*`…) vivent dans `libs/shared-contracts/src/lib/calendar.ts`, partagés avec l'API et la vitrine (DT-051). |
+| `calendar.ts` | Utilitaires **purs** propres à l'écran (fenêtres « À venir » / « Passé », libellé court de type, `addMinutes`, regroupement par jour de l'écran), sans lire l'horloge ni le fuseau du navigateur. Les helpers de dates et de format du calendrier (`monthCells`, `monthBounds`, `addMonths`, `formatDay*`, `WEEKDAYS_*`…) vivent dans `libs/shared-contracts/src/lib/calendar.ts`, partagés avec l'API et la vitrine (DT-051). |
 
 **Comportements clés** :
 - **Deux vues** : grille « Mois » (navigation mois par mois ; en compact,
@@ -403,7 +403,9 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste), [DT-022](../decisions/decisions-techniques.md)
   (budget de bundle, pas de bibliothèque calendrier),
   [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-événements)
-  (endpoint public, marqueur privé).
+  (endpoint public, marqueur privé),
+  [DT-052](../decisions/decisions-techniques.md)
+  (calendrier partagé `libs/event-calendar`).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
   `libs/shared-contracts/src/lib/public-events.ts` (`PublicEventDto`,
@@ -424,7 +426,7 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   `apps/club/src/app/pages/events/` (`events.ts`, `events-month.ts`,
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-delete-confirmation.ts`,
-  `events-filters-dialog.ts`, `calendar.ts`),
+  `events-filters-dialog.ts`, `calendar.ts`), `libs/event-calendar/`,
   `apps/club/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/app/app.html`/`app.ts`
   (entrée de menu).
@@ -435,4 +437,4 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-10-31
+2026-11-01
