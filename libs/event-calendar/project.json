@@ -1,0 +1,9 @@
+{
+  "name": "event-calendar",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/event-calendar/src",
+  "projectType": "library",
+  "prefix": "pumas",
+  "tags": ["scope:shared", "type:lib", "platform:angular"],
+  "targets": {}
+}

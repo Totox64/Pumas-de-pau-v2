@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -22,6 +23,7 @@ describe('Home — identité et Venir au club', () => {
         },
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
       ],
     });
     const fixture = TestBed.createComponent(Home);
@@ -141,6 +143,7 @@ describe('Home — indépendance des zones', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideBrandIcons(),
+        provideRouter([]),
       ],
     });
     const fixture = TestBed.createComponent(Home);

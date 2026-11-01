@@ -277,3 +277,16 @@ pas l'historique du raisonnement.
   vide tant que personne ne le coche) ; horaires déduits du référentiel équipes.
 - **Impact** : le bureau saisit « privé » sur les événements internes ; l'agenda dépend de la
   tenue des événements dans l'espace club ; l'endpoint est décrit par DT-051.
+
+### [DF-015] Calendrier de la vitrine : vue mois des événements publics
+- 2026-10-31 · actée · liens : DF-014, DT-050, DT-051 · arbitrage humain
+- **Décision** : la vitrine propose une page « Calendrier », vue mois des événements publics,
+  du mois courant à 12 mois plus tard, sans passé. Un filtre par équipe (une seule, choisie par
+  nom ; les homonymes sont fusionnées, des noms distincts restent à la charge du bureau).
+  Un panneau de détail montre titre, type, date et horaire, équipe et lieu. L'équipe est dans
+  l'URL, jamais le mois. Un lien « Voir le calendrier » part de l'accueil, et une entrée de menu y mène.
+- **Pourquoi** : le visiteur doit voir plus loin que la semaine de l'accueil, pour une équipe
+  précise, sans compte ni donnée interne.
+- **Écarté** : filtre par type ou catégorie ; sélection multiple d'équipes ; vue liste ; mois
+  dans l'URL ; lien partageable vers un événement ; export `.ics` ; identifiant d'équipe public.
+- **Impact** : le bureau garde des noms d'équipe cohérents ; l'endpoint est décrit par DT-051.

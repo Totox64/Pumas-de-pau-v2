@@ -7,7 +7,11 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  IsActiveMatchOptions,
+  RouterLink,
+  RouterLinkActive,
+} from '@angular/router';
 import { clubUrlFor, HOSTNAME } from '../../club-url';
 import { NAV_ENTRIES } from '../../core/navigation/nav-entries';
 import { SITE_DATA } from '../../shared/site-data';
@@ -20,6 +24,14 @@ import { SITE_DATA } from '../../shared/site-data';
   host: { '(keydown.escape)': 'closeMenuFromKeyboard()' },
 })
 export class SiteHeader {
+  // The active entry ignores query params, matrix params and fragment
+  // (DT-050): `/calendrier?equipe=12U` keeps « Calendrier » active.
+  protected readonly activeOptions: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
   protected readonly entries = inject(NAV_ENTRIES);
   protected readonly showMenu = this.entries.length > 1;
   protected readonly clubUrl = clubUrlFor(inject(HOSTNAME));

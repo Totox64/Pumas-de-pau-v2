@@ -5,6 +5,10 @@ import {
   typeLabel,
   type EventDto,
   type EventListItemDto,
+  dateOf,
+  formatDayLong,
+  formatDayShort,
+  timeOf,
 } from '@pumas/shared-contracts';
 import {
   eventStateIcon,
@@ -13,14 +17,7 @@ import {
 } from '../../shared/officials/officials-display';
 import type { MyStatus } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
-import {
-  dateOf,
-  formatDayLong,
-  formatDayShort,
-  groupByDay,
-  timeOf,
-  typeLabelShort,
-} from './calendar';
+import { groupByDay, typeLabelShort } from './calendar';
 
 /**
  * Chronological list grouped by day (design screens 02 / 05). Purely

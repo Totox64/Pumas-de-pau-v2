@@ -38,6 +38,8 @@ import {
   type EventTeamDto,
   type EventType,
   type OfficialsRequirement,
+  dateOf,
+  formatDayFull,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
@@ -47,7 +49,7 @@ import {
   PENDING_ICON,
   requirementSummary,
 } from '../../shared/officials/officials-display';
-import { addMinutes, dateOf, formatDayFull } from './calendar';
+import { addMinutes } from './calendar';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { eventDeleteConfirmation } from './event-delete-confirmation';
 

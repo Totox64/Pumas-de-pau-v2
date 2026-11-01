@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import {
   clubNow,
   clubToday,
@@ -14,13 +15,8 @@ import {
   typeLabel,
 } from '@pumas/shared-contracts';
 import { PublicEventsApi } from '../../core/api/public-events-api';
-import {
-  formatPeriod,
-  groupByDay,
-  showTeam,
-  timeRange,
-  type DayGroup,
-} from './week-days';
+import { formatPeriod, groupByDay, type DayGroup } from './week-days';
+import { showTeam, timeRange } from '../../shared/event-format';
 
 type WeekState =
   | { kind: 'loading' }
@@ -33,7 +29,7 @@ const SKELETONS = [1, 2, 3, 4, 5];
 
 @Component({
   selector: 'app-week-section',
-  imports: [MatIcon, MatIconButton],
+  imports: [MatIcon, MatIconButton, RouterLink],
   templateUrl: './week-section.html',
   styleUrl: './week-section.scss',
 })

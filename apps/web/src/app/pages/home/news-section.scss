@@ -397,7 +397,7 @@
   color: var(--ink);
   text-decoration: none;
   background: var(--pumas-gold);
-  border-radius: 3px;
+  border-radius: var(--radius-card);
 
   &:hover {
     background: var(--pumas-gold-dark);

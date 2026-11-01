@@ -1,5 +1,6 @@
 import type { PublicEventDto } from '@pumas/shared-contracts';
-import { formatPeriod, groupByDay, showTeam, timeRange } from './week-days';
+import { formatPeriod, groupByDay } from './week-days';
+import { timeRange } from '../../shared/event-format';
 
 function event(
   startsAt: string,
@@ -69,15 +70,5 @@ describe('week-days', () => {
     expect(formatPeriod('2026-12-29T08:00', '2027-01-04T23:59')).toBe(
       '29 décembre – 4 janvier',
     );
-  });
-
-  it('showTeam est faux quand le titre contient le nom de l’équipe', () => {
-    const withTeam = event(
-      '2026-11-01T10:00',
-      '2026-11-01T12:00',
-      'Match Pumas',
-    );
-    expect(showTeam(withTeam)).toBe(false);
-    expect(showTeam(event('2026-11-01T10:00', '2026-11-01T12:00'))).toBe(true);
   });
 });

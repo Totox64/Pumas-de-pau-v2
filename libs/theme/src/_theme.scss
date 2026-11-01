@@ -49,13 +49,22 @@ $color-scheme: tokens.$club-color-scheme;
 
 // Emits the Material component overrides required by the charter, shared by
 // both apps (DT-031): filled button pinned to `--black`/`--white` (§E, the M3
-// `primary` role derived from black renders a mid grey) and the gold focus
-// ring (§D). Call it OUTSIDE any selector, after `apply-brand-tokens`
-// (`--focus-ring`, `--black`, `--white`).
+// `primary` role derived from black renders a mid grey), buttons at the
+// charter radius (§E, not the M3 pill) and the gold focus ring (§D). Call it
+// OUTSIDE any selector, after `apply-brand-tokens` (`--focus-ring`, `--black`,
+// `--white`, `--radius-card`).
 @mixin apply-charter-overrides {
   .mat-mdc-unelevated-button {
     --mat-button-filled-container-color: var(--black);
     --mat-button-filled-label-text-color: var(--white);
+  }
+
+  .mat-mdc-button-base {
+    --mat-button-filled-container-shape: var(--radius-card);
+    --mat-button-outlined-container-shape: var(--radius-card);
+    --mat-button-protected-container-shape: var(--radius-card);
+    --mat-button-text-container-shape: var(--radius-card);
+    --mat-button-tonal-container-shape: var(--radius-card);
   }
 
   .mat-mdc-button-base:focus-visible {
