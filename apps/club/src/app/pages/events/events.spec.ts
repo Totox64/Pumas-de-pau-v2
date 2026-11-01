@@ -176,6 +176,68 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Events — séance de série supprimée', () => {
+  const WINDOW = '/api/events?from=2026-09-01&to=2026-09-30';
+  const withSeries = (seriesId: string | null) =>
+    ({
+      id: 'a',
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2026-09-23T18:00',
+      endsAt: '2026-09-23T19:30',
+      meetingAt: null,
+      location: null,
+      notes: null,
+      isPrivate: false,
+      seriesId,
+      createdAt: '',
+      updatedAt: '',
+    }) as const;
+
+  function deleted(seriesId: string | null) {
+    const open = vi.fn();
+    TestBed.overrideProvider(MatSnackBar, { useValue: { open } });
+    const ctx = setup();
+    const row = {
+      event: withSeries(seriesId),
+      editable: true,
+      officials: null,
+    };
+    ctx.http.expectOne(WINDOW).flush({ events: [row] });
+    ctx.dialogOpen.mockReturnValueOnce({
+      afterClosed: () => of({ kind: 'deleted' }),
+    });
+    return { ...ctx, open, row };
+  }
+
+  it('depuis l’édition : recharge, car d’autres séances ont pu partir', () => {
+    const { c, http, open, row } = deleted('s1');
+    c['openEdit'](row.event);
+    http.expectOne(WINDOW).flush({ events: [] });
+    expect(open).toHaveBeenCalledWith(
+      'Suppression effectuée.',
+      'Fermer',
+      expect.anything(),
+    );
+  });
+
+  it('depuis la consultation : recharge aussi', () => {
+    const { c, http, open, row } = deleted('s1');
+    c['openConsult'](row);
+    http.expectOne(WINDOW).flush({ events: [] });
+    expect(open.mock.calls[0][0]).toBe('Suppression effectuée.');
+  });
+
+  it('hors série : retrait local, sans recharger', () => {
+    const { c, http, open, row } = deleted(null);
+    c['openEdit'](row.event);
+    http.expectNone(WINDOW);
+    expect(c['events']()).toEqual([]);
+    expect(open.mock.calls[0][0]).toBe('Événement supprimé.');
+  });
+});
+
 describe('Events — série créée', () => {
   const CREATED = {
     kind: 'series-created',

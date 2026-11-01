@@ -530,14 +530,8 @@ export class Events {
       .subscribe((result) => {
         if (!result) return;
         if (result.kind === 'edit') this.openEdit(item.event);
-        else if (result.kind === 'deleted') {
-          this.events.update((list) =>
-            list.filter((i) => i.event.id !== item.event.id),
-          );
-          this.snackBar.open('Événement supprimé.', 'Fermer', {
-            duration: 4000,
-          });
-        } else this.load();
+        else if (result.kind === 'deleted') this.afterDelete(item.event);
+        else this.load();
       });
   }
 
@@ -577,14 +571,24 @@ export class Events {
   ): void {
     if (!result) return;
     if (result.kind === 'deleted') {
-      this.events.update((list) =>
-        list.filter((i) => i.event.id !== edited?.id),
-      );
-      this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
+      if (edited) this.afterDelete(edited);
     } else {
       this.load();
       if (result.kind === 'series-created') this.announceSeries(result);
     }
+  }
+
+  /** A session of a series may have taken the following ones with it: only the server knows. */
+  private afterDelete(event: EventDto): void {
+    if (event.seriesId) {
+      this.load();
+      this.snackBar.open('Suppression effectuée.', 'Fermer', {
+        duration: 4000,
+      });
+      return;
+    }
+    this.events.update((list) => list.filter((i) => i.event.id !== event.id));
+    this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
   }
 
   /** "Voir" opens the month of the first session; the stored view preference is left untouched. */

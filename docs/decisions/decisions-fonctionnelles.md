@@ -277,3 +277,18 @@ pas l'historique du raisonnement.
   vide tant que personne ne le coche) ; horaires déduits du référentiel équipes.
 - **Impact** : le bureau saisit « privé » sur les événements internes ; l'agenda dépend de la
   tenue des événements dans l'espace club ; l'endpoint est décrit par DT-051.
+
+### [DF-015] Séries d'entraînements : hebdomadaires, bornées, modifiables à partir d'une séance
+- 2026-11-01 · actée · liens : DF-003, DF-010, DF-014, DT-034, DT-047, DT-052 · arbitrage humain
+- **Décision** : à la création d'un entraînement, on peut répéter chaque semaine sur un ou plusieurs
+  jours, jusqu'à une date de fin obligatoire, au plus 366 jours après le début. Une modification ou
+  une suppression porte sur « cette séance » ou « cette séance et les suivantes », jamais sur les
+  précédentes. En groupe, seuls horaires, lieu, titre, notes et privé changent ; les retouches
+  individuelles sont écrasées. Une séance qui change d'équipe ou de type quitte la série.
+- **Pourquoi** : recréer chaque entraînement d'une saison, un dialogue par séance, décourage la
+  saisie dont dépendent l'espace club et l'agenda public.
+- **Écarté** : matchs récurrents (volet officiels et notifications par match) ; intervalle ou rythme
+  mensuel ; série sans fin ; calendrier de vacances ou dates à décocher (suppression après coup) ;
+  bouton « Prolonger » (nouvelle série) ; action « toute la série » ; marqueur visuel sur les séances.
+- **Impact** : une séance s'affiche comme tout événement et chacune figure sur l'agenda public si elle
+  n'est pas privée ; la série n'apparaît qu'au moment d'agir ; aucune notification à la création.

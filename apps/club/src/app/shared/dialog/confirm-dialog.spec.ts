@@ -38,7 +38,6 @@ describe('ConfirmDialog — choix', () => {
     const following = vi.fn(() => of(null));
     const data: ConfirmDialogData = {
       title: 'Supprimer cet entraînement ?',
-      destructive: true,
       confirmLabel: 'ignoré',
       choice: {
         initial: 'one',
@@ -118,16 +117,6 @@ describe('ConfirmDialog — choix', () => {
     button('confirm').click();
     fixture.detectChanges();
     expect(radios(el)[0].disabled).toBe(true);
-  });
-
-  it('marks the confirm button of a destructive dialog only', () => {
-    expect(withChoice().button('confirm').classList).toContain(
-      'confirm__destructive',
-    );
-    TestBed.resetTestingModule();
-    expect(
-      setup({ title: 'T', confirmLabel: 'OK' }).button('confirm').classList,
-    ).not.toContain('confirm__destructive');
   });
 });
 

@@ -42,8 +42,7 @@ import {
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { dateOf, formatDayFull, timeOf } from './calendar';
-import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import { eventDeleteConfirmation } from './event-delete-confirmation';
+import { openEventDelete } from './event-delete-confirmation';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -463,9 +462,11 @@ export class EventConsultationDialog {
   }
 
   protected askDelete(): void {
-    openConfirmDialog(
+    openEventDelete(
       this.dialog,
-      eventDeleteConfirmation(this.event, this.data.teamName, this.eventsApi),
+      this.event,
+      this.data.teamName,
+      this.eventsApi,
     ).subscribe((deleted) => {
       if (deleted) this.ref.close({ kind: 'deleted' });
     });

@@ -61,8 +61,7 @@ import {
   timeOf,
 } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
-import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
-import { eventDeleteConfirmation } from './event-delete-confirmation';
+import { openEventDelete } from './event-delete-confirmation';
 import { EventRepeatFields } from './event-repeat-fields';
 
 export interface EventDialogData {
@@ -630,13 +629,11 @@ export class EventDialog {
   protected askDelete(): void {
     const event = this.data.event;
     if (!event) return;
-    openConfirmDialog(
+    openEventDelete(
       this.dialog,
-      eventDeleteConfirmation(
-        event,
-        this.data.teamName(event.teamId),
-        this.eventsApi,
-      ),
+      event,
+      this.data.teamName(event.teamId),
+      this.eventsApi,
     ).subscribe((deleted) => {
       if (deleted) this.ref.close({ kind: 'deleted' });
     });

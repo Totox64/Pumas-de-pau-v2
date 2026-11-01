@@ -53,8 +53,6 @@ export interface ConfirmDialogData {
     readonly initial: string;
     readonly options: readonly ConfirmDialogChoice[];
   };
-  /** Confirm button in the danger colour. */
-  readonly destructive?: boolean;
   /**
    * Message shown in the dialog when `action` fails; `null` when the intent
    * is met anyway (e.g. already deleted elsewhere): the dialog then closes
@@ -164,7 +162,6 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
         mat-flat-button
         type="button"
         data-testid="confirm"
-        [class.confirm__destructive]="data.destructive"
         [disabled]="!canConfirm() || running()"
         [attr.aria-busy]="running() || null"
         (click)="confirm()"
@@ -267,10 +264,6 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
     .confirm__error {
       margin: 0;
       color: var(--mat-sys-error);
-    }
-    .confirm__destructive:not(:disabled) {
-      --mat-button-filled-container-color: var(--loss);
-      --mat-button-filled-label-text-color: var(--white);
     }
   `,
 })
