@@ -2,16 +2,17 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 import { AuthService } from './app/core/auth/auth.service';
+import { AppUpdateService } from './app/core/pwa/app-update.service';
 
 bootstrapApplication(App, appConfig)
   .then((appRef) => {
-    // Hydrate la session une fois, au vrai bootstrap (US-001) : hors DI de
-    // test (jamais exécuté par les specs, cf. décision AuthService — pas
-    // d'auto-hydratation dans le constructeur/APP_INITIALIZER pour ne pas
-    // polluer les TestBed qui réutilisent `appConfig.providers`). Couvre le
-    // cas nominal (chargement direct de l'app) ; `roleGuard` prend le
-    // relais pour un deep-link direct vers une route protégée avant que
-    // cette hydratation n'ait fini.
+    // Hydrates the session once, on the real bootstrap (US-001): outside the
+    // test DI (never run by the specs, see the AuthService decision: no
+    // self-hydration in the constructor/APP_INITIALIZER, so as not to pollute
+    // the TestBeds reusing `appConfig.providers`). Covers the nominal case
+    // (direct load of the app); `roleGuard` takes over for a direct deep link
+    // to a protected route before this hydration has finished.
     appRef.injector.get(AuthService).ensureHydrated().subscribe();
+    appRef.injector.get(AppUpdateService).start();
   })
   .catch((err) => console.error(err));

@@ -222,20 +222,26 @@ courant**, pas l'historique du raisonnement.
   déclare `"sideEffects": false` : ses modules restent sans effet de bord au
   chargement (déclarations seulement), sinon le tree-shaking les retire.
 
-### [DT-014] Stratégie de cache du service worker
-- 2026-08-16 · proposée, révisée 2026-10-25 (à acter ou escalader au prochain chantier de l'espace club) · liens : DT-007, DT-009, PO-T4
+### [DT-014] Stratégie de cache et mise à jour du service worker
+- 2026-08-16 · actée (révisée 2026-11-01) · liens : DT-007, DT-009, DT-022, PO-T4, PO-T10 · arbitrage humain
 - **Décision** : porte sur le service worker de l'**espace club**
-  (`apps/club`), la vitrine n'en a pas (DT-009). **network-first** sur les
-  appels API de contenu ; **cache-first** sur les assets versionnés
+  (`apps/club`), la vitrine n'en a pas (DT-009). Appels API jamais mis en
+  cache (toujours le réseau) ; **cache-first** sur les assets versionnés
   (JS/CSS/fonts/icônes) ; invalidation du service worker à chaque déploiement
   via le mécanisme standard `@angular/service-worker` (`ngsw.json` régénéré
   avec hashes à chaque build de prod), sans dispositif ad hoc. Pas d'usage
-  hors-ligne des données au-delà de l'app shell.
-- **Pourquoi** : concilier publication instantanée (DT-007) et cache PWA (DT-009).
-- **Écarté** : cache-first sur le contenu (casse la publication instantanée) ;
-  offline complet des données (hors périmètre).
+  hors-ligne des données au-delà de l'app shell. Une nouvelle version prête
+  (ou la version en cours irrécupérable) est signalée par une snack-bar
+  « Recharger » refermable, jamais par un rechargement automatique ; la
+  vérification se fait au retour au premier plan et toutes les heures.
+- **Pourquoi** : concilier publication instantanée (DT-007) et cache PWA
+  (DT-009) ; une PWA reprise d'arrière-plan ne vérifie rien d'elle-même.
+- **Écarté** : cache-first sur le contenu ; offline complet des données ;
+  rechargement automatique (perd une saisie) ; réaffichage après un toast (rare).
 - **Impact** : à vérifier en config réelle que Pages ne cache pas agressivement
-  `index.html` / `ngsw.json`.
+  `index.html` / `ngsw.json`. Dette assumée : un client qui n'a pas rechargé
+  garde l'ancien bundle, d'où une note de déploiement à chaque rupture de
+  contrat d'API.
 
 ### [DT-015] Layout Nx « integrated classique », build scripts pnpm approuvés explicitement
 - 2026-08-16 · actée · liens : DT-001, DT-013
@@ -974,12 +980,12 @@ courant**, pas l'historique du raisonnement.
 | PO-T1 | Worker unique vs séparés | Résolu → DT-011 |
 | PO-T2 | Relais réseaux sociaux Facebook/Instagram (API Meta : auth, app review, permissions) | Résolu → DT-049 (passe-plat + cache de bord) ; persistance différée |
 | PO-T3 | Production séparée (DT-008) | Différé, à rouvrir avant exploitation réelle ; hôtes `pumasdepau.com` / `club.pumasdepau.com`, autre zone (DT-024) |
-| PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Instruit par DT-014 (proposée) ; à acter ou escalader au prochain chantier de l'espace club ; offline au-delà de l'app shell ouvert |
+| PO-T4 | Offline et cache du service worker de l'espace club (DT-009) | Cache résolu → DT-014 ; offline au-delà de l'app shell ouvert |
 | PO-T5 | Thématisation Angular Material (palette club, densité, dark mode) | Résolu → DT-031 (charte : docs/features/theme-club.md) ; dark mode hors périmètre |
 | PO-T6 | Backend d'état distant | Résolu → DT-019 |
 | PO-T7 | Report des ids réels D1/KV dans `apps/api/wrangler.toml` (outputs Terraform) | Opérationnel, à faire avant le premier déploiement CD réel |
 | PO-T8 | Topologie front ↔ back | Résolu → DT-021, DT-024 |
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
-| PO-T10 | Mise à jour du service worker : aucun `SwUpdate`, une PWA ouverte garde l'ancien bundle jusqu'au redémarrage ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Dette, non traitée. Piste : `SwUpdate.versionUpdates` (`VERSION_READY` → proposer de recharger) ; d'ici là, note de déploiement à chaque rupture de contrat |
+| PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
 | PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`, `DELETE /players/:id`), et les fiches joueurs (`players`, table distincte) ne sont rattachées à aucun compte (`users.player_id` réservé, jamais renseigné) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; **fiches joueurs `players`** (nom, prénom, date de naissance ; mineurs sans prolongation) : la non-réinscription d'un compte ne les atteint pas, critère de purge propre à arbitrer avec le bureau (ex. fiche hors effectif ou non reconduite pour la saison) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge couvrant comptes **et** fiches joueurs, compte avant fiche si le lien `player_id` est un jour alimenté (sa clé bloquerait sinon la suppression de la fiche) (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
