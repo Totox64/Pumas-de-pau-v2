@@ -109,7 +109,9 @@
         { <mat-error>La fin est obligatoire.</mat-error> } @else if
         (form.controls.followingTimes.controls.endTime.hasError('endNotAfterStart'))
         {
-        <mat-error>La fin doit être postérieure au début.</mat-error>
+        <mat-error>Le même jour, la fin doit suivre le début.</mat-error>
+        } @if (endDayHint) {
+        <mat-hint>{{ endDayHint }}</mat-hint>
         }</mat-form-field
       >
       <mat-form-field appearance="outline" subscriptSizing="dynamic"
@@ -124,6 +126,9 @@
         (form.controls.followingTimes.controls.meetingTime.hasError('meetingAfterStart'))
         {
         <mat-error>Le rendez-vous doit précéder le début.</mat-error>
+        } @if (meetingDayHint &&
+        form.controls.followingTimes.controls.meetingTime.value) {
+        <mat-hint>{{ meetingDayHint }}</mat-hint>
         }</mat-form-field
       >
     </ng-container>
@@ -209,6 +214,7 @@
       [startDate]="startDate()"
       [(repeat)]="repeat"
       [(weekdays)]="weekdays"
+      [(daysFollowStart)]="daysFollowStart"
       [(until)]="until"
     />
     } @if (following()) {

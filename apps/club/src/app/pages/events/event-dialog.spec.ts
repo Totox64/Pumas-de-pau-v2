@@ -218,6 +218,22 @@ describe('EventDialog — série à la création', () => {
     });
   });
 
+  it('le jour coché d’office suit le début jusqu’à l’envoi, même après un passage par Match', () => {
+    const { fixture, c, http, el } = setup({ initialDate: '2026-09-02' });
+    repeatBox(el)?.click();
+    fixture.detectChanges();
+    pickType(fixture, c, 'match');
+    c['form'].controls.startsAt.setValue('2026-09-04T18:00');
+    pickType(fixture, c, 'entrainement');
+    c['until'].set('2026-09-18');
+    fixture.detectChanges();
+    expect(saveButton(el)?.textContent).toContain('Créer 3 entraînements');
+    saveButton(el)?.click();
+    expect(http.expectOne('/api/events/series').request.body.weekdays).toEqual([
+      5,
+    ]);
+  });
+
   it('« Répéter » coché puis type Match : création simple, sans jours ni fin', () => {
     const { fixture, c, http, el } = repeating();
     pickType(fixture, c, 'match');
@@ -419,6 +435,40 @@ describe('EventDialog — modifier une séance de série', () => {
     });
   });
 
+  it('« Suivantes » : signale une fin et un rendez-vous tombant un autre jour', () => {
+    const { el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-14T00:30',
+      meetingAt: '2027-01-12T20:00',
+    });
+    expect(el.textContent).toContain('Fin le lendemain du début.');
+    expect(el.textContent).toContain('Rendez-vous la veille du début.');
+  });
+
+  it('« Suivantes » : signale un écart de plusieurs jours', () => {
+    const { el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T18:00',
+      endsAt: '2027-01-15T19:30',
+      meetingAt: '2027-01-10T17:00',
+    });
+    expect(el.textContent).toContain('Fin 2 jours après le début.');
+    expect(el.textContent).toContain('Rendez-vous 3 jours avant le début.');
+  });
+
+  it('« Suivantes » : rien à signaler le jour même, ni sans rendez-vous', () => {
+    const { fixture, el } = following({
+      ...SESSION,
+      startsAt: '2027-01-13T23:00',
+      endsAt: '2027-01-13T23:30',
+      meetingAt: '2027-01-12T20:00',
+    });
+    expect(el.textContent).not.toContain('Fin le lendemain');
+    typeTime(fixture, el, 'following-meeting', '');
+    expect(el.textContent).not.toContain('Rendez-vous la veille');
+  });
+
   it('« Suivantes » : un rendez-vous vidé part à null', () => {
     const { fixture, http, el } = following();
     typeTime(fixture, el, 'following-meeting', '');
@@ -431,7 +481,7 @@ describe('EventDialog — modifier une séance de série', () => {
       'une fin avant le début',
       'following-end',
       '17:00',
-      'La fin doit être postérieure au début.',
+      'Le même jour, la fin doit suivre le début.',
     ],
     [
       'un rendez-vous après le début',

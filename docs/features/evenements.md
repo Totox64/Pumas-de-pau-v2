@@ -305,7 +305,8 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
 - **Créer une série** : dans le dialogue de **création** d'un entraînement,
   la case « Répéter chaque semaine » (« Mêmes horaires, même lieu, jusqu'à une
   date de fin. ») affiche les jours et « Jusqu'au * » (« 12 mois au plus après le
-  début », date minimale = jour de début). Le bouton devient « Créer N
+  début », date minimale = jour de début). Le jour de début est coché d'office et
+  suit la date de début tant qu'aucun jour n'a été touché. Le bouton devient « Créer N
   entraînements » (N calculé en direct) ; sans séance à créer (aucun jour coché,
   fin absente ou antérieure au début) il est désactivé, et au-delà du plafond un
   encart « Série trop longue » donne la date limite. Le bloc disparaît pour un
@@ -321,7 +322,9 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   `GET /events/:id/suivantes` ; sans réponse, les deux choix restent utilisables
   sans chiffres). En groupe, équipe, type et jour sont figés (« Jour : Inchangé »),
   seuls début, fin, rendez-vous (heures), lieu, titre, notes et privé se
-  modifient ; un récapitulatif rappelle que les modifications séance par séance
+  modifient ; une fin ou un rendez-vous tombant un autre jour que le début le
+  signale sous le champ (« Fin le lendemain du début. », « Rendez-vous la veille
+  du début. ») ; un récapitulatif rappelle que les modifications séance par séance
   seront remplacées et que les séances antérieures ne changent pas ; le bouton
   devient « Enregistrer N séances ». Envoie `PUT /events/:id/suivantes`.
 - **Supprimer une séance de série** : la confirmation (« Supprimer cet

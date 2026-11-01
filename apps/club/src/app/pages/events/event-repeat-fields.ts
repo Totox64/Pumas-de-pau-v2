@@ -1,4 +1,4 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, effect, input, model } from '@angular/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   seriesDates,
@@ -252,6 +252,12 @@ export class EventRepeatFields {
   /** End date as typed (`YYYY-MM-DD`), empty until entered. */
   readonly until = model.required<string>();
 
+  /**
+   * The preselected day follows the start date until a day is touched. Held by
+   * the parent, like `weekdays`: this block is destroyed for a match.
+   */
+  readonly daysFollowStart = model(false);
+
   protected readonly week = WEEK;
   protected readonly validUntil = computed(() => validLocalDate(this.until()));
   private readonly maxDate = computed(() => seriesUntilMax(this.startDate()));
@@ -277,11 +283,19 @@ export class EventRepeatFields {
     ),
   );
 
+  constructor() {
+    effect(() => {
+      if (this.daysFollowStart())
+        this.weekdays.set([weekdayOf(this.startDate())]);
+    });
+  }
+
   protected isChecked(day: number): boolean {
     return this.weekdays().includes(day);
   }
 
   protected toggleDay(day: number): void {
+    this.daysFollowStart.set(false);
     this.weekdays.update((days) =>
       days.includes(day) ? days.filter((d) => d !== day) : [...days, day],
     );
@@ -290,7 +304,9 @@ export class EventRepeatFields {
   /** Activating selects the start day, unless days were already chosen. */
   protected toggleRepeat(checked: boolean): void {
     this.repeat.set(checked);
-    if (checked && this.weekdays().length === 0)
+    if (checked && this.weekdays().length === 0) {
+      this.daysFollowStart.set(true);
       this.weekdays.set([weekdayOf(this.startDate())]);
+    }
   }
 }

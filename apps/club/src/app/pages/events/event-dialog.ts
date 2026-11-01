@@ -28,6 +28,7 @@ import {
   EVENT_TYPES,
   checkEventTimes,
   clubToday,
+  dayOffset,
   eventLabel,
   hasRole,
   sameRequirement,
@@ -176,6 +177,24 @@ function followingTimeRule(
   };
 }
 
+/** Only times are typed for the following sessions: a kept day gap must show. */
+function endDayGapLabel(event: EventDto): string | null {
+  const gap = dayOffset(dateOf(event.startsAt), dateOf(event.endsAt));
+  if (gap === 0) return null;
+  return gap === 1
+    ? 'Fin le lendemain du début.'
+    : `Fin ${gap} jours après le début.`;
+}
+
+function meetingDayGapLabel(event: EventDto): string | null {
+  if (!event.meetingAt) return null;
+  const gap = dayOffset(dateOf(event.meetingAt), dateOf(event.startsAt));
+  if (gap === 0) return null;
+  return gap === 1
+    ? 'Rendez-vous la veille du début.'
+    : `Rendez-vous ${gap} jours avant le début.`;
+}
+
 /**
  * Create / edit dialog for an event (design screen 03). A single
  * `POST /events` or `PUT /events/:id` (full replacement). Server errors are
@@ -321,6 +340,12 @@ export class EventDialog {
     meetingAt: string;
   } | null = null;
   protected readonly following = computed(() => this.scope() === 'following');
+  protected readonly endDayHint = this.data.event
+    ? endDayGapLabel(this.data.event)
+    : null;
+  protected readonly meetingDayHint = this.data.event
+    ? meetingDayGapLabel(this.data.event)
+    : null;
   /** `null` until loaded, or if unavailable: the labels then go without figures. */
   private readonly followingSessions = signal<FollowingSessionsDto | null>(
     null,
@@ -378,6 +403,7 @@ export class EventDialog {
   /** Series fields (DF-015): offered at creation of a training only. */
   protected readonly repeat = signal(false);
   protected readonly weekdays = signal<readonly number[]>([]);
+  protected readonly daysFollowStart = signal(false);
   protected readonly until = signal('');
   protected readonly showRepeat = computed(
     () => this.data.mode === 'create' && this.type() === 'entrainement',

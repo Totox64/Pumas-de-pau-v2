@@ -62,6 +62,30 @@ describe('EventRepeatFields', () => {
     expect(host.weekdays()).toEqual([5]);
   });
 
+  it('the preselected day follows the start date until a day is touched', () => {
+    const { fixture, host, el } = setup({ repeat: false });
+    host.weekdays.set([]);
+    fixture.detectChanges();
+    el.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    fixture.detectChanges();
+    host.startDate.set('2026-09-04');
+    fixture.detectChanges();
+    expect(host.weekdays()).toEqual([5]);
+  });
+
+  it('the chosen days no longer follow the start date once a day is touched', () => {
+    const { fixture, host, el, days } = setup({ repeat: false });
+    host.weekdays.set([]);
+    fixture.detectChanges();
+    el.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    fixture.detectChanges();
+    days()[0].click();
+    fixture.detectChanges();
+    host.startDate.set('2026-09-04');
+    fixture.detectChanges();
+    expect([...host.weekdays()].sort()).toEqual([1, 3]);
+  });
+
   it('lists the days from Monday to Sunday, named for screen readers', () => {
     const { days } = setup();
     expect(days().map((d) => d.textContent?.trim())).toEqual([

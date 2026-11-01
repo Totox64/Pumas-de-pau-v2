@@ -643,6 +643,13 @@ export const eventsRoute = new Hono<AppEnv>()
       input,
     );
     const event = await target.events.findById(target.session.id);
+    if (!event)
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
     return c.json({ event, count }, 200);
   })
   .delete('/events/:id/suivantes', anyRole, async (c) => {

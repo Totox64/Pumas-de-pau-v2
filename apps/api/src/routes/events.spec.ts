@@ -2142,6 +2142,28 @@ describe('/events/:id/suivantes', () => {
     expect(h.db.events.every((e) => e.location === null)).toBe(true);
   });
 
+  it('PUT répond 404 si la séance disparaît pendant l’écriture', async () => {
+    const h = harness();
+    const { coach, sessions } = await series(h);
+    const updateFollowing = EventRepository.prototype.updateFollowing;
+    const spy = vi
+      .spyOn(EventRepository.prototype, 'updateFollowing')
+      .mockImplementation(async function (this: EventRepository, ...args) {
+        const count = await updateFollowing.apply(this, args);
+        h.db.events.splice(1, 1);
+        return count;
+      });
+    const res = await coach(
+      `/api/events/${sessions[1].id}/suivantes`,
+      json('PUT', CHANGES),
+    );
+    spy.mockRestore();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({
+      error: { code: 'EVENT_NOT_FOUND' },
+    });
+  });
+
   it('DELETE retire la séance et les suivantes, garde les précédentes', async () => {
     const h = harness();
     const { coach, sessions } = await series(h);
