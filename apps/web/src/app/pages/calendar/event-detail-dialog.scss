@@ -2,6 +2,9 @@
 @use './event-dot';
 
 // Global (see event-detail-dialog.ts): every selector carries the prefix.
+// The controls follow the panel class, the mode chosen when the panel opened,
+// not the viewport: the panel keeps its mode when a tablet rotates. Spacing and
+// type sizes follow the viewport.
 .event-detail-panel {
   --mat-dialog-container-color: var(--white);
   --mat-dialog-container-shape: var(--radius-card);
@@ -44,7 +47,7 @@
   padding: var(--space-2);
   color: var(--ink);
 
-  @media (max-width: layout.$compact-max) {
+  .event-detail-panel--sheet & {
     display: none;
   }
 }
@@ -57,7 +60,7 @@
   border-radius: 999px;
   background: var(--grey-200);
 
-  @media (max-width: layout.$compact-max) {
+  .event-detail-panel--sheet & {
     display: block;
   }
 }
@@ -70,6 +73,9 @@
 
   @media (max-width: layout.$compact-max) {
     gap: 6px;
+  }
+
+  .event-detail-panel--sheet & {
     padding-right: 0;
   }
 }
@@ -150,7 +156,7 @@
     outline: var(--focus-ring);
   }
 
-  @media (max-width: layout.$compact-max) {
+  .event-detail-panel--sheet & {
     display: block;
   }
 }

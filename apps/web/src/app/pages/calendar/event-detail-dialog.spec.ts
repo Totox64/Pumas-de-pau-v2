@@ -18,10 +18,10 @@ const EVENT: PublicEventDto = {
 };
 
 describe('EventDetailDialog', () => {
-  function open(event: PublicEventDto) {
+  function open(event: PublicEventDto, compact = false) {
     const ref = TestBed.inject(MatDialog).open(
       EventDetailDialog,
-      eventDetailDialogConfig(event, false),
+      eventDetailDialogConfig(event, compact),
     );
     ref.afterClosed().subscribe();
     return ref;
@@ -94,6 +94,17 @@ describe('EventDetailDialog', () => {
     const title = content().querySelector('h2');
     expect(title?.id).toBeTruthy();
     expect(panel?.getAttribute('aria-labelledby')).toBe(title?.id);
+  });
+
+  it('la classe de la feuille englobe le contenu, seulement en compact', async () => {
+    const sheet = open(EVENT, true);
+    await settle(sheet);
+    expect(content().closest('.event-detail-panel--sheet')).not.toBeNull();
+    sheet.close();
+    await settle(sheet);
+
+    await settle(open(EVENT));
+    expect(content().closest('.event-detail-panel--sheet')).toBeNull();
   });
 
   it('rend le focus à l’élément déclencheur à la fermeture', async () => {

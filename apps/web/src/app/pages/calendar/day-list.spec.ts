@@ -62,6 +62,11 @@ describe('DayList', () => {
     expect(el.querySelector('mat-icon')).toBeNull();
   });
 
+  it('expose les événements du jour comme une liste', () => {
+    const { el } = setup('2026-11-05', [EVENT, { ...EVENT, id: 'e2' }]);
+    expect(el.querySelectorAll('ul[role="list"] > li > .item').length).toBe(2);
+  });
+
   it('émet openEvent au clic', () => {
     const { fixture, el } = setup('2026-11-05', [EVENT]);
     const opened: PublicEventDto[] = [];

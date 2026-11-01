@@ -69,6 +69,17 @@
   }
 }
 
+// `role="list"` in the template: Safari drops the list semantics of an element
+// with `list-style: none`.
+.day-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .item {
   display: flex;
   flex-direction: column;
