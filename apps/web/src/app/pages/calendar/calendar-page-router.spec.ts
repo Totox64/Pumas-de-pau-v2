@@ -7,7 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { clubToday, monthOf } from '@pumas/shared-contracts';
+import { addMonths, clubToday, monthOf } from '@pumas/shared-contracts';
 import { CalendarPage } from './calendar-page';
 
 describe('CalendarPage avec le vrai Router', () => {
@@ -78,6 +78,29 @@ describe('CalendarPage avec le vrai Router', () => {
     expect(location.path()).toBe('/calendrier');
     expect(selectValue(el)).toBe('Toutes les équipes');
     expect(el.querySelectorAll('.cell-event').length).toBe(2);
+  });
+
+  it('le lien « Calendrier » du menu garde le mois affiché, absent de l’URL', async () => {
+    const { harness, router, page, el } = await setup();
+    const http = TestBed.inject(HttpTestingController);
+
+    el.querySelector<HTMLElement>('[aria-label="Mois suivant"]')?.click();
+    harness.detectChanges();
+    TestBed.tick();
+    http
+      .expectOne((r) => r.params.get('month') === addMonths(month, 1))
+      .flush({ events: [], from: '', to: '' });
+    (page as unknown as { selectTeam(t: string | null): void }).selectTeam(
+      '12U',
+    );
+    harness.detectChanges();
+
+    await router.navigateByUrl('/calendrier');
+    harness.detectChanges();
+    TestBed.tick();
+    http.expectNone(() => true);
+    expect(selectValue(el)).toBe('Toutes les équipes');
+    expect(el.querySelector('.calendar__today')).not.toBeNull();
   });
 
   it('une navigation vers ?equipe=15U applique l’équipe de l’URL', async () => {

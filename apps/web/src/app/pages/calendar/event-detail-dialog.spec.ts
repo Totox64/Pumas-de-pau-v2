@@ -99,17 +99,20 @@ describe('EventDetailDialog', () => {
   it('rend le focus à l’élément déclencheur à la fermeture', async () => {
     const trigger = document.createElement('button');
     document.body.appendChild(trigger);
-    trigger.focus();
-    const ref = open(EVENT);
-    await settle(ref);
-    await firstValueFrom(ref.afterOpened());
-    await settle(ref);
-    expect(document.activeElement).not.toBe(trigger);
-    ref.close();
-    await firstValueFrom(ref.afterClosed());
-    await settle(ref);
-    expect(document.activeElement).toBe(trigger);
-    trigger.remove();
+    try {
+      trigger.focus();
+      const ref = open(EVENT);
+      await settle(ref);
+      await firstValueFrom(ref.afterOpened());
+      await settle(ref);
+      expect(document.activeElement).not.toBe(trigger);
+      ref.close();
+      await firstValueFrom(ref.afterClosed());
+      await settle(ref);
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      trigger.remove();
+    }
   });
 
   it.each([

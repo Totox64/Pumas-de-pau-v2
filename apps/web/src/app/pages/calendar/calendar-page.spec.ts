@@ -169,6 +169,73 @@ describe('CalendarPage', () => {
     expect(title(el)).toBe('Octobre 2026');
   });
 
+  it('onglet resté ouvert après le changement de mois : « Mois précédent » ne demande pas le mois écoulé', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    click(fixture, el, '[aria-label="Mois suivant"]');
+    expectMonth('2026-11').flush(response('2026-11', []));
+    fixture.detectChanges();
+
+    vi.setSystemTime(new Date('2026-11-01T13:05:00Z'));
+    click(fixture, el, '[aria-label="Mois précédent"]');
+    TestBed.tick();
+    http.expectNone((r) => r.url === URL);
+    expect(title(el)).toBe('Novembre 2026');
+    expect(
+      el
+        .querySelector('[aria-label="Mois précédent"]')
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(el.querySelector('.calendar__today')).toBeNull();
+  });
+
+  it('onglet resté ouvert après le changement de mois : « Aujourd’hui » ouvre le nouveau mois courant', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    click(fixture, el, '[aria-label="Mois suivant"]');
+    expectMonth('2026-11').flush(response('2026-11', []));
+    fixture.detectChanges();
+    click(fixture, el, '[aria-label="Mois suivant"]');
+    expectMonth('2026-12').flush(response('2026-12', []));
+    fixture.detectChanges();
+
+    vi.setSystemTime(new Date('2026-11-01T13:05:00Z'));
+    click(fixture, el, '.calendar__today');
+    expectMonth('2026-11').flush(response('2026-11', []));
+    fixture.detectChanges();
+    expect(title(el)).toBe('Novembre 2026');
+    expect(el.querySelector('.calendar__today')).toBeNull();
+  });
+
+  it('onglet resté ouvert après le changement de mois : « Aujourd’hui » sur le mois déjà affiché sélectionne aujourd’hui', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    click(fixture, el, '[aria-label="Mois suivant"]');
+    expectMonth('2026-11').flush(
+      response('2026-11', [
+        event({
+          id: 'e1',
+          startsAt: '2026-11-12T18:00',
+          endsAt: '2026-11-12T20:00',
+        }),
+      ]),
+    );
+    fixture.detectChanges();
+    expect(el.querySelector('.is-selected .day-number')?.textContent).toBe(
+      '12',
+    );
+
+    vi.setSystemTime(new Date('2026-11-05T13:05:00Z'));
+    click(fixture, el, '.calendar__today');
+    TestBed.tick();
+    fixture.detectChanges();
+    http.expectNone((r) => r.url === URL);
+    expect(el.querySelector('.is-selected .day-number')?.textContent).toBe('5');
+  });
+
   it('« Mois précédent » indisponible : le clic ne change rien et le focus reste sur le bouton', () => {
     const { fixture, el } = setup();
     expectMonth('2026-10').flush(response('2026-10', []));

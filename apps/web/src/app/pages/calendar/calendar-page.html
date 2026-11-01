@@ -84,7 +84,7 @@
 
       <app-calendar-grid
         [month]="month()"
-        [today]="today"
+        [today]="today()"
         [byDate]="byDate()"
         [selectedDay]="selectedDay()"
         [compact]="compact()"
@@ -99,7 +99,7 @@
       class="calendar__day-list"
       [date]="selectedDay()"
       [events]="dayEvents()"
-      [isToday]="selectedDay() === today"
+      [isToday]="selectedDay() === today()"
       [loading]="state().kind === 'loading'"
       (openEvent)="openEvent($event)"
     />

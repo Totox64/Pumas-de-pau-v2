@@ -18,6 +18,7 @@ import {
   formatMonthName,
   formatMonthTitle,
   monthOf,
+  publicCalendarMonths,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
 import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
@@ -61,12 +62,12 @@ export class CalendarPage {
     read: ElementRef<HTMLButtonElement>,
   });
 
-  protected readonly today = clubToday();
+  protected readonly today = signal(clubToday());
   protected readonly compact = injectIsCompact();
-  protected readonly month = signal(monthOf(this.today));
+  protected readonly month = signal(monthOf(this.today()));
   protected readonly state = signal<CalendarState>({ kind: 'loading' });
   protected readonly team = signal<TeamFilter>(ALL_TEAMS);
-  protected readonly selectedDay = signal(this.today);
+  protected readonly selectedDay = signal(this.today());
 
   protected readonly title = computed(() => {
     const { name, year } = formatMonthTitle(this.month());
@@ -77,7 +78,7 @@ export class CalendarPage {
     () => `${formatMonthName(this.month())} ${this.month().slice(0, 4)}`,
   );
   protected readonly navigation = computed(() =>
-    monthNavigation(this.month(), this.today),
+    monthNavigation(this.month(), this.today()),
   );
   private readonly loaded = computed(() => {
     const state = this.state();
@@ -106,7 +107,7 @@ export class CalendarPage {
     this.applyRouteTeam();
     // `selectTeam` writes the URL behind the Router's back, so a navigation to
     // the same page (the menu entry) is the only signal that the URL changed:
-    // the page shows what the URL says.
+    // the page shows the team the URL says.
     inject(Router)
       .events.pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -137,11 +138,13 @@ export class CalendarPage {
   }
 
   protected goToMonth(month: string | null): void {
-    if (month !== null) this.month.set(month);
+    if (month !== null) this.showMonth(month);
   }
 
   protected goToToday(): void {
-    this.month.set(monthOf(this.today));
+    this.showMonth(monthOf(clubToday()));
+    // Same month after a stale tab: `month` does not emit, the day stays stale.
+    this.resetSelectedDay();
     // This button disappears on the current month: keep the keyboard user in
     // the navigation.
     this.nextMonth().nativeElement.focus();
@@ -172,6 +175,14 @@ export class CalendarPage {
     );
   }
 
+  // A tab can stay open across a month change, and the API rejects a past month.
+  private showMonth(month: string): void {
+    const today = clubToday();
+    const { first } = publicCalendarMonths(today);
+    this.today.set(today);
+    this.month.set(month < first ? first : month);
+  }
+
   private applyRouteTeam(): void {
     const teamParam = this.route.snapshot.queryParamMap.get('equipe');
     if (teamParam === '') this.location.replaceState(CALENDAR_PATH, '');
@@ -180,7 +191,7 @@ export class CalendarPage {
 
   private resetSelectedDay(): void {
     this.selectedDay.set(
-      defaultSelectedDay(this.month(), this.today, [...this.byDate().keys()]),
+      defaultSelectedDay(this.month(), this.today(), [...this.byDate().keys()]),
     );
   }
 }
