@@ -159,6 +159,13 @@ describe('EventDialog — série à la création', () => {
     expect(repeatBox(edition.el)).toBeNull();
   });
 
+  it('le bloc se place juste au-dessus des notes', () => {
+    const { el } = setup();
+    const repeat = el.querySelector('[data-testid="repeat-fields"]');
+    const notes = el.querySelector('[formcontrolname="notes"]');
+    expect(repeat?.nextElementSibling?.contains(notes)).toBe(true);
+  });
+
   it('le bouton porte le nombre de séances', () => {
     const { el } = repeating();
     expect(saveButton(el)?.textContent).toContain('Créer 87 entraînements');
