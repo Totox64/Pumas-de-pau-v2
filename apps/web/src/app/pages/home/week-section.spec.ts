@@ -58,7 +58,7 @@ const RESPONSE: PublicEventsResponse = {
 
 describe('WeekSection', () => {
   let notifyResize: () => void;
-  let disconnect: ReturnType<typeof vi.fn>;
+  let disconnectSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -66,7 +66,7 @@ describe('WeekSection', () => {
     notifyResize = () => {
       throw new Error('no ResizeObserver created');
     };
-    disconnect = vi.fn();
+    disconnectSpy = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -74,7 +74,7 @@ describe('WeekSection', () => {
           notifyResize = callback;
         }
         observe = vi.fn();
-        disconnect = disconnect;
+        disconnect = disconnectSpy;
       },
     );
   });
@@ -255,9 +255,9 @@ describe('WeekSection', () => {
 
   it('la destruction du composant déconnecte l’observateur', () => {
     const { fixture } = answer(RESPONSE);
-    expect(disconnect).not.toHaveBeenCalled();
+    expect(disconnectSpy).not.toHaveBeenCalled();
     fixture.destroy();
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnectSpy).toHaveBeenCalledOnce();
   });
 
   it('les flèches suivent la largeur de la piste', () => {
