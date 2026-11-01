@@ -32,6 +32,105 @@ function setup(data: ConfirmDialogData) {
   return { fixture, el, close, button, ref };
 }
 
+describe('ConfirmDialog — choix', () => {
+  function withChoice() {
+    const one = vi.fn(() => of(null));
+    const following = vi.fn(() => of(null));
+    const data: ConfirmDialogData = {
+      title: 'Supprimer cet entraînement ?',
+      destructive: true,
+      confirmLabel: 'ignoré',
+      choice: {
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'Cette séance',
+            sub: 'Mercredi 13 janvier uniquement',
+            paragraphs: ['La séance est retirée.'],
+            confirmLabel: 'Supprimer',
+            action: one,
+          },
+          {
+            key: 'following',
+            label: 'Cette séance et les suivantes',
+            sub: '49 séances',
+            paragraphs: ['Les 49 séances sont retirées.'],
+            confirmLabel: 'Supprimer 49 séances',
+            action: following,
+          },
+        ],
+      },
+    };
+    return { ...setup(data), one, following };
+  }
+  const radios = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+
+  it('starts on the initial option, with its text and label', () => {
+    const { el, button } = withChoice();
+    expect(radios(el)).toHaveLength(2);
+    expect(radios(el)[0].checked).toBe(true);
+    expect(el.textContent).toContain('La séance est retirée.');
+    expect(el.textContent).not.toContain('Les 49 séances sont retirées.');
+    expect(button('confirm').textContent).toContain('Supprimer');
+    expect(button('confirm').textContent).not.toContain('49');
+  });
+
+  it('text and label follow the choice', () => {
+    const { fixture, el, button } = withChoice();
+    radios(el)[1].click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Les 49 séances sont retirées.');
+    expect(el.textContent).not.toContain('La séance est retirée.');
+    expect(button('confirm').textContent).toContain('Supprimer 49 séances');
+  });
+
+  it('runs the action of the chosen option only', () => {
+    const { fixture, el, button, one, following, close } = withChoice();
+    radios(el)[1].click();
+    fixture.detectChanges();
+    button('confirm').click();
+    expect(following).toHaveBeenCalledTimes(1);
+    expect(one).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('locks the choice while the action runs', () => {
+    const pending = new Subject<void>();
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'ignoré',
+      choice: {
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'A',
+            sub: '',
+            paragraphs: [],
+            confirmLabel: 'OK',
+            action: () => pending,
+          },
+        ],
+      },
+    });
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(radios(el)[0].disabled).toBe(true);
+  });
+
+  it('marks the confirm button of a destructive dialog only', () => {
+    expect(withChoice().button('confirm').classList).toContain(
+      'confirm__destructive',
+    );
+    TestBed.resetTestingModule();
+    expect(
+      setup({ title: 'T', confirmLabel: 'OK' }).button('confirm').classList,
+    ).not.toContain('confirm__destructive');
+  });
+});
+
 describe('ConfirmDialog', () => {
   it('shows the title, kicker, paragraphs, items and detail card', () => {
     const { el, button } = setup({

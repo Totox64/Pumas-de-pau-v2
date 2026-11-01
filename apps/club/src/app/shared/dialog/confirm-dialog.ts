@@ -9,6 +9,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
+import { ChoiceCards, type ChoiceCard } from './choice-cards';
 
 /** Bulleted consequence; `kept` marks what the action leaves in place. */
 export interface ConfirmDialogItem {
@@ -24,6 +25,12 @@ export interface ConfirmDialogDetail {
   readonly lines: readonly string[];
 }
 
+export interface ConfirmDialogChoice extends ChoiceCard {
+  readonly paragraphs: readonly string[];
+  readonly confirmLabel: string;
+  readonly action: () => Observable<unknown>;
+}
+
 export interface ConfirmDialogData {
   readonly title: string;
   /** Capitals line above the title; red with a red rule in the `danger` tone. */
@@ -37,6 +44,17 @@ export interface ConfirmDialogData {
   readonly confirmWord?: string;
   /** Run on confirm: the dialog stays open until it succeeds, then closes with `true`. */
   readonly action?: () => Observable<unknown>;
+  /**
+   * Several ways to confirm: cards after the detail card; the text, the button
+   * label and the action follow the chosen option and replace `paragraphs`,
+   * `confirmLabel` and `action`.
+   */
+  readonly choice?: {
+    readonly initial: string;
+    readonly options: readonly ConfirmDialogChoice[];
+  };
+  /** Confirm button in the danger colour. */
+  readonly destructive?: boolean;
   /**
    * Message shown in the dialog when `action` fails; `null` when the intent
    * is met anyway (e.g. already deleted elsewhere): the dialog then closes
@@ -56,6 +74,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
 @Component({
   selector: 'app-confirm-dialog',
   imports: [
+    ChoiceCards,
     MatButtonModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -74,8 +93,10 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       <h2 mat-dialog-title class="confirm__title">{{ data.title }}</h2>
     </div>
     <mat-dialog-content class="confirm__content">
-      @for (paragraph of data.paragraphs ?? []; track $index) {
-        <p class="confirm__text">{{ paragraph }}</p>
+      @if (!data.choice) {
+        @for (paragraph of data.paragraphs ?? []; track $index) {
+          <p class="confirm__text">{{ paragraph }}</p>
+        }
       }
       @if (data.items?.length) {
         <ul class="confirm__items">
@@ -102,6 +123,17 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
             <div class="confirm__meta">{{ line }}</div>
           }
         </div>
+      }
+      @if (data.choice; as choice) {
+        <app-choice-cards
+          [options]="choice.options"
+          [stacked]="true"
+          [disabled]="running()"
+          [(value)]="chosen"
+        />
+        @for (paragraph of option()?.paragraphs; track $index) {
+          <p class="confirm__text">{{ paragraph }}</p>
+        }
       }
       @if (data.confirmWord; as word) {
         <mat-form-field appearance="outline" class="confirm__field">
@@ -132,11 +164,12 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
         mat-flat-button
         type="button"
         data-testid="confirm"
+        [class.confirm__destructive]="data.destructive"
         [disabled]="!canConfirm() || running()"
         [attr.aria-busy]="running() || null"
         (click)="confirm()"
       >
-        {{ data.confirmLabel }}
+        {{ option()?.confirmLabel ?? data.confirmLabel }}
       </button>
     </mat-dialog-actions>
   `,
@@ -235,6 +268,10 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
       margin: 0;
       color: var(--mat-sys-error);
     }
+    .confirm__destructive:not(:disabled) {
+      --mat-button-filled-container-color: var(--loss);
+      --mat-button-filled-label-text-color: var(--white);
+    }
   `,
 })
 export class ConfirmDialog {
@@ -246,13 +283,17 @@ export class ConfirmDialog {
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly chosen = signal(this.data.choice?.initial ?? '');
+  protected readonly option = computed(() =>
+    this.data.choice?.options.find((o) => o.key === this.chosen()),
+  );
   protected readonly canConfirm = computed(
     () => !this.data.confirmWord || this.typed() === this.data.confirmWord,
   );
 
   protected confirm(): void {
     if (!this.canConfirm() || this.running()) return;
-    const action = this.data.action;
+    const action = this.option()?.action ?? this.data.action;
     if (!action) {
       this.close(true);
       return;
