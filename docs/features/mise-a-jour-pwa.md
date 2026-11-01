@@ -73,8 +73,10 @@ Pour le tester réellement (le service worker est inactif en `ng serve`) :
   `ngsw-worker.js`, `notifyClientsAboutVersionReady`).
 - `MatSnackBar` n'affiche qu'une snack-bar à la fois : un toast (« Profil
   enregistré. ») remplace la proposition, qui ne revient pas ; à l'inverse, la
-  proposition coupe un toast déjà affiché. Limite acceptée : le cas est rare et
-  la version s'applique au prochain lancement.
+  proposition coupe un toast déjà affiché. De même, « Nouvelle version
+  disponible » peut remplacer « L'application doit être rechargée » ; le bouton
+  « Recharger » reste proposé et règle le problème. Limites acceptées : ces cas
+  sont rares et la version s'applique au prochain lancement.
 - Pas de rechargement automatique, pas de notification hors de l'app.
 - Dépend du `ngsw.json` régénéré à chaque build de prod (DT-014).
 
