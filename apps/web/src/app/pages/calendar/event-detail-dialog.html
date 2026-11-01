@@ -1,12 +1,38 @@
-<h2 mat-dialog-title>{{ event.title }}</h2>
-<mat-dialog-content>
-  <p class="line">{{ typeLabel(event.type) }}</p>
-  <p class="line">{{ when }}</p>
-  <p class="line">{{ event.teamName }}</p>
-  @if (event.location) {
-  <p class="line place"><mat-icon>place</mat-icon>{{ event.location }}</p>
-  }
-</mat-dialog-content>
-<mat-dialog-actions>
-  <button mat-button type="button" mat-dialog-close>Fermer</button>
-</mat-dialog-actions>
+<div class="event-detail">
+  <button
+    mat-icon-button
+    type="button"
+    class="event-detail__close"
+    aria-label="Fermer"
+    mat-dialog-close
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+  <span class="event-detail__handle"></span>
+  <div class="event-detail__head">
+    <span class="event-detail__type-line"
+      ><span class="dot" [attr.data-type]="event.type"></span
+      ><span class="event-detail__type">{{ typeLabel(event.type) }}</span></span
+    >
+    <h2 class="event-detail__title" [id]="titleId">{{ event.title }}</h2>
+  </div>
+  <div class="event-detail__lines">
+    <span class="event-detail__line"
+      ><mat-icon class="event-detail__icon">event</mat-icon
+      ><span class="event-detail__line-text">{{ when }}</span></span
+    >
+    <span class="event-detail__line"
+      ><mat-icon class="event-detail__icon">group</mat-icon
+      ><span class="event-detail__line-text">{{ event.teamName }}</span></span
+    >
+    @if (event.location) {
+    <span class="event-detail__line"
+      ><mat-icon class="event-detail__icon">place</mat-icon
+      ><span class="event-detail__line-text">{{ event.location }}</span></span
+    >
+    }
+  </div>
+  <button type="button" class="event-detail__sheet-close" mat-dialog-close>
+    Fermer
+  </button>
+</div>

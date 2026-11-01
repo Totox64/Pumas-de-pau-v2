@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import type { PublicEventDto } from '@pumas/shared-contracts';
 import { CalendarGrid } from './calendar-grid';
 
-function event(id: string, startsAt: string): PublicEventDto {
+function event(
+  id: string,
+  startsAt: string,
+  overrides: Partial<PublicEventDto> = {},
+): PublicEventDto {
   return {
     id,
     type: 'entrainement',
@@ -11,6 +15,7 @@ function event(id: string, startsAt: string): PublicEventDto {
     startsAt,
     endsAt: startsAt.slice(0, 11) + '20:00',
     location: null,
+    ...overrides,
   };
 }
 
@@ -30,6 +35,7 @@ describe('CalendarGrid', () => {
       byDate?: ReadonlyMap<string, readonly PublicEventDto[]>;
       compact?: boolean;
       selectedDay?: string | null;
+      loading?: boolean;
     } = {},
   ) {
     const fixture = TestBed.createComponent(CalendarGrid);
@@ -38,91 +44,187 @@ describe('CalendarGrid', () => {
     fixture.componentRef.setInput('byDate', inputs.byDate ?? new Map());
     fixture.componentRef.setInput('selectedDay', inputs.selectedDay ?? null);
     fixture.componentRef.setInput('compact', inputs.compact ?? false);
+    fixture.componentRef.setInput('loading', inputs.loading ?? false);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, cells: el.querySelectorAll('.cell') };
+    const cell = (date: string) =>
+      el.querySelector<HTMLElement>(
+        `.cell[data-date="${date}"]`,
+      ) as HTMLElement;
+    return { fixture, el, cell, cells: el.querySelectorAll('.cell') };
   }
 
-  it('rend 42 cellules, les 6 premières hors du mois', () => {
-    const { cells } = setup();
-    expect(cells.length).toBe(42);
-    const outside = Array.from(cells).filter((c) =>
-      c.classList.contains('is-outside'),
+  it('rend une grille de 42 cases, dont les 6 premières hors du mois sans événement', () => {
+    const { el, cells } = setup();
+    expect(el.querySelector('.grid')?.getAttribute('role')).toBe('grid');
+    expect(el.querySelectorAll('[role="row"] [role="gridcell"]').length).toBe(
+      42,
     );
-    expect(outside.slice(0, 6).length).toBe(6);
+    expect(cells.length).toBe(42);
     expect(
       Array.from(cells)
         .slice(0, 6)
         .every((c) => c.classList.contains('is-outside')),
     ).toBe(true);
     expect(cells[6].classList).not.toContain('is-outside');
-    expect(cells[0].querySelector('button')).toBeNull();
   });
 
   it('marque aujourd’hui, le passé et le jour sélectionné', () => {
-    const { cells } = setup({ today: '2026-11-01', selectedDay: '2026-11-03' });
-    expect(cells[6].classList).toContain('is-today');
-    expect(cells[7].classList).not.toContain('is-past');
-    expect(cells[8].classList).toContain('is-selected');
-    const past = setup({ today: '2026-11-02' });
-    expect(past.cells[6].classList).toContain('is-past');
-    expect(past.cells[7].classList).not.toContain('is-past');
+    const { cell } = setup({
+      today: '2026-11-02',
+      selectedDay: '2026-11-03',
+    });
+    expect(cell('2026-11-02').classList).toContain('is-today');
+    expect(cell('2026-11-01').classList).toContain('is-past');
+    expect(cell('2026-11-02').classList).not.toContain('is-past');
+    expect(cell('2026-11-03').classList).toContain('is-selected');
   });
 
-  it('rend les en-têtes de colonnes abrégés', () => {
+  it('une case hors du mois n’est ni aujourd’hui ni passée', () => {
+    const { cell } = setup({ today: '2026-11-02' });
+    expect(cell('2026-10-31').classList).not.toContain('is-past');
+    const next = setup({ today: '2026-12-02' });
+    expect(next.cell('2026-12-02').classList).not.toContain('is-today');
+  });
+
+  it('nomme chaque jour et son nombre d’événements', () => {
+    const { cell } = setup({ byDate: fourEvents() });
+    expect(cell('2026-11-05').getAttribute('aria-label')).toBe(
+      'Jeudi 5 novembre, 4 événements',
+    );
+    expect(cell('2026-11-06').getAttribute('aria-label')).toBe(
+      'Vendredi 6 novembre',
+    );
+  });
+
+  it('en-têtes de colonnes en toutes lettres en largeur normale', () => {
     const { el } = setup();
-    const heads = el.querySelectorAll('[role="columnheader"]');
-    expect(heads.length).toBe(7);
-    expect(el.querySelector('.grid')?.getAttribute('role')).toBe('table');
-    expect(el.querySelectorAll('[role="cell"]').length).toBe(42);
-    expect(heads[0].querySelector('abbr')?.getAttribute('title')).toBe('Lundi');
+    const heads = Array.from(el.querySelectorAll('[role="columnheader"]'));
+    expect(heads.map((h) => h.textContent?.trim())).toEqual([
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+      'Dimanche',
+    ]);
+  });
+
+  it('en-têtes de colonnes sur deux lettres en compact, nommés en toutes lettres', () => {
+    const { el } = setup({ compact: true });
+    const heads = Array.from(el.querySelectorAll('[role="columnheader"]'));
+    expect(heads.map((h) => h.textContent?.trim())).toEqual([
+      'Lu',
+      'Ma',
+      'Me',
+      'Je',
+      'Ve',
+      'Sa',
+      'Di',
+    ]);
+    expect(heads[0].getAttribute('aria-label')).toBe('Lundi');
   });
 
   it('compact : 4 événements un même jour donnent 2 points et « +2 »', () => {
-    const { cells } = setup({ byDate: fourEvents(), compact: true });
-    const cell = cells[6 + 4];
-    expect(cell.querySelectorAll('.dot').length).toBe(2);
-    expect(cell.textContent).toContain('+2');
-    expect(cell.querySelector('.cell-event')).toBeNull();
+    const { cell } = setup({ byDate: fourEvents(), compact: true });
+    expect(cell('2026-11-05').querySelectorAll('.dot').length).toBe(2);
+    expect(cell('2026-11-05').textContent).toContain('+2');
+    expect(cell('2026-11-05').querySelector('.cell-event')).toBeNull();
   });
 
   it('compact : 3 événements donnent 3 points sans « + »', () => {
     const byDate = new Map([
       ['2026-11-05', [1, 2, 3].map((n) => event(`e${n}`, '2026-11-05T18:00'))],
     ]);
-    const { cells } = setup({ byDate, compact: true });
-    expect(cells[10].querySelectorAll('.dot').length).toBe(3);
-    expect(cells[10].textContent).not.toContain('+');
+    const { cell } = setup({ byDate, compact: true });
+    expect(cell('2026-11-05').querySelectorAll('.dot').length).toBe(3);
+    expect(cell('2026-11-05').textContent).not.toContain('+');
   });
 
-  it('étendu : 4 événements donnent 2 événements et « +2 » qui sélectionne le jour', () => {
-    const { fixture, cells } = setup({ byDate: fourEvents() });
+  it('étendu : un événement montre son heure, son point de type et son titre', () => {
+    const byDate = new Map([
+      [
+        '2026-11-05',
+        [
+          event('m', '2026-11-05T14:00', {
+            type: 'match',
+            title: 'Pumas – Anglet',
+            teamName: 'Baseball R1',
+          }),
+        ],
+      ],
+    ]);
+    const { cell } = setup({ byDate });
+    const button = cell('2026-11-05').querySelector('.cell-event');
+    expect(button?.querySelector('.cell-event-time')?.textContent).toContain(
+      '14:00',
+    );
+    expect(button?.querySelector('.dot')?.getAttribute('data-type')).toBe(
+      'match',
+    );
+    expect(button?.querySelector('.cell-event-title')?.textContent).toBe(
+      'Pumas – Anglet',
+    );
+    expect(button?.querySelector('.cell-event-team')?.textContent).toBe(
+      'Baseball R1',
+    );
+    expect(button?.getAttribute('aria-label')).toBe(
+      '14:00, Pumas – Anglet, Match, Baseball R1',
+    );
+  });
+
+  it('étendu : l’équipe déjà dans le titre n’est pas répétée', () => {
+    const byDate = new Map([
+      [
+        '2026-11-05',
+        [event('e', '2026-11-05T18:00', { title: 'Entraînement 12U' })],
+      ],
+    ]);
+    const { cell } = setup({ byDate });
+    expect(cell('2026-11-05').querySelector('.cell-event-team')).toBeNull();
+    expect(
+      cell('2026-11-05')
+        .querySelector('.cell-event')
+        ?.getAttribute('aria-label'),
+    ).toBe('18:00, Entraînement 12U, Entraînement');
+  });
+
+  it('étendu : 4 événements donnent 2 événements et « +2 », la case sélectionne le jour', () => {
+    const { fixture, cell } = setup({ byDate: fourEvents() });
     const selected: string[] = [];
     fixture.componentInstance.selectDay.subscribe((d) => selected.push(d));
-    const cell = cells[10];
-    expect(cell.querySelectorAll('.cell-event').length).toBe(2);
-    const more = cell.querySelector<HTMLButtonElement>('.cell-more');
+    expect(cell('2026-11-05').querySelectorAll('.cell-event').length).toBe(2);
+    const more = cell('2026-11-05').querySelector<HTMLElement>('.cell-more');
     expect(more?.textContent?.trim()).toBe('+2');
-    expect(more?.getAttribute('aria-label')).toBe(
-      'Voir les 4 événements du jeudi 5 novembre',
-    );
     more?.click();
     expect(selected).toEqual(['2026-11-05']);
   });
 
-  it('étendu : le clic sur un événement émet openEvent', () => {
-    const { fixture, cells } = setup({ byDate: fourEvents() });
+  it('le clic sur un événement sélectionne son jour et l’ouvre, une seule fois', () => {
+    const { fixture, cell } = setup({ byDate: fourEvents() });
+    const selected: string[] = [];
     const opened: PublicEventDto[] = [];
+    fixture.componentInstance.selectDay.subscribe((d) => selected.push(d));
     fixture.componentInstance.openEvent.subscribe((e) => opened.push(e));
-    cells[10].querySelector<HTMLButtonElement>('.cell-event')?.click();
+    cell('2026-11-05').querySelector<HTMLElement>('.cell-event')?.click();
     expect(opened.map((e) => e.id)).toEqual(['a']);
+    expect(selected).toEqual(['2026-11-05']);
   });
 
-  it('le bouton du jour émet selectDay', () => {
-    const { fixture, cells } = setup();
+  it('une case hors du mois ne sélectionne rien', () => {
+    const { fixture, cell } = setup();
     const selected: string[] = [];
     fixture.componentInstance.selectDay.subscribe((d) => selected.push(d));
-    cells[8].querySelector<HTMLButtonElement>('.day')?.click();
-    expect(selected).toEqual(['2026-11-03']);
+    cell('2026-10-31').click();
+    expect(selected).toEqual([]);
+  });
+
+  it('chargement : un squelette dans chaque case du mois, aucun en compact', () => {
+    const { el, cell } = setup({ loading: true });
+    expect(el.querySelectorAll('.cell-skeleton').length).toBe(30);
+    expect(cell('2026-10-31').querySelector('.cell-skeleton')).toBeNull();
+    const compact = setup({ loading: true, compact: true });
+    expect(compact.el.querySelector('.cell-skeleton')).toBeNull();
   });
 });

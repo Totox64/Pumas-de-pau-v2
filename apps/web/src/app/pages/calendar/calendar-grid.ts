@@ -1,20 +1,19 @@
 import { Component, computed, input, output } from '@angular/core';
+import { MonthDayCell, monthWeeks, visibleInDay } from '@pumas/event-calendar';
 import {
   WEEKDAYS_LONG,
-  WEEKDAYS_SHORT,
   formatDayLong,
-  monthCells,
   timeOf,
   typeLabel,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
 import { showTeam } from '../../shared/event-format';
-import { DAY_OVERFLOW_THRESHOLD, visibleInCell } from './calendar-state';
 
 const NO_EVENTS: readonly PublicEventDto[] = [];
 
 @Component({
   selector: 'app-calendar-grid',
+  imports: [MonthDayCell],
   templateUrl: './calendar-grid.html',
   styleUrl: './calendar-grid.scss',
 })
@@ -25,40 +24,30 @@ export class CalendarGrid {
     input.required<ReadonlyMap<string, readonly PublicEventDto[]>>();
   readonly selectedDay = input<string | null>(null);
   readonly compact = input(false);
+  readonly loading = input(false);
 
   readonly selectDay = output<string>();
   readonly openEvent = output<PublicEventDto>();
 
-  protected readonly weekdays = WEEKDAYS_SHORT.map((short, i) => ({
-    short,
-    long: WEEKDAYS_LONG[i],
-  }));
-  protected readonly typeLabel = typeLabel;
+  protected readonly weekdays = computed(() =>
+    WEEKDAYS_LONG.map((long) => ({
+      long,
+      label: this.compact() ? long.slice(0, 2) : long,
+    })),
+  );
   protected readonly timeOf = timeOf;
   protected readonly showTeam = showTeam;
 
-  protected readonly weeks = computed(() => {
-    const cells = monthCells(this.month()).map(({ date, inMonth }) => {
-      const events = inMonth
-        ? (this.byDate().get(date) ?? NO_EVENTS)
-        : NO_EVENTS;
-      const { shown, more } = visibleInCell(events);
-      return {
-        date,
-        inMonth,
-        day: Number(date.slice(8)),
-        count: events.length,
-        shown,
-        more,
-        // Compact mode: one dot per event up to the threshold, otherwise the
-        // same events as the extended cell followed by "+N".
-        dots: events.length <= DAY_OVERFLOW_THRESHOLD ? events : shown,
-      };
-    });
-    const weeks: (typeof cells)[] = [];
-    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-    return weeks;
-  });
+  protected readonly weeks = computed(() =>
+    monthWeeks(this.month(), this.today(), this.selectedDay()).map((week) =>
+      week.map((day) => {
+        const events = day.inMonth
+          ? (this.byDate().get(day.date) ?? NO_EVENTS)
+          : NO_EVENTS;
+        return { day, count: events.length, ...visibleInDay(events) };
+      }),
+    ),
+  );
 
   protected dayLabel(date: string, count: number): string {
     const label = formatDayLong(date);
@@ -66,8 +55,18 @@ export class CalendarGrid {
     return `${label}, ${count} événement${count > 1 ? 's' : ''}`;
   }
 
-  protected moreLabel(date: string, count: number): string {
-    const label = formatDayLong(date);
-    return `Voir les ${count} événements du ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  protected eventLabel(event: PublicEventDto): string {
+    const parts = [
+      timeOf(event.startsAt),
+      event.title,
+      typeLabel(event.type),
+      ...(showTeam(event) ? [event.teamName] : []),
+    ];
+    return parts.join(', ');
+  }
+
+  protected open(date: string, event: PublicEventDto): void {
+    this.selectDay.emit(date);
+    this.openEvent.emit(event);
   }
 }

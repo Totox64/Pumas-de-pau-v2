@@ -1,11 +1,7 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import {
-  formatDayLong,
-  typeLabel,
-  type PublicEventDto,
-} from '@pumas/shared-contracts';
-import { showTeam, timeRange } from '../../shared/event-format';
+import { typeLabel, type PublicEventDto } from '@pumas/shared-contracts';
+import { dayTitle, showTeam, timeRange } from '../../shared/event-format';
 
 @Component({
   selector: 'app-day-list',
@@ -14,12 +10,14 @@ import { showTeam, timeRange } from '../../shared/event-format';
   styleUrl: './day-list.scss',
 })
 export class DayList {
-  readonly date = input.required<string | null>();
+  readonly date = input.required<string>();
   readonly events = input.required<readonly PublicEventDto[]>();
+  readonly isToday = input(false);
+  readonly loading = input(false);
 
   readonly openEvent = output<PublicEventDto>();
 
-  protected readonly formatDayLong = formatDayLong;
+  protected readonly title = computed(() => dayTitle(this.date()));
   protected readonly typeLabel = typeLabel;
   protected readonly timeRange = timeRange;
   protected readonly showTeam = showTeam;

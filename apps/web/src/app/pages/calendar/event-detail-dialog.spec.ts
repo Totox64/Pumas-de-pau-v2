@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { PublicEventDto } from '@pumas/shared-contracts';
 import { firstValueFrom } from 'rxjs';
-import { EventDetailDialog } from './event-detail-dialog';
+import {
+  EventDetailDialog,
+  eventDetailDialogConfig,
+} from './event-detail-dialog';
 
 const EVENT: PublicEventDto = {
   id: 'e1',
@@ -16,9 +19,10 @@ const EVENT: PublicEventDto = {
 
 describe('EventDetailDialog', () => {
   function open(event: PublicEventDto) {
-    const ref = TestBed.inject(MatDialog).open(EventDetailDialog, {
-      data: event,
-    });
+    const ref = TestBed.inject(MatDialog).open(
+      EventDetailDialog,
+      eventDetailDialogConfig(event, false),
+    );
     ref.afterClosed().subscribe();
     return ref;
   }
@@ -39,22 +43,30 @@ describe('EventDetailDialog', () => {
   });
 
   function lines(): (string | undefined)[] {
-    return Array.from(content().querySelectorAll('.line')).map((line) =>
-      line.textContent?.trim(),
+    return Array.from(content().querySelectorAll('.event-detail__line')).map(
+      (line) => line.querySelector('.event-detail__line-text')?.textContent,
     );
   }
 
-  it('affiche titre, puis exactement type, date et horaire, équipe, sans ligne lieu', async () => {
+  function icons(): (string | null)[] {
+    return Array.from(content().querySelectorAll('mat-icon')).map(
+      (icon) => icon.textContent,
+    );
+  }
+
+  it('affiche le type avec son point, le titre, puis exactement la date et l’horaire et l’équipe, sans ligne lieu', async () => {
     await settle(open({ ...EVENT, title: 'Tournoi de Bizanos' }));
     expect(content().querySelector('h2')?.textContent).toBe(
       'Tournoi de Bizanos',
     );
-    expect(lines()).toEqual([
+    expect(content().querySelector('.event-detail__type')?.textContent).toBe(
       'Entraînement',
-      'Jeudi 5 novembre 2026 · 18:00 – 20:00',
-      '12U',
-    ]);
-    expect(content().querySelector('mat-icon')).toBeNull();
+    );
+    expect(content().querySelector('.dot')?.getAttribute('data-type')).toBe(
+      'entrainement',
+    );
+    expect(lines()).toEqual(['jeudi 5 novembre 2026 · 18:00 – 20:00', '12U']);
+    expect(icons()).toEqual(['close', 'event', 'group']);
   });
 
   it('affiche l’équipe même si le titre la contient', async () => {
@@ -65,8 +77,23 @@ describe('EventDetailDialog', () => {
 
   it('affiche le lieu avec son icône quand il existe', async () => {
     await settle(open({ ...EVENT, location: 'Stade de Bizanos' }));
-    expect(content().textContent).toContain('Stade de Bizanos');
-    expect(content().querySelector('mat-icon')?.textContent).toBe('place');
+    expect(lines()).toContain('Stade de Bizanos');
+    expect(icons()).toContain('place');
+  });
+
+  it('la croix est un bouton à icône Material', async () => {
+    await settle(open(EVENT));
+    expect(
+      content().querySelector('.event-detail__close')?.classList,
+    ).toContain('mat-mdc-icon-button');
+  });
+
+  it('le titre nomme le dialogue', async () => {
+    await settle(open(EVENT));
+    const panel = document.querySelector('mat-dialog-container');
+    const title = content().querySelector('h2');
+    expect(title?.id).toBeTruthy();
+    expect(panel?.getAttribute('aria-labelledby')).toBe(title?.id);
   });
 
   it('rend le focus à l’élément déclencheur à la fermeture', async () => {
@@ -85,15 +112,15 @@ describe('EventDetailDialog', () => {
     trigger.remove();
   });
 
-  it('le bouton « Fermer » ferme le panneau', async () => {
+  it.each([
+    ['la croix', '.event-detail__close'],
+    ['le bouton « Fermer » de la feuille', '.event-detail__sheet-close'],
+  ])('%s ferme le panneau', async (_label, selector) => {
     const ref = open(EVENT);
     await settle(ref);
     const closed = vi.fn();
     ref.beforeClosed().subscribe(closed);
-    const button = Array.from(content().querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === 'Fermer',
-    );
-    button?.click();
+    content().querySelector<HTMLElement>(selector)?.click();
     await settle(ref);
     expect(closed).toHaveBeenCalled();
   });
@@ -113,5 +140,31 @@ describe('EventDetailDialog', () => {
     );
     await settle(ref);
     expect(closed).toHaveBeenCalled();
+  });
+});
+
+describe('eventDetailDialogConfig', () => {
+  const data = EVENT;
+
+  it('centré sur 480 px en largeur normale, sans dépasser l’écran', () => {
+    const config = eventDetailDialogConfig(EVENT, false);
+    expect(config).toMatchObject({
+      data,
+      width: '480px',
+      maxWidth: 'calc(100vw - 32px)',
+      panelClass: 'event-detail-panel',
+      backdropClass: 'event-detail-backdrop',
+    });
+    expect(config.position).toBeUndefined();
+  });
+
+  it('feuille basse sur toute la largeur en compact', () => {
+    expect(eventDetailDialogConfig(EVENT, true)).toMatchObject({
+      data,
+      width: '100%',
+      maxWidth: '100%',
+      position: { bottom: '0' },
+      panelClass: ['event-detail-panel', 'event-detail-panel--sheet'],
+    });
   });
 });

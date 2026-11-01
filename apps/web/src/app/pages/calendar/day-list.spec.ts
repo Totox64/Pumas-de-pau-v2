@@ -13,10 +13,16 @@ const EVENT: PublicEventDto = {
 };
 
 describe('DayList', () => {
-  function setup(date: string | null, events: readonly PublicEventDto[]) {
+  function setup(
+    date: string,
+    events: readonly PublicEventDto[],
+    options: { isToday?: boolean; loading?: boolean } = {},
+  ) {
     const fixture = TestBed.createComponent(DayList);
     fixture.componentRef.setInput('date', date);
     fixture.componentRef.setInput('events', events);
+    fixture.componentRef.setInput('isToday', options.isToday ?? false);
+    fixture.componentRef.setInput('loading', options.loading ?? false);
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
@@ -27,10 +33,25 @@ describe('DayList', () => {
     const item = el.querySelector('.item') as HTMLElement;
     expect(item.textContent).toContain('18:00 – 20:00');
     expect(item.textContent).toContain('Match contre Tarbes');
-    expect(item.textContent).toContain('Match');
+    expect(item.querySelector('.item-type')?.textContent).toContain('Match');
+    expect(item.querySelector('.dot')?.getAttribute('data-type')).toBe('match');
     expect(item.textContent).toContain('15U');
     expect(item.textContent).toContain('Stade de Bizanos');
     expect(item.querySelector('mat-icon')?.textContent).toBe('place');
+  });
+
+  it('écrit l’ordinal du 1er du mois', () => {
+    const { el } = setup('2026-12-01', []);
+    expect(el.querySelector('h3')?.textContent).toBe('Mardi 1er décembre');
+  });
+
+  it('annonce « Aujourd’hui » au-dessus du jour courant seulement', () => {
+    const today = setup('2026-11-05', [], { isToday: true });
+    expect(today.el.querySelector('.day-list-today')?.textContent).toBe(
+      "Aujourd'hui",
+    );
+    const other = setup('2026-11-05', []);
+    expect(other.el.querySelector('.day-list-today')).toBeNull();
   });
 
   it('masque l’équipe déjà dans le titre et le lieu absent', () => {
@@ -57,9 +78,10 @@ describe('DayList', () => {
     );
   });
 
-  it('sans jour sélectionné : rien n’est affiché', () => {
-    const { el } = setup(null, []);
-    expect(el.textContent?.trim()).toBe('');
-    expect(el.querySelector('.day-list')).toBeNull();
+  it('chargement : un squelette, sans affirmer que le jour est vide', () => {
+    const { el } = setup('2026-11-05', [], { loading: true });
+    expect(el.querySelector('h3')?.textContent).toBe('Jeudi 5 novembre');
+    expect(el.querySelector('.day-list-skeleton')).not.toBeNull();
+    expect(el.querySelector('.day-list-empty')).toBeNull();
   });
 });

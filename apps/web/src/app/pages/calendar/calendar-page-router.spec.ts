@@ -51,8 +51,10 @@ describe('CalendarPage avec le vrai Router', () => {
     return { harness, router, navigate, navigateByUrl, page, el };
   }
 
-  const selectValue = (el: HTMLElement) =>
-    el.querySelector('.mat-mdc-select-value-text')?.textContent?.trim();
+  const selectValue = (el: HTMLElement) => {
+    const select = el.querySelector('select') as HTMLSelectElement;
+    return select.options[select.selectedIndex]?.text;
+  };
 
   it('choisir une équipe pose ?equipe= sans navigation du Router ; le lien « Calendrier » du menu remet l’état de l’URL (toutes les équipes)', async () => {
     const { harness, router, navigate, navigateByUrl, page, el } =

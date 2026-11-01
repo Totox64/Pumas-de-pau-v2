@@ -4,41 +4,269 @@
   @include layout.container;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  padding-block: var(--space-6);
+  gap: var(--space-8);
+  padding-block: var(--space-12) var(--space-24);
+
+  @media (max-width: layout.$compact-max) {
+    gap: 20px;
+    padding-block: var(--space-6) 40px;
+  }
+}
+
+// Wide: title above the month navigation, team at the far right. Compact: the
+// navigation takes a full row, then the team with "Aujourd'hui" beside it.
+.calendar__bar {
+  display: grid;
+  grid-template-columns: auto auto minmax(var(--space-8), 1fr) 260px;
+  row-gap: 20px;
+  align-items: center;
+
+  @media (max-width: layout.$compact-max) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 .calendar__title {
-  margin: 0;
-}
+  @include layout.page-h1;
+  grid-column: 1 / 4;
 
-.calendar__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  @media (max-width: layout.$compact-max) {
+    grid-column: 1 / -1;
+  }
 }
 
 .calendar__nav {
   display: flex;
+  grid-column: 1;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+
+  @media (max-width: layout.$compact-max) {
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+  }
 }
 
 .calendar__month {
-  min-width: 10ch;
+  width: 220px;
   margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   text-align: center;
+
+  @media (max-width: layout.$compact-max) {
+    flex: 1;
+    width: auto;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: -0.015em;
+  }
+}
+
+.calendar__arrow.mat-mdc-icon-button {
+  @include layout.outline-icon-button;
+  flex: none;
+
+  // `disabledInteractive`: the button keeps the keyboard focus when the month
+  // bound is reached. The icon and border fade, not the element, so the focus
+  // ring stays fully visible.
+  &[aria-disabled='true'] {
+    color: var(--ink);
+    background: transparent;
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+    cursor: default;
+
+    mat-icon {
+      opacity: 0.3;
+    }
+  }
+
+  @media (max-width: layout.$compact-max) {
+    @include layout.outline-icon-button-size(44px);
+  }
+}
+
+.calendar__today {
+  grid-column: 2;
+  height: 40px;
+  margin-left: var(--space-2);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--white);
+  background: var(--black);
+  border: 0;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+
+  &:hover {
+    box-shadow: inset 0 -3px 0 var(--pumas-gold);
+  }
+
+  @media (max-width: layout.$compact-max) {
+    grid-row: 3;
+    align-self: end;
+    height: var(--space-12);
+  }
+}
+
+.calendar__team {
+  display: flex;
+  flex-direction: column;
+  grid-column: 4;
+  grid-row: 1 / 3;
+  align-self: end;
+  gap: 6px;
+
+  @media (max-width: layout.$compact-max) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+}
+
+.calendar__team-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+
+.calendar__select {
+  position: relative;
+  display: block;
+}
+
+.calendar__select-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--white);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-card);
+  appearance: none;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  @media (max-width: layout.$compact-max) {
+    height: var(--space-12);
+    font-size: 16px;
+  }
+}
+
+.calendar__select-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  font-size: 22px;
+  color: var(--ink);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.calendar__today,
+.calendar__select-input,
+.calendar__reset {
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+// One column until the day list has room beside the grid.
+.calendar__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: var(--space-8);
+
+  @media (max-width: layout.$compact-max) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+.calendar__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  @media (max-width: layout.$compact-max) {
+    gap: 20px;
+  }
+}
+
+.calendar__day-list {
+  @media (min-width: layout.$wide-min) {
+    position: sticky;
+    top: calc(#{layout.$header-height-wide} + var(--space-6));
+  }
 }
 
 .calendar__banner {
   margin: 0;
-  color: var(--grey-700);
+  padding: var(--space-4) 20px;
+  font-size: 16px;
+  line-height: 24px;
+  background: var(--grey-50);
+  border-radius: var(--radius-card);
+
+  @media (max-width: layout.$compact-max) {
+    padding: 14px var(--space-4);
+    font-size: 15px;
+    line-height: 22px;
+  }
 }
 
-.calendar__body {
+.calendar__banner--action {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) 20px;
+
+  @media (max-width: layout.$compact-max) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: 14px var(--space-4);
+  }
+}
+
+.calendar__banner-text {
+  margin: 0;
+}
+
+.calendar__reset {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--white);
+    background: var(--black);
+  }
+
+  @media (max-width: layout.$compact-max) {
+    height: 44px;
+  }
 }

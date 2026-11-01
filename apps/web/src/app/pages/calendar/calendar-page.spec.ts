@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -5,7 +6,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EMPTY } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import type {
@@ -13,7 +14,10 @@ import type {
   PublicEventsResponse,
 } from '@pumas/shared-contracts';
 import { CalendarPage } from './calendar-page';
-import { EventDetailDialog } from './event-detail-dialog';
+import {
+  EventDetailDialog,
+  eventDetailDialogConfig,
+} from './event-detail-dialog';
 
 const URL = '/api/public/events';
 
@@ -52,11 +56,18 @@ describe('CalendarPage', () => {
     vi.useRealTimers();
   });
 
-  function setup(teamParam: string | null = null) {
+  function setup(teamParam: string | null = null, compact = false) {
     location = { replaceState: vi.fn() };
     dialog = { open: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            isMatched: () => compact,
+            observe: () => of({ matches: compact, breakpoints: {} }),
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Location, useValue: location },
@@ -100,20 +111,25 @@ describe('CalendarPage', () => {
   const banner = (el: HTMLElement) =>
     el.querySelector('.calendar__banner')?.textContent?.replace(/\s+/g, ' ');
 
-  async function chooseTeam(
+  const teamSelect = (el: HTMLElement) =>
+    el.querySelector('select') as HTMLSelectElement;
+
+  function chooseTeam(
     fixture: ComponentFixture<CalendarPage>,
     el: HTMLElement,
     label: string,
-  ): Promise<void> {
-    el.querySelector<HTMLElement>('.mat-mdc-select-trigger')!.click();
+  ): void {
+    const select = teamSelect(el);
+    const option = Array.from(select.options).find((o) => o.text === label);
+    select.value = (option as HTMLOptionElement).value;
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    const option = Array.from(
-      document.querySelectorAll<HTMLElement>('mat-option'),
-    ).find((o) => o.textContent?.trim() === label)!;
-    option.click();
-    fixture.detectChanges();
-    await settle(fixture);
   }
+
+  const selectedText = (el: HTMLElement) => {
+    const select = teamSelect(el);
+    return select.options[select.selectedIndex]?.text;
+  };
 
   async function settle(fixture: ComponentFixture<CalendarPage>) {
     fixture.detectChanges();
@@ -137,31 +153,63 @@ describe('CalendarPage', () => {
     const previous = el.querySelector<HTMLButtonElement>(
       '[aria-label="Mois précédent"]',
     )!;
-    expect(previous.disabled).toBe(true);
-    expect(el.textContent).not.toContain('Aujourd');
+    expect(previous.classList).toContain('mat-mdc-icon-button');
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    expect(el.querySelector('.calendar__today')).toBeNull();
 
     click(fixture, el, '[aria-label="Mois suivant"]');
     expectMonth('2026-11').flush(response('2026-11', []));
     fixture.detectChanges();
     expect(title(el)).toBe('Novembre 2026');
-    expect(previous.disabled).toBe(false);
+    expect(previous.hasAttribute('aria-disabled')).toBe(false);
 
-    const today = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Aujourd'),
-    )!;
-    today.click();
-    fixture.detectChanges();
+    click(fixture, el, '.calendar__today');
     expectMonth('2026-10').flush(response('2026-10', []));
     fixture.detectChanges();
     expect(title(el)).toBe('Octobre 2026');
   });
 
-  it('pendant le chargement : grille vide (en-têtes, numéros), navigation utilisable, aucun bandeau, aria-busy', () => {
+  it('« Mois précédent » indisponible : le clic ne change rien et le focus reste sur le bouton', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    const previous = el.querySelector<HTMLButtonElement>(
+      '[aria-label="Mois précédent"]',
+    )!;
+    previous.focus();
+    previous.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectNone((r) => r.url === URL);
+    expect(document.activeElement).toBe(previous);
+  });
+
+  it('« Aujourd’hui » disparaît sous le focus : le focus passe à « Mois suivant »', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    click(fixture, el, '[aria-label="Mois suivant"]');
+    expectMonth('2026-11').flush(response('2026-11', []));
+    fixture.detectChanges();
+    const today = el.querySelector<HTMLButtonElement>('.calendar__today')!;
+    today.focus();
+    today.click();
+    fixture.detectChanges();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    expect(el.querySelector('.calendar__today')).toBeNull();
+    expect(document.activeElement).toBe(
+      el.querySelector('[aria-label="Mois suivant"]'),
+    );
+  });
+
+  it('pendant le chargement : squelettes dans la grille et la liste, navigation utilisable, aucun bandeau, aria-busy', () => {
     const { fixture, el } = setup();
     expect(el.querySelectorAll('[role="columnheader"]').length).toBe(7);
     expect(el.querySelector('.day-number')?.textContent).toBeTruthy();
+    expect(el.querySelector('.cell-skeleton')).not.toBeNull();
     expect(el.querySelector('.calendar__banner')).toBeNull();
-    expect(el.querySelector('app-day-list')).toBeNull();
+    expect(el.querySelector('.day-list-skeleton')).not.toBeNull();
     expect(el.textContent).not.toContain('Aucun événement ce jour');
     expect(el.querySelector('.calendar__body')?.getAttribute('aria-busy')).toBe(
       'true',
@@ -169,7 +217,7 @@ describe('CalendarPage', () => {
     const next = el.querySelector<HTMLButtonElement>(
       '[aria-label="Mois suivant"]',
     )!;
-    expect(next.disabled).toBe(false);
+    expect(next.hasAttribute('aria-disabled')).toBe(false);
     expectMonth('2026-10').flush(response('2026-10', []));
     fixture.detectChanges();
     expect(el.querySelector('.calendar__body')?.getAttribute('aria-busy')).toBe(
@@ -207,8 +255,10 @@ describe('CalendarPage', () => {
     expect(el.querySelector('.calendar__banner')?.getAttribute('role')).toBe(
       'status',
     );
-    expect(el.querySelector('app-day-list')?.textContent?.trim()).toBe('');
-    expect(el.textContent).not.toContain('Aucun événement ce jour');
+    expect(el.querySelector('app-day-list h3')?.textContent).toBe(
+      'Dimanche 1er novembre',
+    );
+    expect(el.textContent).toContain('Aucun événement ce jour');
   });
 
   it('erreur 500 → message figé sans code, grille vide ; « Mois suivant » relance un appel et affiche sa réponse', () => {
@@ -226,7 +276,7 @@ describe('CalendarPage', () => {
     );
     expect(el.textContent).not.toContain('500');
     expect(el.querySelector('app-day-list')).toBeNull();
-    expect(el.querySelectorAll('[role="cell"]').length).toBe(35);
+    expect(el.querySelectorAll('[role="gridcell"]').length).toBe(35);
 
     click(fixture, el, '[aria-label="Mois suivant"]');
     expectMonth('2026-11').flush(
@@ -254,23 +304,21 @@ describe('CalendarPage', () => {
       ]),
     );
     await settle(fixture);
-    expect(
-      el.querySelector('.mat-mdc-select-value-text')?.textContent?.trim(),
-    ).toBe('Seniors féminines');
+    expect(selectedText(el)).toBe('Seniors féminines');
     expect(el.querySelectorAll('.cell-event').length).toBe(1);
 
-    await chooseTeam(fixture, el, '12U');
+    chooseTeam(fixture, el, '12U');
     expect(location.replaceState).toHaveBeenLastCalledWith(
       '/calendrier',
       'equipe=12U',
     );
     expect(el.querySelectorAll('.cell-event').length).toBe(1);
 
-    await chooseTeam(fixture, el, 'Toutes les équipes');
+    chooseTeam(fixture, el, 'Toutes les équipes');
     expect(location.replaceState).toHaveBeenLastCalledWith('/calendrier', '');
     expect(el.querySelectorAll('.cell-event').length).toBe(2);
 
-    await chooseTeam(fixture, el, 'Seniors féminines');
+    chooseTeam(fixture, el, 'Seniors féminines');
     expect(location.replaceState).toHaveBeenLastCalledWith(
       '/calendrier',
       'equipe=Seniors%20f%C3%A9minines',
@@ -296,9 +344,7 @@ describe('CalendarPage', () => {
       response('2026-10', [event({ id: 'a', teamName: '12U' })]),
     );
     await settle(fixture);
-    expect(
-      el.querySelector('.mat-mdc-select-value-text')?.textContent?.trim(),
-    ).toBe('Softball');
+    expect(selectedText(el)).toBe('Softball');
     expect(banner(el)).toContain(
       'Aucun événement pour Softball en octobre 2026.',
     );
@@ -319,7 +365,7 @@ describe('CalendarPage', () => {
     expectMonth('2026-10').flush(response('2026-10', []));
     fixture.detectChanges();
     const selectedLabel = () =>
-      el.querySelector('.is-selected .day')?.getAttribute('aria-label');
+      el.querySelector('.is-selected')?.getAttribute('aria-label');
     expect(selectedLabel()).toContain('31 octobre');
 
     click(fixture, el, '[aria-label="Mois suivant"]');
@@ -333,13 +379,7 @@ describe('CalendarPage', () => {
     expect(selectedLabel()).toContain('12 novembre');
     expect(el.querySelector('.item-title')?.textContent).toBe('Douze');
 
-    const days = Array.from(
-      el.querySelectorAll<HTMLButtonElement>('button.day'),
-    );
-    days
-      .find((d) => d.getAttribute('aria-label')?.includes('20 novembre'))!
-      .click();
-    fixture.detectChanges();
+    click(fixture, el, '.cell[data-date="2026-11-20"]');
     expect(selectedLabel()).toContain('20 novembre');
     expect(el.querySelector('.item-title')?.textContent).toBe('Vingt');
   });
@@ -350,7 +390,33 @@ describe('CalendarPage', () => {
     expectMonth('2026-10').flush(response('2026-10', [e]));
     fixture.detectChanges();
     click(fixture, el, '.item');
-    expect(dialog.open).toHaveBeenCalledWith(EventDetailDialog, { data: e });
+    expect(dialog.open).toHaveBeenCalledWith(
+      EventDetailDialog,
+      eventDetailDialogConfig(e, false),
+    );
+  });
+
+  it('en compact : la grille passe aux points et le détail s’ouvre en feuille basse', () => {
+    const { fixture, el } = setup(null, true);
+    const e = event({ id: 'a', title: 'Séance' });
+    expectMonth('2026-10').flush(response('2026-10', [e]));
+    fixture.detectChanges();
+    expect(el.querySelector('.cell .dot')).not.toBeNull();
+    expect(el.querySelector('.cell-event')).toBeNull();
+    click(fixture, el, '.item');
+    expect(dialog.open).toHaveBeenCalledWith(
+      EventDetailDialog,
+      eventDetailDialogConfig(e, true),
+    );
+  });
+
+  it('le jour courant de la liste est annoncé « Aujourd’hui », pas un autre', () => {
+    const { fixture, el } = setup();
+    expectMonth('2026-10').flush(response('2026-10', []));
+    fixture.detectChanges();
+    expect(el.querySelector('.day-list-today')).not.toBeNull();
+    click(fixture, el, '.cell[data-date="2026-10-30"]');
+    expect(el.querySelector('.day-list-today')).toBeNull();
   });
 
   it('aucun paramètre d’URL n’est posé au changement de mois, ; l’équipe est conservée', () => {
@@ -377,9 +443,7 @@ describe('CalendarPage', () => {
     await settle(fixture);
     expect(banner(el)).toContain('Aucun événement public en octobre 2026.');
     expect(el.querySelector('.calendar__banner button')).toBeNull();
-    expect(el.querySelector('mat-select')?.getAttribute('aria-disabled')).toBe(
-      'false',
-    );
+    expect(teamSelect(el).disabled).toBe(false);
   });
 
   it('la liste du jour est filtrée par équipe', () => {

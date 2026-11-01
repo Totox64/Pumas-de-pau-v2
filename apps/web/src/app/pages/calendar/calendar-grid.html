@@ -1,68 +1,62 @@
-<div class="grid" role="table">
-  <div class="row" role="row">
-    @for (day of weekdays; track $index) {
-    <div class="head" role="columnheader">
-      <abbr [attr.title]="day.long">{{ day.short }}</abbr>
-    </div>
-    }
-  </div>
-  @for (week of weeks(); track week[0].date) {
-  <div class="row" role="row">
-    @for (cell of week; track cell.date) {
-    <div
-      class="cell"
-      role="cell"
-      [class.is-outside]="!cell.inMonth"
-      [class.is-today]="cell.inMonth && cell.date === today()"
-      [class.is-past]="cell.inMonth && cell.date < today()"
-      [class.is-selected]="cell.inMonth && cell.date === selectedDay()"
+<div class="grid" role="grid" aria-label="Événements du mois">
+  <div class="weekdays" role="row">
+    @for (weekday of weekdays(); track weekday.long) {
+    <span class="weekday" role="columnheader" [attr.aria-label]="weekday.long"
+      >{{ weekday.label }}</span
     >
-      @if (cell.inMonth) {
-      <button
-        type="button"
-        class="day"
-        [attr.aria-label]="dayLabel(cell.date, cell.count)"
-        [attr.aria-pressed]="cell.date === selectedDay()"
-        (click)="selectDay.emit(cell.date)"
+    }
+  </div>
+  <div class="days" role="rowgroup">
+    @for (week of weeks(); track week[0].day.date) {
+    <div class="week" role="row">
+      @for (cell of week; track cell.day.date) {
+      <div
+        class="cell"
+        [pumasMonthDayCell]="cell.day"
+        [class.is-outside]="!cell.day.inMonth"
+        [class.is-today]="cell.day.inMonth && cell.day.isToday"
+        [class.is-past]="cell.day.inMonth && cell.day.isPast"
+        [class.is-selected]="cell.day.inMonth && cell.day.isSelected"
+        [attr.aria-label]="
+          cell.day.inMonth ? dayLabel(cell.day.date, cell.count) : null
+        "
+        (daySelect)="selectDay.emit($event)"
       >
-        <span class="day-number">{{ cell.day }}</span>
-        @if (compact()) {
-        <span class="dots" aria-hidden="true">
-          @for (event of cell.dots; track event.id) {
-          <span class="dot" [attr.data-type]="event.type"></span>
+        <div class="cell-content">
+          <span class="day-number">{{ cell.day.day }}</span>
+          @if (cell.day.inMonth) { @if (compact()) {
+          <span class="dots" aria-hidden="true">
+            @for (event of cell.shown; track event.id) {
+            <span class="dot" [attr.data-type]="event.type"></span>
+            } @if (cell.more) {
+            <span class="more">+{{ cell.more }}</span>
+            }
+          </span>
+          } @else { @for (event of cell.shown; track event.id) {
+          <button
+            type="button"
+            class="cell-event"
+            [attr.aria-label]="eventLabel(event)"
+            (click)="open(cell.day.date, event)"
+          >
+            <span class="cell-event-time"
+              ><span class="dot" [attr.data-type]="event.type"></span>{{
+              timeOf(event.startsAt) }}</span
+            >
+            <span class="cell-event-title">{{ event.title }}</span>
+            @if (showTeam(event)) {
+            <span class="cell-event-team">{{ event.teamName }}</span>
+            }
+          </button>
           } @if (cell.more) {
-          <span class="more">+{{ cell.more }}</span>
-          }
-        </span>
-        }
-      </button>
-      @if (!compact()) { @for (event of cell.shown; track event.id) {
-      <button
-        type="button"
-        class="cell-event"
-        [attr.data-type]="event.type"
-        (click)="openEvent.emit(event)"
-      >
-        <span class="cell-event-time">{{ timeOf(event.startsAt) }}</span>
-        <span class="cell-event-title">{{ event.title }}</span>
-        <span class="cell-event-meta">
-          {{ typeLabel(event.type) }} @if (showTeam(event)) {
-          <span class="cell-event-team">{{ event.teamName }}</span>
-          }
-        </span>
-      </button>
-      } @if (cell.more) {
-      <button
-        type="button"
-        class="cell-more"
-        [attr.aria-label]="moreLabel(cell.date, cell.count)"
-        (click)="selectDay.emit(cell.date)"
-      >
-        +{{ cell.more }}
-      </button>
-      } } }
+          <span class="cell-more">+{{ cell.more }}</span>
+          } @if (loading()) {
+          <span class="cell-skeleton"></span>
+          } } }
+        </div>
+      </div>
+      }
     </div>
     }
   </div>
-  }
 </div>

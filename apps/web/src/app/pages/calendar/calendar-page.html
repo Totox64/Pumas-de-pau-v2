@@ -1,11 +1,13 @@
 <section class="calendar">
-  <h1 class="calendar__title">Calendrier</h1>
-
   <div class="calendar__bar">
+    <h1 class="calendar__title">Calendrier</h1>
+
     <div class="calendar__nav">
       <button
         mat-icon-button
+        disabledInteractive
         type="button"
+        class="calendar__arrow"
         aria-label="Mois précédent"
         [disabled]="navigation().previous === null"
         (click)="goToMonth(navigation().previous)"
@@ -14,68 +16,91 @@
       </button>
       <h2 class="calendar__month" aria-live="polite">{{ title() }}</h2>
       <button
+        #nextMonth
         mat-icon-button
+        disabledInteractive
         type="button"
+        class="calendar__arrow"
         aria-label="Mois suivant"
         [disabled]="navigation().next === null"
         (click)="goToMonth(navigation().next)"
       >
         <mat-icon>chevron_right</mat-icon>
       </button>
-      @if (!navigation().isCurrent) {
-      <button mat-stroked-button type="button" (click)="goToToday()">
-        Aujourd'hui
-      </button>
-      }
     </div>
 
-    <mat-form-field class="calendar__team" subscriptSizing="dynamic">
-      <mat-label>Équipe</mat-label>
-      <mat-select
-        [value]="team()"
-        [disabled]="teams().length === 0"
-        [canSelectNullableOptions]="true"
-        (selectionChange)="selectTeam($event.value)"
-      >
-        <mat-option [value]="null">Toutes les équipes</mat-option>
-        @for (name of teams(); track name) {
-        <mat-option [value]="name">{{ name }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    @if (!navigation().isCurrent) {
+    <button type="button" class="calendar__today" (click)="goToToday()">
+      Aujourd'hui
+    </button>
+    }
+
+    <label class="calendar__team">
+      <span class="calendar__team-label">Équipe</span>
+      <span class="calendar__select">
+        <select
+          class="calendar__select-input"
+          [disabled]="teams().length === 0"
+          (change)="onTeamChange($event)"
+        >
+          <option value="" [selected]="team() === null">
+            Toutes les équipes
+          </option>
+          @for (name of teams(); track name) {
+          <option [value]="name" [selected]="name === team()">
+            {{ name }}
+          </option>
+          }
+        </select>
+        <mat-icon class="calendar__select-icon">expand_more</mat-icon>
+      </span>
+    </label>
   </div>
 
-  @switch (banner()) { @case ('month') {
-  <p class="calendar__banner" role="status">
-    Aucun événement public en {{ monthPhrase() }}.
-  </p>
-  } @case ('team') {
-  <p class="calendar__banner" role="status">
-    Aucun événement pour {{ team() }} en {{ monthPhrase() }}.
-    <button mat-button type="button" (click)="selectTeam(null)">
-      Toutes les équipes
-    </button>
-  </p>
-  } @case ('error') {
-  <p class="calendar__banner" role="alert">
-    Le calendrier est indisponible pour le moment.
-  </p>
-  } }
-
   <div class="calendar__body" [attr.aria-busy]="state().kind === 'loading'">
-    <app-calendar-grid
-      [month]="month()"
-      [today]="today"
-      [byDate]="byDate()"
-      [selectedDay]="selectedDay()"
-      [compact]="compact()"
-      (selectDay)="selectDay($event)"
-      (openEvent)="openEvent($event)"
-    />
-    @if (state().kind === 'ok') {
+    <div class="calendar__main">
+      @switch (banner()) { @case ('month') {
+      <p class="calendar__banner" role="status">
+        Aucun événement public en {{ monthPhrase() }}.
+      </p>
+      } @case ('team') {
+      <div class="calendar__banner calendar__banner--action" role="status">
+        <p class="calendar__banner-text">
+          Aucun événement pour {{ team() }} en {{ monthPhrase() }}.
+        </p>
+        <button
+          type="button"
+          class="calendar__reset"
+          (click)="selectTeam(null)"
+        >
+          Toutes les équipes
+        </button>
+      </div>
+      } @case ('error') {
+      <p class="calendar__banner" role="alert">
+        Le calendrier est indisponible pour le moment.
+      </p>
+      } }
+
+      <app-calendar-grid
+        [month]="month()"
+        [today]="today"
+        [byDate]="byDate()"
+        [selectedDay]="selectedDay()"
+        [compact]="compact()"
+        [loading]="state().kind === 'loading'"
+        (selectDay)="selectDay($event)"
+        (openEvent)="openEvent($event)"
+      />
+    </div>
+
+    @if (state().kind !== 'error') {
     <app-day-list
+      class="calendar__day-list"
       [date]="selectedDay()"
       [events]="dayEvents()"
+      [isToday]="selectedDay() === today"
+      [loading]="state().kind === 'loading'"
       (openEvent)="openEvent($event)"
     />
     }

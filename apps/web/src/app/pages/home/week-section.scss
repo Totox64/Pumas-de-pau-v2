@@ -84,20 +84,8 @@
   }
 }
 
-// Square 40 px outline buttons, inverted on hover.
 .week__arrow.mat-mdc-icon-button {
-  --mat-icon-button-state-layer-size: 40px;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  color: var(--ink);
-  border: 1.5px solid var(--ink);
-  border-radius: 3px;
-
-  &:hover {
-    color: var(--white);
-    background: var(--black);
-  }
+  @include layout.outline-icon-button;
 }
 
 .week__track {

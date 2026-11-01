@@ -66,6 +66,31 @@ $header-height-compact: 64px;
   }
 }
 
+// Size of an `outline-icon-button`, alone for a responsive override.
+@mixin outline-icon-button-size($size) {
+  --mat-icon-button-state-layer-size: #{$size};
+  width: $size;
+  height: $size;
+}
+
+// Square outline `mat-icon-button`, inverted on hover. Include in a selector
+// that also has `.mat-mdc-icon-button`, to outweigh Material's own rules.
+@mixin outline-icon-button($size: 40px) {
+  @include outline-icon-button-size($size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-card);
+
+  &:hover {
+    color: var(--white);
+    background: var(--black);
+  }
+}
+
 // Display title (60/62, 40/44 in compact).
 @mixin display {
   margin: 0;

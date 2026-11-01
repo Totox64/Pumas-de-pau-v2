@@ -1,12 +1,18 @@
 import { Location } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { groupByDate } from '@pumas/event-calendar';
 import {
   clubToday,
   formatMonthName,
@@ -19,15 +25,18 @@ import { PublicEventsApi } from '../../core/api/public-events-api';
 import { injectIsCompact } from '../../shared/breakpoints';
 import { CalendarGrid } from './calendar-grid';
 import {
+  ALL_TEAMS,
   defaultSelectedDay,
-  eventsByDate,
   filterByTeam,
   monthNavigation,
   teamOptions,
   type TeamFilter,
 } from './calendar-state';
 import { DayList } from './day-list';
-import { EventDetailDialog } from './event-detail-dialog';
+import {
+  EventDetailDialog,
+  eventDetailDialogConfig,
+} from './event-detail-dialog';
 
 type CalendarState =
   | { kind: 'loading' }
@@ -39,17 +48,7 @@ const NO_EVENTS: readonly PublicEventDto[] = [];
 
 @Component({
   selector: 'app-calendar-page',
-  imports: [
-    CalendarGrid,
-    DayList,
-    MatButton,
-    MatIconButton,
-    MatIcon,
-    MatFormField,
-    MatLabel,
-    MatSelect,
-    MatOption,
-  ],
+  imports: [CalendarGrid, DayList, MatIcon, MatIconButton],
   templateUrl: './calendar-page.html',
   styleUrl: './calendar-page.scss',
 })
@@ -58,13 +57,16 @@ export class CalendarPage {
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  private readonly nextMonth = viewChild.required('nextMonth', {
+    read: ElementRef<HTMLButtonElement>,
+  });
 
   protected readonly today = clubToday();
   protected readonly compact = injectIsCompact();
   protected readonly month = signal(monthOf(this.today));
   protected readonly state = signal<CalendarState>({ kind: 'loading' });
-  protected readonly team = signal<TeamFilter>(null);
-  protected readonly selectedDay = signal<string | null>(null);
+  protected readonly team = signal<TeamFilter>(ALL_TEAMS);
+  protected readonly selectedDay = signal(this.today);
 
   protected readonly title = computed(() => {
     const { name, year } = formatMonthTitle(this.month());
@@ -87,11 +89,12 @@ export class CalendarPage {
   private readonly filtered = computed(() =>
     filterByTeam(this.loaded(), this.team()),
   );
-  protected readonly byDate = computed(() => eventsByDate(this.filtered()));
-  protected readonly dayEvents = computed(() => {
-    const day = this.selectedDay();
-    return day === null ? NO_EVENTS : (this.byDate().get(day) ?? NO_EVENTS);
-  });
+  protected readonly byDate = computed(() =>
+    groupByDate(this.filtered(), (event) => event.startsAt),
+  );
+  protected readonly dayEvents = computed(
+    () => this.byDate().get(this.selectedDay()) ?? NO_EVENTS,
+  );
   protected readonly banner = computed(() => {
     const state = this.state();
     if (state.kind === 'error') return 'error';
@@ -139,6 +142,14 @@ export class CalendarPage {
 
   protected goToToday(): void {
     this.month.set(monthOf(this.today));
+    // This button disappears on the current month: keep the keyboard user in
+    // the navigation.
+    this.nextMonth().nativeElement.focus();
+  }
+
+  protected onTeamChange(event: Event): void {
+    const { value } = event.target as HTMLSelectElement;
+    this.selectTeam(value === '' ? ALL_TEAMS : value);
   }
 
   protected selectTeam(team: TeamFilter): void {
@@ -155,7 +166,10 @@ export class CalendarPage {
   }
 
   protected openEvent(event: PublicEventDto): void {
-    this.dialog.open(EventDetailDialog, { data: event });
+    this.dialog.open(
+      EventDetailDialog,
+      eventDetailDialogConfig(event, this.compact()),
+    );
   }
 
   private applyRouteTeam(): void {

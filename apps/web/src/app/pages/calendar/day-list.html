@@ -1,31 +1,32 @@
-@let day = date(); @if (day !== null) {
 <section class="day-list">
-  <h3 class="day-list-title">{{ formatDayLong(day) }}</h3>
-  @if (events().length === 0) {
-  <p class="day-list-empty">Aucun événement ce jour</p>
-  } @else {
-  <ul class="day-list-items">
-    @for (event of events(); track event.id) {
-    <li>
-      <button type="button" class="item" (click)="openEvent.emit(event)">
-        <span class="item-time"
-          >{{ timeRange(event.startsAt, event.endsAt) }}</span
-        >
-        <span class="item-title">{{ event.title }}</span>
-        <span class="item-meta">
-          <span class="item-type">{{ typeLabel(event.type) }}</span>
-          @if (showTeam(event)) {
-          <span class="item-team">{{ event.teamName }}</span>
-          } @if (event.location) {
-          <span class="item-place"
-            ><mat-icon>place</mat-icon>{{ event.location }}</span
-          >
-          }
-        </span>
-      </button>
-    </li>
+  <div class="day-list-head">
+    @if (isToday()) {
+    <span class="day-list-today">Aujourd'hui</span>
     }
-  </ul>
-  }
+    <h3 class="day-list-title">{{ title() }}</h3>
+  </div>
+  @if (loading()) {
+  <div class="day-list-skeleton"></div>
+  } @else if (events().length === 0) {
+  <p class="day-list-empty">Aucun événement ce jour</p>
+  } @else { @for (event of events(); track event.id) {
+  <button type="button" class="item" (click)="openEvent.emit(event)">
+    <span class="item-time">{{ timeRange(event.startsAt, event.endsAt) }}</span>
+    <span class="item-title">{{ event.title }}</span>
+    <span class="item-meta">
+      <span class="item-type"
+        ><span class="dot" [attr.data-type]="event.type"></span>{{
+        typeLabel(event.type) }}</span
+      >
+      @if (showTeam(event)) {
+      <span class="item-team">{{ event.teamName }}</span>
+      } @if (event.location) {
+      <span class="item-place"
+        ><mat-icon class="item-place-icon">place</mat-icon>{{ event.location
+        }}</span
+      >
+      }
+    </span>
+  </button>
+  } }
 </section>
-}
