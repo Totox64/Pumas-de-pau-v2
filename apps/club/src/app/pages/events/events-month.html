@@ -50,60 +50,61 @@
   </div>
 
   <div class="month__grid" role="grid">
-    @for (c of cells(); track c.date) {
-    <div
-      class="month__cell"
-      data-testid="cell"
-      role="gridcell"
-      [attr.tabindex]="c.inMonth ? 0 : -1"
-      [attr.data-date]="c.date"
-      [attr.data-in-month]="c.inMonth"
-      [class.month__cell--out]="!c.inMonth"
-      [class.month__cell--today]="c.date === today()"
-      [class.month__cell--selected]="c.date === selectedDay()"
-      [attr.aria-label]="formatDayLong(c.date)"
-      (click)="c.inMonth && dayClick.emit(c.date)"
-      (keydown.enter)="c.inMonth && dayClick.emit(c.date)"
-    >
-      <span class="month__num">{{ +c.date.slice(8, 10) }}</span>
-      @if (c.inMonth) { @if (compact()) { @let dots = dotsOf(c.date);
-      <span class="month__dots">
-        @for (i of dots.shown; track i.event.id) {
-        <span
-          class="month__dot"
-          data-testid="dot"
+    @for (week of weeks(); track week[0].date) {
+    <div class="month__week" role="row">
+      @for (c of week; track c.date) {
+      <div
+        class="month__cell"
+        data-testid="cell"
+        [pumasMonthDayCell]="c"
+        [attr.data-in-month]="c.inMonth"
+        [class.month__cell--out]="!c.inMonth"
+        [class.month__cell--today]="c.isToday"
+        [class.month__cell--selected]="c.isSelected"
+        [attr.aria-label]="formatDayLong(c.date)"
+        (daySelect)="dayClick.emit($event)"
+      >
+        <span class="month__num">{{ c.day }}</span>
+        @if (c.inMonth) { @if (compact()) { @let dots = dotsOf(c.date);
+        <span class="month__dots">
+          @for (i of dots.shown; track i.event.id) {
+          <span
+            class="month__dot"
+            data-testid="dot"
+            [attr.data-type]="i.event.type"
+            [attr.data-status]="statusOf(i)"
+            [class.month__dot--match]="i.event.type === 'match'"
+          ></span>
+          } @if (dots.more) {
+          <span class="month__more" data-testid="more">+{{ dots.more }}</span>
+          }
+        </span>
+        } @else { @for (i of eventsOf(c.date); track i.event.id) {
+        <button
+          type="button"
+          class="month__pill"
+          data-testid="pill"
           [attr.data-type]="i.event.type"
           [attr.data-status]="statusOf(i)"
-          [class.month__dot--match]="i.event.type === 'match'"
-        ></span>
-        } @if (dots.hidden) {
-        <span class="month__more" data-testid="more">+{{ dots.hidden }}</span>
-        }
-      </span>
-      } @else { @for (i of eventsOf(c.date); track i.event.id) {
-      <button
-        type="button"
-        class="month__pill"
-        data-testid="pill"
-        [attr.data-type]="i.event.type"
-        [attr.data-status]="statusOf(i)"
-        [class.month__pill--match]="i.event.type === 'match'"
-        (click)="pick($event, i)"
-      >
-        @if (i.event.isPrivate) {
-        <mat-icon
-          class="month__pill-private"
-          data-testid="private"
-          aria-label="Privé"
-          aria-hidden="false"
-          role="img"
-          >visibility_off</mat-icon
+          [class.month__pill--match]="i.event.type === 'match'"
+          (click)="pick($event, i)"
         >
-        } @if (pillIconOf(i); as icon) {
-        <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
-        timeOf(i.event.startsAt) }} {{ label(i.event) }}
-      </button>
-      } } }
+          @if (i.event.isPrivate) {
+          <mat-icon
+            class="month__pill-private"
+            data-testid="private"
+            aria-label="Privé"
+            aria-hidden="false"
+            role="img"
+            >visibility_off</mat-icon
+          >
+          } @if (pillIconOf(i); as icon) {
+          <mat-icon class="month__state">{{ icon }}</mat-icon> }{{
+          timeOf(i.event.startsAt) }} {{ label(i.event) }}
+        </button>
+        } } }
+      </div>
+      }
     </div>
     }
   </div>
