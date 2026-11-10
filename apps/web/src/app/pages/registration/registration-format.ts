@@ -17,10 +17,11 @@ export function salesEndPhrase(salesEndAt: string): string {
 export function documentMeta(document: PublicRegistrationDocumentDto): string {
   const type = document.extension.toUpperCase();
   const bytes = document.sizeBytes;
+  const kilobytes = Math.max(1, Math.round(bytes / 1000));
   const size =
-    bytes >= 1_000_000
+    kilobytes >= 1000
       ? `${(bytes / 1_000_000).toFixed(1).replace('.', ',')} Mo`
-      : `${Math.max(1, Math.round(bytes / 1000))} ko`;
+      : `${kilobytes} ko`;
   return `${type} · ${size}`;
 }
 

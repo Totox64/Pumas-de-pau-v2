@@ -36,6 +36,17 @@ describe('garde-fou iframe (DT-054)', () => {
     expect(tagIsSafe('<iframe [src]="frameSrc()" title="t">')).toBe(true);
   });
 
+  it('le balayage trouve des fichiers dont l’iframe de la page Inscription', () => {
+    expect(files.length).toBeGreaterThan(0);
+    const frame = files.find((f) =>
+      f.endsWith(join('app', 'pages', 'registration', 'helloasso-frame.html')),
+    );
+    expect(frame).toBeDefined();
+    expect(iframeTags(readFileSync(frame as string, 'utf-8'))).not.toHaveLength(
+      0,
+    );
+  });
+
   it('seuls les fichiers de pages/registration contiennent une iframe', () => {
     const outside = files
       .filter((f) => iframeTags(readFileSync(f, 'utf-8')).length > 0)

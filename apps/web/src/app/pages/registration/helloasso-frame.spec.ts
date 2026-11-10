@@ -131,16 +131,17 @@ describe('HelloAssoFrame', () => {
       expect(root.querySelectorAll('iframe')).toHaveLength(1);
     });
 
-    it('n’écoute plus après la destruction', () => {
+    it('n’écoute plus après la destruction : le même gestionnaire est retiré', () => {
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
       const { fixture } = render();
-      const spy = vi.spyOn(window, 'removeEventListener');
+      const added = add.mock.calls.find(([type]) => type === 'message');
+      expect(added).toBeDefined();
       fixture.destroy();
-      expect(spy).toHaveBeenCalledWith(
-        'message',
-        expect.any(Function),
-        undefined,
-      );
-      spy.mockRestore();
+      const removed = remove.mock.calls.find(([type]) => type === 'message');
+      expect(removed?.[1]).toBe(added?.[1]);
+      add.mockRestore();
+      remove.mockRestore();
     });
   });
 });

@@ -98,7 +98,7 @@ describe('Documents à télécharger', () => {
     expect(page.root.querySelector('h2')?.textContent?.trim()).toBe(
       'Documents à télécharger',
     );
-    expect(page.root.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(page.root.querySelector('section[aria-busy="true"]')).not.toBeNull();
     expect(page.root.querySelector('.skeleton')).not.toBeNull();
   });
 });

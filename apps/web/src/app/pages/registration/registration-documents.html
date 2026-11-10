@@ -1,5 +1,5 @@
 @let current = state(); @if (current.kind !== 'ready' ||
-current.documents.length) {
+current.documents.length > 0) {
 <section
   aria-labelledby="registration-documents-title"
   [attr.aria-busy]="current.kind === 'loading'"

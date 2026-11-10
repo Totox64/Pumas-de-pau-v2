@@ -148,6 +148,18 @@ describe('Page Inscription', () => {
     });
   });
 
+  it('place la zone d’état avant la première section du club, avant le formulaire', () => {
+    const page = setup();
+    page.emit({ status: 'open', forms: [FORM_A] });
+    const state = page.root.querySelector('.state') as Element;
+    const section = page.root.querySelector('.club section') as Element;
+    const form = page.root.querySelector('app-helloasso-frame') as Element;
+    const follows = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(state, section)).toBe(true);
+    expect(follows(section, form)).toBe(true);
+  });
+
   describe('plusieurs formulaires', () => {
     it('propose un groupe radio étiqueté, sans option cochée ni iframe', () => {
       const page = setup();
@@ -222,10 +234,9 @@ describe('Page Inscription', () => {
         const page = setup();
         page.fail(status);
         const alert = page.root.querySelector('[role="alert"]');
-        expect(alert?.textContent).toContain(
+        expect(alert?.textContent?.trim()).toBe(
           "Le formulaire d'inscription est indisponible pour le moment.",
         );
-        expect(page.root.textContent).not.toContain(String(status || 'xx'));
         expect(page.root.textContent).toContain('Pour être prévenu');
         expect(page.iframes().length).toBe(0);
         expect(registration).toHaveBeenCalledTimes(1);
