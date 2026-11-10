@@ -6,6 +6,7 @@ import { RegistrationApi } from '../../core/api/registration-api';
 import { ContentBlocks } from '../../shared/content/content-blocks';
 import { SITE_DATA } from '../../shared/site-data';
 import { HelloAssoFrame } from './helloasso-frame';
+import { RegistrationDocuments } from './registration-documents';
 import { salesEndPhrase } from './registration-format';
 import { REGISTRATION_SECTIONS } from './registration.content';
 
@@ -20,7 +21,12 @@ type RegistrationState =
 
 @Component({
   selector: 'app-registration-page',
-  imports: [ContentBlocks, HelloAssoFrame, NgTemplateOutlet],
+  imports: [
+    ContentBlocks,
+    HelloAssoFrame,
+    NgTemplateOutlet,
+    RegistrationDocuments,
+  ],
   templateUrl: './registration-page.html',
   styleUrl: './registration-page.scss',
 })

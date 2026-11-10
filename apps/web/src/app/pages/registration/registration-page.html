@@ -43,7 +43,9 @@
     <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
     <app-content-blocks [blocks]="s.blocks" />
   </section>
-  } @if (displayedForm(); as form) {
+  @if (s.id === 'avant') {
+  <app-registration-documents />
+  } } @if (displayedForm(); as form) {
   <app-helloasso-frame [form]="form" />
   }
 </section>

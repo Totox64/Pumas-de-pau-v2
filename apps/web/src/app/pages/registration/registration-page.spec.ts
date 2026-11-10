@@ -4,13 +4,14 @@ import type {
   PublicRegistrationDto,
   PublicRegistrationFormDto,
 } from '@pumas/shared-contracts';
-import { Subject } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { RegistrationApi } from '../../core/api/registration-api';
 import { DEFAULT_SITE_DATA, SITE_DATA } from '../../shared/site-data';
 import { RegistrationPage } from './registration-page';
 
 const CLUB_TITLES = [
   'Avant de vous inscrire',
+  'Documents à télécharger',
   'Après le paiement',
   'Une question ?',
 ];
@@ -32,13 +33,31 @@ const FORM_B: PublicRegistrationFormDto = {
 describe('Page Inscription', () => {
   let response$: Subject<PublicRegistrationDto>;
   let registration: ReturnType<typeof vi.fn>;
+  let documents: ReturnType<typeof vi.fn>;
 
-  function setup(email: string | null = DEFAULT_SITE_DATA.email ?? null) {
+  function setup(
+    email: string | null = DEFAULT_SITE_DATA.email ?? null,
+    documentsFail = false,
+  ) {
     response$ = new Subject<PublicRegistrationDto>();
     registration = vi.fn(() => response$);
+    documents = vi.fn(() =>
+      documentsFail
+        ? throwError(() => new Error('boom'))
+        : of({
+            documents: [
+              {
+                fileName: 'Charte du club.pdf',
+                label: 'Charte du club',
+                extension: 'pdf',
+                sizeBytes: 104_000,
+              },
+            ],
+          }),
+    );
     TestBed.configureTestingModule({
       providers: [
-        { provide: RegistrationApi, useValue: { registration } },
+        { provide: RegistrationApi, useValue: { registration, documents } },
         {
           provide: SITE_DATA,
           useValue: { ...DEFAULT_SITE_DATA, email: email ?? undefined },
@@ -63,6 +82,7 @@ describe('Page Inscription', () => {
         Array.from(root.querySelectorAll('h2')).map((h) =>
           h.textContent?.trim(),
         ),
+      documents,
       iframes: () => root.querySelectorAll('iframe'),
       radios: () =>
         Array.from(
@@ -218,6 +238,30 @@ describe('Page Inscription', () => {
         'indisponible',
       );
       expect(page.iframes().length).toBe(0);
+    });
+  });
+
+  describe('documents à télécharger', () => {
+    it('reste affiché quand les formulaires sont fermés ou indisponibles', () => {
+      const closed = setup();
+      closed.emit({ status: 'closed' });
+      expect(closed.h2s()).toEqual(CLUB_TITLES);
+      expect(
+        closed.root.querySelectorAll('a[href*="/documents/"]').length,
+      ).toBe(1);
+      TestBed.resetTestingModule();
+      const unavailable = setup();
+      unavailable.fail(503);
+      expect(unavailable.h2s()).toEqual(CLUB_TITLES);
+    });
+
+    it('n’empêche pas l’iframe du formulaire quand documents() échoue', () => {
+      const page = setup(undefined, true);
+      page.emit({ status: 'open', forms: [FORM_A] });
+      expect(page.iframes().length).toBe(1);
+      expect(page.root.textContent).toContain(
+        'Les documents sont indisponibles pour le moment.',
+      );
     });
   });
 });
