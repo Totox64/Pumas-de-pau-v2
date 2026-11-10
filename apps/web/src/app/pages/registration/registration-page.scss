@@ -1,0 +1,10 @@
+@use '../../shared/styles/layout';
+
+.registration {
+  @include layout.container;
+  padding-block: var(--space-16);
+}
+
+h1 {
+  @include layout.page-h1;
+}
