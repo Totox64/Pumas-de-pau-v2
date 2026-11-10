@@ -33,6 +33,17 @@ import type { SessionData } from './auth/session';
  * - `META_FACEBOOK_PAGE_ID` / `META_INSTAGRAM_ACCOUNT_ID` → public
  *   identifiers of the Page and of the professional account. Not secret:
  *   `[vars]`.
+ * - `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` → HelloAsso API
+ *   credentials reading the open membership forms (`registration/`, DT-054).
+ *   **Worker secrets per environment** (`wrangler secret put
+ *   HELLOASSO_CLIENT_ID --env <dev|staging>`, same for the secret,
+ *   `.dev.vars` locally), never in `[env.*.vars]`. Optional: when absent
+ *   `GET /api/public/registration` answers 503 "not configured".
+ * - `HELLOASSO_ORGANIZATION_SLUG` → public slug of the club on HelloAsso.
+ *   Not secret: `[vars]`.
+ * - `HELLOASSO_API_BASE_URL` → HelloAsso API origin (sandbox:
+ *   `https://api.helloasso-sandbox.com`). Not secret: `[vars]`; defaults to
+ *   `HELLOASSO_DEFAULT_API_BASE_URL`.
  */
 export interface Bindings {
   readonly DB: D1Database;
@@ -46,6 +57,10 @@ export interface Bindings {
   readonly META_PAGE_ACCESS_TOKEN?: string;
   readonly META_FACEBOOK_PAGE_ID: string;
   readonly META_INSTAGRAM_ACCOUNT_ID: string;
+  readonly HELLOASSO_CLIENT_ID?: string;
+  readonly HELLOASSO_CLIENT_SECRET?: string;
+  readonly HELLOASSO_ORGANIZATION_SLUG?: string;
+  readonly HELLOASSO_API_BASE_URL?: string;
 }
 
 /**

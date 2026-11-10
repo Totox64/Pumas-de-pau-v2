@@ -49,6 +49,14 @@ compatibility_date = "2026-08-16"
 #    En local : apps/api/.dev.vars (gitignore). Absent, GET /api/social/posts
 #    repond 503 « non configure ». Les identifiants de la Page Facebook et du
 #    compte Instagram professionnel du club sont publics : ils vont en [vars].
+# ── Relais des inscriptions HelloAsso (src/registration, DT-054).
+#    HELLOASSO_CLIENT_ID et HELLOASSO_CLIENT_SECRET sont des SECRETS Worker par
+#    env (meme regle que SESSION_SECRET), jamais en clair dans [env.*.vars] :
+#      wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>
+#      wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>
+#    En local : apps/api/.dev.vars (gitignore). Absents, GET
+#    /api/public/registration repond 503 « non configure ». Le slug de
+#    l'organisation et l'origine de l'API sont publics : ils vont en [vars].
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 VAPID_PUBLIC_KEY = "BN9EhKdMFS_P_LcdLlNflAaUuqmyDZ4DD-eNDJXXgxE-asozRq-ZurxbOzAIvFcnCRRCywdtpyMDIJWcBOxL8V8"
@@ -56,6 +64,8 @@ VAPID_PRIVATE_KEY = "5FCTirKFK9L4XmUYnwkSakDeSax-x2OWwWGJFMpKRh8" # dev local un
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
+HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
+HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
 
 # ── Cron Trigger : vidage de la file push (push_outbox, DT-043) chaque
 #    minute, handler `scheduled` de src/main.ts. Cle heritee par [env.dev] et
@@ -95,7 +105,8 @@ binding = "MEDIA"
 bucket_name = "pumas-media"
 
 # ── Environnement dev (banc de test des PR). Ressources isolées (naming.md).
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN)
+#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN,
+#    HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET)
 #    sont poses via `wrangler secret put --env dev` (voir en-tete) et ne doivent JAMAIS figurer dans
 #    [env.dev.vars] : une var en clair homonyme ecraserait le secret a chaque
 #    deploy. Seules des variables NON secretes y vivent.
@@ -109,6 +120,8 @@ VAPID_PUBLIC_KEY = "BIexwt8rHHw5mLkPOlZUObi2huOZL3WCkVb3DdKpOipVSjSgiUyw6_5q1JpV
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
+HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
+HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
 
 [[env.dev.d1_databases]]
 binding = "DB"
@@ -129,7 +142,8 @@ binding = "MEDIA"
 bucket_name = "pumas-media-dev"
 
 # ── Environnement staging (reflet permanent de main). Ressources isolées.
-#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN)
+#    Les SECRETS (SESSION_SECRET, VAPID_PRIVATE_KEY, META_PAGE_ACCESS_TOKEN,
+#    HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET)
 #    sont poses via `wrangler secret put --env staging` (voir en-tete) et ne doivent JAMAIS figurer dans
 #    [env.staging.vars] : une var en clair homonyme ecraserait le secret a chaque
 #    deploy — critique ici (env permanent, comptes reels dont bureau-admin).
@@ -144,6 +158,8 @@ VAPID_PUBLIC_KEY = "BDy9MmvK-w_tlwYk9qw6cQqLmBu4YGfONiQOzwON9mdU_UM7uAsjQ7TvXC9O
 VAPID_SUBJECT = "mailto:contact@pumas-de-pau.fr"
 META_FACEBOOK_PAGE_ID = "628171470692791"
 META_INSTAGRAM_ACCOUNT_ID = "17841437173443177"
+HELLOASSO_ORGANIZATION_SLUG = "pumas-de-pau"
+HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
 
 [[env.staging.d1_databases]]
 binding = "DB"
