@@ -107,27 +107,25 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-054 ·
-  arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-054 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
   l'application **jamais servies à un visiteur non authentifié**. Trois **exceptions encadrées** :
   **Web Push (DT-038)**, contenu chiffré, le push service ne voit qu'endpoint, IP et horodatage ;
-  **relais Meta (DT-049)**, lecture seule du contenu que le club publie, rien persisté hors UE,
-  aucune donnée de l'application envoyée à Meta, photos publiques chargées par le navigateur du
-  visiteur depuis le CDN Meta (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-054)**,
+  **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
+  de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
+  (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-054)**,
   en iframe sur la seule page `/inscription`, un seul à la fois, HelloAsso (paiement agréé,
   hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
   description publique. Avec l'iframe de DT-054, **les deux seules ressources tierces côté
-  visiteur**, déclarées dans la politique de confidentialité, comme la **messagerie du club**
-  (Gmail, hors application et hors UE ; Data Privacy Framework et clauses types).
+  visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
+  **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ; messagerie
   hébergée en UE (boîte Gmail existante du club conservée à ce stade).
-- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à
-  son canal, jamais un précédent ; les publications du club relèvent de sa politique de
-  publication (droit à l'image), pas de ce filtre.
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à son
+  canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
 - 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain
@@ -979,7 +977,7 @@ courant**, pas l'historique du raisonnement.
   `client_credentials` à chaque rafraîchissement, sans refresh token. Résultat en KV
   `registration:v1` : 1 h (succès, échec persistant), 5 min (échec transitoire) ; KV en panne :
   `502` sans appeler HelloAsso. `url` et `widgetUrl` ne sont servies que si leur hôte est
-  HelloAsso en `https`. Identifiant et secret HelloAsso : secrets Worker ; slug et base d'API : vars.
+  HelloAsso en `https`, sinon `502` pour toute la réponse. Identifiant et secret HelloAsso : secrets Worker ; slug et base d'API : vars.
   Appels bornés à 5 s ; corps HelloAsso ni relayé ni journalisé. L'iframe n'existe que dans
   `pages/registration/`, sa source est la liaison vers `widgetUrl`, gardée par un test.
 - **Pourquoi** : un cache global limite les jetons (50 / h) et les écritures KV (DT-002).
