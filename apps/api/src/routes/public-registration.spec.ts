@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
-import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
+import {
+  FakeD1Database,
+  FakeKVNamespace,
+  FakeR2Bucket,
+} from '../testing/fake-bindings';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -217,5 +221,176 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
       expect(text).not.toContain(leak);
       expect(logs).not.toContain(leak);
     }
+  });
+});
+
+describe('documents d’inscription (R2)', () => {
+  let env: AppEnv['Bindings'];
+  let media: FakeR2Bucket;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+
+  const get = (path: string, url = 'https://app.pumas.test') =>
+    createApp().request(`${url}/api/public/registration/${path}`, {}, env);
+  const documents = (res: Response) =>
+    res.json() as Promise<{
+      documents: {
+        fileName: string;
+        label: string;
+        extension: string;
+        sizeBytes: number;
+      }[];
+    }>;
+
+  beforeEach(() => {
+    media = new FakeR2Bucket();
+    env = {
+      DB: new FakeD1Database(),
+      SESSIONS: new FakeKVNamespace(),
+      CACHE: new FakeKVNamespace(),
+      MEDIA: media,
+      SESSION_SECRET: 'test-secret-please-change',
+    } as unknown as AppEnv['Bindings'];
+    media.put('registration/Charte du club.pdf', 'abc');
+    media.put('registration/Attestation de santé (majeur).pdf', 'xy');
+    media.put('registration/notes.txt', 'n');
+    media.put('registration/archive/vieux.pdf', 'v');
+    media.put('photos/equipe.pdf', 'p');
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('liste les documents admis du préfixe, triés par libellé', async () => {
+    const res = await get('documents');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+    const body = await documents(res);
+    expect(body.documents.map((d) => d.label)).toEqual([
+      'Attestation de santé (majeur)',
+      'Charte du club',
+    ]);
+    expect(body.documents[1]).toEqual({
+      fileName: 'Charte du club.pdf',
+      label: 'Charte du club',
+      extension: 'pdf',
+      sizeBytes: 3,
+    });
+  });
+
+  it('répond 200 avec une liste vide quand le préfixe est vide', async () => {
+    env = {
+      ...env,
+      MEDIA: new FakeR2Bucket(),
+    } as unknown as AppEnv['Bindings'];
+    const res = await get('documents');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ documents: [] });
+  });
+
+  it('ne sert que 20 documents, les premiers par libellé', async () => {
+    for (let i = 1; i <= 25; i++) {
+      media.put(`registration/Doc ${String(i).padStart(2, '0')}.pdf`, 'x');
+    }
+    const body = await documents(await get('documents'));
+    expect(body.documents).toHaveLength(20);
+    expect(body.documents[0].label).toBe('Attestation de santé (majeur)');
+    expect(body.documents[19].label).toBe('Doc 18');
+  });
+
+  it('met la liste en cache de bord sous l’origine de la requête', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('caches', {
+      default: {
+        match: async (key: string) =>
+          stored.has(key) ? new Response(stored.get(key)) : undefined,
+        put: async (key: string, response: Response) => {
+          stored.set(key, await response.text());
+        },
+      },
+    });
+    const listSpy = vi.spyOn(media, 'list');
+
+    await get('documents');
+    const second = await get('documents');
+
+    expect(second.status).toBe(200);
+    expect(listSpy).toHaveBeenCalledTimes(1);
+    expect([...stored.keys()]).toEqual([
+      'https://app.pumas.test/__cache/registration/documents/v1',
+    ]);
+  });
+
+  it('répond 502 quand R2 échoue à la liste', async () => {
+    media.failing = true;
+    const res = await get('documents');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'REGISTRATION_STORAGE_UNAVAILABLE',
+        message: 'Les documents sont indisponibles, réessayez plus tard.',
+      },
+    });
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('télécharge un document avec ses en-têtes', async () => {
+    const res = await get('documents/Charte%20du%20club.pdf');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('abc');
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('content-disposition')).toBe(
+      `attachment; filename="Charte du club.pdf"; filename*=UTF-8''Charte%20du%20club.pdf`,
+    );
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('etag')).toBeTruthy();
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+  });
+
+  it('sert le bon objet pour un nom avec espace, accent, apostrophe, % et #', async () => {
+    const name = "Fiche d'adhésion 100% #2.pdf";
+    media.put(`registration/${name}`, 'fiche');
+    const listed = await documents(await get('documents'));
+    expect(listed.documents.map((d) => d.fileName)).toContain(name);
+
+    const res = await get(`documents/${encodeURIComponent(name)}`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('fiche');
+    expect(media.requestedKeys).toEqual([`registration/${name}`]);
+  });
+
+  it.each([
+    '..%2Fsecret.pdf',
+    'a%2Fb.pdf',
+    'a%5Cb.pdf',
+    'notes.txt',
+    '.pdf',
+    'absent.pdf',
+  ])('répond 404 pour le nom hostile ou absent %s', async (name) => {
+    const res = await get(`documents/${name}`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'REGISTRATION_DOCUMENT_NOT_FOUND',
+        message: 'Document introuvable.',
+      },
+    });
+    expect(
+      media.requestedKeys.every(
+        (k) => k.startsWith('registration/') && !/[\\/]/.test(k.slice(13)),
+      ),
+    ).toBe(true);
+    if (name !== 'absent.pdf') expect(media.requestedKeys).toEqual([]);
+  });
+
+  it('répond 502 quand R2 échoue au téléchargement', async () => {
+    media.failing = true;
+    const res = await get('documents/Charte%20du%20club.pdf');
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'REGISTRATION_STORAGE_UNAVAILABLE',
+    );
   });
 });

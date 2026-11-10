@@ -1456,3 +1456,52 @@ export class FakeKVNamespace {
     return [...this.store.keys()];
   }
 }
+
+/**
+ * Fake R2 bucket: `put` stores UTF-8 text, `list` filters by prefix in key
+ * order, `get` records every requested key. `failing` makes `list`/`get`
+ * throw like an R2 outage.
+ */
+export class FakeR2Bucket {
+  failing = false;
+  readonly requestedKeys: string[] = [];
+  private readonly objects = new Map<string, string>();
+
+  put(key: string, body: string): void {
+    this.objects.set(key, body);
+  }
+
+  async list(options?: { prefix?: string; limit?: number }): Promise<{
+    objects: { key: string; size: number }[];
+    truncated: boolean;
+  }> {
+    if (this.failing) throw new Error('R2 unavailable');
+    const matching = [...this.objects.entries()]
+      .filter(([key]) => key.startsWith(options?.prefix ?? ''))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, body]) => ({
+        key,
+        size: new TextEncoder().encode(body).length,
+      }));
+    const limit = options?.limit ?? matching.length;
+    return {
+      objects: matching.slice(0, limit),
+      truncated: matching.length > limit,
+    };
+  }
+
+  async get(
+    key: string,
+  ): Promise<{ body: ReadableStream; size: number; httpEtag: string } | null> {
+    this.requestedKeys.push(key);
+    if (this.failing) throw new Error('R2 unavailable');
+    const body = this.objects.get(key);
+    if (body === undefined) return null;
+    const bytes = new TextEncoder().encode(body);
+    return {
+      body: new Response(bytes).body as ReadableStream,
+      size: bytes.length,
+      httpEtag: `"etag-${bytes.length}"`,
+    };
+  }
+}

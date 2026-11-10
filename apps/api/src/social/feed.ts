@@ -1,5 +1,6 @@
 import type { SocialPost } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import type { EdgeCache } from '../http/edge-cache';
 import {
   fetchFacebookPosts,
   fetchInstagramMedia,
@@ -33,14 +34,8 @@ export const SOCIAL_BROWSER_TTL_SECONDS = 60;
 /** Posts requested from each network on every refresh. */
 export const SOCIAL_POSTS_PER_NETWORK = 20;
 
-/** Subset of the Workers `Cache` the relay uses. */
-export type SocialCacheStore = Pick<Cache, 'match' | 'put'>;
-
 /** Where the outcome is cached; `null` when no cache is available. */
-export interface SocialCache {
-  readonly store: SocialCacheStore;
-  readonly key: string;
-}
+export type SocialCache = EdgeCache;
 
 /**
  * Cache key under the origin of the request, outside any real route.
