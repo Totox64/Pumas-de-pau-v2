@@ -1,0 +1,146 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { PublicRegistrationFormDto } from '@pumas/shared-contracts';
+import { HelloAssoFrame } from './helloasso-frame';
+
+const WIDGET = 'https://www.helloasso.com/associations/pumas/widget';
+const FORM: PublicRegistrationFormDto = {
+  slug: 'adhesion',
+  title: 'Adhésion',
+  url: 'https://www.helloasso.com/associations/pumas/adhesions/adhesion',
+  widgetUrl: WIDGET,
+};
+
+@Component({
+  imports: [HelloAssoFrame],
+  template: `<app-helloasso-frame [form]="form()" />`,
+})
+class Host {
+  readonly form = signal<PublicRegistrationFormDto>(FORM);
+}
+
+describe('HelloAssoFrame', () => {
+  function render() {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return {
+      fixture,
+      root,
+      iframe: () => root.querySelector('iframe'),
+      link: () => root.querySelector('a'),
+    };
+  }
+
+  function post(origin: string, data: unknown): void {
+    window.dispatchEvent(new MessageEvent('message', { origin, data }));
+  }
+
+  it('affiche l’iframe avec la source exacte, le titre et allow=payment, sans sandbox', () => {
+    const { iframe } = render();
+    const el = iframe();
+    expect(el?.getAttribute('src')).toBe(WIDGET);
+    expect(el?.getAttribute('title')).toBe(
+      "Formulaire d'inscription HelloAsso",
+    );
+    expect(el?.getAttribute('allow')).toBe('payment');
+    expect(el?.hasAttribute('sandbox')).toBe(false);
+  });
+
+  it('n’affiche aucune iframe pour un widgetUrl hors HelloAsso', () => {
+    const { fixture, iframe } = render();
+    fixture.componentInstance.form.set({
+      ...FORM,
+      widgetUrl: 'https://evil.test/widget',
+    });
+    fixture.detectChanges();
+    expect(iframe()).toBeNull();
+  });
+
+  it('n’affiche aucun lien pour une url en http', () => {
+    const { fixture, link } = render();
+    fixture.componentInstance.form.set({
+      ...FORM,
+      url: 'http://www.helloasso.com/associations/pumas',
+    });
+    fixture.detectChanges();
+    expect(link()).toBeNull();
+  });
+
+  it('rend le lien de secours', () => {
+    const { link } = render();
+    const a = link();
+    expect(a?.getAttribute('href')).toBe(FORM.url);
+    expect(a?.getAttribute('target')).toBe('_blank');
+    expect(a?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(a?.textContent).toContain('Ouvrir le formulaire sur HelloAsso');
+    expect(a?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'open_in_new',
+    );
+  });
+
+  describe('hauteur', () => {
+    it('vaut 750 px au départ puis suit le message de la bonne origine', () => {
+      const { fixture, iframe } = render();
+      expect(iframe()?.style.height).toBe('750px');
+      post('https://www.helloasso.com', { height: 1234 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('1234px');
+    });
+
+    it.each([{ height: 0 }, { height: 'abc' }, null])(
+      'ignore la hauteur inutilisable %j',
+      (data) => {
+        const { fixture, iframe } = render();
+        post('https://www.helloasso.com', data);
+        fixture.detectChanges();
+        expect(iframe()?.style.height).toBe('750px');
+      },
+    );
+
+    it('plafonne une hauteur démesurée à 20 000 px', () => {
+      const { fixture, iframe } = render();
+      post('https://www.helloasso.com', { height: 1e9 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('20000px');
+    });
+
+    it('ignore un message d’une autre origine', () => {
+      const { fixture, iframe } = render();
+      post('https://evil.test', { height: 5000 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('750px');
+    });
+
+    it('ignore un message d’achat', () => {
+      const { fixture, iframe } = render();
+      post('https://www.helloasso.com', { event: 'purchase' });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('750px');
+    });
+
+    it('revient à 750 px quand le formulaire change, avec une seule iframe', () => {
+      const { fixture, root, iframe } = render();
+      post('https://www.helloasso.com', { height: 1234 });
+      fixture.detectChanges();
+      const other = 'https://www.helloasso.com/associations/pumas/other';
+      fixture.componentInstance.form.set({ ...FORM, widgetUrl: other });
+      fixture.detectChanges();
+      expect(iframe()?.getAttribute('src')).toBe(other);
+      expect(iframe()?.style.height).toBe('750px');
+      expect(root.querySelectorAll('iframe')).toHaveLength(1);
+    });
+
+    it('n’écoute plus après la destruction', () => {
+      const { fixture } = render();
+      const spy = vi.spyOn(window, 'removeEventListener');
+      fixture.destroy();
+      expect(spy).toHaveBeenCalledWith(
+        'message',
+        expect.any(Function),
+        undefined,
+      );
+      spy.mockRestore();
+    });
+  });
+});
