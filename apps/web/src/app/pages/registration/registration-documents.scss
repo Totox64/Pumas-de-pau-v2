@@ -1,17 +1,18 @@
+@use '../../shared/styles/content-section';
+
+// The section joins the club text's flex column; absent when there is nothing
+// to show.
+:host {
+  display: contents;
+}
+
 section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-top: var(--space-12);
-  max-width: 680px;
 }
 
 h2 {
-  margin: 0;
-  font-size: 24px;
-  line-height: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  @include content-section.section-title;
 }
 
 p,
@@ -27,11 +28,45 @@ ul {
 a {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-height: 56px;
+  box-sizing: border-box;
+  padding-block: var(--space-2);
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--grey-200);
+
+  &:hover {
+    background: var(--pumas-gold-pale);
+  }
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: var(--pumas-gold-text);
+  }
+
+  span:not(.meta) {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+}
+
+.meta {
+  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
 }
 
 .skeleton {
-  height: 88px;
-  border-radius: var(--radius-card);
-  background: var(--grey-50);
+  @include content-section.skeleton(112px);
+  border-radius: var(--radius-input);
 }

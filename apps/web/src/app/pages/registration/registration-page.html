@@ -1,53 +1,60 @@
 <section class="registration">
   <h1>Inscription</h1>
-  <div class="state" [attr.aria-busy]="state().kind === 'loading'">
-    @switch (state().kind) { @case ('loading') {
-    <div class="state-skeleton"></div>
-    } @case ('open') { @if (forms().length === 1) { @let only = forms()[0];
-    <h2>{{ only.title }}</h2>
-    @if (only.salesEndAt; as end) {
-    <p>{{ salesEndPhrase(end) }}</p>
-    } } @else {
-    <div role="radiogroup" aria-labelledby="registration-choice-title">
-      <h2 id="registration-choice-title">Choisissez votre formulaire</h2>
-      @for (form of forms(); track form.slug) {
-      <label class="choice">
-        <input
-          type="radio"
-          name="registration-form"
-          [value]="form.slug"
-          [checked]="selectedSlug() === form.slug"
-          (change)="selectedSlug.set(form.slug)"
-        />
-        <span>
-          <span class="choice-title">{{ form.title }}</span>
-          @if (form.salesEndAt; as end) {
-          <span class="choice-end">{{ salesEndPhrase(end) }}</span>
+  <div class="layout">
+    <div class="state" [attr.aria-busy]="state().kind === 'loading'">
+      @switch (state().kind) { @case ('loading') {
+      <div class="state-skeleton"></div>
+      } @case ('open') { @if (forms().length === 1) { @let only = forms()[0];
+      <h2>{{ only.title }}</h2>
+      @if (only.salesEndAt; as end) {
+      <p>{{ salesEndPhrase(end) }}</p>
+      } } @else {
+      <div role="radiogroup" aria-labelledby="registration-choice-title">
+        <h2 id="registration-choice-title">Choisissez votre formulaire</h2>
+        <div class="choices">
+          @for (form of forms(); track form.slug) {
+          <label class="choice">
+            <input
+              type="radio"
+              name="registration-form"
+              [value]="form.slug"
+              [checked]="selectedSlug() === form.slug"
+              (change)="selectedSlug.set(form.slug)"
+            />
+            <span>
+              <span class="choice-title">{{ form.title }}</span>
+              @if (form.salesEndAt; as end) {
+              <span class="choice-end">{{ salesEndPhrase(end) }}</span>
+              }
+            </span>
+          </label>
           }
-        </span>
-      </label>
-      }
+        </div>
+      </div>
+      } } @case ('closed') {
+      <p>Les inscriptions sont fermées pour le moment.</p>
+      <ng-container *ngTemplateOutlet="contact" />
+      } @case ('unavailable') {
+      <p role="alert">
+        Le formulaire d'inscription est indisponible pour le moment.
+      </p>
+      <ng-container *ngTemplateOutlet="contact" />
+      } }
     </div>
-    } } @case ('closed') {
-    <p>Les inscriptions sont fermées pour le moment.</p>
-    <ng-container *ngTemplateOutlet="contact" />
-    } @case ('unavailable') {
-    <p role="alert">
-      Le formulaire d'inscription est indisponible pour le moment.
-    </p>
-    <ng-container *ngTemplateOutlet="contact" />
-    } }
+    <div class="club">
+      @for (s of sections; track s.id) {
+      <section [attr.aria-labelledby]="s.id + '-title'">
+        <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
+        <app-content-blocks [blocks]="s.blocks" />
+      </section>
+      @if (s.id === 'avant') {
+      <app-registration-documents />
+      } }
+    </div>
+    @if (displayedForm(); as form) {
+    <app-helloasso-frame class="form" [form]="form" />
+    }
   </div>
-  @for (s of sections; track s.id) {
-  <section [attr.aria-labelledby]="s.id + '-title'">
-    <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
-    <app-content-blocks [blocks]="s.blocks" />
-  </section>
-  @if (s.id === 'avant') {
-  <app-registration-documents />
-  } } @if (displayedForm(); as form) {
-  <app-helloasso-frame [form]="form" />
-  }
 </section>
 
 <ng-template #contact>

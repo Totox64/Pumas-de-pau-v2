@@ -1,11 +1,13 @@
 @if (frameSrc(); as src) {
-<iframe
-  class="frame"
-  title="Formulaire d'inscription HelloAsso"
-  allow="payment"
-  [src]="src"
-  [style.height.px]="height()"
-></iframe>
+<div class="box">
+  <iframe
+    class="frame"
+    title="Formulaire d'inscription HelloAsso"
+    allow="payment"
+    [src]="src"
+    [style.height.px]="height()"
+  ></iframe>
+</div>
 } @if (linkUrl(); as url) {
 <a class="fallback" [href]="url" target="_blank" rel="noopener noreferrer">
   Ouvrir le formulaire sur HelloAsso

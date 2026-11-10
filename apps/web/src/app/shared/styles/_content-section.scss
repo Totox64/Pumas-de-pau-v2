@@ -1,0 +1,19 @@
+// Titled content sections of the registration page and its documents
+// component (DT-031: tokens only). Angular encapsulation keeps the page from
+// styling the child component, hence one shared mixin.
+
+// Section heading (20/28) with a thin rule below.
+@mixin section-title {
+  margin: 0;
+  padding-bottom: var(--space-3);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--grey-200);
+}
+
+// Loading placeholder, with the height of the content it stands for.
+@mixin skeleton($height) {
+  height: $height;
+  background: var(--grey-50);
+}
