@@ -32,10 +32,10 @@
         </div>
       </div>
       } } @case ('closed') {
-      <p>Les inscriptions sont fermées pour le moment.</p>
+      <p class="message">Les inscriptions sont fermées pour le moment.</p>
       <ng-container *ngTemplateOutlet="contact" />
       } @case ('unavailable') {
-      <p role="alert">
+      <p class="message" role="alert">
         Le formulaire d'inscription est indisponible pour le moment.
       </p>
       <ng-container *ngTemplateOutlet="contact" />
@@ -51,7 +51,9 @@
       <app-registration-documents />
       } }
     </div>
-    @if (displayedForm(); as form) {
+    @if (state().kind === 'loading') {
+    <div class="form-skeleton" aria-hidden="true"></div>
+    } @if (displayedForm(); as form) {
     <app-helloasso-frame class="form" [form]="form" />
     }
   </div>

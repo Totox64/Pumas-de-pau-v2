@@ -26,6 +26,7 @@ h1 {
 
   @media (min-width: layout.$wide-min) {
     grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     column-gap: var(--space-16);
     row-gap: var(--space-6);
   }
@@ -62,6 +63,25 @@ h1 {
     }
   }
 
+  // Closed / unavailable message: styled like the title.
+  .message {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+
+    @media (min-width: layout.$wide-min) {
+      font-size: 24px;
+      line-height: 32px;
+    }
+  }
+
+  a {
+    color: var(--pumas-gold-text);
+    text-decoration: underline;
+  }
+
   // Title and closing date sit closer than a message and its contact line.
   h2 + p {
     margin-top: calc(var(--space-1) - var(--space-2));
@@ -79,29 +99,37 @@ h1 {
     content: '';
     display: block;
     max-width: 100%;
-    border-radius: var(--radius-input);
-    background: var(--grey-50);
   }
 
   &::before {
+    @include content-section.skeleton(28px, var(--radius-input));
     width: 260px;
-    height: 28px;
   }
 
   &::after {
+    @include content-section.skeleton(20px, var(--radius-input));
     width: 400px;
-    height: 20px;
   }
 
   @media (max-width: layout.$compact-max) {
     &::before {
-      width: 220px;
       height: 24px;
+      width: 220px;
     }
 
     &::after {
       width: 100%;
     }
+  }
+}
+
+.form-skeleton {
+  @include content-section.skeleton(320px, var(--radius-card));
+  min-width: 0;
+
+  @media (min-width: layout.$wide-min) {
+    grid-column: 2;
+    grid-row: 2;
   }
 }
 

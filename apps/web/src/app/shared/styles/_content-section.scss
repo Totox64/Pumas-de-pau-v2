@@ -12,8 +12,9 @@
   border-bottom: 1px solid var(--grey-200);
 }
 
-// Loading placeholder, with the height of the content it stands for.
-@mixin skeleton($height) {
+// Loading placeholder, with the size and radius of the content it stands for.
+@mixin skeleton($height, $radius) {
   height: $height;
+  border-radius: $radius;
   background: var(--grey-50);
 }

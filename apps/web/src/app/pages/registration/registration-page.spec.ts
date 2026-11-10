@@ -111,6 +111,9 @@ describe('Page Inscription', () => {
       const page = setup();
       expect(page.root.querySelector('[aria-busy="true"]')).not.toBeNull();
       expect(page.root.querySelector('.state-skeleton')).not.toBeNull();
+      expect(
+        page.root.querySelector('.form-skeleton[aria-hidden="true"]'),
+      ).not.toBeNull();
       expect(page.h2s()).toEqual(CLUB_TITLES);
       expect(page.iframes().length).toBe(0);
     });
@@ -120,6 +123,7 @@ describe('Page Inscription', () => {
       page.emit({ status: 'closed' });
       expect(page.root.querySelector('[aria-busy="true"]')).toBeNull();
       expect(page.root.querySelector('.state-skeleton')).toBeNull();
+      expect(page.root.querySelector('.form-skeleton')).toBeNull();
     });
   });
 
