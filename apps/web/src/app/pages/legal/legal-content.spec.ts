@@ -97,8 +97,8 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 31 octobre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('31 octobre 2026');
+  it('la date de mise à jour de la politique est le 10 novembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('10 novembre 2026');
   });
 
   it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {
@@ -129,5 +129,30 @@ describe('contenus légaux', () => {
     const text = flatText(PRIVACY_POLICY);
     expect(text).toContain('espace club');
     expect(text).toContain('CNIL');
+  });
+
+  it('le formulaire HelloAsso de la page Inscription est déclaré : sous-traitant tiers, cookies propres, traitement dans l’UE', () => {
+    const section = (id: string) =>
+      PRIVACY_POLICY.sections.find((s) => s.id === id)!;
+    const text = (id: string) =>
+      flatText({ ...PRIVACY_POLICY, sections: [section(id)] });
+    expect(text('site-vitrine')).toContain('HelloAsso');
+    expect(text('site-vitrine')).toContain('responsable de traitement');
+    expect(text('cookies')).toContain('HelloAsso');
+    expect(text('localisation')).toContain('HelloAsso');
+    expect(text('localisation')).toContain("dans l'Union européenne");
+    const vitrineSegments = segments({
+      ...PRIVACY_POLICY,
+      sections: [section('site-vitrine')],
+    });
+    expect(vitrineSegments).toContainEqual({
+      link: {
+        href: 'https://www.helloasso.com/confidentialite',
+        label: 'politique de confidentialité',
+      },
+    });
+    expect(flatText(PRIVACY_POLICY)).not.toContain(
+      "Il ne dépose aucun cookie et n'utilise aucun outil de mesure d'audience.",
+    );
   });
 });
