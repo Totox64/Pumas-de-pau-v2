@@ -1,6 +1,10 @@
 import type { SocialPost } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import type { EdgeCache } from '../http/edge-cache';
+import {
+  readEdgeCache,
+  writeEdgeCache,
+  type EdgeCache,
+} from '../http/edge-cache';
 import {
   fetchFacebookPosts,
   fetchInstagramMedia,
@@ -80,42 +84,6 @@ function parseOutcome(raw: string): CachedOutcome | null {
   return null;
 }
 
-async function readCache(cache: SocialCache): Promise<CachedOutcome | null> {
-  try {
-    const hit = await cache.store.match(cache.key);
-    if (hit === undefined) return null;
-    const outcome = parseOutcome(await hit.text());
-    if (outcome === null) console.error('social: cache invalide, ignoré');
-    return outcome;
-  } catch (cause) {
-    console.error('social: cache illisible', cause);
-    return null;
-  }
-}
-
-async function writeCache(
-  cache: SocialCache,
-  outcome: CachedOutcome,
-): Promise<void> {
-  const ttl =
-    outcome.kind === 'ok'
-      ? SOCIAL_CACHE_TTL_SECONDS
-      : SOCIAL_FAILURE_TTL_SECONDS;
-  try {
-    await cache.store.put(
-      cache.key,
-      new Response(JSON.stringify(outcome), {
-        headers: {
-          'content-type': 'application/json',
-          'cache-control': `max-age=${ttl}`,
-        },
-      }),
-    );
-  } catch (cause) {
-    console.error('social: cache non écrit', cause);
-  }
-}
-
 function isPost(post: SocialPost | null): post is SocialPost {
   return post !== null;
 }
@@ -155,10 +123,17 @@ export async function loadSocialPosts(
   const config = metaConfig(env);
   if (config === null) return { kind: 'not-configured' };
 
-  const cached = cache === null ? null : await readCache(cache);
+  const cached =
+    cache === null ? null : await readEdgeCache(cache, parseOutcome, 'social');
   if (cached !== null) return cached;
 
   const outcome = await readMeta(config);
-  if (cache !== null) await writeCache(cache, outcome);
+  if (cache !== null) {
+    const ttl =
+      outcome.kind === 'ok'
+        ? SOCIAL_CACHE_TTL_SECONDS
+        : SOCIAL_FAILURE_TTL_SECONDS;
+    await writeEdgeCache(cache, outcome, ttl, 'social');
+  }
   return outcome;
 }

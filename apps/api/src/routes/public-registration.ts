@@ -12,7 +12,6 @@ import {
   documentsCacheKey,
   listRegistrationDocuments,
   openRegistrationDocument,
-  parseDocumentFileName,
   REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS,
   REGISTRATION_DOCUMENTS_BROWSER_TTL_SECONDS,
 } from '../registration/documents';
@@ -73,15 +72,14 @@ export const publicRegistrationRoute = new Hono<AppEnv>()
     // Hono percent-decodes the segment: the name is checked as decoded text
     // (separators refused) before it ever becomes an R2 key.
     const fileName = c.req.param('fileName');
-    const parsed = parseDocumentFileName(fileName);
-    let object: R2ObjectBody | null = null;
+    let opened: Awaited<ReturnType<typeof openRegistrationDocument>>;
     try {
-      object = await openRegistrationDocument(c.env.MEDIA, fileName);
+      opened = await openRegistrationDocument(c.env.MEDIA, fileName);
     } catch (cause) {
       console.error('registration documents: lecture R2 en échec', cause);
       return storageUnavailable(c);
     }
-    if (object === null || parsed === null) {
+    if (opened === null) {
       return error(
         c,
         404,
@@ -89,12 +87,12 @@ export const publicRegistrationRoute = new Hono<AppEnv>()
         'Document introuvable.',
       );
     }
-    return new Response(object.body, {
+    return new Response(opened.object.body, {
       headers: {
-        'content-type': documentContentType(parsed.extension),
+        'content-type': documentContentType(opened.extension),
         'content-disposition': contentDisposition(fileName),
         'x-content-type-options': 'nosniff',
-        etag: object.httpEtag,
+        etag: opened.object.httpEtag,
         'cache-control': `public, max-age=${REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS}`,
       },
     });

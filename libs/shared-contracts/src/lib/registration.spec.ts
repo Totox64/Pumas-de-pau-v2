@@ -16,8 +16,13 @@ describe('isHelloAssoUrl', () => {
     expect(
       isHelloAssoUrl('https://evil.test/?u=https://www.helloasso.com'),
     ).toBe(false);
+    expect(isHelloAssoUrl('https://www.helloasso.com@evil.test/')).toBe(false);
     expect(isHelloAssoUrl('javascript:alert(1)')).toBe(false);
     expect(isHelloAssoUrl('')).toBe(false);
+  });
+
+  it('accepte un hôte en majuscules', () => {
+    expect(isHelloAssoUrl('https://WWW.HELLOASSO.COM/x')).toBe(true);
   });
 
   it('n’accepte l’hôte sandbox que sur demande', () => {

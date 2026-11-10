@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
+import { REGISTRATION_DOCUMENTS_PREFIX } from '../registration/documents';
 import {
   FakeD1Database,
   FakeKVNamespace,
@@ -16,7 +17,6 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 const SECRET = 'ha-secret-value';
 const TOKEN = 'ha-token-value';
-const BASE = 'https://www.helloasso.com/associations/pumas-de-pau/adhesions';
 
 const listItem = (slug: string, title: string, host = 'www.helloasso.com') => ({
   formSlug: slug,
@@ -79,10 +79,14 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
   });
 
   it('répond 200 sans authentification avec les formulaires ouverts', async () => {
+    const putSpy = vi.spyOn(cache, 'put');
     const res = await run();
 
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+    expect(putSpy).toHaveBeenCalledWith('registration:v1', expect.any(String), {
+      expirationTtl: 3600,
+    });
     const body = (await res.json()) as {
       status: string;
       forms: { slug: string }[];
@@ -92,7 +96,6 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     expect(urls().filter((u) => u.endsWith('/oauth2/token'))).toHaveLength(1);
     expect(urls().filter((u) => u.includes('/forms?'))).toHaveLength(1);
     expect(urls().filter((u) => u.includes('/public'))).toHaveLength(2);
-    expect(BASE).toContain('helloasso');
   });
 
   it('répond closed sans clé forms quand aucun formulaire n’est ouvert', async () => {
@@ -161,6 +164,35 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     });
   });
 
+  it('traite une exception non HelloAsso comme un échec persistant (3600 s), journalisée par sa classe', async () => {
+    class BoomError extends Error {
+      constructor() {
+        super(`boom ${SECRET} ${TOKEN}`);
+        this.name = 'BoomError';
+      }
+    }
+    fetchMock.mockImplementation(() =>
+      Promise.resolve({
+        get ok(): boolean {
+          throw new BoomError();
+        },
+      }),
+    );
+    const putSpy = vi.spyOn(cache, 'put');
+    const res = await run();
+    expect(res.status).toBe(502);
+    expect(putSpy).toHaveBeenCalledWith('registration:v1', expect.any(String), {
+      expirationTtl: 3600,
+    });
+    expect(errorSpy).toHaveBeenCalledWith(
+      'registration: erreur inattendue',
+      'BoomError',
+    );
+    const logs = JSON.stringify(errorSpy.mock.calls);
+    expect(logs).not.toContain(SECRET);
+    expect(logs).not.toContain(TOKEN);
+  });
+
   it('répond 502 avec TTL 300 s quand la liste dépasse le délai', async () => {
     fetchMock.mockImplementation((url: string) =>
       url.endsWith('/oauth2/token')
@@ -212,12 +244,28 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     expect(body.forms[0].widgetUrl).toContain('helloasso-sandbox.com');
   });
 
-  it('ne divulgue ni secret, ni jeton, ni corps d’erreur HelloAsso', async () => {
+  it('ne divulgue ni secret, ni jeton, ni corps d’erreur HelloAsso (détail 500)', async () => {
     detailStatus['renew'] = 500;
     const res = await run();
     const text = await res.text();
     const logs = JSON.stringify(errorSpy.mock.calls);
     for (const leak of [SECRET, TOKEN]) {
+      expect(text).not.toContain(leak);
+      expect(logs).not.toContain(leak);
+    }
+  });
+
+  it('ne divulgue rien non plus quand la liste et le détail répondent 401', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith('/oauth2/token')
+        ? Promise.resolve(jsonResponse({ access_token: TOKEN }))
+        : Promise.resolve(jsonResponse({ message: `${SECRET} ${TOKEN}` }, 401)),
+    );
+    const res = await run();
+    const text = await res.text();
+    const logs = JSON.stringify(errorSpy.mock.calls);
+    expect(res.status).toBe(502);
+    for (const leak of [SECRET, TOKEN, 'Bearer']) {
       expect(text).not.toContain(leak);
       expect(logs).not.toContain(leak);
     }
@@ -354,6 +402,9 @@ describe('documents d’inscription (R2)', () => {
     media.put(`registration/${name}`, 'fiche');
     const listed = await documents(await get('documents'));
     expect(listed.documents.map((d) => d.fileName)).toContain(name);
+    expect(listed.documents.map((d) => d.label)).toContain(
+      "Fiche d'adhésion 100% #2",
+    );
 
     const res = await get(`documents/${encodeURIComponent(name)}`);
     expect(res.status).toBe(200);
@@ -379,7 +430,9 @@ describe('documents d’inscription (R2)', () => {
     });
     expect(
       media.requestedKeys.every(
-        (k) => k.startsWith('registration/') && !/[\\/]/.test(k.slice(13)),
+        (k) =>
+          k.startsWith('registration/') &&
+          !/[\\/]/.test(k.slice(REGISTRATION_DOCUMENTS_PREFIX.length)),
       ),
     ).toBe(true);
     if (name !== 'absent.pdf') expect(media.requestedKeys).toEqual([]);

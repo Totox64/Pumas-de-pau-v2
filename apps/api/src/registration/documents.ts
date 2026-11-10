@@ -4,7 +4,11 @@ import {
   type PublicRegistrationDocumentDto,
   type RegistrationDocumentExtension,
 } from '@pumas/shared-contracts';
-import type { EdgeCache } from '../http/edge-cache';
+import {
+  readEdgeCache,
+  writeEdgeCache,
+  type EdgeCache,
+} from '../http/edge-cache';
 
 /**
  * Registration documents (DT-055): files the club drops under the
@@ -27,6 +31,7 @@ export const REGISTRATION_DOCUMENTS_BROWSER_TTL_SECONDS = 60;
 export const REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS = 300;
 
 const LIST_LIMIT = 1000;
+const CACHE_LABEL = 'registration documents';
 
 const CONTENT_TYPES: Record<RegistrationDocumentExtension, string> = {
   pdf: 'application/pdf',
@@ -64,13 +69,21 @@ export function documentContentType(
   return CONTENT_TYPES[extension];
 }
 
+/** RFC 8187 attr-char: `encodeURIComponent` also leaves `'()*` unescaped. */
+function encodeRfc8187(value: string): string {
+  return encodeURIComponent(value).replace(
+    /['()*]/g,
+    (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase(),
+  );
+}
+
 /**
  * `attachment` header: an ASCII fallback name (non printable-ASCII, `"` and
  * `\` replaced by `_`) plus the exact name in `filename*`.
  */
 export function contentDisposition(fileName: string): string {
   const ascii = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeRfc8187(fileName)}`;
 }
 
 export type DocumentsResult =
@@ -97,44 +110,6 @@ function parseOutcome(raw: string): DocumentsResult | null {
     };
   }
   return null;
-}
-
-async function readCache(cache: EdgeCache): Promise<DocumentsResult | null> {
-  try {
-    const hit = await cache.store.match(cache.key);
-    if (hit === undefined) return null;
-    const outcome = parseOutcome(await hit.text());
-    if (outcome === null) {
-      console.error('registration documents: cache invalide, ignoré');
-    }
-    return outcome;
-  } catch (cause) {
-    console.error('registration documents: cache illisible', cause);
-    return null;
-  }
-}
-
-async function writeCache(
-  cache: EdgeCache,
-  outcome: DocumentsResult,
-): Promise<void> {
-  const ttl =
-    outcome.kind === 'ok'
-      ? REGISTRATION_DOCUMENTS_CACHE_TTL_SECONDS
-      : REGISTRATION_DOCUMENTS_FAILURE_TTL_SECONDS;
-  try {
-    await cache.store.put(
-      cache.key,
-      new Response(JSON.stringify(outcome), {
-        headers: {
-          'content-type': 'application/json',
-          'cache-control': `max-age=${ttl}`,
-        },
-      }),
-    );
-  } catch (cause) {
-    console.error('registration documents: cache non écrit', cause);
-  }
 }
 
 async function readBucket(bucket: R2Bucket): Promise<DocumentsResult> {
@@ -173,10 +148,19 @@ export async function listRegistrationDocuments(
   bucket: R2Bucket,
   cache: EdgeCache | null,
 ): Promise<DocumentsResult> {
-  const cached = cache === null ? null : await readCache(cache);
+  const cached =
+    cache === null
+      ? null
+      : await readEdgeCache(cache, parseOutcome, CACHE_LABEL);
   if (cached !== null) return cached;
   const outcome = await readBucket(bucket);
-  if (cache !== null) await writeCache(cache, outcome);
+  if (cache !== null) {
+    const ttl =
+      outcome.kind === 'ok'
+        ? REGISTRATION_DOCUMENTS_CACHE_TTL_SECONDS
+        : REGISTRATION_DOCUMENTS_FAILURE_TTL_SECONDS;
+    await writeEdgeCache(cache, outcome, ttl, CACHE_LABEL);
+  }
   return outcome;
 }
 
@@ -184,7 +168,14 @@ export async function listRegistrationDocuments(
 export async function openRegistrationDocument(
   bucket: R2Bucket,
   fileName: string,
-): Promise<R2ObjectBody | null> {
-  if (parseDocumentFileName(fileName) === null) return null;
-  return bucket.get(`${REGISTRATION_DOCUMENTS_PREFIX}${fileName}`);
+): Promise<{
+  object: R2ObjectBody;
+  extension: RegistrationDocumentExtension;
+} | null> {
+  const parsed = parseDocumentFileName(fileName);
+  if (parsed === null) return null;
+  const object = await bucket.get(
+    `${REGISTRATION_DOCUMENTS_PREFIX}${fileName}`,
+  );
+  return object === null ? null : { object, extension: parsed.extension };
 }

@@ -25,3 +25,46 @@ export function openEdgeCache(
     key: keyOf(new URL(requestUrl).origin),
   };
 }
+
+/**
+ * Reads a cached value; best effort: a miss, an unreadable store or an entry
+ * `parse` refuses (returns `null`) all count as absent.
+ */
+export async function readEdgeCache<T>(
+  cache: EdgeCache,
+  parse: (raw: string) => T | null,
+  label: string,
+): Promise<T | null> {
+  try {
+    const hit = await cache.store.match(cache.key);
+    if (hit === undefined) return null;
+    const value = parse(await hit.text());
+    if (value === null) console.error(`${label}: cache invalide, ignoré`);
+    return value;
+  } catch (cause) {
+    console.error(`${label}: cache illisible`, cause);
+    return null;
+  }
+}
+
+/** Stores `value` as JSON for `ttlSeconds`; best effort, never throws. */
+export async function writeEdgeCache(
+  cache: EdgeCache,
+  value: unknown,
+  ttlSeconds: number,
+  label: string,
+): Promise<void> {
+  try {
+    await cache.store.put(
+      cache.key,
+      new Response(JSON.stringify(value), {
+        headers: {
+          'content-type': 'application/json',
+          'cache-control': `max-age=${ttlSeconds}`,
+        },
+      }),
+    );
+  } catch (cause) {
+    console.error(`${label}: cache non écrit`, cause);
+  }
+}

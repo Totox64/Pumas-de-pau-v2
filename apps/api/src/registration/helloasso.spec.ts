@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  HELLOASSO_FETCH_TIMEOUT_MS,
   HelloAssoUpstreamError,
   fetchAccessToken,
   fetchFormDetail,
@@ -31,7 +32,7 @@ const FORM = {
   endDate: '2027-01-31T23:30:00+00:00',
 };
 
-type Call = (fetchMock: ReturnType<typeof vi.fn>) => Promise<unknown>;
+type Call = () => Promise<unknown>;
 
 const CALLS: Record<string, Call> = {
   fetchAccessToken: () => fetchAccessToken(CONFIG),
@@ -39,7 +40,7 @@ const CALLS: Record<string, Call> = {
   fetchFormDetail: () => fetchFormDetail(CONFIG, 'tok', 'adhesion-2026'),
 };
 
-/** A valid 200 body for each call, to build malformed variants from. */
+/** A valid 200 body for each call. */
 const VALID_BODY: Record<string, unknown> = {
   fetchAccessToken: { access_token: 'tok' },
   fetchMembershipForms: { data: [FORM] },
@@ -141,7 +142,7 @@ describe('client HelloAsso', () => {
   });
 
   describe.each(Object.keys(CALLS))('classement des erreurs de %s', (name) => {
-    const call = () => CALLS[name](fetchMock);
+    const call = () => CALLS[name]();
 
     async function failure(): Promise<HelloAssoUpstreamError> {
       const error = await call().then(
@@ -174,9 +175,27 @@ describe('client HelloAsso', () => {
       expect((await failure()).persistent).toBe(false);
     });
 
-    it('pose un délai sur l’appel', async () => {
+    it.each([
+      ['TimeoutError', new DOMException('cut', 'TimeoutError')],
+      ['AbortError', new DOMException('cut', 'AbortError')],
+      ['TypeError', new TypeError('connection reset')],
+    ])(
+      'une lecture du corps coupée (%s) est transitoire',
+      async (_n, cause) => {
+        fetchMock.mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: () => Promise.reject(cause),
+        });
+        expect((await failure()).persistent).toBe(false);
+      },
+    );
+
+    it('pose un délai de HELLOASSO_FETCH_TIMEOUT_MS sur l’appel', async () => {
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
       fetchMock.mockResolvedValue(jsonResponse(VALID_BODY[name]));
       await call();
+      expect(timeoutSpy).toHaveBeenCalledWith(HELLOASSO_FETCH_TIMEOUT_MS);
       expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
     });
 
@@ -215,25 +234,50 @@ describe('client HelloAsso', () => {
   });
 
   describe('journal', () => {
-    it('ne journalise que l’étape et le statut', async () => {
-      fetchMock.mockResolvedValue(
-        jsonResponse({ error: 'invalid_client', secret: 's3cr3t' }, 401),
-      );
+    const TOKEN = 'tok-9f3a';
+    const BODY_TEXT = 'leaky-body-xyz';
 
-      await expect(fetchAccessToken(CONFIG)).rejects.toBeInstanceOf(
-        HelloAssoUpstreamError,
-      );
+    const loggedText = () =>
+      vi.mocked(console.error).mock.calls.flat().map(String).join(' ');
 
-      const logged = vi
-        .mocked(console.error)
-        .mock.calls.flat()
-        .map(String)
-        .join(' ');
-      expect(logged).toContain('helloasso: token refusé (401)');
-      for (const forbidden of ['s3cr3t', 'Bearer', 'cid-123']) {
-        expect(logged).not.toContain(forbidden);
-      }
-    });
+    it.each([
+      ['token', () => fetchAccessToken(CONFIG), 'token refusé (401)'],
+      [
+        'liste',
+        () => fetchMembershipForms(CONFIG, TOKEN),
+        'liste refusé (401)',
+      ],
+      [
+        'détail',
+        () => fetchFormDetail(CONFIG, TOKEN, 'adhesion-2026'),
+        'détail refusé (401)',
+      ],
+    ])(
+      'ne journalise que l’étape et le statut (%s)',
+      async (_step, run, expected) => {
+        fetchMock.mockResolvedValue(
+          jsonResponse(
+            { error: 'invalid_client', secret: 's3cr3t', text: BODY_TEXT },
+            401,
+          ),
+        );
+
+        await expect(run()).rejects.toBeInstanceOf(HelloAssoUpstreamError);
+
+        const logged = loggedText();
+        expect(logged).toContain(`helloasso: ${expected}`);
+        for (const forbidden of [
+          's3cr3t',
+          'Bearer',
+          'cid-123',
+          TOKEN,
+          BODY_TEXT,
+          'invalid_client',
+        ]) {
+          expect(logged).not.toContain(forbidden);
+        }
+      },
+    );
 
     it('ne journalise pas le message d’une erreur réseau', async () => {
       fetchMock.mockRejectedValue(

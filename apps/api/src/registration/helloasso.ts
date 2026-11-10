@@ -86,9 +86,17 @@ async function call(
   }
   try {
     return await response.json();
-  } catch {
-    console.error(`helloasso: ${step} réponse inattendue (${response.status})`);
-    throw new HelloAssoUpstreamError(true);
+  } catch (cause) {
+    // A body read cut by the timeout or a connection reset is transient;
+    // only unreadable JSON (SyntaxError) is persistent.
+    const transient =
+      cause instanceof TypeError ||
+      (cause instanceof Error &&
+        (cause.name === 'TimeoutError' || cause.name === 'AbortError'));
+    console.error(
+      `helloasso: ${step} ${transient ? 'lecture interrompue' : 'réponse inattendue'} (${response.status})`,
+    );
+    throw new HelloAssoUpstreamError(!transient);
   }
 }
 
