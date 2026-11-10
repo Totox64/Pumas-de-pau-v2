@@ -175,7 +175,8 @@ curl http://localhost:8787/api/public/registration/documents
   page n'annonce aucune date (comportement voulu).
 - **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
   après un échec transitoire) ; un formulaire dont la fin des ventes approche
-  disparaît à cette date au plus tard (durée en cache ramenée, plancher 60 s) ; un document sous cinq minutes.
+  disparaît à cette date au plus tard (durée en cache ramenée, plancher
+  60 s) ; un document sous cinq minutes.
 - **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination :
   seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
   le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.
