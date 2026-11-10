@@ -14,11 +14,15 @@ type RenderedBlock =
 
 @Component({
   selector: 'app-content-blocks',
+  host: { '[class.content--nowrap-placeholders]': 'nowrapPlaceholdersWide()' },
   templateUrl: './content-blocks.html',
   styleUrl: './content-blocks.scss',
 })
 export class ContentBlocks {
   readonly blocks = input.required<readonly ContentBlock[]>();
+
+  /** Keeps the "to be completed" markers on one line on wide screens. */
+  readonly nowrapPlaceholdersWide = input(false);
 
   private readonly site = inject(SITE_DATA);
 

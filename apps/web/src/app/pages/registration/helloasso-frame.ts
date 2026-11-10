@@ -4,6 +4,8 @@ import {
   inject,
   input,
   linkedSignal,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
@@ -27,6 +29,8 @@ import {
 })
 export class HelloAssoFrame {
   readonly form = input.required<PublicRegistrationFormDto>();
+
+  private readonly iframe = viewChild<ElementRef<HTMLIFrameElement>>('frame');
 
   private readonly sanitizer = inject(DomSanitizer);
 
@@ -54,6 +58,8 @@ export class HelloAssoFrame {
       .pipe(takeUntilDestroyed())
       .subscribe((event) => {
         if (this.frameSrc() === null) return;
+        const source = this.iframe()?.nativeElement.contentWindow;
+        if (!source || event.source !== source) return;
         if (event.origin !== new URL(this.form().widgetUrl).origin) return;
         const height = frameHeight(event.data);
         if (height !== null) this.height.set(height);

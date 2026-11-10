@@ -7,6 +7,13 @@ import type {
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from './api-base-url';
 
+const DOCUMENTS_URL = `${API_BASE_URL}/public/registration/documents`;
+
+/** `/api/public/registration/documents/<encoded file name>`. */
+export function documentHref(fileName: string): string {
+  return `${DOCUMENTS_URL}/${encodeURIComponent(fileName)}`;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RegistrationApi {
   private readonly http = inject(HttpClient);
@@ -18,8 +25,6 @@ export class RegistrationApi {
   }
 
   documents(): Observable<PublicRegistrationDocumentsResponse> {
-    return this.http.get<PublicRegistrationDocumentsResponse>(
-      `${API_BASE_URL}/public/registration/documents`,
-    );
+    return this.http.get<PublicRegistrationDocumentsResponse>(DOCUMENTS_URL);
   }
 }

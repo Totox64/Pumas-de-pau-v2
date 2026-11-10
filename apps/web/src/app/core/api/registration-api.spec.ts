@@ -8,7 +8,7 @@ import type {
   PublicRegistrationDocumentsResponse,
   PublicRegistrationDto,
 } from '@pumas/shared-contracts';
-import { RegistrationApi } from './registration-api';
+import { documentHref, RegistrationApi } from './registration-api';
 
 describe('RegistrationApi', () => {
   let http: HttpTestingController;
@@ -44,5 +44,11 @@ describe('RegistrationApi', () => {
     expect(req.request.method).toBe('GET');
     req.flush(body);
     expect(result).toEqual(body);
+  });
+
+  it('documentHref encode le nom de fichier', () => {
+    expect(documentHref("Fiche d'adhésion 100% #2.pdf")).toBe(
+      "/api/public/registration/documents/Fiche%20d'adh%C3%A9sion%20100%25%20%232.pdf",
+    );
   });
 });

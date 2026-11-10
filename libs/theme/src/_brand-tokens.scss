@@ -73,8 +73,4 @@
   --shadow-float: 0 8px 32px rgba(14, 14, 14, 0.14);
   // NEVER `outline: none` without a visible replacement (charter §D).
   --focus-ring: 2px solid var(--pumas-gold);
-
-  // --- Text content ----------------------------------------------------------
-  // Wrapping of the "to be completed" markers; a page may override it.
-  --content-placeholder-white-space: normal;
 }

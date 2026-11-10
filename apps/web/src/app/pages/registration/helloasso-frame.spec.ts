@@ -32,8 +32,20 @@ describe('HelloAssoFrame', () => {
     };
   }
 
-  function post(origin: string, data: unknown): void {
-    window.dispatchEvent(new MessageEvent('message', { origin, data }));
+  // Posts as the iframe's own window unless another source is given.
+  function post(
+    origin: string,
+    data: unknown,
+    source?: MessageEventSource | null,
+  ): void {
+    const frameWindow = document.querySelector('iframe')?.contentWindow ?? null;
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin,
+        data,
+        source: source === undefined ? frameWindow : source,
+      }),
+    );
   }
 
   it('affiche l’iframe avec la source exacte, le titre et allow=payment, sans sandbox', () => {
@@ -108,6 +120,14 @@ describe('HelloAssoFrame', () => {
     it('ignore un message d’une autre origine', () => {
       const { fixture, iframe } = render();
       post('https://evil.test', { height: 5000 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('750px');
+    });
+
+    it('ignore un message de la bonne origine venant d’une autre fenêtre', () => {
+      const { fixture, iframe } = render();
+      post('https://www.helloasso.com', { height: 5000 }, window);
+      post('https://www.helloasso.com', { height: 5000 }, null);
       fixture.detectChanges();
       expect(iframe()?.style.height).toBe('750px');
     });

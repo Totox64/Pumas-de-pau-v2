@@ -1,5 +1,4 @@
 import {
-  documentHref,
   documentMeta,
   frameHeight,
   salesEndPhrase,
@@ -38,12 +37,6 @@ describe('formats de la page Inscription', () => {
     expect(documentMeta(doc(999_499))).toBe('PDF · 999 ko');
     expect(documentMeta(doc(999_999))).toBe('PDF · 1,0 Mo');
     expect(documentMeta(doc(1_000_000))).toBe('PDF · 1,0 Mo');
-  });
-
-  it('documentHref encode le nom de fichier', () => {
-    expect(documentHref("Fiche d'adhésion 100% #2.pdf")).toBe(
-      "/api/public/registration/documents/Fiche%20d'adh%C3%A9sion%20100%25%20%232.pdf",
-    );
   });
 
   it('frameHeight ignore les hauteurs inutilisables et plafonne les valeurs démesurées', () => {

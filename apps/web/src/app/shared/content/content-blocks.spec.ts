@@ -35,6 +35,17 @@ class Host {
   readonly blocks = BLOCKS;
 }
 
+@Component({
+  imports: [ContentBlocks],
+  template: `<app-content-blocks
+    [blocks]="blocks"
+    [nowrapPlaceholdersWide]="true"
+  />`,
+})
+class NowrapHost {
+  readonly blocks = BLOCKS;
+}
+
 describe('ContentBlocks', () => {
   function render(data: Partial<SiteData> = {}): HTMLElement {
     TestBed.configureTestingModule({
@@ -89,5 +100,17 @@ describe('ContentBlocks', () => {
     expect(link?.textContent?.trim()).toBe('le document');
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('porte la classe d’hôte des marqueurs sur une ligne selon l’entrée', () => {
+    const host = (el: HTMLElement) => el.querySelector('app-content-blocks');
+    expect(host(render())?.classList).not.toContain(
+      'content--nowrap-placeholders',
+    );
+    const fixture = TestBed.createComponent(NowrapHost);
+    fixture.detectChanges();
+    expect(host(fixture.nativeElement)?.classList).toContain(
+      'content--nowrap-placeholders',
+    );
   });
 });

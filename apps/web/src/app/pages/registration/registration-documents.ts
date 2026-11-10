@@ -3,7 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import type { PublicRegistrationDocumentDto } from '@pumas/shared-contracts';
 import { RegistrationApi } from '../../core/api/registration-api';
-import { documentHref, documentMeta } from './registration-format';
+import { documentHref } from '../../core/api/registration-api';
+import { documentMeta } from './registration-format';
 
 type DocumentsState =
   | { readonly kind: 'loading' }

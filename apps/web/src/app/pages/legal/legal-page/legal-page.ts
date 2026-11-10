@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ContentBlocks } from '../../../shared/content/content-blocks';
 import { LegalDocument } from '../legal-content';
@@ -12,7 +12,7 @@ import { LegalDocument } from '../legal-content';
 export class LegalPage {
   readonly document = input.required<LegalDocument>();
 
-  protected readonly sections = () => this.document().sections;
+  protected readonly sections = computed(() => this.document().sections);
 
   protected num(index: number): string {
     return String(index + 1).padStart(2, '0');

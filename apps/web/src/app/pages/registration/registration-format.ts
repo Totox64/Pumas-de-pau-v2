@@ -2,7 +2,6 @@ import {
   clubToday,
   type PublicRegistrationDocumentDto,
 } from '@pumas/shared-contracts';
-import { API_BASE_URL } from '../../core/api/api-base-url';
 import { dayPhrase } from '../../shared/event-format';
 
 export const HELLOASSO_FRAME_DEFAULT_HEIGHT = 750;
@@ -23,11 +22,6 @@ export function documentMeta(document: PublicRegistrationDocumentDto): string {
       ? `${(bytes / 1_000_000).toFixed(1).replace('.', ',')} Mo`
       : `${kilobytes} ko`;
   return `${type} · ${size}`;
-}
-
-/** `/api/public/registration/documents/<encoded file name>`. */
-export function documentHref(fileName: string): string {
-  return `${API_BASE_URL}/public/registration/documents/${encodeURIComponent(fileName)}`;
 }
 
 /** Height in px from a widget message, or null when unusable. */

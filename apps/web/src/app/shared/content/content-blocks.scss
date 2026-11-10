@@ -1,3 +1,5 @@
+@use '../styles/layout';
+
 :host {
   display: flex;
   flex-direction: column;
@@ -35,5 +37,10 @@ ul {
   border: 1px dashed var(--pumas-gold);
   border-radius: var(--radius-input);
   font-weight: 600;
-  white-space: var(--content-placeholder-white-space);
+}
+
+:host(.content--nowrap-placeholders) .content__placeholder {
+  @media (min-width: layout.$wide-min) {
+    white-space: nowrap;
+  }
 }

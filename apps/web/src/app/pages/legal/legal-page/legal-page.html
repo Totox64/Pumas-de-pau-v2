@@ -26,7 +26,7 @@
         <span class="legal__num">{{ num(i) }}</span>
         <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
       </div>
-      <app-content-blocks [blocks]="s.blocks" />
+      <app-content-blocks [blocks]="s.blocks" [nowrapPlaceholdersWide]="true" />
     </section>
     }
   </article>

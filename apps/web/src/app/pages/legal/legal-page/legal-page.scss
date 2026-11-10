@@ -116,11 +116,6 @@ section {
   &:focus {
     outline: none;
   }
-
-  // Keeps markers on one line on wide screens.
-  @media (min-width: layout.$wide-min) {
-    --content-placeholder-white-space: nowrap;
-  }
 }
 
 .legal__section-head {

@@ -1,5 +1,5 @@
 @use '../../shared/styles/layout';
-@use '../../shared/styles/content-section';
+@use 'content-section';
 
 .registration {
   @include layout.container;
