@@ -71,6 +71,9 @@ export function isHelloAssoUrl(
     return false;
   }
   if (url.protocol !== 'https:') return false;
+  if (url.port !== '' || url.username !== '' || url.password !== '') {
+    return false;
+  }
   const hosts: readonly string[] = options?.sandbox
     ? [...HELLOASSO_HOSTS, ...HELLOASSO_SANDBOX_HOSTS]
     : HELLOASSO_HOSTS;

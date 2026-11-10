@@ -169,7 +169,11 @@ curl http://localhost:8787/api/public/registration/documents
   page n'annonce aucune date (comportement voulu).
 - **Fraîcheur** : un formulaire publié ou fermé apparaît sous une heure (cinq
   minutes après un échec transitoire) ; un document sous cinq minutes.
-- **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination.
+- **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination :
+  seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
+  le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.
+- **Écriture KV en échec** : le point d'accès répond `502` pendant 5 minutes
+  sans appeler HelloAsso (disjoncteur propre à chaque instance du Worker).
 - **Cache de bord des documents** par point de présence, inactif sur
   `*.workers.dev` (comme [reseaux-sociaux.md](reseaux-sociaux.md)).
 - Les documents sont déposés à la main dans R2 ; un envoi depuis l'espace club

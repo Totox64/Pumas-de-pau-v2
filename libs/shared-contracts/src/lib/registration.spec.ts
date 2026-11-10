@@ -17,6 +17,9 @@ describe('isHelloAssoUrl', () => {
       isHelloAssoUrl('https://evil.test/?u=https://www.helloasso.com'),
     ).toBe(false);
     expect(isHelloAssoUrl('https://www.helloasso.com@evil.test/')).toBe(false);
+    expect(isHelloAssoUrl('https://www.helloasso.com:8443/x')).toBe(false);
+    expect(isHelloAssoUrl('https://u:p@www.helloasso.com/x')).toBe(false);
+    expect(isHelloAssoUrl('https://evil@www.helloasso.com/x')).toBe(false);
     expect(isHelloAssoUrl('javascript:alert(1)')).toBe(false);
     expect(isHelloAssoUrl('')).toBe(false);
   });

@@ -38,9 +38,6 @@ export const SOCIAL_BROWSER_TTL_SECONDS = 60;
 /** Posts requested from each network on every refresh. */
 export const SOCIAL_POSTS_PER_NETWORK = 20;
 
-/** Where the outcome is cached; `null` when no cache is available. */
-export type SocialCache = EdgeCache;
-
 /**
  * Cache key under the origin of the request, outside any real route.
  * Versioned: a change of the `SocialPost` shape bumps it, so a deploy never
@@ -118,7 +115,7 @@ async function readMeta(config: MetaConfig): Promise<CachedOutcome> {
 /** Both networks, merged and most recent first; outcome cached briefly. */
 export async function loadSocialPosts(
   env: Bindings,
-  cache: SocialCache | null,
+  cache: EdgeCache | null,
 ): Promise<SocialFeedResult> {
   const config = metaConfig(env);
   if (config === null) return { kind: 'not-configured' };

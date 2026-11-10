@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
 import { REGISTRATION_DOCUMENTS_PREFIX } from '../registration/documents';
+import { resetRegistrationBreakerForTests } from '../registration/forms';
 import {
   FakeD1Database,
   FakeKVNamespace,
@@ -39,6 +40,7 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
   const urls = () => fetchMock.mock.calls.map((c) => String(c[0]));
 
   beforeEach(() => {
+    resetRegistrationBreakerForTests();
     cache = new FakeKVNamespace();
     env = {
       DB: new FakeD1Database(),
@@ -74,6 +76,7 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -227,6 +230,111 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     expect(fetchMock).toHaveBeenCalled();
     const stored = JSON.parse((await cache.get('registration:v1')) as string);
     expect(stored.kind).toBe('ok');
+  });
+
+  it('ouvre un disjoncteur 5 min après une écriture KV en échec, sans rappeler HelloAsso', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
+    const putSpy = vi
+      .spyOn(cache, 'put')
+      .mockRejectedValueOnce(new Error('kv down'));
+    expect((await run()).status).toBe(502);
+    expect(fetchMock).toHaveBeenCalled();
+
+    fetchMock.mockClear();
+    vi.setSystemTime(new Date('2026-11-10T12:04:59Z'));
+    expect((await run()).status).toBe(502);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    vi.setSystemTime(new Date('2026-11-10T12:05:01Z'));
+    const res = await run();
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalled();
+    expect(putSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('sert encore une entrée KV valide pendant que le disjoncteur est ouvert', async () => {
+    vi.spyOn(cache, 'put').mockRejectedValueOnce(new Error('kv down'));
+    await run();
+    await cache.put(
+      'registration:v1',
+      JSON.stringify({ kind: 'ok', body: { status: 'closed' } }),
+    );
+    fetchMock.mockClear();
+    const res = await run();
+    expect(res.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('ne lit pas le détail d’un formulaire non public ou dont la validité est passée', async () => {
+    const stale = {
+      ...listItem('old', 'Ancienne saison'),
+      endDate: '2026-06-30T00:00:00Z',
+    };
+    const priv = { ...listItem('priv', 'Privé'), state: 'Private' };
+    list = [stale, priv, listItem('new', 'Inscription')];
+    const res = await run();
+    expect(res.status).toBe(200);
+    const details = urls().filter((u) => u.includes('/public'));
+    expect(details).toHaveLength(1);
+    expect(details[0]).toContain('/Membership/new/public');
+  });
+
+  it('garde un formulaire à date de fin illisible comme candidat (échec persistant)', async () => {
+    list = [{ ...listItem('odd', 'Bizarre'), endDate: 'bientôt' }];
+    const res = await run();
+    expect(res.status).toBe(502);
+    expect(urls().filter((u) => u.includes('/public'))).toHaveLength(1);
+  });
+
+  it.each([
+    ['10 minutes', '2026-11-10T12:10:00Z', 600],
+    ['30 secondes', '2026-11-10T12:00:30Z', 60],
+    ['2 heures', '2026-11-10T14:00:00Z', 3600],
+  ])('borne le TTL de succès à la clôture (%s avant)', async (_l, end, ttl) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/oauth2/token')) {
+        return Promise.resolve(jsonResponse({ access_token: TOKEN }));
+      }
+      if (url.includes('/forms?')) {
+        return Promise.resolve(jsonResponse({ data: list }));
+      }
+      return Promise.resolve(
+        jsonResponse({ saleStartDate: null, saleEndDate: end }),
+      );
+    });
+    const putSpy = vi.spyOn(cache, 'put');
+    expect((await run()).status).toBe(200);
+    expect(putSpy).toHaveBeenCalledWith('registration:v1', expect.any(String), {
+      expirationTtl: ttl,
+    });
+  });
+
+  it.each([
+    'http://api.helloasso.com',
+    'https://evil.test',
+    'https://api.helloasso.com.evil.test',
+    'https://api.helloasso.com:8443',
+    'https://api.helloasso.com/v5',
+    'pas une url',
+  ])('répond 503 sans appel pour la base d’API %s', async (base) => {
+    env = {
+      ...env,
+      HELLOASSO_API_BASE_URL: base,
+    } as unknown as AppEnv['Bindings'];
+    const res = await run();
+    expect(res.status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('tolère une barre finale sur la base d’API autorisée', async () => {
+    env = {
+      ...env,
+      HELLOASSO_API_BASE_URL: 'https://api.helloasso.com/',
+    } as unknown as AppEnv['Bindings'];
+    expect((await run()).status).toBe(200);
   });
 
   it('suit l’hôte d’API sandbox et sert un widget sandbox', async () => {

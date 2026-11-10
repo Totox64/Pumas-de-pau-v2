@@ -6,8 +6,8 @@ import {
   SOCIAL_CACHE_TTL_SECONDS,
   SOCIAL_FAILURE_TTL_SECONDS,
   SOCIAL_POSTS_PER_NETWORK,
-  type SocialCache,
 } from './feed';
+import type { EdgeCache } from '../http/edge-cache';
 
 const FACEBOOK_POST = {
   id: 'f1',
@@ -79,7 +79,7 @@ class FakeEdgeCache {
 
 describe('loadSocialPosts (passe-plat Meta avec cache de bord)', () => {
   let edge: FakeEdgeCache;
-  let cache: SocialCache;
+  let cache: EdgeCache;
   let env: Bindings;
   let fetchMock: ReturnType<typeof vi.fn>;
 

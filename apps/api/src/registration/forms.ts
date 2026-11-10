@@ -25,9 +25,29 @@ import {
 export const REGISTRATION_CACHE_KEY = 'registration:v1';
 /** Success and persistent failure. */
 export const REGISTRATION_CACHE_TTL_SECONDS = 3600;
+/** Lower bound of the success TTL when a form closes soon. */
+const REGISTRATION_MIN_TTL_SECONDS = 60;
+
 /** Transient failure: retried sooner. */
 export const REGISTRATION_FAILURE_TTL_SECONDS = 300;
 export const REGISTRATION_BROWSER_TTL_SECONDS = 60;
+
+/**
+ * Isolate-local breaker: after a KV write failure, HelloAsso is not called
+ * again until this instant (epoch ms), so a broken cache cannot turn every
+ * request into a HelloAsso read.
+ */
+let breakerUntilMs = 0;
+
+/** Test-only: clears the KV write-failure breaker. */
+export function resetRegistrationBreakerForTests(): void {
+  breakerUntilMs = 0;
+}
+
+const ALLOWED_API_BASE_URLS: readonly string[] = [
+  HELLOASSO_DEFAULT_API_BASE_URL,
+  `https://${HELLOASSO_SANDBOX_API_HOST}`,
+];
 
 export interface HelloAssoForm
   extends HelloAssoFormSummary, HelloAssoFormDetail {}
@@ -96,6 +116,7 @@ function readConfig(env: Bindings): HelloAssoConfig | null {
   const apiBaseUrl = (
     env.HELLOASSO_API_BASE_URL || HELLOASSO_DEFAULT_API_BASE_URL
   ).replace(/\/+$/, '');
+  if (!ALLOWED_API_BASE_URLS.includes(apiBaseUrl)) return null;
   return { clientId, clientSecret, organizationSlug, apiBaseUrl };
 }
 
@@ -136,8 +157,17 @@ async function readFromHelloAsso(
 ): Promise<PublicRegistrationDto> {
   const token = await fetchAccessToken(config);
   const summaries = await fetchMembershipForms(config, token);
+  const nowMs = now.getTime();
+  // Skip the detail call of forms that cannot be open; an unparseable
+  // endDate stays a candidate so `selectOpenForms` reports it.
+  const candidates = summaries.filter((summary) => {
+    if (summary.state !== 'Public') return false;
+    const end =
+      summary.endDate === null ? Number.NaN : Date.parse(summary.endDate);
+    return Number.isNaN(end) || end > nowMs;
+  });
   const forms = await Promise.all(
-    summaries.map(async (summary): Promise<HelloAssoForm> => {
+    candidates.map(async (summary): Promise<HelloAssoForm> => {
       const detail = await fetchFormDetail(config, token, summary.formSlug);
       return { ...summary, ...detail };
     }),
@@ -146,6 +176,25 @@ async function readFromHelloAsso(
   return open.length > 0
     ? { status: 'open', forms: open }
     : { status: 'closed' };
+}
+
+/**
+ * Success TTL, capped so that no form is served after its close: at most
+ * one hour, at most the time left before the nearest `salesEndAt`, at
+ * least 60 s (KV minimum).
+ */
+function successTtl(body: PublicRegistrationDto, now: Date): number {
+  let ttl = REGISTRATION_CACHE_TTL_SECONDS;
+  if (body.status === 'open') {
+    for (const form of body.forms ?? []) {
+      if (form.salesEndAt === undefined) continue;
+      const left = Math.floor(
+        (Date.parse(form.salesEndAt) - now.getTime()) / 1000,
+      );
+      ttl = Math.min(ttl, left);
+    }
+  }
+  return Math.max(REGISTRATION_MIN_TTL_SECONDS, ttl);
 }
 
 export async function loadRegistration(
@@ -167,11 +216,14 @@ export async function loadRegistration(
   }
   const cached = parseCached(raw);
   if (cached) return cached;
+  if (now.getTime() < breakerUntilMs) return { kind: 'unavailable' };
 
   let entry: CachedRegistration;
   let ttl = REGISTRATION_CACHE_TTL_SECONDS;
   try {
-    entry = { kind: 'ok', body: await readFromHelloAsso(config, now) };
+    const body = await readFromHelloAsso(config, now);
+    entry = { kind: 'ok', body };
+    ttl = successTtl(body, now);
   } catch (cause) {
     if (cause instanceof HelloAssoUpstreamError) {
       if (!cause.persistent) ttl = REGISTRATION_FAILURE_TTL_SECONDS;
@@ -189,6 +241,7 @@ export async function loadRegistration(
       expirationTtl: ttl,
     });
   } catch (cause) {
+    breakerUntilMs = now.getTime() + REGISTRATION_FAILURE_TTL_SECONDS * 1000;
     console.error(
       'registration: écriture KV impossible',
       cause instanceof Error ? cause.name : 'erreur inconnue',

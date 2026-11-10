@@ -68,6 +68,8 @@ async function call(
   try {
     response = await fetch(url, {
       ...init,
+      // A redirect must never be followed: it would carry the secret.
+      redirect: 'error',
       signal: AbortSignal.timeout(HELLOASSO_FETCH_TIMEOUT_MS),
     });
   } catch (cause) {
@@ -138,7 +140,7 @@ export async function fetchMembershipForms(
   token: string,
 ): Promise<HelloAssoFormSummary[]> {
   const url =
-    `${config.apiBaseUrl}/v5/organizations/${config.organizationSlug}/forms` +
+    `${config.apiBaseUrl}/v5/organizations/${encodeURIComponent(config.organizationSlug)}/forms` +
     `?formTypes=Membership&states=Public&pageSize=${HELLOASSO_FORMS_PAGE_SIZE}`;
   const body = await call('liste', url, {
     headers: { authorization: `Bearer ${token}` },
@@ -174,7 +176,7 @@ export async function fetchFormDetail(
   formSlug: string,
 ): Promise<HelloAssoFormDetail> {
   const url =
-    `${config.apiBaseUrl}/v5/organizations/${config.organizationSlug}` +
+    `${config.apiBaseUrl}/v5/organizations/${encodeURIComponent(config.organizationSlug)}` +
     `/forms/Membership/${encodeURIComponent(formSlug)}/public`;
   const body = await call('détail', url, {
     headers: { authorization: `Bearer ${token}` },

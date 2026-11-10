@@ -61,6 +61,35 @@ describe('client HelloAsso', () => {
     vi.restoreAllMocks();
   });
 
+  describe('sécurité des appels', () => {
+    it.each(Object.keys(CALLS))(
+      '%s : refuse de suivre une redirection',
+      async (name) => {
+        fetchMock.mockResolvedValue(jsonResponse(VALID_BODY[name]));
+        await CALLS[name]();
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+      },
+    );
+
+    it('traite une redirection refusée comme un échec transitoire', async () => {
+      fetchMock.mockRejectedValue(new TypeError('redirect'));
+      await expect(fetchAccessToken(CONFIG)).rejects.toMatchObject({
+        persistent: false,
+      });
+    });
+
+    it('encode le slug d’organisation dans la liste et le détail', async () => {
+      const config = { ...CONFIG, organizationSlug: 'a/b?c#d' };
+      fetchMock.mockResolvedValue(jsonResponse({ data: [] }));
+      await fetchMembershipForms(config, 'tok');
+      fetchMock.mockResolvedValue(jsonResponse(VALID_BODY['fetchFormDetail']));
+      await fetchFormDetail(config, 'tok', 'x');
+      for (const call of fetchMock.mock.calls) {
+        expect(String(call[0])).toContain('/organizations/a%2Fb%3Fc%23d/');
+      }
+    });
+  });
+
   describe('fetchAccessToken', () => {
     it('poste les identifiants dans le corps, jamais dans l’URL, et renvoie le jeton', async () => {
       fetchMock.mockResolvedValue(jsonResponse({ access_token: 'tok' }));
