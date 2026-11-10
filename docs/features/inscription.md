@@ -136,8 +136,9 @@ traitement dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   changement dans l'heure (cache KV). Un ancien formulaire resté ouvert devient
   un choix de plus.
 - **Documents** : déposer, renommer ou retirer un fichier sous `registration/` du
-  bucket `pumas-media-<env>` (tableau de bord Cloudflare R2, ou en ligne de commande, par exemple `wrangler r2
-  object put pumas-media-<env>/registration/<nom>.pdf --file <chemin>`). Le nom du
+  bucket `pumas-media-<env>` (tableau de bord Cloudflare R2, ou en ligne de
+  commande, par exemple `wrangler r2 object put
+  pumas-media-<env>/registration/<nom>.pdf --file <chemin>`). Le nom du
   fichier fait le libellé affiché (ex. `Charte du club.pdf` s'affiche « Charte
   du club ») ; visible dans les 5 minutes.
 - **Texte du club** : corriger `registration.content.ts` (puis livraison de la

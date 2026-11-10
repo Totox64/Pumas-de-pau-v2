@@ -172,9 +172,10 @@ calendrier : DF-015 ; inscription : DF-017.
   « Confidentialité » dans `<nav aria-label="Informations légales">`, à côté
   du copyright « © <année> Pumas de Pau ». Les pages légales et la page
   introuvable ne figurent pas dans le menu de l'en-tête.
-- **Pages légales** : le modèle `LegalDocument` (sections de paragraphes et de
-  listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) est
-  rendu par le composant `LegalPage` ; les contenus sont dans
+- **Pages légales** : le modèle de blocs de contenu (sections de paragraphes et
+  de listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) et
+  son rendu vivent dans `apps/web/src/app/shared/content/` (`content-model.ts`,
+  `ContentBlocks`), utilisés par `LegalPage` et `RegistrationPage` ; les contenus sont dans
   `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`). L'identité de l'éditeur
   reprend la fiche officielle de l'association (dénomination, siège, SIREN,
@@ -261,7 +262,7 @@ calendrier : DF-015 ; inscription : DF-017.
   chargées depuis le CDN Meta (hors UE), et l'iframe HelloAsso de la seule page
   `/inscription` (voir [inscription.md](inscription.md)). Elles arrivent par l'API et non par
   les sources de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts`
-  ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
+  ; la politique de confidentialité les déclare (mise à jour du 10 novembre 2026,
   DT-006). Ces URL sont signées et périssables côté Meta.
 - **Calendrier** : un seul filtre (équipe, choisie par nom : deux équipes aux
   noms identiques sont fusionnées, des noms distincts pour une même équipe
@@ -289,7 +290,8 @@ calendrier : DF-015 ; inscription : DF-017.
 - `apps/web/src/app/shell/` (`site-header`, `site-footer`),
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
-- `apps/web/src/app/shared/` (`site-data.ts`, `brand-icons.ts`,
+- `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
+  `content-blocks.*` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
   `public-events-api.ts`, `api-base-url.ts`)
