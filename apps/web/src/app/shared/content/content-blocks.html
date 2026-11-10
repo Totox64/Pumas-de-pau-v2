@@ -1,0 +1,21 @@
+@for (b of rendered(); track $index) { @switch (b.kind) { @case ('paragraph') {
+<p>
+  @for (g of b.segments; track $index) { @switch (g.kind) { @case ('text') {
+  <ng-container>{{ g.text }}</ng-container>
+  } @case ('email') {
+  <a [href]="'mailto:' + g.email">{{ g.email }}</a>
+  } @case ('link') {
+  <a [href]="g.href" target="_blank" rel="noopener noreferrer">{{ g.label }}</a>
+  } @default {
+  <span class="content__placeholder"
+    >{{ placeholderPrefix }}{{ g.label }}]</span
+  >
+  } } }
+</p>
+} @case ('list') {
+<ul>
+  @for (item of b.items; track $index) {
+  <li>{{ item }}</li>
+  }
+</ul>
+} } }

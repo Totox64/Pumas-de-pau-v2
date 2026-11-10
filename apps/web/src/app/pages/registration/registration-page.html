@@ -1,3 +1,9 @@
 <section class="registration">
   <h1>Inscription</h1>
+  @for (s of sections; track s.id) {
+  <section [attr.aria-labelledby]="s.id + '-title'">
+    <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
+    <app-content-blocks [blocks]="s.blocks" />
+  </section>
+  }
 </section>

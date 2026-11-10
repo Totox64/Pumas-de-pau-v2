@@ -26,26 +26,7 @@
         <span class="legal__num">{{ num(i) }}</span>
         <h2 [id]="s.id + '-title'">{{ s.title }}</h2>
       </div>
-      @for (b of s.blocks; track $index) { @switch (b.kind) { @case
-      ('paragraph') {
-      <p>
-        @for (g of b.segments; track $index) { @if (g.kind === 'text') {
-        <ng-container>{{ g.text }}</ng-container>
-        } @else if (g.kind === 'email') {
-        <a [href]="'mailto:' + g.email">{{ g.email }}</a>
-        } @else {
-        <span class="legal__placeholder"
-          >{{ placeholderPrefix }}{{ g.label }}]</span
-        >
-        } }
-      </p>
-      } @case ('list') {
-      <ul>
-        @for (item of b.items; track $index) {
-        <li>{{ item }}</li>
-        }
-      </ul>
-      } } }
+      <app-content-blocks [blocks]="s.blocks" />
     </section>
     }
   </article>
