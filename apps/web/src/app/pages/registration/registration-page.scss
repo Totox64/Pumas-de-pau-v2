@@ -24,3 +24,32 @@ h2 {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 680px;
+  margin-top: var(--space-12);
+
+  p {
+    margin: 0;
+  }
+}
+
+.state-skeleton {
+  height: 88px;
+  border-radius: var(--radius-card);
+  background: var(--grey-50);
+}
+
+.choice {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.choice-title,
+.choice-end {
+  display: block;
+}
