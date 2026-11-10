@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { selectOpenForms, type HelloAssoForm } from './forms';
+import { describe, expect, it, vi } from 'vitest';
+import type { Bindings } from '../bindings';
+import { loadRegistration, selectOpenForms, type HelloAssoForm } from './forms';
 import { HelloAssoUpstreamError } from './helloasso';
 
 const now = new Date('2026-11-10T12:00:00Z');
@@ -110,5 +111,30 @@ describe('selectOpenForms', () => {
       HelloAssoUpstreamError,
     );
     expect(selectOpenForms([sandbox], now, true)).toHaveLength(1);
+  });
+});
+
+describe('loadRegistration', () => {
+  it("journalise une origine d'API refusée sans l'écho de la valeur", async () => {
+    const error = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const get = vi.fn();
+    const env = {
+      HELLOASSO_CLIENT_ID: 'cid',
+      HELLOASSO_CLIENT_SECRET: 'secret',
+      HELLOASSO_ORGANIZATION_SLUG: 'pumas-de-pau',
+      HELLOASSO_API_BASE_URL: 'https://evil.example',
+      CACHE: { get },
+    } as unknown as Bindings;
+    await expect(loadRegistration(env, now)).resolves.toEqual({
+      kind: 'not-configured',
+    });
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      'registration: HELLOASSO_API_BASE_URL refusée',
+    );
+    expect(get).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });

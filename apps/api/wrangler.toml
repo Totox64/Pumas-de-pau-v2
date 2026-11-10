@@ -57,6 +57,9 @@ compatibility_date = "2026-08-16"
 #    En local : apps/api/.dev.vars (gitignore). Absents, GET
 #    /api/public/registration repond 503 « non configure ». Le slug de
 #    l'organisation et l'origine de l'API sont publics : ils vont en [vars].
+#    Seule l'origine d'API HelloAsso de production (https://api.helloasso.com)
+#    ou de sandbox (https://api.helloasso-sandbox.com) est acceptee ; toute
+#    autre valeur donne 503 « non configure ».
 [vars]
 SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
 VAPID_PUBLIC_KEY = "BN9EhKdMFS_P_LcdLlNflAaUuqmyDZ4DD-eNDJXXgxE-asozRq-ZurxbOzAIvFcnCRRCywdtpyMDIJWcBOxL8V8"

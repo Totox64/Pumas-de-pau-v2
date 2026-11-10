@@ -26,13 +26,16 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
 ### Formulaires (`GET /api/public/registration`)
 1. La route (`apps/api/src/routes/public-registration.ts`) appelle
    `loadRegistration` (`apps/api/src/registration/forms.ts`).
-2. Si l'identifiant, le secret ou le slug d'organisation manque :
+2. Si l'identifiant, le secret ou le slug d'organisation manque, ou si l'origine
+   d'API n'est pas l'une des deux origines HelloAsso (`https://api.helloasso.com`,
+   `https://api.helloasso-sandbox.com`, refus journalisé sans la valeur) :
    503 `REGISTRATION_NOT_CONFIGURED`.
 3. Sinon lecture du KV (clé `registration:v1`). Un résultat présent est servi
    tel quel, succès comme échec. KV en panne : 502 sans appeler HelloAsso.
 4. Sinon, client HelloAsso (`registration/helloasso.ts`) : jeton OAuth
    `client_credentials` (sans refresh token), liste des formulaires `Membership`
-   publics (une page de 20), puis détail de chacun pour les dates de vente. Appels
+   publics (une page de 20), puis détail des seuls formulaires qui peuvent encore
+   être ouverts (pas de fin de validité passée) pour les dates de vente. Appels
    bornés à 5 s, jamais rejoués ; le corps des réponses HelloAsso n'est ni relayé
    ni journalisé.
 5. Sélection (`selectOpenForms`) : un formulaire est ouvert s'il est `Public`,
@@ -43,15 +46,16 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
 6. `url` et `widgetUrl` ne sont servies que si leur hôte est HelloAsso en
    `https` (contrôle `isHelloAssoUrl`, hôte sandbox admis seulement si l'API
    configurée est la sandbox) ; sinon 502 pour toute la réponse.
-7. Écriture du résultat en KV, puis réponse 200 avec
+7. Écriture du résultat en KV (succès : 1 h au plus, ramenée au temps restant
+   avant la fin des ventes la plus proche, plancher 60 s), puis réponse 200 avec
    `Cache-Control: public, max-age=60`.
 
 | Situation | Réponse | Durée en KV |
 |-----------|---------|-------------|
-| Succès (ouvert ou fermé) | 200 | 1 h |
+| Succès (ouvert ou fermé) | 200 | 1 h au plus, ramenée au temps restant avant la fin des ventes la plus proche (plancher 60 s) |
 | Échec persistant (401, 403, 404, charge illisible, hôte refusé) | 502 `REGISTRATION_UPSTREAM_UNAVAILABLE` | 1 h |
 | Échec transitoire (réseau, délai, 429, 5xx) | 502 `REGISTRATION_UPSTREAM_UNAVAILABLE` | 5 min |
-| Secrets ou slug absents | 503 `REGISTRATION_NOT_CONFIGURED` | non mis en cache |
+| Secrets ou slug absents, ou origine d'API hors des deux origines HelloAsso (`https://api.helloasso.com`, `https://api.helloasso-sandbox.com`) | 503 `REGISTRATION_NOT_CONFIGURED` | non mis en cache |
 
 Le KV (et non le Cache API) évite un jeton par point de présence : HelloAsso
 limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-002).
@@ -128,7 +132,9 @@ traitement dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   principal, lu aussi depuis les worktrees (DT-045). Jamais dans les
   `[env.*.vars]` de `wrangler.toml`. Le slug d'organisation
   (`HELLOASSO_ORGANIZATION_SLUG`) et l'origine de l'API (`HELLOASSO_API_BASE_URL`,
-  sandbox : `https://api.helloasso-sandbox.com`) sont des `[vars]` publics. Sans
+  sandbox : `https://api.helloasso-sandbox.com`) sont des `[vars]` publics ; seules
+  les deux origines `https://api.helloasso.com` et `https://api.helloasso-sandbox.com`
+  sont acceptées. Sans
   secrets, l'endpoint répond 503 et la page affiche « indisponible ».
 - **Ouvrir ou clore les inscriptions** : dans HelloAsso, publier un formulaire
   d'adhésion (état `Public`, dans sa fenêtre de vente) pour l'ouvrir ; le fermer,
@@ -167,8 +173,9 @@ curl http://localhost:8787/api/public/registration/documents
   vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris.
 - **Date de fin des ventes** : si le bureau n'en renseigne pas dans HelloAsso, la
   page n'annonce aucune date (comportement voulu).
-- **Fraîcheur** : un formulaire publié ou fermé apparaît sous une heure (cinq
-  minutes après un échec transitoire) ; un document sous cinq minutes.
+- **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
+  après un échec transitoire) ; un formulaire dont la fin des ventes approche
+  disparaît à cette date au plus tard (durée en cache ramenée, plancher 60 s) ; un document sous cinq minutes.
 - **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination :
   seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
   le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.

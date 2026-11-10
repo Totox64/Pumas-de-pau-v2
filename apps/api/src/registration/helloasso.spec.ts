@@ -63,19 +63,33 @@ describe('client HelloAsso', () => {
 
   describe('sécurité des appels', () => {
     it.each(Object.keys(CALLS))(
-      '%s : refuse de suivre une redirection',
+      '%s : ne suit jamais une redirection (mode manuel)',
       async (name) => {
         fetchMock.mockResolvedValue(jsonResponse(VALID_BODY[name]));
         await CALLS[name]();
-        expect(fetchMock.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({
+          redirect: 'manual',
+        });
       },
     );
 
-    it('traite une redirection refusée comme un échec transitoire', async () => {
-      fetchMock.mockRejectedValue(new TypeError('redirect'));
+    it('traite une redirection 302 comme un échec transitoire, sans la suivre', async () => {
+      fetchMock.mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil.example/steal' },
+        }),
+      );
       await expect(fetchAccessToken(CONFIG)).rejects.toMatchObject({
         persistent: false,
       });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(console.error).toHaveBeenCalledWith(
+        'helloasso: token refusé (302)',
+      );
+      for (const call of vi.mocked(console.error).mock.calls) {
+        expect(JSON.stringify(call)).not.toContain('evil.example');
+      }
     });
 
     it('encode le slug d’organisation dans la liste et le détail', async () => {

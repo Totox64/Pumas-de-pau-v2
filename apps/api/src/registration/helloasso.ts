@@ -69,7 +69,8 @@ async function call(
     response = await fetch(url, {
       ...init,
       // A redirect must never be followed: it would carry the secret.
-      redirect: 'error',
+      // 'manual' (workerd rejects 'error'): a 3xx fails `response.ok` below.
+      redirect: 'manual',
       signal: AbortSignal.timeout(HELLOASSO_FETCH_TIMEOUT_MS),
     });
   } catch (cause) {

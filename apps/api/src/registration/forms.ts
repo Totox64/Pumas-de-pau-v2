@@ -116,7 +116,11 @@ function readConfig(env: Bindings): HelloAssoConfig | null {
   const apiBaseUrl = (
     env.HELLOASSO_API_BASE_URL || HELLOASSO_DEFAULT_API_BASE_URL
   ).replace(/\/+$/, '');
-  if (!ALLOWED_API_BASE_URLS.includes(apiBaseUrl)) return null;
+  if (!ALLOWED_API_BASE_URLS.includes(apiBaseUrl)) {
+    // The value is not echoed: it is configuration, but never trust it in logs.
+    console.error('registration: HELLOASSO_API_BASE_URL refusée');
+    return null;
+  }
   return { clientId, clientSecret, organizationSlug, apiBaseUrl };
 }
 

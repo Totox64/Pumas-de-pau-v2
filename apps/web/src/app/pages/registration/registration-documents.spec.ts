@@ -5,9 +5,8 @@ import type {
   PublicRegistrationDocumentsResponse,
 } from '@pumas/shared-contracts';
 import { Subject } from 'rxjs';
-import { RegistrationApi } from '../../core/api/registration-api';
+import { documentHref, RegistrationApi } from '../../core/api/registration-api';
 import { RegistrationDocuments } from './registration-documents';
-import { documentHref } from '../../core/api/registration-api';
 
 const CHARTER: PublicRegistrationDocumentDto = {
   fileName: 'Charte du club.pdf',

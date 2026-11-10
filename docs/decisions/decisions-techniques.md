@@ -972,17 +972,18 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-054] Relais HelloAsso : endpoint public, cache KV, iframe bornée
 - 2026-11-10 · actée · liens : DF-017, DT-002, DT-006, DT-027, DT-049 · revue humaine
-- **Décision** : `GET /api/public/registration` sert tous les formulaires `Membership` publics
-  ouverts, sans classement, triés par titre (`status: closed` s'il n'y en a aucun). Jeton
-  `client_credentials` à chaque rafraîchissement, sans refresh token. Résultat en KV
-  `registration:v1` : 1 h (succès, échec persistant), 5 min (échec transitoire) ; KV en panne :
-  `502` sans appeler HelloAsso. `url` et `widgetUrl` ne sont servies que si leur hôte est
-  HelloAsso en `https`, sinon `502` pour toute la réponse. Identifiant et secret HelloAsso : secrets Worker ; slug et base d'API : vars.
-  Appels bornés à 5 s ; corps HelloAsso ni relayé ni journalisé. L'iframe n'existe que dans
-  `pages/registration/`, sa source est la liaison vers `widgetUrl`, gardée par un test.
+- **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics
+  ouverts, triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque
+  rafraîchissement. Résultat en KV `registration:v1` : succès 1 h au plus, ramenée à la fin
+  des ventes la plus proche (plancher 60 s) ; échec persistant 1 h ; transitoire 5 min. Écriture
+  KV en échec : `502` sans appeler HelloAsso pendant 5 min. Origine d'API limitée à
+  `api.helloasso.com` et `api.helloasso-sandbox.com`, sinon `503`. `url` et `widgetUrl`
+  servies si leur hôte est HelloAsso en `https`, sinon `502`. Identifiant et secret : secrets
+  Worker ; slug et origine : vars. Appels bornés à 5 s, redirections jamais suivies ; corps
+  HelloAsso ni relayé ni journalisé. L'iframe n'existe que dans `pages/registration/`.
 - **Pourquoi** : un cache global limite les jetons (50 / h) et les écritures KV (DT-002).
-- **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté (rotation à gérer) ;
-  slug de formulaire configuré ; classement par le Worker ; formulaire présélectionné.
+- **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté ; slug de
+  formulaire configuré ; classement par le Worker ; formulaire présélectionné.
 - **Impact** : l'exception d'iframe de DT-006 reste bornée à une page ; un `Private` ou un
   `Draft` n'est jamais servi.
 

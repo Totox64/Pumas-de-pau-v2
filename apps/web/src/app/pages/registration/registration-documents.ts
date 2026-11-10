@@ -2,8 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import type { PublicRegistrationDocumentDto } from '@pumas/shared-contracts';
-import { RegistrationApi } from '../../core/api/registration-api';
-import { documentHref } from '../../core/api/registration-api';
+import { documentHref, RegistrationApi } from '../../core/api/registration-api';
 import { documentMeta } from './registration-format';
 
 type DocumentsState =
