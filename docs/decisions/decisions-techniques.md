@@ -107,7 +107,7 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-055 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-004, DF-017, DF-018, DT-038, DT-049, DT-055, DT-057 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
@@ -115,10 +115,10 @@ courant**, pas l'historique du raisonnement.
   **Web Push (DT-038)**, contenu chiffré, le push service ne voit qu'endpoint, IP et horodatage ;
   **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
   de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
-  (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-055)**,
-  en iframe sur la seule page `/inscription`, un seul à la fois, HelloAsso (paiement agréé,
-  hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
-  description publique. Avec l'iframe de DT-055, **les deux seules ressources tierces côté
+  (`referrerpolicy=no-referrer`) ; **HelloAsso (DT-055, DT-057)**, iframe sur les seules pages
+  `/inscription` (un formulaire à la fois) et `/boutique` (dès l'ouverture), HelloAsso (paiement
+  agréé, hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
+  description publique. Avec l'iframe HelloAsso, **les deux seules ressources tierces côté
   visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
   **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
@@ -991,22 +991,25 @@ courant**, pas l'historique du raisonnement.
   la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
-- 2026-11-10 · actée · liens : DF-017, DT-002, DT-006, DT-027, DT-049 · revue humaine
-- **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics
-  ouverts, triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque
-  rafraîchissement. Résultat en KV `registration:v1` : succès 1 h au plus, ramenée à la fin
-  de vente ou de validité la plus proche (plancher 60 s) ; échec persistant 1 h ; transitoire 5 min. Écriture
-  KV en échec : `502` sans appeler HelloAsso pendant 5 min. Origine d'API limitée à
-  `api.helloasso.com` et `api.helloasso-sandbox.com`, sinon `503`. `url` et `widgetUrl`
-  servies si leur hôte est HelloAsso en `https`, sinon `502`. Identifiant et secret : secrets
-  Worker ; slug et origine : vars. Appels bornés à 5 s, redirections jamais suivies ; corps
-  HelloAsso ni relayé ni journalisé. L'iframe n'existe que dans `pages/registration/`.
+- 2026-11-10 · actée (révisée 2026-11-11) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057 · revue humaine
+- **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics ouverts,
+  triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque rafraîchissement.
+  KV `registration:v1` : succès 1 h au plus, ramenée à la fin de vente ou de validité la plus
+  proche (plancher 60 s) ; échec persistant 1 h ; transitoire 5 min ; écriture KV en échec : `502`
+  sans appeler HelloAsso pendant 5 min. Origine d'API limitée à `api.helloasso.com` et
+  `api.helloasso-sandbox.com`, sinon `503` ; `url` et `widgetUrl` d'hôte HelloAsso en `https`,
+  sinon `502`. Identifiant et secret : secrets Worker ; slug et origine : vars. Appels bornés à
+  5 s, redirections jamais suivies ; corps HelloAsso ni relayé ni journalisé. Date sans décalage
+  lue à l'heure du club (DT-034) ; illisible, elle n'est un échec que si elle décide de
+  l'ouverture. Client générique `apps/api/src/helloasso/` (avec le disjoncteur KV) partagé avec
+  DT-057, contrôle d'hôte `isHelloAssoUrl` du contrat ; seule iframe : `shared/helloasso-embed/`.
 - **Pourquoi** : un cache global limite les jetons (50 / h) et les écritures KV (DT-002).
 - **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté ; slug de
-  formulaire configuré ; classement par le Worker ; formulaire présélectionné.
-- **Impact** : l'exception d'iframe de DT-006 reste bornée à une page ; un `Private` ou un
-  `Draft` n'est jamais servi. La page déployée n'encadre que les hôtes HelloAsso de production :
-  passer un env déployé sur la sandbox demande aussi de changer le build du front.
+  formulaire configuré ; classement par le Worker ; formulaire présélectionné ; un client par page.
+- **Impact** : l'exception d'iframe de DT-006 reste bornée à ses pages (garde-fou
+  `third-party-embed.spec.ts`) ; un `Private` ou un `Draft` n'est jamais servi. Les pages
+  déployées n'encadrent que les hôtes HelloAsso de production : passer un env déployé sur la
+  sandbox demande aussi de changer le build du front.
 
 ### [DT-056] Documents d'inscription : objets R2 du préfixe `registration/`
 - 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-055 · revue humaine
@@ -1021,6 +1024,24 @@ courant**, pas l'historique du raisonnement.
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier déposé apparaît sous
   5 min.
+
+### [DT-056] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
+- 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-054 · arbitrage humain
+- **Décision** : `GET /api/public/shop`, public, sert la boutique `Shop` publique et ouverte la
+  plus récente par `meta.createdAt` (sans date en dernier, égalité par `formSlug`) : titre, URL,
+  URL du widget, fin des ventes (`saleEndDate` seule) ; sinon `status: closed`. Les détails sont
+  lus dans cet ordre jusqu'à la première ouverte ; un détail illisible fait échouer la lecture.
+  Résultat en KV `shop:v1` : 1 h au plus, ramenée à la fin des ventes, à la fin de la liste ou
+  au début des ventes d'une boutique plus récente (plancher 60 s). Client, échecs gardés,
+  disjoncteur KV, secrets, origine d'API et contrôle des hôtes : ceux de DT-054.
+- **Pourquoi** : suivre les campagnes sans réglage côté site en tenant les quotas HelloAsso
+  (50 jetons / h) et KV (DT-002).
+- **Écarté** : slug de boutique configuré ; toutes les boutiques servies ; repli sur une boutique
+  plus ancienne quand un détail échoue (campagne passée montrée) ; attribut `sandbox` sur
+  l'iframe (paiement 3-D Secure).
+- **Impact** : une nouvelle boutique publique sans date de début remplace aussitôt la
+  précédente ; 22 sous-requêtes au plus par rafraîchissement ; widget, paiement et cookies à
+  constater en dev une fois la clé posée.
 
 ---
 
