@@ -122,6 +122,12 @@ describe('club-time (date et heure du club, Europe/Paris)', () => {
     );
   });
 
+  it('clubInstant accepte le 29 février d’une année bissextile', () => {
+    expect(clubInstant('2028-02-29T10:00')).toEqual(
+      new Date('2028-02-29T09:00:00.000Z'),
+    );
+  });
+
   it('clubInstant refuse une heure illisible ou avec un décalage', () => {
     for (const local of [
       'bientôt',

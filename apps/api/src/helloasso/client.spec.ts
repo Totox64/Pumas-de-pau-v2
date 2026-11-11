@@ -602,6 +602,9 @@ describe('readHelloAssoDate', () => {
   const expected = new Date('2026-11-29T22:59:00.000Z');
 
   it('lit une date avec décalage, avec sept décimales ou en UTC', () => {
+    expect(readHelloAssoDate('2028-02-29T10:00:00+01:00')).toEqual(
+      new Date('2028-02-29T09:00:00.000Z'),
+    );
     expect(readHelloAssoDate('2026-11-29T23:59:00+01:00')).toEqual(expected);
     expect(readHelloAssoDate('2026-11-29T23:59:00.0000000+01:00')).toEqual(
       expected,
@@ -646,7 +649,14 @@ describe('readHelloAssoDate', () => {
   });
 
   it('signale une date illisible sans lever ni journaliser', () => {
-    for (const raw of ['bientôt', '2026-13-29T23:59', '2026-11-29T25:00Z']) {
+    for (const raw of [
+      'bientôt',
+      '2026-13-29T23:59',
+      '2026-11-29T25:00Z',
+      '2026-02-30T10:00:00+01:00',
+      '2026-04-31T10:00:00Z',
+      '2026-11-29T24:00:00+01:00',
+    ]) {
       expect(readHelloAssoDate(raw)).toBe('unreadable');
     }
     expect(errorSpy).not.toHaveBeenCalled();

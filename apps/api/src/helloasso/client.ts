@@ -169,7 +169,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 // A field of any other type reads as absent: each caller decides which fields
 // it requires, so a malformed form never fails a list it would not be served
-// from (DT-057).
+// from (DT-055, DT-057).
 function nullableString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
@@ -268,7 +268,18 @@ export function readHelloAssoDate(
     return clubInstantOrUnreadable(text);
   }
   const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? 'unreadable' : parsed;
+  // `Date` rolls an impossible day (30 February) or 24:00 over: the date and
+  // time written before the offset must read back unchanged.
+  const local = text.slice(0, 16);
+  const written = new Date(`${local}Z`);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    Number.isNaN(written.getTime()) ||
+    written.toISOString().slice(0, 16) !== local
+  ) {
+    return 'unreadable';
+  }
+  return parsed;
 }
 
 function clubInstantOrUnreadable(local: string): Date | 'unreadable' {

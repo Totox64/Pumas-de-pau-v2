@@ -640,6 +640,30 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     const NEWEST = { createdAt: '2026-11-01T10:00:00+01:00' };
     const OLDER = { createdAt: '2026-09-01T10:00:00+02:00' };
 
+    it.each([
+      ['formSlug', 7],
+      ['title', 123],
+      ['url', {}],
+      ['widgetFullUrl', []],
+    ])(
+      'une ancienne boutique dont le %s est mal typé ne gêne pas la plus récente',
+      async (field, value) => {
+        helloAssoFetch({
+          forms: [
+            listed('ancienne', { meta: OLDER, [field]: value }),
+            listed('nov', { meta: NEWEST }),
+          ],
+          details: { nov: OPEN_DETAIL, ancienne: OPEN_DETAIL },
+        });
+
+        expect(await loadShop(makeEnv().env, NOW)).toMatchObject({
+          kind: 'ok',
+          body: { status: 'open', shop: { title: 'Boutique nov' } },
+        });
+        expect(errors).not.toHaveBeenCalled();
+      },
+    );
+
     it('createdAt illisible : traité comme absent, classé en dernier, sans journal', async () => {
       const { detailsRead } = helloAssoFetch({
         forms: [
