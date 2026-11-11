@@ -3,11 +3,13 @@ import { FakeR2Bucket } from '../testing/fake-bindings';
 import type { EdgeCache } from '../http/edge-cache';
 import {
   contentDisposition,
-  listRegistrationDocuments,
+  documentsCacheKey,
+  listPublicDocuments,
   parseDocumentFileName,
 } from './documents';
+import { REGISTRATION_DOCUMENTS } from './sources';
 
-describe('documents d’inscription (fonctions pures)', () => {
+describe('documents publics (fonctions pures)', () => {
   it('parseDocumentFileName : libellé = nom sans extension, extension en minuscules', () => {
     expect(parseDocumentFileName('Charte du club.pdf')).toEqual({
       label: 'Charte du club',
@@ -43,7 +45,7 @@ describe('documents d’inscription (fonctions pures)', () => {
   });
 });
 
-describe('documents d’inscription (cache de bord)', () => {
+describe('documents publics (cache de bord)', () => {
   function memoryCache(initial?: string) {
     const entries = new Map<string, Response>();
     if (initial !== undefined) entries.set('k', new Response(initial));
@@ -63,7 +65,11 @@ describe('documents d’inscription (cache de bord)', () => {
     const bucket = new FakeR2Bucket();
     bucket.put('registration/a.pdf', 'x');
     const { cache, entries } = memoryCache();
-    await listRegistrationDocuments(bucket as unknown as R2Bucket, cache);
+    await listPublicDocuments(
+      bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
+      cache,
+    );
     expect(entries.get('k')?.headers.get('cache-control')).toBe('max-age=300');
   });
 
@@ -72,7 +78,11 @@ describe('documents d’inscription (cache de bord)', () => {
     bucket.failing = true;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { cache, entries } = memoryCache();
-    await listRegistrationDocuments(bucket as unknown as R2Bucket, cache);
+    await listPublicDocuments(
+      bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
+      cache,
+    );
     expect(entries.get('k')?.headers.get('cache-control')).toBe('max-age=60');
     vi.restoreAllMocks();
   });
@@ -82,11 +92,38 @@ describe('documents d’inscription (cache de bord)', () => {
     bucket.put('registration/a.pdf', 'x');
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { cache } = memoryCache('oops');
-    const result = await listRegistrationDocuments(
+    const result = await listPublicDocuments(
       bucket as unknown as R2Bucket,
+      REGISTRATION_DOCUMENTS,
       cache,
     );
     expect(result.kind).toBe('ok');
     vi.restoreAllMocks();
+  });
+
+  it('documentsCacheKey dépend de la source', () => {
+    expect(
+      documentsCacheKey({ prefix: 'x/', name: 'x' })('https://a.test'),
+    ).toBe('https://a.test/__cache/x/documents/v1');
+    expect(documentsCacheKey(REGISTRATION_DOCUMENTS)('https://a.test')).toBe(
+      'https://a.test/__cache/registration/documents/v1',
+    );
+  });
+
+  it('ne liste que le préfixe de la source', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('x/a.pdf', '1');
+    bucket.put('registration/b.pdf', '2');
+    const result = await listPublicDocuments(
+      bucket as unknown as R2Bucket,
+      { prefix: 'x/', name: 'x' },
+      null,
+    );
+    expect(result).toEqual({
+      kind: 'ok',
+      documents: [
+        { fileName: 'a.pdf', label: 'a', extension: 'pdf', sizeBytes: 1 },
+      ],
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
-import type { PublicRegistrationDocumentDto } from '@pumas/shared-contracts';
+import type { PublicDocumentDto } from '@pumas/shared-contracts';
 import { documentHref, RegistrationApi } from '../../core/api/registration-api';
 import { documentMeta } from './registration-format';
 
@@ -9,7 +9,7 @@ type DocumentsState =
   | { readonly kind: 'loading' }
   | {
       readonly kind: 'ready';
-      readonly documents: readonly PublicRegistrationDocumentDto[];
+      readonly documents: readonly PublicDocumentDto[];
     }
   | { readonly kind: 'error' };
 

@@ -1,6 +1,6 @@
 /**
  * Public registration contract: HelloAsso membership forms relayed by the
- * Worker (DT-055) and club documents served from R2 (DT-056).
+ * Worker (DT-055) and club documents served from R2 are in `public-documents.ts` (DT-056).
  */
 
 export interface PublicRegistrationFormDto {
@@ -21,27 +21,6 @@ export type PublicRegistrationDto =
       readonly forms: readonly PublicRegistrationFormDto[];
     }
   | { readonly status: 'closed' };
-
-export const REGISTRATION_DOCUMENT_EXTENSIONS = [
-  'pdf',
-  'zip',
-  'docx',
-  'odt',
-] as const;
-export type RegistrationDocumentExtension =
-  (typeof REGISTRATION_DOCUMENT_EXTENSIONS)[number];
-export const REGISTRATION_DOCUMENTS_MAX = 20;
-
-export interface PublicRegistrationDocumentDto {
-  readonly fileName: string;
-  readonly label: string;
-  readonly extension: RegistrationDocumentExtension;
-  readonly sizeBytes: number;
-}
-
-export interface PublicRegistrationDocumentsResponse {
-  readonly documents: readonly PublicRegistrationDocumentDto[];
-}
 
 export const REGISTRATION_ERROR_CODES = {
   /** 503 */

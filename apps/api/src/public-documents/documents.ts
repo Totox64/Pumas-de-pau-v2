@@ -1,39 +1,38 @@
 import {
-  REGISTRATION_DOCUMENT_EXTENSIONS,
-  REGISTRATION_DOCUMENTS_MAX,
-  type PublicRegistrationDocumentDto,
-  type RegistrationDocumentExtension,
+  PUBLIC_DOCUMENT_EXTENSIONS,
+  PUBLIC_DOCUMENTS_MAX,
+  type PublicDocumentDto,
+  type PublicDocumentExtension,
 } from '@pumas/shared-contracts';
 import {
   readEdgeCache,
   writeEdgeCache,
   type EdgeCache,
 } from '../http/edge-cache';
+import type { PublicDocumentsSource } from './sources';
 
 /**
- * Registration documents (DT-056): files the club drops under the
- * `registration/` prefix of the R2 bucket `MEDIA`, listed and served
+ * Public documents (DT-056): files the club drops under a prefix of the R2
+ * bucket `MEDIA` (one `PublicDocumentsSource` per prefix), listed and served
  * publicly. The file name is the only identifier; the label is the name
  * without its extension, as is.
  *
  * The listing outcome is kept in the edge cache like the social feed: a
- * success `REGISTRATION_DOCUMENTS_CACHE_TTL_SECONDS`, a failure
- * `REGISTRATION_DOCUMENTS_FAILURE_TTL_SECONDS`; an unreadable cache is
+ * success `PUBLIC_DOCUMENTS_CACHE_TTL_SECONDS`, a failure
+ * `PUBLIC_DOCUMENTS_FAILURE_TTL_SECONDS`; an unreadable cache is
  * treated as absent.
  */
 
-export const REGISTRATION_DOCUMENTS_PREFIX = 'registration/';
-export const REGISTRATION_DOCUMENTS_CACHE_TTL_SECONDS = 300;
-export const REGISTRATION_DOCUMENTS_FAILURE_TTL_SECONDS = 60;
+export const PUBLIC_DOCUMENTS_CACHE_TTL_SECONDS = 300;
+export const PUBLIC_DOCUMENTS_FAILURE_TTL_SECONDS = 60;
 /** Browser window for the list (the edge entry may already be older). */
-export const REGISTRATION_DOCUMENTS_BROWSER_TTL_SECONDS = 60;
+export const PUBLIC_DOCUMENTS_BROWSER_TTL_SECONDS = 60;
 /** Browser window for one file. */
-export const REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS = 300;
+export const PUBLIC_DOCUMENT_BROWSER_TTL_SECONDS = 300;
 
 const LIST_LIMIT = 1000;
-const CACHE_LABEL = 'registration documents';
 
-const CONTENT_TYPES: Record<RegistrationDocumentExtension, string> = {
+const CONTENT_TYPES: Record<PublicDocumentExtension, string> = {
   pdf: 'application/pdf',
   zip: 'application/zip',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -41,14 +40,20 @@ const CONTENT_TYPES: Record<RegistrationDocumentExtension, string> = {
 };
 
 /** Cache key under the request's origin, outside any real route. */
-export function documentsCacheKey(origin: string): string {
-  return `${origin}/__cache/registration/documents/v1`;
+export function documentsCacheKey(
+  source: PublicDocumentsSource,
+): (origin: string) => string {
+  return (origin) => `${origin}/__cache/${source.name}/documents/v1`;
+}
+
+function label(source: PublicDocumentsSource): string {
+  return `${source.name} documents`;
 }
 
 /** `null`: path separator, no label, or extension not admitted. */
 export function parseDocumentFileName(
   fileName: string,
-): { label: string; extension: RegistrationDocumentExtension } | null {
+): { label: string; extension: PublicDocumentExtension } | null {
   if (fileName.includes('/') || fileName.includes('\\')) return null;
   const dot = fileName.lastIndexOf('.');
   if (dot <= 0) return null;
@@ -57,14 +62,12 @@ export function parseDocumentFileName(
   return { label: fileName.slice(0, dot), extension };
 }
 
-function isExtension(value: string): value is RegistrationDocumentExtension {
-  return (REGISTRATION_DOCUMENT_EXTENSIONS as readonly string[]).includes(
-    value,
-  );
+function isExtension(value: string): value is PublicDocumentExtension {
+  return (PUBLIC_DOCUMENT_EXTENSIONS as readonly string[]).includes(value);
 }
 
 export function documentContentType(
-  extension: RegistrationDocumentExtension,
+  extension: PublicDocumentExtension,
 ): string {
   return CONTENT_TYPES[extension];
 }
@@ -89,7 +92,7 @@ export function contentDisposition(fileName: string): string {
 export type DocumentsResult =
   | {
       readonly kind: 'ok';
-      readonly documents: readonly PublicRegistrationDocumentDto[];
+      readonly documents: readonly PublicDocumentDto[];
     }
   | { readonly kind: 'unavailable' };
 
@@ -106,21 +109,24 @@ function parseOutcome(raw: string): DocumentsResult | null {
   if (outcome.kind === 'ok' && Array.isArray(outcome.documents)) {
     return {
       kind: 'ok',
-      documents: outcome.documents as PublicRegistrationDocumentDto[],
+      documents: outcome.documents as PublicDocumentDto[],
     };
   }
   return null;
 }
 
-async function readBucket(bucket: R2Bucket): Promise<DocumentsResult> {
+async function readBucket(
+  bucket: R2Bucket,
+  source: PublicDocumentsSource,
+): Promise<DocumentsResult> {
   try {
     const listing = await bucket.list({
-      prefix: REGISTRATION_DOCUMENTS_PREFIX,
+      prefix: source.prefix,
       limit: LIST_LIMIT,
     });
-    const documents: PublicRegistrationDocumentDto[] = [];
+    const documents: PublicDocumentDto[] = [];
     for (const object of listing.objects) {
-      const fileName = object.key.slice(REGISTRATION_DOCUMENTS_PREFIX.length);
+      const fileName = object.key.slice(source.prefix.length);
       const parsed = parseDocumentFileName(fileName);
       if (parsed === null) continue;
       documents.push({
@@ -135,47 +141,47 @@ async function readBucket(bucket: R2Bucket): Promise<DocumentsResult> {
     );
     return {
       kind: 'ok',
-      documents: documents.slice(0, REGISTRATION_DOCUMENTS_MAX),
+      documents: documents.slice(0, PUBLIC_DOCUMENTS_MAX),
     };
   } catch (cause) {
-    console.error('registration documents: lecture R2 en échec', cause);
+    console.error(`${label(source)}: lecture R2 en échec`, cause);
     return { kind: 'unavailable' };
   }
 }
 
 /** The admitted documents under the prefix; outcome cached briefly. */
-export async function listRegistrationDocuments(
+export async function listPublicDocuments(
   bucket: R2Bucket,
+  source: PublicDocumentsSource,
   cache: EdgeCache | null,
 ): Promise<DocumentsResult> {
   const cached =
     cache === null
       ? null
-      : await readEdgeCache(cache, parseOutcome, CACHE_LABEL);
+      : await readEdgeCache(cache, parseOutcome, label(source));
   if (cached !== null) return cached;
-  const outcome = await readBucket(bucket);
+  const outcome = await readBucket(bucket, source);
   if (cache !== null) {
     const ttl =
       outcome.kind === 'ok'
-        ? REGISTRATION_DOCUMENTS_CACHE_TTL_SECONDS
-        : REGISTRATION_DOCUMENTS_FAILURE_TTL_SECONDS;
-    await writeEdgeCache(cache, outcome, ttl, CACHE_LABEL);
+        ? PUBLIC_DOCUMENTS_CACHE_TTL_SECONDS
+        : PUBLIC_DOCUMENTS_FAILURE_TTL_SECONDS;
+    await writeEdgeCache(cache, outcome, ttl, label(source));
   }
   return outcome;
 }
 
 /** null when the name is refused or the object is missing; throws when R2 fails. */
-export async function openRegistrationDocument(
+export async function openPublicDocument(
   bucket: R2Bucket,
+  source: PublicDocumentsSource,
   fileName: string,
 ): Promise<{
   object: R2ObjectBody;
-  extension: RegistrationDocumentExtension;
+  extension: PublicDocumentExtension;
 } | null> {
   const parsed = parseDocumentFileName(fileName);
   if (parsed === null) return null;
-  const object = await bucket.get(
-    `${REGISTRATION_DOCUMENTS_PREFIX}${fileName}`,
-  );
+  const object = await bucket.get(`${source.prefix}${fileName}`);
   return object === null ? null : { object, extension: parsed.extension };
 }

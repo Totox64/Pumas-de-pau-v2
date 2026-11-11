@@ -1,20 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import type {
-  PublicRegistrationDocumentDto,
-  PublicRegistrationDocumentsResponse,
+  PublicDocumentDto,
+  PublicDocumentsResponse,
 } from '@pumas/shared-contracts';
 import { Subject } from 'rxjs';
 import { documentHref, RegistrationApi } from '../../core/api/registration-api';
 import { RegistrationDocuments } from './registration-documents';
 
-const CHARTER: PublicRegistrationDocumentDto = {
+const CHARTER: PublicDocumentDto = {
   fileName: 'Charte du club.pdf',
   label: 'Charte du club',
   extension: 'pdf',
   sizeBytes: 104_000,
 };
-const HOSTILE: PublicRegistrationDocumentDto = {
+const HOSTILE: PublicDocumentDto = {
   fileName: "Fiche d'adhésion 100% #2.pdf",
   label: "Fiche d'adhésion 100% #2",
   extension: 'pdf',
@@ -23,7 +23,7 @@ const HOSTILE: PublicRegistrationDocumentDto = {
 
 describe('Documents à télécharger', () => {
   function setup() {
-    const response$ = new Subject<PublicRegistrationDocumentsResponse>();
+    const response$ = new Subject<PublicDocumentsResponse>();
     TestBed.configureTestingModule({
       providers: [
         { provide: RegistrationApi, useValue: { documents: () => response$ } },
@@ -34,7 +34,7 @@ describe('Documents à télécharger', () => {
     const root = fixture.nativeElement as HTMLElement;
     return {
       root,
-      emit(documents: PublicRegistrationDocumentDto[]) {
+      emit(documents: PublicDocumentDto[]) {
         response$.next({ documents });
         fixture.detectChanges();
       },

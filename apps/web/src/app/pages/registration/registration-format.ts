@@ -1,4 +1,4 @@
-import type { PublicRegistrationDocumentDto } from '@pumas/shared-contracts';
+import type { PublicDocumentDto } from '@pumas/shared-contracts';
 import { lastOpenDayPhrase } from '../../shared/sales-end-day';
 
 /**
@@ -10,7 +10,7 @@ export function salesEndPhrase(salesEndAt: string): string {
 }
 
 /** "PDF · 289 ko", "ZIP · 1,5 Mo"; 1 ko = 1 000 octets, never below 1 ko. */
-export function documentMeta(document: PublicRegistrationDocumentDto): string {
+export function documentMeta(document: PublicDocumentDto): string {
   const type = document.extension.toUpperCase();
   const bytes = document.sizeBytes;
   const kilobytes = Math.max(1, Math.round(bytes / 1000));

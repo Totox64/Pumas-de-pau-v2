@@ -15,5 +15,6 @@ export * from './lib/social';
 export * from './lib/calendar';
 export * from './lib/public-events';
 export * from './lib/helloasso';
+export * from './lib/public-documents';
 export * from './lib/registration';
 export * from './lib/shop';

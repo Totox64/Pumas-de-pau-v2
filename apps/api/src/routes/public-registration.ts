@@ -1,20 +1,9 @@
-import { Hono, type Context } from 'hono';
-import {
-  REGISTRATION_ERROR_CODES,
-  type PublicRegistrationDocumentsResponse,
-} from '@pumas/shared-contracts';
+import { Hono } from 'hono';
+import { REGISTRATION_ERROR_CODES } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import { openEdgeCache } from '../http/edge-cache';
 import { error } from '../http/responses';
-import {
-  contentDisposition,
-  documentContentType,
-  documentsCacheKey,
-  listRegistrationDocuments,
-  openRegistrationDocument,
-  REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS,
-  REGISTRATION_DOCUMENTS_BROWSER_TTL_SECONDS,
-} from '../registration/documents';
+import { publicDocumentsRoutes } from '../public-documents/routes';
+import { REGISTRATION_DOCUMENTS } from '../public-documents/sources';
 import {
   loadRegistration,
   REGISTRATION_BROWSER_TTL_SECONDS,
@@ -53,56 +42,12 @@ export const publicRegistrationRoute = new Hono<AppEnv>()
         return c.json(result.body);
     }
   })
-  .get('/public/registration/documents', async (c) => {
-    const result = await listRegistrationDocuments(
-      c.env.MEDIA,
-      openEdgeCache(c.req.url, documentsCacheKey),
-    );
-    if (result.kind === 'unavailable') return storageUnavailable(c);
-    const body: PublicRegistrationDocumentsResponse = {
-      documents: result.documents,
-    };
-    c.header(
-      'cache-control',
-      `public, max-age=${REGISTRATION_DOCUMENTS_BROWSER_TTL_SECONDS}`,
-    );
-    return c.json(body);
-  })
-  .get('/public/registration/documents/:fileName', async (c) => {
-    // Hono percent-decodes the segment: the name is checked as decoded text
-    // (separators refused) before it ever becomes an R2 key.
-    const fileName = c.req.param('fileName');
-    let opened: Awaited<ReturnType<typeof openRegistrationDocument>>;
-    try {
-      opened = await openRegistrationDocument(c.env.MEDIA, fileName);
-    } catch (cause) {
-      console.error('registration documents: lecture R2 en échec', cause);
-      return storageUnavailable(c);
-    }
-    if (opened === null) {
-      return error(
-        c,
-        404,
-        REGISTRATION_ERROR_CODES.DOCUMENT_NOT_FOUND,
-        'Document introuvable.',
-      );
-    }
-    return new Response(opened.object.body, {
-      headers: {
-        'content-type': documentContentType(opened.extension),
-        'content-disposition': contentDisposition(fileName),
-        'x-content-type-options': 'nosniff',
-        etag: opened.object.httpEtag,
-        'cache-control': `public, max-age=${REGISTRATION_DOCUMENT_BROWSER_TTL_SECONDS}`,
-      },
-    });
-  });
-
-function storageUnavailable(c: Context): Response {
-  return error(
-    c,
-    502,
-    REGISTRATION_ERROR_CODES.STORAGE_UNAVAILABLE,
-    'Les documents sont indisponibles, réessayez plus tard.',
+  .route(
+    '/',
+    publicDocumentsRoutes({
+      path: '/public/registration/documents',
+      source: REGISTRATION_DOCUMENTS,
+      notFoundCode: REGISTRATION_ERROR_CODES.DOCUMENT_NOT_FOUND,
+      storageUnavailableCode: REGISTRATION_ERROR_CODES.STORAGE_UNAVAILABLE,
+    }),
   );
-}

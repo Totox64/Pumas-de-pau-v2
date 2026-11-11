@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import type { AppEnv } from '../bindings';
-import { REGISTRATION_DOCUMENTS_PREFIX } from '../registration/documents';
+import { REGISTRATION_DOCUMENTS } from '../public-documents/sources';
 import { resetRegistrationBreakerForTests } from '../registration/forms';
 import {
   FakeD1Database,
@@ -577,7 +577,7 @@ describe('documents d’inscription (R2)', () => {
       media.requestedKeys.every(
         (k) =>
           k.startsWith('registration/') &&
-          !/[\\/]/.test(k.slice(REGISTRATION_DOCUMENTS_PREFIX.length)),
+          !/[\\/]/.test(k.slice(REGISTRATION_DOCUMENTS.prefix.length)),
       ),
     ).toBe(true);
     if (name !== 'absent.pdf') expect(media.requestedKeys).toEqual([]);
