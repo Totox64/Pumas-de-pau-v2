@@ -13,6 +13,18 @@ describe('salesEndLabel', () => {
     );
   });
 
+  it('annonce la veille pour une fin à minuit pile, heure du club', () => {
+    expect(salesEndLabel('2026-11-30T00:00:00+01:00')).toBe(
+      "Commandes ouvertes jusqu'au dimanche 29 novembre 2026",
+    );
+  });
+
+  it('écrit « 1er » le premier du mois', () => {
+    expect(salesEndLabel('2026-12-01T18:00:00+01:00')).toBe(
+      "Commandes ouvertes jusqu'au mardi 1er décembre 2026",
+    );
+  });
+
   it('ne dit rien sans date de fin des ventes', () => {
     expect(salesEndLabel(undefined)).toBeNull();
   });

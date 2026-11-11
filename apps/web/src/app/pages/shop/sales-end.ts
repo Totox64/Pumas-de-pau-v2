@@ -1,10 +1,12 @@
-import { clubToday, formatDayFull } from '@pumas/shared-contracts';
+import { lastOpenDayPhrase } from '../../shared/sales-end-day';
 
-/** "Commandes ouvertes jusqu'au dimanche 29 novembre 2026" (club date), or null. */
+/**
+ * "Commandes ouvertes jusqu'au dimanche 29 novembre 2026" (last club day
+ * still open), or null without a readable sales end.
+ */
 export function salesEndLabel(salesEndAt: string | undefined): string | null {
-  if (salesEndAt === undefined) return null;
-  const end = new Date(salesEndAt);
-  if (Number.isNaN(end.getTime())) return null;
-  const day = formatDayFull(clubToday(end));
-  return `Commandes ouvertes jusqu'au ${day.charAt(0).toLowerCase()}${day.slice(1)}`;
+  if (salesEndAt === undefined || Number.isNaN(Date.parse(salesEndAt))) {
+    return null;
+  }
+  return `Commandes ouvertes jusqu'au ${lastOpenDayPhrase(salesEndAt)}`;
 }

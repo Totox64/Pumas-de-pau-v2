@@ -5,9 +5,10 @@ import {
   signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { isHelloAssoUrl, type PublicShop } from '@pumas/shared-contracts';
+import type { PublicShop } from '@pumas/shared-contracts';
 import { ShopApi } from '../../core/api/shop-api';
 import { HelloAssoEmbed } from '../../shared/helloasso-embed/helloasso-embed';
+import { isEmbeddableHelloAssoUrl } from '../../shared/helloasso-embed/helloasso-url';
 import { SITE_DATA } from '../../shared/site-data';
 import { salesEndLabel } from './sales-end';
 
@@ -60,7 +61,7 @@ export class ShopPage {
           }
           const { shop } = dto;
           // A refused widget would leave an empty frame under the campaign.
-          if (!isHelloAssoUrl(shop.widgetUrl, { sandbox: true })) {
+          if (!isEmbeddableHelloAssoUrl(shop.widgetUrl)) {
             this.state.set({ kind: 'error' });
             return;
           }
@@ -69,9 +70,7 @@ export class ShopPage {
             shop,
             salesEnd: salesEndLabel(shop.salesEndAt),
             // The iframe checks its own URL again; the link checks this one.
-            linkUrl: isHelloAssoUrl(shop.url, { sandbox: true })
-              ? shop.url
-              : null,
+            linkUrl: isEmbeddableHelloAssoUrl(shop.url) ? shop.url : null,
           });
         },
         error: () => this.state.set({ kind: 'error' }),
