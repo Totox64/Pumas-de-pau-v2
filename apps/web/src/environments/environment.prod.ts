@@ -9,7 +9,9 @@
  * `/api`. No CORS, `SameSite=Lax` session cookie preserved.
  *
  * `helloAssoSandbox: false`: deployed environments read the production
- * HelloAsso API (DT-054), so the page only frames production HelloAsso hosts.
+ * HelloAsso API (`HELLOASSO_API_BASE_URL` of the `[env.*.vars]` in
+ * `apps/api/wrangler.toml`), so the page only frames production HelloAsso
+ * hosts (DT-054).
  */
 export const environment = {
   production: true,

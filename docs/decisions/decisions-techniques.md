@@ -986,7 +986,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté ; slug de
   formulaire configuré ; classement par le Worker ; formulaire présélectionné.
 - **Impact** : l'exception d'iframe de DT-006 reste bornée à une page ; un `Private` ou un
-  `Draft` n'est jamais servi.
+  `Draft` n'est jamais servi. La page déployée n'encadre que les hôtes HelloAsso de production :
+  passer un env déployé sur la sandbox demande aussi de changer le build du front.
 
 ### [DT-055] Documents d'inscription : objets R2 du préfixe `registration/`
 - 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-054 · revue humaine

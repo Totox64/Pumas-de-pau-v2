@@ -148,9 +148,13 @@ traitement dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   changement dans l'heure (cache KV). Un ancien formulaire resté ouvert devient
   un choix de plus.
 - **Forcer le rafraîchissement** (après correction du secret, un échec reste en
-  cache 1 h ; ou pour une ouverture immédiate) : depuis `apps/api`,
-  `pnpm exec wrangler kv key delete registration:v1 --binding CACHE --env <dev|staging> --remote`.
-  La requête suivante relit HelloAsso.
+  cache 1 h ; ou pour une ouverture immédiate) : supprimer la clé
+  `registration:v1` du namespace KV `pumas-kv-cache-<env>`, depuis le tableau de
+  bord Cloudflare (KV) ou en ligne de commande depuis `apps/api` :
+  `pnpm exec wrangler kv key delete registration:v1 --namespace-id <id> --remote`,
+  l'id étant donné par `pnpm exec wrangler kv namespace list` (les ids de
+  `wrangler.toml` ne sont injectés qu'en CI, `--binding` ne marche donc pas
+  depuis un checkout). La requête suivante relit HelloAsso.
 - **Documents** : déposer, renommer ou retirer un fichier sous `registration/` du
   bucket `pumas-media-<env>` (tableau de bord Cloudflare R2, ou en ligne de
   commande, par exemple `wrangler r2 object put
@@ -183,6 +187,7 @@ curl http://localhost:8787/api/public/registration/documents
   vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris,
   et la date annoncée peut tomber un jour trop tard (`2027-01-31T23:59:59` sans
   fuseau s'annonce « jusqu'au lundi 1er février »). Une fin à minuit pile
+  à l'heure de Paris (date avec décalage, `2027-02-01T00:00:00+01:00`)
   s'annonce bien par la veille, dernier jour ouvert.
 - **Date de fin des ventes** : si le bureau n'en renseigne pas dans HelloAsso, la
   page n'annonce aucune date (comportement voulu).
