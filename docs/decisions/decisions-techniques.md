@@ -317,11 +317,10 @@ courant**, pas l'historique du raisonnement.
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
   `skipped`, jamais rouge. CD **staging** sur push `main` (dispatch après un
-  merge automatique, DT-054) : apply infra
-  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
-  Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
-  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
-  seulement de l'infra. Targets Nx
+  merge automatique, DT-054) : apply infra (`_terraform.yml`) → migrations D1
+  (`--remote`, `--env staging`) → deploy Worker (`wrangler deploy --env
+  staging`) ; `pages deploy` des deux fronts (`pumas-club-staging`,
+  `pumas-web-staging`) en parallèle, dépendant seulement de l'infra. Targets Nx
   **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
   wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.
@@ -557,10 +556,10 @@ courant**, pas l'historique du raisonnement.
   (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha` (pas le
   merge commit), repli en commentaire général. **Incrémentale** : diff complet au premier passage ou
   après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier commit reviewé (marqueur
-  `claude-reviewed-sha`, posé par une review menée à terme seulement), rien s'ils n'ont pas bougé.
+  `claude-reviewed-sha`, posé par une review menée à terme seulement), sinon rien à relire.
   **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà remonté
   n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf). Sans retour
-  restant ni thread ouvert, elle approuve la PR (merge automatique : DT-054).
+  restant ni thread ouvert, elle approuve la PR, même sans code à relire (merge auto : DT-054).
 - **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le job ;
   re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur un tag figé
@@ -977,21 +976,19 @@ courant**, pas l'historique du raisonnement.
   quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert.
   `claude-auto-merge.yml` (`workflow_run` de CI et de la review, version de `main`) fait alors un
   squash « titre (#N) », lance `cd.yml` (`workflow_dispatch`) et supprime la branche. Conditions,
-  sur le head : PR ouverte vers `main`, hors brouillon, hors fork, sans label `no-automerge`, aucun
-  fichier sous `.github/` ou `infra/`, ni config wrangler ou point d'entrée de la CD, dernière
-  review `claude[bot]` `APPROVED`, aucun `CHANGES_REQUESTED` en cours, aucun thread ouvert, dernier
-  `ci.yml` vert.
+  sur le head : PR ouverte vers `main`, sans conflit, hors brouillon, hors fork, sans label
+  `no-automerge` ; ni CI/CD, ni infra, ni config wrangler, ni point d'entrée de la CD touchés ;
+  dernière review `claude[bot]` `APPROVED` ; aucun `CHANGES_REQUESTED` ni thread ouvert ; CI verte.
 - **Pourquoi** : dépôt privé sur GitHub Free, donc ni protection de branche ni auto-merge natif. Un
   merge par `GITHUB_TOKEN` ne déclenche pas les workflows `push` et ne peut pas toucher un workflow.
 - **Écarté** : job dans la review qui attend la CI (re-run vert ignoré) ; PAT pour merger (secret à
   renouveler) ; seuls Critical/Important bloquants (Minor non traités sur `main`) ; label opt-in.
-- **Impact** : conditions dans `.github/scripts/claude-auto-merge.sh`, testé dans `ci.yml`. CI, CD,
-  ces conditions et l'infra se mergent à la main. Le merge ignore l'état des gates locaux : une PR
-  hors brouillon et sans `no-automerge` est candidate. Une approbation ne vaut que pour son commit :
-  un push sauté par la review (`skip`) se merge à la main. Retirer `no-automerge` agit au prochain
-  run. Sur un merge automatique, `ci.yml` ne rejoue pas sur `main` (`cd.yml` a son `verify`), et
-  la chaîne jusqu'à l'apply staging tourne sans humain (dette DT-025).
-
+- **Impact** : conditions dans `.github/scripts/claude-auto-merge.sh` (testé dans `ci.yml`), qui
+  fait foi. Le merge ignore l'état des gates locaux ; pour garder la main : `no-automerge` ou
+  brouillon. Une approbation ne vaut que pour son commit ; relancer la review réévalue
+  la PR sans push. Un merge refusé car la PR a bougé est abandonné sans erreur. `ci.yml` ne rejoue
+  pas sur `main` après un merge automatique (`cd.yml` a son `verify`) ; jusqu'à l'apply staging,
+  la chaîne tourne sans humain (dette DT-025).
 ---
 
 ## Points ouverts / différés

@@ -6,8 +6,9 @@ name: Claude Auto-merge
 # conditions live in .github/scripts/claude-auto-merge.sh (tested in ci.yml).
 #
 # The repository is private on GitHub Free: neither branch protection nor native
-# auto-merge are available, hence a merge by this workflow. PRs touching
-# .github/, infra/ or wrangler.toml are left to a human. `workflow_run` runs
+# auto-merge are available, hence a merge by this workflow. PRs touching CI/CD,
+# infra, wrangler config or a CD entry point (`protected_paths` in the script)
+# are left to a human. `workflow_run` runs
 # main's version of this file and of the script, with main checked out: a PR
 # cannot loosen its own merge conditions. Fork PRs carry no `pull_requests`
 # entry and get no Claude review: they are never merged here.

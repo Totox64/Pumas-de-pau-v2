@@ -18,12 +18,17 @@ il n'est exposé qu'en lancement manuel de `deploy-infra.yml` et sur
 
 **Review et merge automatique des PR** : `claude-code-review.yml` review
 chaque PR (DT-033) et l'**approuve** quand il ne reste aucun retour ni thread
-ouvert. `claude-auto-merge.yml` (DT-054) la merge alors en squash, lance
-`cd.yml` et supprime la branche, si la CI est verte sur le même commit et que la
-PR n'est ni en brouillon, ni issue d'un fork, ni marquée du label
-`no-automerge` (à poser pour garder la main sur le merge). Une PR qui touche
-`.github/`, `infra/` ou un `wrangler.toml` se merge toujours à la main.
-Conditions : `.github/scripts/claude-auto-merge.sh`.
+ouvert. `claude-auto-merge.yml` (DT-054) la merge alors en squash vers
+`main`, lance `cd.yml` et supprime la branche, si la CI est verte sur le même
+commit, sans conflit ni `CHANGES_REQUESTED` en cours, et si la PR n'est ni en
+brouillon, ni issue d'un fork, ni marquée du label `no-automerge`. Une PR qui
+touche la CI/CD, l'infra, la config wrangler ou un point d'entrée de la CD se
+merge toujours à la main (liste : `protected_paths` dans
+`.github/scripts/claude-auto-merge.sh`, qui fait foi pour toutes les
+conditions). Pour garder la main sur une PR : label `no-automerge` ou passage
+en brouillon (rejeter l'approbation de Claude ne suffit pas, elle est redonnée
+au passage suivant). Relancer `claude-code-review.yml` réévalue une PR
+sans nouveau push (pushback accepté, thread résolu, label retiré).
 
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via
