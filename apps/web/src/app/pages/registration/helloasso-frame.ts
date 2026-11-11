@@ -45,14 +45,21 @@ export class HelloAssoFrame {
       : null;
   });
 
+  // One iframe per form, keyed by widgetUrl: a reused iframe keeps its
+  // window, so the previous form's document could still post its height.
+  protected readonly frames = computed(() => {
+    const src = this.frameSrc();
+    return src === null ? [] : [{ key: this.form().widgetUrl, src }];
+  });
+
   protected readonly linkUrl = computed(() => {
     const { url } = this.form();
     return isHelloAssoUrl(url, this.hostOptions) ? url : null;
   });
 
-  // Reset to the default height whenever the form changes.
-  protected readonly height = linkedSignal<PublicRegistrationFormDto, number>({
-    source: this.form,
+  // Reset to the default height with each new iframe (same key as frames).
+  protected readonly height = linkedSignal<string, number>({
+    source: () => this.form().widgetUrl,
     computation: () => HELLOASSO_FRAME_DEFAULT_HEIGHT,
   });
 

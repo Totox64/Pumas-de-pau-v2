@@ -187,6 +187,23 @@ describe('HelloAssoFrame', () => {
       expect(root.querySelectorAll('iframe')).toHaveLength(1);
     });
 
+    it('ignore la hauteur envoyée par le document du formulaire précédent', () => {
+      const { fixture, iframe } = render();
+      const previous = iframe();
+      const previousWindow = previous?.contentWindow ?? null;
+      expect(previousWindow).not.toBeNull();
+      const other = 'https://www.helloasso.com/associations/pumas/other';
+      fixture.componentInstance.form.set({ ...FORM, widgetUrl: other });
+      fixture.detectChanges();
+      expect(iframe()).not.toBe(previous);
+      post('https://www.helloasso.com', { height: 1800 }, previousWindow);
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('750px');
+      post('https://www.helloasso.com', { height: 1100 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('1100px');
+    });
+
     it('n’écoute plus après la destruction : le même gestionnaire est retiré', () => {
       const add = vi.spyOn(window, 'addEventListener');
       const remove = vi.spyOn(window, 'removeEventListener');

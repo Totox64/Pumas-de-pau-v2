@@ -102,9 +102,11 @@ en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
   l'application qui porte une iframe. Sa source est la liaison vers `widgetUrl`,
   approuvée seulement après `isHelloAssoUrl` ; sinon pas d'iframe. Il offre aussi
   un lien « Ouvrir le formulaire sur HelloAsso ». Hauteur par défaut 750 px, ajustée
-  par les messages `postMessage` du widget (origine vérifiée, bornée à 20 000 px,
-  remise à 750 px quand le formulaire change). Le test `iframe-guard.spec.ts`
-  échoue si une iframe apparaît ailleurs que dans ce composant.
+  par les messages `postMessage` du widget (origine et fenêtre émettrice vérifiées,
+  bornée à 20 000 px). Chaque changement de formulaire crée une iframe neuve,
+  remise à 750 px : un message tardif du formulaire précédent est ignoré. Le
+  test `iframe-guard.spec.ts` échoue si une iframe apparaît ailleurs que dans ce
+  composant.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
   de vous inscrire », « Après le paiement », « Une question ? »), rendu par le
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
