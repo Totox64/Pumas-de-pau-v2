@@ -573,23 +573,23 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-10-23) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-11-11) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-054 · arbitrage humain
 - **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
   titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
   colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
   **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
-  et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via le seul
-  helper pur `clubToday`/`clubNow` du contrat (`club-time.ts`) ; les instants UTC affichés
-  (verrouillage) passent par lui, en heure de Paris. Accès à tout rôle (atterrissage, DF-013) ;
-  périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes
-  éditables (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par
-  éligibilité ou réponse (officiel), tous les matchs (officiel-admin) ; fenêtre `from`/`to`
-  obligatoire ; équipe avec événements non supprimable (`409 TEAM_HAS_EVENTS`).
+  et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via les seuls
+  helpers purs du contrat (`club-time.ts`) `clubToday`/`clubNow` et `clubInstant` (heure du club →
+  instant, dates HelloAsso : DT-054) ; les instants UTC affichés (verrouillage) passent par eux, en
+  heure de Paris. Accès à tout rôle (atterrissage, DF-013) ; périmètres résolus à chaque requête
+  (`resolveAccess`) et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
+  au volet officiels validé visibles par éligibilité ou réponse (officiel), tous les matchs
+  (officiel-admin) ; fenêtre `from`/`to` obligatoire ; équipe avec événements non supprimable
+  (`409 TEAM_HAS_EVENTS`).
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
   un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
-- **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du
-  navigateur (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille
-  maison).
+- **Écarté** : satellites par type ou JSON (rien à y mettre) ; UTC (pièges DST) ; fuseau du navigateur
+  (diverge de l'API) ; équipes en session (figées au login) ; lib calendrier (grille maison).
 - **Impact** : `evenements/` (api + web), `routes/events.ts`, `migrations/0005_evenements.sql`,
   `birth-date.ts` (âge, mineur) ; annulation, vue joueur à venir ; officiels : DT-035 ; séries : DT-053.
 
@@ -1028,9 +1028,10 @@ courant**, pas l'historique du raisonnement.
 ### [DT-056] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-054 · arbitrage humain
 - **Décision** : `GET /api/public/shop`, public, sert la boutique `Shop` publique et ouverte la
-  plus récente par `meta.createdAt` (sans date en dernier, égalité par `formSlug`) : titre, URL,
-  URL du widget, fin des ventes (`saleEndDate` seule) ; sinon `status: closed`. Les détails sont
-  lus dans cet ordre jusqu'à la première ouverte ; un détail illisible fait échouer la lecture.
+  plus récente par `meta.createdAt` (sans date lisible en dernier, égalité par `formSlug`) : titre,
+  URL, URL du widget, fin des ventes (`saleEndDate` seule) ; sinon `status: closed`. Les détails
+  sont lus dans cet ordre jusqu'à la première ouverte ; un détail en échec fait échouer la
+  lecture, une date illisible seulement si elle décide de l'ouverture de la boutique atteinte.
   Résultat en KV `shop:v1` : 1 h au plus, ramenée à la fin des ventes, à la fin de la liste ou
   au début des ventes d'une boutique plus récente (plancher 60 s). Client, échecs gardés,
   disjoncteur KV, secrets, origine d'API et contrôle des hôtes : ceux de DT-054.
@@ -1040,8 +1041,8 @@ courant**, pas l'historique du raisonnement.
   plus ancienne quand un détail échoue (campagne passée montrée) ; attribut `sandbox` sur
   l'iframe (paiement 3-D Secure).
 - **Impact** : une nouvelle boutique publique sans date de début remplace aussitôt la
-  précédente ; 22 sous-requêtes au plus par rafraîchissement ; widget, paiement et cookies à
-  constater en dev une fois la clé posée.
+  précédente ; 22 sous-requêtes au plus par rafraîchissement ; widget, paiement et cookies sont
+  à constater sur l'env déployé (`boutique.md`).
 
 ---
 

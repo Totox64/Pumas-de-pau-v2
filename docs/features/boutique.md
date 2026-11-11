@@ -10,11 +10,12 @@ Le club vend par campagnes sur HelloAsso. Le visiteur commande et paie sans
 quitter le site, et le bureau n'a rien à régler côté site : il publie sa
 boutique dans HelloAsso et le site la reprend (DF-001). Aucune commande ni
 aucun paiement n'est stocké par l'application. Décisions : DF-018 (page et
-comportement), DT-056 (relais de la boutique, sélection, cache), DT-054 (client
-HelloAsso et iframe partagés avec la page [Inscription](inscription.md)), DT-006 (exception
-encadrée : HelloAsso, hébergé en France, est responsable des données saisies
-et payées), DT-050 (page dans le cadre commun), DT-049 (relais Meta, même
-principe de relais public), DT-002 (quota d'écritures KV).
+comportement), DT-056 (relais de la boutique, sélection, cache), DT-054
+(client HelloAsso et iframe partagés avec la page
+[Inscription](inscription.md)), DT-006 (exception encadrée : HelloAsso,
+hébergé en France, est responsable des données saisies et payées), DT-050
+(page dans le cadre commun), DT-049 (relais Meta, même principe de relais
+public), DT-002 (quota d'écritures KV).
 
 ## Comment ça marche
 Les parties **partagées avec [Inscription](inscription.md)** (client HelloAsso,
@@ -30,20 +31,26 @@ fois ; la page Inscription s'y réfère.
   HelloAsso (`https://api.helloasso.com`, ou `https://api.helloasso-sandbox.com`
   pour le bac à sable) et ne suit aucune redirection. Les échecs sont classés
   persistants (`401`, `403`, `404`, format inattendu) ou transitoires (réseau,
-  délai, redirection, `429`, `5xx` et autres statuts). Une date sans décalage
-  est lue à l'heure du club (`helloAssoInstant`).
-- **Sélection** (`apps/api/src/shop/shop.ts`) : parmi les formulaires à l'état
-  « Public » ayant un slug, du plus récent (date de création) au plus ancien,
-  on écarte ceux dont la date de fin est passée, puis on retient le premier
-  dont la fenêtre de vente (dates de début et de fin du détail) contient
-  l'instant présent. Sans date de création, un formulaire passe en dernier
-  (égalité départagée par le slug). Les détails sont lus dans cet ordre jusqu'à
-  la première boutique ouverte ; un détail illisible fait échouer toute la
-  lecture (pas de repli sur une boutique plus ancienne). Aucun : état
-  « fermé ». Les URL de la boutique et de son
-  widget doivent être en `https` sur un hôte HelloAsso (`isHelloAssoUrl`, le
-  contrôle d'hôte du contrat partagé avec Inscription), sinon la boutique
-  retenue est refusée et l'échec est gardé comme un échec persistant.
+  délai, redirection, `429`, `5xx` et autres statuts). Les dates sont lues
+  sans lever d'erreur (`readHelloAssoDate`) : sans décalage, à l'heure du club
+  (DT-034) ; une date seule, à minuit du club ; illisible, signalée à
+  l'appelant, qui décide si elle compte.
+- **Sélection** (`apps/api/src/shop/shop.ts`) : les formulaires à l'état
+  « Public » ayant un slug sont parcourus du plus récent (date de création) au
+  plus ancien ; sans date de création lisible, un formulaire passe en dernier
+  (égalité départagée par le slug). Pour chacun : date de fin de la liste
+  passée, il est écarté sans lire son détail ; sinon son détail est lu, et le
+  premier dont la fenêtre de vente (dates de début et de fin du détail)
+  contient l'instant présent est retenu. Aucun : état « fermé ». Un détail en
+  échec fait échouer toute la lecture (pas de repli sur une boutique plus
+  ancienne). Une date illisible ne compte que pour la boutique atteinte et
+  seulement si elle décide de son ouverture : une autre date lisible qui la
+  ferme déjà l'écarte, sinon la lecture échoue (échec persistant) ; la
+  boutique servie ne perd donc jamais sa fin des ventes par accident. Les URL
+  de la boutique et de son widget doivent être en `https` sur un hôte
+  HelloAsso (`isHelloAssoUrl`, le contrôle d'hôte du contrat partagé avec
+  Inscription), sinon la boutique retenue est refusée et l'échec est gardé
+  comme un échec persistant.
 - **Cache** : le résultat (ouverte ou fermée) est gardé dans KV `CACHE` (clé
   `shop:v1`) 1 h, ramené à la fin des ventes (ou de la liste) ou au début des
   ventes d'une boutique plus récente pas encore en vente si l'un arrive plus
@@ -65,7 +72,9 @@ fois ; la page Inscription s'y réfère.
   - chargement : deux blocs gris (campagne et boutique), `aria-busy` ;
   - ouverte : carte « Campagne en cours » avec le titre HelloAsso, la ligne
     « Commandes ouvertes jusqu'au <jour complet> » si une fin des ventes est
-    saisie (date à l'heure du club, jamais le fuseau de l'appareil), la
+    saisie (dernier jour ouvert à l'heure du club, jamais le fuseau de
+    l'appareil : une fin à minuit pile annonce la veille ; « 1er » pour le
+    premier du mois, `shared/sales-end-day.ts` partagé avec Inscription), la
     boutique en iframe, et le lien « Ouvrir la boutique sur HelloAsso »
     (nouvel onglet) ;
   - fermée : « La boutique est fermée pour le moment. » ;
@@ -78,12 +87,15 @@ fois ; la page Inscription s'y réfère.
   composant partagé avec la page Inscription, seul endroit du code de la
   vitrine autorisé à créer une iframe ; la page Boutique la charge dès son
   ouverture, sans clic préalable (arbitrage DT-006). `src` est exactement le
-  `widgetUrl` reçu, après nouvelle vérification de l'hôte côté vitrine
-  (`isHelloAssoUrl` ; l'hôte du bac à sable y est admis, l'API ayant déjà
-  tranché selon son origine configurée ; hôte refusé : page « indisponible », sans cadre) ; `allow="payment"`, sans
-  `sandbox` ; la hauteur suit les messages `height` envoyés par le widget
-  (fenêtre de l'iframe et origine contrôlées, bornée à 20 000 px), 750 px par
-  défaut. L'encart et le lien de secours appartiennent à la page.
+  `widgetUrl` reçu, après nouvelle vérification de l'hôte côté vitrine par
+  `isEmbeddableHelloAssoUrl` (`helloasso-url.ts`, qui contrôle aussi le lien
+  de secours) : hôtes HelloAsso de production, et hôte du bac à sable en
+  `ng serve` seulement (`helloAssoSandbox` d'`environment.ts`, `false` au
+  build déployé) ; hôte refusé : page « indisponible », sans cadre.
+  `allow="payment"`, sans `sandbox` ; la hauteur suit les messages `height`
+  envoyés par le widget (fenêtre de l'iframe et origine contrôlées, bornée à
+  20 000 px), 750 px par défaut. L'encart et le lien de secours appartiennent
+  à la page.
 - **Garde-fou** (`apps/web/src/app/third-party-embed.spec.ts`) : fait échouer
   les tests si une iframe apparaît hors du composant d'intégration, si sa
   source n'est pas liée (`[src]`, aucune URL littérale), ou si ce composant est
@@ -108,9 +120,10 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
 
    Le slug de l'association (`HELLOASSO_ORGANIZATION_SLUG`) et l'origine de
    l'API (`HELLOASSO_API_BASE_URL`) sont publics et déjà dans `[vars]` ; la
-   même clé sert à la page Inscription ;
-   l'origine doit être `https://api.helloasso.com` (ou
-   `https://api.helloasso-sandbox.com`), sinon l'endpoint répond `503`.
+   même clé sert à la page Inscription. L'origine doit être
+   `https://api.helloasso.com` ou `https://api.helloasso-sandbox.com`, sinon
+   l'endpoint répond `503` ; le bac à sable ne sert qu'en local, le build
+   déployé refusant ses hôtes.
    **Sans clé**, l'endpoint répond `503` et la page affiche « indisponible ».
 3. **Publier une boutique** : dans HelloAsso, passer la boutique en ligne à
    l'état « Public » et renseigner ses dates de vente. Le site la reprend dans
@@ -130,8 +143,9 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
   réglage dans l'espace club, pas d'appel à l'action sur l'accueil.
 - Un changement dans HelloAsso est repris dans l'heure, pas instantanément.
   Un échec transitoire est réessayé après 5 min, un échec persistant après
-  1 h : corriger la clé ne rétablit donc pas la page avant l'expiration de
-  l'entrée.
+  1 h. Pour rétablir la page sans attendre (clé corrigée, nouvelle campagne),
+  supprimer la clé `shop:v1` comme `registration:v1` dans la procédure
+  « Forcer le rafraîchissement » d'[Inscription](inscription.md).
 - La page ne se rafraîchit pas seule : un onglet resté ouvert garde son état.
 - La politique de confidentialité déclare l'intégration HelloAsso des pages
   Boutique et Inscription (mise à jour du 11 novembre 2026) ; ce texte reste
@@ -157,6 +171,7 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
   `libs/shared-contracts/src/lib/helloasso.ts` (`isHelloAssoUrl`)
 - Vitrine : `apps/web/src/app/pages/shop/` (`shop-page.*`, `sales-end.ts`),
   `apps/web/src/app/shared/helloasso-embed/`,
+  `apps/web/src/app/shared/sales-end-day.ts`,
   `apps/web/src/app/core/api/shop-api.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`,
   `apps/web/src/app/pages/legal/privacy-policy.content.ts`
