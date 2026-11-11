@@ -36,7 +36,14 @@ if [ "$method" != GET ]; then
   exit 0
 fi
 case "$endpoint" in
-  repos/owner/repo/pulls/7) printf '%s' "$FAKE_GH_PR" ;;
+  repos/owner/repo/pulls/7)
+    # After a merge attempt, the PR as GitHub then reports it (if set).
+    if [ -n "${FAKE_GH_PR_AFTER:-}" ] && grep -q '^PUT ' "$FAKE_GH_CALLS"; then
+      printf '%s' "$FAKE_GH_PR_AFTER"
+    else
+      printf '%s' "$FAKE_GH_PR"
+    fi
+    ;;
   repos/owner/repo/pulls/7/reviews*) printf '%s' "$FAKE_GH_REVIEWS" ;;
   repos/owner/repo/pulls/7/files*) printf '%s' "$FAKE_GH_FILES" ;;
   graphql) printf '%s' "$FAKE_GH_THREADS" ;;
@@ -92,7 +99,7 @@ run_merge() {
   status=0
   PATH="$work/bin:$PATH" FAKE_GH_CALLS="$calls" \
     FAKE_GH_PR="$PR" FAKE_GH_REVIEWS="$REVIEWS" FAKE_GH_THREADS="$THREADS" FAKE_GH_FILES="$FILES" \
-    FAKE_GH_CI_RUNS="$CI_RUNS" FAKE_GH_MERGE_FAILS="${MERGE_FAILS:-}" \
+    FAKE_GH_CI_RUNS="$CI_RUNS" FAKE_GH_MERGE_FAILS="${MERGE_FAILS:-}" FAKE_GH_PR_AFTER="${PR_AFTER:-}" \
     REPO=owner/repo PR_NUMBER=7 "$script" >/dev/null 2>&1 || status=$?
 }
 
@@ -103,6 +110,7 @@ defaults() {
   THREADS="$(threads "true")"
   CI_RUNS="$(ci_runs "$(ci_run completed success 2026-01-01T00:00:00Z)")"
   MERGE_FAILS=""
+  PR_AFTER=""
 }
 
 assert_eq() { # assert_eq <case> <expected> <actual>
@@ -175,6 +183,17 @@ defaults
 FILES="$(files docs/ci.md .github/workflows/ci.yml)"
 run_merge
 assert_no_write "PR moves a workflow out of .github"
+
+defaults
+PR="$(pr_json '.mergeable = false')"
+run_merge
+assert_no_write "merge conflict"
+
+defaults
+PR="$(pr_json '.mergeable = null')"
+run_merge
+assert_eq "mergeability not computed yet -> merge attempted" \
+  "$merged_line" "$(head -n 1 "$calls")"
 
 defaults
 REVIEWS="[]"
@@ -284,6 +303,29 @@ MERGE_FAILS=1
 run_merge
 assert_eq "merge refused -> exit 1" 1 "$status"
 assert_eq "merge refused -> no CD dispatch" "$merged_line" "$(cat "$calls")"
+
+defaults
+MERGE_FAILS=1
+PR_AFTER="$(pr_json ".head.sha = \"$old_sha\"")"
+run_merge
+assert_eq "merge refused, head moved meanwhile -> exit 0" 0 "$status"
+assert_eq "merge refused, head moved meanwhile -> no CD dispatch" "$merged_line" "$(cat "$calls")"
+
+defaults
+MERGE_FAILS=1
+PR_AFTER="$(pr_json '.state = "closed"')"
+run_merge
+assert_eq "merge refused, PR closed meanwhile -> exit 0" 0 "$status"
+assert_eq "merge refused, PR closed meanwhile -> no CD dispatch" "$merged_line" "$(cat "$calls")"
+
+# The merge went through but its response was lost: the CD must still run.
+defaults
+MERGE_FAILS=1
+PR_AFTER="$(pr_json '.state = "closed" | .merged = true')"
+run_merge
+assert_eq "merge response lost -> exit 0" 0 "$status"
+assert_eq "merge response lost -> CD dispatch, branch deleted" \
+  "$merged_line"$'\n'"$dispatch_line"$'\n'"$delete_line" "$(cat "$calls")"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"

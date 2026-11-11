@@ -2,8 +2,8 @@
 # Auto-merge of a PR approved by the Claude review (claude-auto-merge.yml).
 #
 # Squash-merges the PR only when ALL of these hold on its current head commit:
-#   - open, not a draft, from this repository (not a fork), into main, no
-#     `no-automerge` label;
+#   - open, not a draft, from this repository (not a fork), into main, without
+#     merge conflict, no `no-automerge` label;
 #   - no changed file among `protected_paths` (CI/CD, these merge conditions,
 #     infra, wrangler config, deployment entry points): merged by a human
 #     (GITHUB_TOKEN cannot merge a workflow change anyway);
@@ -14,7 +14,8 @@
 #   - no unresolved review thread, whoever opened it;
 #   - the newest ci.yml `pull_request` run on that commit is completed + success.
 # Then dispatches cd.yml on main (a merge with GITHUB_TOKEN triggers no `push`
-# workflow) and deletes the PR branch. Any unmet condition: exit 0, no write.
+# workflow) and deletes the PR branch. Any unmet condition, or a merge refused
+# because the PR moved meanwhile: exit 0, nothing (more) written.
 #
 # Env: REPO, PR_NUMBER. The workflow runs main's version (workflow_run).
 # Tests: claude-auto-merge.test.sh (ci.yml).
@@ -37,6 +38,8 @@ head_sha="$(jq -r '.head.sha' <<<"$pr")"
 [ "$(jq -r '.base.ref' <<<"$pr")" = main ] || skip "base is not main"
 jq -e 'any(.labels[]; .name == "no-automerge")' <<<"$pr" >/dev/null &&
   skip "no-automerge label"
+# null while GitHub computes it: the merge call then decides.
+[ "$(jq -r '.mergeable' <<<"$pr")" != false ] || skip "merge conflict"
 
 # Paths merged by a human: CI/CD, these merge conditions, infra, the Worker's
 # Cloudflare config and the deployment entry points the CD runs.
@@ -97,8 +100,21 @@ title="$(jq -r '.title' <<<"$pr")"
 branch="$(jq -r '.head.ref' <<<"$pr")"
 echo "Squash-merging PR #$PR_NUMBER at $head_sha"
 # `sha` makes GitHub refuse the merge if the branch moved since the checks.
-gh api --method PUT "repos/$REPO/pulls/$PR_NUMBER/merge" \
-  -f merge_method=squash -f sha="$head_sha" -f commit_title="$title (#$PR_NUMBER)" >/dev/null
+if ! gh api --method PUT "repos/$REPO/pulls/$PR_NUMBER/merge" \
+  -f merge_method=squash -f sha="$head_sha" -f commit_title="$title (#$PR_NUMBER)" >/dev/null; then
+  # Merged anyway (response lost, or a concurrent merge): the CD still has to
+  # run, a merge by GITHUB_TOKEN triggers none. A push or a close meanwhile: the
+  # next evaluation (or nobody) takes over. Anything else is a real failure.
+  pr="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"
+  if [ "$(jq -r '.merged' <<<"$pr")" = true ]; then
+    echo "::warning::Merge call of PR #$PR_NUMBER failed but the PR is merged"
+  else
+    [ "$(jq -r '.state' <<<"$pr")" = open ] || skip "closed meanwhile"
+    [ "$(jq -r '.head.sha' <<<"$pr")" = "$head_sha" ] || skip "head moved meanwhile"
+    echo "::error::Merge of PR #$PR_NUMBER refused by GitHub"
+    exit 1
+  fi
+fi
 gh api --method POST "repos/$REPO/actions/workflows/cd.yml/dispatches" -f ref=main >/dev/null
 # Encoded (slashes kept): a `#` or `%` in the name must not target another branch.
 encoded_branch="$(jq -rn --arg b "$branch" '$b | split("/") | map(@uri) | join("/")')"
