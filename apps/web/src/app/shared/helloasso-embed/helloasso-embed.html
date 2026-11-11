@@ -1,7 +1,7 @@
-@for (frame of frames(); track frame.key) {
+@for (entry of frames(); track entry.key) {
 <iframe
   #frame
-  [src]="frame.url"
+  [src]="entry.url"
   [title]="frameTitle()"
   [style.height.px]="height()"
   allow="payment"
