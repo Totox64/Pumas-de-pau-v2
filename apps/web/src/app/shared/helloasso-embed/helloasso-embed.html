@@ -1,0 +1,9 @@
+@for (frame of frames(); track frame.key) {
+<iframe
+  #frame
+  [src]="frame.url"
+  [title]="frameTitle()"
+  [style.height.px]="height()"
+  allow="payment"
+></iframe>
+}

@@ -1,4 +1,10 @@
-import { CLUB_TIME_ZONE, addDays, clubNow, clubToday } from './club-time';
+import {
+  CLUB_TIME_ZONE,
+  addDays,
+  clubInstant,
+  clubNow,
+  clubToday,
+} from './club-time';
 
 describe('club-time (date et heure du club, Europe/Paris)', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -66,6 +72,65 @@ describe('club-time (date et heure du club, Europe/Paris)', () => {
       expect(clubToday()).toBe('2026-10-17');
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('clubInstant lit une heure du club, l’hiver et l’été', () => {
+    expect(clubInstant('2026-11-29T23:59')).toEqual(
+      new Date('2026-11-29T22:59:00.000Z'),
+    );
+    expect(clubInstant('2026-07-01T12:00:00')).toEqual(
+      new Date('2026-07-01T10:00:00.000Z'),
+    );
+  });
+
+  it('clubInstant garde les secondes et les millisecondes', () => {
+    expect(clubInstant('2026-11-29T23:59:30')).toEqual(
+      new Date('2026-11-29T22:59:30.000Z'),
+    );
+    expect(clubInstant('2026-11-29T23:59:30.123')).toEqual(
+      new Date('2026-11-29T22:59:30.123Z'),
+    );
+  });
+
+  it('clubInstant lit correctement une heure proche d’un changement d’heure', () => {
+    expect(clubInstant('2026-03-29T01:30')).toEqual(
+      new Date('2026-03-29T00:30:00.000Z'),
+    );
+    expect(clubInstant('2026-03-29T03:30')).toEqual(
+      new Date('2026-03-29T01:30:00.000Z'),
+    );
+    expect(clubInstant('2026-10-25T01:30')).toEqual(
+      new Date('2026-10-24T23:30:00.000Z'),
+    );
+    expect(clubInstant('2026-10-25T03:30')).toEqual(
+      new Date('2026-10-25T02:30:00.000Z'),
+    );
+  });
+
+  it('clubInstant place une heure sautée au passage à l’heure d’été une heure plus tard', () => {
+    // 02:30 does not exist on 2026-03-29 in Paris: read as 03:30 summer time.
+    expect(clubInstant('2026-03-29T02:30')).toEqual(
+      new Date('2026-03-29T01:30:00.000Z'),
+    );
+  });
+
+  it('clubInstant ignore le fuseau de l’appareil', () => {
+    vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(600);
+    expect(clubInstant('2026-11-29T23:59')).toEqual(
+      new Date('2026-11-29T22:59:00.000Z'),
+    );
+  });
+
+  it('clubInstant refuse une heure illisible ou avec un décalage', () => {
+    for (const local of [
+      'bientôt',
+      '2026-11-29',
+      '2026-11-29T23:59Z',
+      '2026-11-29T23:59:00+01:00',
+      '2026-13-29T23:59',
+    ]) {
+      expect(() => clubInstant(local)).toThrow(RangeError);
     }
   });
 

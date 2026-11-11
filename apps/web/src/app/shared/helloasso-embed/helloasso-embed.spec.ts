@@ -1,0 +1,180 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { environment } from '../../../environments/environment';
+import { environment as deployedEnvironment } from '../../../environments/environment.prod';
+import { HelloAssoEmbed } from './helloasso-embed';
+
+const WIDGET =
+  'https://www.helloasso.com/associations/pumas-de-pau/boutiques/automne/widget';
+const OTHER_WIDGET =
+  'https://www.helloasso.com/associations/pumas-de-pau/boutiques/hiver/widget';
+const SANDBOX_WIDGET =
+  'https://www.helloasso-sandbox.com/associations/pumas/adhesions/x/widget';
+
+describe('HelloAssoEmbed', () => {
+  let fixture: ComponentFixture<HelloAssoEmbed>;
+
+  function render(widgetUrl: string, frameTitle = 'Boutique HelloAsso'): void {
+    fixture = TestBed.createComponent(HelloAssoEmbed);
+    fixture.componentRef.setInput('widgetUrl', widgetUrl);
+    fixture.componentRef.setInput('frameTitle', frameTitle);
+    fixture.detectChanges();
+  }
+
+  function frames(): HTMLIFrameElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('iframe'),
+    );
+  }
+
+  // Posts as the iframe's own window unless another source is given.
+  function post(
+    origin: string,
+    data: unknown,
+    source?: MessageEventSource | null,
+  ): void {
+    const frameWindow = frames()[0]?.contentWindow ?? null;
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin,
+        data,
+        source: source === undefined ? frameWindow : source,
+      }),
+    );
+    fixture.detectChanges();
+  }
+
+  it("affiche une seule iframe vers l'URL exacte du widget, titrée, avec allow=payment et sans sandbox", () => {
+    render(WIDGET);
+    expect(frames()).toHaveLength(1);
+    const frame = frames()[0];
+    expect(frame.getAttribute('src')).toBe(WIDGET);
+    expect(frame.getAttribute('title')).toBe('Boutique HelloAsso');
+    expect(frame.style.height).toBe('750px');
+    expect(frame.hasAttribute('sandbox')).toBe(false);
+    expect(frame.getAttribute('allow')).toBe('payment');
+  });
+
+  it('reprend le titre reçu', () => {
+    render(WIDGET, "Formulaire d'inscription HelloAsso");
+    expect(frames()[0].getAttribute('title')).toBe(
+      "Formulaire d'inscription HelloAsso",
+    );
+  });
+
+  describe('hôte sandbox', () => {
+    const devFlag = environment.helloAssoSandbox;
+
+    afterEach(() => {
+      environment.helloAssoSandbox = devFlag;
+    });
+
+    it('ng serve l’accepte', () => {
+      render(SANDBOX_WIDGET);
+      expect(frames()[0]?.getAttribute('src')).toBe(SANDBOX_WIDGET);
+    });
+
+    it('le build déployé le refuse (aucune iframe)', () => {
+      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
+      expect(environment.helloAssoSandbox).toBe(false);
+      render(SANDBOX_WIDGET);
+      expect(frames()).toHaveLength(0);
+    });
+  });
+
+  it.each([
+    'http://www.helloasso.com/widget',
+    'https://evil.example/widget',
+    'https://www.helloasso.com:8443/widget',
+    'javascript:alert(1)',
+  ])("n'affiche aucune iframe pour l'URL refusée %s", (url) => {
+    render(url);
+    expect(frames()).toHaveLength(0);
+  });
+
+  describe('hauteur', () => {
+    it('adopte la hauteur annoncée par le widget, arrondie', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 1240 });
+      expect(frames()[0].style.height).toBe('1240px');
+      post('https://www.helloasso.com', { height: 912.4 });
+      expect(frames()[0].style.height).toBe('913px');
+    });
+
+    it('accepte une hauteur envoyée en texte JSON', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', '{"height":900}');
+      expect(frames()[0].style.height).toBe('900px');
+    });
+
+    it('plafonne une hauteur démesurée à 20 000 px', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 1e9 });
+      expect(frames()[0].style.height).toBe('20000px');
+    });
+
+    it("ignore un message d'une autre origine", () => {
+      render(WIDGET);
+      post('https://evil.example', { height: 1240 });
+      expect(frames()[0].style.height).toBe('750px');
+    });
+
+    it('ignore un message de la bonne origine venant d’une autre fenêtre', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 5000 }, window);
+      post('https://www.helloasso.com', { height: 5000 }, null);
+      expect(frames()[0].style.height).toBe('750px');
+    });
+
+    it.each([
+      { height: 0 },
+      { height: -5 },
+      { height: 'x' },
+      { height: NaN },
+      { height: Infinity },
+      { event: 'purchase' },
+      'abc',
+      null,
+    ])('ignore le message inattendu %j', (data) => {
+      render(WIDGET);
+      post('https://www.helloasso.com', data);
+      expect(frames()[0].style.height).toBe('750px');
+    });
+
+    it("revient à la hauteur par défaut quand l'URL change, avec une seule iframe", () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 1240 });
+      fixture.componentRef.setInput('widgetUrl', OTHER_WIDGET);
+      fixture.detectChanges();
+      expect(frames()).toHaveLength(1);
+      expect(frames()[0].getAttribute('src')).toBe(OTHER_WIDGET);
+      expect(frames()[0].style.height).toBe('750px');
+    });
+
+    it("crée une iframe neuve quand l'URL change et ignore la hauteur de l'ancien document", () => {
+      render(WIDGET);
+      const previous = frames()[0];
+      const previousWindow = previous.contentWindow;
+      expect(previousWindow).not.toBeNull();
+      fixture.componentRef.setInput('widgetUrl', OTHER_WIDGET);
+      fixture.detectChanges();
+      expect(frames()[0]).not.toBe(previous);
+      post('https://www.helloasso.com', { height: 1800 }, previousWindow);
+      expect(frames()[0].style.height).toBe('750px');
+      post('https://www.helloasso.com', { height: 1100 });
+      expect(frames()[0].style.height).toBe('1100px');
+    });
+
+    it('n’écoute plus après la destruction : le même gestionnaire est retiré', () => {
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+      render(WIDGET);
+      const added = add.mock.calls.find(([type]) => type === 'message');
+      expect(added).toBeDefined();
+      fixture.destroy();
+      const removed = remove.mock.calls.find(([type]) => type === 'message');
+      expect(removed?.[1]).toBe(added?.[1]);
+      add.mockRestore();
+      remove.mockRestore();
+    });
+  });
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Bindings } from '../bindings';
 import { loadRegistration, selectOpenForms, type HelloAssoForm } from './forms';
-import { HelloAssoUpstreamError } from './helloasso';
+import { HelloAssoUpstreamError } from '../helloasso/client';
 
 const now = new Date('2026-11-10T12:00:00Z');
 
@@ -161,7 +161,7 @@ describe('loadRegistration', () => {
     });
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(
-      'registration: HELLOASSO_API_BASE_URL refusée',
+      'helloasso: HELLOASSO_API_BASE_URL refusée',
     );
     expect(get).not.toHaveBeenCalled();
     error.mockRestore();
