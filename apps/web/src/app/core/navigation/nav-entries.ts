@@ -10,6 +10,7 @@ export const DEFAULT_NAV_ENTRIES: readonly NavEntry[] = [
   { label: 'Calendrier', path: '/calendrier' },
   { label: 'Inscription', path: '/inscription' },
   { label: 'Boutique', path: '/boutique' },
+  { label: 'Partenaires', path: '/partenaires' },
 ];
 
 /** Header navigation entries; pages are added to `DEFAULT_NAV_ENTRIES`. */

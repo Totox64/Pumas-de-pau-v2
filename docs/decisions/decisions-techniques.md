@@ -128,14 +128,14 @@ courant**, pas l'historique du raisonnement.
   canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DT-009, DT-014 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DF-019, DT-009, DT-014 · arbitrage humain
 - **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
   éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
   (publication instantanée, aucun rebuild à l'édition) ; les **données du
-  cadre** (coordonnées, réseaux, partenaires), les **pages légales** et le
-  **texte de la page Inscription** (DF-017) vivent dans le code tant qu'aucune
-  spec de contenu éditable ne les reprend. **SEO
-  plus faible assumé**.
+  cadre** (coordonnées, réseaux, fédérations), les **pages légales**, le
+  **texte de la page Inscription** (DF-017) et **la liste des partenaires et
+  les textes de la page Partenaires** (DF-019) vivent dans le code tant qu'aucune
+  spec de contenu éditable ne les reprend. **SEO plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
 - **Écarté** : prerender/SSG au build (recommandation initiale, meilleur SEO à
@@ -1011,19 +1011,22 @@ courant**, pas l'historique du raisonnement.
   déployées n'encadrent que les hôtes HelloAsso de production : passer un env déployé sur la
   sandbox demande aussi de changer le build du front.
 
-### [DT-056] Documents d'inscription : objets R2 du préfixe `registration/`
-- 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-055 · revue humaine
-- **Décision** : les documents sont les objets du préfixe `registration/` du bucket `MEDIA`, sans
-  sous-dossier. Le Worker les liste et les sert (`GET /api/public/registration/documents` et
-  `…/documents/:fileName`) ; le libellé est le nom du fichier sans extension. Extensions admises :
-  `pdf`, `zip`, `docx`, `odt`, 20 documents au plus. Liste en cache de bord 5 min (échec 1 min).
-  Type de contenu déduit de l'extension, jamais des métadonnées ; un nom hostile donne `404`
-  et rien hors du préfixe n'est lu. L'envoi depuis l'espace club écrira au même emplacement.
+### [DT-056] Documents publics : objets R2 par préfixe
+- 2026-11-10 · actée (révisée 2026-11-11) · liens : DF-017, DF-019, DT-004, DT-027, DT-049, DT-055 · revue humaine
+- **Décision** : les documents publics sont les objets de deux préfixes du bucket `MEDIA`, sans
+  sous-dossier : `registration/` (inscription) et `partnership/` (dossier de partenariat). Chaque
+  préfixe a son jeu de routes (`GET /api/public/registration/documents` et
+  `/api/public/partnership/documents`, avec `…/:fileName`), une seule mise en œuvre et ses propres
+  codes d'erreur. Le libellé est le nom du fichier sans extension. Extensions admises : `pdf`,
+  `zip`, `docx`, `odt`, 20 documents au plus. Liste en cache de bord 5 min (échec 1 min), 60 s côté
+  navigateur ; fichier téléchargé : 300 s côté navigateur. Type de contenu déduit de l'extension,
+  jamais des métadonnées ; un nom hostile donne `404` et rien hors du préfixe de la route n'est lu.
+  L'envoi depuis l'espace club écrira au même emplacement.
 - **Pourquoi** : le bureau dépose les fichiers sans développeur, sans exposer le bucket.
 - **Écarté** : bucket R2 exposé directement (liste et type non maîtrisés) ; liens dans le code
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier déposé apparaît sous
-  5 min.
+  6 min environ (cache de bord puis navigateur).
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-055 · arbitrage humain

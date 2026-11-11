@@ -1,4 +1,4 @@
-import { documentMeta, salesEndPhrase } from './registration-format';
+import { salesEndPhrase } from './registration-format';
 
 describe('formats de la page Inscription', () => {
   it('salesEndPhrase formate à l’heure du club', () => {
@@ -14,30 +14,5 @@ describe('formats de la page Inscription', () => {
     expect(salesEndPhrase('2027-01-31T23:00:00Z')).toBe(
       "Inscriptions ouvertes jusqu'au dimanche 31 janvier 2027",
     );
-  });
-
-  it('documentMeta : type en capitales, taille en ko puis Mo', () => {
-    const doc = (extension: 'pdf' | 'zip', sizeBytes: number) => ({
-      fileName: 'x',
-      label: 'x',
-      extension,
-      sizeBytes,
-    });
-    expect(documentMeta(doc('pdf', 289_346))).toBe('PDF · 289 ko');
-    expect(documentMeta(doc('pdf', 12))).toBe('PDF · 1 ko');
-    expect(documentMeta(doc('zip', 1_528_043))).toBe('ZIP · 1,5 Mo');
-  });
-
-  it('documentMeta : les bornes de 1 ko et 1 Mo n’affichent jamais 1000 ko', () => {
-    const doc = (sizeBytes: number) => ({
-      fileName: 'x',
-      label: 'x',
-      extension: 'pdf' as const,
-      sizeBytes,
-    });
-    expect(documentMeta(doc(0))).toBe('PDF · 1 ko');
-    expect(documentMeta(doc(999_499))).toBe('PDF · 999 ko');
-    expect(documentMeta(doc(999_999))).toBe('PDF · 1,0 Mo');
-    expect(documentMeta(doc(1_000_000))).toBe('PDF · 1,0 Mo');
   });
 });

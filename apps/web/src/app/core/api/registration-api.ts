@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
-  PublicRegistrationDocumentsResponse,
+  PublicDocumentsResponse,
   PublicRegistrationDto,
 } from '@pumas/shared-contracts';
 import { Observable } from 'rxjs';
@@ -24,7 +24,7 @@ export class RegistrationApi {
     );
   }
 
-  documents(): Observable<PublicRegistrationDocumentsResponse> {
-    return this.http.get<PublicRegistrationDocumentsResponse>(DOCUMENTS_URL);
+  documents(): Observable<PublicDocumentsResponse> {
+    return this.http.get<PublicDocumentsResponse>(DOCUMENTS_URL);
   }
 }

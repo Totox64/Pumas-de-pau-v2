@@ -5,7 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type {
-  PublicRegistrationDocumentsResponse,
+  PublicDocumentsResponse,
   PublicRegistrationDto,
 } from '@pumas/shared-contracts';
 import { documentHref, RegistrationApi } from './registration-api';
@@ -37,8 +37,8 @@ describe('RegistrationApi', () => {
   it('documents() appelle GET /api/public/registration/documents et renvoie le corps', () => {
     const body = {
       documents: [],
-    } as unknown as PublicRegistrationDocumentsResponse;
-    let result: PublicRegistrationDocumentsResponse | undefined;
+    } as unknown as PublicDocumentsResponse;
+    let result: PublicDocumentsResponse | undefined;
     api.documents().subscribe((value) => (result = value));
     const req = http.expectOne('/api/public/registration/documents');
     expect(req.request.method).toBe('GET');

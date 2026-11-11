@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_PARTNER_GROUPS } from './pages/partners/partners.data';
 import { DEFAULT_SITE_DATA } from './shared/site-data';
 
 const srcRoot = join(__dirname, '..'); // apps/web/src
@@ -58,12 +59,49 @@ describe('assets auto-hébergés (DT-006)', () => {
 
   it('les logos des fédérations et partenaires sont servis par le site', () => {
     const logos = [
-      ...DEFAULT_SITE_DATA.federations,
-      ...DEFAULT_SITE_DATA.partners,
-    ].flatMap((link) => (link.logo ? [link.logo] : []));
+      ...DEFAULT_SITE_DATA.federations.flatMap((link) =>
+        link.logo ? [link.logo] : [],
+      ),
+      ...DEFAULT_PARTNER_GROUPS.flatMap((g) => g.partners.map((p) => p.logo)),
+    ];
     expect(logos.length).toBeGreaterThan(0);
     for (const logo of logos) {
       expect(logo.startsWith('/') && !logo.startsWith('//')).toBe(true);
+      expect(existsSync(join(srcRoot, '..', 'public', logo))).toBe(true);
+    }
+  });
+
+  it('un logo SVG ne référence aucune ressource externe', () => {
+    const svgFiles = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return svgFiles(path);
+        return /\.svg$/i.test(entry.name) ? [path] : [];
+      });
+    const forbidden: readonly { rule: string; pattern: RegExp }[] = [
+      { rule: '<script', pattern: /<script/i },
+      { rule: '<image', pattern: /<image/i },
+      { rule: '<foreignObject', pattern: /<foreignObject/i },
+      { rule: '<a', pattern: /<a[\s>]/i },
+      { rule: 'DOCTYPE/ENTITY', pattern: /<!(?:DOCTYPE|ENTITY)/i },
+      { rule: '@import', pattern: /@import/i },
+      { rule: 'event-handler attribute', pattern: /\son[a-z]+\s*=/i },
+      { rule: 'javascript:', pattern: /javascript:/i },
+      { rule: 'data:', pattern: /data:/i },
+      {
+        rule: 'external href',
+        pattern: /(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/)/i,
+      },
+      { rule: 'url(http', pattern: /url\(\s*["']?\s*http/i },
+      { rule: 'url(//', pattern: /url\(\s*["']?\s*\/\//i },
+    ];
+    const files = svgFiles(join(srcRoot, '..', 'public', 'brand'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const content = readFileSync(file, 'utf-8');
+      for (const { rule, pattern } of forbidden) {
+        expect(pattern.test(content), `${file}: ${rule}`).toBe(false);
+      }
     }
   });
 
