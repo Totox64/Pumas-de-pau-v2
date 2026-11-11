@@ -23,10 +23,10 @@ describe('partenaires', () => {
 
   it('chaque partenaire a un lien https, un logo du site et une taille entière positive', () => {
     for (const p of DEFAULT_PARTNER_GROUPS.flatMap((g) => g.partners)) {
-      expect(p.url.startsWith('https://')).toBe(true);
-      expect(p.logo.startsWith('/brand/partners/')).toBe(true);
-      expect(Number.isInteger(p.width) && p.width > 0).toBe(true);
-      expect(Number.isInteger(p.height) && p.height > 0).toBe(true);
+      expect(p.url, p.name).toMatch(/^https:\/\//);
+      expect(p.logo, p.name).toMatch(/^\/brand\/partners\//);
+      expect(Number.isInteger(p.width) && p.width > 0, p.name).toBe(true);
+      expect(Number.isInteger(p.height) && p.height > 0, p.name).toBe(true);
     }
   });
 });

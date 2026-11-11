@@ -46,7 +46,7 @@ export function documentsCacheKey(
   return (origin) => `${origin}/__cache/${source.name}/documents/v1`;
 }
 
-function label(source: PublicDocumentsSource): string {
+export function documentsLabel(source: PublicDocumentsSource): string {
   return `${source.name} documents`;
 }
 
@@ -144,7 +144,7 @@ async function readBucket(
       documents: documents.slice(0, PUBLIC_DOCUMENTS_MAX),
     };
   } catch (cause) {
-    console.error(`${label(source)}: lecture R2 en échec`, cause);
+    console.error(`${documentsLabel(source)}: lecture R2 en échec`, cause);
     return { kind: 'unavailable' };
   }
 }
@@ -158,7 +158,7 @@ export async function listPublicDocuments(
   const cached =
     cache === null
       ? null
-      : await readEdgeCache(cache, parseOutcome, label(source));
+      : await readEdgeCache(cache, parseOutcome, documentsLabel(source));
   if (cached !== null) return cached;
   const outcome = await readBucket(bucket, source);
   if (cache !== null) {
@@ -166,7 +166,7 @@ export async function listPublicDocuments(
       outcome.kind === 'ok'
         ? PUBLIC_DOCUMENTS_CACHE_TTL_SECONDS
         : PUBLIC_DOCUMENTS_FAILURE_TTL_SECONDS;
-    await writeEdgeCache(cache, outcome, ttl, label(source));
+    await writeEdgeCache(cache, outcome, ttl, documentsLabel(source));
   }
   return outcome;
 }

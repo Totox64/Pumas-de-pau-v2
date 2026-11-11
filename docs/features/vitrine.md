@@ -95,7 +95,7 @@ DF-018 ; partenaires : DF-019.
   Détail, procédure du bureau (clé API, publication) et vérifications à faire
   dans [boutique.md](boutique.md).
 - **Partenaires** (`pages/partners/`, DF-019) : `/partenaires`, entrée de menu
-  « Partenaires » en dernière position (aucun rappel sur l'accueil).
+  « Partenaires » en dernière position.
   - **Structure** : titre `h1` « Partenaires » et phrase de remerciement ; deux
     groupes, « Nos partenaires » (Ville de Pau, Département des
     Pyrénées-Atlantiques, Office municipal des sports de Pau) et « Les mentions

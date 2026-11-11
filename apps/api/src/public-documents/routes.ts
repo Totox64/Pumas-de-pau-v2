@@ -7,6 +7,7 @@ import {
   contentDisposition,
   documentContentType,
   documentsCacheKey,
+  documentsLabel,
   listPublicDocuments,
   openPublicDocument,
   PUBLIC_DOCUMENT_BROWSER_TTL_SECONDS,
@@ -57,7 +58,7 @@ export function publicDocumentsRoutes(
       try {
         opened = await openPublicDocument(c.env.MEDIA, source, fileName);
       } catch (cause) {
-        console.error(`${source.name} documents: lecture R2 en échec`, cause);
+        console.error(`${documentsLabel(source)}: lecture R2 en échec`, cause);
         return storageUnavailable(c);
       }
       if (opened === null) {

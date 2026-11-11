@@ -1,3 +1,4 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +34,7 @@ export class PartnersPage {
     // One call when the page opens; on failure the e-mail sentence stands alone.
     inject(PartnershipApi)
       .documents()
+      .pipe(takeUntilDestroyed())
       .subscribe({
         next: (response) => this.documents.set(response.documents),
         error: () => undefined,

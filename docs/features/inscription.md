@@ -90,7 +90,8 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   hors du préfixe n'est lu.
 
 ### Contrat partagé
-`libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto` (`{ status: 'open', forms }` ou `{ status: 'closed' }`),
+`libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto`
+(`{ status: 'open', forms }` ou `{ status: 'closed' }`),
 `PublicRegistrationFormDto` (`slug`, `title`, `url`, `widgetUrl`, `salesEndAt?`
 en ISO 8601 UTC), `REGISTRATION_ERROR_CODES` (dont les deux codes de
 documents). `libs/shared-contracts/src/lib/public-documents.ts`, commun aux
@@ -125,9 +126,9 @@ Worker et vitrine, et avec la Boutique.
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
   paragraphes, listes, références à `SITE_DATA`).
 - **Documents** : `RegistrationDocuments` insère la liste (libellé, extension,
-  taille, rendue par le composant partagé `shared/document-links/` avec
-  `documentMeta`, aussi utilisé par la page Partenaires) à la suite de « Avant de vous inscrire ». La section est absente
-  seulement si la liste est vide ; pendant le chargement elle montre son titre
+  taille) à la suite de « Avant de vous inscrire ». Le composant partagé
+  `shared/document-links/` la rend avec `documentMeta`, et la page Partenaires
+  l'utilise aussi. La section est absente seulement si la liste est vide ; pendant le chargement elle montre son titre
   « Documents à télécharger » et un squelette, et si la liste est indisponible ce
   titre et « Les documents sont indisponibles pour le moment. ».
 - Accès par l'entrée de menu « Inscription » seule (pas d'appel à l'action sur

@@ -76,22 +76,31 @@ describe('assets auto-hébergés (DT-006)', () => {
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const path = join(dir, entry.name);
         if (entry.isDirectory()) return svgFiles(path);
-        return entry.name.endsWith('.svg') ? [path] : [];
+        return /\.svg$/i.test(entry.name) ? [path] : [];
       });
-    const forbidden = [
-      '<script',
-      '<image',
-      '<foreignObject',
-      'href="http',
-      'url(http',
-      'url(//',
+    const forbidden: readonly { rule: string; pattern: RegExp }[] = [
+      { rule: '<script', pattern: /<script/i },
+      { rule: '<image', pattern: /<image/i },
+      { rule: '<foreignObject', pattern: /<foreignObject/i },
+      { rule: '<a', pattern: /<a[\s>]/i },
+      { rule: '<! (DOCTYPE/entities)', pattern: /<!/ },
+      { rule: '@import', pattern: /@import/i },
+      { rule: 'event-handler attribute', pattern: /\son[a-z]+\s*=/i },
+      { rule: 'javascript:', pattern: /javascript:/i },
+      { rule: 'data:', pattern: /data:/i },
+      {
+        rule: 'external href',
+        pattern: /(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/)/i,
+      },
+      { rule: 'url(http', pattern: /url\(\s*["']?\s*http/i },
+      { rule: 'url(//', pattern: /url\(\s*["']?\s*\/\//i },
     ];
     const files = svgFiles(join(srcRoot, '..', 'public', 'brand'));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const content = readFileSync(file, 'utf-8');
-      for (const token of forbidden) {
-        expect(content, `${file}: ${token}`).not.toContain(token);
+      for (const { rule, pattern } of forbidden) {
+        expect(pattern.test(content), `${file}: ${rule}`).toBe(false);
       }
     }
   });

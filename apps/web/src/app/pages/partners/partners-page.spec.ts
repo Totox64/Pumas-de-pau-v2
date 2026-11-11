@@ -164,6 +164,7 @@ describe('PartnersPage', () => {
       ).not.toBeNull();
       expect(downloadLinks()).toHaveLength(0);
       expect(el.querySelector('[aria-hidden="true"]:not(mat-icon)')).toBeNull();
+      expect(el.querySelector('[class*="skeleton"]')).toBeNull();
       respond([]);
     });
 

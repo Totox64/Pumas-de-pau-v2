@@ -1019,7 +1019,7 @@ courant**, pas l'historique du raisonnement.
   `/api/public/partnership/documents`, avec `…/:fileName`), une seule mise en œuvre et ses propres
   codes d'erreur. Le libellé est le nom du fichier sans extension. Extensions admises : `pdf`,
   `zip`, `docx`, `odt`, 20 documents au plus. Liste en cache de bord 5 min (échec 1 min), 60 s côté
-  navigateur. Type de contenu déduit de l'extension, jamais des métadonnées ; un nom hostile donne
+  navigateur ; fichier téléchargé : 300 s côté navigateur. Type de contenu déduit de l'extension, jamais des métadonnées ; un nom hostile donne
   `404` et rien hors du préfixe de la route n'est lu. L'envoi depuis l'espace club écrira au même
   emplacement.
 - **Pourquoi** : le bureau dépose les fichiers sans développeur, sans exposer le bucket.

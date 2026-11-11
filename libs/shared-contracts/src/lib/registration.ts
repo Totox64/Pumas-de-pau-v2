@@ -1,6 +1,7 @@
 /**
  * Public registration contract: HelloAsso membership forms relayed by the
- * Worker (DT-055) and club documents served from R2 are in `public-documents.ts` (DT-056).
+ * Worker (DT-055). Club documents served from R2: see `public-documents.ts`
+ * (DT-056).
  */
 
 export interface PublicRegistrationFormDto {
