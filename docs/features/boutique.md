@@ -94,8 +94,9 @@ fois ; la page Inscription s'y réfère.
   build déployé) ; hôte refusé : page « indisponible », sans cadre.
   `allow="payment"`, sans `sandbox` ; la hauteur suit les messages `height`
   envoyés par le widget (fenêtre de l'iframe et origine contrôlées, bornée à
-  20 000 px), 750 px par défaut. L'encart et le lien de secours appartiennent
-  à la page.
+  20 000 px), 750 px par défaut ; une nouvelle URL de widget crée une iframe
+  neuve, remise à 750 px, et un message tardif de l'ancien document est
+  ignoré. L'encart et le lien de secours appartiennent à la page.
 - **Garde-fou** (`apps/web/src/app/third-party-embed.spec.ts`) : fait échouer
   les tests si une iframe apparaît hors du composant d'intégration, si sa
   source n'est pas liée (`[src]`, aucune URL littérale), ou si ce composant est
