@@ -129,6 +129,9 @@ describe('club-time (date et heure du club, Europe/Paris)', () => {
       '2026-11-29T23:59Z',
       '2026-11-29T23:59:00+01:00',
       '2026-13-29T23:59',
+      '2026-02-30T10:00',
+      '2026-04-31T00:00:00',
+      '2026-11-29T24:00',
     ]) {
       expect(() => clubInstant(local)).toThrow(RangeError);
     }

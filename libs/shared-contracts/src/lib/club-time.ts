@@ -51,7 +51,13 @@ function clubOffsetAt(instant: number): number {
  */
 export function clubInstant(local: string): Date {
   const asUtc = new Date(`${local}Z`).getTime();
-  if (!LOCAL_DATE_TIME.test(local) || Number.isNaN(asUtc)) {
+  // `Date` rolls an impossible day (30 February) over to the next month:
+  // the round trip must give back the same date and time.
+  if (
+    !LOCAL_DATE_TIME.test(local) ||
+    Number.isNaN(asUtc) ||
+    new Date(asUtc).toISOString().slice(0, 16) !== local.slice(0, 16)
+  ) {
     throw new RangeError('unreadable club time');
   }
   const first = clubOffsetAt(asUtc);
