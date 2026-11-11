@@ -12,6 +12,7 @@ import { socialRoute } from './routes/social';
 import { publicEventsRoute } from './routes/public-events';
 import { publicRegistrationRoute } from './routes/public-registration';
 import { publicShopRoute } from './routes/public-shop';
+import { publicPartnershipRoute } from './routes/public-partnership';
 
 /**
  * Factory for the `api` Worker's Hono application (single Worker, DT-011).
@@ -25,7 +26,8 @@ import { publicShopRoute } from './routes/public-shop';
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
  * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`,
  * `/api/public/events`, `/api/public/registration`,
- * `/api/public/registration/documents`, `/api/public/shop`), a
+ * `/api/public/registration/documents`, `/api/public/shop`,
+ * `/api/public/partnership/documents`), a
  * **same-origin** topology: the Worker answers `<host>/api/*` (DT-024)
  * behind the same public origin as the front end (Cloudflare Pages). No
  * CORS, `SameSite=Lax` session cookie kept (DT-021).
@@ -45,6 +47,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', publicEventsRoute);
   app.route('/', publicRegistrationRoute);
   app.route('/', publicShopRoute);
+  app.route('/', publicPartnershipRoute);
 
   return app;
 }

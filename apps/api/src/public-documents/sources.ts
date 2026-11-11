@@ -12,3 +12,8 @@ export const REGISTRATION_DOCUMENTS: PublicDocumentsSource = {
   prefix: 'registration/',
   name: 'registration',
 };
+
+export const PARTNERSHIP_DOCUMENTS: PublicDocumentsSource = {
+  prefix: 'partnership/',
+  name: 'partnership',
+};
