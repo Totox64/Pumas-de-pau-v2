@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '10 novembre 2026',
+  updatedOn: '11 novembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -37,14 +37,14 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "La page Inscription affiche les formulaires d'adhésion de HelloAsso. Les informations que vous y saisissez et votre paiement sont traités par HelloAsso, responsable de traitement pour l'adhésion et le paiement, selon sa propre ",
+            "La page Inscription affiche les formulaires d'adhésion du club et la page Boutique sa boutique en ligne, tous fournis par HelloAsso (France). Les informations que vous y saisissez et votre paiement sont traités par HelloAsso, responsable de traitement pour l'adhésion, la commande et le paiement, selon sa propre ",
             {
               link: {
                 href: 'https://www.helloasso.com/confidentialite',
                 label: 'politique de confidentialité',
               },
             },
-            '. HelloAsso peut déposer ses propres cookies dans ce formulaire.',
+            " ; le site vitrine n'en reçoit aucune. HelloAsso peut déposer ses propres cookies dans ces formulaires.",
           ],
         },
         {
@@ -106,7 +106,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            'Sur la page Inscription du site vitrine, HelloAsso peut déposer ses propres cookies dans son formulaire.',
+            'Sur les pages Inscription et Boutique du site vitrine, HelloAsso peut déposer ses propres cookies dans ses formulaires, régis par sa politique de confidentialité.',
           ],
         },
       ],
@@ -131,7 +131,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Le formulaire d'inscription est fourni par HelloAsso, établi en France : les informations que vous y saisissez sont traitées dans l'Union européenne.",
+            "Les formulaires d'inscription et la boutique sont fournis par HelloAsso, établi en France : les informations que vous y saisissez sont traitées dans l'Union européenne.",
           ],
         },
         {

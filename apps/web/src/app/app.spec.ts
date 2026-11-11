@@ -57,12 +57,12 @@ describe('cadre commun de la vitrine', () => {
   });
 
   it('une URL inconnue affiche la page introuvable dans le cadre', async () => {
-    const { root } = await renderAt('/boutique?x=1');
+    const { root } = await renderAt('/billetterie?x=1');
     expect(root.querySelector('main app-not-found')).not.toBeNull();
     expect(root.querySelector('app-site-header')).not.toBeNull();
     expect(root.querySelector('app-site-footer')).not.toBeNull();
     expect(root.querySelector('app-not-found')?.textContent).toContain(
-      '/boutique?x=1',
+      '/billetterie?x=1',
     );
   });
 

@@ -6,7 +6,7 @@ const srcRoot = join(__dirname, '..'); // apps/web/src
 const EMBED_DIR = 'app/shared/helloasso-embed/';
 const EMBED_TEMPLATE = `${EMBED_DIR}helloasso-embed.html`;
 // Pages allowed to embed HelloAsso (DT-006).
-const EMBED_PAGES = ['app/pages/registration/'];
+const EMBED_PAGES = ['app/pages/shop/', 'app/pages/registration/'];
 
 const IFRAME = /<iframe\b|createElement\s*\(\s*(['"`])iframe\1\s*\)/i;
 const IFRAME_TAG = /<iframe\b[^>]*>/gi;
