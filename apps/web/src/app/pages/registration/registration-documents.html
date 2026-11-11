@@ -10,17 +10,10 @@ current.documents.length > 0) {
   } @case ('error') {
   <p>Les documents sont indisponibles pour le moment.</p>
   } @case ('ready') {
-  <ul>
-    @for (d of current.documents; track d.fileName) {
-    <li>
-      <a [href]="documentHref(d.fileName)">
-        <mat-icon>download</mat-icon>
-        <span>{{ d.label }}</span>
-        <span class="meta">{{ documentMeta(d) }}</span>
-      </a>
-    </li>
-    }
-  </ul>
+  <app-document-links
+    [documents]="current.documents"
+    [hrefFor]="documentHref"
+  />
   } }
 </section>
 }
