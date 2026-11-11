@@ -21,8 +21,9 @@ Meta » de DT-006 (lecture seule, rien de persisté hors UE, aucune donnée de
 l'application envoyée à Meta) ; ces publications relèvent de la politique de
 publication du club (droit à l'image), pas du filtre UE. Les photos sont
 chargées **directement par le navigateur du visiteur** depuis le CDN Meta (hors
-UE) : c'est la seule ressource tierce côté visiteur, déclarée dans la politique
-de confidentialité. Décision de fond :
+UE) : c'est l'une des deux ressources tierces côté visiteur (avec l'iframe
+HelloAsso de `/inscription`, voir [inscription.md](inscription.md)), déclarée
+dans la politique de confidentialité. Décision de fond :
 [DT-049](../decisions/decisions-techniques.md#dt-049-relais-des-réseaux-sociaux--passe-plat-meta-avec-cache-de-bord).
 Voir aussi
 [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)

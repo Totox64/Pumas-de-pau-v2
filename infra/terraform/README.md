@@ -139,7 +139,7 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    label `pumasdepau` (règle `clubUrlFor` de la vitrine, DT-021) : une
    précondition de `pages.tf` fait échouer le plan sinon.
 
-5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY` et `META_PAGE_ACCESS_TOKEN`**
+5. **Secrets applicatifs du Worker `SESSION_SECRET`, `VAPID_PRIVATE_KEY`, `META_PAGE_ACCESS_TOKEN` et les secrets HelloAsso**
    (hors Terraform, DT-003) — `SESSION_SECRET` : à poser **par env** via
    `wrangler secret put SESSION_SECRET --env <dev|staging>` au premier
    déploiement du Worker (cf. §Ordre d'apply, étape 2). Requis pour tout env
@@ -165,6 +165,12 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    génération est décrite dans
    [`docs/features/reseaux-sociaux.md`](../../docs/features/reseaux-sociaux.md).
    Sans lui, `GET /api/social/posts` répond 503 ; le reste de l'API n'en
+   dépend pas.
+   **Idem pour `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET`** (relais
+   des inscriptions HelloAsso, DT-055) : poser les deux via
+   `wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>` et
+   `wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>`. Sans
+   eux, `GET /api/public/registration` répond 503 ; le reste de l'API n'en
    dépend pas.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis
@@ -198,7 +204,8 @@ route `cloudflare_workers_route`. Séquence recommandée au bootstrap d'un env :
    + paire VAPID de l'env (`node apps/api/tools/generer-cles-vapid.mjs`) :
    `wrangler secret put VAPID_PRIVATE_KEY --env <e>`, clé publique dans
    `[env.<e>.vars]` de `wrangler.toml` (cf. prérequis 5)
-   + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` (cf. prérequis 5).
+   + `wrangler secret put META_PAGE_ACCESS_TOKEN --env <e>` et les deux secrets
+   `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` (cf. prérequis 5).
 3. **premier `wrangler deploy --env <e>`** → crée le service `pumas-api-<env>`.
 4. `nx build club` / `nx build web` + `wrangler pages deploy` → fronts sur
    Pages (`pumas-club-<env>` et `pumas-web-<env>`), pour cet env.

@@ -1,0 +1,17 @@
+@for (entry of frames(); track entry.key) {
+<div class="box">
+  <iframe
+    #frame
+    class="frame"
+    title="Formulaire d'inscription HelloAsso"
+    allow="payment"
+    [src]="entry.src"
+    [style.height.px]="height()"
+  ></iframe>
+</div>
+} @if (linkUrl(); as url) {
+<a class="fallback" [href]="url" target="_blank" rel="noopener noreferrer">
+  Ouvrir le formulaire sur HelloAsso
+  <mat-icon>open_in_new</mat-icon>
+</a>
+}

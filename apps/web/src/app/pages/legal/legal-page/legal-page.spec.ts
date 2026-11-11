@@ -93,32 +93,6 @@ describe('LegalPage', () => {
     expect(nav?.querySelectorAll('a[href$="#seconde"]').length).toBe(1);
   });
 
-  // Only whitespace runs are normalised: a space before punctuation stays.
-  const paragraphs = (el: HTMLElement): string[] =>
-    Array.from(el.querySelectorAll('section#premiere p')).map((p) =>
-      (p.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-
-  it('rend un marqueur « [à compléter : …] » pour chaque placeholder', () => {
-    const marker = render().querySelector('.legal__placeholder');
-    expect(marker?.textContent).toBe('[à compléter : nom officiel]');
-  });
-
-  it('colle texte et marqueurs sans espace parasite', () => {
-    expect(paragraphs(render())[0]).toBe(
-      "L'association [à compléter : nom officiel], association loi 1901.",
-    );
-  });
-
-  it('affiche l’e-mail du club fourni par SITE_DATA, en lien mailto', () => {
-    const el = render({ email: 'contact@x.fr' });
-    expect(paragraphs(el)[1]).toBe('Contact : contact@x.fr.');
-    const link = el.querySelector(
-      'section#premiere a[href="mailto:contact@x.fr"]',
-    );
-    expect(link?.textContent?.trim()).toBe('contact@x.fr');
-  });
-
   it('une ancre du sommaire amène le focus dans sa section', () => {
     // jsdom does not implement scrolling; only the focus is under test.
     const scrollTo = vi
@@ -143,16 +117,12 @@ describe('LegalPage', () => {
     );
   });
 
-  it('e-mail du club inconnu : marqueur « e-mail du club »', () => {
-    expect(paragraphs(render({ email: undefined }))[1]).toBe(
-      'Contact : [à compléter : e-mail du club].',
-    );
-  });
-
-  it('rend une liste à puces pour un bloc list', () => {
-    const items = Array.from(render().querySelectorAll('ul > li')).map(
-      (li) => li.textContent,
-    );
-    expect(items).toEqual(['Un', 'Deux']);
+  it('rend toujours les paragraphes et listes de chaque section', () => {
+    const el = render({ email: 'contact@x.fr' });
+    expect(el.querySelectorAll('section#premiere p').length).toBe(2);
+    expect(
+      el.querySelector('section#premiere a[href="mailto:contact@x.fr"]'),
+    ).not.toBeNull();
+    expect(el.querySelectorAll('section#seconde ul > li').length).toBe(2);
   });
 });

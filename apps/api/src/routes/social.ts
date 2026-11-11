@@ -5,12 +5,12 @@ import {
   type SocialPostsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { openEdgeCache } from '../http/edge-cache';
 import { error } from '../http/responses';
 import {
   loadSocialPosts,
   socialCacheKey,
   SOCIAL_BROWSER_TTL_SECONDS,
-  type SocialCache,
 } from '../social/feed';
 
 /**
@@ -21,22 +21,6 @@ import {
  * application data. Browser caching stays short (1 min) on top of the
  * edge cache window.
  */
-
-/**
- * The Workers edge cache, keyed under the request's origin. Absent outside
- * the Workers runtime (unit tests); inactive on `*.workers.dev` hostnames,
- * where every call then reaches Meta.
- */
-function edgeCache(requestUrl: string): SocialCache | null {
-  if (typeof caches === 'undefined') return null;
-  // The Node typings loaded for the tooling shadow the Workers declaration
-  // of `caches.default`; the Workers runtime always provides it.
-  const workerCaches = caches as CacheStorage & { readonly default: Cache };
-  return {
-    store: workerCaches.default,
-    key: socialCacheKey(new URL(requestUrl).origin),
-  };
-}
 
 /**
  * Parses the optional `limit` query parameter: a plain positive integer up
@@ -61,7 +45,10 @@ export const socialRoute = new Hono<AppEnv>().get(
         `Paramètre limit invalide (1 à ${SOCIAL_POSTS_LIMIT_MAX}).`,
       );
     }
-    const result = await loadSocialPosts(c.env, edgeCache(c.req.url));
+    const result = await loadSocialPosts(
+      c.env,
+      openEdgeCache(c.req.url, socialCacheKey),
+    );
     switch (result.kind) {
       case 'not-configured':
         return error(

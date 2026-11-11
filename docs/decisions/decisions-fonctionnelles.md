@@ -305,3 +305,19 @@ pas l'historique du raisonnement.
   bouton « Prolonger » (nouvelle série) ; action « toute la série » ; marqueur visuel sur les séances.
 - **Impact** : une séance s'affiche comme tout événement et chacune figure sur l'agenda public si elle
   n'est pas privée ; la série n'apparaît qu'au moment d'agir ; aucune notification à la création.
+
+### [DF-017] Inscription sur la vitrine : relais des formulaires d'adhésion HelloAsso
+- 2026-11-10 · actée · liens : DF-001, DT-006, DT-055, DT-056 · arbitrage humain
+- **Décision** : la vitrine propose une page « Inscription », relais des formulaires d'adhésion
+  HelloAsso publics et ouverts (nouvelle inscription, renouvellement), détectés automatiquement.
+  Un seul formulaire s'affiche dès l'ouverture de la page ; s'il y en a plusieurs, le visiteur
+  choisit, sans présélection. Hors saison : message « inscriptions fermées » et contact. Le texte
+  du club (pièces, déroulé, contact) est dans le code. Les documents à télécharger sont déposés
+  par le bureau. L'accès se fait par l'entrée de menu seule.
+- **Pourquoi** : le club inscrit déjà ses membres et leur paiement sur HelloAsso ; la page doit
+  y mener sans recopier ses données ni stocker de donnée personnelle (mineurs, DT-006).
+- **Écarté** : formulaire maison et Checkout (données et paiement chez nous) ; récapitulatif des
+  tarifs ; appel à l'action sur l'accueil ; date d'ouverture annoncée ; choix du formulaire
+  dans l'espace club.
+- **Impact** : le bureau publie un formulaire pour ouvrir les inscriptions et le ferme ou le
+  dépublie pour les clore ; un ancien formulaire resté ouvert devient un choix de plus.

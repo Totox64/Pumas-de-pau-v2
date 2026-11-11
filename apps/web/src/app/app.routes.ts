@@ -13,6 +13,14 @@ export const appRoutes: Route[] = [
       import('./pages/calendar/calendar-page').then((m) => m.CalendarPage),
   },
   {
+    path: 'inscription',
+    title: 'Inscription',
+    loadComponent: () =>
+      import('./pages/registration/registration-page').then(
+        (m) => m.RegistrationPage,
+      ),
+  },
+  {
     path: 'mentions-legales',
     title: 'Mentions légales',
     loadComponent: () =>

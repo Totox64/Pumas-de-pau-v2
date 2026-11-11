@@ -1,6 +1,11 @@
 import type { SocialPost } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import {
+  readEdgeCache,
+  writeEdgeCache,
+  type EdgeCache,
+} from '../http/edge-cache';
+import {
   fetchFacebookPosts,
   fetchInstagramMedia,
   MetaUpstreamError,
@@ -32,15 +37,6 @@ export const SOCIAL_BROWSER_TTL_SECONDS = 60;
 
 /** Posts requested from each network on every refresh. */
 export const SOCIAL_POSTS_PER_NETWORK = 20;
-
-/** Subset of the Workers `Cache` the relay uses. */
-export type SocialCacheStore = Pick<Cache, 'match' | 'put'>;
-
-/** Where the outcome is cached; `null` when no cache is available. */
-export interface SocialCache {
-  readonly store: SocialCacheStore;
-  readonly key: string;
-}
 
 /**
  * Cache key under the origin of the request, outside any real route.
@@ -85,42 +81,6 @@ function parseOutcome(raw: string): CachedOutcome | null {
   return null;
 }
 
-async function readCache(cache: SocialCache): Promise<CachedOutcome | null> {
-  try {
-    const hit = await cache.store.match(cache.key);
-    if (hit === undefined) return null;
-    const outcome = parseOutcome(await hit.text());
-    if (outcome === null) console.error('social: cache invalide, ignoré');
-    return outcome;
-  } catch (cause) {
-    console.error('social: cache illisible', cause);
-    return null;
-  }
-}
-
-async function writeCache(
-  cache: SocialCache,
-  outcome: CachedOutcome,
-): Promise<void> {
-  const ttl =
-    outcome.kind === 'ok'
-      ? SOCIAL_CACHE_TTL_SECONDS
-      : SOCIAL_FAILURE_TTL_SECONDS;
-  try {
-    await cache.store.put(
-      cache.key,
-      new Response(JSON.stringify(outcome), {
-        headers: {
-          'content-type': 'application/json',
-          'cache-control': `max-age=${ttl}`,
-        },
-      }),
-    );
-  } catch (cause) {
-    console.error('social: cache non écrit', cause);
-  }
-}
-
 function isPost(post: SocialPost | null): post is SocialPost {
   return post !== null;
 }
@@ -155,15 +115,22 @@ async function readMeta(config: MetaConfig): Promise<CachedOutcome> {
 /** Both networks, merged and most recent first; outcome cached briefly. */
 export async function loadSocialPosts(
   env: Bindings,
-  cache: SocialCache | null,
+  cache: EdgeCache | null,
 ): Promise<SocialFeedResult> {
   const config = metaConfig(env);
   if (config === null) return { kind: 'not-configured' };
 
-  const cached = cache === null ? null : await readCache(cache);
+  const cached =
+    cache === null ? null : await readEdgeCache(cache, parseOutcome, 'social');
   if (cached !== null) return cached;
 
   const outcome = await readMeta(config);
-  if (cache !== null) await writeCache(cache, outcome);
+  if (cache !== null) {
+    const ttl =
+      outcome.kind === 'ok'
+        ? SOCIAL_CACHE_TTL_SECONDS
+        : SOCIAL_FAILURE_TTL_SECONDS;
+    await writeEdgeCache(cache, outcome, ttl, 'social');
+  }
   return outcome;
 }

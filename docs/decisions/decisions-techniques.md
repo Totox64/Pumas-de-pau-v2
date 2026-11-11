@@ -107,34 +107,34 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-10-31) · liens : DF-001, DF-004, DT-038, DT-049 ·
-  arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-055 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
-  l'application **jamais servies à un visiteur non authentifié**. Deux **exceptions encadrées** :
-  **Web Push (DT-038)**, contenu chiffré (RFC 8291), le push service potentiellement hors UE ne
-  voit qu'endpoint, IP et horodatage ; **relais Meta (DT-049)**, lecture seule par le Worker du
-  contenu que le club publie lui-même, rien persisté hors UE, aucune donnée de l'application
-  envoyée à Meta, et cette exception couvre **les photos de ces publications rendues publiques, chargées par le
-  navigateur du visiteur depuis le CDN Meta (`referrerpolicy=no-referrer`), seule ressource
-  tierce autorisée côté visiteur, déclarée dans la politique de confidentialité**. À part, hors application : la
-  **messagerie du club** (Gmail, hors UE ; Data Privacy Framework et clauses contractuelles
-  types), déclarée dans la politique de confidentialité.
+  l'application **jamais servies à un visiteur non authentifié**. Trois **exceptions encadrées** :
+  **Web Push (DT-038)**, contenu chiffré, le push service ne voit qu'endpoint, IP et horodatage ;
+  **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
+  de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
+  (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-055)**,
+  en iframe sur la seule page `/inscription`, un seul à la fois, HelloAsso (paiement agréé,
+  hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
+  description publique. Avec l'iframe de DT-055, **les deux seules ressources tierces côté
+  visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
+  **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
 - **Écarté** : stockage hors-UE ; contrôle d'accès uniquement front (contournable) ; messagerie
   hébergée en UE (boîte Gmail existante du club conservée à ce stade).
-- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à
-  son canal, jamais un précédent ; les publications du club relèvent de sa politique de
-  publication (droit à l'image), pas de ce filtre.
+- **Impact** : filtre UE obligatoire pour tout service futur ; chaque exception reste bornée à son
+  canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée (révisée 2026-10-26) · liens : DF-001, DT-009, DT-014 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DT-009, DT-014 · arbitrage humain
 - **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
   éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
   (publication instantanée, aucun rebuild à l'édition) ; les **données du
-  cadre** (coordonnées, réseaux, partenaires) et les **pages légales** vivent
-  dans le code tant qu'aucune spec de contenu éditable ne les reprend. **SEO
+  cadre** (coordonnées, réseaux, partenaires), les **pages légales** et le
+  **texte de la page Inscription** (DF-017) vivent dans le code tant qu'aucune
+  spec de contenu éditable ne les reprend. **SEO
   plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
@@ -989,6 +989,39 @@ courant**, pas l'historique du raisonnement.
   la PR sans push. Un merge refusé car la PR a bougé est abandonné sans erreur. `ci.yml` ne rejoue
   pas sur `main` après un merge automatique (`cd.yml` a son `verify`) ; jusqu'à l'apply staging,
   la chaîne tourne sans humain (dette DT-025).
+
+### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
+- 2026-11-10 · actée · liens : DF-017, DT-002, DT-006, DT-027, DT-049 · revue humaine
+- **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics
+  ouverts, triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque
+  rafraîchissement. Résultat en KV `registration:v1` : succès 1 h au plus, ramenée à la fin
+  de vente ou de validité la plus proche (plancher 60 s) ; échec persistant 1 h ; transitoire 5 min. Écriture
+  KV en échec : `502` sans appeler HelloAsso pendant 5 min. Origine d'API limitée à
+  `api.helloasso.com` et `api.helloasso-sandbox.com`, sinon `503`. `url` et `widgetUrl`
+  servies si leur hôte est HelloAsso en `https`, sinon `502`. Identifiant et secret : secrets
+  Worker ; slug et origine : vars. Appels bornés à 5 s, redirections jamais suivies ; corps
+  HelloAsso ni relayé ni journalisé. L'iframe n'existe que dans `pages/registration/`.
+- **Pourquoi** : un cache global limite les jetons (50 / h) et les écritures KV (DT-002).
+- **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté ; slug de
+  formulaire configuré ; classement par le Worker ; formulaire présélectionné.
+- **Impact** : l'exception d'iframe de DT-006 reste bornée à une page ; un `Private` ou un
+  `Draft` n'est jamais servi. La page déployée n'encadre que les hôtes HelloAsso de production :
+  passer un env déployé sur la sandbox demande aussi de changer le build du front.
+
+### [DT-056] Documents d'inscription : objets R2 du préfixe `registration/`
+- 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-055 · revue humaine
+- **Décision** : les documents sont les objets du préfixe `registration/` du bucket `MEDIA`, sans
+  sous-dossier. Le Worker les liste et les sert (`GET /api/public/registration/documents` et
+  `…/documents/:fileName`) ; le libellé est le nom du fichier sans extension. Extensions admises :
+  `pdf`, `zip`, `docx`, `odt`, 20 documents au plus. Liste en cache de bord 5 min (échec 1 min).
+  Type de contenu déduit de l'extension, jamais des métadonnées ; un nom hostile donne `404`
+  et rien hors du préfixe n'est lu. L'envoi depuis l'espace club écrira au même emplacement.
+- **Pourquoi** : le bureau dépose les fichiers sans développeur, sans exposer le bucket.
+- **Écarté** : bucket R2 exposé directement (liste et type non maîtrisés) ; liens dans le code
+  (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
+- **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier déposé apparaît sous
+  5 min.
+
 ---
 
 ## Points ouverts / différés

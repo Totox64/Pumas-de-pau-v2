@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '31 octobre 2026',
+  updatedOn: '10 novembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -31,7 +31,20 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "Le site vitrine ne collecte aucune donnée personnelle. Il ne dépose aucun cookie et n'utilise aucun outil de mesure d'audience.",
+            "Le site vitrine ne collecte aucune donnée personnelle. Il n'utilise aucun outil de mesure d'audience et ne dépose aucun cookie lui-même.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "La page Inscription affiche les formulaires d'adhésion de HelloAsso. Les informations que vous y saisissez et votre paiement sont traités par HelloAsso, responsable de traitement pour l'adhésion et le paiement, selon sa propre ",
+            {
+              link: {
+                href: 'https://www.helloasso.com/confidentialite',
+                label: 'politique de confidentialité',
+              },
+            },
+            '. HelloAsso peut déposer ses propres cookies dans ce formulaire.',
           ],
         },
         {
@@ -90,6 +103,12 @@ export const PRIVACY_POLICY: LegalDocument = {
             "L'espace club utilise un seul cookie de session, strictement nécessaire à la connexion. Il ne requiert pas de consentement.",
           ],
         },
+        {
+          kind: 'paragraph',
+          segments: [
+            'Sur la page Inscription du site vitrine, HelloAsso peut déposer ses propres cookies dans son formulaire.',
+          ],
+        },
       ],
     },
     {
@@ -107,6 +126,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Notifications push : le contenu transite chiffré par le service du navigateur.',
             "Publications des réseaux sociaux : le relais Meta ne reçoit aucune donnée de l'application ; les photos des publications sont chargées par votre navigateur depuis les serveurs de Meta, qui reçoit votre adresse IP.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Le formulaire d'inscription est fourni par HelloAsso, établi en France : les informations que vous y saisissez sont traitées dans l'Union européenne.",
           ],
         },
         {

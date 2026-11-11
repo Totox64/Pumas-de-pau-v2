@@ -2,7 +2,7 @@
 
 ## Résumé
 Le produit est servi sur deux hôtes par environnement : une **vitrine**
-publique (`apps/web`, page d'accueil et calendrier du club dans un cadre
+publique (`apps/web`, page d'accueil, calendrier et inscription du club dans un cadre
 commun en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
 (`apps/club`, l'application PWA), chacun avec son projet Pages, le Worker
 `/api/*` étant routé sur les deux.
@@ -15,8 +15,8 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
 DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
-partagé) ; accueil : DF-014 ;
-calendrier : DF-015.
+partagé), DT-055 et DT-056 (inscription) ; accueil : DF-014 ;
+calendrier : DF-015 ; inscription : DF-017.
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -27,7 +27,7 @@ calendrier : DF-015.
 - **Projets Nx** : `club` (`apps/club`, ex-application unique, PWA) et `web`
   (`apps/web`, sans PWA, donc non installable).
 - **Vitrine** : cadre commun (shell) + pages routées en lazy loading. Routes :
-  `''` (accueil), `/calendrier`, `/mentions-legales`,
+  `''` (accueil), `/calendrier`, `/inscription`, `/mentions-legales`,
   `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
   redirigées.
 - **Cadre commun** (`app.html`) : lien d'évitement « Aller au contenu » (donne
@@ -42,7 +42,7 @@ calendrier : DF-015.
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué ; il
-  compte aujourd'hui « Accueil » et « Calendrier ». Une entrée est active selon
+  compte aujourd'hui « Accueil », « Calendrier » et « Inscription ». Une entrée est active selon
   le chemin exact, sans tenir compte des paramètres de requête, matriciels ni
   du fragment (`/calendrier?equipe=…` garde « Calendrier » actif, DT-050).
 - **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
@@ -83,6 +83,10 @@ calendrier : DF-015.
     dans `app.config.ts`) sur le préfixe same-origin `/api` (`API_BASE_URL`,
     DT-021) ; les services sont `SocialPostsApi` et `PublicEventsApi`
     (`core/api/`).
+- **Inscription** (`pages/registration/`, DF-017) : `/inscription`, relais du
+  formulaire d'adhésion HelloAsso ouvert (iframe), texte du club et documents à
+  télécharger ; fonctionnement, exploitation et limites dans
+  [inscription.md](inscription.md).
 - **Calendrier** (`pages/calendar/`, DF-015) : `/calendrier`, vue mois des
   événements publics (voir [evenements.md](evenements.md), « Agenda public »),
   qui suit la maquette du stakeholder.
@@ -168,9 +172,10 @@ calendrier : DF-015.
   « Confidentialité » dans `<nav aria-label="Informations légales">`, à côté
   du copyright « © <année> Pumas de Pau ». Les pages légales et la page
   introuvable ne figurent pas dans le menu de l'en-tête.
-- **Pages légales** : le modèle `LegalDocument` (sections de paragraphes et de
-  listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) est
-  rendu par le composant `LegalPage` ; les contenus sont dans
+- **Pages légales** : le modèle de blocs de contenu (sections de paragraphes et
+  de listes, segments texte, marqueur ou référence `{ ref: 'clubEmail' }`) et
+  son rendu vivent dans `apps/web/src/app/shared/content/` (`content-model.ts`,
+  `ContentBlocks`), utilisés par `LegalPage` et `RegistrationPage` ; les contenus sont dans
   `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`). L'identité de l'éditeur
   reprend la fiche officielle de l'association (dénomination, siège, SIREN,
@@ -253,10 +258,11 @@ calendrier : DF-015.
   [installation-pwa.md](installation-pwa.md)).
 
 ## Périmètre & limites connues
-- **Seule ressource tierce côté visiteur** : les photos de « Actualités »,
-  chargées depuis le CDN Meta (hors UE). Elles arrivent par l'API et non par
+- **Ressources tierces côté visiteur** : les photos de « Actualités »,
+  chargées depuis le CDN Meta (hors UE), et l'iframe HelloAsso de la seule page
+  `/inscription` (voir [inscription.md](inscription.md)). Elles arrivent par l'API et non par
   les sources de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts`
-  ; la politique de confidentialité les déclare (mise à jour du 31 octobre 2026,
+  ; la politique de confidentialité les déclare (mise à jour du 10 novembre 2026,
   DT-006). Ces URL sont signées et périssables côté Meta.
 - **Calendrier** : un seul filtre (équipe, choisie par nom : deux équipes aux
   noms identiques sont fusionnées, des noms distincts pour une même équipe
@@ -284,12 +290,14 @@ calendrier : DF-015.
 - `apps/web/src/app/shell/` (`site-header`, `site-footer`),
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
-- `apps/web/src/app/shared/` (`site-data.ts`, `brand-icons.ts`,
+- `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
+  `content-blocks.*` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
   `public-events-api.ts`, `api-base-url.ts`)
 - `apps/web/src/app/pages/` (`home` : `home.*`, `news-section.*`,
-  `week-section.*`, `week-days.ts`, `post-date.ts` ; `calendar` :
+  `week-section.*`, `week-days.ts`, `post-date.ts` ; `registration` : voir
+  [inscription.md](inscription.md) ; `calendar` :
   `calendar-page.*`, `calendar-grid.*`, `calendar-state.ts`, `day-list.*`,
   `event-detail-dialog.*` ; `legal` ; `not-found`)
 - API et contrats : `apps/api/src/routes/public-events.ts`,
@@ -299,6 +307,6 @@ calendrier : DF-015.
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DF-014, DF-015
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DF-014, DF-015, DF-017
 
-Dernière mise à jour : 2026-11-01
+Dernière mise à jour : 2026-11-10
