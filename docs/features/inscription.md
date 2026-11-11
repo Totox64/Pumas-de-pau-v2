@@ -42,17 +42,22 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
    si l'instant courant est dans sa fenêtre de vente et avant sa date de fin de
    validité. Tous les formulaires ouverts sont servis, sans classement, triés
    par titre ; aucun → `{ status: 'closed' }`. Un formulaire `Private` ou
-   `Draft` n'est jamais servi.
+   `Draft` n'est jamais servi. Une date illisible ne compte que si le
+   formulaire peut encore être ouvert (502 pour toute la réponse) ; fermé par
+   une autre date lisible, il est simplement écarté.
 6. `url` et `widgetUrl` ne sont servies que si leur hôte est HelloAsso en
    `https` (contrôle `isHelloAssoUrl`, hôte sandbox admis seulement si l'API
-   configurée est la sandbox) ; sinon 502 pour toute la réponse.
+   configurée est la sandbox) ; sinon 502 pour toute la réponse. La page refait
+   ce contrôle et n'admet l'hôte sandbox qu'en `ng serve` (`helloAssoSandbox`
+   de `environment.ts`), jamais dans le build déployé.
 7. Écriture du résultat en KV (succès : 1 h au plus, ramenée au temps restant
-   avant la fin des ventes la plus proche, plancher 60 s), puis réponse 200 avec
+   avant la fin des ventes ou de validité la plus proche des formulaires
+   ouverts, plancher 60 s), puis réponse 200 avec
    `Cache-Control: public, max-age=60`.
 
 | Situation | Réponse | Durée en KV |
 |-----------|---------|-------------|
-| Succès (ouvert ou fermé) | 200 | 1 h au plus, ramenée au temps restant avant la fin des ventes la plus proche (plancher 60 s) |
+| Succès (ouvert ou fermé) | 200 | 1 h au plus, ramenée au temps restant avant la fin des ventes ou de validité la plus proche (plancher 60 s) |
 | Échec persistant (401, 403, 404, charge illisible, hôte refusé) | 502 `REGISTRATION_UPSTREAM_UNAVAILABLE` | 1 h |
 | Échec transitoire (réseau, délai, 429, 5xx) | 502 `REGISTRATION_UPSTREAM_UNAVAILABLE` | 5 min |
 | Secrets ou slug absents, ou origine d'API hors des deux origines HelloAsso (`https://api.helloasso.com`, `https://api.helloasso-sandbox.com`) | 503 `REGISTRATION_NOT_CONFIGURED` | non mis en cache |
@@ -134,13 +139,18 @@ traitement dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   (`HELLOASSO_ORGANIZATION_SLUG`) et l'origine de l'API (`HELLOASSO_API_BASE_URL`,
   sandbox : `https://api.helloasso-sandbox.com`) sont des `[vars]` publics ; seules
   les deux origines `https://api.helloasso.com` et `https://api.helloasso-sandbox.com`
-  sont acceptées. Sans
-  secrets, l'endpoint répond 503 et la page affiche « indisponible ».
+  sont acceptées. La sandbox ne sert qu'en local (`ng serve`) : le build
+  déployé de la page refuse ses formulaires et n'affiche alors ni iframe ni
+  lien. Sans secrets, l'endpoint répond 503 et la page affiche « indisponible ».
 - **Ouvrir ou clore les inscriptions** : dans HelloAsso, publier un formulaire
   d'adhésion (état `Public`, dans sa fenêtre de vente) pour l'ouvrir ; le fermer,
   le dépublier ou laisser passer sa date de fin pour le clore. Le site reprend le
   changement dans l'heure (cache KV). Un ancien formulaire resté ouvert devient
   un choix de plus.
+- **Forcer le rafraîchissement** (après correction du secret, un échec reste en
+  cache 1 h ; ou pour une ouverture immédiate) : depuis `apps/api`,
+  `pnpm exec wrangler kv key delete registration:v1 --binding CACHE --env <dev|staging> --remote`.
+  La requête suivante relit HelloAsso.
 - **Documents** : déposer, renommer ou retirer un fichier sous `registration/` du
   bucket `pumas-media-<env>` (tableau de bord Cloudflare R2, ou en ligne de
   commande, par exemple `wrangler r2 object put
@@ -170,13 +180,16 @@ curl http://localhost:8787/api/public/registration/documents
 - **Hauteur par défaut de 750 px** non confirmée par la documentation HelloAsso
   (la hauteur réelle suit les messages du widget s'il en envoie).
 - **Dates HelloAsso sans décalage** (sans fuseau) lues en UTC : la fenêtre de
-  vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris.
+  vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris,
+  et la date annoncée peut tomber un jour trop tard (`2027-01-31T23:59:59` sans
+  fuseau s'annonce « jusqu'au lundi 1er février »). Une fin à minuit pile
+  s'annonce bien par la veille, dernier jour ouvert.
 - **Date de fin des ventes** : si le bureau n'en renseigne pas dans HelloAsso, la
   page n'annonce aucune date (comportement voulu).
 - **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
   après un échec transitoire) ; un formulaire dont la fin des ventes approche
-  disparaît à cette date au plus tard (durée en cache ramenée, plancher
-  60 s) ; un document sous cinq minutes.
+  disparaît à cette date au plus tard, de même à sa fin de validité (durée en
+  cache ramenée, plancher 60 s) ; un document sous cinq minutes.
 - **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination :
   seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
   le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.

@@ -312,6 +312,19 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     });
   });
 
+  it('borne le TTL de succès à la fin de validité sans fin de vente', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00Z'));
+    list = [
+      { ...listItem('new', 'Inscription'), endDate: '2026-11-10T12:10:00Z' },
+    ];
+    const putSpy = vi.spyOn(cache, 'put');
+    expect((await run()).status).toBe(200);
+    expect(putSpy).toHaveBeenCalledWith('registration:v1', expect.any(String), {
+      expirationTtl: 600,
+    });
+  });
+
   it.each([
     'http://api.helloasso.com',
     'https://evil.test',

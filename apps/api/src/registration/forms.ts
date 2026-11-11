@@ -52,34 +52,44 @@ const ALLOWED_API_BASE_URLS: readonly string[] = [
 export interface HelloAssoForm
   extends HelloAssoFormSummary, HelloAssoFormDetail {}
 
+/** Epoch ms, null when absent, NaN when unreadable. */
 function parseDate(raw: string | null): number | null {
-  if (raw === null) return null;
-  const time = Date.parse(raw);
-  if (Number.isNaN(time)) throw new HelloAssoUpstreamError(true);
-  return time;
+  return raw === null ? null : Date.parse(raw);
+}
+
+export interface OpenFormsSelection {
+  /** Open forms, sorted by title (fr). */
+  readonly forms: PublicRegistrationFormDto[];
+  /** Nearest sale or validity end of the open forms (epoch ms), if any. */
+  readonly closesAtMs: number | null;
 }
 
 /**
- * Open forms, sorted by title (fr). A form is open when it is public and
- * `now` lies in its sale window and before its validity end. Throws
- * `HelloAssoUpstreamError(true)` on a refused host or an unreadable date of
- * an open candidate.
+ * A form is open when it is public and `now` lies in its sale window and
+ * before its validity end. A form closed by a readable bound is skipped
+ * whatever its other dates. Throws `HelloAssoUpstreamError(true)` on a
+ * refused host or an unreadable date of a form that may still be open.
  */
 export function selectOpenForms(
   forms: readonly HelloAssoForm[],
   now: Date,
   sandbox: boolean,
-): PublicRegistrationFormDto[] {
+): OpenFormsSelection {
   const nowMs = now.getTime();
   const open: PublicRegistrationFormDto[] = [];
+  let closesAtMs: number | null = null;
   for (const form of forms) {
     if (form.state !== 'Public') continue;
     const saleStart = parseDate(form.saleStartDate);
     const saleEnd = parseDate(form.saleEndDate);
     const end = parseDate(form.endDate);
+    // NaN compares false: an unreadable bound never closes a form by itself.
     if (saleStart !== null && saleStart > nowMs) continue;
     if (saleEnd !== null && saleEnd <= nowMs) continue;
     if (end !== null && end <= nowMs) continue;
+    if ([saleStart, saleEnd, end].some(Number.isNaN)) {
+      throw new HelloAssoUpstreamError(true);
+    }
     if (
       !isHelloAssoUrl(form.url, { sandbox }) ||
       !isHelloAssoUrl(form.widgetFullUrl, { sandbox })
@@ -95,8 +105,14 @@ export function selectOpenForms(
         salesEndAt: new Date(saleEnd).toISOString(),
       }),
     });
+    for (const bound of [saleEnd, end]) {
+      if (bound !== null && (closesAtMs === null || bound < closesAtMs)) {
+        closesAtMs = bound;
+      }
+    }
   }
-  return open.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+  open.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+  return { forms: open, closesAtMs };
 }
 
 export type RegistrationResult =
@@ -158,7 +174,7 @@ function parseCached(raw: string | null): CachedRegistration | null {
 async function readFromHelloAsso(
   config: HelloAssoConfig,
   now: Date,
-): Promise<PublicRegistrationDto> {
+): Promise<{ body: PublicRegistrationDto; closesAtMs: number | null }> {
   const token = await fetchAccessToken(config);
   const summaries = await fetchMembershipForms(config, token);
   const nowMs = now.getTime();
@@ -176,28 +192,29 @@ async function readFromHelloAsso(
       return { ...summary, ...detail };
     }),
   );
-  const open = selectOpenForms(forms, now, isSandbox(config.apiBaseUrl));
-  return open.length > 0
-    ? { status: 'open', forms: open }
-    : { status: 'closed' };
+  const { forms: open, closesAtMs } = selectOpenForms(
+    forms,
+    now,
+    isSandbox(config.apiBaseUrl),
+  );
+  const body: PublicRegistrationDto =
+    open.length > 0 ? { status: 'open', forms: open } : { status: 'closed' };
+  return { body, closesAtMs };
 }
 
 /**
  * Success TTL, capped so that no form is served after its close: at most
- * one hour, at most the time left before the nearest `salesEndAt`, at
- * least 60 s (KV minimum).
+ * one hour, at most the time left before the nearest sale or validity end
+ * of the open forms, at least 60 s (KV minimum).
  */
-function successTtl(body: PublicRegistrationDto, now: Date): number {
-  let ttl = REGISTRATION_CACHE_TTL_SECONDS;
-  if (body.status === 'open') {
-    for (const form of body.forms ?? []) {
-      if (form.salesEndAt === undefined) continue;
-      const left = Math.floor(
-        (Date.parse(form.salesEndAt) - now.getTime()) / 1000,
-      );
-      ttl = Math.min(ttl, left);
-    }
-  }
+function successTtl(closesAtMs: number | null, now: Date): number {
+  const ttl =
+    closesAtMs === null
+      ? REGISTRATION_CACHE_TTL_SECONDS
+      : Math.min(
+          REGISTRATION_CACHE_TTL_SECONDS,
+          Math.floor((closesAtMs - now.getTime()) / 1000),
+        );
   return Math.max(REGISTRATION_MIN_TTL_SECONDS, ttl);
 }
 
@@ -225,9 +242,9 @@ export async function loadRegistration(
   let entry: CachedRegistration;
   let ttl = REGISTRATION_CACHE_TTL_SECONDS;
   try {
-    const body = await readFromHelloAsso(config, now);
+    const { body, closesAtMs } = await readFromHelloAsso(config, now);
     entry = { kind: 'ok', body };
-    ttl = successTtl(body, now);
+    ttl = successTtl(closesAtMs, now);
   } catch (cause) {
     if (cause instanceof HelloAssoUpstreamError) {
       if (!cause.persistent) ttl = REGISTRATION_FAILURE_TTL_SECONDS;

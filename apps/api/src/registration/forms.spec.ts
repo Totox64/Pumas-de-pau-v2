@@ -18,9 +18,13 @@ const form = (over: Partial<HelloAssoForm>): HelloAssoForm => ({
   ...over,
 });
 
+// Open forms only; the close instant is checked separately.
+const openForms = (...args: Parameters<typeof selectOpenForms>) =>
+  selectOpenForms(...args).forms;
+
 describe('selectOpenForms', () => {
   it('sert tous les formulaires ouverts, triés par titre', () => {
-    const out = selectOpenForms(
+    const out = openForms(
       [
         form({ formSlug: 'renew', title: 'Renouvellement' }),
         form({ formSlug: 'new', title: 'Inscription' }),
@@ -39,29 +43,23 @@ describe('selectOpenForms', () => {
 
   it('écarte : vente pas commencée, vente finie, validité passée, non public', () => {
     expect(
-      selectOpenForms(
+      openForms(
         [form({ saleStartDate: '2026-12-01T00:00:00+01:00' })],
         now,
         false,
       ),
     ).toEqual([]);
     expect(
-      selectOpenForms(
-        [form({ saleEndDate: '2026-11-10T12:00:00Z' })],
-        now,
-        false,
-      ),
+      openForms([form({ saleEndDate: '2026-11-10T12:00:00Z' })], now, false),
     ).toEqual([]);
     expect(
-      selectOpenForms([form({ endDate: '2026-06-30T00:00:00Z' })], now, false),
+      openForms([form({ endDate: '2026-06-30T00:00:00Z' })], now, false),
     ).toEqual([]);
-    expect(selectOpenForms([form({ state: 'Private' })], now, false)).toEqual(
-      [],
-    );
+    expect(openForms([form({ state: 'Private' })], now, false)).toEqual([]);
   });
 
   it('salesEndAt = saleEndDate en UTC, jamais endDate', () => {
-    const [f] = selectOpenForms(
+    const [f] = openForms(
       [
         form({
           saleEndDate: '2027-02-01T00:30:00+01:00',
@@ -76,24 +74,20 @@ describe('selectOpenForms', () => {
 
   it('lève une erreur persistante sur un hôte refusé ou une date illisible, pour un formulaire ouvert seulement', () => {
     expect(() =>
-      selectOpenForms(
+      openForms(
         [form({ widgetFullUrl: 'https://evil.test/widget' })],
         now,
         false,
       ),
     ).toThrow(HelloAssoUpstreamError);
     expect(() =>
-      selectOpenForms(
-        [form({ url: 'http://www.helloasso.com/x' })],
-        now,
-        false,
-      ),
+      openForms([form({ url: 'http://www.helloasso.com/x' })], now, false),
     ).toThrow(HelloAssoUpstreamError);
     expect(() =>
-      selectOpenForms([form({ saleEndDate: 'bientôt' })], now, false),
+      openForms([form({ saleEndDate: 'bientôt' })], now, false),
     ).toThrow(HelloAssoUpstreamError);
     expect(
-      selectOpenForms(
+      openForms(
         [form({ state: 'Private', widgetFullUrl: 'https://evil.test/widget' })],
         now,
         false,
@@ -107,10 +101,45 @@ describe('selectOpenForms', () => {
       widgetFullUrl:
         'https://www.helloasso-sandbox.com/associations/x/adhesions/y/widget',
     });
-    expect(() => selectOpenForms([sandbox], now, false)).toThrow(
+    expect(() => openForms([sandbox], now, false)).toThrow(
       HelloAssoUpstreamError,
     );
-    expect(selectOpenForms([sandbox], now, true)).toHaveLength(1);
+    expect(openForms([sandbox], now, true)).toHaveLength(1);
+  });
+
+  it('ignore une date illisible quand une autre borne ferme déjà le formulaire', () => {
+    expect(
+      openForms(
+        [form({ saleEndDate: '2026-11-01T00:00:00Z', endDate: 'bientôt' })],
+        now,
+        false,
+      ),
+    ).toEqual([]);
+    expect(
+      openForms(
+        [form({ saleStartDate: 'bientôt', endDate: '2026-06-30T00:00:00Z' })],
+        now,
+        false,
+      ),
+    ).toEqual([]);
+  });
+
+  it('closesAtMs = la plus proche fin de vente ou de validité des formulaires ouverts', () => {
+    const { closesAtMs } = selectOpenForms(
+      [
+        form({ formSlug: 'a', saleEndDate: '2027-01-31T23:00:00Z' }),
+        form({ formSlug: 'b', endDate: '2026-11-10T12:10:00Z' }),
+        form({
+          formSlug: 'c',
+          state: 'Private',
+          endDate: '2026-11-10T12:01:00Z',
+        }),
+      ],
+      now,
+      false,
+    );
+    expect(closesAtMs).toBe(Date.parse('2026-11-10T12:10:00Z'));
+    expect(selectOpenForms([form({})], now, false).closesAtMs).toBeNull();
   });
 });
 

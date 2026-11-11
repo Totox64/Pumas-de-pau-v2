@@ -7,9 +7,14 @@ import { dayPhrase } from '../../shared/event-format';
 export const HELLOASSO_FRAME_DEFAULT_HEIGHT = 750;
 export const HELLOASSO_FRAME_MAX_HEIGHT = 20_000;
 
-/** "Inscriptions ouvertes jusqu'au lundi 1er février 2027" (club time). */
+/**
+ * "Inscriptions ouvertes jusqu'au lundi 1er février 2027" (club time). The
+ * announced day is the last one still open: an end at midnight sharp gives
+ * the day before.
+ */
 export function salesEndPhrase(salesEndAt: string): string {
-  return `Inscriptions ouvertes jusqu'au ${dayPhrase(clubToday(new Date(salesEndAt)))}`;
+  const lastOpenInstant = new Date(Date.parse(salesEndAt) - 1);
+  return `Inscriptions ouvertes jusqu'au ${dayPhrase(clubToday(lastOpenInstant))}`;
 }
 
 /** "PDF · 289 ko", "ZIP · 1,5 Mo"; 1 ko = 1 000 octets, never below 1 ko. */

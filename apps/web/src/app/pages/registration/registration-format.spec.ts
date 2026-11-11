@@ -14,6 +14,12 @@ describe('formats de la page Inscription', () => {
     );
   });
 
+  it('salesEndPhrase annonce la veille pour une fin à minuit pile (heure du club)', () => {
+    expect(salesEndPhrase('2027-01-31T23:00:00Z')).toBe(
+      "Inscriptions ouvertes jusqu'au dimanche 31 janvier 2027",
+    );
+  });
+
   it('documentMeta : type en capitales, taille en ko puis Mo', () => {
     const doc = (extension: 'pdf' | 'zip', sizeBytes: number) => ({
       fileName: 'x',

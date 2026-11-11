@@ -15,6 +15,7 @@ import {
   type PublicRegistrationFormDto,
 } from '@pumas/shared-contracts';
 import { fromEvent } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import {
   frameHeight,
   HELLOASSO_FRAME_DEFAULT_HEIGHT,
@@ -34,17 +35,19 @@ export class HelloAssoFrame {
 
   private readonly sanitizer = inject(DomSanitizer);
 
+  private readonly hostOptions = { sandbox: environment.helloAssoSandbox };
+
   // The URL is trusted only after the HelloAsso host check.
   protected readonly frameSrc = computed(() => {
     const { widgetUrl } = this.form();
-    return isHelloAssoUrl(widgetUrl, { sandbox: true })
+    return isHelloAssoUrl(widgetUrl, this.hostOptions)
       ? this.sanitizer.bypassSecurityTrustResourceUrl(widgetUrl)
       : null;
   });
 
   protected readonly linkUrl = computed(() => {
     const { url } = this.form();
-    return isHelloAssoUrl(url, { sandbox: true }) ? url : null;
+    return isHelloAssoUrl(url, this.hostOptions) ? url : null;
   });
 
   // Reset to the default height whenever the form changes.

@@ -6,10 +6,13 @@
  * `apiBaseUrl: '/api'` (DT-021/DT-024): the API Worker is served
  * **same-origin**, under `<host>/api/*` (Cloudflare Workers route, DT-024) —
  * the front end therefore consumes the API through requests relative to
- * `/api`. No CORS, `SameSite=Lax` session cookie preserved. Not consumed yet
- * by the showcase shell (see `environment.ts`).
+ * `/api`. No CORS, `SameSite=Lax` session cookie preserved.
+ *
+ * `helloAssoSandbox: false`: deployed environments read the production
+ * HelloAsso API (DT-054), so the page only frames production HelloAsso hosts.
  */
 export const environment = {
   production: true,
   apiBaseUrl: '/api',
+  helloAssoSandbox: false,
 };
