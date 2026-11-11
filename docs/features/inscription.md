@@ -105,23 +105,12 @@ Worker et vitrine, et avec la Boutique.
   groupe de boutons radio « Choisissez votre formulaire », sans présélection ;
   l'iframe apparaît au choix.
 - `HelloAssoFrame` (`helloasso-frame.*`) place le formulaire choisi dans son
-  encart et offre un lien « Ouvrir le formulaire sur HelloAsso ». L'iframe
-  elle-même est celle du composant partagé `HelloAssoEmbed`
-  (`shared/helloasso-embed/`, aussi utilisé par la Boutique), **seul composant**
-  de l'application qui porte une iframe : sa source est la liaison vers
-  `widgetUrl`, approuvée seulement après `isEmbeddableHelloAssoUrl`
-  (`isHelloAssoUrl`, hôte sandbox en `ng serve` seulement) ; sinon ni iframe ni
-  encart. Hauteur par défaut 750 px, ajustée par les messages `postMessage` du
-  widget (fenêtre de l'iframe et origine vérifiées, bornée à 20 000 px). Le
-  widget mesure au moins la hauteur de l'iframe : il ne signale jamais une page
-  plus courte. Quand il change de page (message `scrollToTop`, mêmes contrôles,
-  sans recharger l'iframe), la hauteur revient donc à 750 px et le widget
-  renvoie sa hauteur réelle ; si le haut du formulaire est au-dessus de l'écran
-  ou caché sous l'en-tête fixe, la page y remonte. Chaque changement de
-  formulaire crée une iframe neuve, remise à 750 px : un message tardif du
-  formulaire précédent est ignoré. Le test `third-party-embed.spec.ts`
-  échoue si une iframe apparaît ailleurs que dans ce composant, ou si celui-ci
-  est utilisé hors des pages Inscription et Boutique.
+  encart (aucun encart si l'URL du widget est refusée) et offre un lien
+  « Ouvrir le formulaire sur HelloAsso ». L'iframe est celle du composant
+  partagé `HelloAssoEmbed` (`shared/helloasso-embed/`) : contrôle d'hôte,
+  hauteur, changement de page du widget et garde-fou sont décrits une seule
+  fois dans [Boutique](boutique.md#comment-ça-marche). Chaque changement de
+  formulaire y crée une iframe neuve.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
   de vous inscrire », « Après le paiement », « Une question ? »), rendu par le
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
