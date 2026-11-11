@@ -112,9 +112,14 @@ Worker et vitrine, et avec la Boutique.
   `widgetUrl`, approuvée seulement après `isEmbeddableHelloAssoUrl`
   (`isHelloAssoUrl`, hôte sandbox en `ng serve` seulement) ; sinon ni iframe ni
   encart. Hauteur par défaut 750 px, ajustée par les messages `postMessage` du
-  widget (fenêtre de l'iframe et origine vérifiées, bornée à 20 000 px). Chaque
-  changement de formulaire crée une iframe neuve, remise à 750 px : un message
-  tardif du formulaire précédent est ignoré. Le test `third-party-embed.spec.ts`
+  widget (fenêtre de l'iframe et origine vérifiées, bornée à 20 000 px). Le
+  widget mesure au moins la hauteur de l'iframe : il ne signale jamais une page
+  plus courte. Quand il change de page (message `scrollToTop`, mêmes contrôles,
+  sans recharger l'iframe), la hauteur revient donc à 750 px et le widget
+  renvoie sa hauteur réelle ; si le haut du formulaire est au-dessus de l'écran
+  ou caché sous l'en-tête fixe, la page y remonte. Chaque changement de
+  formulaire crée une iframe neuve, remise à 750 px : un message tardif du
+  formulaire précédent est ignoré. Le test `third-party-embed.spec.ts`
   échoue si une iframe apparaît ailleurs que dans ce composant, ou si celui-ci
   est utilisé hors des pages Inscription et Boutique.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
@@ -195,7 +200,8 @@ curl http://localhost:8787/api/public/registration/documents
   sur la vitrine ; un résultat défavorable rouvrirait l'arbitrage (nouvelle spec).
 - **Parcours de paiement 3-D Secure dans l'iframe** à confirmer en réel.
 - **Hauteur par défaut de 750 px** non confirmée par la documentation HelloAsso
-  (la hauteur réelle suit les messages du widget s'il en envoie).
+  (la hauteur réelle suit les messages du widget s'il en envoie). Les messages
+  `height` et `scrollToTop` sont constatés sur le widget, non documentés.
 - **Date de fin des ventes** : si le bureau n'en renseigne pas dans HelloAsso, la
   page n'annonce aucune date (comportement voulu).
 - **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
@@ -231,7 +237,7 @@ curl http://localhost:8787/api/public/registration/documents
   `registration.content.ts`), `apps/web/src/app/core/api/registration-api.ts`,
   `apps/web/src/app/shared/content/` (`content-blocks.*`, `content-model.ts`),
   `apps/web/src/app/shared/helloasso-embed/` (`helloasso-embed.*`,
-  `frame-height.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
+  `widget-message.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
   `app.routes.ts`, entrée dans
   `core/navigation/nav-entries.ts`, politique dans
   `pages/legal/privacy-policy.content.ts`.

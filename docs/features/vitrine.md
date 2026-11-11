@@ -305,7 +305,7 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   `page-title.strategy.ts`)
 - `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
   `content-blocks.*` ; `helloasso-embed/` : `helloasso-embed.*`,
-  `frame-height.ts` ; `site-data.ts`, `brand-icons.ts`,
+  `widget-message.ts` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
   `public-events-api.ts`, `shop-api.ts`, `api-base-url.ts`)

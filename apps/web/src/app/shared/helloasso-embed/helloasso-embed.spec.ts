@@ -140,6 +140,24 @@ describe('HelloAssoEmbed', () => {
       expect(frames()[0].style.height).toBe('750px');
     });
 
+    it('revient à 750 px quand le widget change de page, puis suit sa nouvelle hauteur', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 1702 });
+      expect(frames()[0].style.height).toBe('1702px');
+      post('https://www.helloasso.com', { scrollToTop: true });
+      expect(frames()[0].style.height).toBe('750px');
+      post('https://www.helloasso.com', '{"height":980}');
+      expect(frames()[0].style.height).toBe('980px');
+    });
+
+    it('ignore un changement de page d’une autre origine ou d’une autre fenêtre', () => {
+      render(WIDGET);
+      post('https://www.helloasso.com', { height: 1702 });
+      post('https://evil.example', { scrollToTop: true });
+      post('https://www.helloasso.com', { scrollToTop: true }, window);
+      expect(frames()[0].style.height).toBe('1702px');
+    });
+
     it("revient à la hauteur par défaut quand l'URL change, avec une seule iframe", () => {
       render(WIDGET);
       post('https://www.helloasso.com', { height: 1240 });
@@ -175,6 +193,61 @@ describe('HelloAssoEmbed', () => {
       expect(removed?.[1]).toBe(added?.[1]);
       add.mockRestore();
       remove.mockRestore();
+    });
+  });
+
+  describe('défilement au changement de page', () => {
+    // Places the iframe's top at `top` px from the viewport top.
+    function frameAt(top: number) {
+      const frame = frames()[0];
+      const scroll = vi.fn();
+      frame.scrollIntoView = scroll;
+      vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue({
+        top,
+      } as DOMRect);
+      return scroll;
+    }
+
+    it('remonte au haut du widget quand il est sorti de l’écran', () => {
+      render(WIDGET);
+      const scroll = frameAt(-900);
+      post('https://www.helloasso.com', { scrollToTop: true });
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    });
+
+    it('ne défile pas quand le haut du widget est visible', () => {
+      render(WIDGET);
+      const scroll = frameAt(120);
+      post('https://www.helloasso.com', { scrollToTop: true });
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it('remonte quand le haut du widget est sous l’en-tête fixe', () => {
+      const root = document.documentElement;
+      root.style.setProperty('scroll-padding-top', '96px');
+      try {
+        render(WIDGET);
+        const scroll = frameAt(40);
+        post('https://www.helloasso.com', { scrollToTop: true });
+        expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+      } finally {
+        root.style.removeProperty('scroll-padding-top');
+      }
+    });
+
+    it('ne défile pas sur un changement de page d’une autre origine ou d’une autre fenêtre', () => {
+      render(WIDGET);
+      const scroll = frameAt(-900);
+      post('https://evil.example', { scrollToTop: true });
+      post('https://www.helloasso.com', { scrollToTop: true }, window);
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it('ne défile pas sur un simple message de hauteur', () => {
+      render(WIDGET);
+      const scroll = frameAt(-900);
+      post('https://www.helloasso.com', { height: 980 });
+      expect(scroll).not.toHaveBeenCalled();
     });
   });
 });
