@@ -128,14 +128,14 @@ courant**, pas l'historique du raisonnement.
   canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DT-009, DT-014 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DF-019, DT-009, DT-014 · arbitrage humain
 - **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
   éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
   (publication instantanée, aucun rebuild à l'édition) ; les **données du
-  cadre** (coordonnées, réseaux, partenaires), les **pages légales** et le
-  **texte de la page Inscription** (DF-017) vivent dans le code tant qu'aucune
-  spec de contenu éditable ne les reprend. **SEO
-  plus faible assumé**.
+  cadre** (coordonnées, réseaux, fédérations), les **pages légales**, le
+  **texte de la page Inscription** (DF-017) et **la liste des partenaires et
+  les textes de la page Partenaires** (DF-019) vivent dans le code tant qu'aucune
+  spec de contenu éditable ne les reprend. **SEO plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
   instantanée sur le SEO.
 - **Écarté** : prerender/SSG au build (recommandation initiale, meilleur SEO à

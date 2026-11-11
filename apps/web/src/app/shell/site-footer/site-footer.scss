@@ -179,8 +179,7 @@ a {
   }
 }
 
-.footer__tile,
-.footer__partner {
+.footer__tile {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -210,32 +209,6 @@ a {
   @media (max-width: layout.$compact-max) {
     width: auto;
     height: 48px;
-  }
-}
-
-.footer__partners {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--nav-divider);
-
-  .footer__title {
-    width: 160px;
-  }
-}
-
-.footer__partner {
-  width: 136px;
-  height: 48px;
-  background: var(--ink);
-  border: 1px solid var(--nav-divider);
-  font-size: 12px;
-  color: var(--grey-400);
-
-  &:hover {
-    border-color: var(--pumas-gold);
   }
 }
 

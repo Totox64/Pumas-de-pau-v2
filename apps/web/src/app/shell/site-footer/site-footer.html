@@ -80,28 +80,6 @@
       </div>
     </div>
 
-    @if (data.partners.length) {
-    <div class="footer__partners">
-      <span class="footer__title">Partenaires</span>
-      <div class="footer__tiles">
-        @for (p of data.partners; track p.url) {
-        <a
-          class="footer__partner"
-          [href]="p.url"
-          [attr.title]="p.name"
-          [attr.aria-label]="p.name"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          @if (p.logo) {
-          <img [src]="p.logo" [alt]="p.shortName" />
-          } @else { {{ p.shortName }} }
-        </a>
-        }
-      </div>
-    </div>
-    }
-
     <div class="footer__legal">
       <span>© {{ year }} {{ data.clubName }}</span>
       <nav aria-label="Informations légales">

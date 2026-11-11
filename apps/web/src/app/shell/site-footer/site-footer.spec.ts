@@ -63,17 +63,15 @@ describe('SiteFooter', () => {
     expect(el.querySelector('a[href="mailto:contact@x.fr"]')).toBeTruthy();
   });
 
-  it('masque adresse, e-mail, réseaux et partenaires inconnus sans titre orphelin', () => {
+  it('masque adresse, e-mail et réseaux inconnus sans titre orphelin', () => {
     const el = render({
       address: undefined,
       email: undefined,
       facebookUrl: undefined,
       instagramUrl: undefined,
-      partners: [],
     });
     const text = el.textContent ?? '';
     expect(text).not.toContain('Suivre le club');
-    expect(text).not.toContain('Partenaires');
     expect(text).not.toContain('undefined');
     expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(el.innerHTML).not.toContain('mailto:undefined');
@@ -83,15 +81,23 @@ describe('SiteFooter', () => {
     const el = render({
       facebookUrl: 'https://facebook.com/pumas',
       instagramUrl: 'https://instagram.com/pumas',
-      partners: [{ name: 'Acme', shortName: 'Acme', url: 'https://acme.fr' }],
     });
     const links = el.querySelectorAll('a[href^="http"]');
-    expect(links.length).toBeGreaterThanOrEqual(5);
+    expect(links.length).toBeGreaterThanOrEqual(4);
     links.forEach((a) => {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toContain('noopener');
       expect(a.getAttribute('rel')).toContain('noreferrer');
     });
+  });
+
+  it('ne rend aucun bloc partenaires', () => {
+    const el = render();
+    expect(el.textContent).not.toContain('Partenaires');
+    expect(el.querySelector('.footer__partners')).toBeNull();
+    expect(
+      el.querySelectorAll('.footer__federations .footer__tile'),
+    ).toHaveLength(2);
   });
 
   it('réseaux : icône de marque svgIcon et libellé', () => {

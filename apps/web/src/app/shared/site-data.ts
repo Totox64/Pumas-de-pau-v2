@@ -19,7 +19,6 @@ export interface SiteData {
   readonly facebookUrl?: string;
   readonly instagramUrl?: string;
   readonly federations: readonly LogoLink[];
-  readonly partners: readonly LogoLink[];
 }
 
 // Club contact values provided by the stakeholder; never invent one.
@@ -45,7 +44,6 @@ export const DEFAULT_SITE_DATA: SiteData = {
       logo: '/brand/lna.png',
     },
   ],
-  partners: [],
 };
 
 export const SITE_DATA = new InjectionToken<SiteData>('SITE_DATA', {
