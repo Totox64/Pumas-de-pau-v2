@@ -39,15 +39,20 @@ const CONTENT_TYPES: Record<PublicDocumentExtension, string> = {
   odt: 'application/vnd.oasis.opendocument.text',
 };
 
+/** The prefix without its trailing slash, e.g. `registration`. */
+function sourceName(source: PublicDocumentsSource): string {
+  return source.prefix.replace(/\/$/, '');
+}
+
 /** Cache key under the request's origin, outside any real route. */
 export function documentsCacheKey(
   source: PublicDocumentsSource,
 ): (origin: string) => string {
-  return (origin) => `${origin}/__cache/${source.name}/documents/v1`;
+  return (origin) => `${origin}/__cache/${sourceName(source)}/documents/v1`;
 }
 
 export function documentsLabel(source: PublicDocumentsSource): string {
-  return `${source.name} documents`;
+  return `${sourceName(source)} documents`;
 }
 
 /** `null`: path separator, no label, or extension not admitted. */

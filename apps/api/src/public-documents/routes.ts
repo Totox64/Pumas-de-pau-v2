@@ -1,5 +1,9 @@
 import { Hono, type Context } from 'hono';
-import type { PublicDocumentsResponse } from '@pumas/shared-contracts';
+import type {
+  PartnershipErrorCode,
+  PublicDocumentsResponse,
+  RegistrationErrorCode,
+} from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { openEdgeCache } from '../http/edge-cache';
 import { error } from '../http/responses';
@@ -15,12 +19,15 @@ import {
 } from './documents';
 import type { PublicDocumentsSource } from './sources';
 
+/** Error codes of the contracts, so a misspelt code does not compile. */
+type PublicDocumentsErrorCode = RegistrationErrorCode | PartnershipErrorCode;
+
 export interface PublicDocumentsRouteOptions {
   /** List path under `/api`, e.g. `/public/registration/documents`. */
   readonly path: string;
   readonly source: PublicDocumentsSource;
-  readonly notFoundCode: string;
-  readonly storageUnavailableCode: string;
+  readonly notFoundCode: PublicDocumentsErrorCode;
+  readonly storageUnavailableCode: PublicDocumentsErrorCode;
 }
 
 /** `GET <path>` (list) and `GET <path>/:fileName` (download), public (DT-056). */

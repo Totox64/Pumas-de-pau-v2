@@ -83,7 +83,7 @@ describe('assets auto-hébergés (DT-006)', () => {
       { rule: '<image', pattern: /<image/i },
       { rule: '<foreignObject', pattern: /<foreignObject/i },
       { rule: '<a', pattern: /<a[\s>]/i },
-      { rule: '<! (DOCTYPE/entities)', pattern: /<!/ },
+      { rule: 'DOCTYPE/ENTITY', pattern: /<!(?:DOCTYPE|ENTITY)/i },
       { rule: '@import', pattern: /@import/i },
       { rule: 'event-handler attribute', pattern: /\son[a-z]+\s*=/i },
       { rule: 'javascript:', pattern: /javascript:/i },

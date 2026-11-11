@@ -178,7 +178,7 @@ dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   commande, par exemple `wrangler r2 object put
   pumas-media-<env>/registration/<nom>.pdf --file <chemin>`). Le nom du
   fichier fait le libellé affiché (ex. `Charte du club.pdf` s'affiche « Charte
-  du club ») ; visible dans les 5 minutes.
+  du club ») ; visible sous 6 minutes environ.
 - **Texte du club** : corriger `registration.content.ts` (puis livraison de la
   vitrine) ; l'e-mail de contact vient de `SITE_DATA`.
 
@@ -207,7 +207,7 @@ curl http://localhost:8787/api/public/registration/documents
 - **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
   après un échec transitoire) ; un formulaire dont la fin des ventes approche
   disparaît à cette date au plus tard, de même à sa fin de validité (durée en
-  cache ramenée, plancher 60 s) ; un document sous cinq minutes.
+  cache ramenée, plancher 60 s) ; un document sous six minutes environ.
 - **Une seule page de 20 formulaires** lue chez HelloAsso, sans pagination :
   seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
   le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.

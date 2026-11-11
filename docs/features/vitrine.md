@@ -307,7 +307,7 @@ DF-018 ; partenaires : DF-019.
   `partnership/` du bucket `MEDIA` (`pumas-media-<env>`), à plat, extensions
   `pdf`, `zip`, `docx` ou `odt`, 20 fichiers au plus. Le nom du fichier sans
   extension est le libellé affiché : le nommer comme il doit se lire (ex.
-  `Dossier de partenariat.pdf`). Visible dans les 5 minutes ; tant qu'aucun
+  `Dossier de partenariat.pdf`). Visible sous 6 minutes environ ; tant qu'aucun
   fichier n'est déposé, l'encart ne montre que l'e-mail. Le tableau de bord
   Cloudflare (R2) est la voie normale en environnement réel. En local,
   `wrangler r2 object put --local` (wrangler 4.123) enregistre une clé contenant

@@ -102,9 +102,9 @@ describe('documents publics (cache de bord)', () => {
   });
 
   it('documentsCacheKey dépend de la source', () => {
-    expect(
-      documentsCacheKey({ prefix: 'x/', name: 'x' })('https://a.test'),
-    ).toBe('https://a.test/__cache/x/documents/v1');
+    expect(documentsCacheKey({ prefix: 'x/' })('https://a.test')).toBe(
+      'https://a.test/__cache/x/documents/v1',
+    );
     expect(documentsCacheKey(REGISTRATION_DOCUMENTS)('https://a.test')).toBe(
       'https://a.test/__cache/registration/documents/v1',
     );
@@ -116,7 +116,7 @@ describe('documents publics (cache de bord)', () => {
     bucket.put('registration/b.pdf', '2');
     const result = await listPublicDocuments(
       bucket as unknown as R2Bucket,
-      { prefix: 'x/', name: 'x' },
+      { prefix: 'x/' },
       null,
     );
     expect(result).toEqual({
