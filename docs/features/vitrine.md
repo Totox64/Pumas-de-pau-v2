@@ -15,7 +15,7 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
 DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
-partagé), DT-054 et DT-055 (inscription) ; accueil : DF-014 ;
+partagé), DT-055 et DT-056 (inscription) ; accueil : DF-014 ;
 calendrier : DF-015 ; inscription : DF-017.
 
 ## Comment ça marche
@@ -307,6 +307,6 @@ calendrier : DF-015 ; inscription : DF-017.
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-054, DT-055, DF-014, DF-015, DF-017
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DF-014, DF-015, DF-017
 
 Dernière mise à jour : 2026-11-10

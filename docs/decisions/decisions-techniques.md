@@ -107,7 +107,7 @@ courant**, pas l'historique du raisonnement.
   rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-054 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-10) · liens : DF-001, DF-004, DF-017, DT-038, DT-049, DT-055 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
@@ -115,10 +115,10 @@ courant**, pas l'historique du raisonnement.
   **Web Push (DT-038)**, contenu chiffré, le push service ne voit qu'endpoint, IP et horodatage ;
   **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
   de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
-  (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-054)**,
+  (`referrerpolicy=no-referrer`) ; **formulaires HelloAsso (DT-055)**,
   en iframe sur la seule page `/inscription`, un seul à la fois, HelloAsso (paiement agréé,
   hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
-  description publique. Avec l'iframe de DT-054, **les deux seules ressources tierces côté
+  description publique. Avec l'iframe de DT-055, **les deux seules ressources tierces côté
   visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
   **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
@@ -312,15 +312,15 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-025, DT-026
+- 2026-08-16 · actée (révisée 2026-11-11) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
-  `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
-  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
-  Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
-  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
-  seulement de l'infra. Targets Nx
+  `skipped`, jamais rouge. CD **staging** sur push `main` (dispatch après un
+  merge automatique, DT-054) : apply infra (`_terraform.yml`) → migrations D1
+  (`--remote`, `--env staging`) → deploy Worker (`wrangler deploy --env
+  staging`) ; `pages deploy` des deux fronts (`pumas-club-staging`,
+  `pumas-web-staging`) en parallèle, dépendant seulement de l'infra. Targets Nx
   **env-aware** (arg `--environment`, `env` étant réservé par `nx:run-commands` ;
   wrangler reçoit le flag `--env`). Pas de gate d'approbation manuel pour la CD
   applicative. **Node 24** en CI.
@@ -550,26 +550,25 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
-- 2026-09-20 · actée · liens : DT-001 · arbitrage humain
+- 2026-09-20 · actée · liens : DT-001, DT-054 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
-  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier
-  plan (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha`
-  (pas le merge commit), repli en commentaire général. **Incrémentale** : diff complet au
-  premier passage ou après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier
-  commit reviewé (marqueur `claude-reviewed-sha`, posé par une review menée à terme seulement),
-  rien s'ils n'ont pas bougé.
-  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà
-  remonté n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf).
-- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le
-  job ; re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
+  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan
+  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha` (pas le
+  merge commit), repli en commentaire général. **Incrémentale** : diff complet au premier passage ou
+  après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier commit reviewé (marqueur
+  `claude-reviewed-sha`, posé par une review menée à terme seulement), sinon rien à relire.
+  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà remonté
+  n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf). Sans retour
+  restant ni thread ouvert, elle approuve la PR, même sans code à relire (merge auto : DT-054).
+- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le job ;
+  re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur un tag figé
   (canal `superpowers-dev` mouvant assumé) ; filtrage des Minor (gardés).
-- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé.
-  Dédoublonnage et marqueur par prompt (la review CI complète les gates `.claude/agents/`
-  sans faire foi) ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
-  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète
-  si incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce
-  workflow) ; transcription en logs (`show_full_output`, privé).
+- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé. Dédoublonnage
+  et marqueur par prompt ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
+  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète si
+  incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce workflow) ;
+  transcription en logs (`show_full_output`, privé).
 
 ---
 
@@ -971,7 +970,27 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : migration additive `0015` ; prolonger une série ou changer ses jours demanderait de
   stocker la règle ; le faux D1 réimplémente ces requêtes, testées aussi sur SQLite réel.
 
-### [DT-054] Relais HelloAsso : endpoint public, cache KV, iframe bornée
+### [DT-054] Merge automatique des PR approuvées par la review Claude
+- 2026-11-11 · actée · liens : DT-001, DT-020, DT-025, DT-033 · arbitrage humain
+- **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
+  quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert.
+  `claude-auto-merge.yml` (`workflow_run` de CI et de la review, version de `main`) fait alors un
+  squash « titre (#N) », lance `cd.yml` (`workflow_dispatch`) et supprime la branche. Conditions,
+  sur le head : PR ouverte vers `main`, sans conflit, hors brouillon, hors fork, sans label
+  `no-automerge` ; ni CI/CD, ni infra, ni config wrangler, ni point d'entrée de la CD touchés ;
+  dernière review `claude[bot]` `APPROVED` ; aucun `CHANGES_REQUESTED` ni thread ouvert ; CI verte.
+- **Pourquoi** : dépôt privé sur GitHub Free, donc ni protection de branche ni auto-merge natif. Un
+  merge par `GITHUB_TOKEN` ne déclenche pas les workflows `push` et ne peut pas toucher un workflow.
+- **Écarté** : job dans la review qui attend la CI (re-run vert ignoré) ; PAT pour merger (secret à
+  renouveler) ; seuls Critical/Important bloquants (Minor non traités sur `main`) ; label opt-in.
+- **Impact** : conditions dans `.github/scripts/claude-auto-merge.sh` (testé dans `ci.yml`), qui
+  fait foi. Le merge ignore l'état des gates locaux ; pour garder la main : `no-automerge` ou
+  brouillon. Une approbation ne vaut que pour son commit ; relancer la review réévalue
+  la PR sans push. Un merge refusé car la PR a bougé est abandonné sans erreur. `ci.yml` ne rejoue
+  pas sur `main` après un merge automatique (`cd.yml` a son `verify`) ; jusqu'à l'apply staging,
+  la chaîne tourne sans humain (dette DT-025).
+
+### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
 - 2026-11-10 · actée · liens : DF-017, DT-002, DT-006, DT-027, DT-049 · revue humaine
 - **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics
   ouverts, triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque
@@ -989,8 +1008,8 @@ courant**, pas l'historique du raisonnement.
   `Draft` n'est jamais servi. La page déployée n'encadre que les hôtes HelloAsso de production :
   passer un env déployé sur la sandbox demande aussi de changer le build du front.
 
-### [DT-055] Documents d'inscription : objets R2 du préfixe `registration/`
-- 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-054 · revue humaine
+### [DT-056] Documents d'inscription : objets R2 du préfixe `registration/`
+- 2026-11-10 · actée · liens : DF-017, DT-004, DT-027, DT-049, DT-055 · revue humaine
 - **Décision** : les documents sont les objets du préfixe `registration/` du bucket `MEDIA`, sans
   sous-dossier. Le Worker les liste et les sert (`GET /api/public/registration/documents` et
   `…/documents/:fileName`) ; le libellé est le nom du fichier sans extension. Extensions admises :

@@ -307,7 +307,7 @@ pas l'historique du raisonnement.
   n'est pas privée ; la série n'apparaît qu'au moment d'agir ; aucune notification à la création.
 
 ### [DF-017] Inscription sur la vitrine : relais des formulaires d'adhésion HelloAsso
-- 2026-11-10 · actée · liens : DF-001, DT-006, DT-054, DT-055 · arbitrage humain
+- 2026-11-10 · actée · liens : DF-001, DT-006, DT-055, DT-056 · arbitrage humain
 - **Décision** : la vitrine propose une page « Inscription », relais des formulaires d'adhésion
   HelloAsso publics et ouverts (nouvelle inscription, renouvellement), détectés automatiquement.
   Un seul formulaire s'affiche dès l'ouverture de la page ; s'il y en a plusieurs, le visiteur

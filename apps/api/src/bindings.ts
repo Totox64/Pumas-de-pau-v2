@@ -34,7 +34,7 @@ import type { SessionData } from './auth/session';
  *   identifiers of the Page and of the professional account. Not secret:
  *   `[vars]`.
  * - `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` → HelloAsso API
- *   credentials reading the open membership forms (`registration/`, DT-054).
+ *   credentials reading the open membership forms (`registration/`, DT-055).
  *   **Worker secrets per environment** (`wrangler secret put
  *   HELLOASSO_CLIENT_ID --env <dev|staging>`, same for the secret,
  *   `.dev.vars` locally), never in `[env.*.vars]`. Optional: when absent

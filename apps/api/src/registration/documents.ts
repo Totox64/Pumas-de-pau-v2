@@ -11,7 +11,7 @@ import {
 } from '../http/edge-cache';
 
 /**
- * Registration documents (DT-055): files the club drops under the
+ * Registration documents (DT-056): files the club drops under the
  * `registration/` prefix of the R2 bucket `MEDIA`, listed and served
  * publicly. The file name is the only identifier; the label is the name
  * without its extension, as is.

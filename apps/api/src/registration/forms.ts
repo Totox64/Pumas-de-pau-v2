@@ -17,7 +17,7 @@ import {
 } from './helloasso';
 
 /**
- * Selection and cache of the open HelloAsso membership forms (DT-054).
+ * Selection and cache of the open HelloAsso membership forms (DT-055).
  * The result (success or failure) is kept in KV so that HelloAsso is read
  * at most once per window, whatever the traffic.
  */

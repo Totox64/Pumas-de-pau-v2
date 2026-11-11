@@ -21,11 +21,11 @@ import {
 } from '../registration/forms';
 
 /**
- * Public registration relay (`GET /public/registration`, DT-054): the open
+ * Public registration relay (`GET /public/registration`, DT-055): the open
  * HelloAsso membership forms, read server side and cached in KV. **Public**:
  * it relays what the club already publishes on HelloAsso and handles no
  * personal data. It also lists and serves the registration documents kept
- * in R2 (DT-055).
+ * in R2 (DT-056).
  */
 export const publicRegistrationRoute = new Hono<AppEnv>()
   .get('/public/registration', async (c) => {

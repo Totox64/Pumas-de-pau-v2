@@ -49,7 +49,7 @@ compatibility_date = "2026-08-16"
 #    En local : apps/api/.dev.vars (gitignore). Absent, GET /api/social/posts
 #    repond 503 « non configure ». Les identifiants de la Page Facebook et du
 #    compte Instagram professionnel du club sont publics : ils vont en [vars].
-# ── Relais des inscriptions HelloAsso (src/registration, DT-054).
+# ── Relais des inscriptions HelloAsso (src/registration, DT-055).
 #    HELLOASSO_CLIENT_ID et HELLOASSO_CLIENT_SECRET sont des SECRETS Worker par
 #    env (meme regle que SESSION_SECRET), jamais en clair dans [env.*.vars] :
 #      wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>

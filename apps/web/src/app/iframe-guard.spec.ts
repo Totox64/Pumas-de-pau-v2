@@ -26,7 +26,7 @@ function tagIsSafe(tag: string): boolean {
   return BOUND_SRC.test(tag) && !LITERAL_SRC.test(tag);
 }
 
-describe('garde-fou iframe (DT-054)', () => {
+describe('garde-fou iframe (DT-055)', () => {
   const files = sourceFiles(srcRoot);
 
   it('le motif détecte une iframe à source littérale', () => {

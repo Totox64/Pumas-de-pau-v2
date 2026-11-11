@@ -167,7 +167,7 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    Sans lui, `GET /api/social/posts` répond 503 ; le reste de l'API n'en
    dépend pas.
    **Idem pour `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET`** (relais
-   des inscriptions HelloAsso, DT-054) : poser les deux via
+   des inscriptions HelloAsso, DT-055) : poser les deux via
    `wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>` et
    `wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>`. Sans
    eux, `GET /api/public/registration` répond 503 ; le reste de l'API n'en

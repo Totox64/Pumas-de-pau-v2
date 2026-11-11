@@ -12,9 +12,9 @@ page y mène sans recopier ses données ni stocker de donnée personnelle (mineu
 [DF-017](../decisions/decisions-fonctionnelles.md)). Le site suit la saison tout
 seul : le bureau publie ou ferme un formulaire dans HelloAsso et dépose les
 documents, sans développeur (DF-001). Décisions de fond :
-[DT-054](../decisions/decisions-techniques.md) (endpoint public, cache KV,
+[DT-055](../decisions/decisions-techniques.md) (endpoint public, cache KV,
 iframe bornée à cette page) et
-[DT-055](../decisions/decisions-techniques.md) (documents en R2). L'iframe est
+[DT-056](../decisions/decisions-techniques.md) (documents en R2). L'iframe est
 une exception encadrée de
 [DT-006](../decisions/decisions-techniques.md) : HelloAsso (hébergé en France)
 est responsable des données saisies et payées, le Worker ne lit que la
@@ -229,7 +229,7 @@ curl http://localhost:8787/api/public/registration/documents
   `apps/web/src/app/iframe-guard.spec.ts`, route dans `app.routes.ts`, entrée dans
   `core/navigation/nav-entries.ts`, politique dans
   `pages/legal/privacy-policy.content.ts`.
-- Décisions : [DF-017](../decisions/decisions-fonctionnelles.md), DT-054, DT-055,
+- Décisions : [DF-017](../decisions/decisions-fonctionnelles.md), DT-055, DT-056,
   DT-006, DT-002, DT-004, DT-027, DT-045, DT-049. Cadre de la vitrine :
   [vitrine.md](vitrine.md).
 

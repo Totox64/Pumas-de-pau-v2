@@ -11,7 +11,7 @@
  * `apps/web/proxy.conf.json`, wired on the `serve` target.
  *
  * `helloAssoSandbox: true`: locally the Worker may read the HelloAsso sandbox
- * (`HELLOASSO_API_BASE_URL`, DT-054), whose forms the page must then frame.
+ * (`HELLOASSO_API_BASE_URL`, DT-055), whose forms the page must then frame.
  */
 export const environment = {
   production: false,

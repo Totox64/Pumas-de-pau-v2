@@ -1,5 +1,5 @@
 /**
- * Read-only HelloAsso API client for the public registration relay (DT-054):
+ * Read-only HelloAsso API client for the public registration relay (DT-055):
  * OAuth client_credentials token, list of public Membership forms, public
  * detail of one form.
  *

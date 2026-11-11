@@ -1,0 +1,55 @@
+name: Claude Auto-merge
+
+# Squash-merges a PR once the Claude review approved its head commit and CI is
+# green on it (DT-054). Triggered when either workflow completes, so whichever
+# finishes last merges, and a re-run CI that turns green also does. The merge
+# conditions live in .github/scripts/claude-auto-merge.sh (tested in ci.yml).
+#
+# The repository is private on GitHub Free: neither branch protection nor native
+# auto-merge are available, hence a merge by this workflow. PRs touching CI/CD,
+# infra, wrangler config or a CD entry point (`protected_paths` in the script)
+# are left to a human. `workflow_run` runs
+# main's version of this file and of the script, with main checked out: a PR
+# cannot loosen its own merge conditions. Fork PRs carry no `pull_requests`
+# entry and get no Claude review: they are never merged here.
+
+on:
+  workflow_run:
+    workflows: [CI, Claude Code Review]
+    types: [completed]
+
+# Both workflows may complete at the same time on a PR: one evaluation at a
+# time per PR, the second one then finds the PR already merged.
+concurrency:
+  group: claude-auto-merge-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      toJSON(github.event.workflow_run.pull_requests) != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      # merge the PR and delete its branch
+      contents: write
+      # read the PR, its reviews and its review threads
+      pull-requests: read
+      # read the CI runs and dispatch cd.yml
+      actions: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # the script calls the API with GH_TOKEN, never git
+          persist-credentials: false
+
+      - name: Merge if approved by Claude and CI is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: .github/scripts/claude-auto-merge.sh
