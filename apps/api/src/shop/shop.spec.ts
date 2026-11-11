@@ -120,7 +120,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(put).toHaveBeenCalledTimes(1);
     expect(ttlOfLastPut(put)).toBe(3600);
@@ -137,7 +137,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: {
+      body: {
         status: 'open',
         shop: {
           title: 'Boutique maillots',
@@ -158,8 +158,8 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     const result = await loadShop(env, NOW);
 
-    expect(result).toMatchObject({ kind: 'ok', shop: { status: 'open' } });
-    const shop = (result as unknown as { shop: { shop: Json } }).shop.shop;
+    expect(result).toMatchObject({ kind: 'ok', body: { status: 'open' } });
+    const shop = (result as unknown as { body: { shop: Json } }).body.shop;
     expect(Object.keys(shop).sort()).toEqual(['title', 'url', 'widgetUrl']);
     expect(ttlOfLastPut(put)).toBe(3600);
   });
@@ -177,7 +177,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     const result = await loadShop(env, NOW);
 
     expect(result).toMatchObject({
-      shop: { shop: { title: 'Boutique nov' } },
+      body: { shop: { title: 'Boutique nov' } },
     });
     expect(detailsRead()).toHaveLength(1);
   });
@@ -196,7 +196,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     const { env } = makeEnv();
 
     expect(await loadShop(env, NOW)).toMatchObject({
-      shop: { shop: { title: 'Boutique sept' } },
+      body: { shop: { title: 'Boutique sept' } },
     });
     expect(detailsRead()).toHaveLength(2);
   });
@@ -221,7 +221,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(detailsRead()).toEqual([
       expect.stringContaining('/vente-close/public'),
@@ -262,7 +262,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(detailsRead()).toHaveLength(0);
   });
@@ -306,7 +306,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
         makeEnv({ HELLOASSO_API_BASE_URL: SANDBOX_BASE }).env,
         NOW,
       ),
-    ).toMatchObject({ kind: 'ok', shop: { status: 'open' } });
+    ).toMatchObject({ kind: 'ok', body: { status: 'open' } });
   });
 
   it('détail illisible : indisponible sans repli, gardé 300 s', async () => {
@@ -411,7 +411,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(fetchMock).toHaveBeenCalled();
     expect(put).toHaveBeenCalledTimes(1);
@@ -447,7 +447,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     const after = new Date(NOW.getTime() + 301_000);
     expect(await loadShop(env, after)).toMatchObject({
       kind: 'ok',
-      shop: { status: 'open' },
+      body: { status: 'open' },
     });
     expect(fetchMock).toHaveBeenCalled();
     expect(put).toHaveBeenCalledTimes(2);
@@ -460,13 +460,13 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     await loadShop(env, NOW);
     await kv.put(
       SHOP_CACHE_KEY,
-      JSON.stringify({ kind: 'ok', shop: { status: 'closed' } }),
+      JSON.stringify({ kind: 'ok', body: { status: 'closed' } }),
     );
     fetchMock.mockClear();
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -530,7 +530,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
       const { env, put } = makeEnv();
 
       expect(await loadShop(env, NOW)).toMatchObject({
-        shop: { shop: { title: 'Boutique sept' } },
+        body: { shop: { title: 'Boutique sept' } },
       });
       expect(ttlOfLastPut(put)).toBe(ttl);
     },
@@ -563,7 +563,7 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
 
     expect(await loadShop(env, NOW)).toEqual({
       kind: 'ok',
-      shop: { status: 'closed' },
+      body: { status: 'closed' },
     });
     expect(ttlOfLastPut(put)).toBe(900);
   });
@@ -608,9 +608,106 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     const { env } = makeEnv();
 
     expect(await loadShop(env, NOW)).toMatchObject({
-      shop: { shop: { title: 'Boutique datee' } },
+      body: { shop: { title: 'Boutique datee' } },
     });
     expect(detailsRead()).toHaveLength(1);
+  });
+
+  describe('dates illisibles', () => {
+    const NEWEST = { createdAt: '2026-11-01T10:00:00+01:00' };
+    const OLDER = { createdAt: '2026-09-01T10:00:00+02:00' };
+
+    it('createdAt illisible : traité comme absent, classé en dernier, sans journal', async () => {
+      const { detailsRead } = helloAssoFetch({
+        forms: [
+          listed('illisible', { meta: { createdAt: 'bientôt' } }),
+          listed('datee', { meta: OLDER }),
+        ],
+        details: { illisible: OPEN_DETAIL, datee: OPEN_DETAIL },
+      });
+
+      expect(await loadShop(makeEnv().env, NOW)).toMatchObject({
+        body: { shop: { title: 'Boutique datee' } },
+      });
+      expect(detailsRead()).toHaveLength(1);
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it('endDate illisible d’une boutique jamais atteinte : ignorée', async () => {
+      helloAssoFetch({
+        forms: [
+          listed('nov', { meta: NEWEST }),
+          listed('ancienne', { meta: OLDER, endDate: 'bientôt' }),
+        ],
+        details: { nov: OPEN_DETAIL, ancienne: OPEN_DETAIL },
+      });
+
+      expect(await loadShop(makeEnv().env, NOW)).toMatchObject({
+        body: { shop: { title: 'Boutique nov' } },
+      });
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it('ignore une date illisible quand une autre borne ferme déjà la boutique atteinte', async () => {
+      const { detailsRead } = helloAssoFetch({
+        forms: [
+          listed('close', {
+            meta: { createdAt: '2026-11-03T10:00:00+01:00' },
+            endDate: 'bientôt',
+          }),
+          listed('pas-commencee', {
+            meta: { createdAt: '2026-11-02T10:00:00+01:00' },
+          }),
+          listed('fin-passee', {
+            meta: NEWEST,
+            endDate: '2026-11-09T23:59:00+01:00',
+          }),
+          listed('sept', { meta: OLDER }),
+        ],
+        details: {
+          close: { saleEndDate: '2026-11-10T11:00:00Z' },
+          'pas-commencee': {
+            saleStartDate: '2026-12-01T00:00:00+01:00',
+            saleEndDate: 'bientôt',
+          },
+          'fin-passee': { saleStartDate: 'bientôt' },
+          sept: OPEN_DETAIL,
+        },
+      });
+
+      expect(await loadShop(makeEnv().env, NOW)).toMatchObject({
+        body: { shop: { title: 'Boutique sept' } },
+      });
+      expect(
+        detailsRead().map((url) => /Shop\/([^/]+)\//.exec(url)?.[1]),
+      ).toEqual(['close', 'pas-commencee', 'sept']);
+      expect(errors).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['endDate', { endDate: 'bientôt' }, OPEN_DETAIL, 'liste'],
+      ['saleStartDate', {}, { saleStartDate: 'bientôt' }, 'détail'],
+      ['saleEndDate', {}, { saleEndDate: 'bientôt' }, 'détail'],
+    ])(
+      '%s illisible qui décide de la boutique atteinte : indisponible 3600 s, sans repli, journalisé une fois',
+      async (_field, extra, detail, step) => {
+        const { detailsRead } = helloAssoFetch({
+          forms: [
+            listed('nov', { meta: NEWEST, ...extra }),
+            listed('sept', { meta: OLDER }),
+          ],
+          details: { nov: detail, sept: OPEN_DETAIL },
+        });
+        const { env, put } = makeEnv();
+
+        expect(await loadShop(env, NOW)).toEqual({ kind: 'unavailable' });
+        expect(detailsRead()).toHaveLength(1);
+        expect(ttlOfLastPut(put)).toBe(3600);
+        expect(errors.mock.calls).toEqual([
+          [`helloasso: ${step} réponse inattendue`],
+        ]);
+      },
+    );
   });
 
   it.each([401, 500])(

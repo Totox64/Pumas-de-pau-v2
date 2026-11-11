@@ -292,16 +292,3 @@ export function isPast(date: HelloAssoDate, now: Date): boolean {
 export function isAhead(date: HelloAssoDate, now: Date): boolean {
   return date instanceof Date && date.getTime() > now.getTime();
 }
-
-/**
- * `readHelloAssoDate` where an unreadable date is an unexpected payload of
- * `step`.
- */
-export function helloAssoInstant(
-  raw: string | null | undefined,
-  step: string,
-): Date | null {
-  const date = readHelloAssoDate(raw);
-  if (date === 'unreadable') throw unexpectedPayload(step);
-  return date;
-}

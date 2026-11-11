@@ -35,7 +35,7 @@ export const publicShopRoute = new Hono<AppEnv>().get(
           'cache-control',
           `public, max-age=${SHOP_BROWSER_TTL_SECONDS}`,
         );
-        return c.json(result.shop);
+        return c.json(result.body);
     }
   },
 );

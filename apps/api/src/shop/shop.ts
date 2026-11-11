@@ -5,9 +5,13 @@ import {
   fetchFormDetail,
   fetchPublicForms,
   helloAssoConfig,
-  helloAssoInstant,
   HelloAssoUpstreamError,
+  isAhead,
+  isPast,
+  readHelloAssoDate,
+  unexpectedPayload,
   type HelloAssoConfig,
+  type HelloAssoDate,
   type HelloAssoFormSummary,
 } from '../helloasso/client';
 import { KvWriteBreaker } from '../helloasso/kv-write-breaker';
@@ -50,7 +54,7 @@ export function resetShopBreakerForTests(): void {
 const KV_MINIMUM_TTL_SECONDS = 60;
 
 export type ShopResult =
-  | { readonly kind: 'ok'; readonly shop: PublicShopDto }
+  | { readonly kind: 'ok'; readonly body: PublicShopDto }
   /** No HelloAsso credentials or organization on this environment. */
   | { readonly kind: 'not-configured' }
   /** HelloAsso refused, did not answer, or sent something unusable. */
@@ -76,13 +80,13 @@ function parseOutcome(raw: string): CachedOutcome | null {
   }
   if (!isObject(parsed)) return null;
   if (parsed['kind'] === 'unavailable') return { kind: 'unavailable' };
-  const shop = parsed['shop'];
-  if (parsed['kind'] !== 'ok' || !isObject(shop)) return null;
-  if (shop['status'] === 'closed') {
-    return { kind: 'ok', shop: { status: 'closed' } };
+  const body = parsed['body'];
+  if (parsed['kind'] !== 'ok' || !isObject(body)) return null;
+  if (body['status'] === 'closed') {
+    return { kind: 'ok', body: { status: 'closed' } };
   }
-  if (shop['status'] === 'open' && isObject(shop['shop'])) {
-    return { kind: 'ok', shop: shop as unknown as PublicShopDto };
+  if (body['status'] === 'open' && isObject(body['shop'])) {
+    return { kind: 'ok', body: body as unknown as PublicShopDto };
   }
   return null;
 }
@@ -99,7 +103,7 @@ interface Dated {
   readonly createdAt: number | null;
 }
 
-/** Most recent first; no creation date last; ties by slug. */
+/** Most recent first; no readable creation date last; ties by slug. */
 function byRecency(a: Dated, b: Dated): number {
   if (a.createdAt !== b.createdAt) {
     if (a.createdAt === null) return 1;
@@ -109,34 +113,31 @@ function byRecency(a: Dated, b: Dated): number {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
-/** Public forms with a slug, newest first, already ended ones left out. */
-function candidates(
-  forms: readonly HelloAssoFormSummary[],
-  now: Date,
-): SluggedForm[] {
+/**
+ * Public forms with a slug, in selection order. An unreadable creation date
+ * only orders: it counts as absent.
+ */
+function selectionOrder(forms: readonly HelloAssoFormSummary[]): SluggedForm[] {
   return forms
     .filter(
       (form): form is SluggedForm => form.state === 'Public' && hasSlug(form),
     )
     .map((form): Dated => {
-      const created = helloAssoInstant(form.createdAt, 'liste');
+      const created = readHelloAssoDate(form.createdAt);
       return {
         form,
         slug: form.formSlug,
-        createdAt: created === null ? null : created.getTime(),
+        createdAt: created instanceof Date ? created.getTime() : null,
       };
     })
     .sort(byRecency)
-    .map(({ form }) => form)
-    .filter((form) => {
-      const end = helloAssoInstant(form.endDate, 'liste');
-      return end === null || end.getTime() > now.getTime();
-    });
+    .map(({ form }) => form);
 }
 
-function earliest(a: Date | null, b: Date | null): Date | null {
-  if (a === null) return b;
-  if (b === null) return a;
+/** Earliest read instant of the two (absent or unreadable ones ignored). */
+function earliest(a: HelloAssoDate, b: HelloAssoDate): Date | null {
+  if (!(a instanceof Date)) return b instanceof Date ? b : null;
+  if (!(b instanceof Date)) return a;
   return a.getTime() <= b.getTime() ? a : b;
 }
 
@@ -149,30 +150,40 @@ class UnusableShopError extends Error {
 }
 
 interface Selection {
-  readonly shop: PublicShopDto;
+  readonly body: PublicShopDto;
   /** When the answer may change: end of sales, or a newer shop's start. */
   readonly changesAt: Date | null;
 }
 
-/** First form on sale, as served; `closed` when none is. */
+/**
+ * First form on sale in selection order, as served; `closed` when none is.
+ * An unreadable date fails the read only when it decides whether the form
+ * reached is open: a readable bound that already closes it wins.
+ */
 async function selectShop(
   config: HelloAssoConfig,
   token: string,
   now: Date,
 ): Promise<Selection> {
-  const forms = candidates(await fetchPublicForms(config, token, 'Shop'), now);
+  const forms = selectionOrder(await fetchPublicForms(config, token, 'Shop'));
   // Earliest start of a newer shop skipped as not yet on sale.
   let nextStart: Date | null = null;
   for (const form of forms) {
+    const listEnd = readHelloAssoDate(form.endDate);
+    // Already ended: skipped without reading its detail.
+    if (isPast(listEnd, now)) continue;
     const detail = await fetchFormDetail(config, token, 'Shop', form.formSlug);
-    const start = helloAssoInstant(detail.saleStartDate, 'détail');
-    const end = helloAssoInstant(detail.saleEndDate, 'détail');
-    const listEnd = helloAssoInstant(form.endDate, 'liste');
-    if (start !== null && start.getTime() > now.getTime()) {
+    const start = readHelloAssoDate(detail.saleStartDate);
+    const end = readHelloAssoDate(detail.saleEndDate);
+    if (isAhead(start, now)) {
       nextStart = earliest(nextStart, start);
       continue;
     }
-    if (end !== null && end.getTime() <= now.getTime()) continue;
+    if (isPast(end, now)) continue;
+    if (start === 'unreadable' || end === 'unreadable') {
+      throw unexpectedPayload('détail');
+    }
+    if (listEnd === 'unreadable') throw unexpectedPayload('liste');
     const { title, url, widgetFullUrl } = form;
     const sandbox = config.sandbox;
     if (
@@ -184,7 +195,7 @@ async function selectShop(
       throw new UnusableShopError();
     }
     return {
-      shop: {
+      body: {
         status: 'open',
         shop: {
           title,
@@ -196,7 +207,7 @@ async function selectShop(
       changesAt: earliest(earliest(end, listEnd), nextStart),
     };
   }
-  return { shop: { status: 'closed' }, changesAt: nextStart };
+  return { body: { status: 'closed' }, changesAt: nextStart };
 }
 
 /** Error class only: never a message, which could carry data. */
@@ -219,9 +230,9 @@ async function readHelloAsso(
 ): Promise<Outcome> {
   try {
     const token = await fetchAccessToken(config);
-    const { shop, changesAt } = await selectShop(config, token, now);
+    const { body, changesAt } = await selectShop(config, token, now);
     return {
-      result: { kind: 'ok', shop },
+      result: { kind: 'ok', body },
       ttlSeconds: successTtl(changesAt, now),
     };
   } catch (cause) {

@@ -6,7 +6,6 @@ import {
   fetchPublicForms,
   HELLOASSO_FETCH_TIMEOUT_MS,
   helloAssoConfig,
-  helloAssoInstant,
   HelloAssoUpstreamError,
   isAhead,
   isPast,
@@ -655,36 +654,5 @@ describe('readHelloAssoDate', () => {
       expect(isPast(date, now)).toBe(false);
       expect(isAhead(date, now)).toBe(false);
     }
-  });
-});
-
-describe('helloAssoInstant', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('lit comme readHelloAssoDate, null quand la date est absente', () => {
-    expect(helloAssoInstant('2026-11-29T23:59:00', 'etape')).toEqual(
-      new Date('2026-11-29T22:59:00.000Z'),
-    );
-    expect(helloAssoInstant(null, 'etape')).toBeNull();
-  });
-
-  it('lève un échec persistant quand la date est illisible', () => {
-    let error: unknown;
-    try {
-      helloAssoInstant('bientôt', 'etape');
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(HelloAssoUpstreamError);
-    expect(error).toMatchObject({ persistent: true });
-    expect(errorSpy.mock.calls.flat().join(' ')).toContain('etape');
   });
 });
