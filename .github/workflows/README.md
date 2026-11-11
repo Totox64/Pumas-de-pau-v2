@@ -16,6 +16,15 @@ ou `replace`. L'input booléen `allow_destroy` (défaut `false`) le désactive ;
 il n'est exposé qu'en lancement manuel de `deploy-infra.yml` et sur
 `_terraform.yml` (`deploy-pr.yml` et `cd.yml` ne le passent jamais).
 
+**Review et merge automatique des PR** : `claude-code-review.yml` review
+chaque PR (DT-033) et l'**approuve** quand il ne reste aucun retour ni thread
+ouvert. `claude-auto-merge.yml` (DT-054) la merge alors en squash, lance
+`cd.yml` et supprime la branche, si la CI est verte sur le même commit et que la
+PR n'est ni en brouillon, ni issue d'un fork, ni marquée du label
+`no-automerge` (à poser pour garder la main sur le merge). Une PR qui touche
+`.github/`, `infra/` ou un `wrangler.toml` se merge toujours à la main.
+Conditions : `.github/scripts/claude-auto-merge.sh`.
+
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via
 `pnpm-workspace.yaml` (`allowBuilds`).

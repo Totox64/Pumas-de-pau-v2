@@ -208,10 +208,19 @@ jobs:
                Ta seule écriture dans un thread existant est une réponse : ne
                modifie, ne supprime et ne résous JAMAIS un commentaire ou un
                thread, quel qu'en soit l'auteur.
-            4. Ne publie que les findings nouveaux. Si aucun ne subsiste, ne crée
-               pas de review : poste uniquement le verdict global en une ligne, en
-               commentaire général (`gh pr comment`), en signalant que les retours
-               précédents restent tels quels.
+            4. Ne publie que les findings nouveaux. Si aucun ne subsiste, relis
+               l'état des threads de review de la PR (GraphQL `reviewThreads`,
+               `isResolved`, tous auteurs confondus) :
+               - aucun thread non résolu : il n'y a plus de retour à faire,
+                 **approuve la PR** — une review `event=APPROVE` sur
+                 `commit_id` = HEAD_SHA, sans commentaire inline, dont le `body`
+                 est le verdict global en une ligne (une approbation sur ce
+                 commit déclenche le merge automatique de la PR, DT-054) ;
+               - sinon, ne crée pas de review : poste uniquement le verdict
+                 global en une ligne, en commentaire général (`gh pr comment`),
+                 en signalant que les retours précédents restent tels quels.
+               N'approuve JAMAIS dans un autre cas : une review qui porte un
+               finding, même Minor, est toujours en `event=COMMENT`.
 
             Publication des findings du sous-agent reviewer : privilégie les
             **commentaires inline**, ancrés sur la ligne de code concernée. Crée UNE
@@ -247,8 +256,9 @@ jobs:
 
             Marqueur de review menée à terme : c'est ainsi que le passage suivant sait
             jusqu'où la PR a été reviewée. Quand la review est allée au bout, la
-            publication qui la porte (le `body` de la review, ou le commentaire général
-            du verdict de l'étape 4 ou du repli après échec de `gh api`) se termine par
+            publication qui la porte (le `body` de la review — approbation comprise —,
+            ou le commentaire général du verdict de l'étape 4 ou du repli après échec
+            de `gh api`) se termine par
             cette ligne, dernière ligne du texte :
             `<!-- claude-reviewed-sha: ${{ github.event.pull_request.head.sha }} -->`
             Ne la pose JAMAIS ailleurs : ni sur une réponse dans un thread, ni sur un
@@ -256,11 +266,11 @@ jobs:
             alors reprendre ce code).
 
             Fin de tour : ce job tourne sans humain pour lire une réponse, ton tour
-            se termine donc toujours par une publication sur la PR, une review ou un
-            commentaire général (au minimum le verdict en une ligne, cf. étape 4 du
-            dédoublonnage). Si tu ne peux pas mener la review à terme, publie un
-            commentaire général qui dit pourquoi, sans marqueur. Un tour sans
-            publication fait échouer le job.
+            se termine donc toujours par une publication sur la PR, une review (de
+            findings ou d'approbation) ou un commentaire général (au minimum le
+            verdict, cf. étape 4 du dédoublonnage). Si tu ne peux pas mener la
+            review à terme, publie un commentaire général qui dit pourquoi, sans
+            marqueur. Un tour sans publication fait échouer le job.
           # Task = reviewer subagent dispatch; Bash = git + `gh api` / `gh pr comment`.
           claude_args: '--model claude-opus-5-5 --effort high --allowedTools "Task,Bash,Read,Grep,Glob"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md

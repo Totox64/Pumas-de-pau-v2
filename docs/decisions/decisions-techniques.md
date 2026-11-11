@@ -312,11 +312,12 @@ courant**, pas l'historique du raisonnement.
   le risque résiduel (dette réévaluable).
 
 ### [DT-020] Conventions CI/CD GitHub Actions
-- 2026-08-16 · actée (révisée 2026-10-25) · liens : DT-003, DT-008, DT-025, DT-026
+- 2026-08-16 · actée (révisée 2026-11-11) · liens : DT-003, DT-008, DT-025, DT-026, DT-054
 - **Décision** : SHAs `affected` via `nrwl/nx-set-shas@v4` avec
   `main-branch-name: main` (sans toucher `nx.json`). Jobs de CD gardés par la
   présence des secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` →
-  `skipped`, jamais rouge. CD **staging** sur push `main` : apply infra
+  `skipped`, jamais rouge. CD **staging** sur push `main` (dispatch après un
+  merge automatique, DT-054) : apply infra
   (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy
   Worker (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
   (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
@@ -550,26 +551,25 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
-- 2026-09-20 · actée · liens : DT-001 · arbitrage humain
+- 2026-09-20 · actée · liens : DT-001, DT-054 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
-  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier
-  plan (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha`
-  (pas le merge commit), repli en commentaire général. **Incrémentale** : diff complet au
-  premier passage ou après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier
-  commit reviewé (marqueur `claude-reviewed-sha`, posé par une review menée à terme seulement),
-  rien s'ils n'ont pas bougé.
-  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà
-  remonté n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf).
-- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le
-  job ; re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
+  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan
+  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha` (pas le
+  merge commit), repli en commentaire général. **Incrémentale** : diff complet au premier passage ou
+  après rebase, puis seuls les fichiers de la PR modifiés depuis le dernier commit reviewé (marqueur
+  `claude-reviewed-sha`, posé par une review menée à terme seulement), rien s'ils n'ont pas bougé.
+  **Sans doublon** : un job résout d'abord les threads traités (`needs`) ; un retour déjà remonté
+  n'est pas republié, un pushback le clôt (réponse dans son thread, jamais un neuf). Sans retour
+  restant ni thread ouvert, elle approuve la PR (merge automatique : DT-054).
+- **Pourquoi** : outillage superpowers en place ; sous-agent en arrière-plan = mort avec le job ;
+  re-review du diff complet à chaque push = nouveaux Minor, la PR ne converge pas.
 - **Écarté** : plugin `code-review@claude-code-plugins` (abandonné) ; pinning sur un tag figé
   (canal `superpowers-dev` mouvant assumé) ; filtrage des Minor (gardés).
-- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé.
-  Dédoublonnage et marqueur par prompt (la review CI complète les gates `.claude/agents/`
-  sans faire foi) ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
-  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète
-  si incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce
-  workflow) ; transcription en logs (`show_full_output`, privé).
+- **Impact** : tiers non épinglé, OAuth token en scope → CI non reproductible, assumé. Dédoublonnage
+  et marqueur par prompt ; un marqueur obtenu via `@claude` (`claude.yml`, même compte) rétrécit la
+  review. Périmètre calculé par le script de `main` (testé dans `ci.yml`), review complète si
+  incertain. Passage sans publication = job en échec (review sautée si la PR modifie ce workflow) ;
+  transcription en logs (`show_full_output`, privé).
 
 ---
 
@@ -970,6 +970,27 @@ courant**, pas l'historique du raisonnement.
   lecture (retouches impossibles, agenda et droits à réécrire) ; un `INSERT` par séance (limites D1).
 - **Impact** : migration additive `0015` ; prolonger une série ou changer ses jours demanderait de
   stocker la règle ; le faux D1 réimplémente ces requêtes, testées aussi sur SQLite réel.
+
+### [DT-054] Merge automatique des PR approuvées par la review Claude
+- 2026-11-11 · actée · liens : DT-001, DT-020, DT-025, DT-033 · arbitrage humain
+- **Décision** : la review CI (DT-033) **approuve** la PR (`APPROVE` sur le head, avec son marqueur)
+  quand aucun finding nouveau ne subsiste, Minor compris, et qu'aucun thread n'est ouvert.
+  `claude-auto-merge.yml` (`workflow_run` de CI et de la review, version de `main`) fait alors un
+  squash « titre (#N) », lance `cd.yml` (`workflow_dispatch`) et supprime la branche. Conditions,
+  sur le head : PR ouverte vers `main`, hors brouillon, hors fork, sans label `no-automerge`, aucun
+  fichier sous `.github/` ou `infra/`, ni config wrangler ou point d'entrée de la CD, dernière
+  review `claude[bot]` `APPROVED`, aucun `CHANGES_REQUESTED` en cours, aucun thread ouvert, dernier
+  `ci.yml` vert.
+- **Pourquoi** : dépôt privé sur GitHub Free, donc ni protection de branche ni auto-merge natif. Un
+  merge par `GITHUB_TOKEN` ne déclenche pas les workflows `push` et ne peut pas toucher un workflow.
+- **Écarté** : job dans la review qui attend la CI (re-run vert ignoré) ; PAT pour merger (secret à
+  renouveler) ; seuls Critical/Important bloquants (Minor non traités sur `main`) ; label opt-in.
+- **Impact** : conditions dans `.github/scripts/claude-auto-merge.sh`, testé dans `ci.yml`. CI, CD,
+  ces conditions et l'infra se mergent à la main. Le merge ignore l'état des gates locaux : une PR
+  hors brouillon et sans `no-automerge` est candidate. Une approbation ne vaut que pour son commit :
+  un push sauté par la review (`skip`) se merge à la main. Retirer `no-automerge` agit au prochain
+  run. Sur un merge automatique, `ci.yml` ne rejoue pas sur `main` (`cd.yml` a son `verify`), et
+  la chaîne jusqu'à l'apply staging tourne sans humain (dette DT-025).
 
 ---
 
