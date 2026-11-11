@@ -34,11 +34,13 @@ import type { SessionData } from './auth/session';
  *   identifiers of the Page and of the professional account. Not secret:
  *   `[vars]`.
  * - `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` → HelloAsso API
- *   credentials reading the open membership forms (`registration/`, DT-055).
- *   **Worker secrets per environment** (`wrangler secret put
+ *   credentials of the shared client (`helloasso/`), reading the open
+ *   membership forms (`registration/`, DT-055) and the open shop (`shop/`,
+ *   DT-057). **Worker secrets per environment** (`wrangler secret put
  *   HELLOASSO_CLIENT_ID --env <dev|staging>`, same for the secret,
  *   `.dev.vars` locally), never in `[env.*.vars]`. Optional: when absent
- *   `GET /api/public/registration` answers 503 "not configured".
+ *   `GET /api/public/registration` and `GET /api/public/shop` answer 503
+ *   "not configured".
  * - `HELLOASSO_ORGANIZATION_SLUG` → public slug of the club on HelloAsso.
  *   Not secret: `[vars]`.
  * - `HELLOASSO_API_BASE_URL` → HelloAsso API origin (sandbox:

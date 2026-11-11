@@ -7,14 +7,18 @@ import type { Bindings } from '../bindings';
 import {
   fetchAccessToken,
   fetchFormDetail,
-  fetchMembershipForms,
-  HELLOASSO_DEFAULT_API_BASE_URL,
-  HELLOASSO_SANDBOX_API_HOST,
+  fetchPublicForms,
+  helloAssoConfig,
   HelloAssoUpstreamError,
+  isAhead,
+  isPast,
+  readHelloAssoDate,
+  unexpectedPayload,
   type HelloAssoConfig,
   type HelloAssoFormDetail,
   type HelloAssoFormSummary,
-} from './helloasso';
+} from '../helloasso/client';
+import { KvWriteBreaker } from '../helloasso/kv-write-breaker';
 
 /**
  * Selection and cache of the open HelloAsso membership forms (DT-055).
@@ -32,29 +36,22 @@ const REGISTRATION_MIN_TTL_SECONDS = 60;
 export const REGISTRATION_FAILURE_TTL_SECONDS = 300;
 export const REGISTRATION_BROWSER_TTL_SECONDS = 60;
 
-/**
- * Isolate-local breaker: after a KV write failure, HelloAsso is not called
- * again until this instant (epoch ms), so a broken cache cannot turn every
- * request into a HelloAsso read.
- */
-let breakerUntilMs = 0;
+/** After a KV write failure, no HelloAsso call for 5 min. */
+const breaker = new KvWriteBreaker(REGISTRATION_FAILURE_TTL_SECONDS * 1000);
 
 /** Test-only: clears the KV write-failure breaker. */
 export function resetRegistrationBreakerForTests(): void {
-  breakerUntilMs = 0;
+  breaker.reset();
 }
 
-const ALLOWED_API_BASE_URLS: readonly string[] = [
-  HELLOASSO_DEFAULT_API_BASE_URL,
-  `https://${HELLOASSO_SANDBOX_API_HOST}`,
-];
-
-export interface HelloAssoForm
-  extends HelloAssoFormSummary, HelloAssoFormDetail {}
-
-/** Epoch ms, null when absent, NaN when unreadable. */
-function parseDate(raw: string | null): number | null {
-  return raw === null ? null : Date.parse(raw);
+/** A listed membership form with its sale window. */
+export interface HelloAssoForm extends HelloAssoFormDetail {
+  readonly formSlug: string;
+  readonly title: string;
+  readonly state: string | null;
+  readonly url: string;
+  readonly widgetFullUrl: string;
+  readonly endDate: string | null;
 }
 
 export interface OpenFormsSelection {
@@ -75,21 +72,21 @@ export function selectOpenForms(
   now: Date,
   sandbox: boolean,
 ): OpenFormsSelection {
-  const nowMs = now.getTime();
   const open: PublicRegistrationFormDto[] = [];
   let closesAtMs: number | null = null;
   for (const form of forms) {
     if (form.state !== 'Public') continue;
-    const saleStart = parseDate(form.saleStartDate);
-    const saleEnd = parseDate(form.saleEndDate);
-    const end = parseDate(form.endDate);
-    // NaN compares false: an unreadable bound never closes a form by itself.
-    if (saleStart !== null && saleStart > nowMs) continue;
-    if (saleEnd !== null && saleEnd <= nowMs) continue;
-    if (end !== null && end <= nowMs) continue;
-    if ([saleStart, saleEnd, end].some(Number.isNaN)) {
-      throw new HelloAssoUpstreamError(true);
+    const saleStart = readHelloAssoDate(form.saleStartDate);
+    const saleEnd = readHelloAssoDate(form.saleEndDate);
+    const end = readHelloAssoDate(form.endDate);
+    // An unreadable bound never closes a form by itself.
+    if (isAhead(saleStart, now) || isPast(saleEnd, now) || isPast(end, now)) {
+      continue;
     }
+    if (saleStart === 'unreadable' || saleEnd === 'unreadable') {
+      throw unexpectedPayload('détail');
+    }
+    if (end === 'unreadable') throw unexpectedPayload('liste');
     if (
       !isHelloAssoUrl(form.url, { sandbox }) ||
       !isHelloAssoUrl(form.widgetFullUrl, { sandbox })
@@ -101,14 +98,11 @@ export function selectOpenForms(
       title: form.title,
       url: form.url,
       widgetUrl: form.widgetFullUrl,
-      ...(saleEnd !== null && {
-        salesEndAt: new Date(saleEnd).toISOString(),
-      }),
+      ...(saleEnd !== null && { salesEndAt: saleEnd.toISOString() }),
     });
     for (const bound of [saleEnd, end]) {
-      if (bound !== null && (closesAtMs === null || bound < closesAtMs)) {
-        closesAtMs = bound;
-      }
+      if (bound === null) continue;
+      closesAtMs = Math.min(closesAtMs ?? Infinity, bound.getTime());
     }
   }
   open.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
@@ -123,30 +117,6 @@ export type RegistrationResult =
 type CachedRegistration =
   | { readonly kind: 'ok'; readonly body: PublicRegistrationDto }
   | { readonly kind: 'unavailable' };
-
-function readConfig(env: Bindings): HelloAssoConfig | null {
-  const clientId = env.HELLOASSO_CLIENT_ID;
-  const clientSecret = env.HELLOASSO_CLIENT_SECRET;
-  const organizationSlug = env.HELLOASSO_ORGANIZATION_SLUG;
-  if (!clientId || !clientSecret || !organizationSlug) return null;
-  const apiBaseUrl = (
-    env.HELLOASSO_API_BASE_URL || HELLOASSO_DEFAULT_API_BASE_URL
-  ).replace(/\/+$/, '');
-  if (!ALLOWED_API_BASE_URLS.includes(apiBaseUrl)) {
-    // The value is not echoed: it is configuration, but never trust it in logs.
-    console.error('registration: HELLOASSO_API_BASE_URL refusée');
-    return null;
-  }
-  return { clientId, clientSecret, organizationSlug, apiBaseUrl };
-}
-
-function isSandbox(apiBaseUrl: string): boolean {
-  try {
-    return new URL(apiBaseUrl).host === HELLOASSO_SANDBOX_API_HOST;
-  } catch {
-    return false;
-  }
-}
 
 function parseCached(raw: string | null): CachedRegistration | null {
   if (raw === null) return null;
@@ -171,31 +141,52 @@ function parseCached(raw: string | null): CachedRegistration | null {
   }
 }
 
+type CompleteSummary = Omit<HelloAssoForm, keyof HelloAssoFormDetail>;
+
+/** Every listed membership form must carry its slug, title and both URLs. */
+function requireComplete(summary: HelloAssoFormSummary): CompleteSummary {
+  const { formSlug, title, state, url, widgetFullUrl, endDate } = summary;
+  if (
+    formSlug === null ||
+    title === null ||
+    url === null ||
+    widgetFullUrl === null
+  ) {
+    throw unexpectedPayload('liste');
+  }
+  return { formSlug, title, state, url, widgetFullUrl, endDate };
+}
+
 async function readFromHelloAsso(
   config: HelloAssoConfig,
   now: Date,
 ): Promise<{ body: PublicRegistrationDto; closesAtMs: number | null }> {
   const token = await fetchAccessToken(config);
-  const summaries = await fetchMembershipForms(config, token);
-  const nowMs = now.getTime();
-  // Skip the detail call of forms that cannot be open; an unparseable
-  // endDate stays a candidate so `selectOpenForms` reports it.
-  const candidates = summaries.filter((summary) => {
-    if (summary.state !== 'Public') return false;
-    const end =
-      summary.endDate === null ? Number.NaN : Date.parse(summary.endDate);
-    return Number.isNaN(end) || end > nowMs;
-  });
+  const summaries = (await fetchPublicForms(config, token, 'Membership')).map(
+    requireComplete,
+  );
+  // Skip the detail call of forms that cannot be open; an unreadable
+  // endDate stays a candidate so `selectOpenForms` decides on it.
+  const candidates = summaries.filter(
+    (summary) =>
+      summary.state === 'Public' &&
+      !isPast(readHelloAssoDate(summary.endDate), now),
+  );
   const forms = await Promise.all(
     candidates.map(async (summary): Promise<HelloAssoForm> => {
-      const detail = await fetchFormDetail(config, token, summary.formSlug);
+      const detail = await fetchFormDetail(
+        config,
+        token,
+        'Membership',
+        summary.formSlug,
+      );
       return { ...summary, ...detail };
     }),
   );
   const { forms: open, closesAtMs } = selectOpenForms(
     forms,
     now,
-    isSandbox(config.apiBaseUrl),
+    config.sandbox,
   );
   const body: PublicRegistrationDto =
     open.length > 0 ? { status: 'open', forms: open } : { status: 'closed' };
@@ -222,7 +213,7 @@ export async function loadRegistration(
   env: Bindings,
   now: Date = new Date(),
 ): Promise<RegistrationResult> {
-  const config = readConfig(env);
+  const config = helloAssoConfig(env);
   if (!config) return { kind: 'not-configured' };
 
   let raw: string | null;
@@ -237,7 +228,7 @@ export async function loadRegistration(
   }
   const cached = parseCached(raw);
   if (cached) return cached;
-  if (now.getTime() < breakerUntilMs) return { kind: 'unavailable' };
+  if (breaker.isOpen(now)) return { kind: 'unavailable' };
 
   let entry: CachedRegistration;
   let ttl = REGISTRATION_CACHE_TTL_SECONDS;
@@ -262,7 +253,7 @@ export async function loadRegistration(
       expirationTtl: ttl,
     });
   } catch (cause) {
-    breakerUntilMs = now.getTime() + REGISTRATION_FAILURE_TTL_SECONDS * 1000;
+    breaker.trip(now);
     console.error(
       'registration: écriture KV impossible',
       cause instanceof Error ? cause.name : 'erreur inconnue',

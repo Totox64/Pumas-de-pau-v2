@@ -97,8 +97,51 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 10 novembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('10 novembre 2026');
+  it('la date de mise à jour de la politique est le 11 novembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('11 novembre 2026');
+  });
+
+  it('le site vitrine déclare la boutique HelloAsso : responsable de traitement, politique et cookies', () => {
+    const vitrine = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'site-vitrine',
+    );
+    const text = flatText({ ...PRIVACY_POLICY, sections: [vitrine!] });
+    expect(text).toContain('Boutique');
+    expect(text).toContain('HelloAsso (France)');
+    expect(text).toContain('responsable de traitement');
+    expect(text).toContain('la commande et le paiement');
+    expect(text).toContain("le site vitrine n'en reçoit aucune");
+    expect(text).toContain('cookies');
+    expect(
+      segments({ ...PRIVACY_POLICY, sections: [vitrine!] }),
+    ).toContainEqual({
+      link: {
+        href: 'https://www.helloasso.com/confidentialite',
+        label: 'politique de confidentialité',
+      },
+    });
+  });
+
+  it('la section cookies mentionne HelloAsso pour les pages Inscription et Boutique', () => {
+    const cookies = PRIVACY_POLICY.sections.find((s) => s.id === 'cookies');
+    const text = flatText({ ...PRIVACY_POLICY, sections: [cookies!] });
+    expect(text).toContain('HelloAsso');
+    expect(text).toContain('Inscription et Boutique');
+  });
+
+  it('les mentions HelloAsso ne sont pas dupliquées par page', () => {
+    const vitrine = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'site-vitrine',
+    );
+    const helloAssoParagraphs =
+      vitrine?.blocks.filter(
+        (b) =>
+          b.kind === 'paragraph' &&
+          b.segments.some(
+            (g) => typeof g === 'string' && g.includes('HelloAsso'),
+          ),
+      ) ?? [];
+    expect(helloAssoParagraphs).toHaveLength(1);
   });
 
   it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {

@@ -13,7 +13,7 @@ page y mène sans recopier ses données ni stocker de donnée personnelle (mineu
 seul : le bureau publie ou ferme un formulaire dans HelloAsso et dépose les
 documents, sans développeur (DF-001). Décisions de fond :
 [DT-055](../decisions/decisions-techniques.md) (endpoint public, cache KV,
-iframe bornée à cette page) et
+client HelloAsso et iframe partagés avec la [Boutique](boutique.md)) et
 [DT-056](../decisions/decisions-techniques.md) (documents en R2). L'iframe est
 une exception encadrée de
 [DT-006](../decisions/decisions-techniques.md) : HelloAsso (hébergé en France)
@@ -32,12 +32,15 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
    503 `REGISTRATION_NOT_CONFIGURED`.
 3. Sinon lecture du KV (clé `registration:v1`). Un résultat présent est servi
    tel quel, succès comme échec. KV en panne : 502 sans appeler HelloAsso.
-4. Sinon, client HelloAsso (`registration/helloasso.ts`) : jeton OAuth
-   `client_credentials` (sans refresh token), liste des formulaires `Membership`
-   publics (une page de 20), puis détail des seuls formulaires qui peuvent encore
-   être ouverts (pas de fin de validité passée) pour les dates de vente. Appels
-   bornés à 5 s, jamais rejoués ; le corps des réponses HelloAsso n'est ni relayé
-   ni journalisé.
+4. Sinon, client HelloAsso partagé avec la Boutique (`apps/api/src/helloasso/`,
+   `client.ts`) : jeton OAuth `client_credentials` (sans refresh token), liste
+   des formulaires `Membership` publics (une page de 20 ; chacun doit porter son
+   slug, son titre et ses deux URL, sinon échec persistant), puis détail des
+   seuls formulaires qui peuvent encore être ouverts (pas de fin de validité
+   passée) pour les dates de vente. Appels bornés à 5 s, redirections jamais
+   suivies, jamais rejoués ; le corps des réponses HelloAsso n'est ni relayé ni
+   journalisé. Une date HelloAsso sans décalage est lue à l'heure du club
+   (Europe/Paris, `readHelloAssoDate`), une date seule à minuit.
 5. Sélection (`selectOpenForms`) : un formulaire est ouvert s'il est `Public`,
    si l'instant courant est dans sa fenêtre de vente et avant sa date de fin de
    validité. Tous les formulaires ouverts sont servis, sans classement, triés
@@ -85,8 +88,9 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
 `PublicRegistrationFormDto` (`slug`, `title`, `url`, `widgetUrl`, `salesEndAt?`
 en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
 `extension`, `sizeBytes`), `REGISTRATION_ERROR_CODES`,
-`REGISTRATION_DOCUMENT_EXTENSIONS`, `REGISTRATION_DOCUMENTS_MAX` (20) et
-`isHelloAssoUrl`, partagé entre Worker et vitrine.
+`REGISTRATION_DOCUMENT_EXTENSIONS`, `REGISTRATION_DOCUMENTS_MAX` (20). Le
+contrôle d'hôte `isHelloAssoUrl` (`helloasso.ts` du contrat) est partagé entre
+Worker et vitrine, et avec la Boutique.
 
 ### Page (`apps/web/src/app/pages/registration/`)
 - `RegistrationPage` charge l'état via `RegistrationApi` (`core/api/`) : quatre
@@ -95,22 +99,19 @@ en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
   **indisponible** (erreur d'API ou réponse sans formulaire, `role="alert"`, même
   contact).
 - **Un seul formulaire** ouvert : titre, date de fin des ventes si elle existe
-  (« Inscriptions ouvertes jusqu'au <date> »), iframe affichée dès l'ouverture. **Plusieurs** :
+  (« Inscriptions ouvertes jusqu'au <date> », dernier jour ouvert : une fin à
+  minuit pile, heure de Paris, annonce la veille), iframe affichée dès
+  l'ouverture. **Plusieurs** :
   groupe de boutons radio « Choisissez votre formulaire », sans présélection ;
   l'iframe apparaît au choix.
-- `HelloAssoFrame` (`helloasso-frame.*`) est le **seul composant** de
-  l'application qui porte une iframe. Sa source est la liaison vers `widgetUrl`,
-  approuvée seulement après `isHelloAssoUrl` ; sinon pas d'iframe. Il offre aussi
-  un lien « Ouvrir le formulaire sur HelloAsso ». Hauteur par défaut 750 px, ajustée
-  par les messages `postMessage` du widget (origine et fenêtre émettrice vérifiées,
-  bornée à 20 000 px). Le widget mesure au moins la hauteur de l'iframe : il ne
-  signale jamais une page plus courte. Quand il change de page (message
-  `scrollToTop`, sans recharger l'iframe), la hauteur revient donc à 750 px et
-  le widget renvoie sa hauteur réelle ; si le haut du formulaire est au-dessus
-  de l'écran ou caché sous l'en-tête fixe, la page y remonte. Chaque changement
-  de formulaire crée une iframe neuve, remise à 750 px : un message tardif du
-  formulaire précédent est ignoré. Le test `iframe-guard.spec.ts` échoue si une
-  iframe apparaît ailleurs que dans ce composant.
+- `HelloAssoFrame` (`helloasso-frame.*`) place le formulaire choisi dans son
+  encart (aucun encart si l'URL du widget est refusée) et offre un lien
+  « Ouvrir le formulaire sur HelloAsso ». L'iframe est celle du composant
+  partagé `HelloAssoEmbed` (`shared/helloasso-embed/`) : contrôle d'hôte,
+  hauteur, changement de page du widget et garde-fou sont décrits une seule
+  fois dans [Boutique](boutique.md#comment-ça-marche). Chaque changement de
+  formulaire crée une iframe neuve : un message tardif du formulaire
+  précédent est ignoré.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
   de vous inscrire », « Après le paiement », « Une question ? »), rendu par le
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
@@ -125,9 +126,10 @@ en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
 
 ### Confidentialité
 La politique de confidentialité (`privacy-policy.content.ts`, mise à jour du
-10 novembre 2026) déclare l'iframe : HelloAsso responsable de traitement pour
-l'adhésion et le paiement, cookies éventuels de HelloAsso dans son formulaire,
-traitement dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
+11 novembre 2026) déclare l'iframe, dans les mêmes paragraphes que la
+Boutique : HelloAsso responsable de traitement pour l'adhésion, la commande et
+le paiement, cookies éventuels de HelloAsso dans ses formulaires, traitement
+dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
 
 ## Comment l'utiliser
 
@@ -190,12 +192,6 @@ curl http://localhost:8787/api/public/registration/documents
 - **Hauteur par défaut de 750 px** non confirmée par la documentation HelloAsso
   (la hauteur réelle suit les messages du widget s'il en envoie). Les messages
   `height` et `scrollToTop` sont constatés sur le widget, non documentés.
-- **Dates HelloAsso sans décalage** (sans fuseau) lues en UTC : la fenêtre de
-  vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris,
-  et la date annoncée peut tomber un jour trop tard (`2027-01-31T23:59:59` sans
-  fuseau s'annonce « jusqu'au lundi 1er février »). Une fin à minuit pile
-  à l'heure de Paris (date avec décalage, `2027-02-01T00:00:00+01:00`)
-  s'annonce bien par la veille, dernier jour ouvert.
 - **Date de fin des ventes** : si le bureau n'en renseigne pas dans HelloAsso, la
   page n'annonce aucune date (comportement voulu).
 - **Fraîcheur** : un formulaire publié apparaît sous une heure (cinq minutes
@@ -206,7 +202,8 @@ curl http://localhost:8787/api/public/registration/documents
   seuls les 20 premiers formulaires d'adhésion publics renvoyés sont lus, donc
   le bureau dépublie (ou passe en privé) les formulaires des anciennes saisons.
 - **Écriture KV en échec** : le point d'accès répond `502` pendant 5 minutes
-  sans appeler HelloAsso (disjoncteur propre à chaque instance du Worker).
+  sans appeler HelloAsso (disjoncteur `helloasso/kv-write-breaker.ts`, propre à
+  chaque instance du Worker).
 - **Cache de bord des documents** par point de présence, inactif sur
   `*.workers.dev` (comme [reseaux-sociaux.md](reseaux-sociaux.md)).
 - Les documents sont déposés à la main dans R2 ; un envoi depuis l'espace club
@@ -214,24 +211,29 @@ curl http://localhost:8787/api/public/registration/documents
 - Texte du club dans le code : toute correction passe par une livraison.
 
 ## Références
-- Contrat : `libs/shared-contracts/src/lib/registration.ts` (+ spec), export dans
+- Contrat : `libs/shared-contracts/src/lib/registration.ts`,
+  `libs/shared-contracts/src/lib/helloasso.ts` (+ spec), export dans
   `libs/shared-contracts/src/index.ts`.
 - API : `apps/api/src/routes/public-registration.ts` (monté dans
-  `apps/api/src/app.ts`), `apps/api/src/registration/` (`helloasso.ts`,
-  `forms.ts`, `documents.ts`), `apps/api/src/http/edge-cache.ts` (cache de bord
-  partagé avec le relais social).
+  `apps/api/src/app.ts`), `apps/api/src/registration/` (`forms.ts`,
+  `documents.ts`), `apps/api/src/helloasso/` (`client.ts`,
+  `kv-write-breaker.ts`, partagés avec la Boutique),
+  `apps/api/src/http/edge-cache.ts` (cache de bord partagé avec le relais
+  social).
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`,
   `infra/terraform/README.md` (secrets du Worker).
 - Front : `apps/web/src/app/pages/registration/` (`registration-page.*`,
   `helloasso-frame.*`, `registration-documents.*`, `registration-format.ts`,
   `registration.content.ts`), `apps/web/src/app/core/api/registration-api.ts`,
   `apps/web/src/app/shared/content/` (`content-blocks.*`, `content-model.ts`),
-  `apps/web/src/app/iframe-guard.spec.ts`, route dans `app.routes.ts`, entrée dans
+  `apps/web/src/app/shared/helloasso-embed/` (`helloasso-embed.*`,
+  `widget-message.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
+  `app.routes.ts`, entrée dans
   `core/navigation/nav-entries.ts`, politique dans
   `pages/legal/privacy-policy.content.ts`.
 - Décisions : [DF-017](../decisions/decisions-fonctionnelles.md), DT-055, DT-056,
-  DT-006, DT-002, DT-004, DT-027, DT-045, DT-049. Cadre de la vitrine :
-  [vitrine.md](vitrine.md).
+  DT-006, DT-002, DT-004, DT-027, DT-034, DT-045, DT-049. Cadre de la vitrine :
+  [vitrine.md](vitrine.md) ; Boutique : [boutique.md](boutique.md).
 
 ## Dernière mise à jour
-2026-11-10
+2026-11-11

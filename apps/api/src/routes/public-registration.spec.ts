@@ -285,7 +285,31 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     const res = await run();
     expect(res.status).toBe(502);
     expect(urls().filter((u) => u.includes('/public'))).toHaveLength(1);
+    expect(errorSpy.mock.calls).toEqual([
+      ['helloasso: liste réponse inattendue'],
+    ]);
   });
+
+  it.each(
+    ['formSlug', 'title', 'url', 'widgetFullUrl'].flatMap((field) => [
+      [field, undefined],
+      [field, 42],
+    ]),
+  )(
+    'répond 502 (échec persistant, 3600 s) quand le %s d’un formulaire listé vaut %j',
+    async (field, value) => {
+      list = [{ ...listItem('new', 'Inscription'), [field]: value }];
+      const putSpy = vi.spyOn(cache, 'put');
+      const res = await run();
+      expect(res.status).toBe(502);
+      expect(urls().filter((u) => u.includes('/public'))).toHaveLength(0);
+      expect(putSpy).toHaveBeenCalledWith(
+        'registration:v1',
+        expect.any(String),
+        { expirationTtl: 3600 },
+      );
+    },
+  );
 
   it.each([
     ['10 minutes', '2026-11-10T12:10:00Z', 600],

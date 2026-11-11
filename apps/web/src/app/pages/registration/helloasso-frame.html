@@ -1,13 +1,9 @@
-@for (entry of frames(); track entry.key) {
+@if (showFrame()) {
 <div class="box">
-  <iframe
-    #frame
-    class="frame"
-    title="Formulaire d'inscription HelloAsso"
-    allow="payment"
-    [src]="entry.src"
-    [style.height.px]="height()"
-  ></iframe>
+  <app-helloasso-embed
+    [widgetUrl]="form().widgetUrl"
+    frameTitle="Formulaire d'inscription HelloAsso"
+  />
 </div>
 } @if (linkUrl(); as url) {
 <a class="fallback" [href]="url" target="_blank" rel="noopener noreferrer">

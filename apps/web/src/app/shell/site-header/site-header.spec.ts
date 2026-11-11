@@ -107,13 +107,14 @@ describe('SiteHeader (en-tête)', () => {
     expect(active[0].textContent?.trim()).toBe('Calendrier');
   });
 
-  it('avec les entrées par défaut, le menu est visible : Accueil, Calendrier puis Inscription', () => {
+  it('avec les entrées par défaut, le menu est visible : Accueil, Calendrier, Inscription puis Boutique', () => {
     const { el } = render({ entries: [...DEFAULT_NAV_ENTRIES] });
     const links = el.querySelectorAll('nav[aria-label="Menu principal"] a');
     expect(Array.from(links).map((a) => a.textContent?.trim())).toEqual([
       'Accueil',
       'Calendrier',
       'Inscription',
+      'Boutique',
     ]);
     expect(el.querySelector('button[data-testid="nav-toggle"]')).toBeTruthy();
   });

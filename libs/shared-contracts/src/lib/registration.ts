@@ -55,27 +55,3 @@ export const REGISTRATION_ERROR_CODES = {
 } as const;
 export type RegistrationErrorCode =
   (typeof REGISTRATION_ERROR_CODES)[keyof typeof REGISTRATION_ERROR_CODES];
-
-export const HELLOASSO_HOSTS = ['www.helloasso.com', 'helloasso.com'] as const;
-export const HELLOASSO_SANDBOX_HOSTS = ['www.helloasso-sandbox.com'] as const;
-
-/** `https` and a known HelloAsso host; the sandbox host only when asked. */
-export function isHelloAssoUrl(
-  raw: string,
-  options?: { readonly sandbox?: boolean },
-): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'https:') return false;
-  if (url.port !== '' || url.username !== '' || url.password !== '') {
-    return false;
-  }
-  const hosts: readonly string[] = options?.sandbox
-    ? [...HELLOASSO_HOSTS, ...HELLOASSO_SANDBOX_HOSTS]
-    : HELLOASSO_HOSTS;
-  return hosts.includes(url.hostname);
-}

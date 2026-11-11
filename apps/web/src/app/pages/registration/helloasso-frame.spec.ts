@@ -103,6 +103,9 @@ describe('HelloAssoFrame', () => {
     });
     fixture.detectChanges();
     expect(iframe()).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.box'),
+    ).toBeNull();
   });
 
   it('n’affiche aucun lien pour une url en http', () => {
@@ -127,7 +130,9 @@ describe('HelloAssoFrame', () => {
     );
   });
 
-  describe('hauteur', () => {
+  // Message handling is covered by the shared embed's spec; these cases check
+  // it is wired through the registration box.
+  describe('hauteur (via le composant partagé)', () => {
     it('vaut 750 px au départ puis suit le message de la bonne origine', () => {
       const { fixture, iframe } = render();
       expect(iframe()?.style.height).toBe('750px');
@@ -136,129 +141,21 @@ describe('HelloAssoFrame', () => {
       expect(iframe()?.style.height).toBe('1234px');
     });
 
-    it.each([{ height: 0 }, { height: 'abc' }, null])(
-      'ignore la hauteur inutilisable %j',
-      (data) => {
-        const { fixture, iframe } = render();
-        post('https://www.helloasso.com', data);
-        fixture.detectChanges();
-        expect(iframe()?.style.height).toBe('750px');
-      },
-    );
-
-    it('plafonne une hauteur démesurée à 20 000 px', () => {
-      const { fixture, iframe } = render();
-      post('https://www.helloasso.com', { height: 1e9 });
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('20000px');
-    });
-
-    it('ignore un message d’une autre origine', () => {
-      const { fixture, iframe } = render();
-      post('https://evil.test', { height: 5000 });
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('750px');
-    });
-
-    it('ignore un message de la bonne origine venant d’une autre fenêtre', () => {
-      const { fixture, iframe } = render();
-      post('https://www.helloasso.com', { height: 5000 }, window);
-      post('https://www.helloasso.com', { height: 5000 }, null);
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('750px');
-    });
-
-    it('revient à 750 px quand le widget change de page, puis suit sa nouvelle hauteur', () => {
+    it('revient à 750 px et remonte au formulaire quand le widget change de page', () => {
       const { fixture, iframe } = render();
       post('https://www.helloasso.com', { height: 1702 });
       fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('1702px');
+      const el = iframe();
+      if (!el) throw new Error('iframe absente');
+      const scroll = vi.fn();
+      el.scrollIntoView = scroll;
+      vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+        top: -900,
+      } as DOMRect);
       post('https://www.helloasso.com', { scrollToTop: true });
       fixture.detectChanges();
       expect(iframe()?.style.height).toBe('750px');
-      post('https://www.helloasso.com', { height: 980 });
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('980px');
-    });
-
-    describe('défilement au changement de page', () => {
-      function frameAt(el: HTMLIFrameElement | null, top: number) {
-        if (!el) throw new Error('iframe absente');
-        const scroll = vi.fn();
-        el.scrollIntoView = scroll;
-        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
-          top,
-        } as DOMRect);
-        return scroll;
-      }
-
-      it('remonte au haut du formulaire quand il est sorti de l’écran', () => {
-        const { iframe } = render();
-        const scroll = frameAt(iframe(), -900);
-        post('https://www.helloasso.com', { scrollToTop: true });
-        expect(scroll).toHaveBeenCalledWith({ block: 'start' });
-      });
-
-      it('ne défile pas quand le haut du formulaire est visible', () => {
-        const { iframe } = render();
-        const scroll = frameAt(iframe(), 120);
-        post('https://www.helloasso.com', { scrollToTop: true });
-        expect(scroll).not.toHaveBeenCalled();
-      });
-
-      it('remonte quand le haut du formulaire est sous l’en-tête fixe', () => {
-        const root = document.documentElement;
-        root.style.setProperty('scroll-padding-top', '96px');
-        try {
-          const { iframe } = render();
-          const scroll = frameAt(iframe(), 40);
-          post('https://www.helloasso.com', { scrollToTop: true });
-          expect(scroll).toHaveBeenCalledWith({ block: 'start' });
-        } finally {
-          root.style.removeProperty('scroll-padding-top');
-        }
-      });
-
-      it('ne défile pas sur un changement de page d’une autre origine', () => {
-        const { iframe } = render();
-        const scroll = frameAt(iframe(), -900);
-        post('https://evil.test', { scrollToTop: true });
-        expect(scroll).not.toHaveBeenCalled();
-      });
-
-      it('ne défile pas sur un simple message de hauteur', () => {
-        const { iframe } = render();
-        const scroll = frameAt(iframe(), -900);
-        post('https://www.helloasso.com', { height: 980 });
-        expect(scroll).not.toHaveBeenCalled();
-      });
-    });
-
-    it('ignore un changement de page d’une autre origine', () => {
-      const { fixture, iframe } = render();
-      post('https://www.helloasso.com', { height: 1702 });
-      post('https://evil.test', { scrollToTop: true });
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('1702px');
-    });
-
-    it('ignore un message d’achat', () => {
-      const { fixture, iframe } = render();
-      post('https://www.helloasso.com', { event: 'purchase' });
-      fixture.detectChanges();
-      expect(iframe()?.style.height).toBe('750px');
-    });
-
-    it('revient à 750 px quand le formulaire change, avec une seule iframe', () => {
-      const { fixture, root, iframe } = render();
-      post('https://www.helloasso.com', { height: 1234 });
-      fixture.detectChanges();
-      const other = 'https://www.helloasso.com/associations/pumas/other';
-      fixture.componentInstance.form.set({ ...FORM, widgetUrl: other });
-      fixture.detectChanges();
-      expect(iframe()?.getAttribute('src')).toBe(other);
-      expect(iframe()?.style.height).toBe('750px');
-      expect(root.querySelectorAll('iframe')).toHaveLength(1);
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
     });
 
     it('ignore la hauteur envoyée par le document du formulaire précédent', () => {
@@ -270,25 +167,13 @@ describe('HelloAssoFrame', () => {
       fixture.componentInstance.form.set({ ...FORM, widgetUrl: other });
       fixture.detectChanges();
       expect(iframe()).not.toBe(previous);
+      expect(iframe()?.getAttribute('src')).toBe(other);
       post('https://www.helloasso.com', { height: 1800 }, previousWindow);
       fixture.detectChanges();
       expect(iframe()?.style.height).toBe('750px');
       post('https://www.helloasso.com', { height: 1100 });
       fixture.detectChanges();
       expect(iframe()?.style.height).toBe('1100px');
-    });
-
-    it('n’écoute plus après la destruction : le même gestionnaire est retiré', () => {
-      const add = vi.spyOn(window, 'addEventListener');
-      const remove = vi.spyOn(window, 'removeEventListener');
-      const { fixture } = render();
-      const added = add.mock.calls.find(([type]) => type === 'message');
-      expect(added).toBeDefined();
-      fixture.destroy();
-      const removed = remove.mock.calls.find(([type]) => type === 'message');
-      expect(removed?.[1]).toBe(added?.[1]);
-      add.mockRestore();
-      remove.mockRestore();
     });
   });
 });

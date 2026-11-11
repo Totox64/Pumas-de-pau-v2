@@ -1,9 +1,4 @@
-import {
-  documentMeta,
-  frameHeight,
-  isPageChange,
-  salesEndPhrase,
-} from './registration-format';
+import { documentMeta, salesEndPhrase } from './registration-format';
 
 describe('formats de la page Inscription', () => {
   it('salesEndPhrase formate à l’heure du club', () => {
@@ -44,38 +39,5 @@ describe('formats de la page Inscription', () => {
     expect(documentMeta(doc(999_499))).toBe('PDF · 999 ko');
     expect(documentMeta(doc(999_999))).toBe('PDF · 1,0 Mo');
     expect(documentMeta(doc(1_000_000))).toBe('PDF · 1,0 Mo');
-  });
-
-  it('frameHeight ignore les hauteurs inutilisables et plafonne les valeurs démesurées', () => {
-    expect(frameHeight({ height: 912.4 })).toBe(913);
-    expect(frameHeight('{"height":900}')).toBe(900);
-    expect(frameHeight({ height: 1e9 })).toBe(20_000);
-    for (const bad of [
-      { height: 0 },
-      { height: -5 },
-      { height: NaN },
-      { height: 'abc' },
-      null,
-      'abc',
-      42,
-      {},
-    ]) {
-      expect(frameHeight(bad)).toBeNull();
-    }
-  });
-
-  it('isPageChange reconnaît le message de changement de page du widget', () => {
-    expect(isPageChange({ scrollToTop: true })).toBe(true);
-    expect(isPageChange('{"scrollToTop":true}')).toBe(true);
-    for (const other of [
-      { scrollToTop: false },
-      { scrollToTop: 'true' },
-      { height: 900 },
-      null,
-      'abc',
-      42,
-    ]) {
-      expect(isPageChange(other)).toBe(false);
-    }
   });
 });

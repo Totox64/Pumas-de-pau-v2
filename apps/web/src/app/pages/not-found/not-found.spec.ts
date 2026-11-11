@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { NotFound } from './not-found';
 
 describe('Page introuvable', () => {
-  function render(path = '/boutique?x=1'): HTMLElement {
+  function render(path = '/billetterie?x=1'): HTMLElement {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -31,8 +31,8 @@ describe('Page introuvable', () => {
   });
 
   it('cite l’adresse demandée, query comprise', () => {
-    const el = render('/boutique?x=1');
-    expect(el.querySelector('code')?.textContent).toBe('/boutique?x=1');
+    const el = render('/billetterie?x=1');
+    expect(el.querySelector('code')?.textContent).toBe('/billetterie?x=1');
   });
 
   it('propose un bouton Retour à l’accueil vers /', () => {

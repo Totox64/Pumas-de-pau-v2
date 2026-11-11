@@ -44,7 +44,7 @@ describe('PageTitleStrategy', () => {
 
   it('titre une route inconnue « Page introuvable »', async () => {
     const { harness, title } = await setup();
-    await harness.navigateByUrl('/boutique');
+    await harness.navigateByUrl('/billetterie');
     expect(title.getTitle()).toBe('Page introuvable · Pumas de Pau');
   });
 });

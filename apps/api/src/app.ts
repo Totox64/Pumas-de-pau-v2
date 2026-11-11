@@ -11,6 +11,7 @@ import { profileRoute } from './routes/profile';
 import { socialRoute } from './routes/social';
 import { publicEventsRoute } from './routes/public-events';
 import { publicRegistrationRoute } from './routes/public-registration';
+import { publicShopRoute } from './routes/public-shop';
 
 /**
  * Factory for the `api` Worker's Hono application (single Worker, DT-011).
@@ -22,10 +23,12 @@ import { publicRegistrationRoute } from './routes/public-registration';
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
- * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`, `/api/public/events`,
- * `/api/public/registration`, `/api/public/registration/documents`), a **same-origin**
- * topology: the Worker answers `<host>/api/*` (DT-024) behind the same public
- * origin as the front end (Cloudflare Pages). No CORS, `SameSite=Lax` session cookie kept (DT-021).
+ * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`,
+ * `/api/public/events`, `/api/public/registration`,
+ * `/api/public/registration/documents`, `/api/public/shop`), a
+ * **same-origin** topology: the Worker answers `<host>/api/*` (DT-024)
+ * behind the same public origin as the front end (Cloudflare Pages). No
+ * CORS, `SameSite=Lax` session cookie kept (DT-021).
  */
 export function createApp(): Hono<AppEnv> {
   const app = new Hono<AppEnv>().basePath('/api');
@@ -41,6 +44,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', socialRoute);
   app.route('/', publicEventsRoute);
   app.route('/', publicRegistrationRoute);
+  app.route('/', publicShopRoute);
 
   return app;
 }

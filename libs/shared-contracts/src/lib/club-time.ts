@@ -31,12 +31,48 @@ export function clubNow(now: Date = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
+const MINUTE_MS = 60_000;
+
+/**
+ * Club offset from UTC at `instant`, in ms. `clubNow` has minute precision
+ * and Paris offsets are whole hours: compare against the floored instant.
+ */
+function clubOffsetAt(instant: number): number {
+  const floored = Math.floor(instant / MINUTE_MS) * MINUTE_MS;
+  return new Date(`${clubNow(new Date(floored))}:00Z`).getTime() - floored;
+}
+
+/**
+ * Instant of a club wall-clock time, `YYYY-MM-DDTHH:mm[:ss[.sss]]` without
+ * offset. The offset is measured at the real instant, so a second pass
+ * corrects times near a DST change; a time skipped by the spring change lands
+ * one hour later. `RangeError` when the text is not such a time.
+ */
+export function clubInstant(local: string): Date {
+  const asUtc = new Date(`${local}Z`).getTime();
+  // `Date` rolls an impossible day (30 February) over to the next month:
+  // the round trip must give back the same date and time.
+  if (
+    !LOCAL_DATE_TIME.test(local) ||
+    Number.isNaN(asUtc) ||
+    new Date(asUtc).toISOString().slice(0, 16) !== local.slice(0, 16)
+  ) {
+    throw new RangeError('unreadable club time');
+  }
+  const first = clubOffsetAt(asUtc);
+  return new Date(asUtc - clubOffsetAt(asUtc - first));
+}
+
 /** Today's club date, `YYYY-MM-DD`. */
 export function clubToday(now: Date = new Date()): string {
   return clubNow(now).slice(0, 10);
 }
 
-/** Adds `days` (possibly negative) to a `YYYY-MM-DD` date; UTC arithmetic, no DST effect. */
+/**
+ * Adds `days` (possibly negative) to a `YYYY-MM-DD` date; UTC arithmetic, no
+ * DST effect.
+ */
 export function addDays(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day + days))
