@@ -2,7 +2,7 @@
 
 ## Résumé
 Le produit est servi sur deux hôtes par environnement : une **vitrine**
-publique (`apps/web`, page d'accueil, calendrier, inscription et boutique du club dans un cadre
+publique (`apps/web`, page d'accueil, calendrier, inscription, boutique et partenaires du club dans un cadre
 commun en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
 (`apps/club`, l'application PWA), chacun avec son projet Pages, le Worker
 `/api/*` étant routé sur les deux.
@@ -15,8 +15,9 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
 DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
-partagé), DT-055 et DT-056 (inscription), DT-057 (boutique) ; accueil : DF-014 ;
-calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
+partagé), DT-055 et DT-056 (inscription, documents publics), DT-057 (boutique) ;
+accueil : DF-014 ; calendrier : DF-015 ; inscription : DF-017 ; boutique :
+DF-018 ; partenaires : DF-019.
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -27,8 +28,8 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
 - **Projets Nx** : `club` (`apps/club`, ex-application unique, PWA) et `web`
   (`apps/web`, sans PWA, donc non installable).
 - **Vitrine** : cadre commun (shell) + pages routées en lazy loading. Routes :
-  `''` (accueil), `/calendrier`, `/inscription`, `/boutique`, `/mentions-legales`,
-  `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
+  `''` (accueil), `/calendrier`, `/inscription`, `/boutique`, `/partenaires`,
+  `/mentions-legales`, `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
   redirigées.
 - **Cadre commun** (`app.html`) : lien d'évitement « Aller au contenu » (donne
   le focus à `<main id="contenu">`), en-tête (`shell/site-header`), `<main
@@ -42,7 +43,8 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué ; il
-  compte aujourd'hui « Accueil », « Calendrier », « Inscription » et « Boutique ». Une entrée est active selon
+  compte aujourd'hui « Accueil », « Calendrier », « Inscription », « Boutique » et « Partenaires »
+  (dernière). Une entrée est active selon
   le chemin exact, sans tenir compte des paramètres de requête, matriciels ni
   du fragment (`/calendrier?equipe=…` garde « Calendrier » actif, DT-050).
 - **Titres d'onglet** : `PageTitleStrategy` compose « <Page> · <nom du club> »
@@ -92,6 +94,32 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   ventes et lien de secours ; états chargement, ouverte, fermée, indisponible.
   Détail, procédure du bureau (clé API, publication) et vérifications à faire
   dans [boutique.md](boutique.md).
+- **Partenaires** (`pages/partners/`, DF-019) : `/partenaires`, entrée de menu
+  « Partenaires » en dernière position (aucun rappel sur l'accueil).
+  - **Structure** : titre `h1` « Partenaires » et phrase de remerciement ; deux
+    groupes, « Nos partenaires » (Ville de Pau, Département des
+    Pyrénées-Atlantiques, Office municipal des sports de Pau) et « Les mentions
+    spéciales » (Pharmacie Lafayette, Totem, Lisa Richard ostéopathe) ; puis
+    l'encart « Devenir partenaire ». Chaque partenaire est un logo seul,
+    cliquable, qui ouvre son site dans un nouvel onglet (`noopener noreferrer`) ;
+    le nom ne sert que de texte alternatif. Un groupe vide n'est pas affiché.
+  - **Liste dans le code** : `partners.data.ts` (`DEFAULT_PARTNER_GROUPS`, jeton
+    `PARTNER_GROUPS`), l'ordre du tableau est l'ordre d'affichage. Chaque entrée :
+    `name`, `url`, `logo`, `width`, `height` (taille intrinsèque du fichier, pour
+    éviter le décalage de mise en page). Les logos sont auto-hébergés sous
+    `apps/web/public/brand/partners/` (DT-006).
+  - **Encart « Devenir partenaire »** : l'e-mail du club (`SITE_DATA`, lien
+    `mailto:`) et les documents du dossier de partenariat, rendus par le composant
+    partagé `shared/document-links/` (libellé, type, taille). La page appelle
+    `GET /api/public/partnership/documents` une fois à l'ouverture
+    (`PartnershipApi`). États : dossier présent → e-mail et liens de
+    téléchargement ; dossier absent, liste vide ou API en erreur → phrase d'e-mail
+    seule, sans message d'erreur ; e-mail absent de `SITE_DATA` et aucun dossier →
+    l'encart disparaît.
+  - **Documents** : mêmes routes et même magasin que les documents d'inscription
+    (module `apps/api/src/public-documents/`, voir [inscription.md](inscription.md)),
+    sur le préfixe R2 `partnership/` ; codes d'erreur `PARTNERSHIP_DOCUMENT_NOT_FOUND`
+    et `PARTNERSHIP_STORAGE_UNAVAILABLE`.
 - **Intégration HelloAsso partagée** : Inscription et Boutique affichent
   HelloAsso par le même composant `shared/helloasso-embed/` (seule iframe de la
   vitrine, source vérifiée, hauteur suivie depuis le widget), chaque page
@@ -171,14 +199,18 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
 - **Données du site** (`shared/site-data.ts`, jeton `SITE_DATA`, valeur
   par défaut `DEFAULT_SITE_DATA`) : nom du club, ligne d'identité
   (`disciplines`), lien de carte (`mapUrl`), adresse, e-mail, URL
-  Facebook/Instagram, fédérations (FFBS, LNA, avec logo) et partenaires. Un
+  Facebook/Instagram, fédérations (FFBS, LNA, avec logo). Un
   champ optionnel absent masque son bloc. Le nom du club alimente aussi
   l'en-tête et le titre d'onglet. Adresse, lien de carte, e-mail et URL
-  Facebook/Instagram sont renseignés ; la liste des partenaires est encore vide (bloc masqué). Ces
+  Facebook/Instagram sont renseignés. Les partenaires ne font pas partie de
+  `SITE_DATA` : ils vivent dans `partners.data.ts`. Ces
   données vivent dans le code (DT-007). Les icônes Facebook et
   Instagram sont des SVG auto-hébergés (`shared/brand-icons.ts`), enregistrés
   dans `MatIconRegistry` au démarrage (`provideBrandIcons()` dans
   `app.config.ts`) et rendus par `<mat-icon svgIcon>` (DT-030).
+- **Pied de page** : il porte les fédérations (FFBS, LNA), les coordonnées du
+  club et les réseaux sociaux ; les partenaires sont sur la page
+  `/partenaires` (DT-007).
 - **Liens légaux** : le pied de page lie « Mentions légales » et
   « Confidentialité » dans `<nav aria-label="Informations légales">`, à côté
   du copyright « © <année> Pumas de Pau ». Les pages légales et la page
@@ -199,14 +231,16 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
 - **Page introuvable** : la route `**` affiche « Page introuvable », cite
   l'adresse demandée et propose un retour à l'accueil. C'est un soft 404
   (SPA : le statut HTTP reste celui du fichier servi).
-- **Assets de marque** : `apps/web/public/brand/` (logos FFBS et LNA) est copié
+- **Assets de marque** : `apps/web/public/brand/` (logos FFBS, LNA et partenaires) est copié
   à la racine du build et servi sous `/brand/`. Une entrée sans `logo` dans
   les données est affichée sous forme de sigle ; un fichier référencé mais
   absent donne une image cassée. Le garde-fou `self-hosted-assets.spec.ts`
   fait échouer les tests si un fichier source de la vitrine charge une
   ressource tierce (URL absolue ou sans protocole dans `src`, `url()`,
-  `<link href>`, `@import`) ou si un logo des données n'est pas servi par le
-  site (DT-006).
+  `<link href>`, `@import`) ou si un logo des données (fédérations, partenaires) n'est pas servi par le
+  site (fichier absent de `public/`) ; il refuse aussi qu'un logo SVG
+  référence une ressource externe (`<script>`, `<image>`, `<foreignObject>`,
+  `href`/`url()` absolus) (DT-006).
 - **Bouton « Espace club »** : l'URL est calculée au runtime par
   `clubUrlFor(hostname)` (`apps/web/src/app/club-url.ts`), qui insère `club`
   avant le label `pumasdepau` (`dev.pumasdepau.x` -> `dev.club.pumasdepau.x`).
@@ -255,12 +289,30 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   dans le texte alternatif du logo de l'accueil, dans le `<title>` de `apps/web/src/index.html`
   (affiché avant le démarrage de l'application) et dans la section « Propriété
   intellectuelle et crédits » de `legal-notice.content.ts` : les mettre à jour
-  aussi. Un partenaire = une entrée `{ name, shortName, url, logo? }` dans `partners`
-  et, s'il a un logo, son fichier sous `apps/web/public/brand/partners/` (sans
-  logo, il s'affiche en sigle). L'identité juridique (dénomination, siège à
+  aussi. L'identité juridique (dénomination, siège à
   Pau, SIREN, RNA, directeur de la publication) n'est pas une donnée du cadre :
   elle se modifie dans `legal-notice.content.ts` et `privacy-policy.content.ts`
   (le siège diffère de l'adresse du terrain affichée en pied de page).
+- **Ajouter un partenaire** : (1) déposer son logo sous
+  `apps/web/public/brand/partners/` (PNG, JPG ou SVG ; un SVG ne doit contenir ni
+  script, ni image, ni référence externe) ; (2) ajouter une entrée `{ name, url,
+  logo, width, height }` dans le groupe voulu de `partners.data.ts`, à la
+  position d'affichage souhaitée (`logo` commence par `/brand/partners/`, `url`
+  par `https://`, `width` et `height` sont la taille réelle du fichier). Le test
+  `self-hosted-assets.spec.ts` échoue si le fichier du logo est absent ou si un
+  SVG est dangereux ; `partners.data.spec.ts` fixe l'ordre et le format des
+  entrées (à mettre à jour avec la liste). Retirer un partenaire : supprimer
+  l'entrée et le fichier.
+- **Déposer le dossier de partenariat** : placer le fichier sous le préfixe
+  `partnership/` du bucket `MEDIA` (`pumas-media-<env>`), à plat, extensions
+  `pdf`, `zip`, `docx` ou `odt`, 20 fichiers au plus. Le nom du fichier sans
+  extension est le libellé affiché : le nommer comme il doit se lire (ex.
+  `Dossier de partenariat.pdf`). Visible dans les 5 minutes ; tant qu'aucun
+  fichier n'est déposé, l'encart ne montre que l'e-mail. Le tableau de bord
+  Cloudflare (R2) est la voie normale en environnement réel. En local,
+  `wrangler r2 object put --local` (wrangler 4.123) enregistre une clé contenant
+  des espaces encodée (`%20` littéral) : tester avec un nom de fichier sans
+  espace.
 - **Compléter une page légale** : remplacer le marqueur « [à compléter : durées
   par catégorie de données] » de `privacy-policy.content.ts` une fois les
   durées validées par le bureau.
@@ -292,7 +344,12 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   apparaissent après deux appels d'API, avec leur état de chargement.
 - Pages légales en brouillon : durées de conservation à compléter (PO-T12) et
   validation du bureau requise avant publication.
-- Partenaires du pied de page encore inconnus (bloc masqué).
+- **Partenaires** : deux liens conservés tels quels (relevé du 2026-11-11) :
+  `https://www.pau.fr/accueil` a répondu 404 à un script et
+  `https://www.totem-vision.com` présentait un certificat TLS ne correspondant
+  pas au domaine ; à revérifier dans un navigateur. Ajout, retrait ou changement
+  de logo passent par une livraison ; le dossier de partenariat est déposé à la
+  main dans R2 (pas d'envoi depuis l'espace club).
 - Page introuvable en soft 404 (statut HTTP non 404).
 - Aucune redirection des anciennes URL de l'application vers l'espace club.
 - La dérivation de l'URL club suppose le label `pumasdepau` dans le hostname.
@@ -304,25 +361,29 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
 - `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
-  `content-blocks.*` ; `helloasso-embed/` : `helloasso-embed.*`,
+  `content-blocks.*` ; `document-links/` : `document-links.*`,
+  `document-meta.ts` ; `styles/_content-section.scss` ; `helloasso-embed/` : `helloasso-embed.*`,
   `widget-message.ts` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
-  `public-events-api.ts`, `shop-api.ts`, `api-base-url.ts`)
+  `public-events-api.ts`, `shop-api.ts`, `partnership-api.ts`, `api-base-url.ts`)
 - `apps/web/src/app/pages/` (`home` : `home.*`, `news-section.*`,
   `week-section.*`, `week-days.ts`, `post-date.ts` ; `registration` : voir
   [inscription.md](inscription.md) ; `shop` : voir [boutique.md](boutique.md) ;
-  `calendar` :
+  `partners` : `partners-page.*`, `partners.data.ts` ; `calendar` :
   `calendar-page.*`, `calendar-grid.*`, `calendar-state.ts`, `day-list.*`,
   `event-detail-dialog.*` ; `legal` ; `not-found`)
 - API et contrats : `apps/api/src/routes/public-events.ts`,
+  `apps/api/src/routes/public-partnership.ts`,
+  `apps/api/src/public-documents/`,
+  `libs/shared-contracts/src/lib/public-documents.ts`, `partnership.ts`,
   `libs/shared-contracts/src/lib/public-events.ts`, `calendar.ts`, `social.ts`
-- `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`,
+- `apps/web/public/brand/` (+ `partners/`), `apps/web/src/app/self-hosted-assets.spec.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`
 - `apps/club/`, `libs/theme/`, `libs/event-calendar/src/lib/` (`month-weeks.ts`,
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-057, DF-014, DF-015, DF-017, DF-018
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-057, DF-014, DF-015, DF-017, DF-018, DF-019
 
 Dernière mise à jour : 2026-11-11

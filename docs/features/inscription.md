@@ -70,8 +70,14 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
 
 ### Documents (`GET /api/public/registration/documents[/:fileName]`)
 - Les documents sont les objets du préfixe `registration/` du bucket `MEDIA`
-  (`pumas-media-<env>`), sans sous-dossier. `registration/documents.ts` les liste
-  et les sert.
+  (`pumas-media-<env>`), sans sous-dossier. Le magasin est un module générique,
+  `apps/api/src/public-documents/` : `documents.ts` (liste, ouverture,
+  validation du nom), `sources.ts` (les préfixes R2 publics :
+  `REGISTRATION_DOCUMENTS`, `PARTNERSHIP_DOCUMENTS`) et `routes.ts`
+  (`publicDocumentsRoutes({ path, source, notFoundCode, storageUnavailableCode })`).
+  `public-registration.ts` monte `publicDocumentsRoutes` sur
+  `/public/registration/documents` ; la page Partenaires de la vitrine réutilise
+  le même module sur `partnership/` (voir [vitrine.md](vitrine.md)).
 - **Libellé** = nom du fichier sans extension, tel quel. Extensions admises :
   `pdf`, `zip`, `docx`, `odt` ; 20 documents au plus (les autres fichiers sont
   ignorés).
@@ -83,12 +89,14 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   extension refusée) ou inconnu donne 404 `REGISTRATION_DOCUMENT_NOT_FOUND` ; rien
   hors du préfixe n'est lu.
 
-### Contrat partagé (`libs/shared-contracts/src/lib/registration.ts`)
-`PublicRegistrationDto` (`{ status: 'open', forms }` ou `{ status: 'closed' }`),
+### Contrat partagé
+`libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto` (`{ status: 'open', forms }` ou `{ status: 'closed' }`),
 `PublicRegistrationFormDto` (`slug`, `title`, `url`, `widgetUrl`, `salesEndAt?`
-en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
-`extension`, `sizeBytes`), `REGISTRATION_ERROR_CODES`,
-`REGISTRATION_DOCUMENT_EXTENSIONS`, `REGISTRATION_DOCUMENTS_MAX` (20). Le
+en ISO 8601 UTC), `REGISTRATION_ERROR_CODES` (dont les deux codes de
+documents). `libs/shared-contracts/src/lib/public-documents.ts`, commun aux
+documents d'inscription et de partenariat : `PublicDocumentDto` (`fileName`,
+`label`, `extension`, `sizeBytes`), `PublicDocumentsResponse`,
+`PUBLIC_DOCUMENT_EXTENSIONS`, `PUBLIC_DOCUMENTS_MAX` (20). Le
 contrôle d'hôte `isHelloAssoUrl` (`helloasso.ts` du contrat) est partagé entre
 Worker et vitrine, et avec la Boutique.
 
@@ -117,7 +125,8 @@ Worker et vitrine, et avec la Boutique.
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
   paragraphes, listes, références à `SITE_DATA`).
 - **Documents** : `RegistrationDocuments` insère la liste (libellé, extension,
-  taille) à la suite de « Avant de vous inscrire ». La section est absente
+  taille, rendue par le composant partagé `shared/document-links/` avec
+  `documentMeta`, aussi utilisé par la page Partenaires) à la suite de « Avant de vous inscrire ». La section est absente
   seulement si la liste est vide ; pendant le chargement elle montre son titre
   « Documents à télécharger » et un squelette, et si la liste est indisponible ce
   titre et « Les documents sont indisponibles pour le moment. ».
@@ -215,8 +224,9 @@ curl http://localhost:8787/api/public/registration/documents
   `libs/shared-contracts/src/lib/helloasso.ts` (+ spec), export dans
   `libs/shared-contracts/src/index.ts`.
 - API : `apps/api/src/routes/public-registration.ts` (monté dans
-  `apps/api/src/app.ts`), `apps/api/src/registration/` (`forms.ts`,
-  `documents.ts`), `apps/api/src/helloasso/` (`client.ts`,
+  `apps/api/src/app.ts`), `apps/api/src/registration/forms.ts`,
+  `apps/api/src/public-documents/` (`documents.ts`, `sources.ts`, `routes.ts`,
+  partagé avec la page Partenaires), `apps/api/src/helloasso/` (`client.ts`,
   `kv-write-breaker.ts`, partagés avec la Boutique),
   `apps/api/src/http/edge-cache.ts` (cache de bord partagé avec le relais
   social).
@@ -226,6 +236,8 @@ curl http://localhost:8787/api/public/registration/documents
   `helloasso-frame.*`, `registration-documents.*`, `registration-format.ts`,
   `registration.content.ts`), `apps/web/src/app/core/api/registration-api.ts`,
   `apps/web/src/app/shared/content/` (`content-blocks.*`, `content-model.ts`),
+  `apps/web/src/app/shared/document-links/` (`document-links.*`,
+  `document-meta.ts`), `apps/web/src/app/shared/styles/_content-section.scss`,
   `apps/web/src/app/shared/helloasso-embed/` (`helloasso-embed.*`,
   `widget-message.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
   `app.routes.ts`, entrée dans
