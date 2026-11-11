@@ -17,6 +17,10 @@ et payées), DT-050 (page dans le cadre commun), DT-049 (relais Meta, même
 principe de relais public), DT-002 (quota d'écritures KV).
 
 ## Comment ça marche
+Les parties **partagées avec [Inscription](inscription.md)** (client HelloAsso,
+disjoncteur KV, contrôle d'hôte, iframe, garde-fou) sont décrites ici une seule
+fois ; la page Inscription s'y réfère.
+
 - **Client HelloAsso** (`apps/api/src/helloasso/client.ts`) : partagé avec la
   page Inscription (DT-054), il prend le type de formulaire en paramètre
   (`Shop` ici, `Membership` pour Inscription). Il demande un jeton OAuth2
@@ -32,7 +36,11 @@ principe de relais public), DT-002 (quota d'écritures KV).
   « Public » ayant un slug, du plus récent (date de création) au plus ancien,
   on écarte ceux dont la date de fin est passée, puis on retient le premier
   dont la fenêtre de vente (dates de début et de fin du détail) contient
-  l'instant présent. Aucun : état « fermé ». Les URL de la boutique et de son
+  l'instant présent. Sans date de création, un formulaire passe en dernier
+  (égalité départagée par le slug). Les détails sont lus dans cet ordre jusqu'à
+  la première boutique ouverte ; un détail illisible fait échouer toute la
+  lecture (pas de repli sur une boutique plus ancienne). Aucun : état
+  « fermé ». Les URL de la boutique et de son
   widget doivent être en `https` sur un hôte HelloAsso (`isHelloAssoUrl`, le
   contrôle d'hôte du contrat partagé avec Inscription), sinon la boutique
   retenue est refusée et l'échec est gardé comme un échec persistant.
@@ -70,8 +78,9 @@ principe de relais public), DT-002 (quota d'écritures KV).
   composant partagé avec la page Inscription, seul endroit du code de la
   vitrine autorisé à créer une iframe ; la page Boutique la charge dès son
   ouverture, sans clic préalable (arbitrage DT-006). `src` est exactement le
-  `widgetUrl` reçu, après nouvelle vérification de l'hôte côté vitrine (hôte
-  refusé : page « indisponible », sans cadre) ; `allow="payment"`, sans
+  `widgetUrl` reçu, après nouvelle vérification de l'hôte côté vitrine
+  (`isHelloAssoUrl` ; l'hôte du bac à sable y est admis, l'API ayant déjà
+  tranché selon son origine configurée ; hôte refusé : page « indisponible », sans cadre) ; `allow="payment"`, sans
   `sandbox` ; la hauteur suit les messages `height` envoyés par le widget
   (fenêtre de l'iframe et origine contrôlées, bornée à 20 000 px), 750 px par
   défaut. L'encart et le lien de secours appartiennent à la page.
