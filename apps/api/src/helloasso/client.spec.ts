@@ -312,6 +312,26 @@ describe('client HelloAsso', () => {
       );
     });
 
+    it('ramène à null un champ mal typé sans faire échouer la liste', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse({
+          data: [
+            FORM,
+            { ...FORM, formSlug: 7, title: 123, url: {}, widgetFullUrl: [] },
+          ],
+        }),
+      );
+
+      const forms = await fetchPublicForms(SIMPLE_CONFIG, 'tok', 'Shop');
+
+      expect(forms[1]).toMatchObject({
+        formSlug: null,
+        title: null,
+        url: null,
+        widgetFullUrl: null,
+      });
+    });
+
     it('renvoie une liste vide quand data est vide', async () => {
       fetchMock.mockResolvedValue(jsonResponse({ data: [] }));
       await expect(
@@ -487,18 +507,6 @@ describe('client HelloAsso', () => {
         persistent: true,
       });
     });
-
-    it.each(['formSlug', 'title', 'url', 'widgetFullUrl'])(
-      'un item dont %s n’est pas une chaîne est persistant',
-      async (field) => {
-        fetchMock.mockResolvedValue(
-          jsonResponse({ data: [{ ...FORM, [field]: 42 }] }),
-        );
-        await expect(
-          fetchPublicForms(CONFIG, 'tok', 'Membership'),
-        ).rejects.toMatchObject({ persistent: true });
-      },
-    );
 
     it.each([['x'], [null], [[1]]])(
       'un item qui n’est pas un objet (%j) est persistant',

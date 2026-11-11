@@ -167,15 +167,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// A field of any other type reads as absent: each caller decides which fields
+// it requires, so a malformed form never fails a list it would not be served
+// from (DT-057).
 function nullableString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
-}
-
-/** A string, or `null` when absent; any other type is unexpected. */
-function optionalString(value: unknown, step: string): string | null {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'string') throw unexpectedPayload(step);
-  return value;
 }
 
 function authorized(token: string): RequestInit {
@@ -224,11 +220,11 @@ export async function fetchPublicForms(
     if (!isObject(item)) throw unexpectedPayload(step);
     const meta = item['meta'];
     return {
-      formSlug: optionalString(item['formSlug'], step),
-      title: optionalString(item['title'], step),
+      formSlug: nullableString(item['formSlug']),
+      title: nullableString(item['title']),
       state: nullableString(item['state']),
-      url: optionalString(item['url'], step),
-      widgetFullUrl: optionalString(item['widgetFullUrl'], step),
+      url: nullableString(item['url']),
+      widgetFullUrl: nullableString(item['widgetFullUrl']),
       endDate: nullableString(item['endDate']),
       createdAt: isObject(meta) ? nullableString(meta['createdAt']) : null,
     };

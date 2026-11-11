@@ -290,10 +290,15 @@ describe('GET /api/public/registration (relais public HelloAsso)', () => {
     ]);
   });
 
-  it.each(['formSlug', 'title', 'url', 'widgetFullUrl'])(
-    'répond 502 (échec persistant, 3600 s) quand un formulaire listé n’a pas de %s',
-    async (field) => {
-      list = [{ ...listItem('new', 'Inscription'), [field]: undefined }];
+  it.each(
+    ['formSlug', 'title', 'url', 'widgetFullUrl'].flatMap((field) => [
+      [field, undefined],
+      [field, 42],
+    ]),
+  )(
+    'répond 502 (échec persistant, 3600 s) quand le %s d’un formulaire listé vaut %j',
+    async (field, value) => {
+      list = [{ ...listItem('new', 'Inscription'), [field]: value }];
       const putSpy = vi.spyOn(cache, 'put');
       const res = await run();
       expect(res.status).toBe(502);
