@@ -49,14 +49,16 @@ compatibility_date = "2026-08-16"
 #    En local : apps/api/.dev.vars (gitignore). Absent, GET /api/social/posts
 #    repond 503 « non configure ». Les identifiants de la Page Facebook et du
 #    compte Instagram professionnel du club sont publics : ils vont en [vars].
-# ── Relais des inscriptions HelloAsso (src/registration, DT-055).
+# ── Relais HelloAsso des pages Inscription et Boutique (src/helloasso,
+#    client partage ; src/registration, DT-055 ; src/shop, DT-057).
 #    HELLOASSO_CLIENT_ID et HELLOASSO_CLIENT_SECRET sont des SECRETS Worker par
 #    env (meme regle que SESSION_SECRET), jamais en clair dans [env.*.vars] :
 #      wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>
 #      wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>
 #    En local : apps/api/.dev.vars (gitignore). Absents, GET
-#    /api/public/registration repond 503 « non configure ». Le slug de
-#    l'organisation et l'origine de l'API sont publics : ils vont en [vars].
+#    /api/public/registration et GET /api/public/shop repondent 503 « non
+#    configure ». Le slug de l'organisation et l'origine de l'API sont
+#    publics : ils vont en [vars].
 #    Seule l'origine d'API HelloAsso de production (https://api.helloasso.com)
 #    ou de sandbox (https://api.helloasso-sandbox.com) est acceptee ; toute
 #    autre valeur donne 503 « non configure ».

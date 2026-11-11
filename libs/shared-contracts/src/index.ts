@@ -16,3 +16,4 @@ export * from './lib/calendar';
 export * from './lib/public-events';
 export * from './lib/helloasso';
 export * from './lib/registration';
+export * from './lib/shop';
