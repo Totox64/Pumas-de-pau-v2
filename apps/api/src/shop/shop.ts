@@ -4,6 +4,7 @@ import {
   fetchAccessToken,
   fetchFormDetail,
   fetchPublicForms,
+  HELLOASSO_FORMS_PAGE_SIZE,
   helloAssoConfig,
   HelloAssoUpstreamError,
   isAhead,
@@ -165,7 +166,15 @@ async function selectShop(
   token: string,
   now: Date,
 ): Promise<Selection> {
-  const forms = selectionOrder(await fetchPublicForms(config, token, 'Shop'));
+  const listing = await fetchPublicForms(config, token, 'Shop');
+  // Only the first page is read and HelloAsso does not guarantee its order: a
+  // full page may leave the newest shop out, so make it visible in the logs.
+  if (listing.length >= HELLOASSO_FORMS_PAGE_SIZE) {
+    console.error(
+      `shop: page de ${HELLOASSO_FORMS_PAGE_SIZE} boutiques pleine, la plus récente peut manquer`,
+    );
+  }
+  const forms = selectionOrder(listing);
   // Earliest start of a newer shop skipped as not yet on sale.
   let nextStart: Date | null = null;
   for (const form of forms) {

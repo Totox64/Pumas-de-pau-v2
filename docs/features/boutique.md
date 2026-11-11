@@ -135,11 +135,12 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
    l'heure (délai du cache), plus tôt si la fin des ventes arrive avant. Une
    boutique déjà publique dont les ventes n'ont pas commencé apparaît dès leur
    début. Sans date de fin des ventes, la page n'annonce aucune date.
-4. **Fermer une campagne** : mettre la boutique hors ligne ou lui donner une
-   fin des ventes passée ; la page affiche « fermée » au plus tard dans
-   l'heure. Si plusieurs boutiques sont ouvertes, seule la plus récente
-   s'affiche : une nouvelle boutique publique remplace l'ancienne à
-   l'expiration du cache.
+4. **Fermer une campagne** : mettre la boutique hors ligne (ou en privé) ; une
+   fin des ventes passée la ferme aussi, mais elle reste alors publique et
+   compte dans les 20 boutiques lues (voir les limites). La page affiche
+   « fermée » au plus tard dans l'heure. Si plusieurs boutiques sont
+   ouvertes, seule la plus récente s'affiche : une nouvelle boutique publique
+   remplace l'ancienne à l'expiration du cache.
 
 ## Périmètre & limites connues
 - Pas de catalogue, de panier, de paiement, de stock ni de commande sur le
@@ -151,6 +152,11 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
   1 h. Pour rétablir la page sans attendre (clé corrigée, nouvelle campagne),
   supprimer la clé `shop:v1` comme `registration:v1` dans la procédure
   « Forcer le rafraîchissement » d'[Inscription](inscription.md).
+- Seule la première page de la liste HelloAsso est lue (20 boutiques
+  publiques), et son ordre n'est pas garanti : au-delà de 20 boutiques
+  publiques, la plus récente peut manquer. Le Worker journalise alors
+  `shop: page de 20 boutiques pleine, la plus récente peut manquer` ; passer
+  les anciennes campagnes hors ligne ou en privé (étape 4) évite le cas.
 - La page ne se rafraîchit pas seule : un onglet resté ouvert garde son état.
 - La politique de confidentialité déclare l'intégration HelloAsso des pages
   Boutique et Inscription (mise à jour du 11 novembre 2026) ; ce texte reste

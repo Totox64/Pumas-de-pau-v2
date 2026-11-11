@@ -110,7 +110,8 @@ Worker et vitrine, et avec la Boutique.
   partagé `HelloAssoEmbed` (`shared/helloasso-embed/`) : contrôle d'hôte,
   hauteur, changement de page du widget et garde-fou sont décrits une seule
   fois dans [Boutique](boutique.md#comment-ça-marche). Chaque changement de
-  formulaire y crée une iframe neuve.
+  formulaire crée une iframe neuve : un message tardif du formulaire
+  précédent est ignoré.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
   de vous inscrire », « Après le paiement », « Une question ? »), rendu par le
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :

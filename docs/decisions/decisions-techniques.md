@@ -1041,8 +1041,9 @@ courant**, pas l'historique du raisonnement.
   plus ancienne quand un détail échoue (campagne passée montrée) ; attribut `sandbox` sur
   l'iframe (paiement 3-D Secure).
 - **Impact** : une nouvelle boutique publique sans date de début remplace aussitôt la
-  précédente ; 22 sous-requêtes au plus par rafraîchissement ; widget, paiement et cookies sont
-  à constater sur l'env déployé (`boutique.md`).
+  précédente ; une page de 20 lue (22 sous-requêtes au plus), ordre non garanti : au-delà de 20
+  boutiques publiques la plus récente peut manquer (journalisé), le bureau retire les anciennes ;
+  widget, paiement et cookies sont à constater sur l'env déployé (`boutique.md`).
 
 ---
 

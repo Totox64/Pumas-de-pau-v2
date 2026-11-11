@@ -126,6 +126,29 @@ describe('loadShop (boutique HelloAsso en cours, cache KV)', () => {
     expect(ttlOfLastPut(put)).toBe(3600);
   });
 
+  it('signale une page de 20 boutiques pleine : la plus récente peut manquer', async () => {
+    const forms = Array.from({ length: 20 }, (_, i) =>
+      listed(`b${String(i).padStart(2, '0')}`),
+    );
+    helloAssoFetch({ forms, details: { b00: OPEN_DETAIL } });
+    const { env } = makeEnv();
+
+    await loadShop(env, NOW);
+
+    expect(errors).toHaveBeenCalledWith(
+      'shop: page de 20 boutiques pleine, la plus récente peut manquer',
+    );
+  });
+
+  it('ne signale rien sous 20 boutiques', async () => {
+    helloAssoFetch({ forms: [listed('a')], details: { a: OPEN_DETAIL } });
+    const { env } = makeEnv();
+
+    await loadShop(env, NOW);
+
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('une boutique ouverte : titre, urls et fin des ventes, rien d’autre', async () => {
     helloAssoFetch({
       forms: [listed('maillots')],
