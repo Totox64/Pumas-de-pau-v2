@@ -19,6 +19,7 @@ import { environment } from '../../../environments/environment';
 import {
   frameHeight,
   HELLOASSO_FRAME_DEFAULT_HEIGHT,
+  isPageChange,
 } from './registration-format';
 
 /** Embeds a HelloAsso form widget; the only iframe allowed in the app. */
@@ -71,8 +72,28 @@ export class HelloAssoFrame {
         const source = this.iframe()?.nativeElement.contentWindow;
         if (!source || event.source !== source) return;
         if (event.origin !== new URL(this.form().widgetUrl).origin) return;
+        // The widget measures at least the iframe's height, so it never
+        // reports a shorter page: reset to the default height so it measures
+        // again.
+        if (isPageChange(event.data)) {
+          this.height.set(HELLOASSO_FRAME_DEFAULT_HEIGHT);
+          this.revealTop();
+          return;
+        }
         const height = frameHeight(event.data);
         if (height !== null) this.height.set(height);
       });
+  }
+
+  // The new widget page starts at its top: bring it back into view when it is
+  // above the viewport or under the sticky header (the page's scroll-padding).
+  private revealTop(): void {
+    const frame = this.iframe()?.nativeElement;
+    if (!frame) return;
+    const { scrollPaddingTop } = getComputedStyle(document.documentElement);
+    const headerOffset = parseFloat(scrollPaddingTop) || 0;
+    if (frame.getBoundingClientRect().top < headerOffset) {
+      frame.scrollIntoView({ block: 'start' });
+    }
   }
 }

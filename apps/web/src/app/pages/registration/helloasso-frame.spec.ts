@@ -168,6 +168,80 @@ describe('HelloAssoFrame', () => {
       expect(iframe()?.style.height).toBe('750px');
     });
 
+    it('revient à 750 px quand le widget change de page, puis suit sa nouvelle hauteur', () => {
+      const { fixture, iframe } = render();
+      post('https://www.helloasso.com', { height: 1702 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('1702px');
+      post('https://www.helloasso.com', { scrollToTop: true });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('750px');
+      post('https://www.helloasso.com', { height: 980 });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('980px');
+    });
+
+    describe('défilement au changement de page', () => {
+      function frameAt(el: HTMLIFrameElement | null, top: number) {
+        if (!el) throw new Error('iframe absente');
+        const scroll = vi.fn();
+        el.scrollIntoView = scroll;
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+          top,
+        } as DOMRect);
+        return scroll;
+      }
+
+      it('remonte au haut du formulaire quand il est sorti de l’écran', () => {
+        const { iframe } = render();
+        const scroll = frameAt(iframe(), -900);
+        post('https://www.helloasso.com', { scrollToTop: true });
+        expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+      });
+
+      it('ne défile pas quand le haut du formulaire est visible', () => {
+        const { iframe } = render();
+        const scroll = frameAt(iframe(), 120);
+        post('https://www.helloasso.com', { scrollToTop: true });
+        expect(scroll).not.toHaveBeenCalled();
+      });
+
+      it('remonte quand le haut du formulaire est sous l’en-tête fixe', () => {
+        const root = document.documentElement;
+        root.style.setProperty('scroll-padding-top', '96px');
+        try {
+          const { iframe } = render();
+          const scroll = frameAt(iframe(), 40);
+          post('https://www.helloasso.com', { scrollToTop: true });
+          expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+        } finally {
+          root.style.removeProperty('scroll-padding-top');
+        }
+      });
+
+      it('ne défile pas sur un changement de page d’une autre origine', () => {
+        const { iframe } = render();
+        const scroll = frameAt(iframe(), -900);
+        post('https://evil.test', { scrollToTop: true });
+        expect(scroll).not.toHaveBeenCalled();
+      });
+
+      it('ne défile pas sur un simple message de hauteur', () => {
+        const { iframe } = render();
+        const scroll = frameAt(iframe(), -900);
+        post('https://www.helloasso.com', { height: 980 });
+        expect(scroll).not.toHaveBeenCalled();
+      });
+    });
+
+    it('ignore un changement de page d’une autre origine', () => {
+      const { fixture, iframe } = render();
+      post('https://www.helloasso.com', { height: 1702 });
+      post('https://evil.test', { scrollToTop: true });
+      fixture.detectChanges();
+      expect(iframe()?.style.height).toBe('1702px');
+    });
+
     it('ignore un message d’achat', () => {
       const { fixture, iframe } = render();
       post('https://www.helloasso.com', { event: 'purchase' });

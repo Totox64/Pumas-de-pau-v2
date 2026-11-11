@@ -1,6 +1,7 @@
 import {
   documentMeta,
   frameHeight,
+  isPageChange,
   salesEndPhrase,
 } from './registration-format';
 
@@ -60,6 +61,21 @@ describe('formats de la page Inscription', () => {
       {},
     ]) {
       expect(frameHeight(bad)).toBeNull();
+    }
+  });
+
+  it('isPageChange reconnaît le message de changement de page du widget', () => {
+    expect(isPageChange({ scrollToTop: true })).toBe(true);
+    expect(isPageChange('{"scrollToTop":true}')).toBe(true);
+    for (const other of [
+      { scrollToTop: false },
+      { scrollToTop: 'true' },
+      { height: 900 },
+      null,
+      'abc',
+      42,
+    ]) {
+      expect(isPageChange(other)).toBe(false);
     }
   });
 });

@@ -29,8 +29,8 @@ export function documentMeta(document: PublicRegistrationDocumentDto): string {
   return `${type} · ${size}`;
 }
 
-/** Height in px from a widget message, or null when unusable. */
-export function frameHeight(data: unknown): number | null {
+/** A widget message as an object (sent as is or as JSON), or null. */
+function widgetMessage(data: unknown): Record<string, unknown> | null {
   let value = data;
   if (typeof value === 'string') {
     try {
@@ -39,8 +39,22 @@ export function frameHeight(data: unknown): number | null {
       return null;
     }
   }
-  if (typeof value !== 'object' || value === null) return null;
-  const height = (value as { height?: unknown }).height;
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * True for the widget's `scrollToTop` message, sent notably when it moves to
+ * another of its pages (without reloading the iframe).
+ */
+export function isPageChange(data: unknown): boolean {
+  return widgetMessage(data)?.['scrollToTop'] === true;
+}
+
+/** Height in px from a widget message, or null when unusable. */
+export function frameHeight(data: unknown): number | null {
+  const height = widgetMessage(data)?.['height'];
   if (typeof height !== 'number' || !Number.isFinite(height) || height < 1) {
     return null;
   }

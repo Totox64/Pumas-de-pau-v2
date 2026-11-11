@@ -103,10 +103,14 @@ en ISO 8601 UTC), `PublicRegistrationDocumentDto` (`fileName`, `label`,
   approuvée seulement après `isHelloAssoUrl` ; sinon pas d'iframe. Il offre aussi
   un lien « Ouvrir le formulaire sur HelloAsso ». Hauteur par défaut 750 px, ajustée
   par les messages `postMessage` du widget (origine et fenêtre émettrice vérifiées,
-  bornée à 20 000 px). Chaque changement de formulaire crée une iframe neuve,
-  remise à 750 px : un message tardif du formulaire précédent est ignoré. Le
-  test `iframe-guard.spec.ts` échoue si une iframe apparaît ailleurs que dans ce
-  composant.
+  bornée à 20 000 px). Le widget mesure au moins la hauteur de l'iframe : il ne
+  signale jamais une page plus courte. Quand il change de page (message
+  `scrollToTop`, sans recharger l'iframe), la hauteur revient donc à 750 px et
+  le widget renvoie sa hauteur réelle ; si le haut du formulaire est au-dessus
+  de l'écran ou caché sous l'en-tête fixe, la page y remonte. Chaque changement
+  de formulaire crée une iframe neuve, remise à 750 px : un message tardif du
+  formulaire précédent est ignoré. Le test `iframe-guard.spec.ts` échoue si une
+  iframe apparaît ailleurs que dans ce composant.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
   de vous inscrire », « Après le paiement », « Une question ? »), rendu par le
   composant partagé `shared/content/content-blocks` (modèle `ContentSection` :
@@ -184,7 +188,8 @@ curl http://localhost:8787/api/public/registration/documents
   sur la vitrine ; un résultat défavorable rouvrirait l'arbitrage (nouvelle spec).
 - **Parcours de paiement 3-D Secure dans l'iframe** à confirmer en réel.
 - **Hauteur par défaut de 750 px** non confirmée par la documentation HelloAsso
-  (la hauteur réelle suit les messages du widget s'il en envoie).
+  (la hauteur réelle suit les messages du widget s'il en envoie). Les messages
+  `height` et `scrollToTop` sont constatés sur le widget, non documentés.
 - **Dates HelloAsso sans décalage** (sans fuseau) lues en UTC : la fenêtre de
   vente peut être décalée d'une ou deux heures par rapport à l'heure de Paris,
   et la date annoncée peut tomber un jour trop tard (`2027-01-31T23:59:59` sans
