@@ -154,7 +154,9 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
   « Forcer le rafraîchissement » d'[Inscription](inscription.md).
 - Seule la première page de la liste HelloAsso est lue (20 boutiques
   publiques), et son ordre n'est pas garanti : au-delà de 20 boutiques
-  publiques, la plus récente peut manquer. Le Worker journalise alors
+  publiques, la plus récente peut manquer. Le Worker journalise dès que la
+  page est pleine (20 boutiques publiques), faute de savoir s'il en existe
+  d'autres :
   `shop: page de 20 boutiques pleine, la plus récente peut manquer` ; passer
   les anciennes campagnes hors ligne ou en privé (étape 4) évite le cas.
 - La page ne se rafraîchit pas seule : un onglet resté ouvert garde son état.
