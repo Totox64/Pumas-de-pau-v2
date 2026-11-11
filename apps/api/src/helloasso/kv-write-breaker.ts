@@ -1,5 +1,5 @@
 /**
- * Isolate-local breaker of a KV-cached HelloAsso relay (DT-054, DT-056):
+ * Isolate-local breaker of a KV-cached HelloAsso relay (DT-055, DT-057):
  * after a failed KV write, HelloAsso is not called again until the breaker
  * closes, so a broken cache cannot turn every request into a HelloAsso read.
  * Each relay owns one breaker for its own cache key.

@@ -1,5 +1,5 @@
 /**
- * Shop contract (`GET /public/shop`, DT-056): the club's most recent open
+ * Shop contract (`GET /public/shop`, DT-057): the club's most recent open
  * HelloAsso online shop, relayed by the Worker. Public endpoint: the content
  * is what the club itself publishes. URL check: `isHelloAssoUrl`
  * (`helloasso.ts`).

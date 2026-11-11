@@ -38,7 +38,7 @@ function tagIsSafe(tag: string): boolean {
   return BOUND_SRC.test(tag) && !LITERAL_SRC.test(tag);
 }
 
-describe('intégration tierce HelloAsso (DT-006, DT-054)', () => {
+describe('intégration tierce HelloAsso (DT-006, DT-055)', () => {
   it("le motif détecte une iframe en dehors du composant d'intégration", () => {
     expect(IFRAME.test('<iframe src="https://x">')).toBe(true);
     expect(IFRAME.test('<div></div>')).toBe(false);

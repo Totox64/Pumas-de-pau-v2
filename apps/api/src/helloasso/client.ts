@@ -2,8 +2,8 @@ import { clubInstant } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 
 /**
- * Read-only HelloAsso API v5 client shared by the public relays (DT-054,
- * DT-056): OAuth2 client-credentials token, list of the public forms of one
+ * Read-only HelloAsso API v5 client shared by the public relays (DT-055,
+ * DT-057): OAuth2 client-credentials token, list of the public forms of one
  * type, public detail of one form, configuration and date reading.
  *
  * - The client id/secret travel in the token request body, the token in the

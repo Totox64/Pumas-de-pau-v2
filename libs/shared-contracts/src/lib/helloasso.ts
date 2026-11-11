@@ -1,5 +1,5 @@
 /**
- * HelloAsso web hosts the club's public pages may frame or link (DT-054).
+ * HelloAsso web hosts the club's public pages may frame or link (DT-055).
  * Shared by the API (which validates what HelloAsso sends) and the web app
  * (which validates what the API relays before framing or linking it).
  */

@@ -323,7 +323,7 @@ pas l'historique du raisonnement.
   dépublie pour les clore ; un ancien formulaire resté ouvert devient un choix de plus.
 
 ### [DF-018] Boutique de la vitrine : relais de la boutique HelloAsso en cours
-- 2026-11-11 · actée · liens : DF-001, DF-017, DT-006, DT-054, DT-056 · arbitrage humain
+- 2026-11-11 · actée · liens : DF-001, DF-017, DT-006, DT-055, DT-057 · arbitrage humain
 - **Décision** : la page `/boutique` de la vitrine affiche, intégrée dans la page, la
   boutique en ligne HelloAsso publique et ouverte du club, détectée automatiquement ;
   si plusieurs sont ouvertes, la plus récente seule. Autour : son titre HelloAsso, la

@@ -5,7 +5,7 @@ import { error } from '../http/responses';
 import { loadShop, SHOP_BROWSER_TTL_SECONDS } from '../shop/shop';
 
 /**
- * Club shop (`GET /public/shop`, DT-056): the most recent open HelloAsso shop,
+ * Club shop (`GET /public/shop`, DT-057): the most recent open HelloAsso shop,
  * selected and cached server side (`shop/shop.ts`). **Public**, like the rest
  * of the showcase: it relays what the club itself publishes on HelloAsso and
  * reads no application data. Browser caching stays short (1 min) on top of

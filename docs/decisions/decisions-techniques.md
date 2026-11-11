@@ -573,14 +573,14 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-11-11) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-054 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-11-11) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055 · arbitrage humain
 - **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
   titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
   colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
   **heure locale du club sans fuseau** (`YYYY-MM-DDTHH:mm`), comparables en texte ; « aujourd'hui »
   et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via les seuls
   helpers purs du contrat (`club-time.ts`) `clubToday`/`clubNow` et `clubInstant` (heure du club →
-  instant, dates HelloAsso : DT-054) ; les instants UTC affichés (verrouillage) passent par eux, en
+  instant, dates HelloAsso : DT-055) ; les instants UTC affichés (verrouillage) passent par eux, en
   heure de Paris. Accès à tout rôle (atterrissage, DF-013) ; périmètres résolus à chaque requête
   (`resolveAccess`) et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
   au volet officiels validé visibles par éligibilité ou réponse (officiel), tous les matchs
@@ -1025,8 +1025,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier déposé apparaît sous
   5 min.
 
-### [DT-056] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
-- 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-054 · arbitrage humain
+### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
+- 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-055 · arbitrage humain
 - **Décision** : `GET /api/public/shop`, public, sert la boutique `Shop` publique et ouverte la
   plus récente par `meta.createdAt` (sans date lisible en dernier, égalité par `formSlug`) : titre,
   URL, URL du widget, fin des ventes (`saleEndDate` seule) ; sinon `status: closed`. Les détails
@@ -1034,7 +1034,7 @@ courant**, pas l'historique du raisonnement.
   lecture, une date illisible seulement si elle décide de l'ouverture de la boutique atteinte.
   Résultat en KV `shop:v1` : 1 h au plus, ramenée à la fin des ventes, à la fin de la liste ou
   au début des ventes d'une boutique plus récente (plancher 60 s). Client, échecs gardés,
-  disjoncteur KV, secrets, origine d'API et contrôle des hôtes : ceux de DT-054.
+  disjoncteur KV, secrets, origine d'API et contrôle des hôtes : ceux de DT-055.
 - **Pourquoi** : suivre les campagnes sans réglage côté site en tenant les quotas HelloAsso
   (50 jetons / h) et KV (DT-002).
 - **Écarté** : slug de boutique configuré ; toutes les boutiques servies ; repli sur une boutique

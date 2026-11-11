@@ -97,7 +97,7 @@ calendrier : DF-015 ; inscription : DF-017 ; boutique : DF-018.
   vitrine, source vérifiée, hauteur suivie depuis le widget), chaque page
   gardant son encart et son lien de secours ; le garde-fou
   `third-party-embed.spec.ts` réserve ce composant aux deux pages (DT-006,
-  DT-054).
+  DT-055).
 - **Calendrier** (`pages/calendar/`, DF-015) : `/calendrier`, vue mois des
   événements publics (voir [evenements.md](evenements.md), « Agenda public »),
   qui suit la maquette du stakeholder.

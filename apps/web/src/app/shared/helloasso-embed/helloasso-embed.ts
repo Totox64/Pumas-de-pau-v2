@@ -19,7 +19,7 @@ import {
 import { isEmbeddableHelloAssoUrl } from './helloasso-url';
 
 /**
- * Iframe of a HelloAsso widget, the only iframe of the app (DT-006, DT-054):
+ * Iframe of a HelloAsso widget, the only iframe of the app (DT-006, DT-055):
  * its surrounding frame and fallback link belong to the page.
  */
 @Component({

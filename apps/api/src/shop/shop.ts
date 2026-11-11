@@ -17,10 +17,10 @@ import {
 import { KvWriteBreaker } from '../helloasso/kv-write-breaker';
 
 /**
- * Shop relay (DT-056): picks the club's most recent open HelloAsso shop and
+ * Shop relay (DT-057): picks the club's most recent open HelloAsso shop and
  * keeps the outcome in KV (`CACHE`) so a page opened by many visitors costs
  * HelloAsso one series of calls per window. Client and failure rules are
- * shared with the registration relay (DT-054).
+ * shared with the registration relay (DT-055).
  *
  * - A success (open or closed) is kept `SHOP_CACHE_TTL_SECONDS`, brought
  *   forward to the end of sales (or of the listing), or to the start of sales

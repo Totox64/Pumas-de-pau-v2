@@ -10,7 +10,7 @@ Le club vend par campagnes sur HelloAsso. Le visiteur commande et paie sans
 quitter le site, et le bureau n'a rien à régler côté site : il publie sa
 boutique dans HelloAsso et le site la reprend (DF-001). Aucune commande ni
 aucun paiement n'est stocké par l'application. Décisions : DF-018 (page et
-comportement), DT-056 (relais de la boutique, sélection, cache), DT-054
+comportement), DT-057 (relais de la boutique, sélection, cache), DT-055
 (client HelloAsso et iframe partagés avec la page
 [Inscription](inscription.md)), DT-006 (exception encadrée : HelloAsso,
 hébergé en France, est responsable des données saisies et payées), DT-050
@@ -23,7 +23,7 @@ disjoncteur KV, contrôle d'hôte, iframe, garde-fou) sont décrites ici une seu
 fois ; la page Inscription s'y réfère.
 
 - **Client HelloAsso** (`apps/api/src/helloasso/client.ts`) : partagé avec la
-  page Inscription (DT-054), il prend le type de formulaire en paramètre
+  page Inscription (DT-055), il prend le type de formulaire en paramètre
   (`Shop` ici, `Membership` pour Inscription). Il demande un jeton OAuth2
   `client_credentials` à chaque rafraîchissement du cache (jamais persisté ni
   journalisé), liste les formulaires publics `Shop` de l'association et lit le
@@ -180,7 +180,7 @@ Visiteur : entrée « Boutique » du menu de la vitrine.
   `apps/web/src/app/core/api/shop-api.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`,
   `apps/web/src/app/pages/legal/privacy-policy.content.ts`
-- Décisions : DF-018, DT-056, DT-054, DT-006, DT-050, DT-045, DT-034, DT-002,
+- Décisions : DF-018, DT-057, DT-055, DT-006, DT-050, DT-045, DT-034, DT-002,
   DT-049
 - Pages liées : [vitrine.md](vitrine.md), [inscription.md](inscription.md)
 
