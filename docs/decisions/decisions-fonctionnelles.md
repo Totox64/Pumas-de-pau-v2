@@ -339,3 +339,20 @@ pas l'historique du raisonnement.
 - **Impact** : le bureau publie sa boutique (état « Public », dates de vente) pour
   l'ouvrir sur le site, reprise dans l'heure ; une nouvelle boutique publique
   remplace la précédente sur le site.
+
+### [DF-019] Partenaires de la vitrine : logos en deux groupes et appel à devenir partenaire
+- 2026-11-11 · actée · liens : DF-001, DF-017, DT-006, DT-007, DT-056 · arbitrage humain
+- **Décision** : la page `/partenaires` de la vitrine montre les partenaires du club hors
+  fédérations, en deux groupes, « Nos partenaires » et « Les mentions spéciales ». Chaque
+  partenaire est un logo cliquable seul, auto-hébergé, qui ouvre son site. Une phrase de
+  remerciement suit le titre ; un encart « Devenir partenaire » donne l'e-mail du club et le
+  dossier de partenariat déposé par le bureau, ou l'e-mail seul sans dossier. La liste vit dans
+  le code. Accès par l'entrée de menu « Partenaires » seule, en dernier. Le pied de page ne
+  porte que les fédérations.
+- **Pourquoi** : remercier les soutiens du club comme sur l'ancien site et dire à un futur
+  partenaire à qui écrire.
+- **Écarté** : administration dans l'espace club (liste rarement modifiée) ; nom ou texte par
+  partenaire ; fédérations sur la page (déjà en pied de page) ; logos en pied de page ; rappel
+  sur l'accueil ; formulaire de contact ; niveaux de partenariat.
+- **Impact** : ajouter ou retirer un partenaire passe par une livraison ; le bureau nomme le
+  dossier comme il doit se lire (DT-056).
