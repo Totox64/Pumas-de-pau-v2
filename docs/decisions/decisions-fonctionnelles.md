@@ -307,13 +307,14 @@ pas l'historique du raisonnement.
   n'est pas privée ; la série n'apparaît qu'au moment d'agir ; aucune notification à la création.
 
 ### [DF-017] Inscription sur la vitrine : relais des formulaires d'adhésion HelloAsso
-- 2026-11-10 · actée · liens : DF-001, DT-006, DT-055, DT-056 · arbitrage humain
+- 2026-11-12 · actée · liens : DF-001, DT-006, DT-055, DT-056 · arbitrage humain
 - **Décision** : la vitrine propose une page « Inscription », relais des formulaires d'adhésion
   HelloAsso publics et ouverts (nouvelle inscription, renouvellement), détectés automatiquement.
   Un seul formulaire s'affiche dès l'ouverture de la page ; s'il y en a plusieurs, le visiteur
   choisit, sans présélection. Hors saison : message « inscriptions fermées » et contact. Le texte
-  du club (pièces, déroulé, contact) est dans le code. Les documents à télécharger sont déposés
-  par le bureau. L'accès se fait par l'entrée de menu seule.
+  du club (pièces, déroulé, contact) est dans le code. Les documents à télécharger sont gérés
+  par le bureau depuis l'espace club (envoi, renommage, remplacement, suppression ; 20 au
+  plus). L'accès se fait par l'entrée de menu seule.
 - **Pourquoi** : le club inscrit déjà ses membres et leur paiement sur HelloAsso ; la page doit
   y mener sans recopier ses données ni stocker de donnée personnelle (mineurs, DT-006).
 - **Écarté** : formulaire maison et Checkout (données et paiement chez nous) ; récapitulatif des
@@ -341,18 +342,19 @@ pas l'historique du raisonnement.
   remplace la précédente sur le site.
 
 ### [DF-019] Partenaires de la vitrine : logos en deux groupes et appel à devenir partenaire
-- 2026-11-11 · actée · liens : DF-001, DF-017, DT-006, DT-007, DT-056 · arbitrage humain
+- 2026-11-12 · actée · liens : DF-001, DF-017, DT-006, DT-007, DT-056, DT-058 · arbitrage humain
 - **Décision** : la page `/partenaires` de la vitrine montre les partenaires du club hors
-  fédérations, en deux groupes, « Nos partenaires » et « Les mentions spéciales ». Chaque
-  partenaire est un logo cliquable seul, auto-hébergé, qui ouvre son site. Une phrase de
-  remerciement suit le titre ; un encart « Devenir partenaire » donne l'e-mail du club et le
-  dossier de partenariat déposé par le bureau, ou l'e-mail seul sans dossier. La liste vit dans
-  le code. Accès par l'entrée de menu « Partenaires » seule, en dernier. Le pied de page ne
-  porte que les fédérations.
+  fédérations, en deux groupes fixes, « Nos partenaires » et « Les mentions spéciales ». Chaque
+  partenaire est un logo cliquable seul, auto-hébergé, qui ouvre son site. Le bureau administre
+  la liste dans l'espace club (nom, lien, logo, groupe, ordre) ; un changement est publié à
+  l'enregistrement. Une phrase de remerciement suit le titre ; un encart « Devenir partenaire »
+  donne l'e-mail du club et le dossier de partenariat unique, géré au même endroit que la liste,
+  ou l'e-mail seul sans dossier. Accès par l'entrée de menu « Partenaires » seule, en dernier. Le
+  pied de page ne porte que les fédérations.
 - **Pourquoi** : remercier les soutiens du club comme sur l'ancien site et dire à un futur
-  partenaire à qui écrire.
-- **Écarté** : administration dans l'espace club (liste rarement modifiée) ; nom ou texte par
-  partenaire ; fédérations sur la page (déjà en pied de page) ; logos en pied de page ; rappel
-  sur l'accueil ; formulaire de contact ; niveaux de partenariat.
-- **Impact** : ajouter ou retirer un partenaire passe par une livraison ; le bureau nomme le
-  dossier comme il doit se lire (DT-056).
+  partenaire à qui écrire, sans livraison pour chaque arrivée ou départ.
+- **Écarté** : nom ou texte par partenaire ; fédérations sur la page (déjà en pied de page) ;
+  logos en pied de page ; rappel sur l'accueil ; formulaire de contact ; niveaux de partenariat ;
+  groupes administrables ; interrupteur « masqué » ; ordre alphabétique.
+- **Impact** : le bureau publie un partenaire sans livraison ; un changement paraît sous quelques
+  minutes ; le bureau nomme le dossier comme il doit se lire (DT-056).

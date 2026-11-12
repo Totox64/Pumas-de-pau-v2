@@ -1,4 +1,39 @@
-import { FakeD1Database } from './fake-bindings';
+import { FakeD1Database, FakeR2Bucket } from './fake-bindings';
+
+describe('FakeR2Bucket — écriture', () => {
+  it('relit un put binaire par arrayBuffer et garde les semis texte', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('a/b.bin', new Uint8Array([1, 2, 3]));
+    bucket.put('a/t.txt', 'hé');
+    const bin = await bucket.get('a/b.bin');
+    expect(
+      new Uint8Array((await bin?.arrayBuffer()) ?? new ArrayBuffer(0)),
+    ).toEqual(new Uint8Array([1, 2, 3]));
+    expect(bin?.size).toBe(3);
+    expect((await bucket.get('a/t.txt'))?.size).toBe(3);
+  });
+
+  it('supprime et liste les clés triées', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('b', 'x');
+    bucket.put('a', 'x');
+    expect(bucket.keys()).toEqual(['a', 'b']);
+    await bucket.delete('a');
+    expect(bucket.keys()).toEqual(['b']);
+  });
+
+  it('failingPut et failingDelete jettent sans écrire', async () => {
+    const bucket = new FakeR2Bucket();
+    bucket.put('k', 'x');
+    bucket.failingPut = true;
+    await expect(bucket.put('n', 'y')).rejects.toThrow();
+    expect(bucket.keys()).toEqual(['k']);
+    bucket.failingPut = false;
+    bucket.failingDelete = true;
+    await expect(bucket.delete('k')).rejects.toThrow();
+    expect(bucket.keys()).toEqual(['k']);
+  });
+});
 
 const INSERT_USER =
   'INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';

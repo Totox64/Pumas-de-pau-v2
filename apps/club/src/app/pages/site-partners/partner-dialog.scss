@@ -1,0 +1,113 @@
+@use '../../shared/styles/components' as charter;
+
+@include charter.dialog-head;
+@include charter.fullscreen-dialog;
+
+// Stacked fields: name, link, group, logo (design board 06).
+.partner__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// Server refusal: alert banner at the top of the body, as for a document.
+.partner__alert {
+  margin: 0;
+  padding: 14px var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border: 1px solid color-mix(in srgb, var(--loss) 25%, var(--white));
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+}
+
+.partner__field {
+  width: 100%;
+  --mat-form-field-error-text-color: var(--loss);
+}
+
+.partner__block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.partner__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+
+// Logo: 168 × 96 preview on the left; status, button and formats on the right.
+.partner__logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.partner__preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 168px;
+  height: 96px;
+  padding: 10px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-input);
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  // No logo yet: dashed frame with the `image` icon.
+  &:has(mat-icon) {
+    background: var(--grey-50);
+    border: 1px dashed var(--grey-400);
+  }
+
+  mat-icon {
+    color: var(--grey-700);
+  }
+}
+
+.partner__logo-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.partner__meta {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+  overflow-wrap: anywhere;
+}
+
+.partner__hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--grey-700);
+}
+
+.partner__logo-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--loss);
+}
+
+// Compact: a narrower preview keeps the button beside it on a phone.
+@media (max-width: 959.98px) {
+  .partner__preview {
+    width: 120px;
+    height: 72px;
+    padding: 6px;
+  }
+}

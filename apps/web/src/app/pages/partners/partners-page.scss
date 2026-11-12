@@ -69,6 +69,23 @@
   }
 }
 
+.partners__skeleton {
+  height: 168px;
+  background: var(--grey-50);
+  border-radius: var(--radius-card);
+
+  @media (max-width: layout.$compact-max) {
+    height: 128px;
+  }
+}
+
+.partners__unavailable {
+  margin: 0;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--grey-700);
+}
+
 .partners__tile {
   display: flex;
   align-items: center;

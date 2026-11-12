@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_PARTNER_GROUPS } from './pages/partners/partners.data';
+import { partnerLogoSrc } from './core/api/partners-api';
 import { DEFAULT_SITE_DATA } from './shared/site-data';
 
 const srcRoot = join(__dirname, '..'); // apps/web/src
+const partnerSeedLogos = join(srcRoot, '../../api/seed/partner-logos');
 
 // Third-party loaded resources forbidden by DT-006 (self-hosted assets only):
 // absolute or protocol-relative URLs in src, url(), link href and @import
@@ -57,17 +58,23 @@ describe('assets auto-hébergés (DT-006)', () => {
     expect(violationsIn("@use '../../shared/styles/layout';")).toEqual([]);
   });
 
-  it('les logos des fédérations et partenaires sont servis par le site', () => {
-    const logos = [
-      ...DEFAULT_SITE_DATA.federations.flatMap((link) =>
-        link.logo ? [link.logo] : [],
-      ),
-      ...DEFAULT_PARTNER_GROUPS.flatMap((g) => g.partners.map((p) => p.logo)),
-    ];
+  it('les logos des fédérations sont servis par le site', () => {
+    const logos = DEFAULT_SITE_DATA.federations.flatMap((link) =>
+      link.logo ? [link.logo] : [],
+    );
     expect(logos.length).toBeGreaterThan(0);
     for (const logo of logos) {
       expect(logo.startsWith('/') && !logo.startsWith('//')).toBe(true);
       expect(existsSync(join(srcRoot, '..', 'public', logo))).toBe(true);
+    }
+  });
+
+  it('un logo de partenaire est toujours un chemin de notre API', () => {
+    for (const fileName of ['a.png', 'b c#1.svg', 'https://x/y.png']) {
+      const src = partnerLogoSrc(fileName);
+      expect(src.startsWith('/api/public/partners/logos/')).toBe(true);
+      expect(src).not.toMatch(/^(?:[a-z]+:)?\/\//i);
+      expect(src).not.toContain('://');
     }
   });
 
@@ -95,7 +102,10 @@ describe('assets auto-hébergés (DT-006)', () => {
       { rule: 'url(http', pattern: /url\(\s*["']?\s*http/i },
       { rule: 'url(//', pattern: /url\(\s*["']?\s*\/\//i },
     ];
-    const files = svgFiles(join(srcRoot, '..', 'public', 'brand'));
+    const files = [
+      ...svgFiles(join(srcRoot, '..', 'public', 'brand')),
+      ...svgFiles(partnerSeedLogos),
+    ];
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const content = readFileSync(file, 'utf-8');

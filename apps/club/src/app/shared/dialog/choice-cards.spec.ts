@@ -11,13 +11,13 @@ const OPTIONS: readonly ChoiceCard[] = [
   imports: [ChoiceCards],
   template: `<app-choice-cards
     label="Appliquer à"
-    [options]="options"
+    [options]="options()"
     [disabled]="disabled()"
     [(value)]="value"
   />`,
 })
 class Host {
-  readonly options = OPTIONS;
+  readonly options = signal<readonly ChoiceCard[]>(OPTIONS);
   readonly value = signal('one');
   readonly disabled = signal(false);
 }
@@ -65,6 +65,17 @@ describe('ChoiceCards', () => {
     const first = setup().radios()[0].name;
     const second = setup().radios()[0].name;
     expect(first).not.toBe(second);
+  });
+
+  it('option sans ligne d’explication : le libellé seul', () => {
+    const { fixture, el } = setup();
+    fixture.componentInstance.options.set([
+      { key: 'one', label: 'Nos partenaires' },
+      { key: 'two', label: 'Les mentions spéciales' },
+    ]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nos partenaires');
+    expect(el.querySelectorAll('.choice-card__sub')).toHaveLength(0);
   });
 
   it('can be disabled while an action runs', () => {

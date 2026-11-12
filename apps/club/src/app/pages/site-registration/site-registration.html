@@ -1,0 +1,43 @@
+<app-page
+  width="narrow"
+  heading="Documents d'inscription"
+  [breadcrumb]="breadcrumb"
+>
+  <p pageSummary>
+    Fichiers proposés au téléchargement sur la page Inscription du site.
+  </p>
+  @if (documents.canAdd()) {
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    class="registration__add"
+    (click)="documents.openAdd()"
+  >
+    <mat-icon>add</mat-icon>
+    Ajouter un document
+  </button>
+  } @else if (documents.limitReached()) {
+  <p pageActions class="registration__limit">{{ limitMessage }}</p>
+  }
+  <div class="registration">
+    <div class="registration__warning">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <div class="registration__warning-text">
+        <span
+          ><strong>Ces fichiers sont publics.</strong> N'y déposez aucun
+          document nominatif.</span
+        >
+        <span class="registration__delay"
+          >Un changement apparaît sur le site sous quelques minutes.</span
+        >
+      </div>
+    </div>
+    <app-site-documents
+      #documents
+      kind="registration"
+      [max]="max"
+      [copy]="copy"
+    />
+  </div>
+</app-page>

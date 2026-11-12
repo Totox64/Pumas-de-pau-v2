@@ -4,20 +4,58 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { PublicDocumentDto } from '@pumas/shared-contracts';
+import type {
+  PublicDocumentDto,
+  PublicPartnerDto,
+} from '@pumas/shared-contracts';
+import { partnerLogoSrc } from '../../core/api/partners-api';
 import {
   DEFAULT_SITE_DATA,
   SITE_DATA,
   type SiteData,
 } from '../../shared/site-data';
-import {
-  DEFAULT_PARTNER_GROUPS,
-  PARTNER_GROUPS,
-  type PartnerGroup,
-} from './partners.data';
 import { PartnersPage } from './partners-page';
 
+const PARTNERS_URL = '/api/public/partners';
 const URL = '/api/public/partnership/documents';
+const PARTNERS: PublicPartnerDto[] = [
+  {
+    name: 'Ville de Pau',
+    url: 'https://www.pau.fr/accueil',
+    group: 'partners',
+    logoFileName: 'ville-de-pau.png',
+  },
+  {
+    name: 'Département des Pyrénées-Atlantiques',
+    url: 'https://www.le64.fr/',
+    group: 'partners',
+    logoFileName: 'departement-64.svg',
+  },
+  {
+    name: 'Office municipal des sports de Pau',
+    url: 'https://omspau.jimdofree.com/',
+    group: 'partners',
+    logoFileName: 'oms-pau.jpg',
+  },
+  {
+    name: 'Pharmacie Lafayette',
+    url: 'https://www.pharmacielafayette.com/enseigne/pharmacies/pau',
+    group: 'special',
+    logoFileName: 'pharmacie-lafayette.png',
+  },
+  {
+    name: 'Totem',
+    url: 'https://www.totem-vision.com',
+    group: 'special',
+    logoFileName: 'totem.png',
+  },
+  {
+    name: 'Lisa Richard, ostéopathe',
+    url: 'https://www.doctolib.fr/osteopathe/gan/lisa-richard-gan',
+    group: 'special',
+    logoFileName: 'lisa-richard-osteopathe.png',
+  },
+];
 const DOSSIER: PublicDocumentDto = {
   fileName: 'Dossier de partenariat.pdf',
   label: 'Dossier de partenariat',
@@ -38,21 +76,44 @@ describe('PartnersPage', () => {
   let el: HTMLElement;
   let http: HttpTestingController;
 
-  function render(
-    siteData: SiteData = DEFAULT_SITE_DATA,
-    groups: readonly PartnerGroup[] = DEFAULT_PARTNER_GROUPS,
-  ): void {
+  function render(siteData: SiteData = DEFAULT_SITE_DATA): void {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SITE_DATA, useValue: siteData },
-        { provide: PARTNER_GROUPS, useValue: groups },
       ],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PartnersPage);
     el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  /** Opens the page with the partners list already received. */
+  function renderLoaded(
+    siteData: SiteData = DEFAULT_SITE_DATA,
+    partners: PublicPartnerDto[] = PARTNERS,
+  ): void {
+    render(siteData);
+    respondPartners(partners);
+  }
+
+  function respondPartners(partners: PublicPartnerDto[]): void {
+    http.expectOne(PARTNERS_URL).flush({ partners });
+    fixture.detectChanges();
+  }
+
+  function failPartners(status: number): void {
+    const req = http.expectOne(PARTNERS_URL);
+    if (status === 0) {
+      req.error(new ProgressEvent('error'));
+    } else {
+      req.flush(
+        { error: { code: 'X', message: 'x' } },
+        { status, statusText: 'x' },
+      );
+    }
     fixture.detectChanges();
   }
 
@@ -95,7 +156,7 @@ describe('PartnersPage', () => {
   });
 
   it('un seul h1 « Partenaires » et le remerciement', () => {
-    render();
+    renderLoaded();
     const titles = el.querySelectorAll('h1');
     expect(titles).toHaveLength(1);
     expect(titles[0].textContent?.trim()).toBe('Partenaires');
@@ -105,9 +166,32 @@ describe('PartnersPage', () => {
     respond([]);
   });
 
-  describe('groupes', () => {
-    it('données par défaut : deux groupes dans l’ordre, six logos cliquables', () => {
+  describe('liste des partenaires', () => {
+    it('chargement : titre, remerciement et encart déjà là, squelette occupé, aucun titre de groupe', () => {
       render();
+      expect(el.querySelectorAll('h1')).toHaveLength(1);
+      expect(text()).toContain('Merci aux collectivités');
+      expect(headings()).toEqual(['Devenir partenaire']);
+      expect(el.querySelector('section[aria-busy="true"]')).not.toBeNull();
+      expect(el.querySelectorAll('.partners__skeleton')).toHaveLength(3);
+      expect(el.querySelector('img')).toBeNull();
+      const join = el.querySelector('.partners__join');
+      expect(join).not.toBeNull();
+      expect(join?.textContent).toContain(MAIL_SENTENCE);
+      expect(
+        join?.querySelector('a[href="mailto:paupumas@gmail.com"]'),
+      ).not.toBeNull();
+      expect(join?.querySelector('[class*="skeleton"]')).toBeNull();
+      expect(
+        join?.querySelector('[aria-hidden="true"]:not(mat-icon)'),
+      ).toBeNull();
+      respondPartners(PARTNERS);
+      respond([]);
+      expect(el.querySelector('[aria-busy="true"]')).toBeNull();
+    });
+
+    it('liste reçue : deux groupes dans l’ordre, six logos cliquables', () => {
+      renderLoaded();
       respond([]);
       expect(headings()).toEqual([
         'Nos partenaires',
@@ -115,48 +199,67 @@ describe('PartnersPage', () => {
         'Devenir partenaire',
       ]);
       const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('ul a'));
-      const expected = DEFAULT_PARTNER_GROUPS.flatMap((g) => g.partners);
-      expect(expected).toHaveLength(6);
       expect(links.map((a) => a.getAttribute('href'))).toEqual(
-        expected.map((p) => p.url),
+        PARTNERS.map((p) => p.url),
       );
       links.forEach((a, i) => {
         expect(a.getAttribute('target')).toBe('_blank');
-        expect(a.getAttribute('rel')).toContain('noopener');
-        expect(a.getAttribute('rel')).toContain('noreferrer');
+        expect(a.getAttribute('rel')).toBe('noopener noreferrer');
         expect((a.textContent ?? '').trim()).toBe('');
         const img = a.querySelector('img');
-        expect(img?.getAttribute('alt')).toBe(expected[i].name);
-        expect(img?.getAttribute('src')).toMatch(/^\/brand\/partners\//);
-        expect(img?.getAttribute('width')).not.toBeNull();
-        expect(img?.getAttribute('height')).not.toBeNull();
+        expect(img?.getAttribute('alt')).toBe(PARTNERS[i].name);
+        expect(img?.getAttribute('src')).toBe(
+          partnerLogoSrc(PARTNERS[i].logoFileName),
+        );
+        expect(img?.getAttribute('loading')).toBe('lazy');
+        expect(img?.hasAttribute('width')).toBe(false);
+        expect(img?.hasAttribute('height')).toBe(false);
       });
     });
 
     it('un groupe sans partenaire n’est pas rendu', () => {
-      const partner = DEFAULT_PARTNER_GROUPS[0].partners[0];
-      render(DEFAULT_SITE_DATA, [
-        { title: 'Vide', partners: [] },
-        { title: 'Plein', partners: [partner] },
-      ]);
+      renderLoaded(
+        DEFAULT_SITE_DATA,
+        PARTNERS.filter((p) => p.group === 'special'),
+      );
       respond([]);
-      expect(text()).not.toContain('Vide');
-      expect(headings()).toEqual(['Plein', 'Devenir partenaire']);
+      expect(headings()).toEqual([
+        'Les mentions spéciales',
+        'Devenir partenaire',
+      ]);
+      expect(text()).not.toContain('Nos partenaires');
     });
 
-    it('sans aucun groupe : titre, remerciement et encart, ni autre h2 ni image', () => {
-      render(DEFAULT_SITE_DATA, []);
+    it('liste vide : aucun titre de groupe, ni image, ni message', () => {
+      renderLoaded(DEFAULT_SITE_DATA, []);
       respond([]);
-      expect(el.querySelectorAll('h1')).toHaveLength(1);
-      expect(text()).toContain('Merci aux collectivités');
       expect(headings()).toEqual(['Devenir partenaire']);
       expect(el.querySelector('img')).toBeNull();
+      expect(el.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(text().toLowerCase()).not.toContain('indisponible');
     });
+
+    it.each([502, 0])(
+      'erreur %i : message d’indisponibilité, encart toujours là',
+      (status) => {
+        render();
+        failPartners(status);
+        respond([DOSSIER]);
+        expect(text()).toContain(
+          'Les partenaires sont indisponibles pour le moment.',
+        );
+        expect(el.querySelector('img')).toBeNull();
+        expect(el.querySelector('[aria-busy="true"]')).toBeNull();
+        expect(headings()).toEqual(['Devenir partenaire']);
+        expect(text()).toContain(MAIL_SENTENCE);
+        expect(downloadLinks()).toHaveLength(1);
+      },
+    );
   });
 
   describe('encart « Devenir partenaire »', () => {
     it('avant la réponse : e-mail seul, ni lien de téléchargement ni squelette', () => {
-      render();
+      renderLoaded();
       expect(headings()).toContain('Devenir partenaire');
       expect(text()).toContain(MAIL_SENTENCE);
       expect(
@@ -169,7 +272,7 @@ describe('PartnersPage', () => {
     });
 
     it('un document : lien de téléchargement avec libellé et taille', () => {
-      render();
+      renderLoaded();
       respond([DOSSIER]);
       const links = downloadLinks();
       expect(links).toHaveLength(1);
@@ -181,7 +284,7 @@ describe('PartnersPage', () => {
     });
 
     it('deux documents : deux liens dans l’ordre reçu', () => {
-      render();
+      renderLoaded();
       respond([DOSSIER, SECOND]);
       expect(downloadLinks().map((a) => a.getAttribute('href'))).toEqual([
         '/api/public/partnership/documents/Dossier%20de%20partenariat.pdf',
@@ -190,7 +293,7 @@ describe('PartnersPage', () => {
     });
 
     it('liste vide : e-mail seul', () => {
-      render();
+      renderLoaded();
       respond([]);
       expect(text()).toContain(MAIL_SENTENCE);
       expect(downloadLinks()).toHaveLength(0);
@@ -199,7 +302,7 @@ describe('PartnersPage', () => {
     it.each([502, 0])(
       'erreur %i : e-mail seul, sans message d’erreur',
       (status) => {
-        render();
+        renderLoaded();
         fail(status);
         expect(text()).toContain(MAIL_SENTENCE);
         expect(downloadLinks()).toHaveLength(0);
@@ -210,7 +313,7 @@ describe('PartnersPage', () => {
     );
 
     it('sans e-mail du club, avec un document : le dossier seul', () => {
-      render({ ...DEFAULT_SITE_DATA, email: undefined });
+      renderLoaded({ ...DEFAULT_SITE_DATA, email: undefined });
       respond([DOSSIER]);
       expect(headings()).toContain('Devenir partenaire');
       expect(downloadLinks()).toHaveLength(1);
@@ -219,21 +322,22 @@ describe('PartnersPage', () => {
     });
 
     it('sans e-mail du club, liste vide : pas d’encart', () => {
-      render({ ...DEFAULT_SITE_DATA, email: undefined });
+      renderLoaded({ ...DEFAULT_SITE_DATA, email: undefined });
       respond([]);
       expect(text()).not.toContain('Devenir partenaire');
     });
 
     it('sans e-mail du club, erreur : pas d’encart', () => {
-      render({ ...DEFAULT_SITE_DATA, email: undefined });
+      renderLoaded({ ...DEFAULT_SITE_DATA, email: undefined });
       fail(502);
       expect(text()).not.toContain('Devenir partenaire');
     });
   });
 
-  it('un seul appel à l’API par ouverture', () => {
-    render();
+  it('une seule requête par endpoint et par ouverture', () => {
+    renderLoaded();
     respond([DOSSIER]);
+    http.expectNone(PARTNERS_URL);
     http.expectNone(URL);
   });
 });

@@ -15,9 +15,10 @@ import { roleGuard } from './core/auth/role.guard';
  * - `/installation` (PWA guide, DT-037): public.
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push
  *   setting): logged-in users (`authGuard`, no role required).
- * - `roleGuard(role)` routes: `/bureau-admin` needs `bureau-admin`,
- *   `/comptes` needs `bureau-admin`, `/evenements`
- *   needs any role (a list, aligned with `requireAnyRole` on the API),
+ * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
+ *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
+ *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
+ *   any role (a list, aligned with `requireAnyRole` on the API),
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
@@ -99,6 +100,27 @@ export const appRoutes: Route[] = [
       import('./pages/bureau-admin-hub/bureau-admin-hub').then(
         (m) => m.BureauAdminHub,
       ),
+  },
+  {
+    // Registration documents of the site (DT-056), aligned with
+    // `requireRole('bureau-admin')` on the API. Tab title distinct from the
+    // « Inscription » of `/register`.
+    path: 'bureau-admin/inscription',
+    title: "Documents d'inscription",
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/site-registration/site-registration').then(
+        (m) => m.SiteRegistration,
+      ),
+  },
+  {
+    // Partners of the site and partnership file (DT-058, DT-056), aligned
+    // with `requireRole('bureau-admin')` on the API.
+    path: 'bureau-admin/partenaires',
+    title: 'Partenaires',
+    canActivate: [roleGuard('bureau-admin')],
+    loadComponent: () =>
+      import('./pages/site-partners/site-partners').then((m) => m.SitePartners),
   },
   {
     // Accounts management, aligned with `requireRole('bureau-admin')` on the

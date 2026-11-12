@@ -4,5 +4,8 @@
     <a [routerLink]="link()" class="nav-card__link">{{ heading() }}</a>
   </h2>
   <p class="nav-card__text"><ng-content /></p>
-  <span class="nav-card__cta" aria-hidden="true">{{ cta() }}</span>
+  <span class="nav-card__cta" aria-hidden="true">
+    {{ cta() }}
+    <mat-icon class="nav-card__cta-icon">arrow_forward</mat-icon>
+  </span>
 </article>

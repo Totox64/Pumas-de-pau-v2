@@ -1,0 +1,168 @@
+<app-page width="narrow" heading="Partenaires" [breadcrumb]="breadcrumb">
+  <p pageSummary>
+    Logos affichés sur la page Partenaires du site, et dossier de partenariat.
+  </p>
+  @if (canAdd()) {
+  <button
+    pageActions
+    mat-flat-button
+    type="button"
+    class="partners__add"
+    (click)="openAdd()"
+  >
+    <mat-icon>add</mat-icon>
+    Ajouter un partenaire
+  </button>
+  } @else if (limitReached()) {
+  <p pageActions class="partners__limit">{{ limitMessage }}</p>
+  }
+  <div class="partners">
+    <div class="partners__warning">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>Un changement apparaît sur le site sous quelques minutes.</span>
+    </div>
+    <p class="partners__sr-only" aria-live="polite" data-testid="move-status">
+      {{ moveStatus() }}
+    </p>
+    <div
+      class="partners__list"
+      [attr.aria-busy]="state() === 'loading' || null"
+    >
+      @switch (state()) { @case ('loading') {
+      <div
+        class="partners__card partners__skeleton"
+        data-testid="skeleton"
+        role="status"
+        aria-label="Chargement des partenaires"
+      >
+        @for (width of skeletonWidths; track $index) {
+        <div aria-hidden="true">
+          <span></span>
+          <span [style.width]="width"></span>
+        </div>
+        }
+      </div>
+      } @case ('error') {
+      <div class="partners__error" role="alert" data-testid="partners-error">
+        <span>Les partenaires sont indisponibles pour le moment.</span>
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="retry"
+          (click)="load()"
+        >
+          Réessayer
+        </button>
+      </div>
+      } @default { @if (moveError(); as message) {
+      <p class="partners__notice" role="alert" data-testid="move-error">
+        {{ message }}
+      </p>
+      } @for (group of groups(); track group.key) {
+      <section class="partners__section" data-testid="group">
+        <div class="partners__head">
+          <h2 class="partners__title">{{ group.title }}</h2>
+          <span class="partners__count">{{ group.count }}</span>
+        </div>
+        @if (group.rows.length === 0) {
+        <p class="partners__card partners__empty">
+          Aucun partenaire dans ce groupe.
+        </p>
+        } @else {
+        <ul class="partners__card partners__rows">
+          @for (row of group.rows; track row.partner.id; let first = $first,
+          last = $last) {
+          <li class="partners__row" data-testid="partner">
+            <span class="partners__thumb">
+              <!-- The name follows: the logo needs no text of its own here. -->
+              <img [src]="row.logoSrc" alt="" />
+            </span>
+            <div class="partners__text">
+              <span class="partners__name" data-testid="name"
+                >{{ row.partner.name }}</span
+              >
+              <a
+                class="partners__link"
+                target="_blank"
+                rel="noopener noreferrer"
+                [href]="row.partner.url"
+                >{{ row.host }}</a
+              >
+            </div>
+            <!-- Same text for aria-label and tooltip: the CDK then skips the
+                 aria-describedby, the name is not announced twice. -->
+            <div class="partners__actions">
+              <div class="partners__pair">
+                <button
+                  mat-icon-button
+                  type="button"
+                  data-direction="up"
+                  [attr.data-move]="row.partner.id"
+                  [disabled]="first"
+                  [aria-disabled]="moving()"
+                  [attr.aria-label]="'Monter ' + row.partner.name"
+                  [matTooltip]="'Monter ' + row.partner.name"
+                  (click)="move(row.partner, 'up')"
+                >
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  data-direction="down"
+                  [attr.data-move]="row.partner.id"
+                  [disabled]="last"
+                  [aria-disabled]="moving()"
+                  [attr.aria-label]="'Descendre ' + row.partner.name"
+                  [matTooltip]="'Descendre ' + row.partner.name"
+                  (click)="move(row.partner, 'down')"
+                >
+                  <mat-icon>arrow_downward</mat-icon>
+                </button>
+              </div>
+              <span class="partners__rule" aria-hidden="true"></span>
+              <div class="partners__pair">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Modifier ' + row.partner.name"
+                  [matTooltip]="'Modifier ' + row.partner.name"
+                  (click)="edit(row.partner)"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Supprimer ' + row.partner.name"
+                  [matTooltip]="'Supprimer ' + row.partner.name"
+                  (click)="remove(row.partner)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            </div>
+          </li>
+          }
+        </ul>
+        }
+      </section>
+      } } }
+    </div>
+    <section class="partners__section">
+      <h2 class="partners__title">Dossier de partenariat</h2>
+      <app-site-documents
+        #dossier
+        kind="partnership"
+        [max]="partnershipMax"
+        [copy]="partnershipCopy"
+      />
+      @if (dossier.limitReached()) {
+      <p class="partners__note">
+        Proposé dans l'encart « Devenir partenaire » du site. Ce fichier est
+        public.
+      </p>
+      }
+    </section>
+  </div>
+</app-page>

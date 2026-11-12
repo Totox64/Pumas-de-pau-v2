@@ -128,12 +128,12 @@ courant**, pas l'historique du raisonnement.
   canal, jamais un précédent ; les publications du club relèvent de sa politique de publication.
 
 ### [DT-007] Vitrine : SPA pure, contenu servi au runtime
-- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-017, DF-019, DT-009, DT-014 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-12) · liens : DF-001, DF-017, DF-019, DT-009, DT-014, DT-058 · arbitrage humain
 - **Décision** : **SPA Angular pure, ni SSR ni prerender/SSG**. Le **contenu
   éditorial** de la vitrine est servi au runtime par l'API Worker depuis D1
   (publication instantanée, aucun rebuild à l'édition) ; les **données du
   cadre** (coordonnées, réseaux, fédérations), les **pages légales**, le
-  **texte de la page Inscription** (DF-017) et **la liste des partenaires et
+  **texte de la page Inscription** (DF-017) et **les titres des groupes et
   les textes de la page Partenaires** (DF-019) vivent dans le code tant qu'aucune
   spec de contenu éditable ne les reprend. **SEO plus faible assumé**.
 - **Pourquoi** : le stakeholder privilégie la simplicité et la publication
@@ -1012,21 +1012,25 @@ courant**, pas l'historique du raisonnement.
   sandbox demande aussi de changer le build du front.
 
 ### [DT-056] Documents publics : objets R2 par préfixe
-- 2026-11-10 · actée (révisée 2026-11-11) · liens : DF-017, DF-019, DT-004, DT-027, DT-049, DT-055 · revue humaine
+- 2026-11-10 · actée (révisée 2026-11-12) · liens : DF-017, DF-019, DT-004, DT-027, DT-049, DT-055 · revue humaine
 - **Décision** : les documents publics sont les objets de deux préfixes du bucket `MEDIA`, sans
   sous-dossier : `registration/` (inscription) et `partnership/` (dossier de partenariat). Chaque
   préfixe a son jeu de routes (`GET /api/public/registration/documents` et
-  `/api/public/partnership/documents`, avec `…/:fileName`), une seule mise en œuvre et ses propres
-  codes d'erreur. Le libellé est le nom du fichier sans extension. Extensions admises : `pdf`,
-  `zip`, `docx`, `odt`, 20 documents au plus. Liste en cache de bord 5 min (échec 1 min), 60 s côté
-  navigateur ; fichier téléchargé : 300 s côté navigateur. Type de contenu déduit de l'extension,
-  jamais des métadonnées ; un nom hostile donne `404` et rien hors du préfixe de la route n'est lu.
-  L'envoi depuis l'espace club écrira au même emplacement.
-- **Pourquoi** : le bureau dépose les fichiers sans développeur, sans exposer le bucket.
+  `/api/public/partnership/documents`, avec `…/:fileName`) et ses propres codes d'erreur dans le
+  contrat, une seule mise en œuvre. Libellé = nom sans extension ; extensions `pdf`, `zip`,
+  `docx`, `odt`. Liste en cache de bord 5 min (échec 1 min), 60 s côté navigateur ; fichier :
+  300 s. Type déduit de l'extension, jamais des métadonnées ; nom hostile : `404`, rien hors du
+  préfixe n'est lu. Les routes d'écriture `…/registration/documents` et
+  `…/partnership/documents` sont réservées à `bureau-admin` : envoi `multipart`, 10 Mo, nom
+  affiché de 1 à 100 caractères unique à la casse près, contenu contrôlé contre l'extension,
+  20 documents et 1 dossier ; renommage par écriture puis suppression ; pas de purge du cache
+  de bord.
+- **Pourquoi** : le bureau gère les fichiers sans développeur, sans exposer le bucket.
 - **Écarté** : bucket R2 exposé directement (liste et type non maîtrisés) ; liens dans le code
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
-- **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier déposé apparaît sous
-  6 min environ (cache de bord puis navigateur).
+- **Impact** : le bureau nomme le fichier comme il doit se lire ; un envoi paraît sous 6 min environ.
+  Écritures concurrentes non verrouillées : même fichier, la dernière l'emporte ; même libellé à la
+  casse ou à l'extension près, les deux coexistent ; des envois simultanés peuvent dépasser la limite.
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-055 · arbitrage humain
@@ -1047,6 +1051,24 @@ courant**, pas l'historique du raisonnement.
   précédente ; une page de 20 lue (22 sous-requêtes au plus), ordre non garanti : au-delà de 20
   boutiques publiques la plus récente peut manquer (journalisé), le bureau retire les anciennes ;
   widget, paiement et cookies sont à constater sur l'env déployé (`boutique.md`).
+
+### [DT-058] Partenaires : table D1, logos R2, liste publique en cache de bord
+- 2026-11-12 · actée · liens : DF-019, DT-004, DT-007, DT-027, DT-056 · arbitrage humain
+- **Décision** : les partenaires sont la table D1 `partners` (groupe, position) ; leurs logos sont
+  des objets R2 sous `partners/` au nom généré. `GET /api/public/partners` est en cache de bord
+  5 min (échec 1 min). Le logo est servi avec `nosniff` et une politique de sécurité de contenu
+  qui neutralise un SVG. Le lien est en `http(s)` seul. Les six partenaires actuels sont repris
+  par migration, les logos par un script d'amorçage manuel.
+- **Pourquoi** : le bureau administre la liste (DF-019) sans livraison ; D1 porte l'ordre et les
+  groupes, R2 les fichiers.
+- **Écarté** : liste dans le code (une livraison par partenaire) ; nettoyage des SVG (fragile,
+  la politique de sécurité suffit) ; logos dans D1 (taille, service de fichier) ; étape de
+  pipeline pour l'amorçage (script rare, lancé à la main).
+- **Impact** : le script d'amorçage se lance avant l'ouverture de la PR sur `dev` et avant le
+  merge sur `staging` ; tout nouvel environnement (dont la future `prod`, DT-008) doit être amorcé
+  par ce script, sinon les six partenaires repris s'affichent avec un logo cassé. Un changement
+  paraît sous 6 min environ ; un logo remplacé ou supprimé quitte R2 aussitôt, alors que la
+  liste publique en cache peut encore le citer jusqu'à 6 min environ.
 
 ---
 

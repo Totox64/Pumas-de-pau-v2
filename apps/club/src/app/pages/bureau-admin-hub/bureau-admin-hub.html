@@ -1,12 +1,26 @@
 <app-page kicker="Espace bureau" heading="Administration du club">
-  <p pageSummary>Gestion du référentiel sportif du club.</p>
+  <p pageSummary>Référentiel sportif du club et contenus de la vitrine.</p>
   <div class="hub__cards">
     <app-nav-card
       kicker="Référentiel"
       heading="Équipes, catégories, joueurs"
       link="/referentiel"
-      cta="Ouvrir le référentiel →"
+      cta="Ouvrir le référentiel"
       >Structure sportive du club et fiches des joueurs licenciés.</app-nav-card
+    >
+    <app-nav-card
+      kicker="Vitrine"
+      heading="Inscription"
+      link="/bureau-admin/inscription"
+      cta="Gérer les documents"
+      >Documents à télécharger de la page Inscription.</app-nav-card
+    >
+    <app-nav-card
+      kicker="Vitrine"
+      heading="Partenaires"
+      link="/bureau-admin/partenaires"
+      cta="Gérer les partenaires"
+      >Logos et liens des partenaires, dossier de partenariat.</app-nav-card
     >
   </div>
 </app-page>

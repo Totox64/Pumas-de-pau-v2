@@ -8,7 +8,7 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
- * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
+ * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
  * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
@@ -49,6 +49,16 @@ interface UserTeamRow {
 interface CategoryRow {
   id: string;
   name: string;
+  created_at: string;
+  updated_at: string;
+}
+interface PartnerRow {
+  id: string;
+  name: string;
+  url: string;
+  group_key: string;
+  position: number;
+  logo_file_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -164,6 +174,7 @@ export class FakeD1Database {
   readonly userRoles: UserRoleRow[] = [];
   readonly userTeams: UserTeamRow[] = [];
   readonly categories: CategoryRow[] = [];
+  readonly partners: PartnerRow[] = [];
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
@@ -186,6 +197,14 @@ export class FakeD1Database {
     const row = this.diplomas.find((r) => r.code === code);
     if (!row) throw new Error(`Unknown diploma: ${code}`);
     row.validity_years = years;
+  }
+
+  /** `COALESCE(MAX(position), 0) + 1` over one partner group. */
+  nextPartnerPosition(groupKey: string): number {
+    const positions = this.partners
+      .filter((r) => r.group_key === groupKey)
+      .map((r) => r.position);
+    return Math.max(0, ...positions) + 1;
   }
 
   prepare(sql: string): FakeStatement {
@@ -260,6 +279,12 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT * FROM categories WHERE id = ?')) {
       return (db.categories.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT * FROM partners WHERE id = ?')) {
+      return (db.partners.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM partners')) {
+      return { n: db.partners.length } as T;
     }
     if (sql.startsWith('SELECT * FROM teams WHERE id = ?')) {
       return (db.teams.find((r) => r.id === a[0]) ?? null) as T | null;
@@ -348,6 +373,26 @@ export class FakeStatement {
         results: [...db.categories].sort((x, y) =>
           x.name.localeCompare(y.name),
         ) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM partners ORDER BY CASE group_key')) {
+      const rank = (r: PartnerRow) => (r.group_key === 'partners' ? 0 : 1);
+      return {
+        results: [...db.partners].sort(
+          (x, y) =>
+            rank(x) - rank(y) ||
+            x.position - y.position ||
+            x.id.localeCompare(y.id),
+        ) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM partners WHERE group_key = ?')) {
+      return {
+        results: db.partners
+          .filter((r) => r.group_key === a[0])
+          .sort(
+            (x, y) => x.position - y.position || x.id.localeCompare(y.id),
+          ) as T[],
       };
     }
     if (sql.startsWith('SELECT * FROM teams ORDER BY name')) {
@@ -809,6 +854,68 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM categories WHERE id = ?')) {
       removeAll(db.categories, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    // ── partners (DT-058) ──
+    if (sql.startsWith('INSERT INTO partners')) {
+      const [id, name, url, groupKey, logoFileName] = a as [
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      db.partners.push({
+        id,
+        name,
+        url,
+        group_key: groupKey,
+        position: db.nextPartnerPosition(groupKey),
+        logo_file_name: logoFileName,
+        created_at: ts,
+        updated_at: ts,
+      });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE partners SET name')) {
+      const [name, url, groupKey, , , logoFileName, id] = a as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      const row = db.partners.find((r) => r.id === id);
+      if (row) {
+        Object.assign(row, {
+          name,
+          url,
+          group_key: groupKey,
+          position:
+            row.group_key === groupKey
+              ? row.position
+              : db.nextPartnerPosition(groupKey),
+          logo_file_name: logoFileName,
+          updated_at: ts,
+        });
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE partners SET position')) {
+      const [position, id, groupKey] = a as [number, string, string];
+      const row = db.partners.find(
+        (r) => r.id === id && r.group_key === groupKey,
+      );
+      if (row) {
+        row.position = position;
+        row.updated_at = ts;
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM partners WHERE id = ?')) {
+      removeAll(db.partners, (r) => r.id === a[0]);
       return { success: true };
     }
     if (sql.startsWith('INSERT INTO teams')) {
@@ -1458,17 +1565,44 @@ export class FakeKVNamespace {
 }
 
 /**
- * Fake R2 bucket: `put` stores UTF-8 text, `list` filters by prefix in key
- * order, `get` records every requested key. `failing` makes `list`/`get`
- * throw like an R2 outage.
+ * Fake R2 bucket: `put` stores text (UTF-8) or bytes, `list` filters by prefix
+ * in key order, `get` records every requested key. `failing` makes
+ * `list`/`get` throw like an R2 outage; `failingPut` / `failingDelete` do the
+ * same for writes.
  */
 export class FakeR2Bucket {
   failing = false;
+  failingPut = false;
+  failingDelete = false;
   readonly requestedKeys: string[] = [];
-  private readonly objects = new Map<string, string>();
+  private readonly objects = new Map<string, Uint8Array>();
 
-  put(key: string, body: string): void {
-    this.objects.set(key, body);
+  /** Stores synchronously (test seeding) but rejects when `failingPut`. */
+  async put(
+    key: string,
+    body: string | ArrayBuffer | ArrayBufferView,
+  ): Promise<void> {
+    if (this.failingPut) throw new Error('R2 unavailable');
+    let bytes: Uint8Array;
+    if (typeof body === 'string') bytes = new TextEncoder().encode(body);
+    else if (ArrayBuffer.isView(body))
+      bytes = new Uint8Array(
+        body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+      );
+    else bytes = new Uint8Array(body.slice(0));
+    this.objects.set(key, bytes);
+  }
+
+  async delete(key: string): Promise<void> {
+    if (this.failingDelete) throw new Error('R2 unavailable');
+    this.objects.delete(key);
+  }
+
+  /** Stored keys, sorted (test assertions). */
+  keys(): string[] {
+    return [...this.objects.keys()].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
   }
 
   async list(options?: { prefix?: string; limit?: number }): Promise<{
@@ -1479,10 +1613,7 @@ export class FakeR2Bucket {
     const matching = [...this.objects.entries()]
       .filter(([key]) => key.startsWith(options?.prefix ?? ''))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, body]) => ({
-        key,
-        size: new TextEncoder().encode(body).length,
-      }));
+      .map(([key, bytes]) => ({ key, size: bytes.length }));
     const limit = options?.limit ?? matching.length;
     return {
       objects: matching.slice(0, limit),
@@ -1490,18 +1621,21 @@ export class FakeR2Bucket {
     };
   }
 
-  async get(
-    key: string,
-  ): Promise<{ body: ReadableStream; size: number; httpEtag: string } | null> {
+  async get(key: string): Promise<{
+    body: ReadableStream;
+    size: number;
+    httpEtag: string;
+    arrayBuffer(): Promise<ArrayBuffer>;
+  } | null> {
     this.requestedKeys.push(key);
     if (this.failing) throw new Error('R2 unavailable');
-    const body = this.objects.get(key);
-    if (body === undefined) return null;
-    const bytes = new TextEncoder().encode(body);
+    const bytes = this.objects.get(key);
+    if (bytes === undefined) return null;
     return {
-      body: new Response(bytes).body as ReadableStream,
+      body: new Response(bytes.slice()).body as ReadableStream,
       size: bytes.length,
       httpEtag: `"etag-${bytes.length}"`,
+      arrayBuffer: async () => bytes.slice().buffer,
     };
   }
 }

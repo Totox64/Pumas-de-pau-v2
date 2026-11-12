@@ -3,14 +3,16 @@ import { Component, input, model } from '@angular/core';
 export interface ChoiceCard {
   readonly key: string;
   readonly label: string;
-  readonly sub: string;
+  /** Line of explanation under the label; a short label may do without. */
+  readonly sub?: string;
 }
 
 let nextGroup = 0;
 
 /**
- * Radio cards: a choice whose options each need a line of explanation. Native
- * radios, so keyboard navigation and screen readers come for free.
+ * Radio cards: a choice shown as cards, each option with its label and an
+ * optional line of explanation. Native radios, so keyboard navigation and
+ * screen readers come for free.
  */
 @Component({
   selector: 'app-choice-cards',
@@ -37,7 +39,9 @@ let nextGroup = 0;
           />
           <span class="choice-card__text">
             <span class="choice-card__label">{{ option.label }}</span>
-            <span class="choice-card__sub">{{ option.sub }}</span>
+            @if (option.sub) {
+              <span class="choice-card__sub">{{ option.sub }}</span>
+            }
           </span>
         </label>
       }
