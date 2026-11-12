@@ -3,6 +3,7 @@ import {
   documentErrorKind,
   documentExtensionOf,
   documentMeta,
+  hasControlCharacter,
   normalizeDocumentLabel,
 } from './public-documents';
 import { PARTNERSHIP_ERROR_CODES } from './partnership';
@@ -25,6 +26,20 @@ describe('public documents', () => {
     ])
       expect(normalizeDocumentLabel(bad)).toBeNull();
     expect(normalizeDocumentLabel('x'.repeat(100))).toHaveLength(100);
+  });
+
+  it('hasControlCharacter repère les caractères sous 0x20 et DEL', () => {
+    for (const bad of [
+      'a\tb',
+      'a\nb',
+      'a\rb',
+      'a\u0000b',
+      'a\u001fb',
+      'a\u007fb',
+    ])
+      expect(hasControlCharacter(bad)).toBe(true);
+    for (const ok of ['', 'Charte du club', 'Fiche n°1 « été »', 'a\u00a0b'])
+      expect(hasControlCharacter(ok)).toBe(false);
   });
 
   it('documentExtensionOf lit l’extension en minuscules', () => {

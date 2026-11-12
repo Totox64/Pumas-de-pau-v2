@@ -27,6 +27,11 @@ describe('partners', () => {
     expect(partnerLogoExtensionOf('logo.gif')).toBeNull();
     expect(normalizePartnerName('  Totem ')).toBe('Totem');
     expect(normalizePartnerName('x'.repeat(101))).toBeNull();
+    expect(normalizePartnerName('Pharmacie  Lafayette')).toBe(
+      'Pharmacie  Lafayette',
+    );
+    for (const bad of ['To\ttem', 'To\ntem', 'To\u0000tem', 'To\u007ftem'])
+      expect(normalizePartnerName(bad)).toBeNull();
     expect(isPartnerGroupKey('special')).toBe(true);
     expect(isPartnerGroupKey('gold')).toBe(false);
   });

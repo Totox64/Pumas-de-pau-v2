@@ -32,6 +32,14 @@ export interface DocumentResponse {
   readonly document: PublicDocumentDto;
 }
 
+/** True when the text holds a control character (below 0x20, or DEL 0x7f). */
+export function hasControlCharacter(text: string): boolean {
+  return [...text].some((ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 0x20 || code === 0x7f;
+  });
+}
+
 /** Trimmed label, or null: empty, over 100 chars, `/`, `\`, control char, leading dot. */
 export function normalizeDocumentLabel(raw: string): string | null {
   const label = raw.trim();
@@ -39,11 +47,7 @@ export function normalizeDocumentLabel(raw: string): string | null {
     return null;
   }
   if (label.startsWith('.') || /[/\\]/.test(label)) return null;
-  const hasControlChar = [...label].some((ch) => {
-    const code = ch.charCodeAt(0);
-    return code < 0x20 || code === 0x7f;
-  });
-  return hasControlChar ? null : label;
+  return hasControlCharacter(label) ? null : label;
 }
 
 /** Lower-cased admitted extension of a file name, or null. */

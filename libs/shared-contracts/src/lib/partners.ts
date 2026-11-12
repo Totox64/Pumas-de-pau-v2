@@ -1,3 +1,5 @@
+import { hasControlCharacter } from './public-documents';
+
 /**
  * Partners contract: administered list shown on the site's partners page,
  * logos stored in R2 (DT-058).
@@ -47,10 +49,11 @@ export function isPartnerGroupKey(value: unknown): value is PartnerGroupKey {
   return (PARTNER_GROUP_KEYS as readonly unknown[]).includes(value);
 }
 
-/** Trimmed name of 1 to 100 chars, or null. */
+/** Trimmed name of 1 to 100 chars without control character, or null. */
 export function normalizePartnerName(raw: string): string | null {
   const name = raw.trim();
-  return name.length >= 1 && name.length <= PARTNER_NAME_MAX ? name : null;
+  if (name.length < 1 || name.length > PARTNER_NAME_MAX) return null;
+  return hasControlCharacter(name) ? null : name;
 }
 
 /** Trimmed absolute http(s) URL of at most 500 chars, as typed, or null. */
@@ -79,7 +82,7 @@ export function partnerLogoExtensionOf(
 export const PARTNERS_ERROR_CODES = {
   /** 404 */
   NOT_FOUND: 'PARTNERS_NOT_FOUND',
-  /** 400 */
+  /** 400 (413 si le corps dépasse la limite) */
   VALIDATION_ERROR: 'PARTNERS_VALIDATION_ERROR',
   /** 413 */
   LOGO_TOO_LARGE: 'PARTNERS_LOGO_TOO_LARGE',
