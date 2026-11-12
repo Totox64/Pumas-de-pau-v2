@@ -143,7 +143,8 @@ export class PartnerRepository {
   /**
    * Swaps with the neighbour of the same group by renumbering the whole group
    * 1..n in one batch, which also repairs duplicated positions; no-op at a
-   * bound. `null` when unknown.
+   * bound. Each UPDATE is scoped to the group read: a row moved to another
+   * group meanwhile keeps its new position. `null` when unknown.
    */
   async move(
     id: string,
@@ -162,13 +163,13 @@ export class PartnerRepository {
     if (target >= 0 && target < results.length) {
       const order = [...results];
       [order[index], order[target]] = [order[target], order[index]];
-      const renumber = `UPDATE partners SET position = ?, updated_at = ${NOW} WHERE id = ?`;
+      const renumber = `UPDATE partners SET position = ?, updated_at = ${NOW} WHERE id = ? AND group_key = ?`;
       await this.db.batch(
         order
           .map((r, i) => ({ r, position: i + 1 }))
           .filter(({ r, position }) => r.position !== position)
           .map(({ r, position }) =>
-            this.db.prepare(renumber).bind(position, r.id),
+            this.db.prepare(renumber).bind(position, r.id, row.group_key),
           ),
       );
     }

@@ -23,9 +23,10 @@ function migratedDatabase(): DatabaseSync {
 
 /**
  * The part of the D1 API that the repository uses, over real statements; a
- * batch runs in one transaction, like D1.
+ * batch runs in one transaction, like D1. `beforeBatch` plays a concurrent
+ * write landing between the repository's read and its batch.
  */
-function asD1(db: DatabaseSync): D1Database {
+function asD1(db: DatabaseSync, beforeBatch?: () => void): D1Database {
   const statement = (sql: string, args: SQLInputValue[] = []) => ({
     bind: (...values: SQLInputValue[]) => statement(sql, values),
     all: async () => ({ results: db.prepare(sql).all(...args) }),
@@ -38,6 +39,7 @@ function asD1(db: DatabaseSync): D1Database {
   return {
     prepare: (sql: string) => statement(sql),
     batch: async (statements: ReturnType<typeof statement>[]) => {
+      beforeBatch?.();
       db.exec('BEGIN');
       try {
         for (const s of statements) await s.run();
@@ -177,6 +179,22 @@ describe('migration 0016 et PartnerRepository — SQL réel sur les migrations r
       'seed-ville-de-pau',
       'seed-oms-pau',
       'seed-departement-64',
+    ]);
+  });
+
+  it('déplacement : une ligne passée dans l’autre groupe entre-temps garde sa nouvelle position', async () => {
+    const partners = new PartnerRepository(
+      asD1(db, () =>
+        db.exec(
+          `UPDATE partners SET group_key = 'special', position = 4 WHERE id = 'seed-departement-64'`,
+        ),
+      ),
+    );
+    await partners.move('seed-ville-de-pau', 'down');
+    expect(positions('special').at(-1)).toEqual(['seed-departement-64', 4]);
+    expect(positions('partners')).toEqual([
+      ['seed-ville-de-pau', 2],
+      ['seed-oms-pau', 3],
     ]);
   });
 });

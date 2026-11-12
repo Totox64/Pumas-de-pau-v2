@@ -904,8 +904,10 @@ export class FakeStatement {
       return { success: true };
     }
     if (sql.startsWith('UPDATE partners SET position')) {
-      const [position, id] = a as [number, string];
-      const row = db.partners.find((r) => r.id === id);
+      const [position, id, groupKey] = a as [number, string, string];
+      const row = db.partners.find(
+        (r) => r.id === id && r.group_key === groupKey,
+      );
       if (row) {
         row.position = position;
         row.updated_at = ts;
