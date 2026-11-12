@@ -1,0 +1,104 @@
+<input
+  #picker
+  type="file"
+  hidden
+  [accept]="accept"
+  (change)="onFileChosen($event)"
+/>
+<div class="docs" [attr.aria-busy]="state() === 'loading' || null">
+  @switch (state()) { @case ('loading') {
+  <div
+    class="docs__card docs__skeleton"
+    data-testid="skeleton"
+    role="status"
+    aria-label="Chargement des documents"
+  >
+    @for (width of skeletonWidths; track $index) {
+    <div aria-hidden="true">
+      <span [style.width]="width"></span>
+      <span></span>
+    </div>
+    }
+  </div>
+  } @case ('error') {
+  <div class="docs__error" role="alert">
+    <span>Les documents sont indisponibles pour le moment.</span>
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="retry"
+      (click)="load()"
+    >
+      Réessayer
+    </button>
+  </div>
+  } @default { @if (documents().length === 0) {
+  <div
+    class="docs__card docs__empty"
+    [class.docs__empty--action]="!!copy().emptyActionLabel"
+  >
+    <strong>{{ copy().emptyTitle }}</strong>
+    <span>{{ copy().emptyText }}</span>
+    @if (copy().emptyActionLabel; as label) {
+    <button
+      mat-stroked-button
+      type="button"
+      data-testid="empty-action"
+      (click)="openAdd()"
+    >
+      <mat-icon>upload_file</mat-icon>
+      {{ label }}
+    </button>
+    }
+  </div>
+  } @else {
+  <ul class="docs__card docs__list">
+    @for (document of documents(); track document.fileName) {
+    <li class="docs__row" data-testid="document">
+      <mat-icon class="docs__icon" aria-hidden="true">description</mat-icon>
+      <div class="docs__text">
+        <a class="docs__name" [href]="downloadHref(document)"
+          >{{ document.label }}</a
+        >
+        <span class="docs__meta">{{ documentMeta(document) }}</span>
+      </div>
+      <!-- Same text for aria-label and tooltip: the CDK then skips the
+           aria-describedby, the name is not announced twice. -->
+      <div class="docs__actions">
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Renommer ' + document.label"
+          [matTooltip]="'Renommer ' + document.label"
+          (click)="rename(document)"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Remplacer le fichier de ' + document.label"
+          [matTooltip]="'Remplacer le fichier de ' + document.label"
+          (click)="replace(document)"
+        >
+          <mat-icon>upload_file</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Supprimer ' + document.label"
+          [matTooltip]="'Supprimer ' + document.label"
+          (click)="remove(document)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+    </li>
+    }
+  </ul>
+  @if (copy().counter; as counter) {
+  <p class="docs__counter">{{ counter(documents().length) }}</p>
+  } } } } @if (notice(); as message) {
+  <p class="docs__notice" role="alert" data-testid="notice">{{ message }}</p>
+  }
+</div>

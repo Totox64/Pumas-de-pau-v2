@@ -1,0 +1,60 @@
+@use '../styles/components' as charter;
+
+@include charter.dialog-head;
+@include charter.fullscreen-dialog;
+
+.doc-name__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// Server refusal: alert banner at the top of the body (design board 03).
+.doc-name__alert {
+  margin: 0;
+  padding: 14px var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border: 1px solid color-mix(in srgb, var(--loss) 25%, var(--white));
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+}
+
+// Chosen file: icon, name, type and size, « Changer ».
+.doc-name__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-input);
+
+  mat-icon {
+    flex: none;
+    color: var(--grey-700);
+  }
+}
+
+.doc-name__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doc-name__file-name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.doc-name__file-meta {
+  font-size: 13px;
+  color: var(--grey-700);
+}
+
+.doc-name__field {
+  width: 100%;
+  --mat-form-field-error-text-color: var(--loss);
+}

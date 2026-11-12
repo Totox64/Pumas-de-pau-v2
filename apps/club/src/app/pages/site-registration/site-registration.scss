@@ -1,0 +1,54 @@
+// « Documents d'inscription » page (design boards 02 and 08).
+.registration {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+// Always visible warning, before the list: tinted card with the gold icon.
+.registration__warning {
+  display: flex;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  line-height: 22px;
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.registration__warning-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.registration__delay {
+  color: var(--grey-700);
+}
+
+.registration__limit {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--grey-700);
+}
+
+@media (max-width: 959.98px) {
+  .registration {
+    gap: var(--space-4);
+  }
+}
