@@ -5,8 +5,7 @@ Un endpoint **public** `GET /api/social/posts` relaie en passe-plat les
 derniers posts Facebook et Instagram du club sous la forme d'un flux unique
 normalisé, du plus récent au plus ancien ; un post publié sur les deux
 réseaux n'y figure qu'une fois. La section « Actualités » de l'accueil de la
-vitrine en affiche les trois derniers posts ; une page de **test** `/feed`,
-réservée aux comptes connectés, les affiche tous.
+vitrine en affiche les trois derniers posts.
 
 ## Pourquoi
 Le club veut une page qui regroupe ses publications Facebook et Instagram.
@@ -209,11 +208,6 @@ Procédure réalisée le 2026-10-24.
   le chargement, des squelettes sont affichés ; si l'API échoue ou ne renvoie
   aucun post, un repli invite à suivre le club sur Facebook et Instagram (liens
   de `SITE_DATA`). Détail dans [`vitrine.md`](vitrine.md).
-- **Page `/feed` de test** (`apps/club/src/app/pages/feed/`) : réservée aux
-  comptes connectés (`authGuard`), page de contrôle du flux complet. Cartes avec petit carrousel
-  d'images (`feed-carousel.ts`), un lien par réseau, dates en français à
-  l'heure du club. Lien « Feed » dans la barre du haut et dans le menu mobile
-  (`app.html`). Sans tests front.
 - **Passe-plat** : si Meta est en panne, l'endpoint répond 502 dès que le
   cache est vide ou expiré (rien n'est persisté pour servir une version
   ancienne).
@@ -249,9 +243,6 @@ Procédure réalisée le 2026-10-24.
   export dans `libs/shared-contracts/src/index.ts`.
 - API : `apps/api/src/routes/social.ts` (monté dans `apps/api/src/app.ts`),
   `apps/api/src/social/meta-graph.ts`, `normalize.ts`, `feed.ts`.
-- Front (page de test) : `apps/club/src/app/pages/feed/` (`feed.ts`,
-  `feed.html`, `feed.scss`, `feed-carousel.ts`), route `/feed` dans
-  `apps/club/src/app/app.routes.ts`, liens dans `apps/club/src/app/app.html`.
 - Front (vitrine) : `apps/web/src/app/core/api/social-posts-api.ts`,
   `apps/web/src/app/pages/home/news-section.*`, `post-date.ts`.
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`.
@@ -260,4 +251,4 @@ Procédure réalisée le 2026-10-24.
   DT-002, DT-006, DT-011, DT-027, [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours) ; point ouvert PO-T2 (résolu par DT-049).
 
 ## Dernière mise à jour
-2026-10-31
+2026-11-12
