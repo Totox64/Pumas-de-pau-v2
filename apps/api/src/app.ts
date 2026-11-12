@@ -32,8 +32,9 @@ import { publicPartnersRoute } from './routes/public-partners';
  * `/api/public/events`, `/api/public/registration`,
  * `/api/public/registration/documents`, `/api/public/shop`,
  * `/api/public/partnership/documents`, `/api/public/partners`,
- * `/api/public/partners/logos/:fileName`, and the `bureau-admin` document
- * management `/api/registration/documents`, `/api/partnership/documents`, and partners `/api/partners`), a
+ * `/api/public/partners/logos/:fileName`, and the `bureau-admin` management
+ * of the documents `/api/registration/documents`,
+ * `/api/partnership/documents` and of the partners `/api/partners`), a
  * **same-origin** topology: the Worker answers `<host>/api/*` (DT-024)
  * behind the same public origin as the front end (Cloudflare Pages). No
  * CORS, `SameSite=Lax` session cookie kept (DT-021).

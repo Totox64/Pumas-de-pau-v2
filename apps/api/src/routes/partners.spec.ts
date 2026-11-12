@@ -271,6 +271,18 @@ describe('administration des partenaires (bureau-admin)', () => {
       expect(await codeOf(res)).toBe('PARTNERS_STORAGE_UNAVAILABLE');
       expect(db.partners).toHaveLength(0);
     });
+
+    it('garde le logo de la ligne créée même si une relecture échouerait', async () => {
+      vi.spyOn(PartnerRepository.prototype, 'findById').mockRejectedValue(
+        new Error('D1 down'),
+      );
+      const res = await post();
+      expect(res.status).toBe(201);
+      const { partner } = (await res.json()) as { partner: PartnerDto };
+      expect(db.partners).toHaveLength(1);
+      expect(db.partners[0].logo_file_name).toBe(partner.logoFileName);
+      expect(logoKeys()).toEqual([`partners/${partner.logoFileName}`]);
+    });
   });
 
   describe('PUT /partners/:id', () => {
@@ -345,6 +357,35 @@ describe('administration des partenaires (bureau-admin)', () => {
     it('répond 404 pour un id inconnu sans logo', async () => {
       expect((await put('missing', fields())).status).toBe(404);
     });
+
+    it('garde le nouveau logo de la ligne modifiée même si une relecture échouerait', async () => {
+      const a = await seed('a');
+      vi.spyOn(PartnerRepository.prototype, 'findById').mockRejectedValue(
+        new Error('D1 down'),
+      );
+      const res = await put(a.id, fields({ logo: png('neuf.png') }));
+      expect(res.status).toBe(200);
+      const { partner } = (await res.json()) as { partner: PartnerDto };
+      expect(partner).toEqual({
+        id: a.id,
+        name: 'Nouveau nom',
+        url: 'https://nouveau.example.org',
+        group: 'partners',
+        logoFileName: partner.logoFileName,
+      });
+      expect(db.partners[0].logo_file_name).toBe(partner.logoFileName);
+      expect(logoKeys()).toEqual([`partners/${partner.logoFileName}`]);
+    });
+
+    it('supprime le nouveau logo quand la modification échoue (502)', async () => {
+      const a = await seed('a');
+      vi.spyOn(PartnerRepository.prototype, 'update').mockRejectedValue(
+        new Error('D1 down'),
+      );
+      const res = await put(a.id, fields({ logo: png('neuf.png') }));
+      expect(res.status).toBe(502);
+      expect(logoKeys()).toEqual(['partners/a.png']);
+    });
   });
 
   describe('POST /partners/:id/move', () => {
@@ -386,6 +427,16 @@ describe('administration des partenaires (bureau-admin)', () => {
       const res = await move('missing', { direction: 'up' });
       expect(res.status).toBe(404);
       expect(await codeOf(res)).toBe('PARTNERS_NOT_FOUND');
+    });
+
+    it('refuse un corps de plus de 4 Ko (413)', async () => {
+      const a = await seed('a');
+      const res = await move(a.id, {
+        direction: 'up',
+        padding: 'x'.repeat(5_000),
+      });
+      expect(res.status).toBe(413);
+      expect(await codeOf(res)).toBe('PARTNERS_VALIDATION_ERROR');
     });
   });
 

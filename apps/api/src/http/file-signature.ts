@@ -25,9 +25,16 @@ function startsWith(
 
 const BOM = String.fromCharCode(0xfeff);
 
-/** Only an `svg` doctype (internal subset allowed) counts, never `html`. */
+/** Only the start of an SVG is inspected: its prologue and root element. */
+const SVG_SNIFF_BYTES = 8_192;
+
+/**
+ * Only an `svg` doctype (internal subset allowed) counts, never `html`. The
+ * doctype alternation is unrolled (no `]` inside a subset) so it cannot
+ * backtrack exponentially.
+ */
 const SVG_PROLOGUE =
-  /^\s*(?:<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\b(?:[^>[]|\[[\s\S]*?\])*>)/i;
+  /^\s*(?:<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\b[^>[]*(?:\[[^\]]*\][^>[]*)*>)/i;
 
 /** Leading BOM, whitespace, XML declaration, comments and svg doctype removed. */
 function stripSvgPrologue(input: string): string {
@@ -46,8 +53,10 @@ function isSvg(bytes: Uint8Array): boolean {
   let text: string;
   try {
     // `ignoreBOM: true` keeps the BOM in the output; it is stripped above.
+    // `stream: true` tolerates a character cut by the sniff limit.
     text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-      bytes,
+      bytes.subarray(0, SVG_SNIFF_BYTES),
+      { stream: true },
     );
   } catch {
     return false;
@@ -55,7 +64,10 @@ function isSvg(bytes: Uint8Array): boolean {
   return /^<svg[\s>/]/.test(stripSvgPrologue(text));
 }
 
-/** True when the first bytes fit the extension. svg: UTF-8 text whose root element is <svg>. */
+/**
+ * True when the first bytes fit the extension. svg: UTF-8 text whose root
+ * element is <svg>, within the first 8 KB.
+ */
 export function matchesSignature(
   extension: SignedExtension,
   bytes: Uint8Array,

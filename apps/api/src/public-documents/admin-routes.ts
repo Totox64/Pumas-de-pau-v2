@@ -40,6 +40,9 @@ export interface AdminDocumentsRouteOptions {
 /** Multipart overhead allowed on top of the file itself. */
 const MULTIPART_OVERHEAD_BYTES = 16_384;
 
+/** Largest JSON body accepted by the rename route. */
+const JSON_MAX_BYTES = 4_096;
+
 const MESSAGES: Readonly<Record<DocumentErrorKind, string>> = {
   DOCUMENT_NOT_FOUND: 'Document introuvable.',
   STORAGE_UNAVAILABLE: 'Les documents sont indisponibles, réessayez plus tard.',
@@ -93,13 +96,18 @@ export function adminDocumentsRoutes(
   };
 
   const unavailable = (c: Context, cause: unknown): Response => {
-    console.error(`${documentsLabel(source)}: écriture R2 en échec`, cause);
+    console.error(`${documentsLabel(source)}: stockage R2 en échec`, cause);
     return fail(c, 502, 'STORAGE_UNAVAILABLE');
   };
 
   const limit = bodyLimit({
     maxSize: PUBLIC_DOCUMENT_MAX_BYTES + MULTIPART_OVERHEAD_BYTES,
     onError: (c) => fail(c, 413, 'DOCUMENT_TOO_LARGE'),
+  });
+
+  const jsonLimit = bodyLimit({
+    maxSize: JSON_MAX_BYTES,
+    onError: (c) => fail(c, 413, 'DOCUMENT_NAME_INVALID'),
   });
 
   const respond = (
@@ -169,7 +177,7 @@ export function adminDocumentsRoutes(
         return unavailable(c, cause);
       }
     })
-    .patch(`${path}/:fileName`, admin, async (c) => {
+    .patch(`${path}/:fileName`, admin, jsonLimit, async (c) => {
       const body = await readJson(c);
       const label =
         typeof body === 'object' && body !== null

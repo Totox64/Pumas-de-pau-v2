@@ -272,6 +272,17 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       const res = await patch('../x.pdf', '{"label":"B"}');
       expect(res.status).toBe(404);
     });
+
+    it('refuse un corps de plus de 4 Ko (413) sans rien renommer', async () => {
+      await post('A');
+      const res = await patch(
+        'A.pdf',
+        JSON.stringify({ label: 'B', padding: 'x'.repeat(5_000) }),
+      );
+      expect(res.status).toBe(413);
+      expect(await codeOf(res)).toBe('REGISTRATION_DOCUMENT_NAME_INVALID');
+      expect(media.keys()).toEqual(['registration/A.pdf']);
+    });
   });
 
   describe('PUT', () => {
@@ -281,6 +292,22 @@ describe('administration des documents d’inscription (bureau-admin)', () => {
       const res = await put('Charte.pdf', zip);
       expect(res.status).toBe(200);
       expect(media.keys()).toEqual(['registration/Charte.zip']);
+    });
+
+    it('refuse un changement d’extension vers un autre document listé (409)', async () => {
+      await post('Bulletin');
+      media.put(
+        'registration/Bulletin.zip',
+        new Uint8Array([0x50, 0x4b, 3, 4]),
+      );
+      const zip = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], 'b.zip');
+      const res = await put('Bulletin.pdf', zip);
+      expect(res.status).toBe(409);
+      expect(await codeOf(res)).toBe('REGISTRATION_DOCUMENT_NAME_TAKEN');
+      expect(media.keys()).toEqual([
+        'registration/Bulletin.pdf',
+        'registration/Bulletin.zip',
+      ]);
     });
   });
 

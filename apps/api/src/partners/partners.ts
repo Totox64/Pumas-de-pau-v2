@@ -64,7 +64,10 @@ export class PartnerRepository {
     return row?.n ?? 0;
   }
 
-  /** Appended at the end of its group. */
+  /**
+   * Appended at the end of its group. The result is built from the input, not
+   * re-read: once the INSERT ran, nothing can fail and orphan the row's logo.
+   */
   async create(
     input: PartnerInput & { logoFileName: string },
   ): Promise<PartnerDto> {
@@ -83,14 +86,19 @@ export class PartnerRepository {
         input.logoFileName,
       )
       .run();
-    const created = await this.findById(id);
-    if (!created) throw new Error('Partner creation failed: row not found');
-    return created;
+    return {
+      id,
+      name: input.name,
+      url: input.url,
+      group: input.group,
+      logoFileName: input.logoFileName,
+    };
   }
 
   /**
    * `null` when unknown. A group change appends at the end of the new group.
-   * `replacedLogo`: the former file name when `logoFileName` was given.
+   * `replacedLogo`: the former file name when `logoFileName` was given. Like
+   * `create`, the result is built from the input once the UPDATE ran.
    */
   async update(
     id: string,
@@ -110,10 +118,14 @@ export class PartnerRepository {
       )
       .bind(input.name, input.url, input.group, position, logoFileName, id)
       .run();
-    const partner = await this.findById(id);
-    if (!partner) throw new Error('Partner update failed: row not found');
     return {
-      partner,
+      partner: {
+        id,
+        name: input.name,
+        url: input.url,
+        group: input.group,
+        logoFileName,
+      },
       replacedLogo: input.logoFileName ? formerLogo : null,
     };
   }

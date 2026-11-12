@@ -24,6 +24,9 @@ import type { UploadedFile } from '../public-documents/store';
 /** Multipart overhead allowed on top of the logo itself. */
 const MULTIPART_OVERHEAD_BYTES = 16_384;
 
+/** Largest JSON body accepted by the move route. */
+const JSON_MAX_BYTES = 4_096;
+
 const MESSAGES: Readonly<Record<PartnersErrorCode, string>> = {
   PARTNERS_NOT_FOUND: 'Partenaire introuvable.',
   PARTNERS_VALIDATION_ERROR: 'Partenaire invalide.',
@@ -99,6 +102,11 @@ const REJECTIONS = {
 const limit = bodyLimit({
   maxSize: PARTNER_LOGO_MAX_BYTES + MULTIPART_OVERHEAD_BYTES,
   onError: (c) => fail(c, 413, CODES.LOGO_TOO_LARGE),
+});
+
+const jsonLimit = bodyLimit({
+  maxSize: JSON_MAX_BYTES,
+  onError: (c) => fail(c, 413, CODES.VALIDATION_ERROR),
 });
 
 /**
@@ -185,27 +193,32 @@ export const partnersRoute: Hono<AppEnv> = new Hono<AppEnv>()
       return unavailable(c, cause);
     }
   })
-  .post('/partners/:id/move', requireRole('bureau-admin'), async (c) => {
-    const body = await readJson(c);
-    const direction =
-      typeof body === 'object' && body !== null
-        ? (body as Record<string, unknown>)['direction']
-        : undefined;
-    if (direction !== 'up' && direction !== 'down') {
-      return fail(c, 400, CODES.VALIDATION_ERROR);
-    }
-    try {
-      const list = await new PartnerRepository(c.env.DB).move(
-        c.req.param('id'),
-        direction satisfies PartnerMoveDirection,
-      );
-      if (list === null) return fail(c, 404, CODES.NOT_FOUND);
-      const response: PartnersResponse = { partners: list };
-      return c.json(response);
-    } catch (cause) {
-      return unavailable(c, cause);
-    }
-  })
+  .post(
+    '/partners/:id/move',
+    requireRole('bureau-admin'),
+    jsonLimit,
+    async (c) => {
+      const body = await readJson(c);
+      const direction =
+        typeof body === 'object' && body !== null
+          ? (body as Record<string, unknown>)['direction']
+          : undefined;
+      if (direction !== 'up' && direction !== 'down') {
+        return fail(c, 400, CODES.VALIDATION_ERROR);
+      }
+      try {
+        const list = await new PartnerRepository(c.env.DB).move(
+          c.req.param('id'),
+          direction satisfies PartnerMoveDirection,
+        );
+        if (list === null) return fail(c, 404, CODES.NOT_FOUND);
+        const response: PartnersResponse = { partners: list };
+        return c.json(response);
+      } catch (cause) {
+        return unavailable(c, cause);
+      }
+    },
+  )
   .delete('/partners/:id', requireRole('bureau-admin'), async (c) => {
     try {
       const removed = await new PartnerRepository(c.env.DB).delete(

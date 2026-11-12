@@ -147,6 +147,12 @@ export async function replaceDocument(
     return { kind: 'not-found' };
   }
   const newFileName = `${parsed.label}.${checked.extension}`;
+  if (
+    newFileName !== fileName &&
+    documents.some((d) => d.fileName === newFileName)
+  ) {
+    return { kind: 'name-taken' };
+  }
   await bucket.put(keyOf(source, newFileName), file.bytes);
   if (newFileName !== fileName) await bucket.delete(keyOf(source, fileName));
   return {

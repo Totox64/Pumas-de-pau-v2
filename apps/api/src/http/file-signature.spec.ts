@@ -49,6 +49,27 @@ describe('matchesSignature', () => {
     expect(matchesSignature('svg', text('<svgfoo>'))).toBe(false);
   });
 
+  it('accepte un doctype svg avec sous-ensemble interne', () => {
+    expect(
+      matchesSignature(
+        'svg',
+        text('<!DOCTYPE svg [ <!ENTITY a "b"> <!ENTITY c "d"> ]>\n<svg/>'),
+      ),
+    ).toBe(true);
+  });
+
+  it('refuse vite un doctype svg aux crochets répétés non fermé', () => {
+    const started = performance.now();
+    const hostile = text('<!DOCTYPE svg ' + '[]'.repeat(26));
+    expect(matchesSignature('svg', hostile)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it('n’inspecte que le début du fichier', () => {
+    const late = text(' '.repeat(10_000) + '<svg/>');
+    expect(matchesSignature('svg', late)).toBe(false);
+  });
+
   it('refuse un tableau vide pour toute extension', () => {
     for (const ext of ['pdf', 'zip', 'png', 'jpg', 'webp', 'svg'] as const) {
       expect(matchesSignature(ext, new Uint8Array())).toBe(false);

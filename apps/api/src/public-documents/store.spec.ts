@@ -248,6 +248,23 @@ describe('magasin de documents publics (écriture)', () => {
     ]);
   });
 
+  it('remplace : refuse une autre extension déjà prise par un document listé, sans toucher R2', async () => {
+    const b = bucket as unknown as R2Bucket;
+    bucket.put('registration/Charte du club.zip', ZIP);
+    expect(
+      await replaceDocument(b, REGISTRATION_DOCUMENTS, 'Charte du club.pdf', {
+        name: 'n.zip',
+        bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 2]),
+      }),
+    ).toEqual({ kind: 'name-taken' });
+    expect(await bytesOf(bucket, 'registration/Charte du club.pdf')).toEqual([
+      ...PDF,
+    ]);
+    expect(await bytesOf(bucket, 'registration/Charte du club.zip')).toEqual([
+      ...ZIP,
+    ]);
+  });
+
   it('remplace un document absent : not-found', async () => {
     const b = bucket as unknown as R2Bucket;
     expect(
