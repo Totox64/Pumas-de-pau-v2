@@ -69,26 +69,29 @@ describe('ReferenceDataHome — cartes de navigation', () => {
         href: card.querySelector('a')?.getAttribute('href'),
         title: card.querySelector('.nav-card__title')?.textContent?.trim(),
         text: card.querySelector('.nav-card__text')?.textContent?.trim(),
-        cta: card.querySelector('.nav-card__cta')?.textContent?.trim(),
+        cta: card
+          .querySelector('.nav-card__cta')
+          ?.textContent?.replace('arrow_forward', '')
+          .trim(),
       })),
     ).toEqual([
       {
         href: '/referentiel/categories',
         title: 'Catégories',
         text: "Tranches d'âge et niveaux du club.",
-        cta: 'Gérer les catégories →',
+        cta: 'Gérer les catégories',
       },
       {
         href: '/referentiel/equipes',
         title: 'Équipes',
         text: 'Équipes par catégorie, officiels par défaut, effectif.',
-        cta: 'Gérer les équipes →',
+        cta: 'Gérer les équipes',
       },
       {
         href: '/referentiel/joueurs',
         title: 'Joueurs',
         text: 'Fiches des joueurs licenciés et rattachement aux équipes.',
-        cta: 'Gérer les joueurs →',
+        cta: 'Gérer les joueurs',
       },
     ]);
   });

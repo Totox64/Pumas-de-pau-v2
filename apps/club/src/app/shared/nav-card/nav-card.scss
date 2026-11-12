@@ -5,7 +5,8 @@
 }
 
 // Navigation card (charter §E "Standard" card): gold Narrow kicker, 19 px
-// title, 14 px text, "→" call to action. The title link is stretched over the
+// title, 14 px text, call to action
+// ending with an arrow icon. The title link is stretched over the
 // whole card (::after), so the card is a single click target whose accessible
 // name is the title; the call to action is visual only.
 .nav-card {
@@ -76,6 +77,19 @@
 .nav-card__cta {
   margin-top: auto;
   padding-top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 600;
   color: var(--pumas-gold-text);
+}
+
+// 16 px glyph in the colour of the label.
+.nav-card__cta-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+  color: inherit;
 }

@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { BureauAdminHub } from './bureau-admin-hub';
 
 describe('BureauAdminHub', () => {
-  it('propose le Référentiel, sans doublon du lien Comptes du menu', () => {
+  it('propose le Référentiel, l’Inscription et les Partenaires, sans doublon du lien Comptes du menu', () => {
     TestBed.configureTestingModule({
       imports: [BureauAdminHub],
       providers: [provideRouter([])],
@@ -12,7 +12,31 @@ describe('BureauAdminHub', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('a[href="/referentiel"]')).toBeTruthy();
+    expect(
+      el.querySelector('a[href="/bureau-admin/inscription"]'),
+    ).toBeTruthy();
+    expect(
+      el.querySelector('a[href="/bureau-admin/partenaires"]'),
+    ).toBeTruthy();
     expect(el.querySelector('a[href="/comptes"]')).toBeNull();
+  });
+
+  it('décrit les deux cartes de la vitrine', () => {
+    TestBed.configureTestingModule({
+      imports: [BureauAdminHub],
+      providers: [provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(BureauAdminHub);
+    fixture.detectChanges();
+    const texts = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.nav-card__text',
+      ),
+    ].map((t) => t.textContent?.trim());
+    expect(texts.slice(1)).toEqual([
+      'Documents à télécharger de la page Inscription.',
+      'Logos et liens des partenaires, dossier de partenariat.',
+    ]);
   });
 
   it("utilise l'en-tête de page", () => {
@@ -35,7 +59,7 @@ describe('BureauAdminHub', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
         ?.textContent,
-    ).toContain('Gestion du référentiel sportif du club.');
+    ).toContain('Référentiel sportif du club et contenus de la vitrine.');
   });
 
   it('présente chaque destination comme une carte cliquable avec titre et appel à l’action', () => {
@@ -55,14 +79,29 @@ describe('BureauAdminHub', () => {
         href: card.querySelector('a')?.getAttribute('href'),
         kicker: card.querySelector('.nav-card__kicker')?.textContent?.trim(),
         title: card.querySelector('.nav-card__title')?.textContent?.trim(),
-        cta: card.querySelector('.nav-card__cta')?.textContent?.trim(),
+        cta: card
+          .querySelector('.nav-card__cta')
+          ?.textContent?.replace('arrow_forward', '')
+          .trim(),
       })),
     ).toEqual([
       {
         href: '/referentiel',
         kicker: 'Référentiel',
         title: 'Équipes, catégories, joueurs',
-        cta: 'Ouvrir le référentiel →',
+        cta: 'Ouvrir le référentiel',
+      },
+      {
+        href: '/bureau-admin/inscription',
+        kicker: 'Vitrine',
+        title: 'Inscription',
+        cta: 'Gérer les documents',
+      },
+      {
+        href: '/bureau-admin/partenaires',
+        kicker: 'Vitrine',
+        title: 'Partenaires',
+        cta: 'Gérer les partenaires',
       },
     ]);
   });

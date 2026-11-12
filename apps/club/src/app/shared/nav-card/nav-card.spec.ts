@@ -9,7 +9,7 @@ import { NavCard } from './nav-card';
     kicker="Comptes"
     heading="Membres et rôles"
     link="/comptes"
-    cta="Gérer les comptes →"
+    cta="Gérer les comptes"
     >Identité et rôles.</app-nav-card
   >`,
 })
@@ -36,7 +36,11 @@ describe('NavCard', () => {
       'Identité et rôles.',
     );
     const cta = el.querySelector('.nav-card__cta');
-    expect(cta?.textContent).toBe('Gérer les comptes →');
+    expect(cta?.textContent).toContain('Gérer les comptes');
+    expect(cta?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'arrow_forward',
+    );
     expect(cta?.getAttribute('aria-hidden')).toBe('true');
+    expect(el.textContent).not.toContain('→');
   });
 });
