@@ -89,6 +89,34 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   extension refusée) ou inconnu donne 404 `REGISTRATION_DOCUMENT_NOT_FOUND` ; rien
   hors du préfixe n'est lu.
 
+### Gestion des documents (`/api/registration/documents`, `bureau-admin`)
+- **Routes d'écriture** (`apps/api/src/public-documents/admin-routes.ts`,
+  `adminDocumentsRoutes`, monté par `routes/registration-documents.ts` ;
+  partagé avec le dossier de partenariat, voir
+  [vitrine-administration.md](vitrine-administration.md)) : `GET` (liste,
+  `no-store`), `POST` (ajout, `multipart` avec `file` et le nom d'affichage),
+  `PATCH /:fileName` (renommage), `PUT /:fileName` (remplacement du fichier),
+  `DELETE /:fileName`. Toutes exigent `bureau-admin`, vérifié avant toute lecture
+  du corps.
+- **Règles** : 10 Mo au plus par fichier (413 sinon) ; extensions `pdf`, `zip`,
+  `docx`, `odt` ; le contenu est contrôlé contre l'extension (signature du
+  fichier, `http/file-signature.ts`) ; nom d'affichage de 1 à 100 caractères,
+  unique à la casse près ; 20 documents au plus (409). Le renommage écrit le
+  nouvel objet puis supprime l'ancien. Aucune purge du cache de bord : le
+  changement paraît au plus tard à l'expiration des caches (6 min environ).
+  Codes d'erreur `REGISTRATION_DOCUMENT_*` (`TOO_LARGE`, `TYPE_REJECTED`,
+  `CONTENT_REJECTED`, `NAME_INVALID`, `NAME_TAKEN`, `LIMIT_REACHED`).
+- **Page club** (`apps/club/src/app/pages/site-registration/`) : titre
+  « Documents d'inscription », avertissement « Ces fichiers sont publics.
+  N'y déposez aucun document nominatif. » et délai de publication, bouton
+  « Ajouter un document » (remplacé par un message à 20 documents). La liste est
+  le composant partagé `shared/site-documents/` (`SiteDocuments`, `kind`
+  `registration`) : une ligne par document avec lien de téléchargement, type et
+  taille, et trois actions (renommer, remplacer le fichier, supprimer avec
+  confirmation) ; états chargement, vide (avec action d'ajout), erreur
+  (« Réessayer »), message d'échec en `role="alert"`. Données via
+  `SiteDocumentsService` (`core/site-content/`).
+
 ### Contrat partagé
 `libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto`
 (`{ status: 'open', forms }` ou `{ status: 'closed' }`),
@@ -127,7 +155,7 @@ Worker et vitrine, et avec la Boutique.
   paragraphes, listes, références à `SITE_DATA`).
 - **Documents** : `RegistrationDocuments` insère la liste (libellé, extension,
   taille) à la suite de « Avant de vous inscrire ». Le composant partagé
-  `shared/document-links/` la rend avec `documentMeta`, et la page Partenaires
+  `shared/document-links/` la rend avec `documentMeta` (`shared-contracts`, partagé avec l'espace club), et la page Partenaires
   l'utilise aussi. La section est absente seulement si la liste est vide ; pendant le chargement elle montre son titre
   « Documents à télécharger » et un squelette, et si la liste est indisponible ce
   titre et « Les documents sont indisponibles pour le moment. ».
@@ -173,12 +201,11 @@ dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
   l'id étant donné par `pnpm exec wrangler kv namespace list` (les ids de
   `wrangler.toml` ne sont injectés qu'en CI, `--binding` ne marche donc pas
   depuis un checkout). La requête suivante relit HelloAsso.
-- **Documents** : déposer, renommer ou retirer un fichier sous `registration/` du
-  bucket `pumas-media-<env>` (tableau de bord Cloudflare R2, ou en ligne de
-  commande, par exemple `wrangler r2 object put
-  pumas-media-<env>/registration/<nom>.pdf --file <chemin>`). Le nom du
-  fichier fait le libellé affiché (ex. `Charte du club.pdf` s'affiche « Charte
-  du club ») ; visible sous 6 minutes environ.
+- **Documents** : le `bureau-admin` les gère depuis l'espace club, page
+  `/bureau-admin/inscription` (carte « Inscription » du hub Bureau admin) :
+  ajouter, renommer, remplacer le fichier, supprimer (voir « Gestion des
+  documents » ci-dessous). Le nom d'affichage fait le libellé (ex. « Charte du
+  club ») ; visible sur le site sous 6 minutes environ.
 - **Texte du club** : corriger `registration.content.ts` (puis livraison de la
   vitrine) ; l'e-mail de contact vient de `SITE_DATA`.
 
@@ -216,8 +243,8 @@ curl http://localhost:8787/api/public/registration/documents
   chaque instance du Worker).
 - **Cache de bord des documents** par point de présence, inactif sur
   `*.workers.dev` (comme [reseaux-sociaux.md](reseaux-sociaux.md)).
-- Les documents sont déposés à la main dans R2 ; un envoi depuis l'espace club
-  écrira au même emplacement (non livré).
+- Pas de purge du cache de bord à l'écriture ni de gestion de versions : un
+  fichier remplacé ou supprimé reste servi jusqu'à l'expiration des caches.
 - Texte du club dans le code : toute correction passe par une livraison.
 
 ## Références
@@ -233,12 +260,17 @@ curl http://localhost:8787/api/public/registration/documents
   social).
 - Configuration : `apps/api/src/bindings.ts`, `apps/api/wrangler.toml`,
   `infra/terraform/README.md` (secrets du Worker).
+- Gestion : `apps/api/src/public-documents/` (`admin-routes.ts`, `store.ts`),
+  `apps/api/src/routes/registration-documents.ts`,
+  `apps/api/src/http/file-signature.ts`,
+  `apps/club/src/app/pages/site-registration/`,
+  `apps/club/src/app/shared/site-documents/`,
+  `apps/club/src/app/core/site-content/site-documents.service.ts`.
 - Front : `apps/web/src/app/pages/registration/` (`registration-page.*`,
   `helloasso-frame.*`, `registration-documents.*`, `registration-format.ts`,
   `registration.content.ts`), `apps/web/src/app/core/api/registration-api.ts`,
   `apps/web/src/app/shared/content/` (`content-blocks.*`, `content-model.ts`),
-  `apps/web/src/app/shared/document-links/` (`document-links.*`,
-  `document-meta.ts`), `apps/web/src/app/shared/styles/_content-section.scss`,
+  `apps/web/src/app/shared/document-links/` (`document-links.*`), `apps/web/src/app/shared/styles/_content-section.scss`,
   `apps/web/src/app/shared/helloasso-embed/` (`helloasso-embed.*`,
   `widget-message.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
   `app.routes.ts`, entrée dans
@@ -249,4 +281,4 @@ curl http://localhost:8787/api/public/registration/documents
   [vitrine.md](vitrine.md) ; Boutique : [boutique.md](boutique.md).
 
 ## Dernière mise à jour
-2026-11-11
+2026-11-12
