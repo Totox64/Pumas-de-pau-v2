@@ -27,9 +27,12 @@ une fois le plan écrit.
   de plan, même si une sous-skill le demande.
 - Le code lu pour cadrer la feature est celui de `main`, sauf indication du
   stakeholder.
-- Spec et plan sont rédigés en français. `<date>` : date du jour,
-  `AAAA-MM-JJ`. `<slug>` : nom court de la feature en kebab-case
-  (`<page>-vitrine` pour une page de la vitrine).
+- Spec et plan sont rédigés en français, sauf les repères structurants de
+  writing-plans, qui restent en anglais : `### Task N:` (lu par le script
+  `task-brief` de superpowers:subagent-driven-development), `**Spec:**`,
+  `## Global Constraints`, `## Review Focus`.
+- `<date>` : date du jour, `AAAA-MM-JJ`. `<slug>` : nom court de la feature
+  en kebab-case (`<page>-vitrine` pour une page de la vitrine).
 
 | Livrable | Chemin                                               |
 |----------|------------------------------------------------------|
@@ -65,8 +68,9 @@ qui priment sur elle :
 6. La spec nomme les décisions à créer ou à éditer en place ;
    `docs/decisions/` n'est édité qu'à l'implémentation, par une tâche du plan
    placée avant le code concerné.
-7. Le contrôle de la spec par un sous-agent (« builder check ») tourne sur
-   Opus ; ses questions passent au sélecteur avant l'arrêt 1.
+7. Le contrôle de la spec par un sous-agent (« builder check ») tourne
+   toujours, quelle que soit la taille de la feature, sur Opus ; ses
+   questions passent au sélecteur avant l'arrêt 1.
 
 **Arrêt 1.** Donner le chemin de la spec et demander une relecture d'un bloc.
 Corriger jusqu'à validation. Ne pas enchaîner sur superpowers:writing-plans à
@@ -138,16 +142,23 @@ canvas** : le stakeholder l'édite aussi.
 **REQUIRED SUB-SKILL :** superpowers:writing-plans, à partir de la spec
 validée et de la copie locale de la maquette, avec ces règles du projet :
 
-- La ligne `**Spec:**` de l'en-tête cite le chemin de la spec et celui de la
-  maquette avec ses réglages par défaut. Sans écran : « Maquette : aucune (pas
-  d'écran) ».
+- La ligne `**Spec:**` de l'en-tête cite en **chemins absolus**, sous la
+  racine du dépôt principal, la spec, la copie de la maquette (avec ses
+  réglages par défaut) et `docs/superpowers/design/assets/` : ces fichiers
+  sont gitignorés, donc absents du worktree d'exécution. Sans écran :
+  « Maquette : aucune (pas d'écran) ».
 - Les « Global Constraints » reprennent les règles de `CLAUDE.md` et les
   décisions qui s'appliquent : code en anglais (DT-040), TDD, styles par
   tokens (DT-031), `<mat-icon>` pour toute icône (DT-030), décisions à créer
   ou éditer en place, textes UI figés. Elles disent que la branche et le
   worktree sont créés à l'exécution, à partir de `main`.
-- La dernière tâche est la fin de développement : `scripts/review-routing.sh`,
-  doc-writer si feature, reviewers de la ligne `ROUTING:`.
+- La dernière tâche est la fin de développement, marquée **exécutée par la
+  session principale, jamais déléguée** (un sous-agent ne peut lancer aucun
+  agent) : lint et tests au vert (`pnpm check`, `pnpm format:check`), puis
+  `scripts/review-routing.sh` ; doc-writer si feature, puis
+  `reviewer-documentation` après lui ; les reviewers de la ligne `ROUTING:`
+  en parallèle ; correction des bloquants et relance des gates bloqués
+  jusqu'à ce que tous soient verts, avant PR ou merge.
 - Un plan long dans une seule PR est acceptable.
 
 **Fin.** Donner les chemins des livrables et le lien de la page du canvas,
