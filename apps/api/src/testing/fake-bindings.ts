@@ -8,7 +8,7 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
- * `user_roles` + `user_teams` + `categories` / `teams` / `players` /
+ * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
  * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
@@ -49,6 +49,16 @@ interface UserTeamRow {
 interface CategoryRow {
   id: string;
   name: string;
+  created_at: string;
+  updated_at: string;
+}
+interface PartnerRow {
+  id: string;
+  name: string;
+  url: string;
+  group_key: string;
+  position: number;
+  logo_file_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -164,6 +174,7 @@ export class FakeD1Database {
   readonly userRoles: UserRoleRow[] = [];
   readonly userTeams: UserTeamRow[] = [];
   readonly categories: CategoryRow[] = [];
+  readonly partners: PartnerRow[] = [];
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
@@ -261,6 +272,20 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM categories WHERE id = ?')) {
       return (db.categories.find((r) => r.id === a[0]) ?? null) as T | null;
     }
+    if (sql.startsWith('SELECT * FROM partners WHERE id = ?')) {
+      return (db.partners.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM partners')) {
+      return { n: db.partners.length } as T;
+    }
+    if (
+      sql.startsWith('SELECT COALESCE(MAX(position), 0) AS n FROM partners')
+    ) {
+      const positions = db.partners
+        .filter((r) => r.group_key === a[0])
+        .map((r) => r.position);
+      return { n: Math.max(0, ...positions) } as T;
+    }
     if (sql.startsWith('SELECT * FROM teams WHERE id = ?')) {
       return (db.teams.find((r) => r.id === a[0]) ?? null) as T | null;
     }
@@ -348,6 +373,21 @@ export class FakeStatement {
         results: [...db.categories].sort((x, y) =>
           x.name.localeCompare(y.name),
         ) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM partners ORDER BY CASE group_key')) {
+      const rank = (r: PartnerRow) => (r.group_key === 'partners' ? 0 : 1);
+      return {
+        results: [...db.partners].sort(
+          (x, y) => rank(x) - rank(y) || x.position - y.position,
+        ) as T[],
+      };
+    }
+    if (sql.startsWith('SELECT * FROM partners WHERE group_key = ?')) {
+      return {
+        results: db.partners
+          .filter((r) => r.group_key === a[0])
+          .sort((x, y) => x.position - y.position) as T[],
       };
     }
     if (sql.startsWith('SELECT * FROM teams ORDER BY name')) {
@@ -809,6 +849,63 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM categories WHERE id = ?')) {
       removeAll(db.categories, (r) => r.id === a[0]);
+      return { success: true };
+    }
+    // ── partners (DT-058) ──
+    if (sql.startsWith('INSERT INTO partners')) {
+      const [id, name, url, groupKey, position, logoFileName] = a as [
+        string,
+        string,
+        string,
+        string,
+        number,
+        string,
+      ];
+      db.partners.push({
+        id,
+        name,
+        url,
+        group_key: groupKey,
+        position,
+        logo_file_name: logoFileName,
+        created_at: ts,
+        updated_at: ts,
+      });
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE partners SET name')) {
+      const [name, url, groupKey, position, logoFileName, id] = a as [
+        string,
+        string,
+        string,
+        number,
+        string,
+        string,
+      ];
+      const row = db.partners.find((r) => r.id === id);
+      if (row) {
+        Object.assign(row, {
+          name,
+          url,
+          group_key: groupKey,
+          position,
+          logo_file_name: logoFileName,
+          updated_at: ts,
+        });
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE partners SET position')) {
+      const [position, id] = a as [number, string];
+      const row = db.partners.find((r) => r.id === id);
+      if (row) {
+        row.position = position;
+        row.updated_at = ts;
+      }
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM partners WHERE id = ?')) {
+      removeAll(db.partners, (r) => r.id === a[0]);
       return { success: true };
     }
     if (sql.startsWith('INSERT INTO teams')) {
