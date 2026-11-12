@@ -1016,14 +1016,15 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : les documents publics sont les objets de deux préfixes du bucket `MEDIA`, sans
   sous-dossier : `registration/` (inscription) et `partnership/` (dossier de partenariat). Chaque
   préfixe a son jeu de routes (`GET /api/public/registration/documents` et
-  `/api/public/partnership/documents`, avec `…/:fileName`), une seule mise en œuvre. Libellé = nom
-  sans extension ; extensions `pdf`, `zip`, `docx`, `odt`. Liste en cache de bord 5 min (échec
-  1 min), 60 s côté navigateur ; fichier : 300 s. Type déduit de l'extension, jamais des
-  métadonnées ; nom hostile : `404`, rien hors du préfixe n'est lu. Les routes d'écriture
-  `…/registration/documents` et `…/partnership/documents` sont réservées à `bureau-admin` : envoi
-  `multipart`, 10 Mo, nom affiché de 1 à 100 caractères unique à la casse près, contenu contrôlé
-  contre l'extension, 20 documents et 1 dossier ; renommage par écriture puis suppression ; pas de
-  purge du cache de bord.
+  `/api/public/partnership/documents`, avec `…/:fileName`) et ses propres codes d'erreur dans le
+  contrat, une seule mise en œuvre. Libellé = nom sans extension ; extensions `pdf`, `zip`,
+  `docx`, `odt`. Liste en cache de bord 5 min (échec 1 min), 60 s côté navigateur ; fichier :
+  300 s. Type déduit de l'extension, jamais des métadonnées ; nom hostile : `404`, rien hors du
+  préfixe n'est lu. Les routes d'écriture `…/registration/documents` et
+  `…/partnership/documents` sont réservées à `bureau-admin` : envoi `multipart`, 10 Mo, nom
+  affiché de 1 à 100 caractères unique à la casse près, contenu contrôlé contre l'extension,
+  20 documents et 1 dossier ; renommage par écriture puis suppression ; pas de purge du cache
+  de bord.
 - **Pourquoi** : le bureau gère les fichiers sans développeur, sans exposer le bucket.
 - **Écarté** : bucket R2 exposé directement (liste et type non maîtrisés) ; liens dans le code
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
@@ -1063,7 +1064,10 @@ courant**, pas l'historique du raisonnement.
   la politique de sécurité suffit) ; logos dans D1 (taille, service de fichier) ; étape de
   pipeline pour l'amorçage (script rare, lancé à la main).
 - **Impact** : le script d'amorçage se lance avant l'ouverture de la PR sur `dev` et avant le
-  merge sur `staging` ; un changement paraît sous 6 min environ.
+  merge sur `staging` ; tout nouvel environnement (dont la future `prod`, DT-008) doit être amorcé
+  par ce script, sinon les six partenaires repris s'affichent avec un logo cassé. Un changement
+  paraît sous 6 min environ ; un logo remplacé ou supprimé quitte R2 aussitôt, alors que la
+  liste publique en cache peut encore le citer jusqu'à 6 min environ.
 
 ---
 

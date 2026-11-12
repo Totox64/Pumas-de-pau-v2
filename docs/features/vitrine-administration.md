@@ -2,25 +2,23 @@
 
 ## Résumé
 Le `bureau-admin` gère depuis son téléphone, dans l'espace club, les contenus
-de la vitrine qui changeaient jusque-là par livraison ou dans R2 : les documents
-d'inscription, les partenaires (nom, lien, logo, groupe, ordre) et le dossier de
-partenariat.
+administrables de la vitrine : les documents d'inscription, les partenaires
+(nom, lien, logo, groupe, ordre) et le dossier de partenariat.
 
 ## Pourquoi
 Le bureau doit pouvoir publier sans compte Cloudflare ni développeur (DF-001,
 [DF-017](../decisions/decisions-fonctionnelles.md),
 [DF-019](../decisions/decisions-fonctionnelles.md)). Les fichiers publics sont
 envoyés par l'API, qui seule écrit dans R2 et contrôle ce qui est publié
-([DT-056](../decisions/decisions-techniques.md)) ; la liste des partenaires est
-une table D1 avec des logos en R2
-([DT-058](../decisions/decisions-techniques.md)). La liste ne vit donc plus dans
-le code de la vitrine ([DT-007](../decisions/decisions-techniques.md)).
+([DT-056](../decisions/decisions-techniques.md)) ; la liste des partenaires vit
+en D1, avec des logos en R2 ([DT-058](../decisions/decisions-techniques.md)), et
+la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
 
 ## Comment ça marche
 - **Accès** : le hub `/bureau-admin` (réservé à `bureau-admin`) porte deux
-  cartes « Vitrine », « Inscription » (`/bureau-admin/inscription`) et
-  « Partenaires » (`/bureau-admin/partenaires`). Les deux routes et toutes les
-  routes d'écriture exigent `bureau-admin` (guard de route côté club,
+  cartes (sur-titre « Vitrine ») : « Inscription » (`/bureau-admin/inscription`)
+  et « Partenaires » (`/bureau-admin/partenaires`). Les deux routes et toutes
+  les routes d'écriture exigent `bureau-admin` (guard de route côté club,
   `requireRole` côté API).
 - **Documents d'inscription** : voir « Gestion des documents » dans
   [inscription.md](inscription.md). Même mécanisme que le dossier de
@@ -30,12 +28,14 @@ le code de la vitrine ([DT-007](../decisions/decisions-techniques.md)).
   famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Côté club, le
   composant `shared/site-documents/` sert les deux pages.
 - **Partenaires** (`/bureau-admin/partenaires`, `apps/club/.../site-partners/`) :
-  - Page `SitePartners` : deux sections de groupe (titres fixes « Nos partenaires »
-    et « Les mentions spéciales »), chaque ligne affichant le partenaire avec les
-    actions monter, descendre, modifier, supprimer (avec confirmation) ; bouton
-    d'ajout ; sous la liste, section « Dossier de partenariat » (un seul fichier)
-    avec le rappel que le fichier est public. États chargement, vide par groupe,
-    erreur.
+  - Page `SitePartners` : deux sections de groupe (titres fixes « Nos
+    partenaires » et « Les mentions spéciales »), chaque ligne affichant le
+    partenaire avec les actions monter, descendre, modifier, supprimer (avec
+    confirmation) ; bouton d'ajout ; sous la liste, section « Dossier de
+    partenariat » (un seul fichier) avec le rappel que le fichier est public.
+    États chargement, vide par groupe, erreur. Une modification refusée parce
+    que le partenaire a été supprimé ailleurs affiche « Ce partenaire n'existe
+    plus. » et la liste est relue à la fermeture du dialogue.
   - Dialogue `PartnerDialog` (ajout et modification) : nom (1 à 100 caractères,
     sert aussi de texte alternatif du logo), lien (`http` ou `https`, 500
     caractères au plus), groupe, logo. À la modification le logo n'est renvoyé
@@ -44,21 +44,25 @@ le code de la vitrine ([DT-007](../decisions/decisions-techniques.md)).
   - API `partnersRoute` (`apps/api/src/routes/partners.ts`, `bureau-admin`) :
     `GET /api/partners`, `POST /api/partners` (multipart), `PUT
     /api/partners/:id`, `POST /api/partners/:id/move` (`up` ou `down` dans le
-    groupe), `DELETE /api/partners/:id`. 50 partenaires au plus (409) ; logo de
-    2 Mo au plus, extensions `png`, `jpg`, `jpeg`, `webp`, `svg`, contenu
-    contrôlé contre l'extension. Le nom du logo dans R2 (préfixe `partners/`) est
-    généré. Codes d'erreur `PARTNERS_*` (`libs/shared-contracts/src/lib/partners.ts`).
+    groupe, corps JSON de 4 Ko au plus, 413 sinon), `DELETE /api/partners/:id`.
+    50 partenaires au plus (409) ; logo de 2 Mo au plus, extensions `png`,
+    `jpg`, `jpeg`, `webp`, `svg`, contenu contrôlé contre l'extension (un SVG
+    est reconnu sur ses 8 premiers Ko). Le nom du logo dans R2 (préfixe
+    `partners/`) est généré. Codes d'erreur `PARTNERS_*`
+    (`libs/shared-contracts/src/lib/partners.ts`).
 - **Lecture publique** (`apps/api/src/routes/public-partners.ts`) :
   `GET /api/public/partners` (nom, lien, groupe, nom de logo, dans l'ordre
   d'affichage ; l'identifiant interne n'est pas exposé) en cache de bord 5 min
-  (échec 1 min), 60 s côté navigateur ; `GET /api/public/partners/logos/:fileName`
-  sert le logo avec `X-Content-Type-Options: nosniff` et une politique de
-  sécurité de contenu restrictive, y compris pour un SVG (qui peut contenir des
-  scripts, d'où l'absence de nettoyage du fichier). La page `/partenaires` de la
-  vitrine les consomme (voir [vitrine.md](vitrine.md)).
+  (échec 1 min), 60 s côté navigateur ;
+  `GET /api/public/partners/logos/:fileName` sert le logo avec
+  `X-Content-Type-Options: nosniff` et une politique de sécurité de contenu
+  restrictive, y compris pour un SVG (qui peut contenir des scripts, d'où
+  l'absence de nettoyage du fichier). La page `/partenaires` de la vitrine les
+  consomme (voir [vitrine.md](vitrine.md)).
 - **Fraîcheur** : un envoi, une modification ou une suppression n'est pas purgé
   des caches ; il paraît sur le site sous 6 minutes environ (le message de
-  la page club l'annonce).
+  la page club l'annonce). Un logo est gardé 24 h en cache par les navigateurs,
+  sans conséquence : chaque envoi de logo reçoit un nouveau nom de fichier.
 
 ## Comment l'utiliser
 - **Bureau** : hub Bureau admin, carte « Inscription » ou « Partenaires ». Les
@@ -94,8 +98,6 @@ le code de la vitrine ([DT-007](../decisions/decisions-techniques.md)).
   fait (DT-058).
 - Les liens repris des anciens partenaires n'ont pas tous été vérifiés
   (voir [vitrine.md](vitrine.md)).
-- Toutes les icônes des cartes de navigation de l'espace club (`nav-card`) sont
-  des `<mat-icon>` `arrow_forward`.
 
 ## Références
 - Décisions : DF-017, DF-019, DT-006, DT-007, DT-056, DT-058.

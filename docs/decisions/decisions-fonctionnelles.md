@@ -313,7 +313,8 @@ pas l'historique du raisonnement.
   Un seul formulaire s'affiche dès l'ouverture de la page ; s'il y en a plusieurs, le visiteur
   choisit, sans présélection. Hors saison : message « inscriptions fermées » et contact. Le texte
   du club (pièces, déroulé, contact) est dans le code. Les documents à télécharger sont gérés
-  par le bureau depuis l'espace club (envoi, renommage, remplacement, suppression ; 20 au plus). L'accès se fait par l'entrée de menu seule.
+  par le bureau depuis l'espace club (envoi, renommage, remplacement, suppression ; 20 au
+  plus). L'accès se fait par l'entrée de menu seule.
 - **Pourquoi** : le club inscrit déjà ses membres et leur paiement sur HelloAsso ; la page doit
   y mener sans recopier ses données ni stocker de donnée personnelle (mineurs, DT-006).
 - **Écarté** : formulaire maison et Checkout (données et paiement chez nous) ; récapitulatif des
@@ -355,5 +356,5 @@ pas l'historique du raisonnement.
 - **Écarté** : nom ou texte par partenaire ; fédérations sur la page (déjà en pied de page) ;
   logos en pied de page ; rappel sur l'accueil ; formulaire de contact ; niveaux de partenariat ;
   groupes administrables ; interrupteur « masqué » ; ordre alphabétique.
-- **Impact** : plus de livraison pour un partenaire ; un changement paraît sous quelques minutes ;
-  le bureau nomme le dossier comme il doit se lire (DT-056).
+- **Impact** : le bureau publie un partenaire sans livraison ; un changement paraît sous quelques
+  minutes ; le bureau nomme le dossier comme il doit se lire (DT-056).

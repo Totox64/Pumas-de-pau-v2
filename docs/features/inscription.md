@@ -102,8 +102,11 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   `docx`, `odt` ; le contenu est contrôlé contre l'extension (signature du
   fichier, `http/file-signature.ts`) ; nom d'affichage de 1 à 100 caractères,
   unique à la casse près ; 20 documents au plus (409). Le renommage écrit le
-  nouvel objet puis supprime l'ancien. Aucune purge du cache de bord : le
-  changement paraît au plus tard à l'expiration des caches (6 min environ).
+  nouvel objet puis supprime l'ancien ; son corps JSON fait 4 Ko au plus (413).
+  Un remplacement qui change l'extension est refusé (409, `NAME_TAKEN`) si un
+  autre document porte déjà le nom de fichier visé. Aucune purge du cache de
+  bord : le changement paraît au plus tard à l'expiration des caches (6 min
+  environ).
   Codes d'erreur `REGISTRATION_DOCUMENT_*` (`TOO_LARGE`, `TYPE_REJECTED`,
   `CONTENT_REJECTED`, `NAME_INVALID`, `NAME_TAKEN`, `LIMIT_REACHED`).
 - **Page club** (`apps/club/src/app/pages/site-registration/`) : titre
@@ -114,8 +117,10 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   `registration`) : une ligne par document avec lien de téléchargement, type et
   taille, et trois actions (renommer, remplacer le fichier, supprimer avec
   confirmation) ; états chargement, vide (avec action d'ajout), erreur
-  (« Réessayer »), message d'échec en `role="alert"`. Données via
-  `SiteDocumentsService` (`core/site-content/`).
+  (« Réessayer »), message d'échec en `role="alert"`. Un renommage ou un
+  remplacement refusé parce que le document a été supprimé ailleurs affiche
+  « Ce document n'existe plus. » et la liste est relue à la fermeture du
+  dialogue. Données via `SiteDocumentsService` (`core/site-content/`).
 
 ### Contrat partagé
 `libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto`
