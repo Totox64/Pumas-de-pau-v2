@@ -75,9 +75,10 @@ const SKELETON_WIDTHS = ['62%', '48%', '55%'] as const;
  * {@link openAdd} and reads {@link canAdd} / {@link limitReached} for its
  * header. A chosen file is checked (type, size, empty) before any dialog;
  * every successful operation reloads the list from the API, and so does
- * closing a dialog after a refusal showing the list is stale. Each reload
- * changes the download links, so a replaced file is never served from the
- * browser cache.
+ * closing a dialog after a refusal showing the list is stale. The download
+ * links carry the time of the last successful load, renewed at each load and
+ * in each new instance (page reopened, reload), so a replaced file is not
+ * served from the browser cache.
  */
 @Component({
   selector: 'app-site-documents',
@@ -106,8 +107,8 @@ export class SiteDocuments implements OnInit {
    * starts or the list is reloaded.
    */
   protected readonly notice = signal<string | null>(null);
-  /** Successful list loads, the cache-busting query of the download links. */
-  private readonly loads = signal(0);
+  /** Time of the last successful load: the download links' `v` query. */
+  private readonly loadedAt = signal(0);
   private purpose: PickerPurpose = { action: 'add' };
 
   /** Below 960 px (shell compact format): the dialogs open full screen. */
@@ -143,7 +144,7 @@ export class SiteDocuments implements OnInit {
       next: (documents) => {
         this.documents.set(documents);
         this.state.set('ready');
-        this.loads.update((n) => n + 1);
+        this.loadedAt.set(Date.now());
         this.notice.set(null);
       },
       error: () => this.state.set('error'),
@@ -153,7 +154,7 @@ export class SiteDocuments implements OnInit {
   /** Club side only: the site's links stay stable for the edge cache. */
   protected downloadHref(document: PublicDocumentDto): string {
     const href = this.service.downloadHref(this.kind(), document.fileName);
-    return `${href}?v=${this.loads()}`;
+    return `${href}?v=${this.loadedAt()}`;
   }
 
   protected replace(document: PublicDocumentDto): void {

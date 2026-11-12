@@ -107,7 +107,14 @@ async function setup(copy: SiteDocumentsCopy = COPY) {
   };
 }
 
+/** A clock that moves one millisecond at each read, from a fixed instant. */
+function tickingClock(start = 1_700_000_000_000): void {
+  let now = start;
+  vi.spyOn(Date, 'now').mockImplementation(() => now++);
+}
+
 afterEach(() => {
+  vi.restoreAllMocks();
   TestBed.inject(HttpTestingController).verify();
 });
 
@@ -171,6 +178,7 @@ describe('SiteDocuments — états', () => {
   });
 
   it('liste : lignes dans l’ordre reçu, lien de téléchargement, type et taille, trois boutons nommés, compteur', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const { el, flushList } = await setup();
     await flushList([
       doc('Charte du club', 'pdf', 420_000),
@@ -183,10 +191,10 @@ describe('SiteDocuments — états', () => {
     );
     expect(links[0].textContent?.trim()).toBe('Charte du club');
     expect(links[0].getAttribute('href')).toBe(
-      '/api/public/registration/documents/Charte%20du%20club.pdf?v=1',
+      '/api/public/registration/documents/Charte%20du%20club.pdf?v=1700000000000',
     );
     expect(links[1].getAttribute('href')).toBe(
-      '/api/public/registration/documents/Fiche%20n%C2%B01%20100%25%20%232.docx?v=1',
+      '/api/public/registration/documents/Fiche%20n%C2%B01%20100%25%20%232.docx?v=1700000000000',
     );
     expect(rows[0].textContent).toContain('PDF · 420 ko');
     expect(rows[1].textContent).toContain('DOCX · 1,2 Mo');
@@ -313,6 +321,7 @@ describe('SiteDocuments — opérations', () => {
   });
 
   it('remplacement sous le même nom : le lien de téléchargement change, le navigateur ne sert pas l’ancien fichier', async () => {
+    tickingClock();
     const { el, flushList, clickIn, pick, settle, httpMock } = await setup();
     await flushList([doc('Charte du club')]);
     const href = () =>
@@ -333,8 +342,31 @@ describe('SiteDocuments — opérations', () => {
     await flushList([doc('Charte du club')]);
     expect(href()).not.toBe(before);
     expect(href()).toMatch(
-      /^\/api\/public\/registration\/documents\/Charte%20du%20club\.pdf\?v=/,
+      /^\/api\/public\/registration\/documents\/Charte%20du%20club\.pdf\?v=\d+$/,
     );
+  });
+
+  it('page quittée puis rouverte après un remplacement : le nouveau composant ne reprend pas l’ancien lien', async () => {
+    tickingClock();
+    const { el, fixture, flushList, httpMock } = await setup();
+    await flushList([doc('Charte du club')]);
+    const hrefOf = (root: HTMLElement) =>
+      find<HTMLAnchorElement>(root, '[data-testid="document"] a').getAttribute(
+        'href',
+      );
+    const before = hrefOf(el);
+    fixture.destroy();
+
+    const again = TestBed.createComponent(SiteDocuments);
+    again.componentRef.setInput('kind', 'registration');
+    again.componentRef.setInput('max', 20);
+    again.componentRef.setInput('copy', COPY);
+    again.detectChanges();
+    httpMock.expectOne(URL).flush({ documents: [doc('Charte du club')] });
+    again.detectChanges();
+    await again.whenStable();
+    again.detectChanges();
+    expect(hrefOf(again.nativeElement as HTMLElement)).not.toBe(before);
   });
 
   const notFound = {

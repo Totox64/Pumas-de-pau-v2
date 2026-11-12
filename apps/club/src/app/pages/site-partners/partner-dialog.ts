@@ -12,7 +12,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
-  PARTNER_NAME_MAX,
   isPartnerGroupKey,
   normalizePartnerName,
   normalizePartnerUrl,
@@ -80,7 +79,6 @@ export class PartnerDialog {
 
   private readonly partner = this.data.partner;
   protected readonly editing = this.partner !== undefined;
-  protected readonly nameMax = PARTNER_NAME_MAX;
   protected readonly accept = PARTNER_LOGO_ACCEPT;
   protected readonly groupOptions = GROUP_OPTIONS;
 

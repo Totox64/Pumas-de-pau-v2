@@ -3,6 +3,7 @@ import {
   PARTNERS_MAX,
   PARTNER_LOGO_EXTENSIONS,
   PARTNER_LOGO_MAX_BYTES,
+  PARTNER_NAME_MAX,
   PARTNER_URL_MAX,
   documentMeta,
   hasControlCharacter,
@@ -70,7 +71,11 @@ export function isPartnerListStale(err: unknown): boolean {
 /** Validation message of the « Nom » field while typing, or null. */
 export function partnerNameError(raw: string): string | null {
   if (normalizePartnerName(raw) !== null) return null;
-  return hasControlCharacter(raw.trim())
+  const name = raw.trim();
+  if (name.length > PARTNER_NAME_MAX) {
+    return `${PARTNER_NAME_MAX} caractères au plus.`;
+  }
+  return hasControlCharacter(name)
     ? 'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).'
     : 'Donnez un nom au partenaire.';
 }

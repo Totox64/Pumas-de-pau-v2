@@ -184,6 +184,20 @@ describe('PartnerDialog — création', () => {
     expect(submit().disabled).toBe(true);
   });
 
+  it('nom collé de 101 caractères : pas tronqué, « 100 caractères au plus. », bouton inactif', async () => {
+    const { el, fillAll, type, byId, submit } = await setup();
+    await fillAll();
+    const long = 'a'.repeat(101);
+    await type('name', long);
+    expect(byId<HTMLInputElement>('name').hasAttribute('maxlength')).toBe(
+      false,
+    );
+    expect(byId<HTMLInputElement>('name').value).toBe(long);
+    expect(el.textContent).toContain('100 caractères au plus.');
+    expect(el.textContent).not.toContain('Donnez un nom au partenaire.');
+    expect(submit().disabled).toBe(true);
+  });
+
   it('nom avec une tabulation : message du caractère de contrôle, bouton inactif', async () => {
     const { el, fillAll, type, submit } = await setup();
     await fillAll();

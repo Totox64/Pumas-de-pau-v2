@@ -106,6 +106,11 @@ describe('validation des champs du partenaire', () => {
     expect(partnerNameError(' Ville de Pau\t')).toBeNull();
   });
 
+  it('nom : 100 caractères au plus, avec son propre message', () => {
+    expect(partnerNameError(` ${'a'.repeat(100)} `)).toBeNull();
+    expect(partnerNameError('a'.repeat(101))).toBe('100 caractères au plus.');
+  });
+
   it('lien : absolu en http ou https seulement', () => {
     const message = 'Le lien commence par http:// ou https://.';
     expect(partnerUrlError('')).toBe(message);
