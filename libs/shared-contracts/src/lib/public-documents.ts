@@ -38,10 +38,12 @@ export function normalizeDocumentLabel(raw: string): string | null {
   if (label.length === 0 || label.length > PUBLIC_DOCUMENT_LABEL_MAX) {
     return null;
   }
-  if (label.startsWith('.') || /[/\\\u0000-\u001f\u007f]/.test(label)) {
-    return null;
-  }
-  return label;
+  if (label.startsWith('.') || /[/\\]/.test(label)) return null;
+  const hasControlChar = [...label].some((ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 0x20 || code === 0x7f;
+  });
+  return hasControlChar ? null : label;
 }
 
 /** Lower-cased admitted extension of a file name, or null. */
