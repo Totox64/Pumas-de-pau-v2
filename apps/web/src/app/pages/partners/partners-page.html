@@ -6,11 +6,23 @@
     </p>
   </div>
 
-  @for (group of groups; track group.title) {
+  @let current = state(); @switch (current.kind) { @case ('loading') {
+  <section class="partners__group" aria-busy="true">
+    <ul class="partners__grid">
+      @for (tile of skeletonTiles; track tile) {
+      <li class="partners__skeleton"></li>
+      }
+    </ul>
+  </section>
+  } @case ('error') {
+  <p class="partners__unavailable">
+    Les partenaires sont indisponibles pour le moment.
+  </p>
+  } @case ('ready') { @for (group of current.groups; track group.title) {
   <section class="partners__group">
     <h2>{{ group.title }}</h2>
     <ul class="partners__grid">
-      @for (partner of group.partners; track partner.url) {
+      @for (partner of group.partners; track partner.logoFileName) {
       <li>
         <a
           class="partners__tile"
@@ -18,17 +30,16 @@
           target="_blank"
           rel="noopener noreferrer"
           ><img
-            [src]="partner.logo"
+            [src]="logoSrc(partner.logoFileName)"
             [alt]="partner.name"
-            [attr.width]="partner.width"
-            [attr.height]="partner.height"
             loading="lazy"
         /></a>
       </li>
       }
     </ul>
   </section>
-  } @let hasDocuments = documents().length > 0; @if (email || hasDocuments) {
+  } } } @let hasDocuments = documents().length > 0; @if (email || hasDocuments)
+  {
   <section class="partners__join">
     <h2>Devenir partenaire</h2>
     @if (email) {
