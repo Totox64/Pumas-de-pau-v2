@@ -1030,7 +1030,7 @@ courant**, pas l'historique du raisonnement.
   (une livraison par mise à jour) ; libellé en métadonnée (saisie à prévoir).
 - **Impact** : le bureau nomme le fichier comme il doit se lire ; un fichier envoyé apparaît sous
   6 min environ (cache de bord puis navigateur). Deux envois simultanés du même nom, ou au-delà
-  de la limite, ne sont pas empêchés : la dernière écriture l'emporte, comme pour les partenaires.
+  de la limite, ne sont pas empêchés : la dernière écriture l'emporte.
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
 - 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-055 · arbitrage humain

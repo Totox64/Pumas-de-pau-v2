@@ -114,13 +114,15 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   N'y déposez aucun document nominatif. » et délai de publication, bouton
   « Ajouter un document » (remplacé par un message à 20 documents). La liste est
   le composant partagé `shared/site-documents/` (`SiteDocuments`, `kind`
-  `registration`) : une ligne par document avec lien de téléchargement, type et
-  taille, et trois actions (renommer, remplacer le fichier, supprimer avec
-  confirmation) ; états chargement, vide (avec action d'ajout), erreur
-  (« Réessayer »), message d'échec en `role="alert"`. Un ajout, un renommage
-  ou un remplacement refusé parce que la liste a changé ailleurs (document
-  supprimé, nom déjà pris, limite atteinte) affiche son message et la liste
-  est relue à la fermeture du dialogue. Données via `SiteDocumentsService`
+  `registration`) : une ligne par document avec lien de téléchargement (un
+  paramètre renouvelé à chaque lecture de la liste évite qu'un fichier
+  remplacé soit servi par le cache du navigateur), type et taille, et trois
+  actions (renommer, remplacer le fichier, supprimer avec confirmation) ;
+  états chargement, vide (avec action d'ajout), erreur (« Réessayer »),
+  message d'échec en `role="alert"`. Un ajout, un renommage ou un remplacement
+  refusé parce que la liste a changé ailleurs (document supprimé, nom déjà
+  pris, limite atteinte) affiche son message et la liste est relue à la
+  fermeture du dialogue. Données via `SiteDocumentsService`
   (`core/site-content/`).
 
 ### Contrat partagé

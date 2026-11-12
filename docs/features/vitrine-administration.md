@@ -26,7 +26,9 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   monté sur `/api/registration/documents` (20 au plus) et
   `/api/partnership/documents` (1 fichier), codes d'erreur propres à chaque
   famille (`REGISTRATION_DOCUMENT_*`, `PARTNERSHIP_DOCUMENT_*`). Côté club, le
-  composant `shared/site-documents/` sert les deux pages.
+  composant `shared/site-documents/` sert les deux pages ; son lien de
+  téléchargement porte un paramètre renouvelé à chaque lecture de la liste,
+  pour qu'un fichier remplacé ne soit pas servi par le cache du navigateur.
 - **Partenaires** (`/bureau-admin/partenaires`, `apps/club/.../site-partners/`) :
   - Page `SitePartners` : deux sections de groupe (titres fixes « Nos
     partenaires » et « Les mentions spéciales »), chaque ligne affichant le
@@ -39,10 +41,13 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
     Après un déplacement, le focus reste sur la ligne déplacée et sa nouvelle
     position est annoncée aux lecteurs d'écran.
   - Dialogue `PartnerDialog` (ajout et modification) : nom (1 à 100 caractères,
-    sert aussi de texte alternatif du logo), lien (`http` ou `https`, 500
-    caractères au plus), groupe, logo. À la modification le logo n'est renvoyé
-    que s'il est remplacé. Un nouveau partenaire est placé en dernier de son
-    groupe ; changer de groupe le place en dernier du nouveau groupe.
+    sans caractère de contrôle : un nom trop long ou contenant une tabulation
+    est refusé avec un message ; sert aussi de texte alternatif du logo), lien
+    (`http` ou `https`, 500 caractères au plus : un lien plus long est refusé
+    avec un message, pas tronqué), groupe, logo. À la modification le logo
+    n'est renvoyé que s'il est remplacé. Un nouveau partenaire est placé en
+    dernier de son groupe ; changer de groupe le place en dernier du nouveau
+    groupe.
   - API `partnersRoute` (`apps/api/src/routes/partners.ts`, `bureau-admin`) :
     `GET /api/partners`, `POST /api/partners` (multipart), `PUT
     /api/partners/:id`, `POST /api/partners/:id/move` (`up` ou `down` dans le
