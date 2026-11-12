@@ -97,6 +97,15 @@ describe('validation des champs du partenaire', () => {
     expect(partnerNameError(' Ville de Pau ')).toBeNull();
   });
 
+  it('nom : caractère de contrôle refusé avec son propre message', () => {
+    const message =
+      'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).';
+    expect(partnerNameError('Ville\tde Pau')).toBe(message);
+    expect(partnerNameError('Ville\nde Pau')).toBe(message);
+    expect(partnerNameError('Ville\u007fde Pau')).toBe(message);
+    expect(partnerNameError(' Ville de Pau\t')).toBeNull();
+  });
+
   it('lien : absolu en http ou https seulement', () => {
     const message = 'Le lien commence par http:// ou https://.';
     expect(partnerUrlError('')).toBe(message);
@@ -105,6 +114,14 @@ describe('validation des champs du partenaire', () => {
     expect(partnerUrlError('ftp://pau.fr')).toBe(message);
     expect(partnerUrlError('https://www.pau.fr/accueil')).toBeNull();
     expect(partnerUrlError(' http://pau.fr ')).toBeNull();
+  });
+
+  it('lien : 500 caractères au plus, avec son propre message', () => {
+    const base = 'https://www.pau.fr/';
+    expect(partnerUrlError(base + 'a'.repeat(500 - base.length))).toBeNull();
+    expect(partnerUrlError(base + 'a'.repeat(501 - base.length))).toBe(
+      '500 caractères au plus.',
+    );
   });
 
   it('logo : extension admise et 2 Mo au plus', () => {

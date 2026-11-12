@@ -3,7 +3,9 @@ import {
   PARTNERS_MAX,
   PARTNER_LOGO_EXTENSIONS,
   PARTNER_LOGO_MAX_BYTES,
+  PARTNER_URL_MAX,
   documentMeta,
+  hasControlCharacter,
   normalizePartnerName,
   normalizePartnerUrl,
   partnerLogoExtensionOf,
@@ -51,18 +53,34 @@ export function isPartnerNotFound(err: unknown): boolean {
   return apiErrorCode(err) === PARTNERS_ERROR_CODES.NOT_FOUND;
 }
 
+/** Refusals after which the page's list is stale: it reloads on close. */
+const STALE_CODES: ReadonlySet<string | undefined> = new Set([
+  PARTNERS_ERROR_CODES.NOT_FOUND,
+  PARTNERS_ERROR_CODES.LIMIT_REACHED,
+]);
+
+/**
+ * The API refusal shows the list is stale: the partner was deleted
+ * elsewhere, or others were added up to the limit.
+ */
+export function isPartnerListStale(err: unknown): boolean {
+  return STALE_CODES.has(apiErrorCode(err));
+}
+
 /** Validation message of the « Nom » field while typing, or null. */
 export function partnerNameError(raw: string): string | null {
-  return normalizePartnerName(raw) === null
-    ? 'Donnez un nom au partenaire.'
-    : null;
+  if (normalizePartnerName(raw) !== null) return null;
+  return hasControlCharacter(raw.trim())
+    ? 'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).'
+    : 'Donnez un nom au partenaire.';
 }
 
 /** Validation message of the « Lien » field while typing, or null. */
 export function partnerUrlError(raw: string): string | null {
-  return normalizePartnerUrl(raw) === null
-    ? 'Le lien commence par http:// ou https://.'
-    : null;
+  if (normalizePartnerUrl(raw) !== null) return null;
+  return raw.trim().length > PARTNER_URL_MAX
+    ? `${PARTNER_URL_MAX} caractères au plus.`
+    : 'Le lien commence par http:// ou https://.';
 }
 
 /** Refusal of a chosen logo (type, size), or null. */

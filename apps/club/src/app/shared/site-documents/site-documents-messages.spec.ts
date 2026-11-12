@@ -120,6 +120,14 @@ describe('documentLabelError', () => {
     expect(documentLabelError('.x')).toBe(message);
   });
 
+  it('caractère de contrôle : son propre message', () => {
+    const message =
+      'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).';
+    expect(documentLabelError('Charte\tdu club')).toBe(message);
+    expect(documentLabelError('Charte\ndu club')).toBe(message);
+    expect(documentLabelError('Charte\u007f')).toBe(message);
+  });
+
   it('nom valide', () => {
     expect(documentLabelError('Fiche n°1 100% #2')).toBeNull();
   });

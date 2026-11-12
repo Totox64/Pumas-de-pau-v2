@@ -21,6 +21,9 @@
       <mat-icon aria-hidden="true">info</mat-icon>
       <span>Un changement apparaît sur le site sous quelques minutes.</span>
     </div>
+    <p class="partners__sr-only" aria-live="polite" data-testid="move-status">
+      {{ moveStatus() }}
+    </p>
     <div
       class="partners__list"
       [attr.aria-busy]="state() === 'loading' || null"
@@ -93,7 +96,10 @@
                 <button
                   mat-icon-button
                   type="button"
-                  [disabled]="first || moving()"
+                  data-direction="up"
+                  [attr.data-move]="row.partner.id"
+                  [disabled]="first"
+                  [aria-disabled]="moving()"
                   [attr.aria-label]="'Monter ' + row.partner.name"
                   [matTooltip]="'Monter ' + row.partner.name"
                   (click)="move(row.partner, 'up')"
@@ -103,7 +109,10 @@
                 <button
                   mat-icon-button
                   type="button"
-                  [disabled]="last || moving()"
+                  data-direction="down"
+                  [attr.data-move]="row.partner.id"
+                  [disabled]="last"
+                  [aria-disabled]="moving()"
                   [attr.aria-label]="'Descendre ' + row.partner.name"
                   [matTooltip]="'Descendre ' + row.partner.name"
                   (click)="move(row.partner, 'down')"

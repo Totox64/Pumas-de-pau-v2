@@ -32,6 +32,8 @@ const PARTNER: PartnerDto = {
 };
 
 const URL_ERROR = 'Le lien commence par http:// ou https://.';
+const CONTROL_ERROR =
+  'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).';
 
 const realCreate = URL.createObjectURL;
 const realRevoke = URL.revokeObjectURL;
@@ -179,6 +181,28 @@ describe('PartnerDialog — création', () => {
     await fillAll();
     await type('name', '   ');
     expect(el.textContent).toContain('Donnez un nom au partenaire.');
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('nom avec une tabulation : message du caractère de contrôle, bouton inactif', async () => {
+    const { el, fillAll, type, submit } = await setup();
+    await fillAll();
+    await type('name', 'Ville\tde Pau');
+    expect(el.textContent).toContain(CONTROL_ERROR);
+    expect(el.textContent).not.toContain('Donnez un nom au partenaire.');
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('lien collé de 501 caractères : pas tronqué, « 500 caractères au plus. », bouton inactif', async () => {
+    const { el, fillAll, type, byId, submit } = await setup();
+    await fillAll();
+    const long = 'https://www.pau.fr/' + 'a'.repeat(501 - 19);
+    expect(long).toHaveLength(501);
+    await type('url', long);
+    expect(byId<HTMLInputElement>('url').hasAttribute('maxlength')).toBe(false);
+    expect(byId<HTMLInputElement>('url').value).toBe(long);
+    expect(el.textContent).toContain('500 caractères au plus.');
+    expect(el.textContent).not.toContain(URL_ERROR);
     expect(submit().disabled).toBe(true);
   });
 
@@ -433,5 +457,45 @@ describe('PartnerDialog — modification', () => {
     await settle();
     expect(byId('alert').textContent).toContain("Ce partenaire n'existe plus.");
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('PartnerDialog — liste périmée', () => {
+  const refuse = (code: string, status: number) => ({
+    body: { error: { code, message: 'x' } },
+    init: { status, statusText: 'Refused' },
+  });
+
+  for (const [code, status] of [
+    [PARTNERS_ERROR_CODES.NOT_FOUND, 404],
+    [PARTNERS_ERROR_CODES.LIMIT_REACHED, 409],
+  ] as const) {
+    it(`refus ${code} : la page est prévenue que sa liste est périmée`, async () => {
+      const onStale = vi.fn();
+      const { submit, settle, httpMock } = await setup({
+        partner: PARTNER,
+        onStale,
+      });
+      submit().click();
+      await settle();
+      const { body, init } = refuse(code, status);
+      httpMock.expectOne('/api/partners/p-5').flush(body, init);
+      await settle();
+      expect(onStale).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('autre refus : la liste n’est pas déclarée périmée', async () => {
+    const onStale = vi.fn();
+    const { submit, settle, httpMock } = await setup({
+      partner: PARTNER,
+      onStale,
+    });
+    submit().click();
+    await settle();
+    const { body, init } = refuse(PARTNERS_ERROR_CODES.VALIDATION_ERROR, 400);
+    httpMock.expectOne('/api/partners/p-5').flush(body, init);
+    await settle();
+    expect(onStale).not.toHaveBeenCalled();
   });
 });

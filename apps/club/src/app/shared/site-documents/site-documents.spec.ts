@@ -183,10 +183,10 @@ describe('SiteDocuments — états', () => {
     );
     expect(links[0].textContent?.trim()).toBe('Charte du club');
     expect(links[0].getAttribute('href')).toBe(
-      '/api/public/registration/documents/Charte%20du%20club.pdf',
+      '/api/public/registration/documents/Charte%20du%20club.pdf?v=1',
     );
     expect(links[1].getAttribute('href')).toBe(
-      '/api/public/registration/documents/Fiche%20n%C2%B01%20100%25%20%232.docx',
+      '/api/public/registration/documents/Fiche%20n%C2%B01%20100%25%20%232.docx?v=1',
     );
     expect(rows[0].textContent).toContain('PDF · 420 ko');
     expect(rows[1].textContent).toContain('DOCX · 1,2 Mo');
@@ -312,6 +312,31 @@ describe('SiteDocuments — opérations', () => {
     expect(el.textContent).toContain('DOCX');
   });
 
+  it('remplacement sous le même nom : le lien de téléchargement change, le navigateur ne sert pas l’ancien fichier', async () => {
+    const { el, flushList, clickIn, pick, settle, httpMock } = await setup();
+    await flushList([doc('Charte du club')]);
+    const href = () =>
+      find<HTMLAnchorElement>(el, '[data-testid="document"] a').getAttribute(
+        'href',
+      );
+    const before = href();
+    const picker = find<HTMLInputElement>(el, 'input[type="file"]');
+    vi.spyOn(picker, 'click').mockImplementation(() => undefined);
+    await clickIn(el, '[aria-label="Remplacer le fichier de Charte du club"]');
+    await pick(sizedFile('charte-2027.pdf'));
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    await clickIn(dialog, '[data-testid="confirm"]');
+    httpMock
+      .expectOne(`${URL}/Charte%20du%20club.pdf`)
+      .flush({ document: doc('Charte du club') });
+    await settle();
+    await flushList([doc('Charte du club')]);
+    expect(href()).not.toBe(before);
+    expect(href()).toMatch(
+      /^\/api\/public\/registration\/documents\/Charte%20du%20club\.pdf\?v=/,
+    );
+  });
+
   const notFound = {
     error: {
       code: REGISTRATION_ERROR_CODES.DOCUMENT_NOT_FOUND,
@@ -359,9 +384,9 @@ describe('SiteDocuments — opérations', () => {
     expect(el.textContent).toContain('Aucun document');
   });
 
-  it('renommage refusé pour une autre raison puis annulé : liste non relue', async () => {
+  it('renommage refusé pour un nom déjà pris : liste relue à la fermeture', async () => {
     const { el, flushList, clickIn, settle, httpMock } = await setup();
-    await flushList([doc('Charte du club'), doc('Règlement')]);
+    await flushList([doc('Charte du club')]);
     await clickIn(el, '[aria-label="Renommer Charte du club"]');
     const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
     const input = find<HTMLInputElement>(dialog, '[data-testid="label"]');
@@ -379,8 +404,85 @@ describe('SiteDocuments — opérations', () => {
       { status: 409, statusText: 'Conflict' },
     );
     await settle();
+    expect(dialog.textContent).toContain('Un document porte déjà ce nom.');
+    await clickIn(dialog, '[data-testid="cancel"]');
+    // « Règlement » was added elsewhere: the list shows it now.
+    await flushList([doc('Charte du club'), doc('Règlement')]);
+    expect(el.textContent).toContain('Règlement');
+  });
+
+  it('ajout refusé à la limite : liste relue à la fermeture', async () => {
+    const { component, flushList, pick, clickIn, settle, httpMock } =
+      await setup();
+    await flushList(docs(19));
+    component.openAdd();
+    await pick(sizedFile('Charte du club.pdf'));
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    await clickIn(dialog, '[data-testid="submit"]');
+    httpMock.expectOne(URL).flush(
+      {
+        error: {
+          code: REGISTRATION_ERROR_CODES.DOCUMENT_LIMIT_REACHED,
+          message: 'x',
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    await clickIn(dialog, '[data-testid="cancel"]');
+    await flushList(docs(20));
+    expect(component.limitReached()).toBe(true);
+  });
+
+  it('renommage refusé pour une autre raison puis annulé : liste non relue', async () => {
+    const { el, flushList, clickIn, settle, httpMock } = await setup();
+    await flushList([doc('Charte du club')]);
+    await clickIn(el, '[aria-label="Renommer Charte du club"]');
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    const input = find<HTMLInputElement>(dialog, '[data-testid="label"]');
+    input.value = 'Charte 2027';
+    input.dispatchEvent(new Event('input'));
+    await clickIn(dialog, '[data-testid="submit"]');
+
+    httpMock.expectOne(`${URL}/Charte%20du%20club.pdf`).flush(
+      {
+        error: {
+          code: REGISTRATION_ERROR_CODES.STORAGE_UNAVAILABLE,
+          message: 'x',
+        },
+      },
+      { status: 502, statusText: 'Bad Gateway' },
+    );
+    await settle();
     await clickIn(dialog, '[data-testid="cancel"]');
     httpMock.expectNone(URL);
+  });
+
+  it('refus d’un fichier : message effacé dès qu’une autre opération commence', async () => {
+    const { el, component, flushList, pick, clickIn } = await setup();
+    await flushList([doc('Charte du club')]);
+    component.openAdd();
+    await pick(sizedFile('notes.txt'));
+    expect(el.querySelector('[data-testid="notice"]')).not.toBeNull();
+    await clickIn(el, '[aria-label="Renommer Charte du club"]');
+    expect(el.querySelector('[data-testid="notice"]')).toBeNull();
+  });
+
+  it('refus d’un fichier : message effacé quand la liste est relue après une suppression', async () => {
+    const { el, component, flushList, pick, clickIn, settle, httpMock } =
+      await setup();
+    await flushList([doc('Charte du club')]);
+    component.openAdd();
+    await pick(sizedFile('notes.txt'));
+    await clickIn(el, '[aria-label="Supprimer Charte du club"]');
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    await clickIn(dialog, '[data-testid="confirm"]');
+    httpMock
+      .expectOne(`${URL}/Charte%20du%20club.pdf`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    await flushList([]);
+    expect(el.querySelector('[data-testid="notice"]')).toBeNull();
   });
 
   it('suppression : confirmation, DELETE, puis liste relue', async () => {

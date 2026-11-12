@@ -5,6 +5,7 @@ import {
   documentErrorKind,
   documentExtensionOf,
   documentMeta,
+  hasControlCharacter,
   normalizeDocumentLabel,
   type DocumentErrorKind,
 } from '@pumas/shared-contracts';
@@ -55,6 +56,21 @@ export function isDocumentNotFound(err: unknown): boolean {
   return documentErrorKind(apiErrorCode(err)) === 'DOCUMENT_NOT_FOUND';
 }
 
+/** Refusals after which the page's list is stale: it reloads on close. */
+const STALE_KINDS: ReadonlySet<DocumentErrorKind | null> = new Set([
+  'DOCUMENT_NOT_FOUND',
+  'DOCUMENT_NAME_TAKEN',
+  'DOCUMENT_LIMIT_REACHED',
+] as const);
+
+/**
+ * The API refusal shows the list is stale: the document was deleted, or
+ * others were added (the name taken, the limit reached) elsewhere.
+ */
+export function isDocumentListStale(err: unknown): boolean {
+  return STALE_KINDS.has(documentErrorKind(apiErrorCode(err)));
+}
+
 /** Validation message of the « Nom affiché » field while typing, or null. */
 export function documentLabelError(raw: string): string | null {
   if (normalizeDocumentLabel(raw) !== null) return null;
@@ -62,6 +78,9 @@ export function documentLabelError(raw: string): string | null {
   if (label.length === 0) return 'Donnez un nom au document.';
   if (label.length > PUBLIC_DOCUMENT_LABEL_MAX) {
     return `${PUBLIC_DOCUMENT_LABEL_MAX} caractères au plus.`;
+  }
+  if (hasControlCharacter(label)) {
+    return 'Le nom ne peut pas contenir de caractère de contrôle (tabulation, retour à la ligne).';
   }
   return 'Le nom ne peut contenir ni « / » ni « \\ », ni commencer par un point.';
 }

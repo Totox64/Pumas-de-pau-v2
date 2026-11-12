@@ -283,7 +283,7 @@ describe('SitePartners — groupes et lignes', () => {
 });
 
 describe('SitePartners — déplacement', () => {
-  it('« Descendre » : POST move { direction: down }, boutons d’ordre inactifs, puis liste rendue affichée', async () => {
+  it('« Descendre » : POST move { direction: down }, boutons d’ordre occupés (aria-disabled), puis liste rendue affichée', async () => {
     const { ready, button, settle, httpMock, groups, rows } = await setup();
     await ready();
     button('Descendre Ville de Pau').click();
@@ -292,9 +292,22 @@ describe('SitePartners — déplacement', () => {
     const req = httpMock.expectOne('/api/partners/pau/move');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ direction: 'down' });
-    expect(button('Descendre Département').disabled).toBe(true);
-    expect(button('Monter Département').disabled).toBe(true);
-    expect(button('Modifier Département').disabled).toBe(false);
+    // Not natively disabled: the focused button keeps the focus.
+    for (const label of [
+      'Descendre Ville de Pau',
+      'Descendre Département',
+      'Monter Département',
+    ]) {
+      expect(button(label).disabled).toBe(false);
+      expect(button(label).getAttribute('aria-disabled')).toBe('true');
+    }
+    expect(button('Monter Ville de Pau').disabled).toBe(true);
+    expect(button('Modifier Département').hasAttribute('aria-disabled')).toBe(
+      false,
+    );
+    // A second click while moving sends nothing (verified after each test).
+    button('Descendre Département').click();
+    await settle();
 
     req.flush({ partners: [DEP, PAU, OMS, TOTEM] });
     await settle();
@@ -305,6 +318,43 @@ describe('SitePartners — déplacement', () => {
     ).toEqual(['Département', 'Ville de Pau', 'OMS Pau']);
     expect(button('Monter Département').disabled).toBe(true);
     expect(button('Monter Ville de Pau').disabled).toBe(false);
+    expect(
+      button('Descendre Département').getAttribute('aria-disabled'),
+    ).not.toBe('true');
+  });
+
+  it('déplacement réussi : focus sur le même bouton de la ligne déplacée, position annoncée', async () => {
+    const { el, ready, button, settle, httpMock } = await setup();
+    await ready();
+    button('Descendre Ville de Pau').focus();
+    button('Descendre Ville de Pau').click();
+    await settle();
+    httpMock
+      .expectOne('/api/partners/pau/move')
+      .flush({ partners: [DEP, PAU, OMS, TOTEM] });
+    await settle();
+    expect(document.activeElement).toBe(button('Descendre Ville de Pau'));
+    const live = find<HTMLElement>(el, '[data-testid="move-status"]');
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent?.trim()).toBe(
+      'Ville de Pau déplacé en position 2 sur 3.',
+    );
+  });
+
+  it('ligne arrivée à une borne : focus sur le bouton opposé de la ligne', async () => {
+    const { el, ready, button, settle, httpMock } = await setup();
+    await ready();
+    button('Monter Département').click();
+    await settle();
+    httpMock
+      .expectOne('/api/partners/le64/move')
+      .flush({ partners: [DEP, PAU, OMS, TOTEM] });
+    await settle();
+    expect(button('Monter Département').disabled).toBe(true);
+    expect(document.activeElement).toBe(button('Descendre Département'));
+    expect(
+      find<HTMLElement>(el, '[data-testid="move-status"]').textContent?.trim(),
+    ).toBe('Département déplacé en position 1 sur 3.');
   });
 
   it('« Monter » : POST move { direction: up }', async () => {
@@ -337,6 +387,56 @@ describe('SitePartners — déplacement', () => {
     expect(el.textContent).not.toContain('Ville de Pau');
     expect(button('Monter Département').disabled).toBe(true);
     expect(button('Descendre Département').disabled).toBe(false);
+  });
+
+  it('message d’échec effacé dès qu’une autre opération commence', async () => {
+    const { el, ready, button, settle, httpMock, flushPartners } =
+      await setup();
+    await ready();
+    button('Descendre Ville de Pau').click();
+    await settle();
+    httpMock
+      .expectOne('/api/partners/pau/move')
+      .flush(
+        { error: { code: PARTNERS_ERROR_CODES.NOT_FOUND, message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settle();
+    await flushPartners(LIST);
+    expect(el.querySelector('[data-testid="move-error"]')).not.toBeNull();
+    button('Modifier Totem').click();
+    await settle();
+    expect(el.querySelector('[data-testid="move-error"]')).toBeNull();
+  });
+
+  it('message d’échec effacé quand la liste est relue par une autre opération', async () => {
+    const { el, ready, button, settle, httpMock, flushPartners } =
+      await setup();
+    await ready();
+    button('Descendre Ville de Pau').click();
+    await settle();
+    httpMock
+      .expectOne('/api/partners/pau/move')
+      .flush(
+        { error: { code: PARTNERS_ERROR_CODES.NOT_FOUND, message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settle();
+    // The reload that follows the failed move fails too: « Réessayer ».
+    httpMock.expectOne(PARTNERS_URL).flush(
+      {
+        error: {
+          code: PARTNERS_ERROR_CODES.STORAGE_UNAVAILABLE,
+          message: 'x',
+        },
+      },
+      { status: 502, statusText: 'Bad Gateway' },
+    );
+    await settle();
+    find<HTMLButtonElement>(el, '[data-testid="retry"]').click();
+    await settle();
+    await flushPartners(LIST);
+    expect(el.querySelector('[data-testid="move-error"]')).toBeNull();
   });
 });
 
@@ -377,6 +477,44 @@ describe('SitePartners — fiche', () => {
     await settle();
     await flushPartners([PAU, DEP, OMS]);
     expect(el.textContent).not.toContain('Totem');
+  });
+
+  it('ajout refusé à la limite : liste relue à la fermeture', async () => {
+    const { ready, addButton, settle, httpMock, flushPartners } = await setup();
+    await ready();
+    addButton()?.click();
+    await settle();
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    for (const [id, value] of [
+      ['name', 'Ville de Lescar'],
+      ['url', 'https://www.lescar.fr/'],
+    ]) {
+      const input = find<HTMLInputElement>(dialog, `[data-testid="${id}"]`);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    find<HTMLInputElement>(dialog, 'input[type="radio"]').click();
+    const picker = find<HTMLInputElement>(
+      dialog,
+      '[data-testid="logo-picker"]',
+    );
+    Object.defineProperty(picker, 'files', {
+      value: [new File(['x'], 'lescar.png')],
+    });
+    picker.dispatchEvent(new Event('change'));
+    await settle();
+    find<HTMLButtonElement>(dialog, '[data-testid="submit"]').click();
+    await settle();
+    httpMock
+      .expectOne(PARTNERS_URL)
+      .flush(
+        { error: { code: PARTNERS_ERROR_CODES.LIMIT_REACHED, message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await settle();
+    find<HTMLButtonElement>(dialog, '[data-testid="cancel"]').click();
+    await settle();
+    await flushPartners(many(50));
   });
 
   it('modification annulée sans refus : liste non relue', async () => {

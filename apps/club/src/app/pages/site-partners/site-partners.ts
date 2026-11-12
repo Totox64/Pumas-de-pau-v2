@@ -1,6 +1,9 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -63,8 +66,9 @@ function linkHost(url: string): string {
  * (saved at once), added and edited in {@link PartnerDialog}, deleted after
  * confirmation; then the partnership file through the shared document list.
  * Every change but a move reloads the list from the API, and so does closing
- * an edit refused because the partner was deleted elsewhere; a move shows
- * the list the API answers.
+ * a dialog after a refusal showing the list is stale; a move shows the list
+ * the API answers, keeps the focus on the moved row and announces its new
+ * position.
  */
 @Component({
   selector: 'app-site-partners',
@@ -76,6 +80,8 @@ export class SitePartners implements OnInit {
   private readonly service = inject(PartnersService);
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly limitMessage = PARTNERS_LIMIT_MESSAGE;
@@ -84,9 +90,14 @@ export class SitePartners implements OnInit {
   protected readonly skeletonWidths = SKELETON_WIDTHS;
   protected readonly state = signal<ListState>('loading');
   private readonly partners = signal<readonly PartnerDto[]>([]);
-  /** A move is running: the order buttons wait for its answer. */
+  /**
+   * A move is running: the order buttons wait for its answer, marked
+   * `aria-disabled` only, so the focused one keeps the focus.
+   */
   protected readonly moving = signal(false);
   protected readonly moveError = signal<string | null>(null);
+  /** Polite announcement of the last move's result. */
+  protected readonly moveStatus = signal('');
 
   /** Below 960 px (shell compact format): the dialog opens full screen. */
   private readonly isCompact = toSignal(
@@ -124,13 +135,18 @@ export class SitePartners implements OnInit {
     this.load();
   }
 
-  /** A reload after an operation keeps the current rows until the answer. */
-  protected load(): void {
+  /**
+   * A reload after an operation keeps the current rows until the answer. A
+   * successful one clears the failure of an earlier move, except the reload
+   * that follows that failure.
+   */
+  protected load(keepMoveError = false): void {
     if (this.state() !== 'ready') this.state.set('loading');
     this.service.list().subscribe({
       next: (partners) => {
         this.partners.set(partners);
         this.state.set('ready');
+        if (!keepMoveError) this.moveError.set(null);
       },
       error: () => this.state.set('error'),
     });
@@ -140,29 +156,38 @@ export class SitePartners implements OnInit {
     if (this.moving()) return;
     this.moving.set(true);
     this.moveError.set(null);
+    this.moveStatus.set('');
     this.service.move(partner.id, direction).subscribe({
       next: (partners) => {
         this.partners.set(partners);
         this.moving.set(false);
+        this.announceMove(partner, partners);
+        afterNextRender(() => this.focusMoved(partner.id, direction), {
+          injector: this.injector,
+        });
       },
       error: () => {
         this.moving.set(false);
         this.moveError.set('Le déplacement a échoué. Réessayez.');
-        this.load();
+        this.load(true);
       },
     });
   }
 
   protected openAdd(): void {
-    this.openDialog({});
+    this.moveError.set(null);
+    let stale = false;
+    this.openDialog({ onStale: () => (stale = true) }, () => stale);
   }
 
   protected edit(partner: PartnerDto): void {
-    let gone = false;
-    this.openDialog({ partner, onGone: () => (gone = true) }, () => gone);
+    this.moveError.set(null);
+    let stale = false;
+    this.openDialog({ partner, onStale: () => (stale = true) }, () => stale);
   }
 
   protected remove(partner: PartnerDto): void {
+    this.moveError.set(null);
     openConfirmDialog(
       this.dialog,
       partnerDeleteConfirmation(partner, () => this.service.remove(partner.id)),
@@ -171,15 +196,41 @@ export class SitePartners implements OnInit {
     });
   }
 
+  /** « Totem déplacé en position 2 sur 3. », the position within its group. */
+  private announceMove(
+    moved: PartnerDto,
+    partners: readonly PartnerDto[],
+  ): void {
+    const group = partners.filter((p) => p.group === moved.group);
+    const index = group.findIndex((p) => p.id === moved.id);
+    if (index < 0) return;
+    this.moveStatus.set(
+      `${moved.name} déplacé en position ${index + 1} sur ${group.length}.`,
+    );
+  }
+
+  /**
+   * The focus stays on the moved row: on the button of the same direction,
+   * or on the opposite one once the row reached a bound.
+   */
+  private focusMoved(id: string, direction: PartnerMoveDirection): void {
+    const buttons = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLButtonElement>(
+        'button[data-move]',
+      ),
+    ).filter((b) => b.dataset['move'] === id);
+    const same = buttons.find((b) => b.dataset['direction'] === direction);
+    const target =
+      same && !same.disabled ? same : buttons.find((b) => b !== same);
+    target?.focus();
+  }
+
   /**
    * 560 px pinned near the top on desktop, full screen in compact (as
    * Accounts). The list is reloaded after a save, or after a close that
-   * followed a refusal for a partner deleted elsewhere (`gone`).
+   * followed a refusal showing the list is stale.
    */
-  private openDialog(
-    data: PartnerDialogData,
-    gone: () => boolean = () => false,
-  ): void {
+  private openDialog(data: PartnerDialogData, stale: () => boolean): void {
     const compact = this.isCompact();
     this.dialog
       .open<PartnerDialog, PartnerDialogData, boolean>(PartnerDialog, {
@@ -192,7 +243,7 @@ export class SitePartners implements OnInit {
       })
       .afterClosed()
       .subscribe((saved) => {
-        if (saved || gone()) this.load();
+        if (saved || stale()) this.load();
       });
   }
 }

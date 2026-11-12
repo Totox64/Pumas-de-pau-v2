@@ -13,7 +13,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
   PARTNER_NAME_MAX,
-  PARTNER_URL_MAX,
   isPartnerGroupKey,
   normalizePartnerName,
   normalizePartnerUrl,
@@ -28,7 +27,7 @@ import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import { PARTNER_GROUP_TITLES } from './partner-groups';
 import {
   PARTNER_LOGO_ACCEPT,
-  isPartnerNotFound,
+  isPartnerListStale,
   logoFileMeta,
   partnerFailureMessage,
   partnerLogoError,
@@ -40,10 +39,11 @@ export interface PartnerDialogData {
   /** The partner to edit; absent on create. */
   readonly partner?: PartnerDto;
   /**
-   * Called when the API answers that the partner no longer exists (deleted
-   * elsewhere): the dialog shows the refusal, the page reloads once it closes.
+   * Called when a refusal shows the page's list is stale (partner deleted
+   * elsewhere, limit reached): the dialog shows the refusal, the page
+   * reloads once it closes.
    */
-  readonly onGone?: () => void;
+  readonly onStale?: () => void;
 }
 
 const GROUP_OPTIONS: readonly ChoiceCard[] = PARTNER_GROUP_TITLES.map(
@@ -81,7 +81,6 @@ export class PartnerDialog {
   private readonly partner = this.data.partner;
   protected readonly editing = this.partner !== undefined;
   protected readonly nameMax = PARTNER_NAME_MAX;
-  protected readonly urlMax = PARTNER_URL_MAX;
   protected readonly accept = PARTNER_LOGO_ACCEPT;
   protected readonly groupOptions = GROUP_OPTIONS;
 
@@ -185,7 +184,7 @@ export class PartnerDialog {
     request.subscribe({
       complete: () => this.ref.close(true),
       error: (err: unknown) => {
-        if (isPartnerNotFound(err)) this.data.onGone?.();
+        if (isPartnerListStale(err)) this.data.onStale?.();
         this.setSending(false);
         this.error.set(
           partnerFailureMessage(err, {

@@ -39,7 +39,7 @@ import {
   documentFailureMessage,
   documentFileError,
   fileLabel,
-  isDocumentNotFound,
+  isDocumentListStale,
 } from './site-documents-messages';
 
 /** Texts that differ between the pages using {@link SiteDocuments}. */
@@ -75,7 +75,9 @@ const SKELETON_WIDTHS = ['62%', '48%', '55%'] as const;
  * {@link openAdd} and reads {@link canAdd} / {@link limitReached} for its
  * header. A chosen file is checked (type, size, empty) before any dialog;
  * every successful operation reloads the list from the API, and so does
- * closing a dialog refused because the document was deleted elsewhere.
+ * closing a dialog after a refusal showing the list is stale. Each reload
+ * changes the download links, so a replaced file is never served from the
+ * browser cache.
  */
 @Component({
   selector: 'app-site-documents',
@@ -99,8 +101,13 @@ export class SiteDocuments implements OnInit {
   protected readonly documentMeta = documentMeta;
   protected readonly state = signal<ListState>('loading');
   protected readonly documents = signal<readonly PublicDocumentDto[]>([]);
-  /** Refusal of a chosen file, shown under the list. */
+  /**
+   * Refusal of a chosen file, shown under the list until another operation
+   * starts or the list is reloaded.
+   */
   protected readonly notice = signal<string | null>(null);
+  /** Successful list loads, the cache-busting query of the download links. */
+  private readonly loads = signal(0);
   private purpose: PickerPurpose = { action: 'add' };
 
   /** Below 960 px (shell compact format): the dialogs open full screen. */
@@ -136,13 +143,17 @@ export class SiteDocuments implements OnInit {
       next: (documents) => {
         this.documents.set(documents);
         this.state.set('ready');
+        this.loads.update((n) => n + 1);
+        this.notice.set(null);
       },
       error: () => this.state.set('error'),
     });
   }
 
+  /** Club side only: the site's links stay stable for the edge cache. */
   protected downloadHref(document: PublicDocumentDto): string {
-    return this.service.downloadHref(this.kind(), document.fileName);
+    const href = this.service.downloadHref(this.kind(), document.fileName);
+    return `${href}?v=${this.loads()}`;
   }
 
   protected replace(document: PublicDocumentDto): void {
@@ -163,7 +174,8 @@ export class SiteDocuments implements OnInit {
   }
 
   protected rename(document: PublicDocumentDto): void {
-    let gone = false;
+    this.notice.set(null);
+    let stale = false;
     this.openNameDialog(
       {
         mode: 'rename',
@@ -171,17 +183,18 @@ export class SiteDocuments implements OnInit {
         hint: this.copy().labelHint,
         initialLabel: document.label,
         submit: (label) =>
-          this.watchGone(
+          this.watchStale(
             this.service.rename(this.kind(), document.fileName, label),
-            () => (gone = true),
+            () => (stale = true),
           ),
         failureMessage: (err) => this.failureMessage(err),
       },
-      () => gone,
+      () => stale,
     );
   }
 
   protected remove(document: PublicDocumentDto): void {
+    this.notice.set(null);
     openConfirmDialog(
       this.dialog,
       deleteDocumentConfirmation(document, () =>
@@ -199,45 +212,53 @@ export class SiteDocuments implements OnInit {
   }
 
   private openAddDialog(file: File): void {
-    this.openNameDialog({
-      mode: 'add',
-      kicker: this.copy().dialogKicker,
-      hint: this.copy().labelHint,
-      initialLabel: fileLabel(file.name),
-      file,
-      submit: (label, chosen = file) =>
-        this.service.add(this.kind(), chosen, label),
-      failureMessage: (err, sent) => this.failureMessage(err, sent),
-    });
+    let stale = false;
+    this.openNameDialog(
+      {
+        mode: 'add',
+        kicker: this.copy().dialogKicker,
+        hint: this.copy().labelHint,
+        initialLabel: fileLabel(file.name),
+        file,
+        submit: (label, chosen = file) =>
+          this.watchStale(
+            this.service.add(this.kind(), chosen, label),
+            () => (stale = true),
+          ),
+        failureMessage: (err, sent) => this.failureMessage(err, sent),
+      },
+      () => stale,
+    );
   }
 
   private confirmReplace(document: PublicDocumentDto, file: File): void {
-    let gone = false;
+    let stale = false;
     openConfirmDialog(
       this.dialog,
       replaceDocumentConfirmation(document, file, () =>
-        this.watchGone(
+        this.watchStale(
           this.service.replace(this.kind(), document.fileName, file),
-          () => (gone = true),
+          () => (stale = true),
         ),
       ),
     ).subscribe((confirmed) => {
-      if (confirmed || gone) this.load();
+      if (confirmed || stale) this.load();
     });
   }
 
   /**
-   * Calls `onGone` when the API answers that the document no longer exists:
-   * the dialog shows the refusal, and the list is reloaded once it closes.
+   * Calls `onStale` when a refusal shows the list is stale (document deleted,
+   * name taken or limit reached elsewhere): the dialog shows the refusal, and
+   * the list is reloaded once it closes.
    */
-  private watchGone<T>(
+  private watchStale<T>(
     operation: Observable<T>,
-    onGone: () => void,
+    onStale: () => void,
   ): Observable<T> {
     return operation.pipe(
       tap({
         error: (err: unknown) => {
-          if (isDocumentNotFound(err)) onGone();
+          if (isDocumentListStale(err)) onStale();
         },
       }),
     );
@@ -246,11 +267,11 @@ export class SiteDocuments implements OnInit {
   /**
    * 520 px pinned near the top on desktop, full screen in compact (as
    * Accounts). The list is reloaded after a success, or after a close that
-   * followed a refusal for a document deleted elsewhere (`gone`).
+   * followed a refusal showing the list is stale.
    */
   private openNameDialog(
     data: DocumentNameDialogData,
-    gone: () => boolean = () => false,
+    stale: () => boolean,
   ): void {
     const compact = this.isCompact();
     this.dialog
@@ -268,7 +289,7 @@ export class SiteDocuments implements OnInit {
       )
       .afterClosed()
       .subscribe((done) => {
-        if (done || gone()) this.load();
+        if (done || stale()) this.load();
       });
   }
 
