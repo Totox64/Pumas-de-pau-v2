@@ -175,6 +175,16 @@ describe('PartnersPage', () => {
       expect(el.querySelector('section[aria-busy="true"]')).not.toBeNull();
       expect(el.querySelectorAll('.partners__skeleton')).toHaveLength(3);
       expect(el.querySelector('img')).toBeNull();
+      const join = el.querySelector('.partners__join');
+      expect(join).not.toBeNull();
+      expect(join?.textContent).toContain(MAIL_SENTENCE);
+      expect(
+        join?.querySelector('a[href="mailto:paupumas@gmail.com"]'),
+      ).not.toBeNull();
+      expect(join?.querySelector('[class*="skeleton"]')).toBeNull();
+      expect(
+        join?.querySelector('[aria-hidden="true"]:not(mat-icon)'),
+      ).toBeNull();
       respondPartners(PARTNERS);
       respond([]);
       expect(el.querySelector('[aria-busy="true"]')).toBeNull();
