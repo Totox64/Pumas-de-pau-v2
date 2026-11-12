@@ -433,16 +433,21 @@ describe('administration des partenaires (bureau-admin)', () => {
       const a = await seed('a');
       await seed('b');
       const prepare = db.prepare.bind(db);
+      let deleted = false;
       vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
-        if (sql.startsWith('SELECT * FROM partners WHERE group_key')) {
-          db.partners.splice(
-            db.partners.findIndex((r) => r.id === a.id),
-            1,
-          );
+        if (
+          !deleted &&
+          sql.startsWith('SELECT * FROM partners WHERE group_key')
+        ) {
+          const index = db.partners.findIndex((r) => r.id === a.id);
+          expect(index).toBeGreaterThanOrEqual(0);
+          db.partners.splice(index, 1);
+          deleted = true;
         }
         return prepare(sql);
       });
       const res = await move(a.id, { direction: 'down' });
+      expect(deleted).toBe(true);
       expect(res.status).toBe(404);
       expect(await codeOf(res)).toBe('PARTNERS_NOT_FOUND');
     });

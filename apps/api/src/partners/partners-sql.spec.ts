@@ -23,7 +23,7 @@ function migratedDatabase(): DatabaseSync {
 
 /** Concurrent writes played between the repository's statements. */
 interface ConcurrentWrites {
-  /** Before the first `all()`: between `move`'s row read and group read. */
+  /** Once, before the first `all()`. */
   readonly beforeFirstAll?: () => void;
   /** Between the repository's reads and its batch. */
   readonly beforeBatch?: () => void;
