@@ -1,0 +1,262 @@
+// « Partenaires » page (design boards 05, 07 and 08). The compact breakpoint
+// matches the shell's `Breakpoints.Small` (< 960 px).
+.partners,
+.partners__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+// Always visible warning, before the groups: tinted card with the gold icon.
+.partners__warning {
+  display: flex;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  line-height: 22px;
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+}
+
+.partners__limit,
+.partners__note,
+.partners__count {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+}
+
+.partners__limit {
+  font-size: 14px;
+  line-height: 22px;
+}
+
+// A group or the file: H3 of the charte, count on the right, then a card.
+.partners__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.partners__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.partners__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.partners__card {
+  margin: 0;
+  padding: 0;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+
+.partners__rows {
+  list-style: none;
+}
+
+.partners__empty {
+  padding: 20px;
+  font-size: 14px;
+  color: var(--grey-700);
+}
+
+// One partner per row: logo, name over the link host, then two pairs of
+// 40 px icon buttons split by a vertical rule.
+.partners__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 10px 10px 10px var(--space-4);
+
+  & + & {
+    border-top: 1px solid var(--grey-200);
+  }
+}
+
+.partners__thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 96px;
+  height: 56px;
+  padding: 6px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-input);
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
+.partners__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.partners__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.partners__link {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--pumas-gold-text);
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  &:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.partners__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  --mat-icon-button-state-layer-size: 40px;
+  --mat-icon-button-icon-color: var(--grey-700);
+  --mat-icon-button-disabled-icon-color: var(--grey-400);
+}
+
+.partners__pair {
+  display: flex;
+  gap: 2px;
+}
+
+.partners__rule {
+  width: 1px;
+  height: 24px;
+  background: var(--grey-200);
+}
+
+// Loading: three ghost rows (thumbnail, then a line).
+.partners__skeleton div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 10px var(--space-4);
+
+  & + div {
+    border-top: 1px solid var(--grey-50);
+  }
+}
+
+.partners__skeleton span {
+  flex: none;
+  width: 96px;
+  height: 56px;
+  border-radius: var(--radius-input);
+  background: var(--grey-50);
+
+  & + span {
+    height: 13px;
+    border-radius: 2px;
+    background: var(--grey-200);
+  }
+}
+
+.partners__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) 18px;
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border: 1px solid color-mix(in srgb, var(--loss) 25%, var(--white));
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+}
+
+.partners__notice {
+  margin: 0;
+  font-size: 14px;
+  color: var(--loss);
+}
+
+// Compact: the header add button takes the full width of the
+// `.page__actions` row; a row puts the logo, name and link on top, then the
+// order buttons on the left and the record buttons (44 px) on the right.
+@media (max-width: 959.98px) {
+  .partners,
+  .partners__list {
+    gap: var(--space-4);
+  }
+
+  .partners__add {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .partners__title {
+    font-size: 18px;
+    line-height: 26px;
+  }
+
+  .partners__row {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 6px var(--space-1) var(--space-3);
+  }
+
+  .partners__thumb {
+    width: 80px;
+    height: 48px;
+    padding: 5px;
+  }
+
+  .partners__actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    --mat-icon-button-state-layer-size: 44px;
+  }
+
+  .partners__pair {
+    gap: 0;
+  }
+
+  .partners__rule {
+    display: none;
+  }
+}

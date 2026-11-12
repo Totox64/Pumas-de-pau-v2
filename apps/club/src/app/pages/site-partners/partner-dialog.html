@@ -1,0 +1,117 @@
+<header class="dlg__head">
+  <div>
+    <p class="dlg__kicker">Partenaires</p>
+    <h2 mat-dialog-title class="dlg__title">
+      {{ editing ? 'Modifier le partenaire' : 'Ajouter un partenaire' }}
+    </h2>
+  </div>
+</header>
+<mat-dialog-content class="partner__content">
+  @if (error(); as message) {
+  <p class="partner__alert" role="alert" data-testid="alert">{{ message }}</p>
+  }
+  <mat-form-field appearance="outline" class="partner__field">
+    <mat-label>Nom</mat-label>
+    <input
+      matInput
+      data-testid="name"
+      autocomplete="off"
+      [maxlength]="nameMax"
+      [formControl]="name"
+      [errorStateMatcher]="liveErrors"
+      (keydown.enter)="send()"
+    />
+    <mat-hint
+      >Décrit le logo aux lecteurs d'écran. Il n'est pas affiché sur le
+      site.</mat-hint
+    >
+    <mat-error>{{ nameError() }}</mat-error>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="partner__field">
+    <mat-label>Lien</mat-label>
+    <input
+      matInput
+      type="url"
+      data-testid="url"
+      autocomplete="off"
+      [maxlength]="urlMax"
+      [formControl]="url"
+      [errorStateMatcher]="liveErrors"
+      (keydown.enter)="send()"
+    />
+    <mat-error>{{ urlError() }}</mat-error>
+  </mat-form-field>
+  <div class="partner__block">
+    <span class="partner__label" aria-hidden="true">Groupe</span>
+    <app-choice-cards
+      label="Groupe"
+      [options]="groupOptions"
+      [disabled]="sending()"
+      [value]="group()"
+      (valueChange)="group.set($event)"
+    />
+  </div>
+  <div class="partner__block">
+    <span class="partner__label">Logo</span>
+    <div class="partner__logo">
+      <span class="partner__preview">
+        @if (previewSrc(); as src) {
+        <img data-testid="preview" [src]="src" [alt]="previewAlt()" />
+        } @else {
+        <mat-icon data-testid="logo-placeholder" aria-hidden="true"
+          >image</mat-icon
+        >
+        }
+      </span>
+      <div class="partner__logo-side">
+        @if (logoStatus(); as status) {
+        <span class="partner__meta">{{ status }}</span>
+        }
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="logo-button"
+          [disabled]="sending()"
+          (click)="picker.click()"
+        >
+          {{ previewSrc() ? 'Remplacer le logo' : 'Choisir un logo' }}
+        </button>
+        <input
+          #picker
+          type="file"
+          hidden
+          data-testid="logo-picker"
+          [accept]="accept"
+          (change)="onLogoChosen($event)"
+        />
+        <span class="partner__hint">PNG, JPEG, WebP ou SVG · 2 Mo au plus</span>
+      </div>
+    </div>
+    @if (logoError(); as refusal) {
+    <p class="partner__logo-error" data-testid="logo-error" role="alert">
+      {{ refusal }}
+    </p>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    mat-stroked-button
+    type="button"
+    data-testid="cancel"
+    [disabled]="sending()"
+    (click)="cancel()"
+  >
+    Annuler
+  </button>
+  <button
+    mat-flat-button
+    type="button"
+    data-testid="submit"
+    [disabled]="!canSave()"
+    [attr.aria-busy]="sending() || null"
+    (click)="send()"
+  >
+    {{ sending() ? 'Envoi en cours…' : 'Enregistrer' }}
+  </button>
+</mat-dialog-actions>

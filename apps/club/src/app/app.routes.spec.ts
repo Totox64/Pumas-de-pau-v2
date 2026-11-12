@@ -375,6 +375,53 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     });
   });
 
+  describe('route /bureau-admin/partenaires (garde bureau-admin)', () => {
+    it('déclare son titre d’onglet', () => {
+      const route = appRoutes.find(
+        (r) => r.path === 'bureau-admin/partenaires',
+      );
+      expect(route?.title).toBe('Partenaires');
+    });
+
+    it('est ouverte à un bureau-admin', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/bureau-admin/partenaires',
+        ADMIN,
+      );
+      expect(router.url).toBe('/bureau-admin/partenaires');
+      httpMock.expectOne('/api/partners').flush({ partners: [] });
+      httpMock.expectOne('/api/partnership/documents').flush({ documents: [] });
+    });
+
+    it('est fermée à un coach', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/bureau-admin/partenaires',
+        COACH,
+      );
+      expect(router.url).toBe('/access-denied');
+    });
+
+    it('redirige un visiteur non connecté vers /login', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/bureau-admin/partenaires',
+        null,
+      );
+      expect(router.url).toBe('/login?retour=%2Fbureau-admin%2Fpartenaires');
+    });
+  });
+
   describe('routes /referentiel/* (US002-FRONT — garde bureau-admin)', () => {
     it('(e) un coach est bloqué sur le hub /referentiel', async () => {
       const harness = await RouterTestingHarness.create();

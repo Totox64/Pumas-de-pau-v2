@@ -3,7 +3,8 @@ import { Component, input, model } from '@angular/core';
 export interface ChoiceCard {
   readonly key: string;
   readonly label: string;
-  readonly sub: string;
+  /** Line of explanation under the label; a short label may do without. */
+  readonly sub?: string;
 }
 
 let nextGroup = 0;
@@ -37,7 +38,9 @@ let nextGroup = 0;
           />
           <span class="choice-card__text">
             <span class="choice-card__label">{{ option.label }}</span>
-            <span class="choice-card__sub">{{ option.sub }}</span>
+            @if (option.sub) {
+              <span class="choice-card__sub">{{ option.sub }}</span>
+            }
           </span>
         </label>
       }
