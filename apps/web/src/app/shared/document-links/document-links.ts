@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import type { PublicDocumentDto } from '@pumas/shared-contracts';
-import { documentMeta } from './document-meta';
+import { documentMeta, type PublicDocumentDto } from '@pumas/shared-contracts';
 
 /** Download links of public documents, in the order received. */
 @Component({
