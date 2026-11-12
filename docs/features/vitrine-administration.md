@@ -101,9 +101,10 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   supprimé ou remplacé est effacé de R2 aussitôt, la liste en cache peut donc le
   référencer quelques minutes (logo introuvable).
 - Pas de purge du cache de bord à l'écriture (comme pour les documents).
-- Accès concurrents : deux envois simultanés du même nom de document, ou
-  au-delà d'une limite, ne sont pas empêchés ; la dernière écriture l'emporte
-  (DT-056).
+- Accès concurrents (DT-056) : deux envois simultanés sous un même nom de
+  document ne sont pas empêchés, la dernière écriture l'emporte ; des envois
+  simultanés peuvent aussi dépasser la limite (21 documents d'inscription, ou
+  2 dossiers de partenariat).
 - Le script d'amorçage est lancé à la main ; aucune étape de pipeline ne le
   fait (DT-058).
 - Les liens repris des anciens partenaires n'ont pas tous été vérifiés
