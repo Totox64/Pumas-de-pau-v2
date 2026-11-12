@@ -152,17 +152,23 @@ validée et de la copie locale de la maquette, avec ces règles du projet :
   tokens (DT-031), `<mat-icon>` pour toute icône (DT-030), décisions à créer
   ou éditer en place, textes UI figés. Elles disent que la branche et le
   worktree sont créés à l'exécution, à partir de `main`.
-- La fin de développement n'est **pas** une `### Task` : c'est une section
-  finale `## Fin de développement (session principale)`, après la dernière
-  tâche, sans brief ni revue de tâche. Elle s'exécute **après la revue finale
-  de branche de superpowers et ses correctifs**, juste avant
-  superpowers:finishing-a-development-branch, par la session principale,
-  jamais déléguée (un sous-agent ne peut lancer aucun agent) : lint et tests
-  au vert (`pnpm check`, `pnpm format:check`), puis
-  `scripts/review-routing.sh` ; doc-writer si feature, et dans ce cas
-  `reviewer-documentation` requis, après lui ; les reviewers de la ligne
-  `ROUTING:` en parallèle ; correction des bloquants et relance des gates
-  bloqués jusqu'à ce que tous soient verts, avant commit, PR ou merge.
+- La fin de développement n'est **pas** une `### Task` (ni brief, ni revue
+  de tâche). Le plan la décrit dans une section
+  `## Fin de développement (session principale)` de son **en-tête**, après
+  `## Review Focus` et avant le `---` qui précède `### Task 1:` : tout ce qui
+  suit la dernière tâche entrerait dans le brief de celle-ci.
+- Cette section énonce, en toutes lettres :
+  - qu'elle ne s'applique à aucune tâche, contrairement aux
+    `## Global Constraints` ;
+  - qu'elle s'exécute après la revue finale de branche de superpowers et ses
+    correctifs, juste avant superpowers:finishing-a-development-branch ;
+  - qu'elle est exécutée par la session principale, jamais déléguée (un
+    sous-agent ne peut lancer aucun agent) ;
+  - ses étapes : lint et tests au vert (`pnpm check`, `pnpm format:check`),
+    `scripts/review-routing.sh`, doc-writer si feature et dans ce cas
+    `reviewer-documentation` requis après lui, reviewers de la ligne
+    `ROUTING:` en parallèle, correction des bloquants et relance des gates
+    bloqués jusqu'à ce que tous soient verts, avant commit, PR ou merge.
 - Un plan long dans une seule PR est acceptable.
 
 **Fin.** Donner les chemins des livrables et le lien de la page du canvas,
