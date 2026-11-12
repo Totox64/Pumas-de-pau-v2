@@ -117,10 +117,11 @@ limite les jetons (50 par heure) et le quota d'écritures KV reste ménagé (DT-
   `registration`) : une ligne par document avec lien de téléchargement, type et
   taille, et trois actions (renommer, remplacer le fichier, supprimer avec
   confirmation) ; états chargement, vide (avec action d'ajout), erreur
-  (« Réessayer »), message d'échec en `role="alert"`. Un renommage ou un
-  remplacement refusé parce que le document a été supprimé ailleurs affiche
-  « Ce document n'existe plus. » et la liste est relue à la fermeture du
-  dialogue. Données via `SiteDocumentsService` (`core/site-content/`).
+  (« Réessayer »), message d'échec en `role="alert"`. Un ajout, un renommage
+  ou un remplacement refusé parce que la liste a changé ailleurs (document
+  supprimé, nom déjà pris, limite atteinte) affiche son message et la liste
+  est relue à la fermeture du dialogue. Données via `SiteDocumentsService`
+  (`core/site-content/`).
 
 ### Contrat partagé
 `libs/shared-contracts/src/lib/registration.ts` : `PublicRegistrationDto`

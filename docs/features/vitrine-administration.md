@@ -33,9 +33,11 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
     partenaire avec les actions monter, descendre, modifier, supprimer (avec
     confirmation) ; bouton d'ajout ; sous la liste, section « Dossier de
     partenariat » (un seul fichier) avec le rappel que le fichier est public.
-    États chargement, vide par groupe, erreur. Une modification refusée parce
-    que le partenaire a été supprimé ailleurs affiche « Ce partenaire n'existe
-    plus. » et la liste est relue à la fermeture du dialogue.
+    États chargement, vide par groupe, erreur. Un enregistrement refusé parce
+    que la liste a changé ailleurs (partenaire supprimé, limite atteinte)
+    affiche son message et la liste est relue à la fermeture du dialogue.
+    Après un déplacement, le focus reste sur la ligne déplacée et sa nouvelle
+    position est annoncée aux lecteurs d'écran.
   - Dialogue `PartnerDialog` (ajout et modification) : nom (1 à 100 caractères,
     sert aussi de texte alternatif du logo), lien (`http` ou `https`, 500
     caractères au plus), groupe, logo. À la modification le logo n'est renvoyé
@@ -94,6 +96,9 @@ la vitrine la lit par l'API ([DT-007](../decisions/decisions-techniques.md)).
   supprimé ou remplacé est effacé de R2 aussitôt, la liste en cache peut donc le
   référencer quelques minutes (logo introuvable).
 - Pas de purge du cache de bord à l'écriture (comme pour les documents).
+- Accès concurrents : deux envois simultanés du même nom de document, ou
+  au-delà d'une limite, ne sont pas empêchés ; la dernière écriture l'emporte
+  (DT-056).
 - Le script d'amorçage est lancé à la main ; aucune étape de pipeline ne le
   fait (DT-058).
 - Les liens repris des anciens partenaires n'ont pas tous été vérifiés
