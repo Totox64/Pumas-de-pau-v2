@@ -4,9 +4,7 @@ import {
   PUBLIC_DOCUMENT_MAX_BYTES,
   type DocumentErrorKind,
   type DocumentResponse,
-  type PartnershipErrorCode,
   type PublicDocumentsResponse,
-  type RegistrationErrorCode,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { readJson } from '../http/request';
@@ -24,17 +22,20 @@ import {
   type UploadedFile,
 } from './store';
 
-/** One contract code per failure kind, so a missing code does not compile. */
-export type DocumentErrorCodes = Readonly<
-  Record<DocumentErrorKind, RegistrationErrorCode | PartnershipErrorCode>
+/**
+ * One contract code per failure kind, all from the source's own code type
+ * `C`: a missing code or a code of another source does not compile.
+ */
+export type DocumentErrorCodes<C extends string> = Readonly<
+  Record<DocumentErrorKind, C>
 >;
 
-export interface AdminDocumentsRouteOptions {
+export interface AdminDocumentsRouteOptions<C extends string> {
   /** Path under `/api`, e.g. `/registration/documents`. */
   readonly path: string;
   readonly source: PublicDocumentsSource;
   readonly max: number;
-  readonly codes: DocumentErrorCodes;
+  readonly codes: DocumentErrorCodes<C>;
 }
 
 /** Multipart overhead allowed on top of the file itself. */
@@ -78,8 +79,8 @@ async function noStore(c: Context, next: () => Promise<void>): Promise<void> {
  * list, add, rename, replace, delete. Authorization comes before any body
  * read; nothing outside the source's prefix is touched.
  */
-export function adminDocumentsRoutes(
-  options: AdminDocumentsRouteOptions,
+export function adminDocumentsRoutes<C extends string>(
+  options: AdminDocumentsRouteOptions<C>,
 ): Hono<AppEnv> {
   const { path, source, max, codes } = options;
   const admin = requireRole('bureau-admin');

@@ -1,8 +1,7 @@
 import { PartnerRepository } from './partners';
 import { FakeD1Database } from '../testing/fake-bindings';
 
-function repo() {
-  const db = new FakeD1Database();
+function repo(db = new FakeD1Database()) {
   return new PartnerRepository(db as unknown as D1Database);
 }
 
@@ -120,6 +119,26 @@ describe('PartnerRepository', () => {
         a.id,
         b.id,
         s.id,
+      ]);
+    });
+
+    it('renumérote le groupe, ce qui répare des positions en double', async () => {
+      const db = new FakeD1Database();
+      const partners = repo(db);
+      const a = await partners.create(input('a'));
+      const b = await partners.create(input('b'));
+      const c = await partners.create(input('c'));
+      db.partners.forEach((r) => (r.position = 1));
+      const order = [a, b, c].map((p) => p.id).sort();
+      await partners.move(order[2], 'up');
+      expect(
+        db.partners
+          .map((r) => [r.id, r.position])
+          .sort((x, y) => Number(x[1]) - Number(y[1])),
+      ).toEqual([
+        [order[0], 1],
+        [order[2], 2],
+        [order[1], 3],
       ]);
     });
 

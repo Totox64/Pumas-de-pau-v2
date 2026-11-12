@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { PartnerRepository } from './partners';
 
 /**
- * Runs the real listing query against a real SQLite database built from the
- * real `migrations/` files: the fake D1 re-implements that query, so it cannot
- * detect a change to migration 0016 or to the display order (DT-058).
+ * Runs the real repository queries against a real SQLite database built from
+ * the real `migrations/` files: the fake D1 re-implements them, so it cannot
+ * detect a change to migration 0016, to the display order or to the position
+ * arithmetic (DT-058).
  */
 const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
 
@@ -20,12 +21,33 @@ function migratedDatabase(): DatabaseSync {
   return db;
 }
 
-/** The only part of the D1 API that `list` uses, over a real statement. */
+/**
+ * The part of the D1 API that the repository uses, over real statements; a
+ * batch runs in one transaction, like D1.
+ */
 function asD1(db: DatabaseSync): D1Database {
+  const statement = (sql: string, args: SQLInputValue[] = []) => ({
+    bind: (...values: SQLInputValue[]) => statement(sql, values),
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    run: async () => {
+      db.prepare(sql).run(...args);
+      return { success: true };
+    },
+  });
   return {
-    prepare: (sql: string) => ({
-      all: async () => ({ results: db.prepare(sql).all() }),
-    }),
+    prepare: (sql: string) => statement(sql),
+    batch: async (statements: ReturnType<typeof statement>[]) => {
+      db.exec('BEGIN');
+      try {
+        for (const s of statements) await s.run();
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return [];
+    },
   } as unknown as D1Database;
 }
 
@@ -35,7 +57,7 @@ interface Row {
   position: number;
 }
 
-describe('migration 0016 et PartnerRepository.list — SQL réel sur les migrations réelles', () => {
+describe('migration 0016 et PartnerRepository — SQL réel sur les migrations réelles', () => {
   let db: DatabaseSync;
 
   beforeEach(() => {
@@ -92,5 +114,69 @@ describe('migration 0016 et PartnerRepository.list — SQL réel sur les migrati
       group: 'partners',
       logoFileName: 'ville-de-pau.png',
     });
+  });
+
+  const positions = (group: string) =>
+    (
+      db
+        .prepare(
+          'SELECT id, position FROM partners WHERE group_key = ? ORDER BY position, id',
+        )
+        .all(group) as unknown as Pick<Row, 'id' | 'position'>[]
+    ).map((r) => [r.id, r.position]);
+
+  it('ajoute un partenaire après le dernier de son groupe', async () => {
+    const created = await new PartnerRepository(asD1(db)).create({
+      name: 'Nouveau',
+      url: 'https://nouveau.org',
+      group: 'partners',
+      logoFileName: 'nouveau.png',
+    });
+    expect(positions('partners').at(-1)).toEqual([created.id, 4]);
+  });
+
+  it('commence à 1 dans un groupe vide', async () => {
+    db.exec(`DELETE FROM partners WHERE group_key = 'special'`);
+    const created = await new PartnerRepository(asD1(db)).create({
+      name: 'Nouveau',
+      url: 'https://nouveau.org',
+      group: 'special',
+      logoFileName: 'nouveau.png',
+    });
+    expect(positions('special')).toEqual([[created.id, 1]]);
+  });
+
+  it('place en dernier du nouveau groupe après un changement de groupe, garde la position sinon', async () => {
+    const partners = new PartnerRepository(asD1(db));
+    await partners.update('seed-ville-de-pau', {
+      name: 'Ville de Pau',
+      url: 'https://www.pau.fr/accueil',
+      group: 'special',
+    });
+    expect(positions('special').at(-1)).toEqual(['seed-ville-de-pau', 4]);
+    await partners.update('seed-ville-de-pau', {
+      name: 'Pau',
+      url: 'https://www.pau.fr',
+      group: 'special',
+    });
+    expect(positions('special').at(-1)).toEqual(['seed-ville-de-pau', 4]);
+  });
+
+  it('renumérote le groupe en déplaçant, ce qui répare des positions en double', async () => {
+    db.exec(`UPDATE partners SET position = 2 WHERE id = 'seed-oms-pau'`);
+    const list = await new PartnerRepository(asD1(db)).move(
+      'seed-oms-pau',
+      'up',
+    );
+    expect(positions('partners')).toEqual([
+      ['seed-ville-de-pau', 1],
+      ['seed-oms-pau', 2],
+      ['seed-departement-64', 3],
+    ]);
+    expect(list?.slice(0, 3).map((p) => p.id)).toEqual([
+      'seed-ville-de-pau',
+      'seed-oms-pau',
+      'seed-departement-64',
+    ]);
   });
 });

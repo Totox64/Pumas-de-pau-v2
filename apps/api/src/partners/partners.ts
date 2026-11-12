@@ -29,6 +29,9 @@ export interface PartnerInput {
 
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 
+/** A group's next position, over `FROM partners WHERE group_key = ?`. */
+const NEXT_POSITION = 'COALESCE(MAX(position), 0) + 1';
+
 export function toPartnerDto(row: PartnerRow): PartnerDto {
   return {
     id: row.id,
@@ -42,11 +45,11 @@ export function toPartnerDto(row: PartnerRow): PartnerDto {
 export class PartnerRepository {
   constructor(private readonly db: D1Database) {}
 
-  /** Display order: group 'partners' then 'special', then position. */
+  /** Group 'partners' then 'special', then position (the id breaks ties). */
   async list(): Promise<PartnerDto[]> {
     const { results } = await this.db
       .prepare(
-        `SELECT * FROM partners ORDER BY CASE group_key WHEN 'partners' THEN 0 ELSE 1 END, position`,
+        `SELECT * FROM partners ORDER BY CASE group_key WHEN 'partners' THEN 0 ELSE 1 END, position, id`,
       )
       .all<PartnerRow>();
     return results.map(toPartnerDto);
@@ -65,25 +68,26 @@ export class PartnerRepository {
   }
 
   /**
-   * Appended at the end of its group. The result is built from the input, not
-   * re-read: once the INSERT ran, nothing can fail and orphan the row's logo.
+   * Appended at the end of its group: the position is computed inside the
+   * INSERT, so two concurrent creations cannot read the same maximum. The
+   * result is built from the input, not re-read: once the INSERT ran, nothing
+   * can fail and orphan the row's logo.
    */
   async create(
     input: PartnerInput & { logoFileName: string },
   ): Promise<PartnerDto> {
     const id = crypto.randomUUID();
-    const position = await this.nextPosition(input.group);
     await this.db
       .prepare(
-        'INSERT INTO partners (id, name, url, group_key, position, logo_file_name) VALUES (?, ?, ?, ?, ?, ?)',
+        `INSERT INTO partners (id, name, url, group_key, position, logo_file_name) SELECT ?, ?, ?, ?, ${NEXT_POSITION}, ? FROM partners WHERE group_key = ?`,
       )
       .bind(
         id,
         input.name,
         input.url,
         input.group,
-        position,
         input.logoFileName,
+        input.group,
       )
       .run();
     return {
@@ -96,9 +100,11 @@ export class PartnerRepository {
   }
 
   /**
-   * `null` when unknown. A group change appends at the end of the new group.
-   * `replacedLogo`: the former file name when `logoFileName` was given. Like
-   * `create`, the result is built from the input once the UPDATE ran.
+   * `null` when unknown. A group change appends at the end of the new group,
+   * the position being computed inside the UPDATE (the SET expressions read
+   * the row before the change). `replacedLogo`: the former file name when
+   * `logoFileName` was given. Like `create`, the result is built from the
+   * input once the UPDATE ran.
    */
   async update(
     id: string,
@@ -106,17 +112,21 @@ export class PartnerRepository {
   ): Promise<{ partner: PartnerDto; replacedLogo: string | null } | null> {
     const existing = await this.findRow(id);
     if (!existing) return null;
-    const position =
-      existing.group_key === input.group
-        ? existing.position
-        : await this.nextPosition(input.group);
     const formerLogo = existing.logo_file_name;
     const logoFileName = input.logoFileName ?? formerLogo;
     await this.db
       .prepare(
-        `UPDATE partners SET name = ?, url = ?, group_key = ?, position = ?, logo_file_name = ?, updated_at = ${NOW} WHERE id = ?`,
+        `UPDATE partners SET name = ?, url = ?, group_key = ?, position = CASE WHEN group_key = ? THEN position ELSE (SELECT ${NEXT_POSITION} FROM partners WHERE group_key = ?) END, logo_file_name = ?, updated_at = ${NOW} WHERE id = ?`,
       )
-      .bind(input.name, input.url, input.group, position, logoFileName, id)
+      .bind(
+        input.name,
+        input.url,
+        input.group,
+        input.group,
+        input.group,
+        logoFileName,
+        id,
+      )
       .run();
     return {
       partner: {
@@ -131,7 +141,8 @@ export class PartnerRepository {
   }
 
   /**
-   * Swaps with the neighbour of the same group in one batch; no-op at a
+   * Swaps with the neighbour of the same group by renumbering the whole group
+   * 1..n in one batch, which also repairs duplicated positions; no-op at a
    * bound. `null` when unknown.
    */
   async move(
@@ -141,17 +152,25 @@ export class PartnerRepository {
     const row = await this.findRow(id);
     if (!row) return null;
     const { results } = await this.db
-      .prepare('SELECT * FROM partners WHERE group_key = ? ORDER BY position')
+      .prepare(
+        'SELECT * FROM partners WHERE group_key = ? ORDER BY position, id',
+      )
       .bind(row.group_key)
       .all<PartnerRow>();
     const index = results.findIndex((r) => r.id === id);
-    const neighbour = results[index + (direction === 'up' ? -1 : 1)];
-    if (neighbour) {
-      const swap = `UPDATE partners SET position = ?, updated_at = ${NOW} WHERE id = ?`;
-      await this.db.batch([
-        this.db.prepare(swap).bind(neighbour.position, row.id),
-        this.db.prepare(swap).bind(row.position, neighbour.id),
-      ]);
+    const target = index + (direction === 'up' ? -1 : 1);
+    if (target >= 0 && target < results.length) {
+      const order = [...results];
+      [order[index], order[target]] = [order[target], order[index]];
+      const renumber = `UPDATE partners SET position = ?, updated_at = ${NOW} WHERE id = ?`;
+      await this.db.batch(
+        order
+          .map((r, i) => ({ r, position: i + 1 }))
+          .filter(({ r, position }) => r.position !== position)
+          .map(({ r, position }) =>
+            this.db.prepare(renumber).bind(position, r.id),
+          ),
+      );
     }
     return this.list();
   }
@@ -169,15 +188,5 @@ export class PartnerRepository {
       .prepare('SELECT * FROM partners WHERE id = ?')
       .bind(id)
       .first<PartnerRow>();
-  }
-
-  private async nextPosition(group: PartnerGroupKey): Promise<number> {
-    const row = await this.db
-      .prepare(
-        'SELECT COALESCE(MAX(position), 0) AS n FROM partners WHERE group_key = ?',
-      )
-      .bind(group)
-      .first<{ n: number }>();
-    return (row?.n ?? 0) + 1;
   }
 }

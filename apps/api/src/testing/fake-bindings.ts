@@ -199,6 +199,14 @@ export class FakeD1Database {
     row.validity_years = years;
   }
 
+  /** `COALESCE(MAX(position), 0) + 1` over one partner group. */
+  nextPartnerPosition(groupKey: string): number {
+    const positions = this.partners
+      .filter((r) => r.group_key === groupKey)
+      .map((r) => r.position);
+    return Math.max(0, ...positions) + 1;
+  }
+
   prepare(sql: string): FakeStatement {
     return new FakeStatement(this, sql.replace(/\s+/g, ' ').trim());
   }
@@ -277,14 +285,6 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT COUNT(*) AS n FROM partners')) {
       return { n: db.partners.length } as T;
-    }
-    if (
-      sql.startsWith('SELECT COALESCE(MAX(position), 0) AS n FROM partners')
-    ) {
-      const positions = db.partners
-        .filter((r) => r.group_key === a[0])
-        .map((r) => r.position);
-      return { n: Math.max(0, ...positions) } as T;
     }
     if (sql.startsWith('SELECT * FROM teams WHERE id = ?')) {
       return (db.teams.find((r) => r.id === a[0]) ?? null) as T | null;
@@ -379,7 +379,10 @@ export class FakeStatement {
       const rank = (r: PartnerRow) => (r.group_key === 'partners' ? 0 : 1);
       return {
         results: [...db.partners].sort(
-          (x, y) => rank(x) - rank(y) || x.position - y.position,
+          (x, y) =>
+            rank(x) - rank(y) ||
+            x.position - y.position ||
+            x.id.localeCompare(y.id),
         ) as T[],
       };
     }
@@ -387,7 +390,9 @@ export class FakeStatement {
       return {
         results: db.partners
           .filter((r) => r.group_key === a[0])
-          .sort((x, y) => x.position - y.position) as T[],
+          .sort(
+            (x, y) => x.position - y.position || x.id.localeCompare(y.id),
+          ) as T[],
       };
     }
     if (sql.startsWith('SELECT * FROM teams ORDER BY name')) {
@@ -853,12 +858,11 @@ export class FakeStatement {
     }
     // ── partners (DT-058) ──
     if (sql.startsWith('INSERT INTO partners')) {
-      const [id, name, url, groupKey, position, logoFileName] = a as [
+      const [id, name, url, groupKey, logoFileName] = a as [
         string,
         string,
         string,
         string,
-        number,
         string,
       ];
       db.partners.push({
@@ -866,7 +870,7 @@ export class FakeStatement {
         name,
         url,
         group_key: groupKey,
-        position,
+        position: db.nextPartnerPosition(groupKey),
         logo_file_name: logoFileName,
         created_at: ts,
         updated_at: ts,
@@ -874,11 +878,12 @@ export class FakeStatement {
       return { success: true };
     }
     if (sql.startsWith('UPDATE partners SET name')) {
-      const [name, url, groupKey, position, logoFileName, id] = a as [
+      const [name, url, groupKey, , , logoFileName, id] = a as [
         string,
         string,
         string,
-        number,
+        string,
+        string,
         string,
         string,
       ];
@@ -888,7 +893,10 @@ export class FakeStatement {
           name,
           url,
           group_key: groupKey,
-          position,
+          position:
+            row.group_key === groupKey
+              ? row.position
+              : db.nextPartnerPosition(groupKey),
           logo_file_name: logoFileName,
           updated_at: ts,
         });
