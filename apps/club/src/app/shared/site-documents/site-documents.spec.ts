@@ -312,6 +312,77 @@ describe('SiteDocuments — opérations', () => {
     expect(el.textContent).toContain('DOCX');
   });
 
+  const notFound = {
+    error: {
+      code: REGISTRATION_ERROR_CODES.DOCUMENT_NOT_FOUND,
+      message: 'x',
+    },
+  };
+
+  it('renommage d’un document supprimé ailleurs : message, puis liste relue à la fermeture', async () => {
+    const { el, flushList, clickIn, settle, httpMock } = await setup();
+    await flushList([doc('Charte du club')]);
+    await clickIn(el, '[aria-label="Renommer Charte du club"]');
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    const input = find<HTMLInputElement>(dialog, '[data-testid="label"]');
+    input.value = 'Charte 2027';
+    input.dispatchEvent(new Event('input'));
+    await clickIn(dialog, '[data-testid="submit"]');
+
+    httpMock
+      .expectOne(`${URL}/Charte%20du%20club.pdf`)
+      .flush(notFound, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(dialog.textContent).toContain("Ce document n'existe plus.");
+    await clickIn(dialog, '[data-testid="cancel"]');
+    await flushList([]);
+    expect(el.textContent).toContain('Aucun document');
+  });
+
+  it('remplacement d’un document supprimé ailleurs : message, puis liste relue à la fermeture', async () => {
+    const { el, flushList, clickIn, pick, settle, httpMock } = await setup();
+    await flushList([doc('Charte du club')]);
+    const picker = find<HTMLInputElement>(el, 'input[type="file"]');
+    vi.spyOn(picker, 'click').mockImplementation(() => undefined);
+    await clickIn(el, '[aria-label="Remplacer le fichier de Charte du club"]');
+    await pick(sizedFile('charte.pdf'));
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    await clickIn(dialog, '[data-testid="confirm"]');
+
+    httpMock
+      .expectOne(`${URL}/Charte%20du%20club.pdf`)
+      .flush(notFound, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(dialog.textContent).toContain("Ce document n'existe plus.");
+    await clickIn(dialog, '[data-testid="cancel"]');
+    await flushList([]);
+    expect(el.textContent).toContain('Aucun document');
+  });
+
+  it('renommage refusé pour une autre raison puis annulé : liste non relue', async () => {
+    const { el, flushList, clickIn, settle, httpMock } = await setup();
+    await flushList([doc('Charte du club'), doc('Règlement')]);
+    await clickIn(el, '[aria-label="Renommer Charte du club"]');
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    const input = find<HTMLInputElement>(dialog, '[data-testid="label"]');
+    input.value = 'Règlement';
+    input.dispatchEvent(new Event('input'));
+    await clickIn(dialog, '[data-testid="submit"]');
+
+    httpMock.expectOne(`${URL}/Charte%20du%20club.pdf`).flush(
+      {
+        error: {
+          code: REGISTRATION_ERROR_CODES.DOCUMENT_NAME_TAKEN,
+          message: 'x',
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    await clickIn(dialog, '[data-testid="cancel"]');
+    httpMock.expectNone(URL);
+  });
+
   it('suppression : confirmation, DELETE, puis liste relue', async () => {
     const { el, flushList, clickIn, settle, httpMock } = await setup();
     await flushList([doc('Charte du club')]);

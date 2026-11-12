@@ -1,12 +1,14 @@
 import {
-  documentErrorKind,
   documentExtensionOf,
   type PublicDocumentDto,
 } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import { apiErrorCode } from '../../core/http/api-error';
 import type { ConfirmDialogData } from '../dialog/confirm-dialog';
-import { documentFailureMessage, fileMeta } from './site-documents-messages';
+import {
+  documentFailureMessage,
+  fileMeta,
+  isDocumentNotFound,
+} from './site-documents-messages';
 
 /**
  * Replacement of a document's file (shared dialog, DT-047): the card shows
@@ -47,8 +49,6 @@ export function deleteDocumentConfirmation(
     confirmLabel: 'Supprimer',
     action,
     failureMessage: (err) =>
-      documentErrorKind(apiErrorCode(err)) === 'DOCUMENT_NOT_FOUND'
-        ? null
-        : documentFailureMessage(err),
+      isDocumentNotFound(err) ? null : documentFailureMessage(err),
   };
 }

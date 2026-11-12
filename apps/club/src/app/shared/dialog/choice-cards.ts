@@ -10,8 +10,9 @@ export interface ChoiceCard {
 let nextGroup = 0;
 
 /**
- * Radio cards: a choice whose options each need a line of explanation. Native
- * radios, so keyboard navigation and screen readers come for free.
+ * Radio cards: a choice shown as cards, each option with its label and an
+ * optional line of explanation. Native radios, so keyboard navigation and
+ * screen readers come for free.
  */
 @Component({
   selector: 'app-choice-cards',

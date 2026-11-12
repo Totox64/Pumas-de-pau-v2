@@ -19,7 +19,7 @@ import {
   documentMeta,
   type PublicDocumentDto,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
+import { map, tap, type Observable } from 'rxjs';
 import {
   SiteDocumentsService,
   type SiteDocumentsKind,
@@ -39,6 +39,7 @@ import {
   documentFailureMessage,
   documentFileError,
   fileLabel,
+  isDocumentNotFound,
 } from './site-documents-messages';
 
 /** Texts that differ between the pages using {@link SiteDocuments}. */
@@ -73,7 +74,8 @@ const SKELETON_WIDTHS = ['62%', '48%', '55%'] as const;
  * link), then rename, replace and delete per row. The page adds through
  * {@link openAdd} and reads {@link canAdd} / {@link limitReached} for its
  * header. A chosen file is checked (type, size, empty) before any dialog;
- * every successful operation reloads the list from the API.
+ * every successful operation reloads the list from the API, and so does
+ * closing a dialog refused because the document was deleted elsewhere.
  */
 @Component({
   selector: 'app-site-documents',
@@ -161,15 +163,22 @@ export class SiteDocuments implements OnInit {
   }
 
   protected rename(document: PublicDocumentDto): void {
-    this.openNameDialog({
-      mode: 'rename',
-      kicker: this.copy().dialogKicker,
-      hint: this.copy().labelHint,
-      initialLabel: document.label,
-      submit: (label) =>
-        this.service.rename(this.kind(), document.fileName, label),
-      failureMessage: (err) => this.failureMessage(err),
-    });
+    let gone = false;
+    this.openNameDialog(
+      {
+        mode: 'rename',
+        kicker: this.copy().dialogKicker,
+        hint: this.copy().labelHint,
+        initialLabel: document.label,
+        submit: (label) =>
+          this.watchGone(
+            this.service.rename(this.kind(), document.fileName, label),
+            () => (gone = true),
+          ),
+        failureMessage: (err) => this.failureMessage(err),
+      },
+      () => gone,
+    );
   }
 
   protected remove(document: PublicDocumentDto): void {
@@ -203,18 +212,46 @@ export class SiteDocuments implements OnInit {
   }
 
   private confirmReplace(document: PublicDocumentDto, file: File): void {
+    let gone = false;
     openConfirmDialog(
       this.dialog,
       replaceDocumentConfirmation(document, file, () =>
-        this.service.replace(this.kind(), document.fileName, file),
+        this.watchGone(
+          this.service.replace(this.kind(), document.fileName, file),
+          () => (gone = true),
+        ),
       ),
     ).subscribe((confirmed) => {
-      if (confirmed) this.load();
+      if (confirmed || gone) this.load();
     });
   }
 
-  /** 520 px pinned near the top on desktop, full screen in compact (as Accounts). */
-  private openNameDialog(data: DocumentNameDialogData): void {
+  /**
+   * Calls `onGone` when the API answers that the document no longer exists:
+   * the dialog shows the refusal, and the list is reloaded once it closes.
+   */
+  private watchGone<T>(
+    operation: Observable<T>,
+    onGone: () => void,
+  ): Observable<T> {
+    return operation.pipe(
+      tap({
+        error: (err: unknown) => {
+          if (isDocumentNotFound(err)) onGone();
+        },
+      }),
+    );
+  }
+
+  /**
+   * 520 px pinned near the top on desktop, full screen in compact (as
+   * Accounts). The list is reloaded after a success, or after a close that
+   * followed a refusal for a document deleted elsewhere (`gone`).
+   */
+  private openNameDialog(
+    data: DocumentNameDialogData,
+    gone: () => boolean = () => false,
+  ): void {
     const compact = this.isCompact();
     this.dialog
       .open<DocumentNameDialog, DocumentNameDialogData, boolean>(
@@ -231,7 +268,7 @@ export class SiteDocuments implements OnInit {
       )
       .afterClosed()
       .subscribe((done) => {
-        if (done) this.load();
+        if (done || gone()) this.load();
       });
   }
 

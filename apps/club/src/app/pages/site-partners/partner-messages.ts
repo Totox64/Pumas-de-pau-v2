@@ -46,6 +46,11 @@ export function partnerFailureMessage(
   return FAILURES.get(code) ?? GENERIC_FAILURE;
 }
 
+/** The API answered that the partner no longer exists (deleted elsewhere). */
+export function isPartnerNotFound(err: unknown): boolean {
+  return apiErrorCode(err) === PARTNERS_ERROR_CODES.NOT_FOUND;
+}
+
 /** Validation message of the « Nom » field while typing, or null. */
 export function partnerNameError(raw: string): string | null {
   return normalizePartnerName(raw) === null

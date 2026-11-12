@@ -1,8 +1,7 @@
-import { PARTNERS_ERROR_CODES, type PartnerDto } from '@pumas/shared-contracts';
+import type { PartnerDto } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import { apiErrorCode } from '../../core/http/api-error';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
-import { partnerFailureMessage } from './partner-messages';
+import { isPartnerNotFound, partnerFailureMessage } from './partner-messages';
 
 /**
  * Deletion of a partner (shared dialog, DT-047). A partner already gone
@@ -20,8 +19,6 @@ export function partnerDeleteConfirmation(
     confirmLabel: 'Supprimer',
     action,
     failureMessage: (err) =>
-      apiErrorCode(err) === PARTNERS_ERROR_CODES.NOT_FOUND
-        ? null
-        : partnerFailureMessage(err, {}),
+      isPartnerNotFound(err) ? null : partnerFailureMessage(err, {}),
   };
 }

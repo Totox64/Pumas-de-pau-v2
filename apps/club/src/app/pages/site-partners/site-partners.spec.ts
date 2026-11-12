@@ -6,12 +6,15 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import {
+  PARTNERSHIP_DOCUMENTS_MAX,
   PARTNERS_ERROR_CODES,
   type PartnerDto,
   type PartnerGroupKey,
   type PublicDocumentDto,
 } from '@pumas/shared-contracts';
+import { SiteDocuments } from '../../shared/site-documents/site-documents';
 import { SitePartners } from './site-partners';
 
 /** The element matching `selector`; fails the test when it is missing. */
@@ -350,6 +353,43 @@ describe('SitePartners — fiche', () => {
     );
   });
 
+  it('modification d’un partenaire supprimé ailleurs : message, puis liste relue à la fermeture', async () => {
+    const { el, ready, button, settle, httpMock, flushPartners } =
+      await setup();
+    await ready();
+    button('Modifier Totem').click();
+    await settle();
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    find<HTMLButtonElement>(dialog, '[data-testid="submit"]').click();
+    await settle();
+
+    httpMock
+      .expectOne('/api/partners/totem')
+      .flush(
+        { error: { code: PARTNERS_ERROR_CODES.NOT_FOUND, message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    await settle();
+    expect(
+      find<HTMLElement>(dialog, '[data-testid="alert"]').textContent,
+    ).toContain("Ce partenaire n'existe plus.");
+    find<HTMLButtonElement>(dialog, '[data-testid="cancel"]').click();
+    await settle();
+    await flushPartners([PAU, DEP, OMS]);
+    expect(el.textContent).not.toContain('Totem');
+  });
+
+  it('modification annulée sans refus : liste non relue', async () => {
+    const { ready, button, settle, httpMock } = await setup();
+    await ready();
+    button('Modifier Totem').click();
+    await settle();
+    const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
+    find<HTMLButtonElement>(dialog, '[data-testid="cancel"]').click();
+    await settle();
+    httpMock.expectNone(PARTNERS_URL);
+  });
+
   it('suppression confirmée : DELETE puis liste relue', async () => {
     const { el, ready, button, settle, httpMock, flushPartners } =
       await setup();
@@ -390,6 +430,15 @@ describe('SitePartners — dossier de partenariat', () => {
       find<HTMLButtonElement>(el, '[data-testid="empty-action"]').textContent,
     ).toContain('Envoyer le dossier');
     expect(el.textContent).not.toContain(NOTE);
+  });
+
+  it('limite du dossier : celle du contrat (PARTNERSHIP_DOCUMENTS_MAX)', async () => {
+    const { fixture, flushPartners, flushDossier } = await setup();
+    await flushPartners(LIST);
+    await flushDossier([]);
+    const documents = fixture.debugElement.query(By.directive(SiteDocuments))
+      .componentInstance as SiteDocuments;
+    expect(documents.max()).toBe(PARTNERSHIP_DOCUMENTS_MAX);
   });
 
   it('un dossier : sa ligne, sans bouton d’ajout, puis la note', async () => {

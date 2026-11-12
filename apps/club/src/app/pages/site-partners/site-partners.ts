@@ -12,6 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import {
+  PARTNERSHIP_DOCUMENTS_MAX,
   PARTNERS_MAX,
   type PartnerDto,
   type PartnerMoveDirection,
@@ -61,8 +62,9 @@ function linkHost(url: string): string {
  * site by group, in the site's order, moved up and down one step at a time
  * (saved at once), added and edited in {@link PartnerDialog}, deleted after
  * confirmation; then the partnership file through the shared document list.
- * Every change but a move reloads the list from the API; a move shows the
- * list the API answers.
+ * Every change but a move reloads the list from the API, and so does closing
+ * an edit refused because the partner was deleted elsewhere; a move shows
+ * the list the API answers.
  */
 @Component({
   selector: 'app-site-partners',
@@ -78,6 +80,7 @@ export class SitePartners implements OnInit {
   protected readonly breadcrumb = BUREAU_ADMIN_BREADCRUMB;
   protected readonly limitMessage = PARTNERS_LIMIT_MESSAGE;
   protected readonly partnershipCopy = PARTNERSHIP_COPY;
+  protected readonly partnershipMax = PARTNERSHIP_DOCUMENTS_MAX;
   protected readonly skeletonWidths = SKELETON_WIDTHS;
   protected readonly state = signal<ListState>('loading');
   private readonly partners = signal<readonly PartnerDto[]>([]);
@@ -155,7 +158,8 @@ export class SitePartners implements OnInit {
   }
 
   protected edit(partner: PartnerDto): void {
-    this.openDialog({ partner });
+    let gone = false;
+    this.openDialog({ partner, onGone: () => (gone = true) }, () => gone);
   }
 
   protected remove(partner: PartnerDto): void {
@@ -167,8 +171,15 @@ export class SitePartners implements OnInit {
     });
   }
 
-  /** 560 px pinned near the top on desktop, full screen in compact (as Accounts). */
-  private openDialog(data: PartnerDialogData): void {
+  /**
+   * 560 px pinned near the top on desktop, full screen in compact (as
+   * Accounts). The list is reloaded after a save, or after a close that
+   * followed a refusal for a partner deleted elsewhere (`gone`).
+   */
+  private openDialog(
+    data: PartnerDialogData,
+    gone: () => boolean = () => false,
+  ): void {
     const compact = this.isCompact();
     this.dialog
       .open<PartnerDialog, PartnerDialogData, boolean>(PartnerDialog, {
@@ -181,7 +192,7 @@ export class SitePartners implements OnInit {
       })
       .afterClosed()
       .subscribe((saved) => {
-        if (saved) this.load();
+        if (saved || gone()) this.load();
       });
   }
 }

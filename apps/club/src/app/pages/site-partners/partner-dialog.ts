@@ -28,6 +28,7 @@ import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import { PARTNER_GROUP_TITLES } from './partner-groups';
 import {
   PARTNER_LOGO_ACCEPT,
+  isPartnerNotFound,
   logoFileMeta,
   partnerFailureMessage,
   partnerLogoError,
@@ -38,6 +39,11 @@ import {
 export interface PartnerDialogData {
   /** The partner to edit; absent on create. */
   readonly partner?: PartnerDto;
+  /**
+   * Called when the API answers that the partner no longer exists (deleted
+   * elsewhere): the dialog shows the refusal, the page reloads once it closes.
+   */
+  readonly onGone?: () => void;
 }
 
 const GROUP_OPTIONS: readonly ChoiceCard[] = PARTNER_GROUP_TITLES.map(
@@ -179,6 +185,7 @@ export class PartnerDialog {
     request.subscribe({
       complete: () => this.ref.close(true),
       error: (err: unknown) => {
+        if (isPartnerNotFound(err)) this.data.onGone?.();
         this.setSending(false);
         this.error.set(
           partnerFailureMessage(err, {

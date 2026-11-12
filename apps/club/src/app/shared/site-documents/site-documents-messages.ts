@@ -50,6 +50,11 @@ export function documentFailureMessage(
   return FAILURES[kind];
 }
 
+/** The API answered that the document no longer exists (deleted elsewhere). */
+export function isDocumentNotFound(err: unknown): boolean {
+  return documentErrorKind(apiErrorCode(err)) === 'DOCUMENT_NOT_FOUND';
+}
+
 /** Validation message of the « Nom affiché » field while typing, or null. */
 export function documentLabelError(raw: string): string | null {
   if (normalizeDocumentLabel(raw) !== null) return null;
