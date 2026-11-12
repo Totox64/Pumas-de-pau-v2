@@ -144,7 +144,8 @@ export class PartnerRepository {
    * Swaps with the neighbour of the same group by renumbering the whole group
    * 1..n in one batch, which also repairs duplicated positions; no-op at a
    * bound. Each UPDATE is scoped to the group read: a row moved to another
-   * group meanwhile keeps its new position. `null` when unknown.
+   * group meanwhile keeps its new position. `null` when unknown, including
+   * when the row left its group (deleted or moved) between the two reads.
    */
   async move(
     id: string,
@@ -159,6 +160,7 @@ export class PartnerRepository {
       .bind(row.group_key)
       .all<PartnerRow>();
     const index = results.findIndex((r) => r.id === id);
+    if (index < 0) return null;
     const target = index + (direction === 'up' ? -1 : 1);
     if (target >= 0 && target < results.length) {
       const order = [...results];

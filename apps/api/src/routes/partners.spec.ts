@@ -429,6 +429,24 @@ describe('administration des partenaires (bureau-admin)', () => {
       expect(await codeOf(res)).toBe('PARTNERS_NOT_FOUND');
     });
 
+    it('répond 404 pour un partenaire supprimé entre la lecture de sa ligne et celle de son groupe', async () => {
+      const a = await seed('a');
+      await seed('b');
+      const prepare = db.prepare.bind(db);
+      vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+        if (sql.startsWith('SELECT * FROM partners WHERE group_key')) {
+          db.partners.splice(
+            db.partners.findIndex((r) => r.id === a.id),
+            1,
+          );
+        }
+        return prepare(sql);
+      });
+      const res = await move(a.id, { direction: 'down' });
+      expect(res.status).toBe(404);
+      expect(await codeOf(res)).toBe('PARTNERS_NOT_FOUND');
+    });
+
     it('refuse un corps de plus de 4 Ko (413)', async () => {
       const a = await seed('a');
       const res = await move(a.id, {

@@ -21,15 +21,27 @@ function migratedDatabase(): DatabaseSync {
   return db;
 }
 
+/** Concurrent writes played between the repository's statements. */
+interface ConcurrentWrites {
+  /** Before the first `all()`: between `move`'s row read and group read. */
+  readonly beforeFirstAll?: () => void;
+  /** Between the repository's reads and its batch. */
+  readonly beforeBatch?: () => void;
+}
+
 /**
  * The part of the D1 API that the repository uses, over real statements; a
- * batch runs in one transaction, like D1. `beforeBatch` plays a concurrent
- * write landing between the repository's read and its batch.
+ * batch runs in one transaction, like D1.
  */
-function asD1(db: DatabaseSync, beforeBatch?: () => void): D1Database {
+function asD1(db: DatabaseSync, writes: ConcurrentWrites = {}): D1Database {
+  let beforeFirstAll = writes.beforeFirstAll;
   const statement = (sql: string, args: SQLInputValue[] = []) => ({
     bind: (...values: SQLInputValue[]) => statement(sql, values),
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    all: async () => {
+      beforeFirstAll?.();
+      beforeFirstAll = undefined;
+      return { results: db.prepare(sql).all(...args) };
+    },
     first: async () => db.prepare(sql).get(...args) ?? null,
     run: async () => {
       db.prepare(sql).run(...args);
@@ -39,7 +51,7 @@ function asD1(db: DatabaseSync, beforeBatch?: () => void): D1Database {
   return {
     prepare: (sql: string) => statement(sql),
     batch: async (statements: ReturnType<typeof statement>[]) => {
-      beforeBatch?.();
+      writes.beforeBatch?.();
       db.exec('BEGIN');
       try {
         for (const s of statements) await s.run();
@@ -184,11 +196,12 @@ describe('migration 0016 et PartnerRepository — SQL réel sur les migrations r
 
   it('déplacement : une ligne passée dans l’autre groupe entre-temps garde sa nouvelle position', async () => {
     const partners = new PartnerRepository(
-      asD1(db, () =>
-        db.exec(
-          `UPDATE partners SET group_key = 'special', position = 4 WHERE id = 'seed-departement-64'`,
-        ),
-      ),
+      asD1(db, {
+        beforeBatch: () =>
+          db.exec(
+            `UPDATE partners SET group_key = 'special', position = 4 WHERE id = 'seed-departement-64'`,
+          ),
+      }),
     );
     await partners.move('seed-ville-de-pau', 'down');
     expect(positions('special').at(-1)).toEqual(['seed-departement-64', 4]);
@@ -197,4 +210,27 @@ describe('migration 0016 et PartnerRepository — SQL réel sur les migrations r
       ['seed-oms-pau', 3],
     ]);
   });
+
+  for (const [what, write] of [
+    ['supprimée', `DELETE FROM partners WHERE id = 'seed-oms-pau'`],
+    [
+      'passée dans l’autre groupe',
+      `UPDATE partners SET group_key = 'special', position = 4 WHERE id = 'seed-oms-pau'`,
+    ],
+  ] as const) {
+    it(`déplacement d’une ligne ${what} entre ses deux lectures : null, rien n’est écrit`, async () => {
+      let afterWrite: unknown;
+      const snapshot = () => [positions('partners'), positions('special')];
+      const partners = new PartnerRepository(
+        asD1(db, {
+          beforeFirstAll: () => {
+            db.exec(write);
+            afterWrite = snapshot();
+          },
+        }),
+      );
+      expect(await partners.move('seed-oms-pau', 'down')).toBeNull();
+      expect(snapshot()).toEqual(afterWrite);
+    });
+  }
 });
