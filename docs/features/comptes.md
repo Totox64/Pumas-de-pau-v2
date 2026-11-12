@@ -187,9 +187,9 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   compte en chips, en lecture seule ; la saisie (modale
   `AccountDiplomasDialog` à date d'obtention) vit dans `pages/officials/` et
   s'ouvre depuis l'écran `/officiels` — voir [`officiels.md`](officiels.md).
-- `pages/bureau-admin-hub/` : hub de l'espace bureau, deux cartes de
-  navigation (`shared/nav-card/`) vers Référentiel et Comptes (pas de fetch),
-  en-tête `app-page`.
+- `pages/bureau-admin-hub/` : hub de l'espace bureau, une carte de
+  navigation (`shared/nav-card/`) vers le Référentiel (pas de fetch), en-tête
+  `app-page`.
 - `pages/register/` : trois champs d'identité obligatoires (prénom, nom, date
   de naissance) ajoutés au formulaire d'inscription, validés côté front comme
   côté back ; le message de succès est « Inscription réussie ! Le bureau est
@@ -255,7 +255,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 
 ## Comment l'utiliser
 - **Consulter/gérer tous les comptes** : se connecter en `bureau-admin`,
-  ouvrir « Comptes » depuis le menu (ou `/bureau-admin` → hub → Comptes).
+  ouvrir « Comptes » depuis le menu.
 - **Gérer les diplômes des officiels et leurs dates d'obtention** : en
   `officiel-admin`, ouvrir « Officiels » (`/officiels`) puis la modale
   Diplômes de la personne — voir [`officiels.md`](officiels.md). Pour qu'un
@@ -333,4 +333,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-10-23
+2026-11-12

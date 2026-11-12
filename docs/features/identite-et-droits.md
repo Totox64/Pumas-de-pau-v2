@@ -220,7 +220,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
     rôle requis.
   - `not-found/` : page « Page introuvable » de la route générique `**`
     (adresse inconnue, gardée telle quelle dans la barre d'adresse).
-  - `bureau-admin-hub/` : hub bureau-admin (référentiel + comptes), protégé
+  - `bureau-admin-hub/` : hub bureau-admin (référentiel), protégé
     par `roleGuard('bureau-admin')`.
 - **Intégration au shell** (`app.ts` / `app.html` / `app.scss`) : entrées de
   navigation conditionnelles par rôle (« Bureau admin », « Comptes »),
@@ -367,4 +367,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-10-23
+2026-11-12

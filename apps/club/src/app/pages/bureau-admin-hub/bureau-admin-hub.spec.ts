@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { BureauAdminHub } from './bureau-admin-hub';
 
 describe('BureauAdminHub', () => {
-  it('propose Référentiel et Comptes', () => {
+  it('propose le Référentiel, sans doublon du lien Comptes du menu', () => {
     TestBed.configureTestingModule({
       imports: [BureauAdminHub],
       providers: [provideRouter([])],
@@ -12,7 +12,7 @@ describe('BureauAdminHub', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('a[href="/referentiel"]')).toBeTruthy();
-    expect(el.querySelector('a[href="/comptes"]')).toBeTruthy();
+    expect(el.querySelector('a[href="/comptes"]')).toBeNull();
   });
 
   it("utilise l'en-tête de page", () => {
@@ -35,9 +35,7 @@ describe('BureauAdminHub', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.page__summary')
         ?.textContent,
-    ).toContain(
-      'Gestion du référentiel sportif et des comptes de la plateforme.',
-    );
+    ).toContain('Gestion du référentiel sportif du club.');
   });
 
   it('présente chaque destination comme une carte cliquable avec titre et appel à l’action', () => {
@@ -65,12 +63,6 @@ describe('BureauAdminHub', () => {
         kicker: 'Référentiel',
         title: 'Équipes, catégories, joueurs',
         cta: 'Ouvrir le référentiel →',
-      },
-      {
-        href: '/comptes',
-        kicker: 'Comptes',
-        title: 'Membres et rôles',
-        cta: 'Gérer les comptes →',
       },
     ]);
   });
