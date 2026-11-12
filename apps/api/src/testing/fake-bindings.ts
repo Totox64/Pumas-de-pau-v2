@@ -1458,17 +1458,44 @@ export class FakeKVNamespace {
 }
 
 /**
- * Fake R2 bucket: `put` stores UTF-8 text, `list` filters by prefix in key
- * order, `get` records every requested key. `failing` makes `list`/`get`
- * throw like an R2 outage.
+ * Fake R2 bucket: `put` stores text (UTF-8) or bytes, `list` filters by prefix
+ * in key order, `get` records every requested key. `failing` makes
+ * `list`/`get` throw like an R2 outage; `failingPut` / `failingDelete` do the
+ * same for writes.
  */
 export class FakeR2Bucket {
   failing = false;
+  failingPut = false;
+  failingDelete = false;
   readonly requestedKeys: string[] = [];
-  private readonly objects = new Map<string, string>();
+  private readonly objects = new Map<string, Uint8Array>();
 
-  put(key: string, body: string): void {
-    this.objects.set(key, body);
+  /** Stores synchronously (test seeding) but rejects when `failingPut`. */
+  async put(
+    key: string,
+    body: string | ArrayBuffer | ArrayBufferView,
+  ): Promise<void> {
+    if (this.failingPut) throw new Error('R2 unavailable');
+    let bytes: Uint8Array;
+    if (typeof body === 'string') bytes = new TextEncoder().encode(body);
+    else if (ArrayBuffer.isView(body))
+      bytes = new Uint8Array(
+        body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+      );
+    else bytes = new Uint8Array(body.slice(0));
+    this.objects.set(key, bytes);
+  }
+
+  async delete(key: string): Promise<void> {
+    if (this.failingDelete) throw new Error('R2 unavailable');
+    this.objects.delete(key);
+  }
+
+  /** Stored keys, sorted (test assertions). */
+  keys(): string[] {
+    return [...this.objects.keys()].sort((a, b) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
   }
 
   async list(options?: { prefix?: string; limit?: number }): Promise<{
@@ -1479,10 +1506,7 @@ export class FakeR2Bucket {
     const matching = [...this.objects.entries()]
       .filter(([key]) => key.startsWith(options?.prefix ?? ''))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([key, body]) => ({
-        key,
-        size: new TextEncoder().encode(body).length,
-      }));
+      .map(([key, bytes]) => ({ key, size: bytes.length }));
     const limit = options?.limit ?? matching.length;
     return {
       objects: matching.slice(0, limit),
@@ -1490,18 +1514,21 @@ export class FakeR2Bucket {
     };
   }
 
-  async get(
-    key: string,
-  ): Promise<{ body: ReadableStream; size: number; httpEtag: string } | null> {
+  async get(key: string): Promise<{
+    body: ReadableStream;
+    size: number;
+    httpEtag: string;
+    arrayBuffer(): Promise<ArrayBuffer>;
+  } | null> {
     this.requestedKeys.push(key);
     if (this.failing) throw new Error('R2 unavailable');
-    const body = this.objects.get(key);
-    if (body === undefined) return null;
-    const bytes = new TextEncoder().encode(body);
+    const bytes = this.objects.get(key);
+    if (bytes === undefined) return null;
     return {
-      body: new Response(bytes).body as ReadableStream,
+      body: new Response(bytes.slice()).body as ReadableStream,
       size: bytes.length,
       httpEtag: `"etag-${bytes.length}"`,
+      arrayBuffer: async () => bytes.slice().buffer,
     };
   }
 }

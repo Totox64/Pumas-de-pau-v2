@@ -30,7 +30,8 @@ export const PUBLIC_DOCUMENTS_BROWSER_TTL_SECONDS = 60;
 /** Browser window for one file. */
 export const PUBLIC_DOCUMENT_BROWSER_TTL_SECONDS = 300;
 
-const LIST_LIMIT = 1000;
+/** Listing page size (also the cap of the write store). */
+export const LIST_LIMIT = 1000;
 
 const CONTENT_TYPES: Record<PublicDocumentExtension, string> = {
   pdf: 'application/pdf',
@@ -120,6 +121,28 @@ function parseOutcome(raw: string): DocumentsResult | null {
   return null;
 }
 
+/** Admitted objects as DTOs, sorted by label (shared with the write store). */
+export function admittedDocuments(
+  objects: readonly { key: string; size: number }[],
+  source: PublicDocumentsSource,
+): PublicDocumentDto[] {
+  const documents: PublicDocumentDto[] = [];
+  for (const object of objects) {
+    const fileName = object.key.slice(source.prefix.length);
+    const parsed = parseDocumentFileName(fileName);
+    if (parsed === null) continue;
+    documents.push({
+      fileName,
+      label: parsed.label,
+      extension: parsed.extension,
+      sizeBytes: object.size,
+    });
+  }
+  return documents.sort((a, b) =>
+    a.label.localeCompare(b.label, 'fr', { numeric: true }),
+  );
+}
+
 async function readBucket(
   bucket: R2Bucket,
   source: PublicDocumentsSource,
@@ -129,21 +152,7 @@ async function readBucket(
       prefix: source.prefix,
       limit: LIST_LIMIT,
     });
-    const documents: PublicDocumentDto[] = [];
-    for (const object of listing.objects) {
-      const fileName = object.key.slice(source.prefix.length);
-      const parsed = parseDocumentFileName(fileName);
-      if (parsed === null) continue;
-      documents.push({
-        fileName,
-        label: parsed.label,
-        extension: parsed.extension,
-        sizeBytes: object.size,
-      });
-    }
-    documents.sort((a, b) =>
-      a.label.localeCompare(b.label, 'fr', { numeric: true }),
-    );
+    const documents = admittedDocuments(listing.objects, source);
     return {
       kind: 'ok',
       documents: documents.slice(0, PUBLIC_DOCUMENTS_MAX),
