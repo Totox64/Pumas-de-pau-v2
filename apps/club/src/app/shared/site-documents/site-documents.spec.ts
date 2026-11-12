@@ -295,7 +295,9 @@ describe('SiteDocuments — opérations', () => {
     await clickIn(el, '[aria-label="Remplacer le fichier de Charte du club"]');
     await pick(sizedFile('charte-club-2027.docx', 420_000));
     const dialog = find<HTMLElement>(overlay(), 'mat-dialog-container');
-    expect(dialog.textContent).toContain('Remplacer « Charte du club » ?');
+    expect(dialog.textContent).toContain(
+      'Remplacer « Charte du club » par ce fichier ?',
+    );
     expect(dialog.textContent).toContain('DOCX · 420 ko');
     await clickIn(dialog, '[data-testid="confirm"]');
 

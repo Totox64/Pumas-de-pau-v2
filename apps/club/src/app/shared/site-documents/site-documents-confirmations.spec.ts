@@ -37,7 +37,7 @@ describe('replaceDocumentConfirmation', () => {
       of(null),
     );
     expect(data.kicker).toBe('Remplacement');
-    expect(data.title).toBe('Remplacer « Charte du club » ?');
+    expect(data.title).toBe('Remplacer « Charte du club » par ce fichier ?');
     expect(data.tone).toBeUndefined();
     expect(data.detail).toEqual({
       heading: 'charte-club-2027.docx',

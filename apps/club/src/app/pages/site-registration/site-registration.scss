@@ -47,8 +47,15 @@
   color: var(--grey-700);
 }
 
+// Compact (same breakpoint as the shared page frame): the header add button
+// takes the full width of the `.page__actions` row it is projected into.
 @media (max-width: 959.98px) {
   .registration {
     gap: var(--space-4);
+  }
+
+  .registration__add {
+    flex: 1 1 100%;
+    width: 100%;
   }
 }

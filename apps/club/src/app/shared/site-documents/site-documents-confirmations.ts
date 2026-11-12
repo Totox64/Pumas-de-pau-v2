@@ -20,7 +20,7 @@ export function replaceDocumentConfirmation(
   const extension = documentExtensionOf(file.name) ?? undefined;
   return {
     kicker: 'Remplacement',
-    title: `Remplacer « ${document.label} » ?`,
+    title: `Remplacer « ${document.label} » par ce fichier ?`,
     detail: { heading: file.name, lines: [fileMeta(file)] },
     paragraphs: [
       'Le nom affiché est conservé. Le fichier actuel est supprimé.',
