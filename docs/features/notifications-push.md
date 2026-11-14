@@ -122,8 +122,12 @@ abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
 de l'abonnement créé et, si le PUT était déjà accepté, envoie un
 `DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
 nettoyage est sauté si une activation plus récente est en cours ou a
-enregistré le même endpoint (abonnement partagé du navigateur). L'activation
-annulée résout `false`, sans erreur ni message.
+enregistré le même endpoint (abonnement partagé du navigateur) ; le
+désabonnement du navigateur l'est aussi quand celui-ci porte désormais un
+autre endpoint (celui d'une activation plus récente, l'annuleur ayant déjà
+désabonné le sien), le `DELETE` compensatoire ne visant que l'endpoint de
+l'activation annulée. L'activation annulée résout `false`, sans erreur ni
+message.
 
 `sendTest()` poste `POST /push/test` avec l'endpoint
 courant ; un `404` signale au front un abonnement déjà purgé côté serveur

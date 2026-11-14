@@ -257,9 +257,12 @@ export class PushService {
    * Undoes what a cancelled activation did: its server registration when
    * the PUT went through (best effort DELETE bounded by
    * {@link UNSUBSCRIBE_TIMEOUT_MS}), then the browser subscription. Never
-   * rejects. Left alone when a newer activation is in flight or registered
-   * this endpoint: the browser holding a single subscription, it belongs to
-   * that activation (whose PUT reassigns the endpoint server side).
+   * rejects. Entirely left alone when a newer activation is in flight or
+   * registered this endpoint: the browser holding a single subscription, it
+   * belongs to that activation (whose PUT reassigns the endpoint server
+   * side). The browser is not unsubscribed either when it now holds another
+   * endpoint: the canceller unsubscribed this one, and the current
+   * subscription belongs to a newer activation.
    */
   private async rollBackCancelled(
     endpoint: string,
@@ -267,6 +270,10 @@ export class PushService {
   ): Promise<void> {
     const superseded = () =>
       this.activation !== null || this.registeredEndpoint === endpoint;
+    const replacedInBrowser = () => {
+      const current = this.subscription();
+      return current !== null && current.endpoint !== endpoint;
+    };
     if (superseded()) return;
     if (registered) {
       const body: PushUnsubscribeRequest = { endpoint };
@@ -285,6 +292,7 @@ export class PushService {
       }
       if (superseded()) return;
     }
+    if (replacedInBrowser()) return;
     try {
       await this.swPush.unsubscribe();
     } catch {

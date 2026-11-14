@@ -1393,6 +1393,144 @@ describe('PushService — activation annulée (désactivation, déconnexion)', (
     expect(swPush.unsubscribe).toHaveBeenCalledOnce(); // unsubscribeLocally
     expect(service.state()).toBe('enabled');
   });
+
+  describe('réponse tardive du PUT d’une activation annulée', () => {
+    /** Subscription created once the canceller unsubscribed the browser. */
+    const otherSubscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/2',
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/2',
+        keys: { p256dh: 'BPk2', auth: 'aBc2' },
+      }),
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    } as unknown as PushSubscription;
+
+    /**
+     * The first activation subscribes `fakeSubscription` and its PUT hangs;
+     * `disable()` or `unsubscribeOnLogout()` waits out its bound, cancels it,
+     * deletes the subscription and unsubscribes the browser.
+     */
+    async function cancelDuringPut(canceller: 'disable' | 'logout') {
+      vi.useFakeTimers();
+      const context = setup({}, {}, 'granted');
+      const { service, http, swPush } = context;
+      simulateSubscriptionSuccess(swPush, fakeSubscription);
+      const cancelled = service.register();
+      http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      const latePut = http.expectOne({
+        method: 'PUT',
+        url: '/api/push/abonnement',
+      });
+      const cancellation =
+        canceller === 'disable'
+          ? service.disable()
+          : service.unsubscribeOnLogout();
+      await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+      http
+        .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await cancellation;
+      swPush.unsubscribe.mockClear();
+      return { ...context, cancelled, latePut };
+    }
+
+    /** A newer activation registers `subscription` successfully. */
+    async function registerNewer(
+      context: Awaited<ReturnType<typeof cancelDuringPut>>,
+      subscription: PushSubscription,
+    ) {
+      simulateSubscriptionSuccess(context.swPush, subscription);
+      const newer = context.service.register();
+      context.http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      context.http
+        .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await expect(newer).resolves.toBe(true);
+    }
+
+    it('activation plus récente encore en vol : ni DELETE compensatoire ni désabonnement', async () => {
+      const context = await cancelDuringPut('logout');
+      const { service, http, swPush, cancelled, latePut } = context;
+      simulateSubscriptionSuccess(swPush, otherSubscription);
+      const newer = service.register();
+      const newerKeyReq = http.expectOne({
+        method: 'GET',
+        url: '/api/push/cle-publique',
+      });
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+      newerKeyReq.flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      http
+        .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await expect(newer).resolves.toBe(true);
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('activation plus récente enregistrée sur le même endpoint : ni DELETE compensatoire ni désabonnement', async () => {
+      const context = await cancelDuringPut('disable');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, fakeSubscription);
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('activation plus récente enregistrée sur un autre endpoint : DELETE compensatoire de l’ancien endpoint, sans désabonner le nouveau', async () => {
+      const context = await cancelDuringPut('logout');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, otherSubscription);
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+      const compensation = http.expectOne({
+        method: 'DELETE',
+        url: '/api/push/abonnement',
+      });
+      expect(compensation.request.body).toEqual({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+      });
+      compensation.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('PUT tardif en échec après une activation plus récente sur un autre endpoint : le nouvel abonnement n’est pas désabonné', async () => {
+      const context = await cancelDuringPut('disable');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, otherSubscription);
+
+      latePut.flush(null, { status: 401, statusText: 'Unauthorized' });
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+  });
 });
 
 /** Fake `navigator.serviceWorker` (jsdom exposes none). */
