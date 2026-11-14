@@ -1,11 +1,13 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
+  ElementRef,
   ViewEncapsulation,
   computed,
   inject,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -139,6 +141,12 @@ export class AccountEditDialog {
   readonly resetLinkCreated = output<string>();
   /** Emits as soon as the pending request is dismissed. */
   readonly resetRequestDismissed = output<void>();
+
+  // `read: ElementRef`: on a Material button the template reference would
+  // otherwise resolve to the `MatButton` component, not the element.
+  private readonly createResetLinkButton = viewChild('createResetLinkButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
 
   protected readonly roles = ROLES;
   protected readonly roleLabel = roleLabel;
@@ -300,6 +308,8 @@ export class AccountEditDialog {
       .subscribe({
         next: ({ token, expiresAt }) => {
           this.creatingResetLink.set(false);
+          // The request is gone: a pending "dismiss" alert has no cause left.
+          this.dismissResetRequestFailed.set(false);
           this.resetRequestedAt.set(null);
           this.resetLinkExpiresAt.set(expiresAt);
           this.resetLinkCreated.emit(expiresAt);
@@ -332,8 +342,12 @@ export class AccountEditDialog {
       .subscribe({
         next: () => {
           this.dismissingResetRequest.set(false);
+          this.resetLinkFailed.set(false);
           this.resetRequestedAt.set(null);
           this.resetRequestDismissed.emit();
+          // The focused "dismiss" button leaves the DOM: keep keyboard and
+          // screen-reader users in the zone instead of falling to <body>.
+          this.createResetLinkButton()?.nativeElement.focus();
         },
         error: (err: unknown) => {
           this.dismissingResetRequest.set(false);

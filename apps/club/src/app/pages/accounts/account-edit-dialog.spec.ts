@@ -534,4 +534,60 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     expect(state(el)).toContain('Demande de réinitialisation reçue le');
     expect(dismissed).toBe(0);
   });
+
+  it('ignorer en échec puis lien créé : l’alerte « ignorer » disparaît avec sa cause', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    createButton(el).click();
+    http.expectOne({ method: 'POST', url: LINK_URL }).flush({
+      token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+      expiresAt: EXPIRES,
+    });
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('lien en échec puis demande ignorée : l’alerte « lien » disparaît avec sa cause', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('demande ignorée : le focus passe sur « Créer un lien de réinitialisation »', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    document.body.appendChild(el);
+    dismissButton(el)?.focus();
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(createButton(el));
+    el.remove();
+  });
 });
