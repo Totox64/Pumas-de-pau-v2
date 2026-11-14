@@ -60,4 +60,20 @@ describe('AccountsService', () => {
     req.flush({ diplomas: held });
     expect(got).toEqual(held);
   });
+
+  it('createPasswordResetLink envoie POST /users/:id/password-reset-link et rend { token, expiresAt }', () => {
+    const { svc, http } = setup();
+    let got: unknown;
+    svc.createPasswordResetLink('u1').subscribe((r) => (got = r));
+    const req = http.expectOne({
+      method: 'POST',
+      url: '/api/users/u1/password-reset-link',
+    });
+    expect(req.request.withCredentials).toBe(true);
+    req.flush({ token: 'jeton', expiresAt: '2026-11-15T13:05:00.000Z' });
+    expect(got).toEqual({
+      token: 'jeton',
+      expiresAt: '2026-11-15T13:05:00.000Z',
+    });
+  });
 });

@@ -1,4 +1,12 @@
-import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import {
+  Component,
+  ViewEncapsulation,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -23,6 +31,7 @@ import {
   AUTH_ERROR_CODES,
   ROLES,
   ageAt,
+  formatClubDateTime,
   validBirthDate,
   type AccountDto,
   type CategoryDto,
@@ -35,7 +44,12 @@ import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
+import {
+  PasswordResetLinkDialog,
+  type PasswordResetLinkDialogData,
+} from './password-reset-link-dialog';
 
 export interface AccountEditDialogData {
   readonly account: AccountDto;
@@ -79,6 +93,10 @@ function integerOrNull(
  * `LICENCE_ALREADY_USED`, `NOT_FOUND`) or in a banner (`LAST_ADMIN_FORBIDDEN`,
  * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input is never lost.
  *
+ * "Mot de passe" zone (design screen 06, DF-020), independent of the form:
+ * creates a reset link without saving, then opens the link dialog over this
+ * one.
+ *
  * `encapsulation: None`: the charter corner styles the Material dialog
  * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
  * component's view; its styles ship with this lazy dialog instead of the
@@ -109,6 +127,16 @@ export class AccountEditDialog {
   private readonly dialog = inject(MatDialog);
   private readonly accountsService = inject(AccountsService);
   private readonly fb = inject(NonNullableFormBuilder);
+  /** Below 960 px (shell compact format): the link dialog opens full screen. */
+  private readonly isCompact = toSignal(
+    inject(BreakpointObserver)
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  /** Emits the new link's `expiresAt` as soon as a link is created. */
+  readonly resetLinkCreated = output<string>();
 
   protected readonly roles = ROLES;
   protected readonly roleLabel = roleLabel;
@@ -122,6 +150,35 @@ export class AccountEditDialog {
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
+  private readonly resetRequestedAt = signal(
+    this.data.account.passwordResetRequestedAt,
+  );
+  private readonly resetLinkExpiresAt = signal(
+    this.data.account.passwordResetLinkExpiresAt,
+  );
+  protected readonly creatingResetLink = signal(false);
+  protected readonly resetLinkFailed = signal(false);
+  /** State line of the "Mot de passe" zone: a pending request wins over a
+   * still valid link (it is necessarily more recent); neither → no line. */
+  protected readonly passwordState = computed(() => {
+    const requestedAt = this.resetRequestedAt();
+    if (requestedAt) {
+      return {
+        kind: 'request',
+        icon: 'info',
+        text: `Demande de réinitialisation reçue le ${formatClubDateTime(requestedAt)}.`,
+      };
+    }
+    const expiresAt = this.resetLinkExpiresAt();
+    if (expiresAt) {
+      return {
+        kind: 'link',
+        icon: 'schedule',
+        text: `Un lien de réinitialisation est valable jusqu'au ${formatClubDateTime(expiresAt)}.`,
+      };
+    }
+    return null;
+  });
   protected readonly banner = signal<{
     tone: 'error' | 'info';
     title: string;
@@ -223,6 +280,55 @@ export class AccountEditDialog {
   private accountFailed(err: unknown): void {
     this.saving.set(false);
     this.showError(apiErrorCode(err));
+  }
+
+  /** `POST /users/:id/password-reset-link`, without confirmation (creating a
+   * link does not change the password) and without saving the form. */
+  protected createResetLink(): void {
+    if (this.creatingResetLink()) return;
+    this.creatingResetLink.set(true);
+    this.resetLinkFailed.set(false);
+    this.accountsService
+      .createPasswordResetLink(this.data.account.id)
+      .subscribe({
+        next: ({ token, expiresAt }) => {
+          this.creatingResetLink.set(false);
+          this.resetRequestedAt.set(null);
+          this.resetLinkExpiresAt.set(expiresAt);
+          this.resetLinkCreated.emit(expiresAt);
+          this.openResetLink({
+            firstName: this.data.account.firstName,
+            lastName: this.data.account.lastName,
+            token,
+            expiresAt,
+          });
+        },
+        error: (err: unknown) => {
+          this.creatingResetLink.set(false);
+          if (apiErrorCode(err) === AUTH_ERROR_CODES.USER_NOT_FOUND) {
+            this.showError(AUTH_ERROR_CODES.USER_NOT_FOUND);
+          } else {
+            this.resetLinkFailed.set(true);
+          }
+        },
+      });
+  }
+
+  /** 520 px pinned near the top on desktop, full screen in compact (as this
+   * dialog). */
+  private openResetLink(data: PasswordResetLinkDialogData): void {
+    const compact = this.isCompact();
+    this.dialog.open<PasswordResetLinkDialog, PasswordResetLinkDialogData>(
+      PasswordResetLinkDialog,
+      {
+        data,
+        width: compact ? '100vw' : '520px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
+        autoFocus: 'first-tabbable',
+      },
+    );
   }
 
   protected askDelete(): void {

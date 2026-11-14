@@ -4,13 +4,14 @@ import { map, type Observable } from 'rxjs';
 import type {
   AccountDto,
   HeldDiplomaDto,
+  PasswordResetLinkResponse,
   UpdateAccountRequest,
   UpdateDiplomasRequest,
   UsersListResponse,
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
-/** Client of `GET/PUT/DELETE /users` (accounts page, bureau-admin) and of `PUT /users/:id/diplomas`. */
+/** Client of `GET/PUT/DELETE /users` (accounts page, bureau-admin), of `PUT /users/:id/diplomas` and of `POST /users/:id/password-reset-link`. */
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
   private readonly http = inject(HttpClient);
@@ -50,5 +51,16 @@ export class AccountsService {
         { withCredentials: true },
       )
       .pipe(map((r) => r.diplomas));
+  }
+
+  /** `POST /users/:id/password-reset-link` (bureau-admin): replaces any
+   * previous link of the account and clears its pending request. The plain
+   * token exists only in this response: it is never stored nor logged. */
+  createPasswordResetLink(id: string): Observable<PasswordResetLinkResponse> {
+    return this.http.post<PasswordResetLinkResponse>(
+      `${this.baseUrl}/users/${id}/password-reset-link`,
+      null,
+      { withCredentials: true },
+    );
   }
 }

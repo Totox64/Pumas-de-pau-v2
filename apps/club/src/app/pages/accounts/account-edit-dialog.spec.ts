@@ -17,6 +17,7 @@ import {
   AccountEditDialog,
   type AccountEditDialogData,
 } from './account-edit-dialog';
+import { PasswordResetLinkDialog } from './password-reset-link-dialog';
 
 const ACCOUNT: AccountDto = {
   id: 'a',
@@ -268,5 +269,153 @@ describe('AccountEditDialog', () => {
     expect(banner?.textContent).toContain('Fermer et recharger la liste');
     (banner?.querySelector('button') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+});
+
+describe('AccountEditDialog — zone « Mot de passe »', () => {
+  const REQUESTED = '2026-11-14T09:32:00.000Z';
+  const EXPIRES = '2026-11-15T13:05:00.000Z';
+  const LINK_URL = '/api/users/a/password-reset-link';
+  const zone = (el: HTMLElement) =>
+    el.querySelector('[data-testid="password-zone"]') as HTMLElement | null;
+  const state = (el: HTMLElement) =>
+    zone(el)
+      ?.querySelector('[data-testid="password-state"]')
+      ?.textContent?.trim();
+  const createButton = (el: HTMLElement) =>
+    zone(el)?.querySelector('button') as HTMLButtonElement;
+
+  it('présente la zone et le bouton pour tout compte, y compris le sien', () => {
+    for (const isSelf of [false, true]) {
+      TestBed.resetTestingModule();
+      const { el } = setup(isSelf);
+      expect(zone(el)?.querySelector('h3')?.textContent?.trim()).toBe(
+        'Mot de passe',
+      );
+      expect(createButton(el).textContent?.trim()).toBe(
+        'Créer un lien de réinitialisation',
+      );
+      expect(createButton(el).disabled).toBe(false);
+    }
+  });
+
+  it('demande en attente : ligne « Demande de réinitialisation reçue le… »', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    expect(state(el)).toContain(
+      'Demande de réinitialisation reçue le 14/11/2026 à 10:32.',
+    );
+    expect(
+      zone(el)?.querySelector('[data-testid="password-state"] mat-icon')
+        ?.textContent,
+    ).toContain('info');
+  });
+
+  it('lien valable sans demande : ligne « Un lien de réinitialisation est valable jusqu’au… »', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    expect(state(el)).toContain(
+      "Un lien de réinitialisation est valable jusqu'au 15/11/2026 à 14:05.",
+    );
+    expect(
+      zone(el)?.querySelector('[data-testid="password-state"] mat-icon')
+        ?.textContent,
+    ).toContain('schedule');
+  });
+
+  it('demande et lien : seule la ligne de demande ; ni l’un ni l’autre : pas de ligne d’état', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    expect(state(el)).toContain('Demande de réinitialisation reçue le');
+    expect(zone(el)?.textContent).not.toContain('est valable');
+    TestBed.resetTestingModule();
+    const { el: none } = setup();
+    expect(zone(none)).not.toBeNull();
+    expect(none.querySelector('[data-testid="password-state"]')).toBeNull();
+  });
+
+  it('crée le lien en un appel, bouton désactivé pendant l’appel, sans enregistrer le formulaire', () => {
+    const { fixture, http, el } = setup(false, vi.fn());
+    createButton(el).click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: LINK_URL });
+    expect(createButton(el).disabled).toBe(true);
+    createButton(el).click();
+    http.expectNone({ method: 'POST', url: LINK_URL });
+    http.expectNone({ method: 'PUT', url: '/api/users/a' });
+    req.flush({ token: 'jeton', expiresAt: EXPIRES });
+    fixture.detectChanges();
+    expect(createButton(el).disabled).toBe(false);
+  });
+
+  it('succès : ouvre le dialogue du lien, émet l’échéance et passe la ligne d’état au lien valable', () => {
+    const open = vi.fn();
+    const { fixture, http, el } = setup(false, open, {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    const emitted: string[] = [];
+    fixture.componentInstance.resetLinkCreated.subscribe((e) =>
+      emitted.push(e),
+    );
+    createButton(el).click();
+    http.expectOne({ method: 'POST', url: LINK_URL }).flush({
+      token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+      expiresAt: EXPIRES,
+    });
+    fixture.detectChanges();
+    expect(open).toHaveBeenCalledWith(
+      PasswordResetLinkDialog,
+      expect.objectContaining({
+        data: {
+          firstName: 'Sophie',
+          lastName: 'Bidegain',
+          token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+          expiresAt: EXPIRES,
+        },
+        width: '520px',
+      }),
+    );
+    expect(emitted).toEqual([EXPIRES]);
+    expect(state(el)).toContain(
+      "Un lien de réinitialisation est valable jusqu'au 15/11/2026 à 14:05.",
+    );
+  });
+
+  it('compte supprimé entre-temps (404 USER_NOT_FOUND) : bandeau existant du compte disparu', () => {
+    const open = vi.fn();
+    const { fixture, http, el } = setup(false, open);
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'USER_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Ce compte n’existe plus',
+    );
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('autre échec : alerte « Le lien n’a pas pu être créé. Réessayez. » dans la zone, bouton réactivé', () => {
+    const { fixture, http, el } = setup();
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Le lien n'a pas pu être créé. Réessayez.",
+    );
+    expect(createButton(el).disabled).toBe(false);
   });
 });
