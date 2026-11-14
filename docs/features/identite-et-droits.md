@@ -165,8 +165,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   active porte une garde de session, navigue vers `/login?retour=<URL
   courante>` (DT-039) ; sur une route publique il se contente d'effacer.
   L'erreur reste propagée. `session-guards.ts` (`markSessionGuard`,
-  `requiresSession`) repère les gardes `authGuard` et `roleGuard(...)` ; toute
-  nouvelle garde de session doit être marquée.
+  `requiresSession`) repère les gardes `authGuard`, `awaitingAccessGuard` et
+  `roleGuard(...)` ; toute nouvelle garde de session doit être marquée.
 
   Les déconnexions explicites (volontaire, rôles propres modifiés) ne posent
   pas de `retour`. C'est un **reflet UX**, jamais la source de vérité (DT-006) :
@@ -179,8 +179,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   s'ouvre à `coach` **ou** `bureau-admin` (voir [`evenements.md`](evenements.md)).
   Hydrate paresseusement la session (couvre un deep-link direct) puis
   redirige :
-  - non connecté (`public`) → `/login?retour=<URL demandée>` (simple `/login`
-    pour `/`) ;
+  - non connecté (`public`) → `/login?retour=<URL demandée>` ;
   - connecté mais aucun rôle requis présent → `/access-denied`.
 - `apps/club/src/app/core/auth/safe-return-path.ts` (`safeReturnPath`) :
   valide le paramètre `retour` (anti redirection ouverte et anti-boucle, UX
@@ -278,7 +277,8 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Échap, backdrop et restauration du focus.
 - **Routing** (`apps/club/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
-  redirigée par `landingRedirect`, `/en-attente` derrière `awaitingAccessGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
+  redirigée par `landingRedirect`, `/en-attente` derrière
+  `awaitingAccessGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
   rôle) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`

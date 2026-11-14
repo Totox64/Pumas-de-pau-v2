@@ -30,8 +30,8 @@ import { roleGuard } from './core/auth/role.guard';
  *   endpoint requirement).
  * - `**`: "not found" page, always last.
  *
- * Every route showing a page carries a `title`: shown in the compact shell bar and in the
- * browser tab through `PageTitleStrategy` (core/navigation).
+ * Every route showing a page carries a `title`: shown in the compact shell
+ * bar and in the browser tab through `PageTitleStrategy` (core/navigation).
  */
 export const appRoutes: Route[] = [
   { path: '', pathMatch: 'full', redirectTo: landingRedirect },

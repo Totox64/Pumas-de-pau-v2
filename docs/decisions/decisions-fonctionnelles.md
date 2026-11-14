@@ -173,7 +173,7 @@ pas l'historique du raisonnement.
   « Sans rôle ». Environ une notification par fenêtre de 10 min, consommée seulement
   s'il existe au moins un destinataire ; KV en échec = pas d'envoi. L'inscrit lit
   « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
-  d'accueil).
+  de la page `/en-attente`).
 - **Pourquoi** : un compte sans rôle est invisible du bureau tant que personne n'ouvre
   la page comptes ; l'inscription étant publique, la fenêtre limite l'exposition à
   environ six pushs par heure (best effort).
@@ -231,7 +231,7 @@ pas l'historique du raisonnement.
 ### [DF-012] Profil en self-service : « Mon profil », contacts parents des mineurs
 - 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011 · arbitrage humain
 - **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
-  menu du compte et le bandeau d'accueil d'un compte sans rôle ; chacun ne voit que le sien.
+  menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
   Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
   Lecture seule : rôles, catégorie, équipes, licence, diplômes (périmés affichés avec leur statut).
@@ -256,7 +256,7 @@ pas l'historique du raisonnement.
   qui le concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un
   compte qui ne portait que lui devient sans rôle).
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
-  utile de chacun ; le compte sans rôle n'a accès à aucun écran et doit savoir qu'il attend le
+  utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
   bureau ; un rôle sans fonction n'a pas d'écran où atterrir.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; ouvrir les événements au `joueur` avec un périmètre vide

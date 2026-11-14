@@ -205,10 +205,10 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   (DF-013). « votre profil » y est un lien vers `/profil`
   ([`profil.md`](profil.md)).
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
-  `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`). Toutes
-  les entrées exigeant un rôle, le bloc de navigation n'est rendu que pour un
-  compte qui en porte un (pas de landmark vide pour le visiteur ni le compte
-  sans rôle).
+  `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`). Le bloc
+  de navigation n'est rendu que s'il contient au moins une entrée
+  (`hasNavigation`) : pas de landmark vide pour le visiteur ni le compte sans
+  rôle.
 
 ## API comptes (`apps/api/src/routes/users.ts`)
 

@@ -91,12 +91,18 @@ export class App {
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /**
-   * Events screen: any role. Such an account lands on it from `/` (DF-013).
-   * Every navigation entry needs a role, so it also gates the whole menu.
-   */
+  /** Events screen: any role. Such an account lands on it from `/` (DF-013). */
   protected readonly canSeeEvents = computed(
     () => this.auth.roles().length > 0,
+  );
+
+  /**
+   * At least one navigation entry is visible: otherwise the navigation block
+   * is not rendered at all (no empty landmark for a visitor or an account
+   * without a role).
+   */
+  protected readonly hasNavigation = computed(
+    () => this.canSeeEvents() || this.isBureauAdmin() || this.isOfficialAdmin(),
   );
 
   /** URL of the current page, updated after every navigation. */

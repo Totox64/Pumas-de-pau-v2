@@ -19,9 +19,9 @@
       />
     </a>
 
-    <!-- Every entry needs a role: no empty navigation landmark otherwise. -->
-    @if (canSeeEvents()) {
+    @if (hasNavigation()) {
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
+      @if (canSeeEvents()) {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -32,7 +32,7 @@
       >
         Événements
       </a>
-      @if (isBureauAdmin()) {
+      } @if (isBureauAdmin()) {
       <a
         mat-list-item
         routerLink="/bureau-admin"
@@ -141,13 +141,13 @@
             class="app-shell__logo"
           />
         </a>
-        <!-- Every entry needs a role: no empty navigation landmark otherwise. -->
-        @if (canSeeEvents()) {
+        @if (hasNavigation()) {
         <nav
           class="app-shell__nav"
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
+          @if (canSeeEvents()) {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
@@ -157,7 +157,7 @@
           >
             Événements
           </a>
-          @if (isBureauAdmin()) {
+          } @if (isBureauAdmin()) {
           <a
             routerLink="/bureau-admin"
             [class.app-shell__nav-link--active]="isBureauSectionActive()"
