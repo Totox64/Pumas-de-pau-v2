@@ -133,7 +133,7 @@ export class AuthService {
   logout(): Observable<void> {
     return defer(() => {
       this.closing = true;
-      return this.withPushService((push) => push.desabonnerALaDeconnexion());
+      return this.withPushService((push) => push.unsubscribeOnLogout());
     }).pipe(
       // Budget exceeded: the logout goes ahead, the unsubscription (bounded
       // on its own side) carries on in the background.
@@ -158,7 +158,7 @@ export class AuthService {
    * (a DELETE would answer 401), without waiting for it. */
   clearLocalSession(): void {
     this.clearLocalState();
-    void this.withPushService((push) => push.desabonnerLocalement());
+    void this.withPushService((push) => push.unsubscribeLocally());
   }
 
   private clearLocalState(): void {

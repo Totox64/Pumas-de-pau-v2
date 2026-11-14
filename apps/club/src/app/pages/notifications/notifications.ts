@@ -13,7 +13,7 @@ import { APP_ICON, type Os } from '../../core/pwa/installation-guide';
 import { InstallationService } from '../../core/pwa/installation.service';
 import { Page } from '../../shared/page/page';
 import {
-  AbonnementSansReponseError,
+  SubscriptionTimeoutError,
   PushService,
 } from '../../core/push/push.service';
 
@@ -35,7 +35,7 @@ export class Notifications {
   private readonly installation = inject(InstallationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly state = this.push.etat;
+  protected readonly state = this.push.state;
   protected readonly appIcon = APP_ICON;
   /** Deep link to the iOS guide of /installation (`?os=`). */
   protected readonly iosGuideParams: { readonly os: Os } = { os: 'ios' };
@@ -48,7 +48,7 @@ export class Notifications {
   private unlockTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * `non-supporte` covers two cases: the browser lacks the Push API (old or
+   * `unsupported` covers two cases: the browser lacks the Push API (old or
    * exotic browser), or the API exists but no service worker is active
    * (private window, blocked service worker, dev server). Only the first one
    * calls for another browser; the second one gets a "for now" message.
@@ -71,7 +71,7 @@ export class Notifications {
     // hidden: re-read it on return (mockup screen 04 C).
     fromEvent(document, 'visibilitychange')
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.push.rafraichirPermission());
+      .subscribe(() => this.push.refreshPermission());
     this.destroyRef.onDestroy(() => clearTimeout(this.unlockTimer));
   }
 
@@ -79,16 +79,16 @@ export class Notifications {
     this.error.set(null);
     this.activating.set(true);
     try {
-      await this.push.activer();
+      await this.push.enable();
     } catch (cause) {
-      if (cause instanceof AbonnementSansReponseError) {
+      if (cause instanceof SubscriptionTimeoutError) {
         this.error.set(
           "Ce navigateur n'a pas répondu à la demande d'abonnement. " +
             'Réessayez, ou utilisez un autre navigateur (Chrome, Firefox, Edge).',
         );
-      } else if (this.push.etat() !== 'permission-refusee') {
+      } else if (this.push.state() !== 'permission-denied') {
         // Defence: permission revoked during the attempt, the
-        // `permission-refusee` state already shows its guide; otherwise:
+        // `permission-denied` state already shows its guide; otherwise:
         this.error.set(
           "L'activation n'a pas abouti. Vérifiez votre connexion et réessayez.",
         );
@@ -106,7 +106,7 @@ export class Notifications {
     this.testSent.set(false);
     this.deactivating.set(true);
     try {
-      await this.push.desactiver();
+      await this.push.disable();
     } catch {
       this.error.set(
         "La désactivation n'a pas abouti. Vérifiez votre connexion et réessayez.",
@@ -131,7 +131,7 @@ export class Notifications {
     // response lost after acceptance: the next 429 catches it up.
     let stampedByServer = true;
     try {
-      await this.push.envoyerTest();
+      await this.push.sendTest();
       // Announced by the message's role="status" region (only once).
       this.testSent.set(true);
     } catch (cause) {
@@ -140,7 +140,7 @@ export class Notifications {
       stampedByServer = code === PUSH_ERROR_CODES.TEST_RATE_LIMITED;
       if (code === PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND) {
         // Subscription purged server-side: resynchronise the browser.
-        await this.push.desactiver().catch(() => undefined);
+        await this.push.disable().catch(() => undefined);
         this.error.set(
           "Cet appareil n'était plus inscrit. Réactivez les notifications.",
         );
