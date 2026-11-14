@@ -60,6 +60,14 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    // Public, no guest guard: a logged-in user testing a link must not be
+    // redirected (DF-020).
+    path: 'nouveau-mot-de-passe',
+    title: 'Nouveau mot de passe',
+    loadComponent: () =>
+      import('./pages/new-password/new-password').then((m) => m.NewPassword),
+  },
+  {
     path: 'access-denied',
     title: 'Accès refusé',
     loadComponent: () =>
