@@ -157,8 +157,10 @@ Material (DT-022). Après réponse :
 Aucun message n'apparaît si la session est fermée ou en cours de fermeture,
 et tout snack-bar encore affiché est fermé dès la déconnexion. Un chunk qui ne
 charge pas ou un échec interne restent silencieux : `/notifications` montre
-l'état réel. Les snack-bars (`push-prompts.ts`) portent la classe `club-snack`
-définie dans le thème (`libs/theme`, fond noir, liseré or).
+l'état réel. Les snack-bars (`push-prompts.ts`) portent la classe de panneau
+`push-snack`, stylée par leurs propres composants (`ViewEncapsulation.None`,
+préfixe `push-snack`, DT-022) avec les tokens de la charte : fond noir, texte
+blanc, liseré et actions or, survol blanc.
 
 #### Marqueurs d'appareil (`apps/club/src/app/core/push/push-device-markers.ts`)
 Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
@@ -710,8 +712,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
   `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;
-  `push-prompts.ts`, snack-bars), `apps/club/src/app/pages/login/login.ts`
-  (appel du déclencheur), `libs/theme/src/_theme.scss` (classe `club-snack`),
+  `push-prompts.ts`, snack-bars et leur style `push-snack`),
+  `apps/club/src/app/pages/login/login.ts`
+  (appel du déclencheur),
   `apps/club/src/app/app.config.ts` (`LOAD_PUSH_AUTO_ENABLE`),
   `apps/club/src/app/core/auth/auth.service.ts` (`logout()` désabonne
   l'appareil sous budget `LOGOUT_UNSUBSCRIBE_BUDGET_MS`,
