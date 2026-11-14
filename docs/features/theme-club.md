@@ -226,6 +226,19 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   (`scrollbar-gutter: stable`) : barre et contenu ne se décalent pas entre une
   page courte et une page longue.
 
+### Snack-bar
+Toute snack-bar de l'espace club passe par `SnackService.show()`
+(`apps/club/src/app/shared/snack-bar/`,
+[DT-060](../decisions/decisions-techniques.md)) ; importer
+`@angular/material/snack-bar` ailleurs est interdit par ESLint. Aspect :
+fond `--black`, texte blanc, filet or de 3 px à gauche, ombre `--shadow-float`,
+actions et croix « Fermer » (44 px) or, anneau de focus ; en compact, pleine
+largeur moins 16 px. Icône selon le type : `success` coche or, `question` icône
+Material choisie par l'appelant, `info` et `error` sans icône (jamais un
+caractère). Action et croix sont facultatives ; sans durée, la snack-bar reste
+jusqu'à une action, la croix ou le message suivant, qui la remplace. Styles
+livrés avec le composant `app-snack` (classe `Snack`, DT-022).
+
 ### En-tête de page
 Chaque page routée de l'espace club s'ouvre sur le même en-tête, porté par
 `app-page` (DT-041 ; la vitrine suit DT-050, mixins de `_layout.scss`) :
@@ -368,13 +381,14 @@ par `<app-page>` (§E « En-tête de page »).
 - Décisions : [`DT-031`](../decisions/decisions-techniques.md) (thème / mapping
   Material), `DT-006` (auto-hébergement des polices), `DT-009` (mobile-first),
   `DT-010` (Angular Material), `DT-030` (police d'icônes), `DT-022` (budget de
-  bundle).
+  bundle), `DT-060` (snack-bar).
 - Code : `libs/theme/src/**`, `apps/club/src/styles.scss`,
   `apps/club/src/app/shared/styles/_components.scss` (mixins chips, cartes,
   filtres et dialogues), `apps/club/src/app/shared/officials/_diploma-rows.scss`
   (lignes de diplômes),
   `apps/club/src/app/shared/nav-card/` (cartes de navigation),
+  `apps/club/src/app/shared/snack-bar/` (snack-bar),
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-11-01.
+**Dernière mise à jour** : 2026-11-14.

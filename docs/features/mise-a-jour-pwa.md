@@ -34,13 +34,14 @@ hors du bundle initial (DT-022).
   d'avance** : si la version en cours devient irrécupérable, ses chunks
   peuvent ne plus être disponibles.
 
-### Snack-bar (`UpdatePrompt`)
+### Snack-bar (`openUpdatePrompt`)
 - Chargée en lazy via le jeton `LOAD_UPDATE_PROMPT`, déclaré dans `core/` et
   fourni par `app.config.ts` pour que `core/` ne dépende pas de `shared/`.
   Libellé « Nouvelle version disponible », ou « L'application doit être
   rechargée » si la version en cours est irrécupérable : ses écrans lazy peuvent
-  ne plus se charger. Actions « Recharger » et fermeture (`aria-label`
-  « Fermer », icône Material `close`).
+  ne plus se charger. Snack-bar d'information (`SnackService`,
+  [DT-060](../decisions/decisions-techniques.md)) avec l'action « Recharger »
+  et la croix « Fermer » (icône Material `close`).
 - **Sans durée** : elle reste jusqu'à une action ou jusqu'à ce qu'un toast la
   remplace. Elle est refermable car une snack-bar persistante pourrait masquer
   les boutons d'un dialogue sur mobile.
@@ -71,7 +72,7 @@ Pour le tester réellement (le service worker est inactif en `ng serve`) :
   worker, n'est rattaché à celui-ci qu'après une première requête passant par
   lui ; il ne reçoit pas `VERSION_READY` avant cela (comportement de
   `ngsw-worker.js`, `notifyClientsAboutVersionReady`).
-- `MatSnackBar` n'affiche qu'une snack-bar à la fois : un toast (« Profil
+- La snack-bar du club n'affiche qu'une snack-bar à la fois : un toast (« Profil
   enregistré. ») remplace la proposition, qui ne revient pas ; à l'inverse, la
   proposition coupe un toast déjà affiché. De même, « Nouvelle version
   disponible » peut remplacer « L'application doit être rechargée » ; le bouton
@@ -90,4 +91,4 @@ Pour le tester réellement (le service worker est inactif en `ng serve`) :
   même PWA).
 
 ## Dernière mise à jour
-2026-11-01
+2026-11-14

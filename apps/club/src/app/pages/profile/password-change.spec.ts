@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES } from '@pumas/shared-contracts';
-import { defer, NEVER, of, throwError } from 'rxjs';
+import { defer, EMPTY, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { PasswordChange } from './password-change';
 
 function httpError(code: string): unknown {
@@ -13,14 +13,14 @@ function httpError(code: string): unknown {
 }
 
 function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
-  const snackBar = { open: vi.fn() };
+  const snack = { show: vi.fn(() => EMPTY) };
   const auth = { sessionRenewed: vi.fn(), clearLocalSession: vi.fn() };
   TestBed.configureTestingModule({
     imports: [PasswordChange],
     providers: [
       provideNoopAnimations(),
       { provide: ProfileService, useValue: { changePassword } },
-      { provide: MatSnackBar, useValue: snackBar },
+      { provide: SnackService, useValue: snack },
       { provide: AuthService, useValue: auth },
     ],
   });
@@ -57,7 +57,7 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
     fixture,
     root,
     changePassword,
-    snackBar,
+    snack,
     auth,
     input,
     submitButton,
@@ -107,7 +107,7 @@ describe('PasswordChange', () => {
   });
 
   it('sends only the current and new passwords, clears the fields and confirms', () => {
-    const { changePassword, snackBar, submit, fill, input } = setup();
+    const { changePassword, snack, submit, fill, input } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
 
@@ -118,24 +118,24 @@ describe('PasswordChange', () => {
     expect(input('currentPassword').value).toBe('');
     expect(input('newPassword').value).toBe('');
     expect(input('confirmation').value).toBe('');
-    expect(snackBar.open).toHaveBeenCalledWith(
-      'Mot de passe changé. Vos autres appareils ont été déconnectés.',
-      undefined,
-      { duration: 5000 },
-    );
+    expect(snack.show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Mot de passe changé. Vos autres appareils ont été déconnectés.',
+      duration: 5000,
+    });
   });
 
   it('shows no required error under the emptied fields after a success', () => {
-    const { snackBar, submit, fill } = setup();
+    const { snack, submit, fill } = setup();
     fill('oldpassword', 'newpassword1');
     submit();
 
-    expect(snackBar.open).toHaveBeenCalled();
+    expect(snack.show).toHaveBeenCalled();
     expect(document.querySelectorAll('mat-error')).toHaveLength(0);
   });
 
   it('flags the current password field on INVALID_CURRENT_PASSWORD', () => {
-    const { submit, fill, text, input, snackBar, fieldError, submitButton } =
+    const { submit, fill, text, input, snack, fieldError, submitButton } =
       setup(
         vi
           .fn()
@@ -152,7 +152,7 @@ describe('PasswordChange', () => {
       'Mot de passe actuel incorrect.',
     );
     expect(text('error')).toBeUndefined();
-    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(snack.show).not.toHaveBeenCalled();
     expect(input('newPassword').value).toBe('newpassword1');
     expect(submitButton().disabled).toBe(true);
   });
@@ -176,7 +176,7 @@ describe('PasswordChange', () => {
   });
 
   it('does nothing locally on a 401 (the interceptor owns it)', () => {
-    const { submit, fill, text, auth, snackBar } = setup(
+    const { submit, fill, text, auth, snack } = setup(
       vi.fn().mockReturnValue(
         throwError(() => ({
           status: 401,
@@ -191,7 +191,7 @@ describe('PasswordChange', () => {
     expect(auth.clearLocalSession).not.toHaveBeenCalled();
     // Only the mark taken before sending: no renewal on a failure.
     expect(auth.sessionRenewed).toHaveBeenCalledTimes(1);
-    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(snack.show).not.toHaveBeenCalled();
   });
 
   it('marks the session rotation before sending the request', () => {

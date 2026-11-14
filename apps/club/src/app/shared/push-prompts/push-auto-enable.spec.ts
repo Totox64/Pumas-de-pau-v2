@@ -1,5 +1,7 @@
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../../app.config';
@@ -9,31 +11,32 @@ import {
   type PushAutoEnableChunk,
 } from '../../core/push/push-login-trigger';
 import { PushService } from '../../core/push/push.service';
+import { SnackService } from '../snack-bar/snack.service';
 import * as autoEnable from './push-auto-enable';
 import { handlePromptAnswer, registerSilently } from './push-auto-enable';
 import { openPushFallbackPrompt, openPushResult } from './push-prompts';
+
+const CONTAINER = 'mat-snack-bar-container';
 
 vi.mock('./push-prompts', () => ({
   openPushFallbackPrompt: vi.fn(),
   openPushResult: vi.fn(),
 }));
 
-/** Snack-bar reference double: action and dismissal on demand. */
-function createSnackRefFake() {
+/**
+ * Observable double of `SnackService.show()`: the action click and the closing
+ * on demand.
+ */
+function createSnackFake() {
   const action = new Subject<void>();
-  const dismissed = new Subject<void>();
   return {
-    onAction: () => action.asObservable(),
-    afterDismissed: () => dismissed.asObservable(),
-    dismiss: vi.fn(() => {
-      dismissed.next();
-      dismissed.complete();
-    }),
+    observable: action.asObservable(),
     clickActivate() {
       action.next();
       action.complete();
-      dismissed.next();
-      dismissed.complete();
+    },
+    close() {
+      action.complete();
     },
   };
 }
@@ -50,17 +53,15 @@ function setup() {
   };
   const isAuthenticated = signal(true);
   const closing = { value: false };
-  const fallbackRef = createSnackRefFake();
-  vi.mocked(openPushFallbackPrompt).mockReturnValue(
-    fallbackRef as unknown as ReturnType<typeof openPushFallbackPrompt>,
-  );
-  const resultRef = createSnackRefFake();
-  vi.mocked(openPushResult).mockReturnValue(
-    resultRef as unknown as ReturnType<typeof openPushResult>,
-  );
+  const fallbackRef = createSnackFake();
+  vi.mocked(openPushFallbackPrompt).mockReturnValue(fallbackRef.observable);
+  const resultRef = createSnackFake();
+  vi.mocked(openPushResult).mockReturnValue(resultRef.observable);
+  const snack = { dismiss: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       { provide: PushService, useValue: push },
+      { provide: SnackService, useValue: snack },
       {
         provide: AuthService,
         useValue: {
@@ -77,6 +78,7 @@ function setup() {
     closing,
     fallbackRef,
     resultRef,
+    snack,
   };
 }
 
@@ -156,6 +158,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'enabled',
+        expect.any(AbortSignal),
       );
     });
 
@@ -168,6 +171,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'failed',
+        expect.any(AbortSignal),
       );
     });
 
@@ -191,7 +195,10 @@ describe('push-auto-enable', () => {
       ).resolves.toBeUndefined();
 
       expect(push.refreshPermission).toHaveBeenCalled();
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
       expect(openPushResult).not.toHaveBeenCalled();
     });
@@ -226,7 +233,10 @@ describe('push-auto-enable', () => {
 
       await handlePromptAnswer(injector, Promise.resolve('default'));
 
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
       expect(openPushResult).not.toHaveBeenCalled();
     });
@@ -253,7 +263,10 @@ describe('push-auto-enable', () => {
 
       await handlePromptAnswer(injector, Promise.resolve('denied'));
 
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
     });
 
@@ -295,15 +308,18 @@ describe('push-auto-enable', () => {
       expect(openPushFallbackPrompt).not.toHaveBeenCalled();
     });
 
-    it('déconnexion pendant l’affichage du résultat : le message disparaît', async () => {
-      const { injector, isAuthenticated, resultRef } = setup();
+    it('déconnexion pendant l’affichage du résultat : son signal de fermeture est avorté, sans fermeture globale', async () => {
+      const { injector, isAuthenticated, snack } = setup();
       await handlePromptAnswer(injector, Promise.resolve('granted'));
       TestBed.tick();
+      const closeOn = vi.mocked(openPushResult).mock.calls[0][2];
+      expect(closeOn?.aborted).toBe(false);
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(resultRef.dismiss).toHaveBeenCalledTimes(1);
+      expect(closeOn?.aborted).toBe(true);
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('déconnecté avant la réponse default : pas de repli', async () => {
@@ -351,6 +367,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'enabled',
+        expect.any(AbortSignal),
       );
     });
 
@@ -364,6 +381,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'failed',
+        expect.any(AbortSignal),
       );
     });
 
@@ -378,7 +396,8 @@ describe('push-auto-enable', () => {
     });
 
     it('« Activer » puis déconnexion avant le résultat : aucun message', async () => {
-      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      const { push, fallbackRef, snack, isAuthenticated } =
+        await openFallback();
       let resolveEnable: (enabled: boolean) => void = () => undefined;
       push.enable.mockReturnValue(
         new Promise<boolean>((resolve) => (resolveEnable = resolve)),
@@ -388,18 +407,23 @@ describe('push-auto-enable', () => {
       isAuthenticated.set(false);
       resolveEnable(true);
       await flushPendingTasks();
+      TestBed.tick();
 
       expect(openPushResult).not.toHaveBeenCalled();
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
-    it('déconnexion pendant l’affichage : la proposition disparaît', async () => {
-      const { fallbackRef, isAuthenticated } = await openFallback();
+    it('déconnexion pendant l’affichage : le signal de fermeture de la proposition est avorté, sans fermeture globale', async () => {
+      const { snack, isAuthenticated } = await openFallback();
       TestBed.tick();
+      const closeOn = vi.mocked(openPushFallbackPrompt).mock.calls[0][1];
+      expect(closeOn?.aborted).toBe(false);
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(fallbackRef.dismiss).toHaveBeenCalledTimes(1);
+      expect(closeOn?.aborted).toBe(true);
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('« Activer » puis déconnexion en cours au résultat : aucun message', async () => {
@@ -412,17 +436,81 @@ describe('push-auto-enable', () => {
       expect(openPushResult).not.toHaveBeenCalled();
     });
 
-    it('fermée puis déconnexion : plus rien à fermer', async () => {
-      const { push, fallbackRef, isAuthenticated } = await openFallback();
+    it('résultat fermé puis déconnexion : veilleur détruit, signal intact', async () => {
+      const { injector, resultRef, isAuthenticated } = setup();
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
       TestBed.tick();
-      fallbackRef.dismiss();
-      fallbackRef.dismiss.mockClear();
+      const closeOn = vi.mocked(openPushResult).mock.calls[0][2];
+      resultRef.close();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(fallbackRef.dismiss).not.toHaveBeenCalled();
+      expect(closeOn?.aborted).toBe(false);
+    });
+
+    it('fermée puis déconnexion : veilleur détruit, signal intact', async () => {
+      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      TestBed.tick();
+      const closeOn = vi.mocked(openPushFallbackPrompt).mock.calls[0][1];
+      fallbackRef.close();
+
+      isAuthenticated.set(false);
+      TestBed.tick();
+
+      expect(closeOn?.aborted).toBe(false);
       expect(push.enable).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('push-auto-enable avec la vraie snack-bar', () => {
+  afterEach(() => TestBed.inject(SnackService).dismiss());
+
+  it('déconnexion puis message affiché aussitôt : ce message reste affiché', async () => {
+    // Real prompts for this test only: the module mock stays in this file, so
+    // no other spec file can receive it.
+    const actual =
+      await vi.importActual<typeof import('./push-prompts')>('./push-prompts');
+    vi.mocked(openPushFallbackPrompt).mockImplementationOnce(
+      actual.openPushFallbackPrompt,
+    );
+    const isAuthenticated = signal(true);
+    TestBed.configureTestingModule({
+      providers: [
+        provideNoopAnimations(),
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: PushService, useValue: { refreshPermission: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: {
+            isAuthenticated: isAuthenticated.asReadonly(),
+            isClosing: () => false,
+          },
+        },
+      ],
+    });
+    await handlePromptAnswer(
+      TestBed.inject(Injector),
+      Promise.resolve('default'),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector(CONTAINER)?.textContent).toContain(
+        'Activer les notifications',
+      ),
+    );
+    TestBed.tick();
+
+    isAuthenticated.set(false);
+    TestBed.inject(SnackService).show({
+      kind: 'info',
+      message: 'Vos rôles ont changé.',
+    });
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const all = document.querySelectorAll(CONTAINER);
+    expect(all).toHaveLength(1);
+    expect(all[0].textContent).toContain('Vos rôles ont changé.');
   });
 });

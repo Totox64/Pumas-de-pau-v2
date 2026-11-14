@@ -9,8 +9,8 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { formatClubDateTime, passwordResetUrl } from '@pumas/shared-contracts';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 
 export interface PasswordResetLinkDialogData {
   readonly firstName: string;
@@ -44,7 +44,7 @@ export class PasswordResetLinkDialog {
   private readonly ref =
     inject<MatDialogRef<PasswordResetLinkDialog, void>>(MatDialogRef);
   private readonly clipboard = inject(Clipboard);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly snack = inject(SnackService);
   private readonly document = inject(DOCUMENT);
   private readonly navigator = this.document.defaultView?.navigator;
 
@@ -59,13 +59,18 @@ export class PasswordResetLinkDialog {
 
   protected copy(): void {
     if (this.clipboard.copy(this.link)) {
-      this.snackBar.open('Lien copié.', undefined, { duration: 4000 });
+      this.snack.show({
+        kind: 'success',
+        message: 'Lien copié.',
+        duration: 4000,
+      });
     } else {
-      this.snackBar.open(
-        'La copie a échoué. Sélectionnez le lien pour le copier.',
-        'Fermer',
-        { duration: 8000 },
-      );
+      this.snack.show({
+        kind: 'error',
+        message: 'La copie a échoué. Sélectionnez le lien pour le copier.',
+        closable: true,
+        duration: 8000,
+      });
     }
   }
 

@@ -1,14 +1,14 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { BehaviorSubject, NEVER, map, of, throwError } from 'rxjs';
+import { BehaviorSubject, EMPTY, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Profile } from './profile';
 
 const ADULT: ProfileDto = {
@@ -80,7 +80,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     refresh: vi.fn().mockReturnValue(of({ id: profile.id })),
     clearLocalSession: vi.fn(),
   };
-  const snackBar = { open: vi.fn() };
+  const snack = { show: vi.fn(() => EMPTY) };
   const dialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }),
   };
@@ -93,7 +93,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
       provideNoopAnimations(),
       { provide: ProfileService, useValue: profileService },
       { provide: AuthService, useValue: auth },
-      { provide: MatSnackBar, useValue: snackBar },
+      { provide: SnackService, useValue: snack },
       { provide: MatDialog, useValue: dialog },
       { provide: BreakpointObserver, useValue: layout },
     ],
@@ -110,7 +110,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     compiled,
     profileService,
     auth,
-    snackBar,
+    snack,
     dialog,
     layout,
     navigate,
@@ -624,8 +624,7 @@ describe('Profile (page /profil)', () => {
 
     it('envoie uniquement les champs autorisés puis rafraîchit la session', () => {
       const updated: ProfileDto = { ...MINOR, firstName: 'Léo' };
-      const { fixture, compiled, profileService, auth, snackBar } =
-        setup(MINOR);
+      const { fixture, compiled, profileService, auth, snack } = setup(MINOR);
       profileService.update.mockReturnValue(of(updated));
 
       setInput(compiled, '[formControlName="firstName"]', '  Léo ');
@@ -653,11 +652,11 @@ describe('Profile (page /profil)', () => {
         'currentPassword',
       );
       expect(auth.refresh).toHaveBeenCalledTimes(1);
-      expect(snackBar.open).toHaveBeenCalledWith(
-        'Profil enregistré.',
-        undefined,
-        { duration: 4000 },
-      );
+      expect(snack.show).toHaveBeenCalledWith({
+        kind: 'success',
+        message: 'Profil enregistré.',
+        duration: 4000,
+      });
       expect(saveStatus(compiled)).toBe('Aucune modification');
       expect(
         (
@@ -740,7 +739,7 @@ describe('Profile (page /profil)', () => {
     }
 
     it('signale un mot de passe actuel incorrect sous son champ', () => {
-      const { fixture, compiled, auth, snackBar } = failSave(
+      const { fixture, compiled, auth, snack } = failSave(
         AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD,
       );
 
@@ -749,7 +748,7 @@ describe('Profile (page /profil)', () => {
       );
       expect(byTestId(compiled, 'save-error')).toBeNull();
       expect(auth.refresh).not.toHaveBeenCalled();
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(snack.show).not.toHaveBeenCalled();
       expect(
         (
           compiled.querySelector(

@@ -182,12 +182,14 @@ Material (DT-022). Après réponse :
 - **non** (`denied`) : aucun message.
 
 Aucun message n'apparaît si la session est fermée ou en cours de fermeture,
-et tout snack-bar encore affiché est fermé dès la déconnexion. Un chunk qui ne
+et le message de notifications encore affiché est fermé dès la déconnexion
+(fermeture ciblée : un autre message affiché entre-temps reste). Un chunk qui ne
 charge pas ou un échec interne restent silencieux : `/notifications` montre
-l'état réel. Les snack-bars (`push-prompts.ts`) portent la classe de panneau
-`push-snack`, stylée par leurs propres composants (`ViewEncapsulation.None`,
-préfixe `push-snack`, DT-022) avec les tokens de la charte : fond noir, texte
-blanc, liseré et actions or, survol blanc.
+l'état réel. Les messages (`push-prompts.ts`) sont ceux de la snack-bar
+standard du club (`SnackService`, DT-060) : la proposition de repli est une
+question avec cloche (« Activer », « Fermer »), la réussite un message avec
+coche, l'échec un message sans icône ; les deux résultats proposent « Gérer »
+(→ `/notifications`) et disparaissent au bout de 4 secondes.
 
 #### Marqueurs d'appareil (`apps/club/src/app/core/push/push-device-markers.ts`)
 Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
@@ -763,7 +765,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
   `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;
-  `push-prompts.ts`, snack-bars et leur style `push-snack`),
+  `push-prompts.ts`, messages sur la snack-bar standard, DT-060),
   `apps/club/src/app/pages/login/login.ts`
   (appel du déclencheur),
   `apps/club/src/app/app.config.ts` (`LOAD_PUSH_AUTO_ENABLE`),

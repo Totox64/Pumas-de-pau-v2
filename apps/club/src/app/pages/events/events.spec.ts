@@ -6,11 +6,6 @@ import {
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import {
-  MatSnackBar,
-  type MatSnackBarRef,
-  type TextOnlySnackBar,
-} from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
   ActivatedRoute,
@@ -18,7 +13,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   EventDto,
@@ -27,6 +22,7 @@ import type {
   MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Events } from './events';
 
 const TEAMS: EventTeamDto[] = [
@@ -196,8 +192,8 @@ describe('Events — séance de série supprimée', () => {
     }) as const;
 
   function deleted(seriesId: string | null) {
-    const open = vi.fn();
-    TestBed.overrideProvider(MatSnackBar, { useValue: { open } });
+    const show = vi.fn(() => EMPTY);
+    TestBed.overrideProvider(SnackService, { useValue: { show } });
     const ctx = setup();
     const row = {
       event: withSeries(seriesId),
@@ -208,33 +204,46 @@ describe('Events — séance de série supprimée', () => {
     ctx.dialogOpen.mockReturnValueOnce({
       afterClosed: () => of({ kind: 'deleted' }),
     });
-    return { ...ctx, open, row };
+    return { ...ctx, show, row };
   }
 
   it('depuis l’édition : recharge, car d’autres séances ont pu partir', () => {
-    const { c, http, open, row } = deleted('s1');
+    const { c, http, show, row } = deleted('s1');
     c['openEdit'](row.event);
     http.expectOne(WINDOW).flush({ events: [] });
-    expect(open).toHaveBeenCalledWith(
-      'Suppression effectuée.',
-      'Fermer',
-      expect.anything(),
-    );
+    expect(show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Suppression effectuée.',
+      closable: true,
+      duration: 4000,
+    });
   });
 
   it('depuis la consultation : recharge aussi', () => {
-    const { c, http, open, row } = deleted('s1');
+    const { c, http, show, row } = deleted('s1');
     c['openConsult'](row);
     http.expectOne(WINDOW).flush({ events: [] });
-    expect(open.mock.calls[0][0]).toBe('Suppression effectuée.');
+    expect(show.mock.calls[0]).toEqual([
+      {
+        kind: 'success',
+        message: 'Suppression effectuée.',
+        closable: true,
+        duration: 4000,
+      },
+    ]);
   });
 
   it('hors série : retrait local, sans recharger', () => {
-    const { c, http, open, row } = deleted(null);
+    const { c, http, show, row } = deleted(null);
     c['openEdit'](row.event);
     http.expectNone(WINDOW);
     expect(c['events']()).toEqual([]);
-    expect(open.mock.calls[0][0]).toBe('Événement supprimé.');
+    expect(show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Événement supprimé.',
+      closable: true,
+      duration: 4000,
+    });
   });
 });
 
@@ -253,33 +262,28 @@ describe('Events — série créée', () => {
 
   function created(storedView: 'liste' | 'mois' = 'mois') {
     const action = new Subject<void>();
-    const open = vi.fn(
-      (..._args: unknown[]) =>
-        ({
-          onAction: () => action,
-        }) as unknown as MatSnackBarRef<TextOnlySnackBar>,
-    );
-    // The page imports `MatSnackBarModule`: it injects its own instance.
-    TestBed.overrideProvider(MatSnackBar, { useValue: { open } });
-    return { ...setup({ storedView }), action, open };
+    const show = vi.fn((..._args: unknown[]) => action);
+    TestBed.overrideProvider(SnackService, { useValue: { show } });
+    return { ...setup({ storedView }), action, show };
   }
 
   it('recharge et annonce le nombre de séances, l’équipe et la dernière date', () => {
-    const { fixture, http, c, dialogOpen, open } = created();
+    const { fixture, http, c, dialogOpen, show } = created();
     http.expectOne(WINDOW).flush({ events: [] });
     dialogOpen.mockReturnValueOnce({ afterClosed: () => of(CREATED) });
     c['openCreate']();
     fixture.detectChanges();
     http.expectOne(WINDOW).flush({ events: [] });
-    expect(open).toHaveBeenCalledWith(
-      '87 entraînements créés · U13 jusqu’au 30 juin 2027',
-      'Voir',
-      expect.anything(),
-    );
+    expect(show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: '87 entraînements créés · U13 jusqu’au 30 juin 2027',
+      action: 'Voir',
+      duration: 8000,
+    });
   });
 
   it('dit « entraînement créé » pour une seule séance', () => {
-    const { fixture, http, c, dialogOpen, open } = created();
+    const { fixture, http, c, dialogOpen, show } = created();
     http.expectOne(WINDOW).flush({ events: [] });
     dialogOpen.mockReturnValueOnce({
       afterClosed: () =>
@@ -295,9 +299,9 @@ describe('Events — série créée', () => {
     c['openCreate']();
     fixture.detectChanges();
     http.expectOne(WINDOW).flush({ events: [] });
-    expect(open.mock.calls[0][0]).toBe(
-      '1 entraînement créé · U13 jusqu’au 4 novembre 2026',
-    );
+    expect(show.mock.calls[0][0]).toMatchObject({
+      message: '1 entraînement créé · U13 jusqu’au 4 novembre 2026',
+    });
   });
 
   it('« Voir » ouvre le mois de la première séance sans changer la préférence de vue', () => {

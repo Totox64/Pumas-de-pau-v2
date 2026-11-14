@@ -27,6 +27,28 @@ export default [
     },
   },
   {
+    // Flat config: a later block redefining 'no-restricted-imports' replaces
+    // this one. Add any other restricted import to this block.
+    files: ['**/*.ts'],
+    ignores: ['**/shared/snack-bar/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@angular/material/snack-bar',
+                '@angular/material/snack-bar/*',
+              ],
+              message: 'Use SnackService from shared/snack-bar (DT-060).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},
