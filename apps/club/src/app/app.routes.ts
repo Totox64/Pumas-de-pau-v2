@@ -9,7 +9,7 @@ import { roleGuard } from './core/auth/role.guard';
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
  * - `/` (home): an account holding any role lands on `/evenements`
  *   (`landingGuard`, DF-013); visitors and accounts without a role stay on it.
- * - `/login`, `/register`: visitors only (`guestGuard`), a logged-in user is
+ * - `/login`, `/register`, `/mot-de-passe-oublie`: visitors only (`guestGuard`), a logged-in user is
  *   sent to the `retour` page when it is safe (DT-039), to the home page
  *   otherwise.
  * - `/installation` (PWA guide, DT-037): public.
@@ -49,6 +49,15 @@ export const appRoutes: Route[] = [
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./pages/register/register').then((m) => m.Register),
+  },
+  {
+    path: 'mot-de-passe-oublie',
+    title: 'Mot de passe oublié',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./pages/forgot-password/forgot-password').then(
+        (m) => m.ForgotPassword,
+      ),
   },
   {
     path: 'access-denied',

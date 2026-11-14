@@ -15,6 +15,17 @@
   width: 100%;
 }
 
+// "Forgotten password" link under the password field, right-aligned.
+.login__forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.login__forgot-link {
+  @include charter.text-link;
+}
+
 .login__submit {
   width: 100%;
   margin-top: 0.5rem;
