@@ -5,7 +5,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import {
-  CLUB_SNACK_PANEL_CLASS,
+  PUSH_SNACK_PANEL_CLASS,
   PUSH_RESULT_DURATION_MS,
   openPushFallbackPrompt,
   openPushResult,
@@ -34,6 +34,14 @@ function icons(): string[] {
   ).map((icon) => icon.textContent?.trim() ?? '');
 }
 
+/** Global style sheets (head) carrying the `.push-snack` rules. */
+function pushSnackStyles(): string {
+  return Array.from(document.head.querySelectorAll('style'))
+    .map((style) => style.textContent ?? '')
+    .filter((css) => css.includes('.push-snack'))
+    .join('\n');
+}
+
 describe('push-prompts', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
@@ -43,7 +51,7 @@ describe('push-prompts', () => {
   afterEach(() => TestBed.inject(MatSnackBar).dismiss());
 
   describe('openPushFallbackPrompt', () => {
-    it("propose d'activer, sans durée, avec la classe de panneau du club", async () => {
+    it("propose d'activer, sans durée, avec la classe de panneau des messages d’activation", async () => {
       const open = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
       openPushFallbackPrompt(TestBed.inject(Injector));
 
@@ -55,9 +63,9 @@ describe('push-prompts', () => {
       expect(icons()).toEqual(['notifications', 'close']);
       expect(open.mock.calls[0][1]?.duration ?? 0).toBe(0);
       expect(open.mock.calls[0][1]?.panelClass).toContain(
-        CLUB_SNACK_PANEL_CLASS,
+        PUSH_SNACK_PANEL_CLASS,
       );
-      expect(CLUB_SNACK_PANEL_CLASS).toBe('club-snack');
+      expect(PUSH_SNACK_PANEL_CLASS).toBe('push-snack');
     });
 
     it('émet onAction() au clic sur « Activer »', async () => {
@@ -96,7 +104,7 @@ describe('push-prompts', () => {
       expect(open.mock.calls[0][1]?.duration).toBe(PUSH_RESULT_DURATION_MS);
       expect(PUSH_RESULT_DURATION_MS).toBe(4000);
       expect(open.mock.calls[0][1]?.panelClass).toContain(
-        CLUB_SNACK_PANEL_CLASS,
+        PUSH_SNACK_PANEL_CLASS,
       );
     });
 
@@ -132,5 +140,65 @@ describe('push-prompts', () => {
         await expect(dismissed).resolves.toBeDefined();
       },
     );
+  });
+
+  describe('style des messages (DT-022, DT-031)', () => {
+    it.each([
+      ['la proposition de repli', openPushFallbackPrompt],
+      [
+        'le message de résultat',
+        (injector: Injector) => openPushResult(injector, 'enabled'),
+      ],
+    ])(
+      'le panneau porte la classe push-snack, stylée par le composant (%s)',
+      async (_, open) => {
+        open(TestBed.inject(Injector));
+
+        await vi.waitFor(() => {
+          if (!document.querySelector('mat-snack-bar-container button')) {
+            throw new Error('Snack-bar not rendered');
+          }
+        });
+
+        expect(
+          document
+            .querySelector('mat-snack-bar-container')
+            ?.classList.contains(PUSH_SNACK_PANEL_CLASS),
+        ).toBe(true);
+        expect(pushSnackStyles()).toMatch(/\.push-snack\s*\{/);
+      },
+    );
+
+    it('surface noire, texte blanc, liseré or : tokens de la charte, sans couleur littérale', async () => {
+      openPushFallbackPrompt(TestBed.inject(Injector));
+      await button('Activer');
+
+      const css = pushSnackStyles();
+      for (const declaration of [
+        '--mat-snack-bar-container-color: var(--black)',
+        '--mat-snack-bar-supporting-text-color: var(--white)',
+        '--mat-snack-bar-button-color: var(--pumas-gold)',
+        '--mat-snack-bar-container-shape: var(--radius-card)',
+        'border-left: 3px solid var(--pumas-gold)',
+        'box-shadow: var(--shadow-float)',
+      ]) {
+        expect(css).toContain(declaration);
+      }
+      expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    });
+
+    it('survol des actions : couche d’état blanche par token, sans voile de fond ajouté', async () => {
+      openPushFallbackPrompt(TestBed.inject(Injector));
+      await button('Activer');
+
+      const css = pushSnackStyles();
+      expect(css).toContain(
+        '--mat-button-text-state-layer-color: var(--white)',
+      );
+      expect(css).toContain(
+        '--mat-icon-button-state-layer-color: var(--white)',
+      );
+      expect(css).not.toMatch(/background/);
+    });
   });
 });

@@ -71,22 +71,4 @@ $color-scheme: tokens.$club-color-scheme;
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
-
-  // Notification activation snack-bars (club): black surface, gold edge.
-  .club-snack {
-    --mat-snack-bar-container-color: var(--black);
-    --mat-snack-bar-supporting-text-color: var(--white);
-    --mat-snack-bar-button-color: var(--pumas-gold);
-    --mat-snack-bar-container-shape: var(--radius-card);
-
-    .mat-mdc-snackbar-surface {
-      border-left: 3px solid var(--pumas-gold);
-      box-shadow: var(--shadow-float);
-    }
-
-    .mat-mdc-button:hover,
-    .mat-mdc-icon-button:hover {
-      background: color-mix(in srgb, var(--white) 8%, transparent);
-    }
-  }
 }

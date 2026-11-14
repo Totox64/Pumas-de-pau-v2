@@ -302,27 +302,3 @@ describe('Forme des boutons (charte §E, DT-031)', () => {
     },
   );
 });
-
-describe("Snack-bars de l'activation des notifications (DT-031)", () => {
-  const themeScss = readFileSync(join(__dirname, '_theme.scss'), 'utf-8');
-
-  it('le bloc `.club-snack` surcharge les tokens Material avec les tokens de la charte', () => {
-    expect(themeScss).toMatch(/\.club-snack\s*\{/);
-    for (const declaration of [
-      '--mat-snack-bar-container-color: var(--black);',
-      '--mat-snack-bar-supporting-text-color: var(--white);',
-      '--mat-snack-bar-button-color: var(--pumas-gold);',
-      '--mat-snack-bar-container-shape: var(--radius-card);',
-    ]) {
-      expect(themeScss).toContain(declaration);
-    }
-    expect(themeScss).toMatch(/border-left:[^;]*var\(--pumas-gold\)/);
-  });
-
-  it('le voile de survol vient du token blanc (color-mix), sans littéral rgb()/rgba()', () => {
-    expect(themeScss).toMatch(
-      /\.mat-mdc-button:hover[\s\S]*?\.mat-mdc-icon-button:hover[\s\S]*?color-mix\(in srgb, var\(--white\)/,
-    );
-    expect(themeScss).not.toMatch(/rgba?\(/);
-  });
-});

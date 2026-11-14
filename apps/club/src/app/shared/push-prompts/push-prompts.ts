@@ -1,4 +1,4 @@
-import { Component, Injector, inject } from '@angular/core';
+import { Component, Injector, ViewEncapsulation, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import {
@@ -15,38 +15,68 @@ export type PushResult = 'enabled' | 'failed';
 
 export const PUSH_RESULT_DURATION_MS = 4000;
 
-/** Panel class styled in the theme (`apply-charter-overrides`). */
-export const CLUB_SNACK_PANEL_CLASS = 'club-snack';
+/**
+ * Panel class of the activation snack-bars, styled by these components
+ * (`PUSH_SNACK_STYLES`).
+ */
+export const PUSH_SNACK_PANEL_CLASS = 'push-snack';
 
 const RESULT_MESSAGES: Record<PushResult, string> = {
   enabled: 'Notifications activées sur cet appareil.',
   failed: "Les notifications n'ont pas pu être activées sur cet appareil.",
 };
 
-const SHARED_STYLES = `
-  :host {
+/**
+ * `encapsulation: None` (DT-022): the Material snack-bar surface lies outside
+ * these components' view. The styles ship with this lazy chunk instead of the
+ * global theme, under the unique `push-snack` prefix. Black surface, white
+ * text, gold edge and actions (DT-031 tokens).
+ */
+const PUSH_SNACK_STYLES = `
+  .push-snack {
+    --mat-snack-bar-container-color: var(--black);
+    --mat-snack-bar-supporting-text-color: var(--white);
+    --mat-snack-bar-button-color: var(--pumas-gold);
+    --mat-snack-bar-container-shape: var(--radius-card);
+  }
+
+  .push-snack .mat-mdc-snackbar-surface {
+    border-left: 3px solid var(--pumas-gold);
+    box-shadow: var(--shadow-float);
+  }
+
+  /* Material tints the actions' state layer with their colour (gold): white
+     instead. Same specificity as Material's rule, plus the panel class. */
+  .push-snack.mat-mdc-snack-bar-container
+    .push-snack__action.mat-mdc-snack-bar-action:not(:disabled) {
+    --mat-button-text-state-layer-color: var(--white);
+    --mat-icon-button-state-layer-color: var(--white);
+  }
+
+  .push-snack__content {
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
 
-  mat-icon {
+  .push-snack__icon {
     flex: none;
     margin-right: 8px;
     color: var(--pumas-gold);
   }
 
-  [matSnackBarActions] {
+  .push-snack__actions {
     display: flex;
     align-items: center;
   }
 
-  button {
+  .push-snack__action {
     min-height: 44px;
   }
 
-  button[mat-icon-button] {
+  .push-snack__close {
     min-width: 44px;
+    --mat-icon-button-icon-color: var(--pumas-gold);
   }
 `;
 
@@ -64,11 +94,15 @@ const SHARED_STYLES = `
     MatSnackBarActions,
     MatSnackBarAction,
   ],
+  host: { class: 'push-snack__content' },
   template: `
-    <mat-icon aria-hidden="true">notifications</mat-icon>
+    <mat-icon class="push-snack__icon" aria-hidden="true"
+      >notifications</mat-icon
+    >
     <span matSnackBarLabel>Activer les notifications sur cet appareil ?</span>
-    <span matSnackBarActions>
+    <span class="push-snack__actions" matSnackBarActions>
       <button
+        class="push-snack__action"
         mat-button
         matSnackBarAction
         type="button"
@@ -77,6 +111,7 @@ const SHARED_STYLES = `
         Activer
       </button>
       <button
+        class="push-snack__action push-snack__close"
         mat-icon-button
         matSnackBarAction
         type="button"
@@ -87,7 +122,8 @@ const SHARED_STYLES = `
       </button>
     </span>
   `,
-  styles: SHARED_STYLES,
+  styles: PUSH_SNACK_STYLES,
+  encapsulation: ViewEncapsulation.None,
 })
 export class PushFallbackPrompt {
   protected readonly ref = inject(MatSnackBarRef);
@@ -103,18 +139,26 @@ export class PushFallbackPrompt {
     MatSnackBarActions,
     MatSnackBarAction,
   ],
+  host: { class: 'push-snack__content' },
   template: `
     @if (result === 'enabled') {
-      <mat-icon aria-hidden="true">check</mat-icon>
+      <mat-icon class="push-snack__icon" aria-hidden="true">check</mat-icon>
     }
     <span matSnackBarLabel>{{ message }}</span>
-    <span matSnackBarActions>
-      <button mat-button matSnackBarAction type="button" (click)="manage()">
+    <span class="push-snack__actions" matSnackBarActions>
+      <button
+        class="push-snack__action"
+        mat-button
+        matSnackBarAction
+        type="button"
+        (click)="manage()"
+      >
         Gérer
       </button>
     </span>
   `,
-  styles: SHARED_STYLES,
+  styles: PUSH_SNACK_STYLES,
+  encapsulation: ViewEncapsulation.None,
 })
 export class PushResultMessage {
   protected readonly ref = inject(MatSnackBarRef);
@@ -137,7 +181,7 @@ export function openPushFallbackPrompt(
   injector: Injector,
 ): MatSnackBarRef<PushFallbackPrompt> {
   return injector.get(MatSnackBar).openFromComponent(PushFallbackPrompt, {
-    panelClass: CLUB_SNACK_PANEL_CLASS,
+    panelClass: PUSH_SNACK_PANEL_CLASS,
   });
 }
 
@@ -149,6 +193,6 @@ export function openPushResult(
   return injector.get(MatSnackBar).openFromComponent(PushResultMessage, {
     data: result,
     duration: PUSH_RESULT_DURATION_MS,
-    panelClass: CLUB_SNACK_PANEL_CLASS,
+    panelClass: PUSH_SNACK_PANEL_CLASS,
   });
 }
