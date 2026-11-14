@@ -27,6 +27,26 @@ export default [
     },
   },
   {
+    files: ['**/*.ts'],
+    ignores: ['**/shared/snack-bar/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@angular/material/snack-bar',
+                '@angular/material/snack-bar/*',
+              ],
+              message: 'Use Snack from shared/snack-bar (DT-060).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

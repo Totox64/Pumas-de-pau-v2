@@ -4,9 +4,10 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { EMPTY } from 'rxjs';
 import { vi } from 'vitest';
+import { Snack } from '../../shared/snack-bar/snack';
 import {
   PasswordResetLinkDialog,
   type PasswordResetLinkDialogData,
@@ -33,7 +34,7 @@ function stubShare(share: unknown): void {
 function setup({ copied = true }: { copied?: boolean } = {}) {
   const close = vi.fn();
   const copy = vi.fn().mockReturnValue(copied);
-  const snackBar = { open: vi.fn() };
+  const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
     imports: [PasswordResetLinkDialog],
     providers: [
@@ -41,7 +42,7 @@ function setup({ copied = true }: { copied?: boolean } = {}) {
       { provide: MAT_DIALOG_DATA, useValue: DATA },
       { provide: MatDialogRef, useValue: { close } },
       { provide: Clipboard, useValue: { copy } },
-      { provide: MatSnackBar, useValue: snackBar },
+      { provide: Snack, useValue: snack },
     ],
   });
   const fixture = TestBed.createComponent(PasswordResetLinkDialog);
@@ -51,7 +52,7 @@ function setup({ copied = true }: { copied?: boolean } = {}) {
     Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes(label),
     );
-  return { fixture, el, close, copy, snackBar, button };
+  return { fixture, el, close, copy, snack, button };
 }
 
 describe('PasswordResetLinkDialog', () => {
@@ -98,21 +99,28 @@ describe('PasswordResetLinkDialog', () => {
   });
 
   it('« Copier le lien » copie le lien et confirme par « Lien copié. »', () => {
-    const { button, copy, snackBar } = setup();
+    const { button, copy, snack } = setup();
     button('Copier le lien')?.click();
     expect(copy).toHaveBeenCalledWith(LINK);
-    expect(snackBar.open).toHaveBeenCalledTimes(1);
-    expect(snackBar.open.mock.calls[0][0]).toBe('Lien copié.');
+    expect(snack.show).toHaveBeenCalledTimes(1);
+    expect(snack.show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Lien copié.',
+      duration: 4000,
+    });
   });
 
   it('copie refusée par le navigateur : snack-bar d’échec', () => {
-    const { button, copy, snackBar } = setup({ copied: false });
+    const { button, copy, snack } = setup({ copied: false });
     button('Copier le lien')?.click();
     expect(copy).toHaveBeenCalledWith(LINK);
-    expect(snackBar.open).toHaveBeenCalledTimes(1);
-    expect(snackBar.open.mock.calls[0][0]).toBe(
-      'La copie a échoué. Sélectionnez le lien pour le copier.',
-    );
+    expect(snack.show).toHaveBeenCalledTimes(1);
+    expect(snack.show).toHaveBeenCalledWith({
+      kind: 'error',
+      message: 'La copie a échoué. Sélectionnez le lien pour le copier.',
+      closable: true,
+      duration: 8000,
+    });
   });
 
   it('« Partager » est absent sans partage natif', () => {
@@ -138,13 +146,13 @@ describe('PasswordResetLinkDialog', () => {
       .mockRejectedValueOnce(new DOMException('Annulé', 'AbortError'))
       .mockRejectedValueOnce(new Error('refusé'));
     stubShare(share);
-    const { fixture, snackBar } = setup();
+    const { fixture, snack } = setup();
     // The button's handler: its promise resolves despite the rejected share.
     const dialog = fixture.componentInstance;
     await expect(dialog['share']()).resolves.toBeUndefined();
     await expect(dialog['share']()).resolves.toBeUndefined();
     expect(share).toHaveBeenCalledTimes(2);
-    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(snack.show).not.toHaveBeenCalled();
   });
 
   it('« Fermer » ferme le dialogue, sans bouton d’icône de fermeture', () => {

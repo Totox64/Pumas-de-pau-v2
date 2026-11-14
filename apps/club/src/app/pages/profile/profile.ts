@@ -24,7 +24,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   AUTH_ERROR_CODES,
   MAX_GUARDIANS,
@@ -38,6 +37,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
+import { Snack } from '../../shared/snack-bar/snack';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -140,7 +140,7 @@ export class Profile {
   private readonly profileService = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly snack = inject(Snack);
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -287,7 +287,11 @@ export class Profile {
       next: (profile) => {
         this.saving.set(false);
         this.show(profile);
-        this.snackBar.open('Profil enregistré.', undefined, { duration: 4000 });
+        this.snack.show({
+          kind: 'success',
+          message: 'Profil enregistré.',
+          duration: 4000,
+        });
         // The account menu shows the email: refresh the session state.
         this.auth.refresh().subscribe();
       },

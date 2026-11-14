@@ -13,7 +13,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ACCOUNT_FILTERS,
@@ -27,6 +26,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
+import { Snack } from '../../shared/snack-bar/snack';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import {
   matchesFilter,
@@ -83,7 +83,6 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatSnackBarModule,
   ],
   templateUrl: './accounts.html',
   styleUrl: './accounts.scss',
@@ -96,7 +95,7 @@ export class Accounts implements OnInit {
   private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly snack = inject(Snack);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -305,11 +304,12 @@ export class Accounts implements OnInit {
         this.logoutAfterSelfRolesChange();
       } else if (result.kind === 'deleted') {
         this.accounts.update((list) => list.filter((a) => a.id !== account.id));
-        this.snackBar.open(
-          'Compte supprimé. Ses sessions ont été révoquées.',
-          'Fermer',
-          { duration: 5000 },
-        );
+        this.snack.show({
+          kind: 'success',
+          message: 'Compte supprimé. Ses sessions ont été révoquées.',
+          closable: true,
+          duration: 5000,
+        });
       } else {
         // 'stale': the account no longer exists on the server
         // (USER_NOT_FOUND). The local list is stale — we actually reload it
@@ -327,11 +327,12 @@ export class Accounts implements OnInit {
   private logoutAfterSelfRolesChange(): void {
     const toLogin = () => {
       void this.router.navigateByUrl('/login');
-      this.snackBar.open(
-        'Vos rôles ont changé. Reconnectez-vous pour les appliquer.',
-        'Fermer',
-        { duration: 8000 },
-      );
+      this.snack.show({
+        kind: 'info',
+        message: 'Vos rôles ont changé. Reconnectez-vous pour les appliquer.',
+        closable: true,
+        duration: 8000,
+      });
     };
     this.auth.logout().subscribe({
       next: toLogin,

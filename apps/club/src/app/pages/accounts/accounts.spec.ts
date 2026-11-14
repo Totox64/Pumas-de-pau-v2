@@ -16,10 +16,11 @@ import {
   provideRouter,
 } from '@angular/router';
 import { accountsUrl } from '@pumas/shared-contracts';
-import { NEVER, Subject, of, throwError, type Observable } from 'rxjs';
+import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { Snack } from '../../shared/snack-bar/snack';
 import { Accounts } from './accounts';
 
 const ME: UserDto = {
@@ -99,9 +100,11 @@ function setup(
   queryParams: Record<string, string> = {},
   { cards = false, accounts = ACCOUNTS } = {},
 ) {
+  const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
     imports: [Accounts],
     providers: [
+      { provide: Snack, useValue: snack },
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),
@@ -159,7 +162,7 @@ function setup(
     ],
   });
   fixture.detectChanges();
-  return { fixture, http, el: fixture.nativeElement as HTMLElement };
+  return { fixture, http, snack, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('Comptes (page bureau-admin)', () => {
@@ -361,10 +364,16 @@ describe('Comptes (page bureau-admin)', () => {
     const open = vi
       .fn()
       .mockReturnValue(editDialogRef(of({ kind: 'deleted' })));
-    const { fixture, el } = setup(open);
+    const { fixture, el, snack } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     fixture.detectChanges();
     expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(2);
+    expect(snack.show).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Compte supprimé. Ses sessions ont été révoquées.',
+      closable: true,
+      duration: 5000,
+    });
   });
 
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
@@ -383,7 +392,7 @@ describe('Comptes (page bureau-admin)', () => {
     const open = vi
       .fn()
       .mockReturnValue(editDialogRef(of({ kind: 'self-roles-updated' })));
-    const { fixture } = setup(open);
+    const { fixture, snack } = setup(open);
     const auth = TestBed.inject(AuthService) as unknown as {
       logout: ReturnType<typeof vi.fn>;
     };
@@ -392,6 +401,12 @@ describe('Comptes (page bureau-admin)', () => {
     fixture.componentInstance['openEdit'](ACCOUNTS[1]);
     expect(auth.logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+    expect(snack.show).toHaveBeenCalledWith({
+      kind: 'info',
+      message: 'Vos rôles ont changé. Reconnectez-vous pour les appliquer.',
+      closable: true,
+      duration: 8000,
+    });
   });
 
   it('nettoie la session locale et renvoie au login même si la déconnexion échoue', () => {

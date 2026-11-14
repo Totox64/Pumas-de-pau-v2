@@ -13,7 +13,6 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   EVENT_ERROR_CODES,
@@ -35,6 +34,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import { Snack } from '../../shared/snack-bar/snack';
 import { EventsService } from '../../core/events/events.service';
 import {
   matchesStaffing,
@@ -110,7 +110,6 @@ function storeView(view: View): void {
     MatChipsModule,
     MatDialogModule,
     MatIconModule,
-    MatSnackBarModule,
     EventsList,
     EventsMonth,
     Page,
@@ -122,7 +121,7 @@ export class Events {
   private readonly eventsApi = inject(EventsService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly snack = inject(Snack);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -578,13 +577,21 @@ export class Events {
   private afterDelete(event: EventDto): void {
     if (event.seriesId) {
       this.load();
-      this.snackBar.open('Suppression effectuée.', 'Fermer', {
+      this.snack.show({
+        kind: 'success',
+        message: 'Suppression effectuée.',
+        closable: true,
         duration: 4000,
       });
       return;
     }
     this.events.update((list) => list.filter((i) => i.event.id !== event.id));
-    this.snackBar.open('Événement supprimé.', 'Fermer', { duration: 4000 });
+    this.snack.show({
+      kind: 'success',
+      message: 'Événement supprimé.',
+      closable: true,
+      duration: 4000,
+    });
   }
 
   /** "Voir" opens the month of the first session; the stored view preference is left untouched. */
@@ -600,11 +607,13 @@ export class Events {
         ? `${series.count} entraînements créés`
         : '1 entraînement créé';
     const last = formatDayMonthYear(dateOf(series.lastStartsAt));
-    this.snackBar
-      .open(`${created} · ${teamName} jusqu’au ${last}`, 'Voir', {
+    this.snack
+      .show({
+        kind: 'success',
+        message: `${created} · ${teamName} jusqu’au ${last}`,
+        action: 'Voir',
         duration: 8000,
       })
-      .onAction()
       .subscribe(() => {
         this.chosenView.set('mois');
         this.setMonth(monthOf(dateOf(series.firstStartsAt)));

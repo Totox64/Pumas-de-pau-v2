@@ -10,9 +10,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
+import { Snack } from '../../shared/snack-bar/snack';
 import { AuthService } from '../../core/auth/auth.service';
 import { passwordsMatch } from '../../core/auth/passwords-match.validator';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -40,7 +40,7 @@ import { flagField } from './server-refusal';
 export class PasswordChange {
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly snack = inject(Snack);
   private readonly auth = inject(AuthService);
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */
@@ -87,11 +87,12 @@ export class PasswordChange {
           this.saving.set(false);
           this.auth.sessionRenewed();
           this.formDirective().resetForm();
-          this.snackBar.open(
-            'Mot de passe changé. Vos autres appareils ont été déconnectés.',
-            undefined,
-            { duration: 5000 },
-          );
+          this.snack.show({
+            kind: 'success',
+            message:
+              'Mot de passe changé. Vos autres appareils ont été déconnectés.',
+            duration: 5000,
+          });
         },
         error: (err: unknown) => {
           this.saving.set(false);
