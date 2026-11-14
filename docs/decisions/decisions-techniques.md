@@ -1082,8 +1082,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : jeton en KV (cohérence éventuelle, usage unique non garanti) ; jeton signé sans état
   (ni remplacement ni annulation) ; purge planifiée ; table d'audit (durée de conservation à
   définir, PO-T12).
-- **Impact** : endpoints publics sans limiteur de débit (PO-T11) ; jeton présent dans l'URL de la
-  page (aucune ressource tierce, donc pas de fuite par `Referer`).
+- **Impact** : endpoints publics sans limiteur de débit ni contrôle d'`Origin` (PO-T11) ; jeton
+  présent dans l'URL de la page (aucune ressource tierce, donc pas de fuite par `Referer`).
 
 ---
 
