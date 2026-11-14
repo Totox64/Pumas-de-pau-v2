@@ -148,10 +148,10 @@ pas l'historique du raisonnement.
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push opt-in
-- 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
-  notification du bureau à l'inscription (DF-009) et les deux notifications du volet
-  officiels des matchs (DF-010). Opt-in explicite par appareil depuis
+  notification du bureau à l'inscription (DF-009), les deux notifications du volet
+  officiels des matchs (DF-010) et la notification du bureau « mot de passe oublié » (DF-020). Opt-in explicite par appareil depuis
   `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion désabonne
   aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de nominatif
   de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
