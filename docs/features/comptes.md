@@ -212,6 +212,7 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
 | `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
 | `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
 | `POST /users/:id/password-reset-link` | `bureau-admin` | Crée un lien de réinitialisation pour le compte (tout compte, y compris le sien) : `{ token, expiresAt }`, **le jeton n'est renvoyé que cette fois** (seule son empreinte est stockée). Remplace le lien précédent, efface la demande en attente, `cache-control: no-store`. | `201`, `404 USER_NOT_FOUND` |
+| `DELETE /users/:id/password-reset-request` | `bureau-admin` | Ignore la demande en attente du compte sans créer de lien ; un lien encore valable le reste. Idempotent : un compte sans demande répond aussi `204`. `cache-control: no-store`. | `204`, `404 USER_NOT_FOUND` |
 | `DELETE /users/:id` | `bureau-admin` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
@@ -232,7 +233,13 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 - **Zone « Mot de passe »** du dialogue du compte : une ligne d'état (demande
   en attente avec sa date, ou lien valable jusqu'à une date, en heure du club)
   et le bouton « Créer un lien de réinitialisation », disponible pour tout
-  compte.
+  compte. Quand une demande est en attente, le bouton texte « Ignorer la
+  demande » l'efface sans créer de lien ni enregistrer le formulaire :
+  l'étiquette disparaît aussitôt de la liste et la ligne d'état passe au lien
+  encore valable s'il y en a un. Échec : « La demande n'a pas pu être
+  ignorée. Réessayez. » dans la zone ; compte supprimé entre-temps : bandeau
+  du compte disparu. Sur mobile, les boutons de la zone sont empilés pleine
+  largeur.
 - **Dialogue « Lien de réinitialisation »** : ouvert par-dessus celui du
   compte, affiche le lien (`<origine>/nouveau-mot-de-passe?jeton=…`) **une
   seule fois**, avec les boutons Copier, Partager (seulement si le navigateur
@@ -293,7 +300,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   filtre « Mot de passe oublié » pour retrouver les demandes (ou ouvrir le
   compte directement), dialogue du compte → « Créer un lien de
   réinitialisation » → copier ou partager le lien et le transmettre au membre
-  après s'être assuré de son identité ; valable 24 h, à usage unique.
+  après s'être assuré de son identité ; valable 24 h, à usage unique. Une
+  demande qui n'appelle pas de lien (déjà réglée, ou douteuse) s'efface par
+  « Ignorer la demande ».
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
   avec `firstName`, `lastName`, `birthDate` en plus d'email/mot de passe ; le
   compte est créé sans rôle et le bureau en est informé par notification

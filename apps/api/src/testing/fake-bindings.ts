@@ -914,8 +914,12 @@ export class FakeStatement {
     if (
       sql.startsWith('DELETE FROM password_reset_requests WHERE user_id = ?')
     ) {
+      const before = db.passwordResetRequests.length;
       removeAll(db.passwordResetRequests, (r) => r.user_id === a[0]);
-      return { success: true };
+      return {
+        success: true,
+        meta: { changes: before - db.passwordResetRequests.length },
+      };
     }
     // ── user_guardians ──────────────────────────────────────────────────────
     if (sql.startsWith('DELETE FROM user_guardians WHERE user_id = ?')) {

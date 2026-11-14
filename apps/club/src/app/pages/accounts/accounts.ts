@@ -279,20 +279,21 @@ export class Accounts implements OnInit {
       panelClass: 'account-edit-dialog',
       autoFocus: 'first-tabbable',
     });
-    // A created link clears the request and is valid until `expiresAt`: the
-    // row follows right away, whatever the dialog's closing result.
-    ref.componentInstance.resetLinkCreated.subscribe((expiresAt) =>
+    // A created link clears the request and is valid until `expiresAt`; a
+    // dismissed request only clears the request: the row follows right away,
+    // whatever the dialog's closing result.
+    const patchRow = (patch: Partial<AccountDto>) =>
       this.accounts.update((list) =>
-        list.map((a) =>
-          a.id === account.id
-            ? {
-                ...a,
-                passwordResetRequestedAt: null,
-                passwordResetLinkExpiresAt: expiresAt,
-              }
-            : a,
-        ),
-      ),
+        list.map((a) => (a.id === account.id ? { ...a, ...patch } : a)),
+      );
+    ref.componentInstance.resetLinkCreated.subscribe((expiresAt) =>
+      patchRow({
+        passwordResetRequestedAt: null,
+        passwordResetLinkExpiresAt: expiresAt,
+      }),
+    );
+    ref.componentInstance.resetRequestDismissed.subscribe(() =>
+      patchRow({ passwordResetRequestedAt: null }),
     );
     ref.afterClosed().subscribe((result) => {
       if (!result) return;

@@ -95,7 +95,7 @@ function integerOrNull(
  *
  * "Mot de passe" zone (design screen 06, DF-020), independent of the form:
  * creates a reset link without saving, then opens the link dialog over this
- * one.
+ * one; or dismisses a pending request without creating a link.
  *
  * `encapsulation: None`: the charter corner styles the Material dialog
  * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
@@ -137,6 +137,8 @@ export class AccountEditDialog {
 
   /** Emits the new link's `expiresAt` as soon as a link is created. */
   readonly resetLinkCreated = output<string>();
+  /** Emits as soon as the pending request is dismissed. */
+  readonly resetRequestDismissed = output<void>();
 
   protected readonly roles = ROLES;
   protected readonly roleLabel = roleLabel;
@@ -158,6 +160,11 @@ export class AccountEditDialog {
   );
   protected readonly creatingResetLink = signal(false);
   protected readonly resetLinkFailed = signal(false);
+  protected readonly hasResetRequest = computed(
+    () => this.resetRequestedAt() !== null,
+  );
+  protected readonly dismissingResetRequest = signal(false);
+  protected readonly dismissResetRequestFailed = signal(false);
   /** State line of the "Mot de passe" zone: a pending request wins over a
    * still valid link (it is necessarily more recent); neither → no line. */
   protected readonly passwordState = computed(() => {
@@ -309,6 +316,31 @@ export class AccountEditDialog {
             this.showError(AUTH_ERROR_CODES.USER_NOT_FOUND);
           } else {
             this.resetLinkFailed.set(true);
+          }
+        },
+      });
+  }
+
+  /** `DELETE /users/:id/password-reset-request`, without confirmation and
+   * without saving the form: a still valid link stays valid. */
+  protected dismissResetRequest(): void {
+    if (this.dismissingResetRequest()) return;
+    this.dismissingResetRequest.set(true);
+    this.dismissResetRequestFailed.set(false);
+    this.accountsService
+      .dismissPasswordResetRequest(this.data.account.id)
+      .subscribe({
+        next: () => {
+          this.dismissingResetRequest.set(false);
+          this.resetRequestedAt.set(null);
+          this.resetRequestDismissed.emit();
+        },
+        error: (err: unknown) => {
+          this.dismissingResetRequest.set(false);
+          if (apiErrorCode(err) === AUTH_ERROR_CODES.USER_NOT_FOUND) {
+            this.showError(AUTH_ERROR_CODES.USER_NOT_FOUND);
+          } else {
+            this.dismissResetRequestFailed.set(true);
           }
         },
       });

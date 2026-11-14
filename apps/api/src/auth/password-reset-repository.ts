@@ -113,6 +113,16 @@ export class PasswordResetRepository {
     await this.db.batch(passwordResetCleanupStatements(this.db, userId));
   }
 
+  /** Deletes the account's pending request only, never its link (the bureau
+   * dismisses it). True when a request was deleted. */
+  async clearRequest(userId: string): Promise<boolean> {
+    const result = await this.db
+      .prepare('DELETE FROM password_reset_requests WHERE user_id = ?')
+      .bind(userId)
+      .run();
+    return result.meta.changes > 0;
+  }
+
   /** Pending request and still-valid link per account id. */
   async states(now: string): Promise<Map<string, PasswordResetState>> {
     const [requests, links] = await Promise.all([

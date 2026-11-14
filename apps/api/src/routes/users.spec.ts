@@ -802,6 +802,93 @@ describe('POST /users/:id/password-reset-link (DF-020)', () => {
   });
 });
 
+describe('DELETE /users/:id/password-reset-request (DF-020)', () => {
+  const dismiss = (cli: Awaited<ReturnType<typeof loginAs>>, id: string) =>
+    cli(`/api/users/${id}/password-reset-request`, { method: 'DELETE' });
+  const resetsOf = (h: ReturnType<typeof harness>) =>
+    new PasswordResetRepository(h.db as unknown as D1Database);
+
+  async function withRequestAndLink(h: ReturnType<typeof harness>) {
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const now = new Date();
+    await resetsOf(h).createLink({
+      userId: member,
+      tokenHash: 'hash-membre',
+      now: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 60_000).toISOString(),
+    });
+    await resetsOf(h).recordRequest('membre@x.fr', now.toISOString());
+    return member;
+  }
+
+  it('bureau-admin : 204 no-store, la demande disparaît, le lien reste', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await withRequestAndLink(h);
+
+    const res = await dismiss(await loginAs(h, 'admin@x.fr'), member);
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(h.db.passwordResetRequests).toHaveLength(0);
+    expect(h.db.passwordResetLinks.map((r) => r.token_hash)).toEqual([
+      'hash-membre',
+    ]);
+  });
+
+  it('compte sans demande en attente : 204 no-store (idempotent)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    const res = await dismiss(admin, member);
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect((await dismiss(admin, member)).status).toBe(204);
+  });
+
+  it('id inconnu : 404 USER_NOT_FOUND, no-store', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+
+    const res = await dismiss(await loginAs(h, 'admin@x.fr'), 'inconnu');
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toMatchObject({
+      error: { code: 'USER_NOT_FOUND' },
+    });
+  });
+
+  it('401 sans session, no-store, la demande reste', async () => {
+    const h = harness();
+    const member = await withRequestAndLink(h);
+
+    const res = await dismiss(h.client(), member);
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(h.db.passwordResetRequests).toHaveLength(1);
+  });
+
+  it.each([['coach'], ['officiel'], ['officiel-admin']] as const)(
+    '403 pour le seul rôle %s, no-store, la demande reste',
+    async (role) => {
+      const h = harness();
+      await seed(h.repo, 'autre@x.fr', [role]);
+      const member = await withRequestAndLink(h);
+
+      const res = await dismiss(await loginAs(h, 'autre@x.fr'), member);
+
+      expect(res.status).toBe(403);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(h.db.passwordResetRequests).toHaveLength(1);
+    },
+  );
+});
+
 describe('état de réinitialisation dans la liste des comptes (DF-020)', () => {
   interface Listed {
     email: string;

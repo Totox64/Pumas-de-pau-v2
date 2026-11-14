@@ -76,4 +76,20 @@ describe('AccountsService', () => {
       expiresAt: '2026-11-15T13:05:00.000Z',
     });
   });
+
+  it('dismissPasswordResetRequest envoie DELETE /users/:id/password-reset-request', () => {
+    const { svc, http } = setup();
+    let done = false;
+    svc.dismissPasswordResetRequest('u1').subscribe({
+      complete: () => (done = true),
+    });
+    const req = http.expectOne({
+      method: 'DELETE',
+      url: '/api/users/u1/password-reset-request',
+    });
+    expect(req.request.withCredentials).toBe(true);
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+    http.verify();
+  });
 });

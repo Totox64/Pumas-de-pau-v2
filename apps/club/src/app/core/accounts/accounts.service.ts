@@ -11,7 +11,7 @@ import type {
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 
-/** Client of `GET/PUT/DELETE /users` (accounts page, bureau-admin), of `PUT /users/:id/diplomas` and of `POST /users/:id/password-reset-link`. */
+/** Client of `GET/PUT/DELETE /users` (accounts page, bureau-admin), of `PUT /users/:id/diplomas`, of `POST /users/:id/password-reset-link` and of `DELETE /users/:id/password-reset-request`. */
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
   private readonly http = inject(HttpClient);
@@ -60,6 +60,16 @@ export class AccountsService {
     return this.http.post<PasswordResetLinkResponse>(
       `${this.baseUrl}/users/${id}/password-reset-link`,
       null,
+      { withCredentials: true },
+    );
+  }
+
+  /** `DELETE /users/:id/password-reset-request` (bureau-admin): dismisses the
+   * account's pending request without creating a link; a link still valid
+   * stays valid. */
+  dismissPasswordResetRequest(id: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/users/${id}/password-reset-request`,
       { withCredentials: true },
     );
   }

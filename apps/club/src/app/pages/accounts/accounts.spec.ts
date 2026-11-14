@@ -81,12 +81,17 @@ const ACCOUNTS = [
 const CARDS_QUERY = '(max-width: 1199.98px)';
 
 /** What `MatDialog.open` returns for the edit dialog: its closing result and
- * the `resetLinkCreated` output the page subscribes to. */
+ * the `resetLinkCreated` / `resetRequestDismissed` outputs the page subscribes
+ * to. */
 function editDialogRef(
   result: Observable<unknown> = NEVER,
   resetLinkCreated = new Subject<string>(),
+  resetRequestDismissed = new Subject<void>(),
 ) {
-  return { afterClosed: () => result, componentInstance: { resetLinkCreated } };
+  return {
+    afterClosed: () => result,
+    componentInstance: { resetLinkCreated, resetRequestDismissed },
+  };
 }
 
 function setup(
@@ -549,5 +554,27 @@ describe('Comptes — mot de passe oublié', () => {
         (a) => a.passwordResetLinkExpiresAt !== null,
       ),
     ).toHaveLength(1);
+  });
+
+  it('demande ignorée depuis le dialogue : le compte perd son étiquette sans attendre la fermeture, son lien reste', () => {
+    const resetRequestDismissed = new Subject<void>();
+    const withLink = WITH_REQUEST.map((a) =>
+      a.id === 'n' ? { ...a, passwordResetLinkExpiresAt: EXPIRES } : a,
+    );
+    const open = vi
+      .fn()
+      .mockReturnValue(
+        editDialogRef(NEVER, new Subject<string>(), resetRequestDismissed),
+      );
+    const { fixture, el } = setup(open, {}, { accounts: withLink });
+    fixture.componentInstance['openEdit'](withLink[2]);
+    resetRequestDismissed.next();
+    fixture.detectChanges();
+    expect(taggedNames(el)).toEqual([]);
+    const paul = fixture.componentInstance['accounts']().find(
+      (a) => a.id === 'n',
+    );
+    expect(paul?.passwordResetRequestedAt).toBeNull();
+    expect(paul?.passwordResetLinkExpiresAt).toBe(EXPIRES);
   });
 });

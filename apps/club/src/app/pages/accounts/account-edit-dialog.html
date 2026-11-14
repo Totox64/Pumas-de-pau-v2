@@ -151,15 +151,32 @@
     <div class="account-edit__banner account-edit__banner--inline" role="alert">
       Le lien n'a pas pu être créé. Réessayez.
     </div>
+    } @if (dismissResetRequestFailed()) {
+    <div class="account-edit__banner account-edit__banner--inline" role="alert">
+      La demande n'a pas pu être ignorée. Réessayez.
+    </div>
     }
-    <button
-      mat-stroked-button
-      type="button"
-      [disabled]="creatingResetLink()"
-      (click)="createResetLink()"
-    >
-      Créer un lien de réinitialisation
-    </button>
+    <div class="account-edit__password-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        [disabled]="creatingResetLink()"
+        (click)="createResetLink()"
+      >
+        Créer un lien de réinitialisation
+      </button>
+      @if (hasResetRequest()) {
+      <button
+        mat-button
+        type="button"
+        data-testid="dismiss-request"
+        [disabled]="dismissingResetRequest()"
+        (click)="dismissResetRequest()"
+      >
+        Ignorer la demande
+      </button>
+      }
+    </div>
   </section>
 </mat-dialog-content>
 

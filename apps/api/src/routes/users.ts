@@ -238,6 +238,26 @@ export const usersRoute = new Hono<AppEnv>()
       return c.json(body, 201);
     },
   )
+  .use('/users/:id/password-reset-request', noStore)
+  .delete(
+    '/users/:id/password-reset-request',
+    requireRole('bureau-admin'),
+    async (c) => {
+      // The bureau dismisses the request without creating a link: the link,
+      // if any, stays valid. Idempotent: no pending request is still a 204.
+      const id = c.req.param('id');
+      if (await new PasswordResetRepository(c.env.DB).clearRequest(id))
+        return c.body(null, 204);
+      if (!(await new UserRepository(c.env.DB).findById(id)))
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      return c.body(null, 204);
+    },
+  )
   .put(
     '/users/:id/diplomas',
     requireAnyRole('bureau-admin', 'officiel-admin'),

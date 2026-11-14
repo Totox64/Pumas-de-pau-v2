@@ -67,6 +67,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `SELF_DEMOTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`, `RESET_LINK_INVALID`.
 
 La création du lien par le bureau est `POST /users/:id/password-reset-link`
+et l'abandon d'une demande `DELETE /users/:id/password-reset-request`
 (`bureau-admin`, voir [`comptes.md`](comptes.md)).
 
 ## Comportement clé
@@ -152,9 +153,13 @@ Aucun e-mail n'est envoyé : le bureau remet lui-même le lien.
    celui du lien, la session locale est effacée (`clearLocalSession`).
 5. **Annulation** : une connexion réussie (`POST /auth/login`) et un changement
    de mot de passe dans `/profil` ([`profil.md`](profil.md), DT-046) effacent
-   la demande et le lien du compte (il n'en a plus besoin).
+   la demande et le lien du compte (il n'en a plus besoin). Un `bureau-admin`
+   peut aussi ignorer la demande sans créer de lien
+   (`DELETE /users/:id/password-reset-request`) : seule la demande
+   disparaît, un lien encore valable le reste.
 
-Toutes ces routes, ainsi que `POST /users/:id/password-reset-link`, répondent
+Toutes ces routes, ainsi que `POST /users/:id/password-reset-link` et
+`DELETE /users/:id/password-reset-request`, répondent
 `cache-control: no-store`. Tables : `password_reset_requests` et
 `password_reset_links` (`migrations/0017_password_reset.sql`, une ligne par
 compte au plus, supprimées avec le compte).

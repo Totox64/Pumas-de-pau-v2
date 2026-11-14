@@ -163,6 +163,23 @@ describe('PasswordResetRepository', () => {
     expect(db.passwordResetRequests.map((r) => r.user_id)).toEqual([b.id]);
   });
 
+  describe('clearRequest', () => {
+    it('supprime la seule demande du compte, laisse son lien et l’autre compte', async () => {
+      const { repo, db, a, b } = await setup();
+      await repo.createLink(link(a.id, 'hash-a'));
+      await repo.recordRequest('a@x.fr', T0);
+      await repo.recordRequest('b@x.fr', T0);
+      expect(await repo.clearRequest(a.id)).toBe(true);
+      expect(db.passwordResetRequests.map((r) => r.user_id)).toEqual([b.id]);
+      expect(db.passwordResetLinks.map((r) => r.user_id)).toEqual([a.id]);
+    });
+
+    it('rend false quand le compte n’a pas de demande', async () => {
+      const { repo, a } = await setup();
+      expect(await repo.clearRequest(a.id)).toBe(false);
+    });
+  });
+
   it('states n’inclut pas un lien expiré', async () => {
     const { repo, a } = await setup();
     await repo.createLink(link(a.id, 'hash-1'));
