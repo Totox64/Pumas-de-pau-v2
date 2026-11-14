@@ -1,7 +1,8 @@
 import { Injector, effect } from '@angular/core';
-import type { MatSnackBarRef } from '@angular/material/snack-bar';
+import type { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PushService } from '../../core/push/push.service';
+import { SnackService } from '../snack-bar/snack.service';
 import {
   openPushFallbackPrompt,
   openPushResult,
@@ -76,9 +77,9 @@ function effectiveAnswer(
  */
 function showFallbackPrompt(injector: Injector): void {
   if (!isSessionOpen(injector)) return;
-  const ref = openPushFallbackPrompt(injector);
-  dismissOnLogout(injector, ref);
-  ref.onAction().subscribe(() => {
+  const prompt = openPushFallbackPrompt(injector);
+  dismissOnLogout(injector, prompt);
+  prompt.subscribe(() => {
     if (!isSessionOpen(injector)) return;
     // Synchronous within the click: `enable()` opens the native prompt first.
     injector
@@ -105,14 +106,18 @@ function isSessionOpen(injector: Injector): boolean {
   return auth.isAuthenticated() && !auth.isClosing();
 }
 
-/** Dismisses the snack-bar as soon as the session closes. */
-function dismissOnLogout(injector: Injector, ref: MatSnackBarRef<unknown>) {
+/**
+ * Dismisses the snack-bar as soon as the session closes. The watcher stops
+ * when the snack-bar closes (whatever the reason, replacement included), so
+ * the global dismiss never closes another message.
+ */
+function dismissOnLogout(injector: Injector, snack: Observable<void>) {
   const auth = injector.get(AuthService);
   const logoutWatcher = effect(
     () => {
-      if (!auth.isAuthenticated()) ref.dismiss();
+      if (!auth.isAuthenticated()) injector.get(SnackService).dismiss();
     },
     { injector, manualCleanup: true },
   );
-  ref.afterDismissed().subscribe(() => logoutWatcher.destroy());
+  snack.subscribe({ complete: () => logoutWatcher.destroy() });
 }

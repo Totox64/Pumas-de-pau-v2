@@ -9,6 +9,7 @@ import {
   type PushAutoEnableChunk,
 } from '../../core/push/push-login-trigger';
 import { PushService } from '../../core/push/push.service';
+import { SnackService } from '../snack-bar/snack.service';
 import * as autoEnable from './push-auto-enable';
 import { handlePromptAnswer, registerSilently } from './push-auto-enable';
 import { openPushFallbackPrompt, openPushResult } from './push-prompts';
@@ -18,22 +19,20 @@ vi.mock('./push-prompts', () => ({
   openPushResult: vi.fn(),
 }));
 
-/** Snack-bar reference double: action and dismissal on demand. */
-function createSnackRefFake() {
+/**
+ * Observable double of `SnackService.show()`: the action click and the closing
+ * on demand.
+ */
+function createSnackFake() {
   const action = new Subject<void>();
-  const dismissed = new Subject<void>();
   return {
-    onAction: () => action.asObservable(),
-    afterDismissed: () => dismissed.asObservable(),
-    dismiss: vi.fn(() => {
-      dismissed.next();
-      dismissed.complete();
-    }),
+    observable: action.asObservable(),
     clickActivate() {
       action.next();
       action.complete();
-      dismissed.next();
-      dismissed.complete();
+    },
+    close() {
+      action.complete();
     },
   };
 }
@@ -50,17 +49,15 @@ function setup() {
   };
   const isAuthenticated = signal(true);
   const closing = { value: false };
-  const fallbackRef = createSnackRefFake();
-  vi.mocked(openPushFallbackPrompt).mockReturnValue(
-    fallbackRef as unknown as ReturnType<typeof openPushFallbackPrompt>,
-  );
-  const resultRef = createSnackRefFake();
-  vi.mocked(openPushResult).mockReturnValue(
-    resultRef as unknown as ReturnType<typeof openPushResult>,
-  );
+  const fallbackRef = createSnackFake();
+  vi.mocked(openPushFallbackPrompt).mockReturnValue(fallbackRef.observable);
+  const resultRef = createSnackFake();
+  vi.mocked(openPushResult).mockReturnValue(resultRef.observable);
+  const snack = { dismiss: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
       { provide: PushService, useValue: push },
+      { provide: SnackService, useValue: snack },
       {
         provide: AuthService,
         useValue: {
@@ -77,6 +74,7 @@ function setup() {
     closing,
     fallbackRef,
     resultRef,
+    snack,
   };
 }
 
@@ -296,14 +294,14 @@ describe('push-auto-enable', () => {
     });
 
     it('déconnexion pendant l’affichage du résultat : le message disparaît', async () => {
-      const { injector, isAuthenticated, resultRef } = setup();
+      const { injector, isAuthenticated, snack } = setup();
       await handlePromptAnswer(injector, Promise.resolve('granted'));
       TestBed.tick();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(resultRef.dismiss).toHaveBeenCalledTimes(1);
+      expect(snack.dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('déconnecté avant la réponse default : pas de repli', async () => {
@@ -393,13 +391,13 @@ describe('push-auto-enable', () => {
     });
 
     it('déconnexion pendant l’affichage : la proposition disparaît', async () => {
-      const { fallbackRef, isAuthenticated } = await openFallback();
+      const { snack, isAuthenticated } = await openFallback();
       TestBed.tick();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(fallbackRef.dismiss).toHaveBeenCalledTimes(1);
+      expect(snack.dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('« Activer » puis déconnexion en cours au résultat : aucun message', async () => {
@@ -413,15 +411,15 @@ describe('push-auto-enable', () => {
     });
 
     it('fermée puis déconnexion : plus rien à fermer', async () => {
-      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      const { push, fallbackRef, snack, isAuthenticated } =
+        await openFallback();
       TestBed.tick();
-      fallbackRef.dismiss();
-      fallbackRef.dismiss.mockClear();
+      fallbackRef.close();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(fallbackRef.dismiss).not.toHaveBeenCalled();
+      expect(snack.dismiss).not.toHaveBeenCalled();
       expect(push.enable).not.toHaveBeenCalled();
     });
   });
