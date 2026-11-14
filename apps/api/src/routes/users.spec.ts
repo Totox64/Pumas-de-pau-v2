@@ -994,4 +994,29 @@ describe('état de réinitialisation dans la liste des comptes (DF-020)', () => 
     expect(account.passwordResetRequestedAt).toBe('2026-11-14T09:00:00.000Z');
     expect(account.passwordResetLinkExpiresAt).toBeNull();
   });
+
+  it('PUT /users/:id ne lit que l’état du compte modifié (stateFor, pas states)', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const now = new Date();
+    await link(h, member, now, 60_000);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const states = vi.spyOn(PasswordResetRepository.prototype, 'states');
+    const stateFor = vi.spyOn(PasswordResetRepository.prototype, 'stateFor');
+
+    try {
+      const res = await admin(`/api/users/${member}`, json('PUT', BASE));
+
+      const { account } = (await res.json()) as { account: Listed };
+      expect(account.passwordResetLinkExpiresAt).toBe(
+        new Date(now.getTime() + 60_000).toISOString(),
+      );
+      expect(stateFor).toHaveBeenCalledWith(member, expect.any(String));
+      expect(states).not.toHaveBeenCalled();
+    } finally {
+      states.mockRestore();
+      stateFor.mockRestore();
+    }
+  });
 });

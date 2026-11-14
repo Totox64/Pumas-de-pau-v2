@@ -123,6 +123,28 @@ export class PasswordResetRepository {
     return result.meta.changes > 0;
   }
 
+  /** Pending request and still-valid link of one account. */
+  async stateFor(userId: string, now: string): Promise<PasswordResetState> {
+    const [request, link] = await Promise.all([
+      this.db
+        .prepare(
+          'SELECT requested_at FROM password_reset_requests WHERE user_id = ?',
+        )
+        .bind(userId)
+        .first<{ requested_at: string }>(),
+      this.db
+        .prepare(
+          'SELECT expires_at FROM password_reset_links WHERE user_id = ? AND expires_at > ?',
+        )
+        .bind(userId, now)
+        .first<{ expires_at: string }>(),
+    ]);
+    return {
+      requestedAt: request?.requested_at ?? null,
+      linkExpiresAt: link?.expires_at ?? null,
+    };
+  }
+
   /** Pending request and still-valid link per account id. */
   async states(now: string): Promise<Map<string, PasswordResetState>> {
     const [requests, links] = await Promise.all([

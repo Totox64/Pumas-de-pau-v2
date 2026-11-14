@@ -191,13 +191,11 @@ export const usersRoute = new Hono<AppEnv>()
           'Compte introuvable.',
         );
       const now = new Date();
-      const states = await new PasswordResetRepository(c.env.DB).states(
+      const reset = await new PasswordResetRepository(c.env.DB).stateFor(
+        id,
         now.toISOString(),
       );
-      return c.json(
-        { account: toAccountDto(updated, now, states.get(id)) },
-        200,
-      );
+      return c.json({ account: toAccountDto(updated, now, reset) }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
         return error(

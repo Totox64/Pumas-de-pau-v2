@@ -180,6 +180,36 @@ describe('PasswordResetRepository', () => {
     });
   });
 
+  describe('stateFor', () => {
+    it('rend la demande et le lien valable du seul compte visé', async () => {
+      const { repo, a } = await setup();
+      await repo.createLink(link(a.id, 'hash-a'));
+      await repo.recordRequest('a@x.fr', T0);
+      await repo.recordRequest('b@x.fr', T24);
+      expect(await repo.stateFor(a.id, T0)).toEqual({
+        requestedAt: T0,
+        linkExpiresAt: T24,
+      });
+    });
+
+    it('ignore un lien expiré (échéance exactement maintenant)', async () => {
+      const { repo, a } = await setup();
+      await repo.createLink(link(a.id, 'hash-a'));
+      expect(await repo.stateFor(a.id, T24)).toEqual({
+        requestedAt: null,
+        linkExpiresAt: null,
+      });
+    });
+
+    it('compte sans rien : les deux champs à null', async () => {
+      const { repo, b } = await setup();
+      expect(await repo.stateFor(b.id, T0)).toEqual({
+        requestedAt: null,
+        linkExpiresAt: null,
+      });
+    });
+  });
+
   it('states n’inclut pas un lien expiré', async () => {
     const { repo, a } = await setup();
     await repo.createLink(link(a.id, 'hash-1'));

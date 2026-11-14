@@ -269,6 +269,25 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM users WHERE id = ?')) {
       return (db.users.find((r) => r.id === a[0]) ?? null) as T | null;
     }
+    if (
+      sql.startsWith(
+        'SELECT requested_at FROM password_reset_requests WHERE user_id = ?',
+      )
+    ) {
+      const row = db.passwordResetRequests.find((r) => r.user_id === a[0]);
+      return (row ? { requested_at: row.requested_at } : null) as T | null;
+    }
+    if (
+      sql.startsWith(
+        'SELECT expires_at FROM password_reset_links WHERE user_id = ? AND expires_at > ?',
+      )
+    ) {
+      const [userId, at] = a as [string, string];
+      const row = db.passwordResetLinks.find(
+        (r) => r.user_id === userId && r.expires_at > at,
+      );
+      return (row ? { expires_at: row.expires_at } : null) as T | null;
+    }
     if (sql.startsWith('SELECT session_generation FROM users WHERE id = ?')) {
       const row = db.users.find((r) => r.id === a[0]);
       return (
