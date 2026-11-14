@@ -38,6 +38,7 @@ export function decideLoginPushAction(
  */
 export interface PushAutoEnableChunk {
   registerSilently(injector: Injector): Promise<void>;
+  /** `answer` rejects when the native prompt could not be requested. */
   handlePromptAnswer(
     injector: Injector,
     answer: Promise<NotificationPermission>,
@@ -74,8 +75,9 @@ export class PushLoginTrigger {
    * Never throws, never awaited. pushAvailable = SwPush.isEnabled &&
    * Notification and PushManager defined && !(iOS && !installed). 'prompt':
    * markAutoPromptOffered(), then Notification.requestPermission()
-   * synchronously (a throw or a non-promise result ends the attempt
-   * silently), then the chunk's handlePromptAnswer. 'register': the chunk's
+   * synchronously (a non-promise result ends the attempt silently; a throw
+   * is handed over as a rejected answer), then the chunk's
+   * handlePromptAnswer. 'register': the chunk's
    * registerSilently. No chunk loader provided: no action.
    */
   onLoginSucceeded(): void {
@@ -126,8 +128,9 @@ export class PushLoginTrigger {
     let request: unknown;
     try {
       request = Notification.requestPermission();
-    } catch {
-      return;
+    } catch (cause) {
+      // Handed over as a rejected answer: the chunk offers the fallback.
+      request = Promise.reject(cause);
     }
     // Old Safari only exposes the callback form and returns undefined.
     if (!isThenable(request)) return;

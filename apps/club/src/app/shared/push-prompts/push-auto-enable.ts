@@ -29,13 +29,17 @@ export async function registerSilently(injector: Injector): Promise<void> {
 /**
  * Outcome of the native prompt opened at login (DF-008): a "yes" registers
  * then confirms, a choice left open offers the fallback, a "no" does nothing.
+ * A rejected answer (prompt that could not open) counts as a refusal of the
+ * browser: the fallback applies while the permission stays 'default'.
  */
 export async function handlePromptAnswer(
   injector: Injector,
   answer: Promise<NotificationPermission>,
 ): Promise<void> {
   const push = injector.get(PushService);
-  const permission = effectiveAnswer(await answer);
+  const permission = effectiveAnswer(
+    await answer.catch((): NotificationPermission => 'denied'),
+  );
   push.refreshPermission();
   if (permission === 'granted') {
     if (!isSessionOpen(injector)) return;

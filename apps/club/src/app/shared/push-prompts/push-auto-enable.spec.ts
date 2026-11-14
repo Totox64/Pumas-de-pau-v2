@@ -182,6 +182,33 @@ describe('push-auto-enable', () => {
       expect(openPushFallbackPrompt).not.toHaveBeenCalled();
     });
 
+    it('fenêtre native en échec (réponse rejetée), permission restée « default » : proposition de repli ouverte, sans exception', async () => {
+      const { injector, push } = setup();
+      vi.stubGlobal('Notification', { permission: 'default' });
+
+      await expect(
+        handlePromptAnswer(injector, Promise.reject(new Error('blocked'))),
+      ).resolves.toBeUndefined();
+
+      expect(push.refreshPermission).toHaveBeenCalled();
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(push.register).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('fenêtre native en échec (réponse rejetée), permission refusée entre-temps : rien', async () => {
+      const { injector, push } = setup();
+      vi.stubGlobal('Notification', { permission: 'denied' });
+
+      await expect(
+        handlePromptAnswer(injector, Promise.reject(new Error('blocked'))),
+      ).resolves.toBeUndefined();
+
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+      expect(push.register).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
     it('denied : rien', async () => {
       const { injector, push } = setup();
       vi.stubGlobal('Notification', { permission: 'denied' });

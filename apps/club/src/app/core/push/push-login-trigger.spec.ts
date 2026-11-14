@@ -242,25 +242,44 @@ describe('PushLoginTrigger', () => {
     expect(loadChunk).not.toHaveBeenCalled();
   });
 
-  it.each([
+  it('demande de permission qui renvoie undefined (ancien Safari) : aucune exception, marqueur posé, module non appelé', async () => {
+    const { trigger, chunk, loadChunk } = setup({
+      requestPermission: () => undefined,
+    });
+
+    expect(() => trigger.onLoginSucceeded()).not.toThrow();
+    await flushPendingTasks();
+
+    expect(wasAutoPromptOffered()).toBe(true);
+    expect(loadChunk).not.toHaveBeenCalled();
+    expect(chunk.handlePromptAnswer).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => unknown]>([
     [
       'lève',
       () => {
         throw new Error('blocked');
       },
     ],
-    ['renvoie undefined', () => undefined],
+    ['rejette', () => Promise.reject(new Error('blocked'))],
   ])(
-    'demande de permission qui %s : aucune exception, marqueur posé, module non appelé',
+    'demande de permission qui %s : aucune exception, marqueur posé, échec transmis au module (repli)',
     async (_, requestPermission) => {
-      const { trigger, chunk, loadChunk } = setup({ requestPermission });
+      const { trigger, chunk } = setup({ requestPermission });
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
 
       expect(() => trigger.onLoginSucceeded()).not.toThrow();
       await flushPendingTasks();
 
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
       expect(wasAutoPromptOffered()).toBe(true);
-      expect(loadChunk).not.toHaveBeenCalled();
-      expect(chunk.handlePromptAnswer).not.toHaveBeenCalled();
+      expect(chunk.handlePromptAnswer).toHaveBeenCalledTimes(1);
+      await expect(chunk.handlePromptAnswer.mock.calls[0][1]).rejects.toThrow(
+        'blocked',
+      );
     },
   );
 
