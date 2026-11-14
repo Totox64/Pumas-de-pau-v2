@@ -28,7 +28,7 @@ Le besoin est un **volet** validé par l'`officiel-admin`, seul propriétaire
 convention technique
 [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)),
 avec deux notifications push
-([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
+([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)).
 Cohérent avec
 [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach) :
 le nominatif des réponses n'est jamais public, réservé à l'admin (candidats)
@@ -498,7 +498,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (volet officiels validé par l'`officiel-admin`),
   [DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable)
   (écran Officiels, activité, validité),
-  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
+  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (push).
 - Décisions techniques :
   [DT-042](../decisions/decisions-techniques.md#dt-042-convention--volet--dévènement--satellite-porteur-de-sa-validation)

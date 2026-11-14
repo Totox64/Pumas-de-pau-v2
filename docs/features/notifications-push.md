@@ -12,7 +12,7 @@ métier l'utilisent : « nouveau compte » (vers les `bureau-admin`),
 ## Pourquoi
 Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
 métier héritent des règles plutôt que de les improviser
-([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
+([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)).
 Le premier émetteur métier répond au besoin du bureau d'être alerté qu'un compte
 attend ses rôles
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)) ;
@@ -550,7 +550,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 
 ## Références
 - Décisions fonctionnelles :
-  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
+  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (opt-in, désabonnement, garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
   (notification du bureau à l'inscription, premier émetteur),

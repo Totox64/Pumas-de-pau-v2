@@ -147,23 +147,26 @@ pas l'historique du raisonnement.
 - **Impact** : noms des retenus visibles par quiconque voit le match une fois verrouillé ; détail
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
-### [DF-008] Notifications push opt-in
-- 2026-09-25 · actée · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
+### [DF-008] Notifications push activées à la connexion
+- 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
   notification du bureau à l'inscription (DF-009) et les deux notifications du volet
-  officiels des matchs (DF-010). Opt-in explicite par appareil depuis
-  `/notifications` (menu de compte) ; désabonnement en un clic. La déconnexion désabonne
-  aussi l'appareil (best effort, sans jamais bloquer la déconnexion). Jamais de nominatif
-  de mineur dans le titre ou le corps d'une notification (prolonge DF-006). Catégories de
-  notification différées : seul un champ `type` transite, non filtré côté utilisateur.
-- **Pourquoi** : poser le canal (opt-in, désabonnement, garde-fou RGPD) indépendamment des
-  émetteurs métier, pour que chacun hérite des règles plutôt que de les improviser ; sur
-  un appareil partagé, le compte suivant ne doit pas recevoir les notifications du
+  officiels des matchs (DF-010). À chaque connexion réussie depuis `/login`, l'appareil
+  est réabonné sans message si la permission est déjà accordée (rattaché au compte
+  connecté) ; sinon la fenêtre native du navigateur s'ouvre une fois par appareil, avec un
+  repli « Activer » si elle n'a pas pu s'ouvrir. Un message confirme l'activation après un
+  oui seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par
+  l'appareil (plus de réabonnement automatique tant que personne ne réactive). La
+  déconnexion désabonne l'appareil (best effort, sans bloquer). Jamais de nominatif de
+  mineur (prolonge DF-006) ; seul un champ `type` transite.
+- **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
+  démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du
   précédent.
-- **Écarté** : opt-in par compte (moins précis qu'un opt-in par appareil, un compte peut
-  avoir plusieurs appareils) ; catégories filtrables (YAGNI, émetteurs peu nombreux et ciblés).
-- **Impact** : tout futur émetteur doit respecter l'absence de nominatif de mineur et
-  n'a pas de granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
+- **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
+  reproposer à chaque connexion ; désactivation valable jusqu'à la prochaine connexion ;
+  opt-in par compte ; catégories filtrables (YAGNI).
+- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur et n'a pas de
+  granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
 - 2026-10-07 · actée · liens : DF-008, DT-032, DT-038, DT-043 · arbitrage humain

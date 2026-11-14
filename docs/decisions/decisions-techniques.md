@@ -649,23 +649,25 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-10-11) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-14) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DF-008 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
-  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par compte au plus (le plus ancien évincé),
-  purge en cascade et sur 404/410, jamais sur 403 (rotation de paire = purge
-  manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine
-  sur frontière de point), 2048 caractères, clés aux tailles exactes, aucune
-  redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`). Logs sans
-  endpoint complet (DT-006). Front : prompt hors délai, abonnement borné à 15 s.
+  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par
+  compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403.
+  Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine sur frontière de
+  point), 2048 caractères, clés aux tailles exactes, aucune redirection suivie. Auto-test :
+  1 envoi par compte / 10 s (KV `CACHE`). Logs sans endpoint complet (DT-006). Front : prompt hors délai ; permission demandée dans le clic de
+  connexion, avant tout chargement différé ; abonnement borné à 15 s dès que le service
+  worker contrôle la page ; marqueurs « déjà proposé » et « désactivé volontairement » en
+  `localStorage` par appareil.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
   posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
-  partagé ; risque accepté : déni silencieux si un endpoint fuite, contenu jamais exposé).
-- **Impact** : nouveau push service = liste à étendre ; `/notifications` lazy (DT-022) ;
-  après rotation, appareils muets jusqu'à leur auto-test.
+  partagé ; risque accepté : déni silencieux si un endpoint fuite).
+- **Impact** : nouveau push service = liste à étendre ; `/notifications` et l'activation
+  automatique lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
 - 2026-10-07 · actée (révisée 2026-10-23) · liens : DT-006, DT-032, DT-048, DF-009
