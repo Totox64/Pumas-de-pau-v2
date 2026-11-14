@@ -168,10 +168,10 @@ export const authRoute = new Hono<AppEnv>()
       );
     }
 
-    // Before the session: a failure leaves no session and no cookie. A
-    // successful login cancels any pending reset request and link (DF-020).
+    // Everything below runs before the session: a failure leaves no session
+    // and no cookie. A successful login cancels any pending reset request and
+    // link (DF-020).
     await new PasswordResetRepository(c.env.DB).clearForUser(user.id);
-    // Loaded before the session: a failure leaves no session and no cookie.
     const effective = await EffectiveDiplomas.load(c.env.DB);
     const sessionId = await createSession(c.env.SESSIONS, user);
     await setSessionCookie(c, sessionId);

@@ -730,6 +730,7 @@ describe('POST /users/:id/password-reset-link (DF-020)', () => {
     const res = await create(admin, 'inconnu');
 
     expect(res.status).toBe(404);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toMatchObject({
       error: { code: 'USER_NOT_FOUND' },
     });
@@ -740,7 +741,10 @@ describe('POST /users/:id/password-reset-link (DF-020)', () => {
     const h = harness();
     const member = await seed(h.repo, 'membre@x.fr', []);
 
-    expect((await create(h.client(), member)).status).toBe(401);
+    const res = await create(h.client(), member);
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(h.db.passwordResetLinks).toHaveLength(0);
   });
 
@@ -754,6 +758,7 @@ describe('POST /users/:id/password-reset-link (DF-020)', () => {
       const res = await create(await loginAs(h, 'autre@x.fr'), member);
 
       expect(res.status).toBe(403);
+      expect(res.headers.get('cache-control')).toBe('no-store');
       expect(h.db.passwordResetLinks).toHaveLength(0);
     },
   );

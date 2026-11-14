@@ -209,6 +209,10 @@ export const usersRoute = new Hono<AppEnv>()
       throw err;
     }
   })
+  .use('/users/:id/password-reset-link', async (c, next) => {
+    await next();
+    c.res.headers.set('cache-control', 'no-store');
+  })
   .post(
     '/users/:id/password-reset-link',
     requireRole('bureau-admin'),
@@ -230,7 +234,6 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      c.header('cache-control', 'no-store');
       const body: PasswordResetLinkResponse = {
         token,
         expiresAt: expiresAt.toISOString(),
