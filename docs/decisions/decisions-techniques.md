@@ -1094,8 +1094,8 @@ courant**, pas l'historique du raisonnement.
   `no-restricted-imports` interdit `@angular/material/snack-bar` hors de ce
   dossier. Aspect de la maquette Notifications : fond `--black`, texte blanc,
   filet or de 3 px à gauche, ombre `--shadow-float`, actions et croix « Fermer »
-  or. Icône selon le type : `success` coche or, `question` icône Material
-  fournie par l'appelant, `info` et `error` aucune (Material, DT-030).
+  or. Icône selon le type (`<mat-icon>`, DT-030) : `success` coche or,
+  `question` icône fournie par l'appelant, `info` et `error` aucune.
 - **Pourquoi** : le rendu M3 par défaut sort de la charte et chaque écran
   habillait sa snack-bar à sa façon.
 - **Écarté** : tokens Material dans le thème global (icône non garantie, deux
