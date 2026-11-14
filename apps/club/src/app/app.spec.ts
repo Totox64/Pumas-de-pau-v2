@@ -246,7 +246,7 @@ describe('App — configuration applicative', () => {
 });
 
 describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', () => {
-  it('affiche le lockup du club, lié à l’accueil (charte §E)', async () => {
+  it('affiche le lockup du club, lié à / (charte §E)', async () => {
     configureShell({ compact: false });
     const fixture = await render();
     const logo = q<HTMLImageElement>(
@@ -259,13 +259,10 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
   });
 
   it('rend la navigation en ligne, sans menu latéral ni hamburger', async () => {
-    configureShell({ compact: false });
+    configureShell({ compact: false, user: COACH });
     const fixture = await render();
     expect(
       q(fixture, 'mat-toolbar nav[data-testid="session-nav"]'),
-    ).toBeTruthy();
-    expect(
-      q(fixture, 'nav[data-testid="session-nav"] a[routerLink="/"]'),
     ).toBeTruthy();
     expect(q(fixture, 'mat-sidenav')).toBeFalsy();
     expect(q(fixture, MENU_BUTTON)).toBeFalsy();
@@ -363,7 +360,7 @@ describe('App — format étendu (≥ 960 px) : barre haute, liens en ligne', ()
 
 describe('App — format compact (< 960 px) : hamburger + menu latéral', () => {
   it('rend le hamburger et un menu latéral fermé, sans navigation en ligne', async () => {
-    configureShell({ compact: true });
+    configureShell({ compact: true, user: COACH });
     const fixture = await render();
     expect(q(fixture, MENU_BUTTON)).toBeTruthy();
     expect(q(fixture, 'mat-sidenav')).toBeTruthy();
@@ -391,7 +388,7 @@ describe('App — format compact (< 960 px) : hamburger + menu latéral', () => 
   });
 
   it('lie le hamburger au tiroir (aria-controls) et libellise le landmark du menu', async () => {
-    configureShell({ compact: true });
+    configureShell({ compact: true, user: COACH });
     const fixture = await render();
     const drawerId = q(fixture, 'mat-sidenav')?.getAttribute('id');
     expect(drawerId).toBeTruthy();
@@ -601,25 +598,28 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('masque « Accueil » pour un compte portant un rôle, le garde pour un visiteur et un compte sans rôle', async () => {
-      configureShell({ compact });
-      let fixture = await render();
-      expect(q(fixture, '[data-testid="nav-home"]')).toBeTruthy();
-
-      TestBed.resetTestingModule();
-      configureShell({ compact, user: NO_ROLE });
-      fixture = await render();
-      expect(q(fixture, '[data-testid="nav-home"]')).toBeTruthy();
-
-      for (const user of [ADMIN, COACH, OFFICIAL]) {
+    it('n’affiche aucun bloc de navigation vide pour un visiteur ni un compte sans rôle', async () => {
+      for (const user of [null, NO_ROLE]) {
         TestBed.resetTestingModule();
         configureShell({ compact, user });
-        fixture = await render();
-        expect(q(fixture, '[data-testid="nav-home"]')).toBeFalsy();
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="session-nav"]')).toBeFalsy();
       }
     });
 
-    it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à l’accueil', async () => {
+    it('n’affiche aucune entrée « Accueil », quelle que soit la session', async () => {
+      for (const user of [null, NO_ROLE, ADMIN, COACH, OFFICIAL]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-home"]')).toBeFalsy();
+        expect(
+          q(fixture, '[data-testid="session-nav"] a[routerLink="/"]'),
+        ).toBeFalsy();
+      }
+    });
+
+    it('la déconnexion appelle AuthService.logout(), referme le menu et ramène à /', async () => {
       const { auth } = configureShell({ compact, user: COACH });
       const fixture = await render();
       const router = TestBed.inject(Router);

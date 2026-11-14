@@ -55,7 +55,7 @@ describe('guestGuard', () => {
     expect(await runGuard(new FakeAuthService())).toBe(true);
   });
 
-  it('renvoie un compte connecté vers l’accueil', async () => {
+  it('renvoie un compte connecté vers /', async () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
     const result = (await runGuard(fake)) as UrlTree;
@@ -71,7 +71,7 @@ describe('guestGuard', () => {
     expect(result.toString()).toBe('/evenements?vue=mois');
   });
 
-  it('ignore un retour dangereux et renvoie vers l’accueil', async () => {
+  it('ignore un retour dangereux et renvoie vers /', async () => {
     const fake = new FakeAuthService();
     fake.authenticated = true;
     const result = (await runGuard(fake, {

@@ -89,7 +89,7 @@ dans les actions de l'en-tête :
   uniquement.
 - Encart « déjà installée » (`estInstallee()`) : remplace intégralement
   sélecteur, encarts et guide par un message + icône de l'app
-  (`pumas-icone.svg`) + lien retour accueil.
+  (`pumas-icone.svg`) + lien « Retour » (vers `/`).
 
 ### Type et constantes partagés (`apps/club/src/app/core/pwa/installation-guide.ts`)
 Le type `Os` (`'android' | 'ios'`), la liste `OS_GUIDES`, la garde `isOs`

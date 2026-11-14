@@ -91,12 +91,18 @@ export class App {
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /**
-   * Events screen: any role. Such an account lands on it from `/` and does
-   * not see the "Accueil" entry (DF-013).
-   */
+  /** Events screen: any role. Such an account lands on it from `/` (DF-013). */
   protected readonly canSeeEvents = computed(
     () => this.auth.roles().length > 0,
+  );
+
+  /**
+   * At least one navigation entry is visible: otherwise the navigation block
+   * is not rendered at all (no empty landmark for a visitor or an account
+   * without a role).
+   */
+  protected readonly hasNavigation = computed(
+    () => this.canSeeEvents() || this.isBureauAdmin() || this.isOfficialAdmin(),
   );
 
   /** URL of the current page, updated after every navigation. */
@@ -219,7 +225,7 @@ export class App {
   /** Failure of the last logout (the session may survive). */
   protected readonly logoutError = signal<string | null>(null);
 
-  /** Logout: clears the session, closes the menu, returns to the home page. */
+  /** Logout: clears the session, closes the menu, returns to `/` (→ `/login`). */
   protected logout(): void {
     if (this.loggingOut()) return;
     this.loggingOut.set(true);

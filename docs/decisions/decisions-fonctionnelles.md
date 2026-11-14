@@ -176,7 +176,7 @@ pas l'historique du raisonnement.
   « Sans rôle ». Environ une notification par fenêtre de 10 min, consommée seulement
   s'il existe au moins un destinataire ; KV en échec = pas d'envoi. L'inscrit lit
   « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
-  d'accueil).
+  de la page `/en-attente`).
 - **Pourquoi** : un compte sans rôle est invisible du bureau tant que personne n'ouvre
   la page comptes ; l'inscription étant publique, la fenêtre limite l'exposition à
   environ six pushs par heure (best effort).
@@ -234,7 +234,7 @@ pas l'historique du raisonnement.
 ### [DF-012] Profil en self-service : « Mon profil », contacts parents des mineurs
 - 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011 · arbitrage humain
 - **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
-  menu du compte et le bandeau d'accueil d'un compte sans rôle ; chacun ne voit que le sien.
+  menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
   Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
   Lecture seule : rôles, catégorie, équipes, licence, diplômes (périmés affichés avec leur statut).
@@ -250,22 +250,24 @@ pas l'historique du raisonnement.
   self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
-### [DF-013] Accueil provisoire : atterrissage sur les événements, rôle `joueur` retiré
-- 2026-10-23 · actée · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
-- **Décision** : tant que la page d'accueil n'est pas développée, tout compte portant au moins un
-  rôle qui ouvre `/` atterrit sur `/evenements` ; l'entrée de menu « Accueil » lui est masquée.
-  Le visiteur et le compte sans rôle restent sur `/` (page de bienvenue, bandeau d'attente des
-  accès). Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements qui le
-  concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un compte
-  qui ne portait que lui devient sans rôle).
-- **Pourquoi** : l'accueil actuel n'apporte rien ; les événements sont l'écran utile de chacun ;
-  un rôle sans fonction n'a pas d'écran où atterrir.
-- **Écarté** : supprimer la route `/` (le compte sans rôle y perd son bandeau) ; ouvrir les
-  événements au `joueur` avec un périmètre vide (écran sans contenu) ; garder ses attributions en
-  sommeil (perdues au premier enregistrement du compte, état incohérent).
-- **Impact** : provisoire, à défaire quand l'accueil sera conçu ; réintroduire `joueur` demande
-  une migration (CHECK de `user_roles`), une réattribution par le bureau et un arbitrage de son
-  accès aux événements (ouverts à tout rôle par défaut).
+### [DF-013] Pas d'accueil dans l'espace club : atterrissage selon la session, rôle `joueur` retiré
+- 2026-10-23 · actée (révisée 2026-11-14) · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
+- **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
+  vers `/login`, tout compte portant au moins un rôle vers `/evenements`, le compte sans rôle
+  vers `/en-attente` (page réservée, bandeau d'attente des accès). Aucune entrée de menu
+  « Accueil ». Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements
+  qui le concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un
+  compte qui ne portait que lui devient sans rôle).
+- **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
+  utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
+  bureau ; un rôle sans fonction n'a pas d'écran où atterrir.
+- **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
+  `/profil` (bandeau mêlé au profil) ; ouvrir les événements au `joueur` avec un périmètre vide
+  (écran sans contenu) ; garder ses attributions en sommeil (perdues au premier enregistrement
+  du compte, état incohérent).
+- **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; réintroduire
+  `joueur` demande une migration (CHECK de `user_roles`), une réattribution par le bureau et un
+  arbitrage de son accès aux événements (ouverts à tout rôle par défaut).
 
 ### [DF-014] Accueil de la vitrine : quatre zones, agenda public sur sept jours
 - 2026-10-31 · actée · liens : DF-001, DT-007, DT-049, DT-050, DT-051 · arbitrage humain

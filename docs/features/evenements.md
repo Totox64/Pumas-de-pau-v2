@@ -9,8 +9,8 @@ et `officiel-admin` consultent les matchs et gèrent les officiels. Un match
 est découpé en **volets** validés par leur rôle propriétaire : le volet
 officiels, validé par l'`officiel-admin`, garde le match « à valider » tant
 qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
-Tant que la page d'accueil de l'espace club n'est pas développée, c'est aussi
-l'écran d'atterrissage de tout compte avec un rôle (voir « Écran front »).
+C'est aussi l'écran d'atterrissage de tout compte avec un rôle (voir « Écran
+front »).
 Les événements sont **publics par défaut** : ceux des sept jours à partir
 d'aujourd'hui (ceux du jour même inclus, terminés ou non) alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
 marqués **privés** (voir « Agenda public »). Les événements publics des douze
@@ -102,7 +102,7 @@ formulaire).
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
 `apps/api/src/routes/events.ts`, monté sous `basePath('/api')`. Toutes les
 routes exigent **au moins un rôle** (`requireAnyRole(...ROLES)`,
-[DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)) — DT-006 (autorisation côté
+[DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)) — DT-006 (autorisation côté
 serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 (besoin, réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
@@ -238,10 +238,9 @@ vérifié **avant** le garde-fou existant joueurs/comptes rattachés. Voir
 ## Écran front
 `apps/club/src/app/pages/events/**`, route `/evenements` protégée par
 `roleGuard(ROLES)` (garde à liste : un seul rôle suffit, alignée sur
-`requireAnyRole` côté API). Le `landingGuard` de la route `/` y renvoie tout
+`requireAnyRole` côté API). Le `landingRedirect` de la route `/` y renvoie tout
 compte avec un rôle (DF-013), y compris après connexion ; entrée
-de menu « Événements » affichée dès que le compte porte un rôle (et
-l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events/events.service.ts`
+de menu « Événements » affichée dès que le compte porte un rôle. Consomme `apps/club/src/app/core/events/events.service.ts`
 (`EventsService`, appels HTTP `withCredentials`).
 
 | Composant | Rôle |
@@ -484,8 +483,8 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
-  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)
-  (événements ouverts à tout rôle, atterrissage provisoire sur `/evenements`),
+  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)
+  (événements ouverts à tout rôle, atterrissage sur `/evenements`),
   [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
   (agenda public, événements publics par défaut),
   [DF-015](../decisions/decisions-fonctionnelles.md#df-015-calendrier-de-la-vitrine--vue-mois-des-événements-publics)
@@ -539,4 +538,4 @@ l'entrée « Accueil » alors masquée). Consomme `apps/club/src/app/core/events
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-11-01
+2026-11-14
