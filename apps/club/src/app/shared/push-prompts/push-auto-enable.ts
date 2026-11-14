@@ -108,8 +108,10 @@ function isSessionOpen(injector: Injector): boolean {
 
 /**
  * Dismisses the snack-bar as soon as the session closes. The watcher stops
- * when the snack-bar closes (whatever the reason, replacement included), so
- * the global dismiss never closes another message.
+ * once the snack-bar has finished closing (whatever the reason, replacement
+ * included). A replaced snack-bar completes only after its exit animation
+ * (about 200 ms): a logout in that window would dismiss the replacement too,
+ * which is accepted as no message opens at logout.
  */
 function dismissOnLogout(injector: Injector, snack: Observable<void>) {
   const auth = injector.get(AuthService);

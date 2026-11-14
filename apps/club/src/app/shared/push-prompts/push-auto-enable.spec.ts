@@ -376,7 +376,8 @@ describe('push-auto-enable', () => {
     });
 
     it('« Activer » puis déconnexion avant le résultat : aucun message', async () => {
-      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      const { push, fallbackRef, snack, isAuthenticated } =
+        await openFallback();
       let resolveEnable: (enabled: boolean) => void = () => undefined;
       push.enable.mockReturnValue(
         new Promise<boolean>((resolve) => (resolveEnable = resolve)),
@@ -386,8 +387,10 @@ describe('push-auto-enable', () => {
       isAuthenticated.set(false);
       resolveEnable(true);
       await flushPendingTasks();
+      TestBed.tick();
 
       expect(openPushResult).not.toHaveBeenCalled();
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('déconnexion pendant l’affichage : la proposition disparaît', async () => {
@@ -408,6 +411,18 @@ describe('push-auto-enable', () => {
       await flushPendingTasks();
 
       expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('résultat fermé puis déconnexion : plus rien à fermer', async () => {
+      const { injector, resultRef, snack, isAuthenticated } = setup();
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+      TestBed.tick();
+      resultRef.close();
+
+      isAuthenticated.set(false);
+      TestBed.tick();
+
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('fermée puis déconnexion : plus rien à fermer', async () => {

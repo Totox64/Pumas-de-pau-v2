@@ -99,6 +99,16 @@ describe('SnackService', () => {
     await expect(emitted).resolves.toBeUndefined();
   });
 
+  it("se ferme au clic sur l'action", async () => {
+    snack.show({ kind: 'info', message: 'Info.', action: 'Voir' });
+
+    (await button('Voir')).click();
+
+    await vi.waitFor(() =>
+      expect(document.querySelector(CONTAINER)).toBeNull(),
+    );
+  });
+
   it("émet de façon synchrone au clic sur l'action (geste utilisateur)", async () => {
     const next = vi.fn();
     snack
