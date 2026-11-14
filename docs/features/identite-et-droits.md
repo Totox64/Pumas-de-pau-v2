@@ -66,9 +66,9 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `VALIDATION_ERROR`, `USER_NOT_FOUND`, `NOT_FOUND`, `LICENCE_ALREADY_USED`,
 `SELF_DEMOTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`, `RESET_LINK_INVALID`.
 
-La création du lien par le bureau est `POST /users/:id/password-reset-link`
-et l'abandon d'une demande `DELETE /users/:id/password-reset-request`
-(`bureau-admin`, voir [`comptes.md`](comptes.md)).
+Le bureau crée un lien par `POST /users/:id/password-reset-link` et ignore une
+demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
+[`comptes.md`](comptes.md)).
 
 ## Comportement clé
 
