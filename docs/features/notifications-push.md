@@ -119,8 +119,11 @@ l'onglet était caché.
 ### Activation à la connexion (DF-008)
 À chaque connexion réussie, `Login` appelle `PushLoginTrigger.onLoginSucceeded()`
 (`apps/club/src/app/core/push/push-login-trigger.ts`) juste avant de naviguer,
-encore dans le geste du clic : Firefox et Safari n'ouvrent la fenêtre native
-que dans un geste utilisateur. Le déclencheur ne rejette jamais, n'est jamais
+dans le rappel de la réponse HTTP de connexion et non dans le clic lui-même :
+Firefox et Safari n'ouvrent la fenêtre native que pendant l'activation
+utilisateur transitoire qui suit le clic, donc seulement si la réponse arrive
+assez vite ; sinon (notamment Safari/iOS) seul le message de repli s'applique.
+Le déclencheur ne rejette jamais, n'est jamais
 attendu et ne bloque jamais la connexion.
 
 Décision (`decideLoginPushAction`), lignes évaluées dans l'ordre :

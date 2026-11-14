@@ -658,9 +658,9 @@ courant**, pas l'historique du raisonnement.
   (rotation de paire = purge manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
   et Apple (sous-domaine sur frontière de point), 2048 caractères, clés aux tailles
   exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`).
-  Logs sans endpoint complet (DT-006). Front : permission demandée dans le clic de
-  connexion (hors délai, avant tout chargement différé) ; service worker attendu 60 s
-  au plus, puis abonnement borné à 15 s ; marqueurs d'appareil en `localStorage`.
+  Logs sans endpoint complet (DT-006). Front : permission demandée à la réponse de connexion,
+  hors délai, avant tout chargement différé (fenêtre native si l'activation du clic dure
+  encore, sinon repli) ; SW attendu 60 s, abonnement borné à 15 s ; marqueurs en `localStorage`.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal

@@ -121,7 +121,9 @@ export class PushLoginTrigger {
   /**
    * The marker is set first: the prompt is offered at most once per device,
    * even if the browser refuses to open it. The request leaves synchronously,
-   * within the login click's gesture, before any chunk loading.
+   * before any chunk loading, to stay within the transient user-activation
+   * window that follows the login click if the response came back fast
+   * enough; otherwise the browser does not open it and the fallback applies.
    */
   private prompt(loadChunk: () => Promise<PushAutoEnableChunk>): void {
     markAutoPromptOffered();

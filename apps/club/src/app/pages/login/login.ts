@@ -71,8 +71,11 @@ export class Login {
     this.auth.login({ email, password }).subscribe({
       next: () => {
         this.submitting.set(false);
-        // Before the navigation, still within the click's gesture: the
-        // native prompt only opens there on Firefox and Safari (DF-008).
+        // Before the navigation, in the login response callback (not in the
+        // click): Firefox and Safari only open the native prompt within the
+        // transient user-activation window that follows the click, so only
+        // if the response is fast enough; otherwise (notably Safari/iOS) the
+        // fallback takes over (DF-008).
         try {
           this.pushTrigger.onLoginSucceeded();
         } catch {
