@@ -472,7 +472,7 @@ describe('push-auto-enable avec la vraie snack-bar', () => {
     // no other spec file can receive it.
     const actual =
       await vi.importActual<typeof import('./push-prompts')>('./push-prompts');
-    vi.mocked(openPushFallbackPrompt).mockImplementation(
+    vi.mocked(openPushFallbackPrompt).mockImplementationOnce(
       actual.openPushFallbackPrompt,
     );
     const isAuthenticated = signal(true);
