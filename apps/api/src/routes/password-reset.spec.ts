@@ -207,11 +207,16 @@ describe('POST /auth/password-reset/check (DF-020)', () => {
     const userId = await h.createAccount();
 
     const unknown = generateResetToken();
-    const expired = await h.seedLink(userId, { expiresInMs: -1000 });
     const consumed = await h.seedLink(userId);
     await reset(h, { token: consumed, newPassword: 'nouveau-mdp-1' });
     const replaced = await h.seedLink(userId);
     await h.seedLink(userId);
+    // Last seeding step: nothing purges it afterwards.
+    const otherUserId = await h.createAccount('autre@example.com');
+    const expired = await h.seedLink(otherUserId, { expiresInMs: -1000 });
+    expect(h.db.passwordResetLinks.some((l) => l.user_id === otherUserId)).toBe(
+      true,
+    );
 
     const responses = await Promise.all(
       [unknown, expired, consumed, replaced].map((token) =>
@@ -241,6 +246,7 @@ describe('POST /auth/password-reset/check (DF-020)', () => {
     ['caractère hors alphabet', (t: string) => 'a+b' + t.slice(3)],
     ['nombre', () => 12345],
     ['absent', () => undefined],
+    ['chaîne vide', () => ''],
   ])(
     'jeton abîmé (%s) : 400 RESET_LINK_INVALID sans requête D1',
     async (_label, damage) => {
@@ -312,6 +318,23 @@ describe('POST /auth/password-reset (DF-020)', () => {
       },
     });
     expect((await check(h, { token })).status).toBe(200);
+  });
+
+  it('jeton abîmé (espace en fin) : 400 RESET_LINK_INVALID sans requête D1', async () => {
+    const h = harness();
+    const token = await h.seedLink(await h.createAccount());
+    const spy = vi.spyOn(PasswordResetRepository.prototype, 'findValidLink');
+
+    const res = await reset(h, {
+      token: token + ' ',
+      newPassword: 'nouveau-mdp-1',
+    });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: 'RESET_LINK_INVALID' },
+    });
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('mot de passe de 8 caractères accepté', async () => {
