@@ -75,13 +75,14 @@ Deux méthodes d'activation :
   qui décide seule de l'abonnement. Enchaîne `GET /push/cle-publique` → attente
   du service worker → création de l'abonnement (`SwPush.requestSubscription`),
   puis lève le marqueur « désactivé volontairement » de l'appareil (§ Marqueurs
-  d'appareil).
+  d'appareil). Renvoie `true` une fois enregistré, `false` si l'activation a
+  été annulée (§ Annulation d'une activation en cours).
 - `enable()` : demande d'abord la permission
   (`Notification.requestPermission()`, appelée de façon synchrone dans le geste
   utilisateur et hors de tout délai, sautée si déjà `granted`) puis appelle
   `register()`. Renvoie `true` une fois enregistré, `false` si la permission
-  est refusée ou le prompt fermé sans choix (aucune erreur, `state` reflétant
-  seul le résultat).
+  est refusée, le prompt fermé sans choix ou l'activation annulée (aucune
+  erreur, `state` reflétant seul le résultat).
 
 **Attente du service worker** (jeton `SERVICE_WORKER_CONTROL`, au plus
 `SERVICE_WORKER_CONTROL_TIMEOUT_MS` = 60 s) : `SwPush` n'atteint
@@ -107,7 +108,23 @@ appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
 est toujours re-levée.
 
 `disable()` fait l'inverse (`DELETE /push/abonnement` puis
-`SwPush.unsubscribe()`). `sendTest()` poste `POST /push/test` avec l'endpoint
+`SwPush.unsubscribe()`), après avoir attendu une activation en cours (bornée
+à 3 s, `UNSUBSCRIBE_TIMEOUT_MS`) puis l'avoir annulée si elle tourne encore.
+
+**Annulation d'une activation en cours** : `disable()`,
+`unsubscribeOnLogout()` et `unsubscribeLocally()` annulent l'activation en
+vol (compteur de génération) et libèrent la promesse partagée, si bien qu'un
+`register()` ultérieur (ex. connexion du compte suivant) repart d'une nouvelle
+tentative. Revérifiée après chaque étape (clé publique, service worker,
+abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
+« désactivé volontairement » et l'endpoint enregistré, désabonne le navigateur
+de l'abonnement créé et, si le PUT était déjà accepté, envoie un
+`DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
+nettoyage est sauté si une activation plus récente est en cours ou a
+enregistré le même endpoint (abonnement partagé du navigateur). L'activation
+annulée résout `false`, sans erreur ni message.
+
+`sendTest()` poste `POST /push/test` avec l'endpoint
 courant ; un `404` signale au front un abonnement déjà purgé côté serveur
 (§ Purge).
 
@@ -148,10 +165,12 @@ Material (DT-022). Après réponse :
 - **oui** (`granted`) : `register()` puis message « Notifications activées sur
   cet appareil. » ou, en cas d'échec, « Les notifications n'ont pas pu être
   activées sur cet appareil. », avec l'action « Gérer » (→ `/notifications`),
-  disparu après 4 s ;
+  disparu après 4 s ; aucun message si l'activation est annulée entre-temps
+  (désactivation ou déconnexion) ;
 - **fermée sans choix, ou fenêtre non ouverte** (permission restée `default`,
   y compris un `denied` renvoyé par un navigateur qui refuse d'ouvrir la
-  fenêtre hors geste) : message de repli « Activer les notifications sur cet
+  fenêtre hors geste, et une demande de permission qui lève ou rejette, traitée
+  comme ce refus) : message de repli « Activer les notifications sur cet
   appareil ? » avec « Activer » et « Fermer », **sans durée**. « Activer » appelle
   `enable()` dans son propre clic (qui ouvre la fenêtre native), puis affiche
   le message de résultat ;
@@ -179,7 +198,8 @@ Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
 Sur un appareil partagé, le compte suivant ne doit pas hériter des
 notifications du précédent (DF-008). `logout()` désabonne donc **d'abord**
 cet appareil, tant que la session est encore valide pour le `DELETE`, puis
-ferme la session : attend d'abord une activation en cours (bornée à 3 s), lit
+ferme la session : attend d'abord une activation en cours (bornée à 3 s) puis
+l'annule si elle tourne encore (§ Annulation d'une activation en cours), lit
 l'abonnement réel via `SwPush.subscription` (le signal `state` peut ne pas
 encore l'avoir reçu), appelle
 `DELETE /push/abonnement { endpoint }`, puis `SwPush.unsubscribe()` — chaque
@@ -215,7 +235,8 @@ appareils : seuls la déconnexion de l'appareil ou la purge 404/410 les retirent
 Une déconnexion **forcée** (session déjà révoquée côté serveur, ex. l'appelant
 vient de modifier ses propres rôles — voir [`comptes.md`](comptes.md), DT-032)
 n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
-puis lance `PushService.unsubscribeLocally()` **sans l'attendre** — un
+puis lance `PushService.unsubscribeLocally()` **sans l'attendre** — qui annule
+l'activation en cours puis fait un
 `SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
 rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
 est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
