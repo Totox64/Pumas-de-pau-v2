@@ -1,17 +1,21 @@
 import { Route } from '@angular/router';
 import { ROLES } from '@pumas/shared-contracts';
 import { authGuard } from './core/auth/auth.guard';
+import { awaitingAccessGuard } from './core/auth/awaiting-access.guard';
 import { guestGuard } from './core/auth/guest.guard';
-import { landingGuard } from './core/auth/landing.guard';
+import { landingRedirect } from './core/auth/landing-redirect';
 import { roleGuard } from './core/auth/role.guard';
 
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
- * - `/` (home): an account holding any role lands on `/evenements`
- *   (`landingGuard`, DF-013); visitors and accounts without a role stay on it.
- * - `/login`, `/register`, `/mot-de-passe-oublie`: visitors only (`guestGuard`), a logged-in user is
- *   sent to the `retour` page when it is safe (DT-039), to the home page
- *   otherwise.
+ * - `/`: no page (DF-013), `landingRedirect` always redirects: a visitor to
+ *   `/login`, an account holding any role to `/evenements`, an account
+ *   without a role to `/en-attente`.
+ * - `/en-attente` ("waiting for access" banner): logged-in accounts without
+ *   a role only (`awaitingAccessGuard`).
+ * - `/login`, `/register`, `/mot-de-passe-oublie`: visitors only
+ *   (`guestGuard`), a logged-in user is sent to the `retour` page when it is
+ *   safe (DT-039), to `/` otherwise.
  * - `/installation` (PWA guide, DT-037): public.
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push
  *   setting): logged-in users (`authGuard`, no role required).
@@ -27,15 +31,19 @@ import { roleGuard } from './core/auth/role.guard';
  *   endpoint requirement).
  * - `**`: "not found" page, always last.
  *
- * Every route carries a `title`: shown in the compact shell bar and in the
- * browser tab through `PageTitleStrategy` (core/navigation).
+ * Every route showing a page carries a `title`: shown in the compact shell
+ * bar and in the browser tab through `PageTitleStrategy` (core/navigation).
  */
 export const appRoutes: Route[] = [
+  { path: '', pathMatch: 'full', redirectTo: landingRedirect },
   {
-    path: '',
-    title: 'Accueil',
-    canActivate: [landingGuard],
-    loadComponent: () => import('./pages/home/home').then((m) => m.Home),
+    path: 'en-attente',
+    title: 'Accès en attente',
+    canActivate: [awaitingAccessGuard],
+    loadComponent: () =>
+      import('./pages/awaiting-access/awaiting-access').then(
+        (m) => m.AwaitingAccess,
+      ),
   },
   {
     path: 'login',
@@ -83,7 +91,7 @@ export const appRoutes: Route[] = [
   },
   {
     // Logged-in users only (authGuard): self-service profile, reached through
-    // the shell account menu and the home banner.
+    // the shell account menu and the "waiting for access" banner.
     path: 'profil',
     title: 'Mon profil',
     canActivate: [authGuard],

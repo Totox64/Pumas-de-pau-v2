@@ -13,10 +13,9 @@ import { Page } from '../../shared/page/page';
   template: `
     <app-page width="narrow" kicker="Erreur 404" heading="Page introuvable">
       <p pageSummary>
-        Cette adresse ne correspond à aucune page. Vérifiez le lien ou revenez à
-        l'accueil.
+        Cette adresse ne correspond à aucune page. Vérifiez le lien.
       </p>
-      <a mat-flat-button routerLink="/">Retour à l'accueil</a>
+      <a mat-flat-button routerLink="/">Retour</a>
     </app-page>
   `,
   imports: [RouterLink, MatButton, Page],

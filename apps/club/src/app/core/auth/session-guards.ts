@@ -1,6 +1,9 @@
 import type { ActivatedRouteSnapshot, CanActivateFn } from '@angular/router';
 
-/** Guards that require a signed-in session (`authGuard`, `roleGuard(...)`). */
+/**
+ * Guards that require a signed-in session (`authGuard`, `awaitingAccessGuard`,
+ * `roleGuard(...)`).
+ */
 const sessionGuards = new WeakSet<CanActivateFn>();
 
 /**
