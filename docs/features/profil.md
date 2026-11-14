@@ -61,7 +61,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
     Seul le bureau du club peut faire ce changement : contactez-le. » ;
   - toute autre erreur affiche le bandeau « Enregistrement impossible,
     réessayez plus tard. », qui disparaît à la prochaine modification.
-- **Succès** : snack bar non bloquant « Profil enregistré. » (4 s).
+- **Succès** : snack-bar de succès (coche or) « Profil enregistré. » (4 s).
 - **Contacts parents** : 0 à 2 contacts, en-tête « Contacts parents » et
   « Facultatif · 2 au maximum ». Chaque carte « Contact N » (prénom, nom,
   téléphone, email) a un bouton « Retirer » ; la mention « Téléphone ou email :
@@ -87,7 +87,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   ne correspondent pas. » en cas d'écart), note « Vos autres appareils seront
   déconnectés. Cet appareil reste connecté. », bouton contouré. Un mot de passe
   actuel erroné s'affiche sous son champ ; toute autre erreur affiche
-  « Enregistrement impossible, réessayez plus tard. ». Succès : snack bar « Mot de passe
+  « Enregistrement impossible, réessayez plus tard. ». Succès : snack-bar de succès « Mot de passe
   changé. Vos autres appareils ont été déconnectés. » (5 s) et formulaire
   réinitialisé.
 - La couleur de validité des diplômes est un mixin partagé (`validity-status`,

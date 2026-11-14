@@ -1087,6 +1087,23 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : endpoints publics sans limiteur de débit ni contrôle d'`Origin` (PO-T11) ; jeton
   présent dans l'URL de la page (aucune ressource tierce, donc pas de fuite par `Referer`).
 
+### [DT-060] Snack-bar unique du club : service `Snack` et composant `app-snack`
+- 2026-11-14 · actée · liens : DT-010, DT-022, DT-030, DT-031 · arbitrage humain
+- **Décision** : toute snack-bar de `apps/club` passe par le service `Snack`
+  (`apps/club/src/app/shared/snack-bar/`), qui ouvre le composant `app-snack`.
+  `no-restricted-imports` interdit `@angular/material/snack-bar` hors de ce
+  dossier. Aspect de la maquette Notifications : fond `--black`, texte blanc,
+  filet or de 3 px à gauche, ombre `--shadow-float`, actions et croix « Fermer »
+  or. Icône selon le type : `success` coche or, `question` icône Material
+  fournie par l'appelant, `info` et `error` aucune (Material, DT-030).
+- **Pourquoi** : le rendu M3 par défaut sort de la charte et chaque écran
+  habillait sa snack-bar à sa façon.
+- **Écarté** : tokens Material dans le thème global (icône non garantie, deux
+  voies de style, contraire à DT-022) ; style par écran (dérive, doublons).
+- **Impact** : styles livrés avec le composant (`ViewEncapsulation.None`,
+  préfixe `app-snack`, DT-022, DT-031) ; une snack-bar à la fois, la nouvelle
+  remplace la précédente ; tout nouveau message passe par `Snack.show()`.
+
 ---
 
 ## Points ouverts / différés

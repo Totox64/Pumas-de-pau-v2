@@ -174,7 +174,7 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   dialogue ferme avec `{ kind: 'self-roles-updated' }` ; la page appelle
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
-  `/login` et affiche un snackbar « Vos rôles ont changé. Reconnectez-vous
+  `/login` et affiche une snack-bar d'information, avec croix « Fermer » : « Vos rôles ont changé. Reconnectez-vous
   pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
   notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
