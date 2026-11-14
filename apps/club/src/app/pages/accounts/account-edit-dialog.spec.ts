@@ -633,15 +633,22 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     expect(dismissButton(el)?.disabled).toBe(false);
   });
 
-  it('dialogue fermé pendant « Ignorer la demande » : la réponse ne lève aucune erreur', () => {
+  it('dialogue fermé pendant « Ignorer la demande » : la réponse ne touche plus la vue détruite', () => {
     const { fixture, http, el } = setup(false, vi.fn(), {
       passwordResetRequestedAt: REQUESTED,
     });
     dismissButton(el)?.click();
     const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
     fixture.destroy();
-    expect(() =>
-      req.flush(null, { status: 204, statusText: 'No Content' }),
-    ).not.toThrow();
+    // Observable and synchronous: touching the destroyed view would first
+    // warn NG0953 (emit on a destroyed output), then raise NG0911
+    // asynchronously (afterNextRender), which RxJS reports out of band.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
