@@ -87,9 +87,9 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   ne correspondent pas. » en cas d'écart), note « Vos autres appareils seront
   déconnectés. Cet appareil reste connecté. », bouton contouré. Un mot de passe
   actuel erroné s'affiche sous son champ ; toute autre erreur affiche
-  « Enregistrement impossible, réessayez plus tard. ». Succès : snack-bar de succès « Mot de passe
-  changé. Vos autres appareils ont été déconnectés. » (5 s) et formulaire
-  réinitialisé.
+  « Enregistrement impossible, réessayez plus tard. ». Succès : snack-bar de succès
+  « Mot de passe changé. Vos autres appareils ont été déconnectés. » (5 s) et
+  formulaire réinitialisé.
 - La couleur de validité des diplômes est un mixin partagé (`validity-status`,
   `shared/officials/_diploma-rows.scss`), utilisé par `/officiels` et le
   profil.

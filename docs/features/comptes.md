@@ -174,8 +174,8 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   dialogue ferme avec `{ kind: 'self-roles-updated' }` ; la page appelle
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
-  `/login` et affiche une snack-bar d'information, avec croix « Fermer » : « Vos rôles ont changé. Reconnectez-vous
-  pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
+  `/login` et affiche une snack-bar d'information, avec croix « Fermer » :
+  « Vos rôles ont changé. Reconnectez-vous pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
   notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
   le dialogue de confirmation partagé `ConfirmDialog`
@@ -251,7 +251,10 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
   compte, affiche le lien (`<origine>/nouveau-mot-de-passe?jeton=…`) **une
   seule fois**, avec les boutons Copier, Partager (seulement si le navigateur
   offre le partage natif) et Fermer. Il n'est fermable ni par Échap ni par un
-  clic extérieur ; une fois fermé, il faut créer un nouveau lien.
+  clic extérieur ; une fois fermé, il faut créer un nouveau lien. Copier
+  affiche une snack-bar de succès « Lien copié. » (4 s) ; en cas d'échec, une
+  snack-bar d'échec avec croix « Fermer » (8 s) : « La copie a échoué.
+  Sélectionnez le lien pour le copier. ».
 - La suite du parcours (page publique `/nouveau-mot-de-passe`, effets,
   annulation par connexion ou changement dans `/profil`) est décrite dans
   [`identite-et-droits.md`](identite-et-droits.md).
@@ -302,7 +305,8 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   déconnecte immédiatement et le renvoie à `/login`.
 - **Supprimer un compte** (réservé `bureau-admin`) : dialogue d'édition →
   « Supprimer » → saisir `SUPPRIMER` → confirmer. Indisponible sur son
-  propre compte.
+  propre compte. Une snack-bar de succès avec croix « Fermer » (5 s) confirme :
+  « Compte supprimé. Ses sessions ont été révoquées. ».
 - **Réinitialiser le mot de passe d'un membre** (réservé `bureau-admin`) :
   filtre « Mot de passe oublié » pour retrouver les demandes (ou ouvrir le
   compte directement), dialogue du compte → « Créer un lien de

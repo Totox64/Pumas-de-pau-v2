@@ -227,16 +227,17 @@ navigation publique (`app.ts` / `app.html` / `app.scss`) :
   page courte et une page longue.
 
 ### Snack-bar
-Toute snack-bar de l'espace club passe par le service `Snack`
-(`apps/club/src/app/shared/snack-bar/`, [DT-060](../decisions/decisions-techniques.md)) ;
-importer `@angular/material/snack-bar` ailleurs est interdit par ESLint. Aspect :
+Toute snack-bar de l'espace club passe par `SnackService.show()`
+(`apps/club/src/app/shared/snack-bar/`,
+[DT-060](../decisions/decisions-techniques.md)) ; importer
+`@angular/material/snack-bar` ailleurs est interdit par ESLint. Aspect :
 fond `--black`, texte blanc, filet or de 3 px à gauche, ombre `--shadow-float`,
 actions et croix « Fermer » (44 px) or, anneau de focus ; en compact, pleine
 largeur moins 16 px. Icône selon le type : `success` coche or, `question` icône
 Material choisie par l'appelant, `info` et `error` sans icône (jamais un
 caractère). Action et croix sont facultatives ; sans durée, la snack-bar reste
 jusqu'à une action, la croix ou le message suivant, qui la remplace. Styles
-livrés avec le composant `app-snack` (DT-022).
+livrés avec le composant `app-snack` (classe `Snack`, DT-022).
 
 ### En-tête de page
 Chaque page routée de l'espace club s'ouvre sur le même en-tête, porté par

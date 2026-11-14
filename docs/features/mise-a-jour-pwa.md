@@ -34,13 +34,14 @@ hors du bundle initial (DT-022).
   d'avance** : si la version en cours devient irrécupérable, ses chunks
   peuvent ne plus être disponibles.
 
-### Snack-bar (`UpdatePrompt`)
+### Snack-bar (`openUpdatePrompt`)
 - Chargée en lazy via le jeton `LOAD_UPDATE_PROMPT`, déclaré dans `core/` et
   fourni par `app.config.ts` pour que `core/` ne dépende pas de `shared/`.
   Libellé « Nouvelle version disponible », ou « L'application doit être
   rechargée » si la version en cours est irrécupérable : ses écrans lazy peuvent
-  ne plus se charger. Snack-bar d'information (`Snack`, [DT-060](../decisions/decisions-techniques.md))
-  avec l'action « Recharger » et la croix « Fermer » (icône Material `close`).
+  ne plus se charger. Snack-bar d'information (`SnackService`,
+  [DT-060](../decisions/decisions-techniques.md)) avec l'action « Recharger »
+  et la croix « Fermer » (icône Material `close`).
 - **Sans durée** : elle reste jusqu'à une action ou jusqu'à ce qu'un toast la
   remplace. Elle est refermable car une snack-bar persistante pourrait masquer
   les boutons d'un dialogue sur mobile.
