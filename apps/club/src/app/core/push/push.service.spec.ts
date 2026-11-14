@@ -152,12 +152,12 @@ describe('PushService — état', () => {
     vi.unstubAllGlobals();
   });
 
-  it('1. SwPush.isEnabled=false → etat "non-supporte"', () => {
+  it('1. SwPush.isEnabled=false → state "unsupported"', () => {
     const { service } = setup({ isEnabled: false }, {}, 'default');
     expect(service.state()).toBe('unsupported');
   });
 
-  it('2. plateforme ios + !estInstallee → "ios-non-installee" (prioritaire sur non-supporte)', () => {
+  it('2. plateforme ios + !estInstallee → "ios-not-installed" (prioritaire sur unsupported)', () => {
     const { service } = setup(
       { isEnabled: false },
       { plateforme: 'ios', estInstallee: false },
@@ -166,12 +166,12 @@ describe('PushService — état', () => {
     expect(service.state()).toBe('ios-not-installed');
   });
 
-  it('3. permission "denied" → "permission-refusee"', () => {
+  it('3. permission "denied" → "permission-denied"', () => {
     const { service } = setup({}, {}, 'denied');
     expect(service.state()).toBe('permission-denied');
   });
 
-  it('4. permission "granted" + subscription null → "desactive" ; subscription non-null → "active"', () => {
+  it('4. permission "granted" + subscription null → "disabled" ; subscription non-null → "enabled"', () => {
     const { service, swPush } = setup({}, {}, 'granted');
     expect(service.state()).toBe('disabled');
     swPush.subscription.next(fakeSubscription);
@@ -179,7 +179,7 @@ describe('PushService — état', () => {
   });
 });
 
-describe('PushService — activer', () => {
+describe('PushService — enable()', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -221,7 +221,7 @@ describe('PushService — activer', () => {
     expect(service.state()).toBe('enabled');
   });
 
-  it("6. requestSubscription rejette → AUCUN PUT, l'erreur remonte, etat → 'permission-refusee'", async () => {
+  it("6. requestSubscription rejette → AUCUN PUT, l'erreur remonte, state → 'permission-denied'", async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'granted');
     swPush.requestSubscription.mockRejectedValue(
       new Error('permission refusée'),
@@ -244,7 +244,7 @@ describe('PushService — activer', () => {
   });
 
   it.each([401, 500] as const)(
-    '7. PUT échoue (%d) → this.swPush.unsubscribe() (rollback), etat → desactive, erreur remonte',
+    '7. PUT échoue (%d) → swPush.unsubscribe() (rollback), state → disabled, erreur remonte',
     async (status) => {
       const { service, http, swPush } = setup({}, {}, 'granted');
       simulateSubscriptionSuccess(swPush, fakeSubscription);
@@ -308,7 +308,7 @@ describe('PushService — activer', () => {
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('permission "default" puis prompt accepté : prompt → GET → abonnement → PUT, etat → active', async () => {
+  it('permission "default" puis prompt accepté : prompt → GET → abonnement → PUT, state → enabled', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     const requestPermission = vi.fn(async () => {
       if (notif) notif.permission = 'granted';
@@ -338,7 +338,7 @@ describe('PushService — activer', () => {
     expect(service.state()).toBe('enabled');
   });
 
-  it('permission "default" puis prompt fermé sans choix : résout sans appel, etat reste desactive', async () => {
+  it('permission "default" puis prompt fermé sans choix : résout sans appel, state reste disabled', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     vi.stubGlobal(
       'Notification',
@@ -356,7 +356,7 @@ describe('PushService — activer', () => {
     expect(service.state()).toBe('disabled');
   });
 
-  it('permission "default" : le prompt passe avant tout appel ; refus → résout sans appel, etat → permission-refusee', async () => {
+  it('permission "default" : le prompt passe avant tout appel ; refus → résout sans appel, state → permission-denied', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     const requestPermission = vi.fn(async () => {
       if (notif) notif.permission = 'denied';
@@ -375,7 +375,7 @@ describe('PushService — activer', () => {
     expect(service.state()).toBe('permission-denied');
   });
 
-  it('navigateur sans réponse à l’abonnement : rejette en AbonnementSansReponseError après le délai, sans PUT', async () => {
+  it('navigateur sans réponse à l’abonnement : rejette en SubscriptionTimeoutError après le délai, sans PUT', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
     swPush.requestSubscription.mockReturnValue(new Promise(() => undefined));
@@ -554,7 +554,7 @@ describe('PushService — activer', () => {
   });
 });
 
-describe('PushService — enregistrer (activation unique, service worker, marqueur)', () => {
+describe('PushService — register() (activation unique, service worker, marqueur)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -842,13 +842,13 @@ describe('PushService — enregistrer (activation unique, service worker, marque
   });
 });
 
-describe('PushService — desactiver / envoyerTest / rafraichirPermission', () => {
+describe('PushService — disable() / sendTest() / refreshPermission()', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
-  it('8. desactiver() : DELETE abonnement (body { endpoint }) puis unsubscribe()', async () => {
+  it('8. disable() : DELETE abonnement (body { endpoint }) puis unsubscribe()', async () => {
     const { service, http, swPush } = setup(
       { initialSubscription: fakeSubscription },
       {},
@@ -871,7 +871,7 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
     expect(swPush.unsubscribe).toHaveBeenCalled();
   });
 
-  it('9. envoyerTest() : POST /push/test { endpoint de l’abonnement courant }', async () => {
+  it('9. sendTest() : POST /push/test { endpoint de l’abonnement courant }', async () => {
     const { service, http } = setup(
       { initialSubscription: fakeSubscription },
       {},
@@ -893,7 +893,7 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
     await sending;
   });
 
-  it('10. rafraichirPermission() : après passage du stub à "denied", etat() devient "permission-refusee"', () => {
+  it('10. refreshPermission() : après passage du stub à "denied", state() devient "permission-denied"', () => {
     const { service, notif } = setup({}, {}, 'granted');
     expect(service.state()).toBe('disabled');
 
@@ -904,7 +904,7 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
   });
 });
 
-describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)', () => {
+describe('PushService — unsubscribeOnLogout() (DF-008, appareil partagé)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -1099,7 +1099,7 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
   });
 });
 
-describe('PushService — desabonnerLocalement (session déjà révoquée)', () => {
+describe('PushService — unsubscribeLocally() (session déjà révoquée)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();

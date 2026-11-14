@@ -12,19 +12,19 @@ describe('push-device-markers', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('uses the expected storage keys', () => {
+  it('clés de stockage attendues', () => {
     expect(AUTO_PROMPT_OFFERED_KEY).toBe('notifications.proposition-auto');
     expect(MANUALLY_DISABLED_KEY).toBe('notifications.desactive-manuellement');
   });
 
-  it('wasAutoPromptOffered is false by default and true once marked', () => {
+  it('wasAutoPromptOffered : false par défaut, true une fois le marqueur posé', () => {
     expect(wasAutoPromptOffered()).toBe(false);
     markAutoPromptOffered();
     expect(wasAutoPromptOffered()).toBe(true);
     expect(localStorage.getItem('notifications.proposition-auto')).toBe('1');
   });
 
-  it('setManuallyDisabled(true) sets the marker, false removes it', () => {
+  it('setManuallyDisabled(true) pose le marqueur, false le retire', () => {
     expect(isManuallyDisabled()).toBe(false);
     setManuallyDisabled(true);
     expect(isManuallyDisabled()).toBe(true);
@@ -38,7 +38,7 @@ describe('push-device-markers', () => {
     ).toBeNull();
   });
 
-  it('reads return false without throwing when storage is unavailable', () => {
+  it('stockage indisponible : les lectures renvoient false sans lever', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
@@ -46,7 +46,7 @@ describe('push-device-markers', () => {
     expect(isManuallyDisabled()).toBe(false);
   });
 
-  it('writes do not throw when storage is unavailable', () => {
+  it('stockage indisponible : les écritures ne lèvent pas', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
