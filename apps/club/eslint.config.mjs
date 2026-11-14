@@ -27,6 +27,8 @@ export default [
     },
   },
   {
+    // Flat config: a later block redefining 'no-restricted-imports' replaces
+    // this one. Add any other restricted import to this block.
     files: ['**/*.ts'],
     ignores: ['**/shared/snack-bar/**'],
     rules: {
@@ -39,7 +41,7 @@ export default [
                 '@angular/material/snack-bar',
                 '@angular/material/snack-bar/*',
               ],
-              message: 'Use Snack from shared/snack-bar (DT-060).',
+              message: 'Use SnackService from shared/snack-bar (DT-060).',
             },
           ],
         },

@@ -5,7 +5,7 @@ import { defer, EMPTY, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { PasswordChange } from './password-change';
 
 function httpError(code: string): unknown {
@@ -20,7 +20,7 @@ function setup(changePassword = vi.fn().mockReturnValue(of(undefined))) {
     providers: [
       provideNoopAnimations(),
       { provide: ProfileService, useValue: { changePassword } },
-      { provide: Snack, useValue: snack },
+      { provide: SnackService, useValue: snack },
       { provide: AuthService, useValue: auth },
     ],
   });

@@ -7,7 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY } from 'rxjs';
 import { vi } from 'vitest';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import {
   PasswordResetLinkDialog,
   type PasswordResetLinkDialogData,
@@ -42,7 +42,7 @@ function setup({ copied = true }: { copied?: boolean } = {}) {
       { provide: MAT_DIALOG_DATA, useValue: DATA },
       { provide: MatDialogRef, useValue: { close } },
       { provide: Clipboard, useValue: { copy } },
-      { provide: Snack, useValue: snack },
+      { provide: SnackService, useValue: snack },
     ],
   });
   const fixture = TestBed.createComponent(PasswordResetLinkDialog);

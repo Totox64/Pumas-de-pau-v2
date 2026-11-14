@@ -22,7 +22,7 @@ import type {
   MatchOfficialsSummaryDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Events } from './events';
 
 const TEAMS: EventTeamDto[] = [
@@ -193,7 +193,7 @@ describe('Events — séance de série supprimée', () => {
 
   function deleted(seriesId: string | null) {
     const show = vi.fn(() => EMPTY);
-    TestBed.overrideProvider(Snack, { useValue: { show } });
+    TestBed.overrideProvider(SnackService, { useValue: { show } });
     const ctx = setup();
     const row = {
       event: withSeries(seriesId),
@@ -263,7 +263,7 @@ describe('Events — série créée', () => {
   function created(storedView: 'liste' | 'mois' = 'mois') {
     const action = new Subject<void>();
     const show = vi.fn((..._args: unknown[]) => action);
-    TestBed.overrideProvider(Snack, { useValue: { show } });
+    TestBed.overrideProvider(SnackService, { useValue: { show } });
     return { ...setup({ storedView }), action, show };
   }
 

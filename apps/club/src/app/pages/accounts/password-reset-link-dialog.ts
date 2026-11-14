@@ -10,7 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { formatClubDateTime, passwordResetUrl } from '@pumas/shared-contracts';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 
 export interface PasswordResetLinkDialogData {
   readonly firstName: string;
@@ -44,7 +44,7 @@ export class PasswordResetLinkDialog {
   private readonly ref =
     inject<MatDialogRef<PasswordResetLinkDialog, void>>(MatDialogRef);
   private readonly clipboard = inject(Clipboard);
-  private readonly snack = inject(Snack);
+  private readonly snack = inject(SnackService);
   private readonly document = inject(DOCUMENT);
   private readonly navigator = this.document.defaultView?.navigator;
 

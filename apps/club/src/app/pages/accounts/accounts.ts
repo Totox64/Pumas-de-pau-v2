@@ -26,7 +26,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import {
   matchesFilter,
@@ -95,7 +95,7 @@ export class Accounts implements OnInit {
   private readonly referentialService = inject(ReferentielService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(Snack);
+  private readonly snack = inject(SnackService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

@@ -34,7 +34,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { EventsService } from '../../core/events/events.service';
 import {
   matchesStaffing,
@@ -121,7 +121,7 @@ export class Events {
   private readonly eventsApi = inject(EventsService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
-  private readonly snack = inject(Snack);
+  private readonly snack = inject(SnackService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

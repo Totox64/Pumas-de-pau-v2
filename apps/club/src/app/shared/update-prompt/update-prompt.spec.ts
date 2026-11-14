@@ -4,7 +4,7 @@ import { firstValueFrom, toArray } from 'rxjs';
 import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { LOAD_UPDATE_PROMPT } from '../../core/pwa/app-update.service';
-import { Snack } from '../snack-bar/snack';
+import { SnackService } from '../snack-bar/snack.service';
 import { openUpdatePrompt } from './update-prompt';
 
 /** Waits for the snack-bar to render, then returns the named button. */
@@ -25,7 +25,7 @@ function button(name: string): Promise<HTMLButtonElement> {
 }
 
 describe('openUpdatePrompt', () => {
-  afterEach(() => TestBed.inject(Snack).dismiss());
+  afterEach(() => TestBed.inject(SnackService).dismiss());
 
   it("est le chunk que l'application charge (appConfig)", async () => {
     TestBed.configureTestingModule({ providers: appConfig.providers });
@@ -36,7 +36,7 @@ describe('openUpdatePrompt', () => {
   });
 
   it('annonce la nouvelle version sans disparaître toute seule', async () => {
-    const show = vi.spyOn(TestBed.inject(Snack), 'show');
+    const show = vi.spyOn(TestBed.inject(SnackService), 'show');
     openUpdatePrompt(TestBed.inject(Injector), 'new-version');
 
     await button('Recharger');

@@ -1,7 +1,7 @@
 import type { Injector } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { UpdateReason } from '../../core/pwa/app-update.service';
-import { Snack } from '../snack-bar/snack';
+import { SnackService } from '../snack-bar/snack.service';
 
 const MESSAGES: Record<UpdateReason, string> = {
   'new-version': 'Nouvelle version disponible',
@@ -21,7 +21,7 @@ export function openUpdatePrompt(
   injector: Injector,
   reason: UpdateReason,
 ): Observable<void> {
-  return injector.get(Snack).show({
+  return injector.get(SnackService).show({
     kind: 'info',
     message: MESSAGES[reason],
     action: 'Recharger',

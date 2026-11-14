@@ -20,7 +20,7 @@ import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
 
 const ME: UserDto = {
@@ -104,7 +104,7 @@ function setup(
   TestBed.configureTestingModule({
     imports: [Accounts],
     providers: [
-      { provide: Snack, useValue: snack },
+      { provide: SnackService, useValue: snack },
       provideHttpClient(),
       provideHttpClientTesting(),
       provideNoopAnimations(),

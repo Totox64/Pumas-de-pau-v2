@@ -37,7 +37,7 @@ import {
 import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { ProfileService } from '../../core/profile/profile.service';
 import { Page } from '../../shared/page/page';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -140,7 +140,7 @@ export class Profile {
   private readonly profileService = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly snack = inject(Snack);
+  private readonly snack = inject(SnackService);
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

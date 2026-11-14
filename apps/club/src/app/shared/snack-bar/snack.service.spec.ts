@@ -3,7 +3,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { firstValueFrom, toArray } from 'rxjs';
 import { vi } from 'vitest';
-import { Snack } from './snack';
+import { SnackService } from './snack.service';
 
 const CONTAINER = 'mat-snack-bar-container';
 
@@ -31,15 +31,15 @@ function container(): Promise<Element> {
   });
 }
 
-describe('Snack', () => {
-  let snack: Snack;
+describe('SnackService', () => {
+  let snack: SnackService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideNoopAnimations()] });
-    snack = TestBed.inject(Snack);
+    snack = TestBed.inject(SnackService);
   });
 
-  afterEach(() => TestBed.inject(Snack).dismiss());
+  afterEach(() => TestBed.inject(SnackService).dismiss());
 
   it('affiche une coche pour un succès', async () => {
     snack.show({ kind: 'success', message: 'Profil enregistré.' });
@@ -97,6 +97,18 @@ describe('Snack', () => {
     (await button('Voir')).click();
 
     await expect(emitted).resolves.toBeUndefined();
+  });
+
+  it("émet de façon synchrone au clic sur l'action (geste utilisateur)", async () => {
+    const next = vi.fn();
+    snack
+      .show({ kind: 'info', message: 'Info.', action: 'Voir' })
+      .subscribe(next);
+    const action = await button('Voir');
+
+    action.click();
+
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('se ferme sans émettre au clic sur « Fermer »', async () => {

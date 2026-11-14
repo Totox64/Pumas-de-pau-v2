@@ -12,7 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { passwordsMatch } from '../../core/auth/passwords-match.validator';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -40,7 +40,7 @@ import { flagField } from './server-refusal';
 export class PasswordChange {
   private readonly profileService = inject(ProfileService);
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly snack = inject(Snack);
+  private readonly snack = inject(SnackService);
   private readonly auth = inject(AuthService);
 
   /** Needed to clear the `submitted` flag, which `FormGroup.reset()` keeps. */

@@ -8,7 +8,7 @@ import { BehaviorSubject, EMPTY, NEVER, map, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
-import { Snack } from '../../shared/snack-bar/snack';
+import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Profile } from './profile';
 
 const ADULT: ProfileDto = {
@@ -93,7 +93,7 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
       provideNoopAnimations(),
       { provide: ProfileService, useValue: profileService },
       { provide: AuthService, useValue: auth },
-      { provide: Snack, useValue: snack },
+      { provide: SnackService, useValue: snack },
       { provide: MatDialog, useValue: dialog },
       { provide: BreakpointObserver, useValue: layout },
     ],
