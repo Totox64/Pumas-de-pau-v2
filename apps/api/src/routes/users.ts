@@ -223,7 +223,6 @@ export const usersRoute = new Hono<AppEnv>()
         tokenHash: await hashResetToken(token),
         now: now.toISOString(),
         expiresAt: expiresAt.toISOString(),
-        createdBy: c.get('session').userId,
       });
       if (!created)
         return error(

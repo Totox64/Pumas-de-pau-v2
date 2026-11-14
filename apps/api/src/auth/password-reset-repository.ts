@@ -44,7 +44,6 @@ export class PasswordResetRepository {
     tokenHash: string;
     now: string;
     expiresAt: string;
-    createdBy: string;
   }): Promise<boolean> {
     const results = await this.db.batch([
       this.db
@@ -52,15 +51,9 @@ export class PasswordResetRepository {
         .bind(input.now),
       this.db
         .prepare(
-          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at, created_by) SELECT id, ?, ?, ?, ? FROM users WHERE id = ? ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at, created_by = excluded.created_by',
+          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at',
         )
-        .bind(
-          input.tokenHash,
-          input.expiresAt,
-          input.now,
-          input.createdBy,
-          input.userId,
-        ),
+        .bind(input.tokenHash, input.expiresAt, input.now, input.userId),
       this.db
         .prepare('DELETE FROM password_reset_requests WHERE user_id = ?')
         .bind(input.userId),

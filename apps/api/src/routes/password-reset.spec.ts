@@ -78,7 +78,6 @@ function harness() {
       tokenHash: await hashResetToken(token),
       now: new Date(now).toISOString(),
       expiresAt: new Date(now + expiresInMs).toISOString(),
-      createdBy: userId,
     });
     return token;
   }

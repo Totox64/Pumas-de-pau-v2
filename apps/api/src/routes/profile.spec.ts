@@ -532,7 +532,6 @@ describe('PUT /profil/mot-de-passe', () => {
       tokenHash: 'hash-1',
       now: new Date(now).toISOString(),
       expiresAt: new Date(now + 60_000).toISOString(),
-      createdBy: userId,
     });
     await resets.recordRequest('sophie@x.fr', new Date(now).toISOString());
   };

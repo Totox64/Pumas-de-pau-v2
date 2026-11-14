@@ -689,6 +689,24 @@ describe('POST /users/:id/password-reset-link (DF-020)', () => {
     expect(JSON.stringify(h.db.passwordResetLinks)).not.toContain(token);
   });
 
+  it('la base ne garde aucune trace du bureau-admin qui a créé le lien', async () => {
+    const h = harness();
+    const adminId = await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    await create(admin, member);
+
+    expect(h.db.passwordResetLinks).toHaveLength(1);
+    expect(Object.keys(h.db.passwordResetLinks[0]).sort()).toEqual([
+      'created_at',
+      'expires_at',
+      'token_hash',
+      'user_id',
+    ]);
+    expect(JSON.stringify(h.db.passwordResetLinks)).not.toContain(adminId);
+  });
+
   it('un second lien pour le même compte invalide le premier', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
@@ -812,7 +830,6 @@ describe('état de réinitialisation dans la liste des comptes (DF-020)', () => 
       tokenHash: `hash-${userId}`,
       now: now.toISOString(),
       expiresAt: new Date(now.getTime() + ttl).toISOString(),
-      createdBy: userId,
     });
 
   it('compte avec demande : passwordResetRequestedAt renseigné', async () => {

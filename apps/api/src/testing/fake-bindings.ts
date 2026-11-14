@@ -16,7 +16,7 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * PRIMARY KEY(user_guardians.user_id, position),
  * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
- * password_reset_requests / password_reset_links (created_by set to null) /
+ * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
@@ -48,7 +48,6 @@ interface PasswordResetLinkRow {
   token_hash: string;
   expires_at: string;
   created_at: string;
-  created_by: string | null;
 }
 interface UserRoleRow {
   user_id: string;
@@ -822,9 +821,6 @@ export class FakeStatement {
       removeAll(db.userGuardians, (r) => r.user_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
       removeAll(db.passwordResetLinks, (r) => r.user_id === id);
-      for (const link of db.passwordResetLinks) {
-        if (link.created_by === id) link.created_by = null;
-      }
       removeAll(db.officialResponses, (r) => r.user_id === id);
       // push_outbox cascades both from users (user_id) and from the deleted
       // subscriptions (endpoint), which may carry rows enqueued for another
@@ -858,11 +854,10 @@ export class FakeStatement {
       return { success: true, meta: { changes: 1 } };
     }
     if (sql.startsWith('INSERT INTO password_reset_links')) {
-      const [tokenHash, expiresAt, createdAt, createdBy, userId] = a as [
+      const [tokenHash, expiresAt, createdAt, userId] = a as [
         string,
         string,
         string,
-        string | null,
         string,
       ];
       if (!db.users.some((r) => r.id === userId)) {
@@ -873,14 +868,12 @@ export class FakeStatement {
         existing.token_hash = tokenHash;
         existing.expires_at = expiresAt;
         existing.created_at = createdAt;
-        existing.created_by = createdBy;
       } else {
         db.passwordResetLinks.push({
           user_id: userId,
           token_hash: tokenHash,
           expires_at: expiresAt,
           created_at: createdAt,
-          created_by: createdBy,
         });
       }
       return { success: true, meta: { changes: 1 } };

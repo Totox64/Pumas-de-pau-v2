@@ -26,7 +26,7 @@ async function setup() {
 }
 
 function link(userId: string, tokenHash: string, expiresAt = T24) {
-  return { userId, tokenHash, now: T0, expiresAt, createdBy: userId };
+  return { userId, tokenHash, now: T0, expiresAt };
 }
 
 describe('PasswordResetRepository', () => {

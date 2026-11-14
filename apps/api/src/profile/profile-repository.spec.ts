@@ -114,7 +114,6 @@ describe('ProfileRepository', () => {
         tokenHash: `hash-${id}`,
         now: now.toISOString(),
         expiresAt: new Date(now.getTime() + 60_000).toISOString(),
-        createdBy: id,
       });
       await resets.recordRequest(email, now.toISOString());
     }

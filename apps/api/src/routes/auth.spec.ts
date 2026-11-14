@@ -362,7 +362,6 @@ describe('POST /auth/login — annulation de la réinitialisation (DF-020)', () 
       tokenHash: await hashResetToken(token),
       now: new Date(now).toISOString(),
       expiresAt: new Date(now + PASSWORD_RESET_LINK_TTL_MS).toISOString(),
-      createdBy: user.id,
     });
     await resets.recordRequest(email, new Date(now).toISOString());
     return token;
