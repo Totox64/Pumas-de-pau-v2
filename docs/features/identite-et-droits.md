@@ -6,7 +6,9 @@ membre du bureau) dispose d'un compte optionnel et d'un **jeu de rôles
 indépendants et cumulables** (`coach` / `officiel` /
 `officiel-admin` / `bureau-admin`, liste vide autorisée) ; toute page ou
 action interne n'est accessible qu'aux comptes portant l'un des rôles
-requis, la décision d'accès étant **toujours vérifiée par le serveur**.
+requis, la décision d'accès étant **toujours vérifiée par le serveur**. Un
+membre qui a perdu son mot de passe le signale depuis la connexion et le
+bureau lui remet un lien de réinitialisation (voir « Mot de passe oublié »).
 
 ## Pourquoi
 Prérequis à toute fonction interne du site et à la conformité RGPD : sans
@@ -47,6 +49,9 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 | `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés »). |
 | `POST /auth/logout` | — | Détruit la session (KV) et efface le cookie. `204` sans corps. |
 | `GET /auth/me` | authentifié (`requireAuth`) | Retourne le profil courant, avec les **rôles figés dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
+| `POST /auth/password-reset/request` | public | Corps `{ email }`. Enregistre une demande si un compte porte cet e-mail et prévient le bureau ; **réponse `202` sans corps identique que le compte existe ou non**. `400 VALIDATION_ERROR` si l'e-mail est absent ou invalide. |
+| `POST /auth/password-reset/check` | public | Corps `{ token }`. `200 { email }` si le lien est valable ; sinon `400 RESET_LINK_INVALID`. |
+| `POST /auth/password-reset` | public | Corps `{ token, newPassword }` (≥ `MIN_PASSWORD_LENGTH`). Consomme le lien et change le mot de passe ; `204`. `400 RESET_LINK_INVALID` ou `400 VALIDATION_ERROR`. |
 
 L'attribution des rôles se fait via `PUT /users/:id` (voir
 [`comptes.md`](comptes.md)) : remplacement complet des champs éditables d'un
@@ -59,7 +64,11 @@ ou `coach`, ou au moins un diplôme), appelé depuis l'écran `/officiels` — v
 Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 `INVALID_CREDENTIALS`, `EMAIL_ALREADY_USED`, `UNAUTHENTICATED`, `FORBIDDEN`,
 `VALIDATION_ERROR`, `USER_NOT_FOUND`, `NOT_FOUND`, `LICENCE_ALREADY_USED`,
-`SELF_DEMOTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`.
+`SELF_DEMOTION_FORBIDDEN`, `LAST_ADMIN_FORBIDDEN`, `RESET_LINK_INVALID`.
+
+Le bureau crée un lien par `POST /users/:id/password-reset-link` et ignore une
+demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
+[`comptes.md`](comptes.md)).
 
 ## Comportement clé
 
@@ -113,6 +122,48 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
 
+## Mot de passe oublié (DF-020, DT-059)
+
+Aucun e-mail n'est envoyé : le bureau remet lui-même le lien.
+
+1. **Signalement** : `/login` propose « Mot de passe oublié ? » vers
+   `/mot-de-passe-oublie` (`guestGuard`) ; le membre saisit son e-mail et
+   `POST /auth/password-reset/request` répond `202` dans tous les cas (aucun
+   oracle d'existence de compte). Si un compte existe, une demande est
+   enregistrée (une ligne par compte, un nouvel envoi met l'horodatage à jour)
+   et les `bureau-admin` reçoivent une notification push fixe et anonyme
+   (voir [`notifications-push.md`](notifications-push.md)).
+2. **Création du lien** : un `bureau-admin` ouvre le compte dans `/comptes` et
+   crée le lien ([`comptes.md`](comptes.md)). Jeton de 32 octets
+   (base64url) ; **seule son empreinte SHA-256 est stockée** en D1. Valable
+   24 h, à usage unique, remplacé par tout lien plus récent du même compte ;
+   la création efface la demande en attente et purge les liens expirés.
+3. **Choix du mot de passe** : la page publique
+   `/nouveau-mot-de-passe?jeton=…` (sans garde, pour qu'un utilisateur
+   connecté qui teste un lien ne soit pas redirigé) vérifie le jeton
+   (`/check`), affiche le formulaire (mot de passe + confirmation) puis appelle
+   `POST /auth/password-reset`. Lien absent, inconnu, expiré, utilisé ou
+   remplacé : un seul et même état « lien non valable » et un seul code
+   `RESET_LINK_INVALID`. Un jeton invalide est rejeté **avant** toute
+   dérivation PBKDF2.
+4. **Effet** : un lot D1 atomique change le mot de passe, incrémente
+   `users.session_generation` (**toutes les sessions du compte sont fermées**,
+   DT-005/DT-048) et supprime lien et demande. Pas de connexion automatique : la
+   page propose « Se connecter ». Si le compte connecté dans ce navigateur est
+   celui du lien, la session locale est effacée (`clearLocalSession`).
+5. **Annulation** : une connexion réussie (`POST /auth/login`) et un changement
+   de mot de passe dans `/profil` ([`profil.md`](profil.md), DT-046) effacent
+   la demande et le lien du compte (il n'en a plus besoin). Un `bureau-admin`
+   peut aussi ignorer la demande sans créer de lien
+   (`DELETE /users/:id/password-reset-request`) : seule la demande
+   disparaît, un lien encore valable le reste.
+
+Toutes ces routes, ainsi que `POST /users/:id/password-reset-link` et
+`DELETE /users/:id/password-reset-request`, répondent
+`cache-control: no-store`. Tables : `password_reset_requests` et
+`password_reset_links` (`migrations/0017_password_reset.sql`, une ligne par
+compte au plus, supprimées avec le compte).
+
 ## Comment ça marche (vue d'ensemble)
 
 ### Back (`apps/api/`)
@@ -134,6 +185,11 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (authentifié, rôle requis absent) — deux cas distincts.
 - `apps/api/src/routes/auth.ts` et `routes/users.ts` : les endpoints
   ci-dessus et ceux de la page comptes.
+- `apps/api/src/routes/password-reset.ts` : les trois routes publiques de
+  réinitialisation ; `auth/password-reset-repository.ts`
+  (`PasswordResetRepository`, accès D1) ; `auth/password-reset-token.ts`
+  (génération, forme et empreinte du jeton) ;
+  `auth/password-reset-notification.ts` (notification du bureau).
 
 ### Front (`apps/club/`)
 - `apps/club/src/app/core/auth/auth.service.ts` (`AuthService`, service
@@ -309,6 +365,10 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   [roleGuard(<rôle>)]` (ou `roleGuard([<rôle1>, <rôle2>])` pour plusieurs
   rôles indépendants) sur la route Angular — pour l'UX uniquement, ne
   dispense pas de protéger l'API correspondante côté serveur.
+- **Mot de passe oublié** : le membre ouvre « Mot de passe oublié ? » depuis
+  `/login` et saisit son e-mail ; un `bureau-admin` lui crée un lien depuis
+  `/comptes` et le lui transmet ; le membre l'ouvre, choisit son mot de passe
+  puis se connecte.
 - **Gérer les comptes et leurs rôles** : page `/comptes`, réservée
   `bureau-admin` — voir [`comptes.md`](comptes.md) pour le détail (édition,
   suppression, garde-fous).
@@ -332,8 +392,13 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   (`API_BASE_URL`) avec un défaut de requêtes relatives à l'origine ; le vrai
   mécanisme de configuration par environnement reste à mettre en place avant
   déploiement multi-domaine.
-- Pas de mécanisme de récupération de mot de passe oublié dans ce périmètre ;
-  le changement de mot de passe d'un utilisateur connecté se fait depuis
+- Mot de passe oublié : pas d'e-mail, le bureau transmet le lien lui-même
+  et doit s'assurer de l'identité du demandeur ; un `bureau-admin` peut ainsi
+  reprendre n'importe quel compte, sans trace des créations de lien (risque
+  accepté, DF-020). Les endpoints publics n'ont ni limiteur de débit ni
+  contrôle d'`Origin` (PO-T11) ; le jeton figure dans l'URL de la page (aucune
+  ressource tierce, donc pas de fuite par `Referer`).
+- Le changement de mot de passe d'un utilisateur connecté se fait depuis
   `/profil`.
 
 ## Références
@@ -351,17 +416,26 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles cumulables, page comptes, rôles `officiel`/`officiel-admin`),
   [DT-048](../decisions/decisions-techniques.md#dt-048-session-perdue-côté-web--intercepteur-401-unique)
-  (session perdue : intercepteur 401 unique).
-- Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`.
+  (session perdue : intercepteur 401 unique),
+  [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
+  et [DT-059](../decisions/decisions-techniques.md#dt-059-réinitialisation-de-mot-de-passe--jeton-haché-en-d1)
+  (mot de passe oublié, jeton haché en D1).
+- Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
+  `libs/shared-contracts/src/lib/password-reset.ts` (chemin, paramètre
+  `jeton`, corps, `passwordResetUrl`).
 - Back : `apps/api/src/routes/auth.ts`, `apps/api/src/routes/users.ts`,
+  `apps/api/src/routes/password-reset.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/`,
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0012_session_generation.sql`,
-  `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
+  `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`,
+  `migrations/0017_password_reset.sql`.
 - Front : `apps/club/src/app/core/auth/` (`auth.service.ts`,
+  `password-reset.service.ts`, `passwords-match.validator.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
   `role-label.ts`), `apps/club/src/app/pages/` (`login/`, `register/`,
-  `access-denied/`, `not-found/`, `bureau-admin-hub/`),
+  `forgot-password/`, `new-password/`, `access-denied/`, `not-found/`,
+  `bureau-admin-hub/`),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/main.ts`,
   `apps/club/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/club/src/app/core/navigation/page-title.strategy.ts`.

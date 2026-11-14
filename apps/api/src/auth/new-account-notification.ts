@@ -1,8 +1,7 @@
-import { accountsUrl, type Role } from '@pumas/shared-contracts';
+import { accountsUrl } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import { sendPush, type PushNotification } from '../push/send';
-import { reserveKvSlot } from '../push/kv-window';
-import { UserRepository } from './users';
+import type { PushNotification } from '../push/send';
+import { notifyBoard } from './board-notification';
 
 /**
  * First business emitter of the push foundation (DF-009): on each
@@ -39,32 +38,12 @@ export const NEW_ACCOUNT_MIN_INTERVAL_MS = 10 * 60 * 1000;
 /** Single KV key (not tied to an account): timestamp of the last send. */
 export const NEW_ACCOUNT_LAST_SENT_KEY = 'push-nouveau-compte:dernier-envoi';
 
-const RECIPIENT_ROLE: Role = 'bureau-admin';
-
 /** Resolves the `bureau-admin`s, applies the window, pushes. Never rejects. */
-export async function notifyBoardOfNewAccount(env: Bindings): Promise<void> {
-  let recipients: string[];
-  try {
-    recipients = await new UserRepository(env.DB).idsWithRole(RECIPIENT_ROLE);
-  } catch (cause) {
-    console.error('push-nouveau-compte: destinataires illisibles', cause);
-    return;
-  }
-  if (recipients.length === 0) return;
-
-  const allowed = await reserveKvSlot(
-    env.CACHE,
-    NEW_ACCOUNT_LAST_SENT_KEY,
-    NEW_ACCOUNT_MIN_INTERVAL_MS,
-    'push-nouveau-compte',
-  );
-  if (!allowed) return;
-
-  try {
-    await sendPush(env, recipients, NEW_ACCOUNT_NOTIFICATION);
-  } catch (cause) {
-    // `sendPush` never rejects by contract; belt and braces so a rejected
-    // promise never escapes into `waitUntil`.
-    console.error('push-nouveau-compte: envoi en échec', cause);
-  }
+export function notifyBoardOfNewAccount(env: Bindings): Promise<void> {
+  return notifyBoard(env, {
+    notification: NEW_ACCOUNT_NOTIFICATION,
+    lastSentKey: NEW_ACCOUNT_LAST_SENT_KEY,
+    minIntervalMs: NEW_ACCOUNT_MIN_INTERVAL_MS,
+    logTag: 'push-nouveau-compte',
+  });
 }

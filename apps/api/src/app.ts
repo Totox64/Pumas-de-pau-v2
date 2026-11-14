@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from './bindings';
 import { healthRoute } from './routes/health';
 import { authRoute } from './routes/auth';
+import { passwordResetRoute } from './routes/password-reset';
 import { usersRoute } from './routes/users';
 import { referentielRoute } from './routes/referentiel';
 import { eventsRoute } from './routes/events';
@@ -27,7 +28,7 @@ import { publicPartnersRoute } from './routes/public-partners';
  * Exposed as a factory so tests can instantiate it cleanly.
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
- * `/api/*` (`/api/health`, `/api/auth/*`, `/api/users/*`, `/api/events/*`,
+ * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*`, `/api/events/*`,
  * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`,
  * `/api/public/events`, `/api/public/registration`,
  * `/api/public/registration/documents`, `/api/public/shop`,
@@ -44,6 +45,7 @@ export function createApp(): Hono<AppEnv> {
 
   app.route('/', healthRoute);
   app.route('/', authRoute);
+  app.route('/', passwordResetRoute);
   app.route('/', usersRoute);
   app.route('/', referentielRoute);
   app.route('/', eventsRoute);

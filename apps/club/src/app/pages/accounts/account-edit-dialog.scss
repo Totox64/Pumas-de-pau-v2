@@ -112,6 +112,54 @@
   font: var(--mat-sys-body-small);
 }
 
+// "Mot de passe" zone, after the fields and above the actions bar, set apart
+// by a rule; independent of the form.
+.account-edit__password {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--grey-200);
+  button {
+    min-height: 44px;
+  }
+  .account-edit__banner {
+    align-self: stretch;
+  }
+}
+.account-edit__password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+// Compact (full-screen dialog): the zone's buttons stacked, full width.
+@media (max-width: 959.98px) {
+  .account-edit__password-actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+}
+.account-edit__password-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.account-edit__password-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  mat-icon {
+    flex: none;
+    color: var(--grey-700);
+  }
+  &--request mat-icon {
+    color: var(--pumas-gold-text);
+  }
+}
+
 .account-edit__actions.mat-mdc-dialog-actions {
   background: var(--grey-50);
   padding: var(--space-4) var(--space-6);

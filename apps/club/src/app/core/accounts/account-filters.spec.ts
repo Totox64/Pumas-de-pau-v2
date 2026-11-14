@@ -15,6 +15,8 @@ const base: AccountDto = {
   diplomas: [],
   createdAt: '',
   updatedAt: '',
+  passwordResetRequestedAt: null,
+  passwordResetLinkExpiresAt: null,
 };
 const accented: AccountDto = {
   ...base,
@@ -51,6 +53,15 @@ describe('account-filters', () => {
     expect(matchesFilter(base, 'bureau-admin')).toBe(false);
     expect(matchesFilter(none, 'sans-role')).toBe(true);
     expect(matchesFilter(base, 'sans-role')).toBe(false);
+  });
+  it('filtre mot-de-passe-oublie : seuls les comptes avec une demande en attente', () => {
+    const pending = {
+      ...base,
+      passwordResetRequestedAt: '2026-11-14T09:32:00.000Z',
+    };
+    const noRequest = { ...base, passwordResetRequestedAt: null };
+    expect(matchesFilter(pending, 'mot-de-passe-oublie')).toBe(true);
+    expect(matchesFilter(noRequest, 'mot-de-passe-oublie')).toBe(false);
   });
   it('trie sans muter, nulls en dernier', () => {
     const list = [base, accented, none];

@@ -130,6 +130,55 @@
       }
     </div>
   </form>
+  <section
+    class="account-edit__password"
+    aria-labelledby="account-edit-password-title"
+    data-testid="password-zone"
+  >
+    <h3 id="account-edit-password-title" class="account-edit__password-title">
+      Mot de passe
+    </h3>
+    @if (passwordState(); as state) {
+    <p
+      class="account-edit__password-state"
+      [class.account-edit__password-state--request]="state.kind === 'request'"
+      data-testid="password-state"
+    >
+      <mat-icon aria-hidden="true">{{ state.icon }}</mat-icon
+      ><span>{{ state.text }}</span>
+    </p>
+    } @if (resetLinkFailed()) {
+    <div class="account-edit__banner account-edit__banner--inline" role="alert">
+      Le lien n'a pas pu être créé. Réessayez.
+    </div>
+    } @if (dismissResetRequestFailed()) {
+    <div class="account-edit__banner account-edit__banner--inline" role="alert">
+      La demande n'a pas pu être ignorée. Réessayez.
+    </div>
+    }
+    <div class="account-edit__password-actions">
+      <button
+        #createResetLinkButton
+        mat-stroked-button
+        type="button"
+        [disabled]="resetActionPending()"
+        (click)="createResetLink()"
+      >
+        Créer un lien de réinitialisation
+      </button>
+      @if (hasResetRequest()) {
+      <button
+        mat-button
+        type="button"
+        data-testid="dismiss-request"
+        [disabled]="resetActionPending()"
+        (click)="dismissResetRequest()"
+      >
+        Ignorer la demande
+      </button>
+      }
+    </div>
+  </section>
 </mat-dialog-content>
 
 <mat-dialog-actions class="account-edit__actions">

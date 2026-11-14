@@ -16,7 +16,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { accountsUrl } from '@pumas/shared-contracts';
-import { of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
@@ -46,6 +46,8 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   diplomas: [],
   createdAt: '',
   updatedAt: '',
+  passwordResetRequestedAt: null,
+  passwordResetLinkExpiresAt: null,
   ...p,
 });
 const ACCOUNTS = [
@@ -78,10 +80,24 @@ const ACCOUNTS = [
 
 const CARDS_QUERY = '(max-width: 1199.98px)';
 
+/** What `MatDialog.open` returns for the edit dialog: its closing result and
+ * the `resetLinkCreated` / `resetRequestDismissed` outputs the page subscribes
+ * to. */
+function editDialogRef(
+  result: Observable<unknown> = NEVER,
+  resetLinkCreated = new Subject<string>(),
+  resetRequestDismissed = new Subject<void>(),
+) {
+  return {
+    afterClosed: () => result,
+    componentInstance: { resetLinkCreated, resetRequestDismissed },
+  };
+}
+
 function setup(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
-  { cards = false } = {},
+  { cards = false, accounts = ACCOUNTS } = {},
 ) {
   TestBed.configureTestingModule({
     imports: [Accounts],
@@ -126,7 +142,7 @@ function setup(
   const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  http.expectOne('/api/users').flush({ accounts: ACCOUNTS });
+  http.expectOne('/api/users').flush({ accounts });
   http.expectOne('/api/categories').flush({
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
   });
@@ -320,9 +336,11 @@ describe('Comptes (page bureau-admin)', () => {
       firstName: 'Julien',
       lastName: 'Aguirre-Modifié',
     });
-    const open = vi.fn().mockReturnValue({
-      afterClosed: () => of({ kind: 'updated', account: updated }),
-    });
+    const open = vi
+      .fn()
+      .mockReturnValue(
+        editDialogRef(of({ kind: 'updated', account: updated })),
+      );
     const { fixture, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     expect(open).toHaveBeenCalledWith(
@@ -342,7 +360,7 @@ describe('Comptes (page bureau-admin)', () => {
   it('retire la ligne après suppression', () => {
     const open = vi
       .fn()
-      .mockReturnValue({ afterClosed: () => of({ kind: 'deleted' }) });
+      .mockReturnValue(editDialogRef(of({ kind: 'deleted' })));
     const { fixture, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     fixture.detectChanges();
@@ -350,9 +368,7 @@ describe('Comptes (page bureau-admin)', () => {
   });
 
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
-    const open = vi
-      .fn()
-      .mockReturnValue({ afterClosed: () => of({ kind: 'stale' }) });
+    const open = vi.fn().mockReturnValue(editDialogRef(of({ kind: 'stale' })));
     const { fixture, http, el } = setup(open);
     fixture.componentInstance['openEdit'](ACCOUNTS[0]);
     // Account 'a' no longer exists on the server: a new list without it.
@@ -364,9 +380,9 @@ describe('Comptes (page bureau-admin)', () => {
   });
 
   it('déconnecte et renvoie au login après un changement de ses propres rôles', () => {
-    const open = vi.fn().mockReturnValue({
-      afterClosed: () => of({ kind: 'self-roles-updated' }),
-    });
+    const open = vi
+      .fn()
+      .mockReturnValue(editDialogRef(of({ kind: 'self-roles-updated' })));
     const { fixture } = setup(open);
     const auth = TestBed.inject(AuthService) as unknown as {
       logout: ReturnType<typeof vi.fn>;
@@ -379,9 +395,9 @@ describe('Comptes (page bureau-admin)', () => {
   });
 
   it('nettoie la session locale et renvoie au login même si la déconnexion échoue', () => {
-    const open = vi.fn().mockReturnValue({
-      afterClosed: () => of({ kind: 'self-roles-updated' }),
-    });
+    const open = vi
+      .fn()
+      .mockReturnValue(editDialogRef(of({ kind: 'self-roles-updated' })));
     const { fixture } = setup(open);
     const auth = TestBed.inject(AuthService) as unknown as {
       logout: ReturnType<typeof vi.fn>;
@@ -433,7 +449,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("affiche exactement les 6 chips, dans l'ordre", () => {
+  it("affiche exactement les 7 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -446,6 +462,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'Admin officiels',
       'Bureau',
       'Sans rôle',
+      'Mot de passe oublié',
     ]);
   });
 
@@ -466,5 +483,98 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'mat-chip-option.mat-mdc-chip-selected',
     );
     expect(selectedChip?.textContent).toContain('Tous');
+  });
+});
+
+describe('Comptes — mot de passe oublié', () => {
+  const REQUESTED = '2026-11-14T09:32:00.000Z';
+  const EXPIRES = '2026-11-15T13:05:00.000Z';
+  const WITH_REQUEST = ACCOUNTS.map((a) =>
+    a.id === 'n' ? { ...a, passwordResetRequestedAt: REQUESTED } : a,
+  );
+  const taggedNames = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('[data-testid="account-row"]'))
+      .filter((r) => r.querySelector('[data-testid="password-reset-tag"]'))
+      .map((r) => r.querySelector('.accounts__name')?.textContent?.trim());
+
+  it('étiquette « Mot de passe oublié » sur le compte qui l’a demandé, en tableau', () => {
+    const { el } = setup(vi.fn(), {}, { accounts: WITH_REQUEST });
+    expect(taggedNames(el)).toEqual(['Sallaberry']);
+    expect(
+      el
+        .querySelector('[data-testid="password-reset-tag"]')
+        ?.textContent?.trim(),
+    ).toBe('Mot de passe oublié');
+  });
+
+  it('étiquette « Mot de passe oublié » sur le compte qui l’a demandé, en cartes', () => {
+    const { el } = setup(vi.fn(), {}, { cards: true, accounts: WITH_REQUEST });
+    expect(el.querySelector('table')).toBeNull();
+    expect(taggedNames(el)).toEqual(['Sallaberry Paul']);
+  });
+
+  it('?filtre=mot-de-passe-oublie présélectionne le chip et ne garde que les comptes avec demande', () => {
+    const { el } = setup(
+      vi.fn(),
+      { filtre: 'mot-de-passe-oublie' },
+      { accounts: WITH_REQUEST },
+    );
+    expect(
+      el.querySelector('mat-chip-option.mat-mdc-chip-selected')?.textContent,
+    ).toContain('Mot de passe oublié');
+    const rows = el.querySelectorAll('[data-testid="account-row"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Sallaberry');
+  });
+
+  it('?filtre=mot-de-passe-oublie sans aucune demande : « Aucun compte ne correspond. »', () => {
+    const { el } = setup(vi.fn(), { filtre: 'mot-de-passe-oublie' });
+    expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(0);
+    expect(el.textContent).toContain('Aucun compte ne correspond.');
+  });
+
+  it('lien créé depuis le dialogue : le compte perd son étiquette et porte l’échéance, sans attendre la fermeture', () => {
+    const resetLinkCreated = new Subject<string>();
+    const open = vi
+      .fn()
+      .mockReturnValue(editDialogRef(NEVER, resetLinkCreated));
+    const { fixture, el } = setup(open, {}, { accounts: WITH_REQUEST });
+    fixture.componentInstance['openEdit'](WITH_REQUEST[2]);
+    resetLinkCreated.next(EXPIRES);
+    fixture.detectChanges();
+    expect(taggedNames(el)).toEqual([]);
+    const paul = fixture.componentInstance['accounts']().find(
+      (a) => a.id === 'n',
+    );
+    expect(paul?.passwordResetRequestedAt).toBeNull();
+    expect(paul?.passwordResetLinkExpiresAt).toBe(EXPIRES);
+    // The other accounts are untouched.
+    expect(
+      fixture.componentInstance['accounts']().filter(
+        (a) => a.passwordResetLinkExpiresAt !== null,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('demande ignorée depuis le dialogue : le compte perd son étiquette sans attendre la fermeture, son lien reste', () => {
+    const resetRequestDismissed = new Subject<void>();
+    const withLink = WITH_REQUEST.map((a) =>
+      a.id === 'n' ? { ...a, passwordResetLinkExpiresAt: EXPIRES } : a,
+    );
+    const open = vi
+      .fn()
+      .mockReturnValue(
+        editDialogRef(NEVER, new Subject<string>(), resetRequestDismissed),
+      );
+    const { fixture, el } = setup(open, {}, { accounts: withLink });
+    fixture.componentInstance['openEdit'](withLink[2]);
+    resetRequestDismissed.next();
+    fixture.detectChanges();
+    expect(taggedNames(el)).toEqual([]);
+    const paul = fixture.componentInstance['accounts']().find(
+      (a) => a.id === 'n',
+    );
+    expect(paul?.passwordResetRequestedAt).toBeNull();
+    expect(paul?.passwordResetLinkExpiresAt).toBe(EXPIRES);
   });
 });

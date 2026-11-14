@@ -593,7 +593,7 @@ describe('appRoutes — pages de connexion et d’inscription (visiteurs seuleme
     httpMock.verify();
   });
 
-  for (const path of ['/login', '/register']) {
+  for (const path of ['/login', '/register', '/mot-de-passe-oublie']) {
     it(`un compte connecté qui ouvre ${path} est renvoyé vers /, donc les événements s’il a un rôle`, async () => {
       const harness = await RouterTestingHarness.create();
       await navigateWithSession(harness, httpMock, authService, path, COACH);

@@ -20,3 +20,4 @@ export * from './lib/registration';
 export * from './lib/shop';
 export * from './lib/partnership';
 export * from './lib/partners';
+export * from './lib/password-reset';

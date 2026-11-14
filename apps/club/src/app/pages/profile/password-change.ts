@@ -5,8 +5,6 @@ import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
-  type AbstractControl,
-  type ValidationErrors,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -16,15 +14,9 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { AUTH_ERROR_CODES, MIN_PASSWORD_LENGTH } from '@pumas/shared-contracts';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { passwordsMatch } from '../../core/auth/passwords-match.validator';
 import { ProfileService } from '../../core/profile/profile.service';
 import { flagField } from './server-refusal';
-
-/** Group validator: the confirmation must equal the new password. */
-function passwordsMatch(group: AbstractControl): ValidationErrors | null {
-  const newPassword = group.get('newPassword')?.value as string;
-  const confirmation = group.get('confirmation')?.value as string;
-  return newPassword === confirmation ? null : { mismatch: true };
-}
 
 /**
  * "Mot de passe" block of the profile page (spec §3.4, design screen 04): its

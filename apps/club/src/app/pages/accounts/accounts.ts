@@ -58,6 +58,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
   ...ROLE_LABELS,
   tous: 'Tous',
   'sans-role': 'Sans rôle',
+  'mot-de-passe-oublie': 'Mot de passe oublié',
 };
 
 /**
@@ -65,7 +66,8 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  * (desktop table, mobile cards, design screens 02/06), header sorting,
  * search, role filters (preselectable via `?filtre=`, e.g. `sans-role` from
  * the "new account" notification); edit and delete through a **row dialog**;
- * a Diplômes column after Rôles.
+ * a Diplômes column after Rôles. A "Mot de passe oublié" tag marks the
+ * accounts with a pending reset request (DF-020).
  */
 @Component({
   selector: 'app-accounts',
@@ -264,44 +266,57 @@ export class Accounts implements OnInit {
       isSelf: this.isSelf(account),
     };
     const compact = this.isCompact();
-    this.dialog
-      .open<AccountEditDialog, AccountEditDialogData, AccountEditDialogResult>(
-        AccountEditDialog,
-        {
-          data,
-          width: compact ? '100vw' : '560px',
-          maxWidth: '100vw',
-          height: compact ? '100dvh' : undefined,
-          ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
-          panelClass: 'account-edit-dialog',
-          autoFocus: 'first-tabbable',
-        },
-      )
-      .afterClosed()
-      .subscribe((result) => {
-        if (!result) return;
-        if (result.kind === 'updated') {
-          this.accounts.update((list) =>
-            list.map((a) => (a.id === result.account.id ? result.account : a)),
-          );
-        } else if (result.kind === 'self-roles-updated') {
-          this.logoutAfterSelfRolesChange();
-        } else if (result.kind === 'deleted') {
-          this.accounts.update((list) =>
-            list.filter((a) => a.id !== account.id),
-          );
-          this.snackBar.open(
-            'Compte supprimé. Ses sessions ont été révoquées.',
-            'Fermer',
-            { duration: 5000 },
-          );
-        } else {
-          // 'stale': the account no longer exists on the server
-          // (USER_NOT_FOUND). The local list is stale — we actually reload it
-          // instead of just closing the dialog.
-          this.loadAccounts();
-        }
-      });
+    const ref = this.dialog.open<
+      AccountEditDialog,
+      AccountEditDialogData,
+      AccountEditDialogResult
+    >(AccountEditDialog, {
+      data,
+      width: compact ? '100vw' : '560px',
+      maxWidth: '100vw',
+      height: compact ? '100dvh' : undefined,
+      ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
+      panelClass: 'account-edit-dialog',
+      autoFocus: 'first-tabbable',
+    });
+    // A created link clears the request and is valid until `expiresAt`; a
+    // dismissed request only clears the request: the row follows right away,
+    // whatever the dialog's closing result.
+    const patchRow = (patch: Partial<AccountDto>) =>
+      this.accounts.update((list) =>
+        list.map((a) => (a.id === account.id ? { ...a, ...patch } : a)),
+      );
+    ref.componentInstance.resetLinkCreated.subscribe((expiresAt) =>
+      patchRow({
+        passwordResetRequestedAt: null,
+        passwordResetLinkExpiresAt: expiresAt,
+      }),
+    );
+    ref.componentInstance.resetRequestDismissed.subscribe(() =>
+      patchRow({ passwordResetRequestedAt: null }),
+    );
+    ref.afterClosed().subscribe((result) => {
+      if (!result) return;
+      if (result.kind === 'updated') {
+        this.accounts.update((list) =>
+          list.map((a) => (a.id === result.account.id ? result.account : a)),
+        );
+      } else if (result.kind === 'self-roles-updated') {
+        this.logoutAfterSelfRolesChange();
+      } else if (result.kind === 'deleted') {
+        this.accounts.update((list) => list.filter((a) => a.id !== account.id));
+        this.snackBar.open(
+          'Compte supprimé. Ses sessions ont été révoquées.',
+          'Fermer',
+          { duration: 5000 },
+        );
+      } else {
+        // 'stale': the account no longer exists on the server
+        // (USER_NOT_FOUND). The local list is stale — we actually reload it
+        // instead of just closing the dialog.
+        this.loadAccounts();
+      }
+    });
   }
 
   /** The server has already revoked the session (DT-032): the logout call
