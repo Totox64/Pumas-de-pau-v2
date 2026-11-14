@@ -18,7 +18,7 @@ export interface LoginPushContext {
 }
 
 /**
- * Spec § 5.3, rows in order: unavailable → none; denied → none;
+ * Login decision (DF-008), rules in order: unavailable → none; denied → none;
  * manuallyDisabled → none; granted → register; default && !autoPromptOffered
  * → prompt; otherwise none.
  */

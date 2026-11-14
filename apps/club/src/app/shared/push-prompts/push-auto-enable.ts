@@ -11,11 +11,14 @@ import {
 /**
  * Lazy chunk of the login push activation (`PushLoginTrigger`, DF-008),
  * loaded through `LOAD_PUSH_AUTO_ENABLE` (provided by `app.config.ts`): holds
- * `PushService` and the snack-bars out of the initial bundle (DT-022).
+ * `PushService` and the snack-bars out of the initial bundle (DT-022). No
+ * activation starts once the session is closing or closed: a registration
+ * must not follow the logout unsubscription.
  */
 
-/** Rows 4/5 of spec §5.3: no message, success or failure. */
+/** Permission already granted (DF-008): no message, success or failure. */
 export async function registerSilently(injector: Injector): Promise<void> {
+  if (!isSessionOpen(injector)) return;
   try {
     await injector.get(PushService).register();
   } catch {
@@ -23,7 +26,10 @@ export async function registerSilently(injector: Injector): Promise<void> {
   }
 }
 
-/** Outcome of the native prompt opened at login (spec §5.4). */
+/**
+ * Outcome of the native prompt opened at login (DF-008): a "yes" registers
+ * then confirms, a choice left open offers the fallback, a "no" does nothing.
+ */
 export async function handlePromptAnswer(
   injector: Injector,
   answer: Promise<NotificationPermission>,
@@ -32,6 +38,7 @@ export async function handlePromptAnswer(
   const permission = effectiveAnswer(await answer);
   push.refreshPermission();
   if (permission === 'granted') {
+    if (!isSessionOpen(injector)) return;
     const result = await push.register().then(
       (): PushResult => 'enabled',
       (): PushResult => 'failed',
@@ -45,7 +52,7 @@ export async function handlePromptAnswer(
 /**
  * A browser that refuses to open the prompt outside a user gesture may answer
  * 'denied' while leaving the permission at 'default': no choice was made, so
- * the fallback prompt applies (spec §5.4).
+ * the fallback prompt applies.
  */
 function effectiveAnswer(
   answer: NotificationPermission,
@@ -58,7 +65,7 @@ function effectiveAnswer(
 }
 
 /**
- * Fallback prompt (spec §5.5): "Activer" requests the permission within its
+ * Fallback prompt (DF-008): "Activer" requests the permission within its
  * click; the prompt disappears as soon as the session closes.
  */
 function showFallbackPrompt(injector: Injector): void {
@@ -66,6 +73,7 @@ function showFallbackPrompt(injector: Injector): void {
   const ref = openPushFallbackPrompt(injector);
   dismissOnLogout(injector, ref);
   ref.onAction().subscribe(() => {
+    if (!isSessionOpen(injector)) return;
     // Synchronous within the click: `enable()` opens the native prompt first.
     injector
       .get(PushService)

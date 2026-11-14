@@ -2,8 +2,14 @@ import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { appConfig } from '../../app.config';
 import { AuthService } from '../../core/auth/auth.service';
+import {
+  LOAD_PUSH_AUTO_ENABLE,
+  type PushAutoEnableChunk,
+} from '../../core/push/push-login-trigger';
 import { PushService } from '../../core/push/push.service';
+import * as autoEnable from './push-auto-enable';
 import { handlePromptAnswer, registerSilently } from './push-auto-enable';
 import { openPushFallbackPrompt, openPushResult } from './push-prompts';
 
@@ -84,7 +90,23 @@ describe('push-auto-enable', () => {
     vi.unstubAllGlobals();
   });
 
-  describe('registerSilently (cas 4/5)', () => {
+  it("est le chunk que l'application charge (appConfig)", async () => {
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+
+    const chunk = await TestBed.inject(LOAD_PUSH_AUTO_ENABLE)();
+
+    expect(chunk.registerSilently).toBe(registerSilently);
+    expect(chunk.handlePromptAnswer).toBe(handlePromptAnswer);
+  });
+
+  it('respecte le contrat attendu par le déclencheur (PushAutoEnableChunk)', () => {
+    // Compile-time check: the module itself satisfies the trigger's contract.
+    const chunk: PushAutoEnableChunk = autoEnable satisfies PushAutoEnableChunk;
+
+    expect(chunk).toBe(autoEnable);
+  });
+
+  describe('registerSilently (permission déjà accordée, DF-008)', () => {
     it('abonnement réussi : aucun message', async () => {
       const { injector, push } = setup();
 
@@ -103,9 +125,27 @@ describe('push-auto-enable', () => {
 
       expect(openPushResult).not.toHaveBeenCalled();
     });
+
+    it('déconnexion en cours au chargement du module : aucun abonnement', async () => {
+      const { injector, push, closing } = setup();
+      closing.value = true;
+
+      await registerSilently(injector);
+
+      expect(push.register).not.toHaveBeenCalled();
+    });
+
+    it('déconnecté au chargement du module : aucun abonnement', async () => {
+      const { injector, push, isAuthenticated } = setup();
+      isAuthenticated.set(false);
+
+      await registerSilently(injector);
+
+      expect(push.register).not.toHaveBeenCalled();
+    });
   });
 
-  describe('handlePromptAnswer (spec §5.4)', () => {
+  describe('handlePromptAnswer (réponse à la fenêtre native, DF-008)', () => {
     it('granted puis abonnement réussi : message de succès', async () => {
       const { injector, push } = setup();
 
@@ -188,6 +228,26 @@ describe('push-auto-enable', () => {
       expect(openPushResult).not.toHaveBeenCalled();
     });
 
+    it('granted alors que la déconnexion est en cours : aucun abonnement', async () => {
+      const { injector, push, closing } = setup();
+      closing.value = true;
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(push.refreshPermission).toHaveBeenCalled();
+      expect(push.register).not.toHaveBeenCalled();
+    });
+
+    it('granted après la déconnexion : aucun abonnement', async () => {
+      const { injector, push, isAuthenticated } = setup();
+      isAuthenticated.set(false);
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(push.register).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
     it('déconnexion en cours à la réponse default : pas de repli', async () => {
       const { injector, closing } = setup();
       closing.value = true;
@@ -218,7 +278,7 @@ describe('push-auto-enable', () => {
     });
   });
 
-  describe('proposition de repli (spec §5.5)', () => {
+  describe('proposition de repli (DF-008)', () => {
     async function openFallback() {
       const context = setup();
       await handlePromptAnswer(context.injector, Promise.resolve('default'));
@@ -231,6 +291,17 @@ describe('push-auto-enable', () => {
       fallbackRef.clickActivate();
 
       expect(push.enable).toHaveBeenCalledTimes(1);
+    });
+
+    it('« Activer » pendant une déconnexion en cours : enable() non appelé', async () => {
+      const { push, fallbackRef, closing } = await openFallback();
+      closing.value = true;
+
+      fallbackRef.clickActivate();
+      await flushPendingTasks();
+
+      expect(push.enable).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
     });
 
     it('« Activer » puis abonnement réussi : message de succès', async () => {

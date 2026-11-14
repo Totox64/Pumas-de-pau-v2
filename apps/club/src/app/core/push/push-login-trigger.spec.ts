@@ -24,7 +24,7 @@ const AVAILABLE: LoginPushContext = {
   autoPromptOffered: false,
 };
 
-describe('decideLoginPushAction (spec §5.3)', () => {
+describe('decideLoginPushAction (DF-008)', () => {
   it('1 — push indisponible : rien', () => {
     expect(
       decideLoginPushAction({
