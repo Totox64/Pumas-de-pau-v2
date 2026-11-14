@@ -6,7 +6,8 @@ Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
 diplômes affichés en lecture seule) et peut en supprimer un. Le modèle de droits
 est fait de **rôles indépendants et cumulables** (`coach` /
 `officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
-hiérarchique unique.
+hiérarchique unique. Il crée aussi, pour tout compte, un **lien de
+réinitialisation de mot de passe** à transmettre au membre (DF-020).
 
 ## Pourquoi
 Une même personne cumule souvent plusieurs casquettes (coach **et** officiel,
@@ -128,7 +129,7 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   `PUT /users/:id/diplomas`.
 - `core/accounts/account-filters.ts` : fonctions pures et testables sans DOM —
   `matchesSearch` (recherche pliée, insensible aux accents, sur nom/prénom/
-  email), `matchesFilter` (par rôle ou `sans-role`, sur le type
+  email), `matchesFilter` (par rôle, `sans-role` ou `mot-de-passe-oublie`, sur le type
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
   colonne avec repli sur le nom).
 - `pages/accounts/` : la page `Accounts` (route `/comptes`, `canActivate:
@@ -207,9 +208,10 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
 
 | Endpoint | Protection | Effet | Réponses |
 |---|---|---|---|
-| `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`. | `200` |
-| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. | `200 { account }` |
+| `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`, chaque compte portant `passwordResetRequestedAt` (demande en attente) et `passwordResetLinkExpiresAt` (lien encore valable), `null` sinon. | `200` |
+| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
 | `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
+| `POST /users/:id/password-reset-link` | `bureau-admin` | Crée un lien de réinitialisation pour le compte (tout compte, y compris le sien) : `{ token, expiresAt }`, **le jeton n'est renvoyé que cette fois** (seule son empreinte est stockée). Remplace le lien précédent, efface la demande en attente, `cache-control: no-store`. | `201`, `404 USER_NOT_FOUND` |
 | `DELETE /users/:id` | `bureau-admin` | Supprime le compte, ses liaisons (cascade SQL) et révoque ses sessions KV actives. | `204` |
 
 Codes d'erreur (`AUTH_ERROR_CODES`) :
@@ -222,6 +224,23 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 | `LICENCE_ALREADY_USED` | 409 | Numéro de licence déjà porté par un autre compte. |
 | `SELF_DEMOTION_FORBIDDEN` | 403 | L'appelant retire `bureau-admin` de son propre compte, ou tente de se supprimer. |
 | `LAST_ADMIN_FORBIDDEN` | 409 | L'opération (retrait du rôle ou suppression) laisserait zéro compte `bureau-admin`. |
+
+## Mot de passe oublié dans la page (DF-020)
+- **Filtre et étiquette** : chip « Mot de passe oublié »
+  (`?filtre=mot-de-passe-oublie`, cible de la notification push du bureau) ;
+  les comptes avec une demande en attente portent une étiquette dans la liste.
+- **Zone « Mot de passe »** du dialogue du compte : une ligne d'état (demande
+  en attente avec sa date, ou lien valable jusqu'à une date, en heure du club)
+  et le bouton « Créer un lien de réinitialisation », disponible pour tout
+  compte.
+- **Dialogue « Lien de réinitialisation »** : ouvert par-dessus celui du
+  compte, affiche le lien (`<origine>/nouveau-mot-de-passe?jeton=…`) **une
+  seule fois**, avec les boutons Copier, Partager (seulement si le navigateur
+  offre le partage natif) et Fermer. Il n'est fermable ni par Échap ni par un
+  clic extérieur ; une fois fermé, il faut créer un nouveau lien.
+- La suite du parcours (page publique `/nouveau-mot-de-passe`, effets,
+  annulation par connexion ou changement dans `/profil`) est décrite dans
+  [`identite-et-droits.md`](identite-et-droits.md).
 
 `PUT /users/:id` porte l'ensemble des champs éditables hors diplômes, rôles
 compris ; `PUT /users/:id/diplomas` est le seul autre chemin d'écriture, utilisé
@@ -270,6 +289,11 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - **Supprimer un compte** (réservé `bureau-admin`) : dialogue d'édition →
   « Supprimer » → saisir `SUPPRIMER` → confirmer. Indisponible sur son
   propre compte.
+- **Réinitialiser le mot de passe d'un membre** (réservé `bureau-admin`) :
+  filtre « Mot de passe oublié » pour retrouver les demandes (ou ouvrir le
+  compte directement), dialogue du compte → « Créer un lien de
+  réinitialisation » → copier ou partager le lien et le transmettre au membre
+  après s'être assuré de son identité ; valable 24 h, à usage unique.
 - **S'inscrire avec une identité** : `POST /auth/register` (ou `/register`)
   avec `firstName`, `lastName`, `birthDate` en plus d'email/mot de passe ; le
   compte est créé sans rôle et le bureau en est informé par notification
@@ -281,9 +305,10 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 ## Périmètre & limites connues
 - Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
   ni éditable) ; pas de création automatique de fiche joueur associée.
-- Pas de création de compte, de changement d'email ni de réinitialisation de
-  mot de passe depuis la page comptes ; chaque titulaire modifie lui-même son
-  email et son mot de passe depuis `/profil` ([`profil.md`](profil.md)). Seul
+- Pas de création de compte ni de changement d'email depuis la page comptes ;
+  le bureau ne choisit jamais le mot de passe d'un membre (il crée seulement
+  un lien) ; chaque titulaire modifie lui-même son email et son mot de passe
+  depuis `/profil` ([`profil.md`](profil.md)). Seul
   le bureau peut faire passer un mineur à une date de naissance de majeur.
 - Les équipes liées à un compte (`user_teams`) sont une simple liste, sans
   qualificatif de capacité (on ne distingue pas « joueur de telle équipe » de
@@ -291,6 +316,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `players.team_id` du référentiel.
 - Pas de pagination ni d'export (volumétrie club, quelques centaines de
   comptes au maximum).
+- Le lien créé par le bureau n'est conservé nulle part en clair et aucune
+  trace de sa création n'est gardée ; un `bureau-admin` peut créer un lien
+  pour n'importe quel compte (risque accepté, DF-020).
 - Un changement de rôles révoque les sessions du compte mais ne le
   reconnecte pas automatiquement : le compte visé doit se reconnecter pour
   recevoir ses nouveaux rôles.
@@ -300,7 +328,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   l'ouverture prod si des comptes doivent survivre.
 
 ## Références
-- Décisions : [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
+- Décisions : [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
+  et [DT-059](../decisions/decisions-techniques.md#dt-059-réinitialisation-de-mot-de-passe--jeton-haché-en-d1)
+  (lien de réinitialisation), [DT-032](../decisions/decisions-techniques.md#dt-032-rôles-cumulables-indépendants-page-comptes-et-garde-fous-admin)
   (rôles cumulables, garde-fous admin, page réservée au `bureau-admin`),
   [DT-035](../decisions/decisions-techniques.md#dt-035-modèle-officiels--diplômes-codés-satellites-11-périmètre-union)
   (diplômes), [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)
@@ -317,20 +347,23 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   restent en français).
 - Contrat partagé : `libs/shared-contracts/src/lib/auth.ts`,
   `libs/shared-contracts/src/lib/accounts.ts` (vocabulaire des filtres),
+  `libs/shared-contracts/src/lib/password-reset.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`,
   `libs/shared-contracts/src/lib/officials.ts`.
 - Back : `apps/api/src/routes/users.ts`, `apps/api/src/routes/auth.ts`,
   `apps/api/src/middleware/auth.ts`, `apps/api/src/auth/session.ts`,
-  `apps/api/src/auth/users.ts`, `migrations/0004_comptes.sql`,
+  `apps/api/src/auth/users.ts`, `apps/api/src/auth/password-reset-repository.ts`,
+  `migrations/0004_comptes.sql`, `migrations/0017_password_reset.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`.
 - Front : `apps/club/src/app/core/auth/role.guard.ts`,
   `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `account-delete-confirmation.ts`),
+  `account-edit-dialog.ts`, `account-delete-confirmation.ts`,
+  `password-reset-link-dialog.ts`),
   `apps/club/src/app/pages/bureau-admin-hub/`,
   `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/home/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-12
+2026-11-14
