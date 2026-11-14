@@ -24,7 +24,7 @@ import {
   PushService,
 } from './push.service';
 
-/** Fake subscription matching the brief (endpoint + toJSON + unsubscribe). */
+/** Fake subscription (endpoint + toJSON + unsubscribe). */
 const fakeSubscription = {
   endpoint: 'https://fcm.googleapis.com/fcm/send/1',
   toJSON: () => ({
@@ -869,6 +869,69 @@ describe('PushService — disable() / sendTest() / refreshPermission()', () => {
 
     await deactivation;
     expect(swPush.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('disable() pendant une activation : attend sa fin, puis supprime l’abonnement qu’elle a créé ; le marqueur posé ensuite reste posé', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    // As the /notifications page does: marker set once disable() resolves.
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await flushPendingTasks();
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    putReq.flush(null, { status: 204, statusText: 'No Content' });
+    await registration;
+    await flushPendingTasks();
+
+    const deleteReq = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(deleteReq.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    deleteReq.flush(null, { status: 204, statusText: 'No Content' });
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+    localStorage.clear();
+  });
+
+  it('disable() pendant une activation qui ne se termine pas : attente bornée à UNSUBSCRIBE_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    void service.register().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+
+    const deactivation = service.disable();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS - 1);
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    await vi.advanceTimersByTimeAsync(1);
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 
   it('9. sendTest() : POST /push/test { endpoint de l’abonnement courant }', async () => {

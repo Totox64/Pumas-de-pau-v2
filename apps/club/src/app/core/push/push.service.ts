@@ -67,7 +67,7 @@ export const SERVICE_WORKER_CONTROL = new InjectionToken<() => Promise<void>>(
   { providedIn: 'root', factory: () => defaultServiceWorkerControl },
 );
 
-/** Exclusive states of the /notifications page (spec §7, mockup 02-04). */
+/** Exclusive states of the /notifications page (DF-008, mockup 02-04). */
 export type PushState =
   | 'unsupported'
   | 'ios-not-installed'
@@ -76,7 +76,7 @@ export type PushState =
   | 'enabled';
 
 /**
- * Wraps `SwPush` (ngsw — no custom service worker, spec §2) and the
+ * Wraps `SwPush` (ngsw — no custom service worker, DT-038) and the
  * `/api/push/*` API. The state is a UX mirror; the source of truth for the
  * subscription is `PushManager` in the browser + the `push_subscriptions`
  * table on the server.
@@ -252,7 +252,15 @@ export class PushService {
     }
   }
 
+  /**
+   * Removes this browser's subscription on the server, then in the browser.
+   * Waits first for an activation in flight (bounded by
+   * {@link UNSUBSCRIBE_TIMEOUT_MS}): its late PUT would otherwise register
+   * the device again and lift the "manually disabled" marker set by the
+   * caller once this resolves.
+   */
   async disable(): Promise<void> {
+    if (this.activation) await this.activationSettled(UNSUBSCRIBE_TIMEOUT_MS);
     const subscription = this.subscription();
     if (!subscription) return;
     const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
