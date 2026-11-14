@@ -298,8 +298,7 @@ describe('Favicons — le blason sur fond transparent (pas de carré noir autour
     'la ligne du haut du favicon %s est transparente (marge de 1 px)',
     (file) => {
       const alphas = pngTopRowAlphas(readFileSync(join(logoDir, file)));
-      expect(alphas.length).toBeGreaterThan(0);
-      expect(alphas.every((alpha) => alpha === 0)).toBe(true);
+      expect(alphas.filter((alpha) => alpha !== 0)).toEqual([]);
     },
   );
 
@@ -308,7 +307,7 @@ describe('Favicons — le blason sur fond transparent (pas de carré noir autour
     expect(images.length).toBeGreaterThan(0);
     for (const alphas of images) {
       expect(alphas.length).toBeGreaterThan(0);
-      expect(alphas.every((alpha) => alpha === 0)).toBe(true);
+      expect(alphas.filter((alpha) => alpha !== 0)).toEqual([]);
     }
   });
 });
@@ -337,6 +336,7 @@ function pngTopRowAlphas(png: Buffer): number[] {
   const bytesPerSample = png[24] / 8;
   const colorType = png[25];
   expect(colorType, 'RGBA PNG (with an alpha channel)').toBe(6);
+  expect(png[28], 'non-interlaced PNG').toBe(0);
   const idat: Buffer[] = [];
   for (let offset = 8; offset < png.length;) {
     const length = png.readUInt32BE(offset);
@@ -352,6 +352,7 @@ function pngTopRowAlphas(png: Buffer): number[] {
   const scanlines = inflateSync(Buffer.concat(idat));
   const bytesPerPixel = 4 * bytesPerSample;
   const filter = scanlines[0];
+  expect(filter, 'standard scanline filter (0-4)').toBeLessThanOrEqual(4);
   const row = scanlines.subarray(1, 1 + width * bytesPerPixel);
   const pixels = Buffer.alloc(row.length);
   for (let i = 0; i < row.length; i++) {
@@ -386,6 +387,7 @@ function icoTopRowAlphas(ico: Buffer): number[][] {
     expect(image.readUInt16LE(14), '32 bpp BMP (with an alpha channel)').toBe(
       32,
     );
+    expect(image.readUInt32LE(16), 'uncompressed BMP (BI_RGB)').toBe(0);
     const topRow = image.readUInt32LE(0) + (height - 1) * width * 4;
     return Array.from({ length: width }, (_, x) => image[topRow + x * 4 + 3]);
   });
