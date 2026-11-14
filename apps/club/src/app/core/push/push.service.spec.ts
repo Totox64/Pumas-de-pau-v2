@@ -620,7 +620,7 @@ describe('PushService — register() (activation unique, service worker, marqueu
     });
     put.flush(null, { status: 204, statusText: 'No Content' });
 
-    await expect(registration).resolves.toBeUndefined();
+    await expect(registration).resolves.toBe(true);
     expect(service.state()).toBe('enabled');
   });
 
@@ -633,8 +633,8 @@ describe('PushService — register() (activation unique, service worker, marqueu
     const third = service.enable();
     await completeRegistration(http);
 
-    await expect(first).resolves.toBeUndefined();
-    await expect(second).resolves.toBeUndefined();
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(true);
     await expect(third).resolves.toBe(true);
     expect(swPush.requestSubscription).toHaveBeenCalledOnce();
     http.verify();
@@ -682,7 +682,7 @@ describe('PushService — register() (activation unique, service worker, marqueu
       .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
 
-    await expect(registration).resolves.toBeUndefined();
+    await expect(registration).resolves.toBe(true);
     expect(service.state()).toBe('enabled');
   });
 
@@ -736,7 +736,7 @@ describe('PushService — register() (activation unique, service worker, marqueu
     const second = service.register();
     await completeRegistration(http);
 
-    await expect(second).resolves.toBeUndefined();
+    await expect(second).resolves.toBe(true);
     expect(swPush.requestSubscription).toHaveBeenCalledOnce();
     expect(service.state()).toBe('enabled');
   });
@@ -1194,6 +1194,204 @@ describe('PushService — unsubscribeLocally() (session déjà révoquée)', () 
     await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
 
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe('PushService — activation annulée (désactivation, déconnexion)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  const noContent = { status: 204, statusText: 'No Content' };
+
+  it('activation terminée après l’attente bornée de disable() : ni abonnement ni PUT, le marqueur reste posé, register() résout false', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    const keyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+
+    // As the /notifications page does: marker set once disable() resolves.
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+
+    keyReq.flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(isManuallyDisabled()).toBe(true);
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('PUT parti avant la fin de l’attente bornée de disable() puis accepté : DELETE compensatoire, navigateur désabonné, marqueur conservé', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await deactivation;
+    swPush.unsubscribe.mockClear();
+
+    putReq.flush(null, noContent);
+    await vi.advanceTimersByTimeAsync(0);
+    const compensation = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(compensation.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    compensation.flush(null, noContent);
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('DELETE compensatoire en échec : register() résout false quand même et désabonne le navigateur', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    await service.unsubscribeLocally();
+    swPush.unsubscribe.mockClear();
+    putReq.flush(null, noContent);
+    await vi.advanceTimersByTimeAsync(0);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('abonnement créé après l’attente bornée de unsubscribeOnLogout() : annulé côté navigateur, sans PUT', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resolveSubscription: (subscription: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValue(
+      new Promise<PushSubscription>((resolve) => {
+        resolveSubscription = (subscription) => {
+          swPush.subscription.next(subscription);
+          resolve(subscription);
+        };
+      }),
+    );
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const logout = service.unsubscribeOnLogout();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    await logout;
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+
+    resolveSubscription(fakeSubscription);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(registration).resolves.toBe(false);
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(service.state()).toBe('disabled');
+    expect(localStorage.getItem(MANUALLY_DISABLED_KEY)).toBeNull();
+  });
+
+  it('enable() rejoignant une activation annulée par unsubscribeLocally() : résout false, sans PUT', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const activation = service.enable();
+    const keyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+
+    await service.unsubscribeLocally();
+    keyReq.flush({ publicKey: 'clePublique123' });
+
+    await expect(activation).resolves.toBe(false);
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+  });
+
+  it('register() après une annulation : nouvelle tentative, que la fin de l’activation annulée ne détache pas', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const cancelled = service.register();
+    const firstKeyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+    await service.unsubscribeLocally();
+
+    const fresh = service.register();
+    const secondKeyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+    firstKeyReq.flush({ publicKey: 'clePublique123' });
+    await expect(cancelled).resolves.toBe(false);
+    // Still shared with the fresh attempt in flight: no third attempt.
+    const joined = service.register();
+    http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+
+    secondKeyReq.flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+
+    await expect(fresh).resolves.toBe(true);
+    await expect(joined).resolves.toBe(true);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce(); // unsubscribeLocally
+    expect(service.state()).toBe('enabled');
   });
 });
 

@@ -39,11 +39,13 @@ export async function handlePromptAnswer(
   push.refreshPermission();
   if (permission === 'granted') {
     if (!isSessionOpen(injector)) return;
+    // A cancelled activation (deactivation or logout meanwhile) resolves
+    // false: no message.
     const result = await push.register().then(
-      (): PushResult => 'enabled',
+      (registered): PushResult | null => (registered ? 'enabled' : null),
       (): PushResult => 'failed',
     );
-    showResult(injector, result);
+    if (result) showResult(injector, result);
   } else if (permission === 'default') {
     showFallbackPrompt(injector);
   }

@@ -44,7 +44,7 @@ function flushPendingTasks(): Promise<void> {
 
 function setup() {
   const push = {
-    register: vi.fn().mockResolvedValue(undefined),
+    register: vi.fn().mockResolvedValue(true),
     enable: vi.fn().mockResolvedValue(true),
     refreshPermission: vi.fn(),
   };
@@ -171,6 +171,17 @@ describe('push-auto-enable', () => {
       );
     });
 
+    it('granted puis activation annulée (désactivation ou déconnexion pendant l’activation) : aucun message', async () => {
+      const { injector, push } = setup();
+      push.register.mockResolvedValue(false);
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(push.register).toHaveBeenCalledTimes(1);
+      expect(openPushResult).not.toHaveBeenCalled();
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+    });
+
     it('denied : rien', async () => {
       const { injector, push } = setup();
       vi.stubGlobal('Notification', { permission: 'denied' });
@@ -195,15 +206,15 @@ describe('push-auto-enable', () => {
 
     it('déconnecté avant le résultat : aucun message', async () => {
       const { injector, push, isAuthenticated } = setup();
-      let resolveRegister: () => void = () => undefined;
+      let resolveRegister: (registered: boolean) => void = () => undefined;
       push.register.mockReturnValue(
-        new Promise<void>((resolve) => (resolveRegister = resolve)),
+        new Promise<boolean>((resolve) => (resolveRegister = resolve)),
       );
 
       const done = handlePromptAnswer(injector, Promise.resolve('granted'));
       await flushPendingTasks();
       isAuthenticated.set(false);
-      resolveRegister();
+      resolveRegister(true);
       await done;
 
       expect(openPushResult).not.toHaveBeenCalled();
