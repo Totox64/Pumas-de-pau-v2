@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 /**
  * Structural guardrails of the club theme (THEME-T01 structure + THEME-T02
@@ -290,6 +291,23 @@ describe('Assets police/logo — documentés (README) et présents sur disque', 
   });
 });
 
+describe('Favicons — le blason sur fond transparent (pas de carré noir autour)', () => {
+  const logoDir = join(publicThemeDir, 'logo');
+
+  it.each(['favicon-16.png', 'favicon-32.png'])(
+    'le coin du favicon %s est transparent',
+    (file) => {
+      expect(pngTopLeftAlpha(readFileSync(join(logoDir, file)))).toBe(0);
+    },
+  );
+
+  it('le coin de chaque image de favicon.ico est transparent', () => {
+    const alphas = icoTopLeftAlphas(readFileSync(join(logoDir, 'favicon.ico')));
+    expect(alphas.length).toBeGreaterThan(0);
+    expect(alphas.every((alpha) => alpha === 0)).toBe(true);
+  });
+});
+
 describe('Forme des boutons (charte §E, DT-031)', () => {
   const themeScss = readFileSync(join(__dirname, '_theme.scss'), 'utf-8');
 
@@ -302,3 +320,50 @@ describe('Forme des boutons (charte §E, DT-031)', () => {
     },
   );
 });
+
+/**
+ * Alpha (most significant byte) of the top-left pixel of an RGBA PNG. Whatever
+ * the scanline filter, the first pixel of the first row is stored unfiltered.
+ */
+function pngTopLeftAlpha(png: Buffer): number {
+  const bytesPerSample = png[24] / 8;
+  const colorType = png[25];
+  expect(colorType, 'RGBA PNG (with an alpha channel)').toBe(6);
+  const idat: Buffer[] = [];
+  for (let offset = 8; offset < png.length;) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString('ascii', offset + 4, offset + 8);
+    if (type === 'IDAT') {
+      idat.push(png.subarray(offset + 8, offset + 8 + length));
+    }
+    offset += length + 12;
+  }
+  const scanlines = inflateSync(Buffer.concat(idat));
+  return scanlines[1 + 3 * bytesPerSample];
+}
+
+/**
+ * Alpha of the top-left pixel of every image in an ICO file. An entry is
+ * either an embedded PNG or a 32 bpp BMP stored bottom-up (BGRA rows after a
+ * 40-byte header), whose top-left pixel opens the last stored row.
+ */
+function icoTopLeftAlphas(ico: Buffer): number[] {
+  const count = ico.readUInt16LE(4);
+  return Array.from({ length: count }, (_, index) => {
+    const entry = 6 + index * 16;
+    const width = ico[entry] || 256;
+    const height = ico[entry + 1] || 256;
+    const size = ico.readUInt32LE(entry + 8);
+    const image = ico.subarray(
+      ico.readUInt32LE(entry + 12),
+      ico.readUInt32LE(entry + 12) + size,
+    );
+    if (image.readUInt32BE(0) === 0x89504e47) {
+      return pngTopLeftAlpha(image);
+    }
+    expect(image.readUInt16LE(14), '32 bpp BMP (with an alpha channel)').toBe(
+      32,
+    );
+    return image[40 + (height - 1) * width * 4 + 3];
+  });
+}
