@@ -7,7 +7,7 @@ import { RETURN_QUERY_PARAM, safeReturnPath } from './safe-return-path';
 /**
  * "Visitors only" guard for `/login` and `/register`: a logged-in user has
  * nothing to do there and is sent to the `retour` page when it is safe
- * (DT-039), to the home page otherwise. Redirection UX only (DT-006).
+ * (DT-039), to `/` otherwise (landing redirect). Redirection UX only (DT-006).
  */
 export const guestGuard: CanActivateFn = (
   route,

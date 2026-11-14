@@ -20,7 +20,7 @@ import { Page } from '../../shared/page/page';
  * Login screen (US-001). Material reactive form, mobile-first.
  *
  * On success, navigates to the requested page (`?retour=`, safe internal
- * path only, see `safeReturnPath`) or else to the home page (`/`). The
+ * path only, see `safeReturnPath`) or else to `/` (landing redirect). The
  * session state is updated by `AuthService.login` (`currentUser` signal),
  * then consumed by the shell and the route guards. On failure, shows a
  * **generic** message (no detail on the exact cause: unknown account vs

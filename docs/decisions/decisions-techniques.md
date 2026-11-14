@@ -668,10 +668,10 @@ courant**, pas l'historique du raisonnement.
   après rotation, appareils muets jusqu'à leur auto-test.
 
 ### [DT-039] Retour à la page demandée après connexion
-- 2026-10-07 · actée (révisée 2026-10-23) · liens : DT-006, DT-032, DT-048, DF-009
-- **Décision** : pour un non-connecté, `authGuard` et `roleGuard` redirigent vers
-  `/login?retour=<URL demandée>` (query comprise), sauf pour `/` : simple `/login`
-  (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
+- 2026-10-07 · actée (révisée 2026-11-14) · liens : DT-006, DT-032, DT-048, DF-009
+- **Décision** : pour un non-connecté, les gardes de session et la redirection de `/`
+  envoient vers `/login?retour=<URL demandée>` (query comprise), sauf pour `/` : simple
+  `/login` (valeur par défaut). Ce choix vit dans `loginRedirect`, nom du paramètre dans
   `RETURN_QUERY_PARAM` (`safe-return-path.ts`). Après connexion, la page Login
   navigue vers cette URL si `safeReturnPath` la juge interne et sûre (un seul `/`
   initial, y compris une fois décodée, pas de caractère de contrôle ni de parenthèse
@@ -854,13 +854,13 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-048] Session perdue côté web : intercepteur 401 unique
-- 2026-10-23 · actée · liens : DT-005, DT-032, DT-039, DT-046
+- 2026-10-23 · actée (révisée 2026-11-14) · liens : DT-005, DT-032, DT-039, DT-046
 - **Décision** : un `sessionExpiryInterceptor` fonctionnel (`withInterceptors`) porte seul la règle.
   Sur un 401 il n'agit que si un utilisateur était connecté à l'envoi, que `AuthService.sessionMarker()`
   est inchangé (incrémenté au login, à tout effacement local et par `sessionRenewed()` à l'envoi
   d'un changement de mot de passe puis à son succès) et qu'aucun `logout()` n'est en cours (`isClosing()`). Il efface
   alors la session locale puis, si une route de la chaîne active porte une garde marquée par
-  `markSessionGuard` (`authGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
+  `markSessionGuard` (`authGuard`, `awaitingAccessGuard`, chaque `roleGuard(...)`), navigue vers `loginRedirect(router, router.url)`.
   L'erreur est toujours re-propagée ; le 401 n'est traité que par l'intercepteur.
 - **Pourquoi** : une session peut être perdue à tout moment (génération périmée, DT-005) ; la réponse
   doit être la même partout, sans redirection parasite pour un 401 tardif d'une session déjà remplacée.
