@@ -358,3 +358,18 @@ pas l'historique du raisonnement.
   groupes administrables ; interrupteur « masqué » ; ordre alphabétique.
 - **Impact** : le bureau publie un partenaire sans livraison ; un changement paraît sous quelques
   minutes ; le bureau nomme le dossier comme il doit se lire (DT-056).
+
+### [DF-020] Mot de passe oublié : lien de réinitialisation remis par le bureau
+- 2026-11-14 · actée · liens : DF-008, DF-009, DT-005, DT-006, DT-059 · arbitrage humain
+- **Décision** : aucun e-mail n'est envoyé. Le membre signale son oubli depuis la connexion
+  (réponse identique que le compte existe ou non). Les `bureau-admin` sont notifiés en push
+  (contenu fixe et anonyme, fenêtre de 10 min) et voient le compte étiqueté dans `/comptes`. Un
+  `bureau-admin` crée pour tout compte un lien à usage unique valable 24 h, affiché une seule fois,
+  qu'il transmet lui-même. Le membre choisit son mot de passe puis se connecte (pas de connexion
+  automatique, toutes ses sessions fermées).
+- **Pourquoi** : un membre sans accès n'a aucun recours tant qu'il n'est pas connecté ; le free
+  tier ne permet pas l'envoi d'e-mail.
+- **Écarté** : Brevo (service en plus) ; Cloudflare Email Sending (Workers Paid, DT-002) ; API
+  Gmail (hors UE, DT-006) ; simple consigne ; connexion automatique ; trace des créations.
+- **Impact** : le bureau s'assure de l'identité du demandeur ; un `bureau-admin` peut reprendre
+  n'importe quel compte, sans trace (risque accepté, pas d'élévation : DT-032).
