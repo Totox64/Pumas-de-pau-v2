@@ -1,5 +1,7 @@
 import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../../app.config';
@@ -13,6 +15,8 @@ import { SnackService } from '../snack-bar/snack.service';
 import * as autoEnable from './push-auto-enable';
 import { handlePromptAnswer, registerSilently } from './push-auto-enable';
 import { openPushFallbackPrompt, openPushResult } from './push-prompts';
+
+const CONTAINER = 'mat-snack-bar-container';
 
 vi.mock('./push-prompts', () => ({
   openPushFallbackPrompt: vi.fn(),
@@ -457,5 +461,56 @@ describe('push-auto-enable', () => {
       expect(closeOn?.aborted).toBe(false);
       expect(push.enable).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('push-auto-enable avec la vraie snack-bar', () => {
+  afterEach(() => TestBed.inject(SnackService).dismiss());
+
+  it('déconnexion puis message affiché aussitôt : ce message reste affiché', async () => {
+    // Real prompts for this test only: the module mock stays in this file, so
+    // no other spec file can receive it.
+    const actual =
+      await vi.importActual<typeof import('./push-prompts')>('./push-prompts');
+    vi.mocked(openPushFallbackPrompt).mockImplementation(
+      actual.openPushFallbackPrompt,
+    );
+    const isAuthenticated = signal(true);
+    TestBed.configureTestingModule({
+      providers: [
+        provideNoopAnimations(),
+        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        { provide: PushService, useValue: { refreshPermission: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: {
+            isAuthenticated: isAuthenticated.asReadonly(),
+            isClosing: () => false,
+          },
+        },
+      ],
+    });
+    await handlePromptAnswer(
+      TestBed.inject(Injector),
+      Promise.resolve('default'),
+    );
+    await vi.waitFor(() =>
+      expect(document.querySelector(CONTAINER)?.textContent).toContain(
+        'Activer les notifications',
+      ),
+    );
+    TestBed.tick();
+
+    isAuthenticated.set(false);
+    TestBed.inject(SnackService).show({
+      kind: 'info',
+      message: 'Vos rôles ont changé.',
+    });
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const all = document.querySelectorAll(CONTAINER);
+    expect(all).toHaveLength(1);
+    expect(all[0].textContent).toContain('Vos rôles ont changé.');
   });
 });
