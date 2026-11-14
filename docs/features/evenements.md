@@ -482,7 +482,7 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
 - Décisions fonctionnelles : [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
-  (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
+  (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)
   (événements ouverts à tout rôle, atterrissage sur `/evenements`),
   [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)

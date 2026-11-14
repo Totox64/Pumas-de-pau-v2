@@ -1,9 +1,9 @@
 # Notifications push (socle Web Push)
 
 ## Résumé
-Un socle Web Push opt-in par appareil : un compte connecté active ou
-désactive les notifications de son navigateur depuis `/notifications` et un
-service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
+Un socle Web Push par appareil : l'application tente d'activer les
+notifications de l'appareil à chaque connexion réussie, le compte connecté les
+règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
 contenu via une file d'envoi D1 vidée par un Cron Trigger ; quatre émetteurs
 métier l'utilisent : « nouveau compte » et « mot de passe oublié » (vers les
 `bureau-admin`),
@@ -11,9 +11,9 @@ métier l'utilisent : « nouveau compte » et « mot de passe oublié » (vers l
 (vers les officiels éligibles).
 
 ## Pourquoi
-Poser le canal (opt-in, désabonnement, garde-fou RGPD) pour que les émetteurs
+Poser le canal (activation à la connexion, désabonnement, garde-fou RGPD) pour que les émetteurs
 métier héritent des règles plutôt que de les improviser
-([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)).
+([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)).
 Le premier émetteur métier répond au besoin du bureau d'être alerté qu'un compte
 attend ses rôles
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)) ;
@@ -33,15 +33,18 @@ dans une seule requête entrante
 [DT-002](../decisions/decisions-techniques.md#dt-002-hébergement--free-tier-cloudflare-iac-terraform)).
 Le budget de bundle front
 ([DT-022](../decisions/decisions-techniques.md#dt-022-budgets-front--initial-670-kb-style-par-composant-6-kb))
-conditionne deux choix de chargement différé décrits ci-dessous.
+conditionne les choix de chargement différé décrits ci-dessous.
 
 ## Comment ça marche
 
 ### Vue d'ensemble du flux
-1. Le compte connecté ouvre le menu « Mon compte » (email du shell) → entrée
-   « Notifications » → page `/notifications`.
-2. La page demande la permission navigateur puis crée un abonnement
-   `PushSubscription` (ngsw), qu'elle enregistre côté serveur.
+1. À chaque connexion réussie depuis `/login`, l'application tente d'activer
+   les notifications de l'appareil (§ Activation à la connexion) : permission
+   navigateur puis abonnement `PushSubscription` (ngsw), enregistré côté
+   serveur et rattaché au compte connecté. Le compte peut aussi les régler à
+   la main : menu « Mon compte » (email du shell) → « Notifications » → page
+   `/notifications`.
+2. Connexion et page partagent une même activation unique (§ Front).
 3. Un émetteur métier résout les `userId` concernés puis appelle
    `sendPush(env, userIds, notification)`, qui dépose une ligne par appareil
    abonné dans `push_outbox` puis vide un premier lot ; le Cron vide le reste
@@ -50,56 +53,162 @@ conditionne deux choix de chargement différé décrits ci-dessous.
 4. Le navigateur affiche la notification via `ngsw-worker.js` (pas de
    service worker custom) au clic sur laquelle il route vers `notif.url`.
 
-### Front : détection d'état et abonnement (`apps/club/src/app/core/push/push.service.ts`)
+### Front : état et abonnement (`apps/club/src/app/core/push/push.service.ts`)
 `PushService` (racine) enrobe `SwPush` (Angular ngsw) et l'API `/api/push/*`.
-Il expose un signal `etat: EtatPush`, calculé (jamais stocké) à partir de
+Il expose un signal `state: PushState`, calculé (jamais stocké) à partir de
 `Notification.permission`, de `SwPush.isEnabled`, de l'abonnement courant du
 navigateur (`SwPush.subscription`) et de l'état d'installation PWA
 (`InstallationService`, voir
 [`installation-pwa.md`](installation-pwa.md)) — cinq valeurs mutuellement
 exclusives, dans cet ordre de priorité :
-- `ios-non-installee` : iOS hors mode standalone (Safari n'expose pas l'API
+- `ios-not-installed` : iOS hors mode standalone (Safari n'expose pas l'API
   Push hors PWA installée) ;
-- `non-supporte` : `SwPush` désactivé (service worker inactif) ou
+- `unsupported` : `SwPush` désactivé (service worker inactif) ou
   `Notification` absent du `window` ;
-- `permission-refusee` : `Notification.permission === 'denied'` ;
-- `desactive` / `active` : selon la présence d'un abonnement navigateur.
+- `permission-denied` : `Notification.permission === 'denied'` ;
+- `disabled` / `enabled` : selon la présence d'un abonnement navigateur.
 
-`activer()` enchaîne : permission navigateur
-(`Notification.requestPermission()`, sautée si déjà `granted` ; un refus ou
-un prompt fermé sans choix fait sortir `activer()` sans erreur ni appel
-serveur, `etat` reflétant seul le résultat) → `GET /push/cle-publique` →
-création de l'abonnement navigateur (`SwPush.requestSubscription`), bornée à
-`DELAI_ABONNEMENT_MS` (15 s) : certains navigateurs (observé sur Opera
-desktop) ne répondent jamais à cette étape, ni succès ni erreur. Au-delà du
-délai, rejet `AbonnementSansReponseError` ; si l'abonnement finit par arriver
-après coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser
-l'appareil abonné côté navigateur sans être connu du serveur — sauf s'il est
-déjà enregistré par une activation réussie depuis, ou si une activation est en
+Deux méthodes d'activation :
+- `register()` : la permission doit être déjà accordée. Abonne le navigateur
+  (ou réutilise son abonnement) puis `PUT /push/abonnement`, ce qui rattache
+  l'appareil au compte connecté. **Activation unique partagée** : les appels
+  concurrents (connexion, page `/notifications`) partagent une seule promesse,
+  qui décide seule de l'abonnement. Enchaîne `GET /push/cle-publique` → attente
+  du service worker → création de l'abonnement (`SwPush.requestSubscription`),
+  puis lève le marqueur « désactivé volontairement » de l'appareil (§ Marqueurs
+  d'appareil). Renvoie `true` une fois enregistré, `false` si l'activation a
+  été annulée (§ Annulation d'une activation en cours).
+- `enable()` : demande d'abord la permission
+  (`Notification.requestPermission()`, appelée de façon synchrone dans le geste
+  utilisateur et hors de tout délai, sautée si déjà `granted`) puis appelle
+  `register()`. Renvoie `true` une fois enregistré, `false` si la permission
+  est refusée, le prompt fermé sans choix ou l'activation annulée (aucune
+  erreur, `state` reflétant seul le résultat).
+
+**Attente du service worker** (jeton `SERVICE_WORKER_CONTROL`, au plus
+`SERVICE_WORKER_CONTROL_TIMEOUT_MS` = 60 s) : `SwPush` n'atteint
+l'enregistrement push que par le service worker qui contrôle la page ; à la
+toute première visite, ngsw peut s'enregistrer jusqu'à 30 s après la
+stabilisation. L'abonnement attend donc ce contrôle (immédiat s'il existe déjà
+ou si le navigateur n'a pas d'API service worker). Un rechargement forcé (le
+worker est activé mais ne contrôle pas la page avant la prochaine navigation)
+échoue **aussitôt**, sans attendre les 60 s. Ce n'est qu'ensuite que démarre
+le délai d'abonnement `SUBSCRIBE_TIMEOUT_MS` (15 s) : certains navigateurs
+(observé sur Opera desktop) ne répondent jamais à cette étape, ni succès ni
+erreur. L'attente du service worker comme le délai d'abonnement rejettent
+avec `SubscriptionTimeoutError`. Si l'abonnement finit par arriver après
+coup, il est annulé (`SwPush.unsubscribe()`) pour ne pas laisser l'appareil
+abonné côté navigateur sans être connu du serveur — sauf s'il est déjà
+enregistré par une activation réussie depuis, ou si une activation est en
 cours : le navigateur partage un seul abonnement entre les demandes, et
-l'activation en cours l'enregistre ou l'annule elle-même. Une fois
-l'abonnement obtenu dans le délai : `PUT /push/abonnement`. Tout autre échec
-de l'activation (clé publique, PUT, session expirée) déclenche un rollback via
+l'activation en cours l'enregistre ou l'annule elle-même. Tout autre échec
+(clé publique, PUT, session expirée) déclenche un rollback via
 `SwPush.unsubscribe()` (pas `abonnement.unsubscribe()`, qui ne notifie pas
-`SwPush` et laisserait `etat` bloqué sur `active`) pour ne jamais laisser un
+`SwPush` et laisserait `state` bloqué sur `enabled`) pour ne jamais laisser un
 appareil abonné côté navigateur mais inconnu du serveur ; l'erreur d'origine
-est toujours re-levée. `desactiver()` fait l'inverse (`DELETE /push/abonnement`
-puis `SwPush.unsubscribe()`). `envoyerTest()` poste `POST /push/test` avec
-l'endpoint courant ; un `404` signale au front un abonnement déjà purgé côté
-serveur (§ Purge).
+est toujours re-levée.
 
-`rafraichirPermission()` est relu à chaque retour d'onglet (`visibilitychange`,
-géré par le composant `Notifications`) car la permission peut avoir changé
-dans les réglages du navigateur pendant que l'onglet était caché.
+`disable()` fait l'inverse (`DELETE /push/abonnement` puis
+`SwPush.unsubscribe()`), après avoir attendu une activation en cours (bornée
+à 3 s, `UNSUBSCRIBE_TIMEOUT_MS`) puis l'avoir annulée si elle tourne encore.
 
-### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.desabonnerALaDeconnexion()`/`desabonnerLocalement()`)
+**Annulation d'une activation en cours** : `disable()`,
+`unsubscribeOnLogout()` et `unsubscribeLocally()` annulent l'activation en
+vol (compteur de génération) et libèrent la promesse partagée, si bien qu'un
+`register()` ultérieur (ex. connexion du compte suivant) repart d'une nouvelle
+tentative. Revérifiée après chaque étape (clé publique, service worker,
+abonnement, PUT), l'annulation empêche le PUT, laisse intacts le marqueur
+« désactivé volontairement » et l'endpoint enregistré, désabonne le navigateur
+de l'abonnement créé et, si le PUT était déjà accepté, envoie un
+`DELETE /push/abonnement` compensatoire (best effort, borné à 3 s). Ce
+nettoyage est sauté si une activation plus récente est en cours ou a
+enregistré le même endpoint (abonnement partagé du navigateur) ; le
+désabonnement du navigateur l'est aussi quand celui-ci porte désormais un
+autre endpoint (celui d'une activation plus récente, l'annuleur ayant déjà
+désabonné le sien), le `DELETE` compensatoire ne visant que l'endpoint de
+l'activation annulée. L'activation annulée résout `false`, sans erreur ni
+message.
+
+`sendTest()` poste `POST /push/test` avec l'endpoint
+courant ; un `404` signale au front un abonnement déjà purgé côté serveur
+(§ Purge).
+
+`refreshPermission()` est relu à chaque retour d'onglet (`visibilitychange`,
+géré par le composant `Notifications`) et en fin d'activation, car la
+permission peut avoir changé dans les réglages du navigateur pendant que
+l'onglet était caché.
+
+### Activation à la connexion (DF-008)
+À chaque connexion réussie, `Login` appelle `PushLoginTrigger.onLoginSucceeded()`
+(`apps/club/src/app/core/push/push-login-trigger.ts`) juste avant de naviguer,
+dans le rappel de la réponse HTTP de connexion et non dans le clic lui-même :
+Firefox et Safari n'ouvrent la fenêtre native que pendant l'activation
+utilisateur transitoire qui suit le clic, donc seulement si la réponse arrive
+assez vite ; sinon (notamment Safari/iOS) seul le message de repli s'applique.
+Le déclencheur ne rejette jamais, n'est jamais
+attendu et ne bloque jamais la connexion.
+
+Décision (`decideLoginPushAction`), lignes évaluées dans l'ordre :
+
+| Situation de l'appareil | Action |
+|---|---|
+| Push indisponible (`SwPush` inactif, `Notification` ou `PushManager` absents, iOS non installé) | aucune |
+| Permission `denied` | aucune |
+| Marqueur « désactivé volontairement » posé | aucune |
+| Permission `granted` | **réabonnement silencieux** (`register()`, aucun message) |
+| Permission `default` et marqueur « déjà proposé » absent | **fenêtre native** |
+| Sinon (`default` déjà proposée) | aucune |
+
+Pour la fenêtre native, le marqueur « déjà proposé » est posé **d'abord** (au
+plus une fois par appareil, même si le navigateur refuse de l'ouvrir) puis
+`Notification.requestPermission()` part de façon synchrone, avant tout
+chargement différé. La suite vit dans le chunk différé
+`apps/club/src/app/shared/push-prompts/push-auto-enable.ts`, fourni par le jeton
+`LOAD_PUSH_AUTO_ENABLE` dans `app.config.ts` (`core/` ne dépend pas de
+`shared/`) : le module chargé d'emblée ne contient ni `PushService` ni
+Material (DT-022). Après réponse :
+- **oui** (`granted`) : `register()` puis message « Notifications activées sur
+  cet appareil. » ou, en cas d'échec, « Les notifications n'ont pas pu être
+  activées sur cet appareil. », avec l'action « Gérer » (→ `/notifications`),
+  disparu après 4 s ; aucun message si l'activation est annulée entre-temps
+  (désactivation ou déconnexion) ;
+- **fermée sans choix, ou fenêtre non ouverte** (permission restée `default`,
+  y compris un `denied` renvoyé par un navigateur qui refuse d'ouvrir la
+  fenêtre hors geste, et une demande de permission qui lève ou rejette, traitée
+  comme ce refus) : message de repli « Activer les notifications sur cet
+  appareil ? » avec « Activer » et « Fermer », **sans durée**. « Activer » appelle
+  `enable()` dans son propre clic (qui ouvre la fenêtre native), puis affiche
+  le message de résultat ;
+- **non** (`denied`) : aucun message.
+
+Aucun message n'apparaît si la session est fermée ou en cours de fermeture,
+et tout snack-bar encore affiché est fermé dès la déconnexion. Un chunk qui ne
+charge pas ou un échec interne restent silencieux : `/notifications` montre
+l'état réel. Les snack-bars (`push-prompts.ts`) portent la classe de panneau
+`push-snack`, stylée par leurs propres composants (`ViewEncapsulation.None`,
+préfixe `push-snack`, DT-022) avec les tokens de la charte : fond noir, texte
+blanc, liseré et actions or, survol blanc.
+
+#### Marqueurs d'appareil (`apps/club/src/app/core/push/push-device-markers.ts`)
+Deux marqueurs `localStorage`, propres à l'appareil (pas au compte), lus et
+écrits en best effort (stockage indisponible → marqueur absent) :
+- `notifications.proposition-auto` : la fenêtre native a déjà été proposée
+  automatiquement sur cet appareil ;
+- `notifications.desactive-manuellement` : posé par le seul clic « Désactiver »
+  de `/notifications` (ni la déconnexion ni la resynchronisation d'un test
+  purgé), il supprime tout réabonnement automatique à la connexion ; levé par
+  la prochaine activation réussie (`register()`).
+
+### Désabonnement à la déconnexion (`AuthService.logout()`/`clearLocalSession()`, `PushService.unsubscribeOnLogout()`/`unsubscribeLocally()`)
 Sur un appareil partagé, le compte suivant ne doit pas hériter des
 notifications du précédent (DF-008). `logout()` désabonne donc **d'abord**
 cet appareil, tant que la session est encore valide pour le `DELETE`, puis
-ferme la session : lit l'abonnement réel via `SwPush.subscription` (le signal
-`etat` peut ne pas encore l'avoir reçu), appelle
+ferme la session : attend d'abord une activation en cours (bornée à 3 s) puis
+l'annule si elle tourne encore (§ Annulation d'une activation en cours), lit
+l'abonnement réel via `SwPush.subscription` (le signal `state` peut ne pas
+encore l'avoir reçu), appelle
 `DELETE /push/abonnement { endpoint }`, puis `SwPush.unsubscribe()` — chaque
-étape bornée à 3 s (`DELAI_DESABONNEMENT_MS`) et **best effort** : une absence
+étape bornée à 3 s (`UNSUBSCRIBE_TIMEOUT_MS`) et **best effort** : une absence
 d'abonnement, un serveur injoignable ou un service worker non prêt ne bloque
 jamais la déconnexion (chaque étape est dans son propre `try/catch`, aucune
 n'est rejouée). `PushService` est chargé par `import()` dynamique depuis
@@ -131,7 +240,8 @@ appareils : seuls la déconnexion de l'appareil ou la purge 404/410 les retirent
 Une déconnexion **forcée** (session déjà révoquée côté serveur, ex. l'appelant
 vient de modifier ses propres rôles — voir [`comptes.md`](comptes.md), DT-032)
 n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
-puis lance `PushService.desabonnerLocalement()` **sans l'attendre** — un
+puis lance `PushService.unsubscribeLocally()` **sans l'attendre** — qui annule
+l'activation en cours puis fait un
 `SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
 rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
 est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
@@ -143,31 +253,34 @@ En-tête `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : sur-titre
 « Cet appareil », largeur `narrow`. Route lazy (`app.routes.ts`), réservée aux connectés via `authGuard`
 (`apps/club/src/app/core/auth/auth.guard.ts`, nouvelle garde « connecté, aucun
 rôle requis » — un compte sans rôle peut régler ses notifications). Un seul
-encart affiché à la fois, piloté par `push.etat` :
+encart affiché à la fois, piloté par `push.state` :
 
 | État | Contenu |
 |------|---------|
-| `desactive` | Bouton « Activer les notifications », message d'erreur éventuel. |
-| `active` | Bouton « M'envoyer une notification de test » (grisé pendant l'envoi, puis jusqu'à 10 s après une réponse acceptée ou `429`, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
-| `non-supporte` | Encart informatif, deux variantes selon `pushApiMissing` : API Push ou Notification absente → « Indisponibles sur ce navigateur » (ouvrir le site dans un navigateur récent) ; API présente mais aucun service worker actif (navigation privée, service worker bloqué, serveur de dev) → « Indisponibles pour le moment » (recharger, sinon changer de navigateur). |
-| `ios-non-installee` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
-| `permission-refusee` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
+| `disabled` | Bouton « Activer les notifications », message d'erreur éventuel. |
+| `enabled` | Bouton « M'envoyer une notification de test » (grisé pendant l'envoi, puis jusqu'à 10 s après une réponse acceptée ou `429`, `PUSH_TEST_MIN_INTERVAL_MS`, § Limite serveur de l'auto-test), bouton « Désactiver ». |
+| `unsupported` | Encart informatif, deux variantes selon `pushApiMissing` : API Push ou Notification absente → « Indisponibles sur ce navigateur » (ouvrir le site dans un navigateur récent) ; API présente mais aucun service worker actif (navigation privée, service worker bloqué, serveur de dev) → « Indisponibles pour le moment » (recharger, sinon changer de navigateur). |
+| `ios-not-installed` | Encart avec lien vers `/installation?os=ios` (guide iOS présélectionné). |
+| `permission-denied` | Guide de déblocage propre à la plateforme détectée (Android / iPhone app installée / ordinateur), aucune action possible depuis l'app. |
 
-Le message d'erreur affiché en état `desactive` dépend de la cause : si le
+Le message d'erreur affiché en état `disabled` dépend de la cause : si le
 navigateur n'a pas répondu à la création de l'abonnement dans
-`DELAI_ABONNEMENT_MS` (`AbonnementSansReponseError`), « Ce navigateur n'a pas
+`SUBSCRIBE_TIMEOUT_MS` ou si aucun service worker n'a pris le contrôle de la
+page (`SubscriptionTimeoutError`), « Ce navigateur n'a pas
 répondu à la demande d'abonnement. Réessayez, ou utilisez un autre navigateur
 (Chrome, Firefox, Edge). » ; pour toute autre cause, « L'activation n'a pas
 abouti. Vérifiez votre connexion et réessayez. ». Un refus de permission
-(bascule vers `permission-refusee`) ou un prompt fermé sans choix (reste
-`desactive`) n'affiche aucun message.
+(bascule vers `permission-denied`) ou un prompt fermé sans choix (reste
+`disabled`) n'affiche aucun message.
 
 Un test purgé côté serveur (réponse `404 PUSH_SUBSCRIPTION_NOT_FOUND`) fait
-resynchroniser le front : `desactiver()` local puis message invitant à
+resynchroniser le front : `disable()` local puis message invitant à
 réactiver. Un test trop rapproché (réponse `429 PUSH_TEST_RATE_LIMITED`,
 § Limite serveur de l'auto-test) affiche « Patientez quelques secondes avant
-un nouvel essai. », sans resynchronisation. Le bouton « Désactiver » se
-désactive et affiche « Désactivation… » (`aria-busy`) pendant l'appel, en
+un nouvel essai. », sans resynchronisation. Le bouton « Désactiver » pose, une fois la
+désactivation réussie, le marqueur « désactivé volontairement » de
+l'appareil (§ Marqueurs d'appareil) ; il se désactive et affiche
+« Désactivation… » (`aria-busy`) pendant l'appel, en
 plus d'une garde applicative contre un second tap (exercée par un appel
 direct dans les tests : l'attribut `disabled` n'est posé qu'à la détection de
 changements suivante, un second événement pouvant survenir avant). Le
@@ -486,16 +599,21 @@ la même procédure dans le bootstrap d'un environnement (hors Terraform,
 DT-003, au même titre que `SESSION_SECRET`).
 
 ## Comment l'utiliser
-- **Activer les notifications** (compte connecté, tout rôle) : menu de
-  compte (email du shell) → « Notifications » → « Activer les
-  notifications » → accepter la demande du navigateur.
+- **Activation automatique** (compte connecté, tout rôle) : se connecter
+  depuis `/login` ; accepter la fenêtre native proposée une fois par
+  appareil, ou « Activer » dans le message de repli. Un appareil déjà autorisé
+  est réabonné sans message au compte qui se connecte.
+- **Activer à la main** : menu de compte (email du shell) → « Notifications »
+  → « Activer les notifications » → accepter la demande du navigateur.
 - **Tester** : sur `/notifications` en état « Activées sur cet appareil » →
   « M'envoyer une notification de test ».
 - **Désactiver** : sur `/notifications` en état « Activées » → « Désactiver ».
+  L'appareil ne se réabonne alors plus à la connexion tant qu'il n'est pas
+  réactivé.
 - **Se déconnecter** : le menu de compte désabonne automatiquement
   l'appareil avant de fermer la session (best effort, aucune action requise).
 - **Sur iPhone/iPad** : installer l'app d'abord (`/installation?os=ios`,
-  lien direct proposé par l'état `ios-non-installee`), l'ouvrir depuis son
+  lien direct proposé par l'état `ios-not-installed`), l'ouvrir depuis son
   icône, puis revenir sur `/notifications`.
 - **Recevoir l'alerte « nouveau compte »** : être `bureau-admin` et avoir
   activé les notifications sur au moins un appareil ; aucune autre action.
@@ -537,11 +655,11 @@ DT-003, au même titre que `SESSION_SECRET`).
   après son dépôt est abandonnée (loggée) sans notification à personne.
 - **Vérification uniquement manuelle sur un environnement déployé** : en
   `ng serve`, le service worker est désactivé, donc `SwPush.isEnabled` est
-  `false` et l'état retombe sur `non-supporte` — seul un déploiement
+  `false` et l'état retombe sur `unsupported` — seul un déploiement
   (staging ou build servi en HTTPS) permet de tester le prompt de permission
   et la réception réelle.
 - **iOS hors mode standalone n'expose pas l'API Push** (limite Safari, pas
-  contournable côté app) : d'où l'état dédié `ios-non-installee`.
+  contournable côté app) : d'où l'état dédié `ios-not-installed`.
 - **Un navigateur partagé change de propriétaire à l'activation** : l'upsert
   par `endpoint` réassigne l'abonnement au dernier compte qui active sur cet
   appareil, sans notification à l'ancien titulaire ; la déconnexion limite ce
@@ -562,15 +680,25 @@ DT-003, au même titre que `SESSION_SECRET`).
   verrait ses abonnements systématiquement rejetés à l'enregistrement, tant
   que la liste n'est pas étendue.
 - **Création d'abonnement sans réponse sur certains navigateurs** (observé
-  sur Opera desktop) : bornée à `DELAI_ABONNEMENT_MS` (15 s), au-delà
+  sur Opera desktop) : bornée à `SUBSCRIBE_TIMEOUT_MS` (15 s), au-delà
   l'utilisateur voit un message dédié l'invitant à réessayer ou changer de
   navigateur ; pas de diagnostic plus fin possible, le navigateur ne renvoyant
-  lui-même ni succès ni erreur.
+  lui-même ni succès ni erreur. L'attente préalable du service worker est
+  bornée à 60 s ; un rechargement forcé échoue aussitôt.
+- **Fenêtre native proposée une fois par appareil** : le marqueur est posé
+  avant l'ouverture, donc un navigateur qui refuse la fenêtre ne la reçoit
+  plus d'office ; le message de repli (sans durée, fermé à la déconnexion) ou
+  `/notifications` prennent le relais. Les marqueurs étant en `localStorage`,
+  un stockage indisponible ou vidé rouvre la proposition ; ils sont propres à
+  l'appareil, pas au compte.
+- **Réabonnement silencieux au compte qui se connecte** : sur un navigateur
+  déjà autorisé, l'appareil est rattaché sans message au dernier compte
+  connecté (upsert par `endpoint`).
 
 ## Références
 - Décisions fonctionnelles :
-  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-opt-in)
-  (opt-in, désabonnement, garde-fou nominatif),
+  [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
+  (activation à la connexion, désabonnement, garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
   (notification du bureau à l'inscription, premier émetteur),
   [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
@@ -583,7 +711,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   (volet officiels : notifications « Officiels à valider » et « Match à pourvoir »).
 - Décisions techniques :
   [DT-038](../decisions/decisions-techniques.md#dt-038-socle-web-push)
-  (choix d'implémentation, TTL, purge, limite free tier),
+  (choix d'implémentation, TTL, purge, limite free tier, attente du service
+  worker et délai d'abonnement),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
   (exception Web Push encadrée),
   [DT-022](../decisions/decisions-techniques.md#dt-022-budgets-front--initial-670-kb-style-par-composant-6-kb)
@@ -627,9 +756,17 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,
   `apps/api/tools/generer-cles-vapid.mjs`, `migrations/0007_push.sql`,
   `migrations/0009_push_outbox.sql`, `infra/terraform/README.md`.
-- Front : `apps/club/src/app/core/push/push.service.ts`
-  (`abonnerDansLeDelai`/`AbonnementSansReponseError`, `desabonnerALaDeconnexion`,
-  `desabonnerLocalement`),
+- Front : `apps/club/src/app/core/push/push.service.ts` (`state`, `enable()`,
+  `register()`, `disable()`, `sendTest()`, `unsubscribeOnLogout()`,
+  `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
+  `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
+  (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
+  `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
+  `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;
+  `push-prompts.ts`, snack-bars et leur style `push-snack`),
+  `apps/club/src/app/pages/login/login.ts`
+  (appel du déclencheur),
+  `apps/club/src/app/app.config.ts` (`LOAD_PUSH_AUTO_ENABLE`),
   `apps/club/src/app/core/auth/auth.service.ts` (`logout()` désabonne
   l'appareil sous budget `LOGOUT_UNSUBSCRIBE_BUDGET_MS`,
   `clearLocalSession()` désabonne localement — voir aussi
@@ -647,7 +784,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   `?os=`).
 - Voir aussi [`installation-pwa.md`](installation-pwa.md) (état
   d'installation PWA, détection de plateforme, réutilisés par l'état
-  `ios-non-installee` et le guide de déblocage).
+  `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
 2026-11-14

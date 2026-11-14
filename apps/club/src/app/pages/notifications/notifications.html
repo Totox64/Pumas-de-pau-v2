@@ -1,13 +1,13 @@
 <!-- "Notifications" page (/notifications): mockup screens 02 (disabled),
      03 (enabled) and 04 (blocking states). Only one panel at a time, driven
-     by `push.etat`. -->
+     by `push.state`. -->
 <app-page width="narrow" kicker="Cet appareil" heading="Notifications">
   <p pageSummary>
     Recevez les informations du club directement sur ce téléphone ou cet
     ordinateur, même quand l'application est fermée.
   </p>
   <section class="notif">
-    @switch (state()) { @case ('desactive') {
+    @switch (state()) { @case ('disabled') {
     <div class="notif__panel" data-testid="state-disabled">
       <div class="notif__status">
         <span class="notif__dot" aria-hidden="true"></span>
@@ -33,7 +33,7 @@
       </p>
       }
     </div>
-    } @case ('active') {
+    } @case ('enabled') {
     <div class="notif__panel" data-testid="state-enabled">
       <div class="notif__status">
         <span class="notif__dot notif__dot--ok" aria-hidden="true">
@@ -83,7 +83,7 @@
       </p>
       }
     </div>
-    } @case ('non-supporte') { @if (pushApiMissing) {
+    } @case ('unsupported') { @if (pushApiMissing) {
     <div class="notif__info" data-testid="state-unsupported">
       <mat-icon class="notif__info-icon" aria-hidden="true">info</mat-icon>
       <div>
@@ -107,7 +107,7 @@
         >
       </div>
     </div>
-    } } @case ('ios-non-installee') {
+    } } @case ('ios-not-installed') {
     <div class="notif__ios" data-testid="state-ios">
       <img
         [src]="appIcon"
@@ -132,7 +132,7 @@
         >
       </div>
     </div>
-    } @case ('permission-refusee') {
+    } @case ('permission-denied') {
     <div class="notif__blocked" data-testid="state-permission-denied">
       <div class="notif__blocked-header">
         <mat-icon aria-hidden="true">notifications_off</mat-icon>

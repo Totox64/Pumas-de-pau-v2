@@ -270,7 +270,10 @@ compte au plus, supprimées avec le compte).
   `apps/club/src/app/pages/` :
   - `login/` : sous un titre de page `app-page` (sur-titre « Mon compte »,
     DT-041), formulaire réactif (email + mot de passe), message d'erreur
-    générique en cas d'échec ; en cas de succès, navigation vers
+    générique en cas d'échec ; en cas de succès, `Login` appelle d'abord
+    `PushLoginTrigger.onLoginSucceeded()`, qui tente d'activer les
+    notifications de l'appareil (DF-008, voir
+    [`notifications-push.md`](notifications-push.md)), puis navigue vers
     `safeReturnPath(retour)` (`core/auth/safe-return-path.ts`) : la page
     demandée avant la connexion si `retour` est un chemin interne sûr, `/`
     sinon (DT-039).

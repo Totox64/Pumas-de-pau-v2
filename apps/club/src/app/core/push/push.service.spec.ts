@@ -11,14 +11,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import type { Plateforme } from '../pwa/plateforme';
 import {
-  AbonnementSansReponseError,
-  DELAI_ABONNEMENT_MS,
-  DELAI_DESABONNEMENT_MS,
+  isManuallyDisabled,
+  MANUALLY_DISABLED_KEY,
+  setManuallyDisabled,
+} from './push-device-markers';
+import {
+  SERVICE_WORKER_CONTROL,
+  SERVICE_WORKER_CONTROL_TIMEOUT_MS,
+  SubscriptionTimeoutError,
+  SUBSCRIBE_TIMEOUT_MS,
+  UNSUBSCRIBE_TIMEOUT_MS,
   PushService,
 } from './push.service';
 
-/** Abonnement factice conforme au brief (endpoint + toJSON + unsubscribe). */
-const abonnementFactice = {
+/** Fake subscription (endpoint + toJSON + unsubscribe). */
+const fakeSubscription = {
   endpoint: 'https://fcm.googleapis.com/fcm/send/1',
   toJSON: () => ({
     endpoint: 'https://fcm.googleapis.com/fcm/send/1',
@@ -27,21 +34,21 @@ const abonnementFactice = {
   unsubscribe: vi.fn().mockResolvedValue(true),
 } as unknown as PushSubscription;
 
-interface OptionsSwPushFake {
+interface SwPushFakeOptions {
   isEnabled?: boolean;
-  subscriptionInitiale?: PushSubscription | null;
+  initialSubscription?: PushSubscription | null;
 }
 
 /**
- * Reproduit le comportement réel de `SwPush` (`service-worker.mjs`,
- * `requestSubscription`/`unsubscribe`) : c'est SwPush lui-même — pas
- * l'abonnement natif — qui pousse la nouvelle valeur sur `subscription`
- * (`subscriptionChanges.next(sub)` / `next(null)`). Un double qui ignorerait
- * ça laisserait `etat()` désynchronisé de l'abonnement réel.
+ * Reproduces the real `SwPush` behaviour (`service-worker.mjs`,
+ * `requestSubscription`/`unsubscribe`): SwPush itself — not the native
+ * subscription — pushes the new value on `subscription`
+ * (`subscriptionChanges.next(sub)` / `next(null)`). A double ignoring this
+ * would leave `state()` out of sync with the real subscription.
  */
-function creerSwPushFake(options: OptionsSwPushFake = {}) {
+function createSwPushFake(options: SwPushFakeOptions = {}) {
   const subscription = new BehaviorSubject<PushSubscription | null>(
-    options.subscriptionInitiale ?? null,
+    options.initialSubscription ?? null,
   );
   return {
     isEnabled: options.isEnabled ?? true,
@@ -53,33 +60,33 @@ function creerSwPushFake(options: OptionsSwPushFake = {}) {
   };
 }
 
-type SwPushFake = ReturnType<typeof creerSwPushFake>;
+type SwPushFake = ReturnType<typeof createSwPushFake>;
 
-/** Fait réussir `requestSubscription` comme le ferait le vrai SwPush. */
-function simulerAbonnementReussi(
+/** Makes `requestSubscription` succeed the way the real SwPush would. */
+function simulateSubscriptionSuccess(
   swPush: SwPushFake,
-  abonnement: PushSubscription,
+  subscription: PushSubscription,
 ) {
   swPush.requestSubscription.mockImplementation(async () => {
-    swPush.subscription.next(abonnement);
-    return abonnement;
+    swPush.subscription.next(subscription);
+    return subscription;
   });
 }
 
 /**
- * Laisse s'enchaîner toutes les promesses en attente (GET → abonnement →
- * PUT) sans dépendre du nombre exact de micro-tâches de l'implémentation.
+ * Lets all pending promises chain (GET → subscription → PUT) without
+ * depending on the exact number of microtasks of the implementation.
  */
-function viderTachesEnAttente(): Promise<void> {
-  return new Promise((resoudre) => setTimeout(resoudre, 0));
+function flushPendingTasks(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-interface OptionsInstallationFake {
+interface InstallationFakeOptions {
   plateforme?: Plateforme;
   estInstallee?: boolean;
 }
 
-function creerInstallationFake(options: OptionsInstallationFake = {}) {
+function createInstallationFake(options: InstallationFakeOptions = {}) {
   return {
     plateforme: signal<Plateforme>(options.plateforme ?? 'autre'),
     estInstallee: signal(options.estInstallee ?? true),
@@ -96,20 +103,38 @@ function stubNotification(permission: NotificationPermission | undefined) {
   return notif;
 }
 
+/**
+ * `SERVICE_WORKER_CONTROL` double: resolved by default (a service worker
+ * already controls the page); after `pending()`, resolved by `release()`.
+ */
+function createServiceWorkerControlFake() {
+  let release: () => void = () => undefined;
+  let control = Promise.resolve();
+  return {
+    wait: vi.fn(() => control),
+    pending() {
+      control = new Promise<void>((resolve) => (release = resolve));
+    },
+    release: () => release(),
+  };
+}
+
 function setup(
-  swPushOptions: OptionsSwPushFake = {},
-  installationOptions: OptionsInstallationFake = {},
+  swPushOptions: SwPushFakeOptions = {},
+  installationOptions: InstallationFakeOptions = {},
   permission: NotificationPermission | undefined = 'default',
 ) {
-  const swPush = creerSwPushFake(swPushOptions);
-  const installation = creerInstallationFake(installationOptions);
+  const swPush = createSwPushFake(swPushOptions);
+  const installation = createInstallationFake(installationOptions);
   const notif = stubNotification(permission);
+  const serviceWorkerControl = createServiceWorkerControlFake();
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: SwPush, useValue: swPush },
       { provide: InstallationService, useValue: installation },
+      { provide: SERVICE_WORKER_CONTROL, useValue: serviceWorkerControl.wait },
     ],
   });
   return {
@@ -118,6 +143,7 @@ function setup(
     swPush,
     installation,
     notif,
+    serviceWorkerControl,
   };
 }
 
@@ -126,34 +152,34 @@ describe('PushService — état', () => {
     vi.unstubAllGlobals();
   });
 
-  it('1. SwPush.isEnabled=false → etat "non-supporte"', () => {
+  it('1. SwPush.isEnabled=false → state "unsupported"', () => {
     const { service } = setup({ isEnabled: false }, {}, 'default');
-    expect(service.etat()).toBe('non-supporte');
+    expect(service.state()).toBe('unsupported');
   });
 
-  it('2. plateforme ios + !estInstallee → "ios-non-installee" (prioritaire sur non-supporte)', () => {
+  it('2. plateforme ios + !estInstallee → "ios-not-installed" (prioritaire sur unsupported)', () => {
     const { service } = setup(
       { isEnabled: false },
       { plateforme: 'ios', estInstallee: false },
       undefined,
     );
-    expect(service.etat()).toBe('ios-non-installee');
+    expect(service.state()).toBe('ios-not-installed');
   });
 
-  it('3. permission "denied" → "permission-refusee"', () => {
+  it('3. permission "denied" → "permission-denied"', () => {
     const { service } = setup({}, {}, 'denied');
-    expect(service.etat()).toBe('permission-refusee');
+    expect(service.state()).toBe('permission-denied');
   });
 
-  it('4. permission "granted" + subscription null → "desactive" ; subscription non-null → "active"', () => {
+  it('4. permission "granted" + subscription null → "disabled" ; subscription non-null → "enabled"', () => {
     const { service, swPush } = setup({}, {}, 'granted');
-    expect(service.etat()).toBe('desactive');
-    swPush.subscription.next(abonnementFactice);
-    expect(service.etat()).toBe('active');
+    expect(service.state()).toBe('disabled');
+    swPush.subscription.next(fakeSubscription);
+    expect(service.state()).toBe('enabled');
   });
 });
 
-describe('PushService — activer', () => {
+describe('PushService — enable()', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -162,9 +188,9 @@ describe('PushService — activer', () => {
 
   it('5. GET cle-publique → requestSubscription({serverPublicKey}) → PUT abonnement', async () => {
     const { service, http, swPush } = setup({}, {}, 'granted');
-    simulerAbonnementReussi(swPush, abonnementFactice);
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
 
-    const activation = service.activer();
+    const activation = service.enable();
 
     const getReq = http.expectOne({
       method: 'GET',
@@ -173,7 +199,7 @@ describe('PushService — activer', () => {
     expect(getReq.request.withCredentials).toBe(true);
     getReq.flush({ publicKey: 'clePublique123' });
 
-    await viderTachesEnAttente();
+    await flushPendingTasks();
 
     expect(swPush.requestSubscription).toHaveBeenCalledWith({
       serverPublicKey: 'clePublique123',
@@ -192,16 +218,16 @@ describe('PushService — activer', () => {
     putReq.flush(null, { status: 204, statusText: 'No Content' });
 
     await activation;
-    expect(service.etat()).toBe('active');
+    expect(service.state()).toBe('enabled');
   });
 
-  it("6. requestSubscription rejette → AUCUN PUT, l'erreur remonte, etat → 'permission-refusee'", async () => {
+  it("6. requestSubscription rejette → AUCUN PUT, l'erreur remonte, state → 'permission-denied'", async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'granted');
     swPush.requestSubscription.mockRejectedValue(
       new Error('permission refusée'),
     );
 
-    const activation = service.activer();
+    const activation = service.enable();
 
     const getReq = http.expectOne({
       method: 'GET',
@@ -209,21 +235,21 @@ describe('PushService — activer', () => {
     });
     getReq.flush({ publicKey: 'clePublique123' });
 
-    // La permission passe à 'denied' pendant le prompt du navigateur.
+    // The permission switches to 'denied' during the browser prompt.
     if (notif) notif.permission = 'denied';
 
     await expect(activation).rejects.toThrow('permission refusée');
     http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
-    expect(service.etat()).toBe('permission-refusee');
+    expect(service.state()).toBe('permission-denied');
   });
 
   it.each([401, 500] as const)(
-    '7. PUT échoue (%d) → this.swPush.unsubscribe() (rollback), etat → desactive, erreur remonte',
+    '7. PUT échoue (%d) → swPush.unsubscribe() (rollback), state → disabled, erreur remonte',
     async (status) => {
       const { service, http, swPush } = setup({}, {}, 'granted');
-      simulerAbonnementReussi(swPush, abonnementFactice);
+      simulateSubscriptionSuccess(swPush, fakeSubscription);
 
-      const activation = service.activer();
+      const activation = service.enable();
 
       const getReq = http.expectOne({
         method: 'GET',
@@ -231,9 +257,9 @@ describe('PushService — activer', () => {
       });
       getReq.flush({ publicKey: 'clePublique123' });
 
-      await viderTachesEnAttente();
+      await flushPendingTasks();
 
-      expect(service.etat()).toBe('active');
+      expect(service.state()).toBe('enabled');
 
       const putReq = http.expectOne({
         method: 'PUT',
@@ -245,20 +271,20 @@ describe('PushService — activer', () => {
       );
 
       await expect(activation).rejects.toMatchObject({ status });
-      // Le rollback passe par SwPush (seul émetteur de `subscriptionChanges`),
-      // jamais par l'abonnement natif directement.
+      // The rollback goes through SwPush (sole emitter of `subscriptionChanges`),
+      // never through the native subscription directly.
       expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
-      expect(abonnementFactice.unsubscribe).not.toHaveBeenCalled();
-      expect(service.etat()).toBe('desactive');
+      expect(fakeSubscription.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('disabled');
     },
   );
 
   it("PUT échoue et le rollback (swPush.unsubscribe) échoue aussi → l'erreur HTTP d'origine remonte quand même", async () => {
     const { service, http, swPush } = setup({}, {}, 'granted');
-    simulerAbonnementReussi(swPush, abonnementFactice);
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
     swPush.unsubscribe.mockRejectedValueOnce(new Error('rollback impossible'));
 
-    const activation = service.activer();
+    const activation = service.enable();
 
     const getReq = http.expectOne({
       method: 'GET',
@@ -266,7 +292,7 @@ describe('PushService — activer', () => {
     });
     getReq.flush({ publicKey: 'clePublique123' });
 
-    await viderTachesEnAttente();
+    await flushPendingTasks();
 
     const putReq = http.expectOne({
       method: 'PUT',
@@ -277,12 +303,12 @@ describe('PushService — activer', () => {
       { status: 500, statusText: 'Internal Server Error' },
     );
 
-    // L'échec du rollback ne doit jamais masquer l'erreur HTTP d'origine.
+    // A rollback failure must never mask the original HTTP error.
     await expect(activation).rejects.toMatchObject({ status: 500 });
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('permission "default" puis prompt accepté : prompt → GET → abonnement → PUT, etat → active', async () => {
+  it('permission "default" puis prompt accepté : prompt → GET → abonnement → PUT, state → enabled', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     const requestPermission = vi.fn(async () => {
       if (notif) notif.permission = 'granted';
@@ -292,15 +318,15 @@ describe('PushService — activer', () => {
       'Notification',
       Object.assign(notif ?? {}, { requestPermission }),
     );
-    simulerAbonnementReussi(swPush, abonnementFactice);
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
 
-    const activation = service.activer();
-    await viderTachesEnAttente();
+    const activation = service.enable();
+    await flushPendingTasks();
     expect(requestPermission).toHaveBeenCalledOnce();
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await viderTachesEnAttente();
+    await flushPendingTasks();
     expect(swPush.requestSubscription).toHaveBeenCalledWith({
       serverPublicKey: 'clePublique123',
     });
@@ -309,10 +335,10 @@ describe('PushService — activer', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
 
     await activation;
-    expect(service.etat()).toBe('active');
+    expect(service.state()).toBe('enabled');
   });
 
-  it('permission "default" puis prompt fermé sans choix : résout sans appel, etat reste desactive', async () => {
+  it('permission "default" puis prompt fermé sans choix : résout sans appel, state reste disabled', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     vi.stubGlobal(
       'Notification',
@@ -323,14 +349,14 @@ describe('PushService — activer', () => {
       }),
     );
 
-    await service.activer();
+    await service.enable();
 
     http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
     expect(swPush.requestSubscription).not.toHaveBeenCalled();
-    expect(service.etat()).toBe('desactive');
+    expect(service.state()).toBe('disabled');
   });
 
-  it('permission "default" : le prompt passe avant tout appel ; refus → résout sans appel, etat → permission-refusee', async () => {
+  it('permission "default" : le prompt passe avant tout appel ; refus → résout sans appel, state → permission-denied', async () => {
     const { service, http, swPush, notif } = setup({}, {}, 'default');
     const requestPermission = vi.fn(async () => {
       if (notif) notif.permission = 'denied';
@@ -341,49 +367,49 @@ describe('PushService — activer', () => {
       Object.assign(notif ?? {}, { requestPermission }),
     );
 
-    await service.activer();
+    await service.enable();
 
     expect(requestPermission).toHaveBeenCalledOnce();
     http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
     expect(swPush.requestSubscription).not.toHaveBeenCalled();
-    expect(service.etat()).toBe('permission-refusee');
+    expect(service.state()).toBe('permission-denied');
   });
 
-  it('navigateur sans réponse à l’abonnement : rejette en AbonnementSansReponseError après le délai, sans PUT', async () => {
+  it('navigateur sans réponse à l’abonnement : rejette en SubscriptionTimeoutError après le délai, sans PUT', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
     swPush.requestSubscription.mockReturnValue(new Promise(() => undefined));
 
-    const activation = service.activer();
-    const resultat = expect(activation).rejects.toBeInstanceOf(
-      AbonnementSansReponseError,
+    const activation = service.enable();
+    const outcome = expect(activation).rejects.toBeInstanceOf(
+      SubscriptionTimeoutError,
     );
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
 
-    await resultat;
+    await outcome;
     http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
   });
 
   it('abonnement arrivé après le délai : annulé côté navigateur (swPush.unsubscribe)', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
-    let resoudre: (abonnement: PushSubscription) => void = () => undefined;
+    let resolve: (subscription: PushSubscription) => void = () => undefined;
     swPush.requestSubscription.mockReturnValue(
-      new Promise<PushSubscription>((r) => (resoudre = r)),
+      new Promise<PushSubscription>((r) => (resolve = r)),
     );
 
-    const activation = service.activer().catch(() => undefined);
+    const activation = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
     await activation;
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
 
-    resoudre(abonnementFactice);
+    resolve(fakeSubscription);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(swPush.unsubscribe).toHaveBeenCalledOnce();
@@ -392,21 +418,21 @@ describe('PushService — activer', () => {
   it('abonnement tardif d’une tentative dépassée : n’annule pas une nouvelle tentative réussie entre-temps', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
-    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+    let resolveFirst: (subscription: PushSubscription) => void = () =>
       undefined;
     swPush.requestSubscription.mockReturnValueOnce(
-      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+      new Promise<PushSubscription>((r) => (resolveFirst = r)),
     );
 
-    const premiere = service.activer().catch(() => undefined);
+    const first = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
-    await premiere;
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
+    await first;
 
-    simulerAbonnementReussi(swPush, abonnementFactice);
-    const seconde = service.activer();
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const second = service.enable();
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
@@ -414,39 +440,39 @@ describe('PushService — activer', () => {
     http
       .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await seconde;
+    await second;
 
-    resoudrePremiere(abonnementFactice);
+    resolveFirst(fakeSubscription);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
-    expect(service.etat()).toBe('active');
+    expect(service.state()).toBe('enabled');
   });
 
   it('abonnement tardif alors que la tentative suivante a échoué avant l’abonnement : annulé', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
-    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+    let resolveFirst: (subscription: PushSubscription) => void = () =>
       undefined;
     swPush.requestSubscription.mockReturnValueOnce(
-      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+      new Promise<PushSubscription>((r) => (resolveFirst = r)),
     );
 
-    const premiere = service.activer().catch(() => undefined);
+    const first = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
-    await premiere;
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
+    await first;
 
-    const seconde = service.activer().catch(() => undefined);
+    const second = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush(null, { status: 500, statusText: 'Internal Server Error' });
-    await seconde;
+    await second;
     swPush.unsubscribe.mockClear();
 
-    resoudrePremiere(abonnementFactice);
+    resolveFirst(fakeSubscription);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(swPush.unsubscribe).toHaveBeenCalledOnce();
@@ -455,22 +481,22 @@ describe('PushService — activer', () => {
   it('abonnement tardif pendant une nouvelle activation : laissé à celle-ci, qui l’enregistre', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
-    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+    let resolveFirst: (subscription: PushSubscription) => void = () =>
       undefined;
     swPush.requestSubscription.mockReturnValueOnce(
-      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+      new Promise<PushSubscription>((r) => (resolveFirst = r)),
     );
 
-    const premiere = service.activer().catch(() => undefined);
+    const first = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
-    await premiere;
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
+    await first;
 
-    simulerAbonnementReussi(swPush, abonnementFactice);
-    const seconde = service.activer();
-    resoudrePremiere(abonnementFactice);
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const second = service.enable();
+    resolveFirst(fakeSubscription);
     await vi.advanceTimersByTimeAsync(0);
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
 
@@ -481,30 +507,30 @@ describe('PushService — activer', () => {
     http
       .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await seconde;
+    await second;
 
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
-    expect(service.etat()).toBe('active');
+    expect(service.state()).toBe('enabled');
   });
 
   it('abonnement tardif après réactivation réussie puis désactivation : annulé', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({}, {}, 'granted');
-    let resoudrePremiere: (abonnement: PushSubscription) => void = () =>
+    let resolveFirst: (subscription: PushSubscription) => void = () =>
       undefined;
     swPush.requestSubscription.mockReturnValueOnce(
-      new Promise<PushSubscription>((r) => (resoudrePremiere = r)),
+      new Promise<PushSubscription>((r) => (resolveFirst = r)),
     );
 
-    const premiere = service.activer().catch(() => undefined);
+    const first = service.enable().catch(() => undefined);
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
-    await vi.advanceTimersByTimeAsync(DELAI_ABONNEMENT_MS);
-    await premiere;
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS);
+    await first;
 
-    simulerAbonnementReussi(swPush, abonnementFactice);
-    const seconde = service.activer();
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const second = service.enable();
     http
       .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
       .flush({ publicKey: 'clePublique123' });
@@ -512,36 +538,324 @@ describe('PushService — activer', () => {
     http
       .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await seconde;
+    await second;
 
-    const desactivation = service.desactiver();
+    const deactivation = service.disable();
     http
       .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await desactivation;
+    await deactivation;
     swPush.unsubscribe.mockClear();
 
-    resoudrePremiere(abonnementFactice);
+    resolveFirst(fakeSubscription);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(swPush.unsubscribe).toHaveBeenCalledOnce();
   });
 });
 
-describe('PushService — desactiver / envoyerTest / rafraichirPermission', () => {
+describe('PushService — register() (activation unique, service worker, marqueur)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  /** Answers the public key GET, lets the subscription run, answers the PUT. */
+  async function completeRegistration(http: HttpTestingController) {
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+  }
+
+  it('register() : GET clé publique → requestSubscription → PUT, puis lève le marqueur « désactivé volontairement »', async () => {
+    setManuallyDisabled(true);
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const registration = service.register();
+    await completeRegistration(http);
+    await registration;
+
+    expect(swPush.requestSubscription).toHaveBeenCalledWith({
+      serverPublicKey: 'clePublique123',
+    });
+    expect(isManuallyDisabled()).toBe(false);
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('register() sur un navigateur déjà abonné : PUT de l’abonnement existant', async () => {
+    const existing = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+        keys: { p256dh: 'BEx', auth: 'aEx' },
+      }),
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    } as unknown as PushSubscription;
+    const { service, http, swPush } = setup(
+      { initialSubscription: existing },
+      {},
+      'granted',
+    );
+    // Like `pushManager.subscribe`, the browser hands back the subscription
+    // it already holds.
+    simulateSubscriptionSuccess(swPush, existing);
+
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    const put = http.expectOne({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(put.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+      p256dh: 'BEx',
+      auth: 'aEx',
+    });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(registration).resolves.toBe(true);
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('deux register() concurrents puis enable() pendant l’activation : un seul abonnement et un seul PUT, toutes les promesses résolues', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    const second = service.register();
+    const third = service.enable();
+    await completeRegistration(http);
+
+    await expect(first).resolves.toBe(true);
+    await expect(second).resolves.toBe(true);
+    await expect(third).resolves.toBe(true);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    http.verify();
+  });
+
+  it('nouvel appel une fois l’activation terminée : nouvel abonnement (partage limité à l’activation en cours)', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    await completeRegistration(http);
+    await first;
+    const second = service.register();
+    await completeRegistration(http);
+    await second;
+
+    expect(swPush.requestSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  it('service worker pas encore maître de la page : ni rejet ni abonnement avant sa prise de contrôle, puis l’abonnement aboutit', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    let settled = false;
+    const registration = service.register();
+    void registration.catch(() => undefined).finally(() => (settled = true));
+
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS + 1);
+
+    expect(settled).toBe(false);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+
+    serviceWorkerControl.release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(registration).resolves.toBe(true);
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('service worker prêt tardivement puis navigateur muet : rejet SUBSCRIBE_TIMEOUT_MS après la prise de contrôle', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    swPush.requestSubscription.mockReturnValue(new Promise(() => undefined));
+    let settled = false;
+    const registration = service.register();
+    void registration.catch(() => undefined).finally(() => (settled = true));
+
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS * 2);
+    serviceWorkerControl.release();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+
+    const outcome = expect(registration).rejects.toBeInstanceOf(
+      SubscriptionTimeoutError,
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    await outcome;
+  });
+
+  it('attente du service worker rejetée (SubscriptionTimeoutError) : ni abonnement ni rollback, et un nouveau register() repart de zéro', async () => {
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.wait.mockRejectedValueOnce(
+      new SubscriptionTimeoutError(),
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await expect(first).rejects.toBeInstanceOf(SubscriptionTimeoutError);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+    const second = service.register();
+    await completeRegistration(http);
+
+    await expect(second).resolves.toBe(true);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('enable() permission déjà accordée : enregistre et résout true', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const activation = service.enable();
+    await completeRegistration(http);
+
+    await expect(activation).resolves.toBe(true);
+  });
+
+  it('enable() permission « default » acceptée : enregistre et résout true', async () => {
+    const { service, http, swPush, notif } = setup({}, {}, 'default');
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, {
+        requestPermission: vi.fn(async () => {
+          if (notif) notif.permission = 'granted';
+          return 'granted' as NotificationPermission;
+        }),
+      }),
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const activation = service.enable();
+    await flushPendingTasks();
+    await completeRegistration(http);
+
+    await expect(activation).resolves.toBe(true);
+  });
+
+  it('enable() : Notification.requestPermission appelé de façon synchrone, avant tout await (geste utilisateur)', () => {
+    const { service, notif } = setup({}, {}, 'default');
+    const requestPermission = vi.fn(
+      () => new Promise<NotificationPermission>(() => undefined),
+    );
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, { requestPermission }),
+    );
+
+    void service.enable();
+
+    expect(requestPermission).toHaveBeenCalledOnce();
+  });
+
+  it.each(['default', 'denied'] as const)(
+    'enable() prompt répondu « %s » : résout false sans appel',
+    async (answer) => {
+      const { service, http, swPush, notif } = setup({}, {}, 'default');
+      vi.stubGlobal(
+        'Notification',
+        Object.assign(notif ?? {}, {
+          requestPermission: vi.fn(async () => answer),
+        }),
+      );
+
+      await expect(service.enable()).resolves.toBe(false);
+
+      http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+      expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    },
+  );
+
+  it('PUT en échec : register() rejette, rollback swPush.unsubscribe(), marqueur « désactivé volontairement » inchangé', async () => {
+    setManuallyDisabled(true);
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+
+    await expect(registration).rejects.toMatchObject({ status: 500 });
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+  });
+
+  it('unsubscribeOnLogout() et unsubscribeLocally() ne posent jamais le marqueur « désactivé volontairement »', async () => {
+    const { service, http } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+
+    const logout = service.unsubscribeOnLogout();
+    await Promise.resolve();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await logout;
+    await service.unsubscribeLocally();
+
+    expect(localStorage.getItem(MANUALLY_DISABLED_KEY)).toBeNull();
+  });
+});
+
+describe('PushService — disable() / sendTest() / refreshPermission()', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
-  it('8. desactiver() : DELETE abonnement (body { endpoint }) puis unsubscribe()', async () => {
+  it('8. disable() : DELETE abonnement (body { endpoint }) puis unsubscribe()', async () => {
     const { service, http, swPush } = setup(
-      { subscriptionInitiale: abonnementFactice },
+      { initialSubscription: fakeSubscription },
       {},
       'granted',
     );
 
-    const desactivation = service.desactiver();
+    const deactivation = service.disable();
 
     const deleteReq = http.expectOne({
       method: 'DELETE',
@@ -553,18 +867,81 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
     });
     deleteReq.flush(null, { status: 204, statusText: 'No Content' });
 
-    await desactivation;
+    await deactivation;
     expect(swPush.unsubscribe).toHaveBeenCalled();
   });
 
-  it('9. envoyerTest() : POST /push/test { endpoint de l’abonnement courant }', async () => {
+  it('disable() pendant une activation : attend sa fin, puis supprime l’abonnement qu’elle a créé ; le marqueur posé ensuite reste posé', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    // As the /notifications page does: marker set once disable() resolves.
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await flushPendingTasks();
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    putReq.flush(null, { status: 204, statusText: 'No Content' });
+    await registration;
+    await flushPendingTasks();
+
+    const deleteReq = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(deleteReq.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    deleteReq.flush(null, { status: 204, statusText: 'No Content' });
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+    localStorage.clear();
+  });
+
+  it('disable() pendant une activation qui ne se termine pas : attente bornée à UNSUBSCRIBE_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    void service.register().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+
+    const deactivation = service.disable();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS - 1);
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    await vi.advanceTimersByTimeAsync(1);
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('9. sendTest() : POST /push/test { endpoint de l’abonnement courant }', async () => {
     const { service, http } = setup(
-      { subscriptionInitiale: abonnementFactice },
+      { initialSubscription: fakeSubscription },
       {},
       'granted',
     );
 
-    const envoi = service.envoyerTest();
+    const sending = service.sendTest();
 
     const postReq = http.expectOne({
       method: 'POST',
@@ -576,21 +953,21 @@ describe('PushService — desactiver / envoyerTest / rafraichirPermission', () =
     });
     postReq.flush(null, { status: 202, statusText: 'Accepted' });
 
-    await envoi;
+    await sending;
   });
 
-  it('10. rafraichirPermission() : après passage du stub à "denied", etat() devient "permission-refusee"', () => {
+  it('10. refreshPermission() : après passage du stub à "denied", state() devient "permission-denied"', () => {
     const { service, notif } = setup({}, {}, 'granted');
-    expect(service.etat()).toBe('desactive');
+    expect(service.state()).toBe('disabled');
 
     if (notif) notif.permission = 'denied';
-    service.rafraichirPermission();
+    service.refreshPermission();
 
-    expect(service.etat()).toBe('permission-refusee');
+    expect(service.state()).toBe('permission-denied');
   });
 });
 
-describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)', () => {
+describe('PushService — unsubscribeOnLogout() (DF-008, appareil partagé)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -599,10 +976,10 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
 
   it('abonnement présent : DELETE { endpoint } puis swPush.unsubscribe()', async () => {
     const { service, http, swPush } = setup({
-      subscriptionInitiale: abonnementFactice,
+      initialSubscription: fakeSubscription,
     });
 
-    const desabonnement = service.desabonnerALaDeconnexion();
+    const unsubscription = service.unsubscribeOnLogout();
     await Promise.resolve();
 
     const req = http.expectOne({
@@ -616,63 +993,63 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
     req.flush(null, { status: 204, statusText: 'No Content' });
 
-    await expect(desabonnement).resolves.toBeUndefined();
+    await expect(unsubscription).resolves.toBeUndefined();
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
     http.verify();
   });
 
   it('lit l’abonnement réel du navigateur, même sur un service tout juste créé', async () => {
-    // SwPush émet l'abonnement de façon asynchrone (getSubscription()) :
-    // on ne se fie pas au reflet `etat`, encore à null à la construction.
+    // SwPush emits the subscription asynchronously (getSubscription()):
+    // we do not rely on the `state` mirror, still null at construction.
     const { service, http, swPush } = setup();
-    // Comme le vrai SwPush : rien n'est émis avant `getSubscription()`.
-    const flux = new Subject<PushSubscription | null>();
-    (swPush as { subscription: unknown }).subscription = flux;
-    const desabonnement = service.desabonnerALaDeconnexion();
-    flux.next(abonnementFactice);
+    // Like the real SwPush: nothing is emitted before `getSubscription()`.
+    const stream = new Subject<PushSubscription | null>();
+    (swPush as { subscription: unknown }).subscription = stream;
+    const unsubscription = service.unsubscribeOnLogout();
+    stream.next(fakeSubscription);
     await Promise.resolve();
 
     http
       .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
-    await desabonnement;
+    await unsubscription;
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('DELETE en échec : désabonne quand même le navigateur, ne rejette pas', async () => {
     const { service, http, swPush } = setup({
-      subscriptionInitiale: abonnementFactice,
+      initialSubscription: fakeSubscription,
     });
 
-    const desabonnement = service.desabonnerALaDeconnexion();
+    const unsubscription = service.unsubscribeOnLogout();
     await Promise.resolve();
     http
       .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
       .flush(null, { status: 500, statusText: 'Server Error' });
 
-    await expect(desabonnement).resolves.toBeUndefined();
+    await expect(unsubscription).resolves.toBeUndefined();
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('swPush.unsubscribe() en échec : ne rejette pas', async () => {
     const { service, http, swPush } = setup({
-      subscriptionInitiale: abonnementFactice,
+      initialSubscription: fakeSubscription,
     });
     swPush.unsubscribe.mockRejectedValue(new Error('SW indisponible'));
 
-    const desabonnement = service.desabonnerALaDeconnexion();
+    const unsubscription = service.unsubscribeOnLogout();
     await Promise.resolve();
     http
       .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
       .flush(null, { status: 204, statusText: 'No Content' });
 
-    await expect(desabonnement).resolves.toBeUndefined();
+    await expect(unsubscription).resolves.toBeUndefined();
   });
 
   it('aucun abonnement : ni DELETE ni unsubscribe', async () => {
     const { service, http, swPush } = setup();
 
-    await expect(service.desabonnerALaDeconnexion()).resolves.toBeUndefined();
+    await expect(service.unsubscribeOnLogout()).resolves.toBeUndefined();
 
     http.expectNone('/api/push/abonnement');
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
@@ -681,7 +1058,7 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
   it('service worker inactif : résout sans rien faire', async () => {
     const { service, http, swPush } = setup({ isEnabled: false });
 
-    await expect(service.desabonnerALaDeconnexion()).resolves.toBeUndefined();
+    await expect(service.unsubscribeOnLogout()).resolves.toBeUndefined();
 
     http.expectNone('/api/push/abonnement');
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
@@ -690,38 +1067,102 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
   it('abonnement jamais émis (SW pas encore prêt) : abandonne après le délai, sans bloquer', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup();
-    // Un SwPush dont le flux n'émet jamais (enregistrement du SW en attente).
+    // A SwPush whose stream never emits (service worker registration pending).
     (swPush as { subscription: unknown }).subscription = NEVER;
 
-    const desabonnement = service.desabonnerALaDeconnexion();
-    await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+    const unsubscription = service.unsubscribeOnLogout();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
 
-    await expect(desabonnement).resolves.toBeUndefined();
+    await expect(unsubscription).resolves.toBeUndefined();
     http.expectNone('/api/push/abonnement');
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('activation en cours : attendue avant la lecture, l’abonnement qu’elle crée est supprimé (DELETE puis swPush.unsubscribe())', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resolveSubscription: (subscription: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValue(
+      new Promise<PushSubscription>((resolve) => {
+        resolveSubscription = (subscription) => {
+          swPush.subscription.next(subscription);
+          resolve(subscription);
+        };
+      }),
+    );
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+
+    const unsubscription = service.unsubscribeOnLogout();
+    resolveSubscription(fakeSubscription);
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await registration;
+    await flushPendingTasks();
+
+    const req = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(req.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('activation en cours qui ne se termine pas : attente bornée à UNSUBSCRIBE_TIMEOUT_MS, puis désabonnement', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    void service.register().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+
+    const unsubscription = service.unsubscribeOnLogout();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS - 1);
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    await vi.advanceTimersByTimeAsync(1);
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('DELETE sans réponse : abandonne après le délai et désabonne quand même le navigateur', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({
-      subscriptionInitiale: abonnementFactice,
+      initialSubscription: fakeSubscription,
     });
 
-    const desabonnement = service.desabonnerALaDeconnexion();
+    const unsubscription = service.unsubscribeOnLogout();
     await vi.advanceTimersByTimeAsync(0);
     const req = http.expectOne({
       method: 'DELETE',
       url: '/api/push/abonnement',
     });
-    await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
 
-    await expect(desabonnement).resolves.toBeUndefined();
+    await expect(unsubscription).resolves.toBeUndefined();
     expect(req.cancelled).toBe(true);
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('PushService — desabonnerLocalement (session déjà révoquée)', () => {
+describe('PushService — unsubscribeLocally() (session déjà révoquée)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -729,10 +1170,10 @@ describe('PushService — desabonnerLocalement (session déjà révoquée)', () 
 
   it('swPush.unsubscribe() seul, sans appel serveur', async () => {
     const { service, http, swPush } = setup({
-      subscriptionInitiale: abonnementFactice,
+      initialSubscription: fakeSubscription,
     });
 
-    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+    await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
 
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
     http.verify();
@@ -744,14 +1185,456 @@ describe('PushService — desabonnerLocalement (session déjà révoquée)', () 
       new Error('Not subscribed to push notifications.'),
     );
 
-    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+    await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
   });
 
   it('service worker inactif : ne fait rien', async () => {
     const { service, swPush } = setup({ isEnabled: false });
 
-    await expect(service.desabonnerLocalement()).resolves.toBeUndefined();
+    await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
 
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe('PushService — activation annulée (désactivation, déconnexion)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  const noContent = { status: 204, statusText: 'No Content' };
+
+  it('activation terminée après l’attente bornée de disable() : ni abonnement ni PUT, le marqueur reste posé, register() résout false', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    const keyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+
+    // As the /notifications page does: marker set once disable() resolves.
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await deactivation;
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+
+    keyReq.flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(isManuallyDisabled()).toBe(true);
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('PUT parti avant la fin de l’attente bornée de disable() puis accepté : DELETE compensatoire, navigateur désabonné, marqueur conservé', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    const deactivation = service
+      .disable()
+      .then(() => setManuallyDisabled(true));
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+    await deactivation;
+    swPush.unsubscribe.mockClear();
+
+    putReq.flush(null, noContent);
+    await vi.advanceTimersByTimeAsync(0);
+    const compensation = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(compensation.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    compensation.flush(null, noContent);
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+    expect(service.state()).toBe('disabled');
+  });
+
+  it('DELETE compensatoire en échec : register() résout false quand même et désabonne le navigateur', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+    const putReq = http.expectOne({
+      method: 'PUT',
+      url: '/api/push/abonnement',
+    });
+
+    await service.unsubscribeLocally();
+    swPush.unsubscribe.mockClear();
+    putReq.flush(null, noContent);
+    await vi.advanceTimersByTimeAsync(0);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(registration).resolves.toBe(false);
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('abonnement créé après l’attente bornée de unsubscribeOnLogout() : annulé côté navigateur, sans PUT', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resolveSubscription: (subscription: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValue(
+      new Promise<PushSubscription>((resolve) => {
+        resolveSubscription = (subscription) => {
+          swPush.subscription.next(subscription);
+          resolve(subscription);
+        };
+      }),
+    );
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const logout = service.unsubscribeOnLogout();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+    await logout;
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+
+    resolveSubscription(fakeSubscription);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(registration).resolves.toBe(false);
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(service.state()).toBe('disabled');
+    expect(localStorage.getItem(MANUALLY_DISABLED_KEY)).toBeNull();
+  });
+
+  it('enable() rejoignant une activation annulée par unsubscribeLocally() : résout false, sans PUT', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const activation = service.enable();
+    const keyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+
+    await service.unsubscribeLocally();
+    keyReq.flush({ publicKey: 'clePublique123' });
+
+    await expect(activation).resolves.toBe(false);
+    http.expectNone({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+  });
+
+  it('register() après une annulation : nouvelle tentative, que la fin de l’activation annulée ne détache pas', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    const cancelled = service.register();
+    const firstKeyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+    await service.unsubscribeLocally();
+
+    const fresh = service.register();
+    const secondKeyReq = http.expectOne({
+      method: 'GET',
+      url: '/api/push/cle-publique',
+    });
+    firstKeyReq.flush({ publicKey: 'clePublique123' });
+    await expect(cancelled).resolves.toBe(false);
+    // Still shared with the fresh attempt in flight: no third attempt.
+    const joined = service.register();
+    http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+
+    secondKeyReq.flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, noContent);
+
+    await expect(fresh).resolves.toBe(true);
+    await expect(joined).resolves.toBe(true);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce(); // unsubscribeLocally
+    expect(service.state()).toBe('enabled');
+  });
+
+  describe('réponse tardive du PUT d’une activation annulée', () => {
+    /** Subscription created once the canceller unsubscribed the browser. */
+    const otherSubscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/2',
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/2',
+        keys: { p256dh: 'BPk2', auth: 'aBc2' },
+      }),
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    } as unknown as PushSubscription;
+
+    /**
+     * The first activation subscribes `fakeSubscription` and its PUT hangs;
+     * `disable()` or `unsubscribeOnLogout()` waits out its bound, cancels it,
+     * deletes the subscription and unsubscribes the browser.
+     */
+    async function cancelDuringPut(canceller: 'disable' | 'logout') {
+      vi.useFakeTimers();
+      const context = setup({}, {}, 'granted');
+      const { service, http, swPush } = context;
+      simulateSubscriptionSuccess(swPush, fakeSubscription);
+      const cancelled = service.register();
+      http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      const latePut = http.expectOne({
+        method: 'PUT',
+        url: '/api/push/abonnement',
+      });
+      const cancellation =
+        canceller === 'disable'
+          ? service.disable()
+          : service.unsubscribeOnLogout();
+      await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
+      http
+        .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await cancellation;
+      swPush.unsubscribe.mockClear();
+      return { ...context, cancelled, latePut };
+    }
+
+    /** A newer activation registers `subscription` successfully. */
+    async function registerNewer(
+      context: Awaited<ReturnType<typeof cancelDuringPut>>,
+      subscription: PushSubscription,
+    ) {
+      simulateSubscriptionSuccess(context.swPush, subscription);
+      const newer = context.service.register();
+      context.http
+        .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+        .flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      context.http
+        .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await expect(newer).resolves.toBe(true);
+    }
+
+    it('activation plus récente encore en vol : ni DELETE compensatoire ni désabonnement', async () => {
+      const context = await cancelDuringPut('logout');
+      const { service, http, swPush, cancelled, latePut } = context;
+      simulateSubscriptionSuccess(swPush, otherSubscription);
+      const newer = service.register();
+      const newerKeyReq = http.expectOne({
+        method: 'GET',
+        url: '/api/push/cle-publique',
+      });
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+      newerKeyReq.flush({ publicKey: 'clePublique123' });
+      await vi.advanceTimersByTimeAsync(0);
+      http
+        .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+        .flush(null, noContent);
+      await expect(newer).resolves.toBe(true);
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('activation plus récente enregistrée sur le même endpoint : ni DELETE compensatoire ni désabonnement', async () => {
+      const context = await cancelDuringPut('disable');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, fakeSubscription);
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('activation plus récente enregistrée sur un autre endpoint : DELETE compensatoire de l’ancien endpoint, sans désabonner le nouveau', async () => {
+      const context = await cancelDuringPut('logout');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, otherSubscription);
+
+      latePut.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+      const compensation = http.expectOne({
+        method: 'DELETE',
+        url: '/api/push/abonnement',
+      });
+      expect(compensation.request.body).toEqual({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+      });
+      compensation.flush(null, noContent);
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+
+    it('PUT tardif en échec après une activation plus récente sur un autre endpoint : le nouvel abonnement n’est pas désabonné', async () => {
+      const context = await cancelDuringPut('disable');
+      const { service, http, swPush, cancelled, latePut } = context;
+      await registerNewer(context, otherSubscription);
+
+      latePut.flush(null, { status: 401, statusText: 'Unauthorized' });
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(cancelled).resolves.toBe(false);
+      http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+      expect(swPush.unsubscribe).not.toHaveBeenCalled();
+      expect(service.state()).toBe('enabled');
+    });
+  });
+});
+
+/** Fake `navigator.serviceWorker` (jsdom exposes none). */
+function stubServiceWorkerContainer(options: {
+  controller?: ServiceWorker | null;
+  activeState?: ServiceWorkerState;
+}) {
+  const container = Object.assign(new EventTarget(), {
+    controller: options.controller ?? null,
+    getRegistration: vi.fn(async () =>
+      options.activeState === undefined
+        ? undefined
+        : { active: { state: options.activeState } },
+    ),
+  });
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: container,
+  });
+  return container;
+}
+
+describe('SERVICE_WORKER_CONTROL (attente par défaut, bornée)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  function defaultControl(): () => Promise<void> {
+    return TestBed.inject(SERVICE_WORKER_CONTROL);
+  }
+
+  /** Settlement of the promise once pending tasks have run. */
+  async function outcomeOf(promise: Promise<void>) {
+    let outcome: 'pending' | 'resolved' | unknown = 'pending';
+    promise.then(
+      () => (outcome = 'resolved'),
+      (cause: unknown) => (outcome = cause),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    return () => outcome;
+  }
+
+  it('délai de 60 s', () => {
+    expect(SERVICE_WORKER_CONTROL_TIMEOUT_MS).toBe(60000);
+  });
+
+  it('navigateur sans API service worker : résout immédiatement', async () => {
+    expect('serviceWorker' in navigator).toBe(false);
+
+    await expect(defaultControl()()).resolves.toBeUndefined();
+  });
+
+  it('service worker déjà maître de la page : résout immédiatement', async () => {
+    stubServiceWorkerContainer({
+      controller: {} as ServiceWorker,
+      activeState: 'activated',
+    });
+
+    await expect(defaultControl()()).resolves.toBeUndefined();
+  });
+
+  it('première visite : attend controllerchange puis résout', async () => {
+    vi.useFakeTimers();
+    const container = stubServiceWorkerContainer({});
+
+    const outcome = await outcomeOf(defaultControl()());
+    expect(outcome()).toBe('pending');
+
+    container.dispatchEvent(new Event('controllerchange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outcome()).toBe('resolved');
+  });
+
+  it('service worker encore en activation : attend controllerchange', async () => {
+    vi.useFakeTimers();
+    const container = stubServiceWorkerContainer({ activeState: 'activating' });
+
+    const outcome = await outcomeOf(defaultControl()());
+    expect(outcome()).toBe('pending');
+
+    container.dispatchEvent(new Event('controllerchange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outcome()).toBe('resolved');
+  });
+
+  it('rechargement forcé (service worker actif mais page non contrôlée) : rejette aussitôt en SubscriptionTimeoutError', async () => {
+    vi.useFakeTimers();
+    stubServiceWorkerContainer({ activeState: 'activated' });
+
+    const outcome = await outcomeOf(defaultControl()());
+
+    expect(outcome()).toBeInstanceOf(SubscriptionTimeoutError);
+  });
+
+  it('aucun controllerchange en 60 s : rejette en SubscriptionTimeoutError', async () => {
+    vi.useFakeTimers();
+    stubServiceWorkerContainer({});
+
+    const outcome = await outcomeOf(defaultControl()());
+    await vi.advanceTimersByTimeAsync(SERVICE_WORKER_CONTROL_TIMEOUT_MS - 1);
+    expect(outcome()).toBe('pending');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome()).toBeInstanceOf(SubscriptionTimeoutError);
   });
 });

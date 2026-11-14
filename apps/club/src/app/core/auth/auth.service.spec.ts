@@ -10,7 +10,7 @@ import type { UserDto } from '@pumas/shared-contracts';
 import { BehaviorSubject, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
-import { DELAI_DESABONNEMENT_MS } from '../push/push.service';
+import { UNSUBSCRIBE_TIMEOUT_MS } from '../push/push.service';
 import { AuthService, LOGOUT_UNSUBSCRIBE_BUDGET_MS } from './auth.service';
 
 const COACH_USER: UserDto = {
@@ -355,7 +355,7 @@ describe('AuthService', () => {
         expect(service.currentUser()).toBeNull();
 
         // Outside the logout path, the unsubscription runs to completion.
-        await vi.advanceTimersByTimeAsync(DELAI_DESABONNEMENT_MS);
+        await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS);
         expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
       });
     });

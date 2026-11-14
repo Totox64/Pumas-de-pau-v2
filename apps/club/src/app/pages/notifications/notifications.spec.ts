@@ -12,24 +12,21 @@ import {
 import { APP_ICON } from '../../core/pwa/installation-guide';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
+import { isManuallyDisabled } from '../../core/push/push-device-markers';
 import {
-  AbonnementSansReponseError,
+  SubscriptionTimeoutError,
   PushService,
-  type EtatPush,
+  type PushState,
 } from '../../core/push/push.service';
 import { Notifications } from './notifications';
 
 /** `PushService` double: state and actions driven by each test. */
 class FakePushService {
-  readonly etat = signal<EtatPush>('desactive');
-  readonly activer = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  readonly desactiver = vi
-    .fn<() => Promise<void>>()
-    .mockResolvedValue(undefined);
-  readonly envoyerTest = vi
-    .fn<() => Promise<void>>()
-    .mockResolvedValue(undefined);
-  readonly rafraichirPermission = vi.fn();
+  readonly state = signal<PushState>('disabled');
+  readonly enable = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+  readonly disable = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  readonly sendTest = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  readonly refreshPermission = vi.fn();
 }
 
 /** `InstallationService` double: enough for the iOS link and platform guide. */
@@ -40,18 +37,18 @@ class FakeInstallationService {
 }
 
 interface Options {
-  state?: EtatPush;
+  state?: PushState;
   platform?: Plateforme;
   installed?: boolean;
 }
 
 async function render({
-  state = 'desactive',
+  state = 'disabled',
   platform = 'autre',
   installed = false,
 }: Options = {}) {
   const push = new FakePushService();
-  push.etat.set(state);
+  push.state.set(state);
   const installation = new FakeInstallationService();
   installation.plateforme.set(platform);
   installation.estInstallee.set(installed);
@@ -85,7 +82,7 @@ function q<T extends Element = HTMLElement>(
 
 describe('Notifications — en-tête et pied communs', () => {
   it('affiche le sur-titre, le titre, l’intro et le pied de page quel que soit l’état', async () => {
-    const { fixture } = await render({ state: 'non-supporte' });
+    const { fixture } = await render({ state: 'unsupported' });
     const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(html).toContain('Cet appareil');
     expect(q(fixture, 'h1')?.textContent).toContain('Notifications');
@@ -102,13 +99,13 @@ describe('Notifications — en-tête et pied communs', () => {
   });
 });
 
-describe('Notifications — état non-supporte', () => {
+describe('Notifications — état unsupported (non pris en charge)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('navigateur sans API Push : encart « Indisponibles sur ce navigateur »', async () => {
     vi.stubGlobal('PushManager', undefined);
     vi.stubGlobal('Notification', undefined);
-    const { fixture } = await render({ state: 'non-supporte' });
+    const { fixture } = await render({ state: 'unsupported' });
     const panel = q(fixture, '[data-testid="state-unsupported"]');
     expect(panel?.textContent).toContain('Indisponibles sur ce navigateur');
     expect(panel?.textContent).toContain(
@@ -121,7 +118,7 @@ describe('Notifications — état non-supporte', () => {
   it('API Push présente mais service worker indisponible : encart « Indisponibles pour le moment »', async () => {
     vi.stubGlobal('PushManager', class {});
     vi.stubGlobal('Notification', class {});
-    const { fixture } = await render({ state: 'non-supporte' });
+    const { fixture } = await render({ state: 'unsupported' });
     const panel = q(fixture, '[data-testid="state-unavailable"]');
     expect(panel?.textContent).toContain('Indisponibles pour le moment');
     expect(panel?.textContent).toContain(
@@ -132,9 +129,9 @@ describe('Notifications — état non-supporte', () => {
   });
 });
 
-describe('Notifications — état ios-non-installee', () => {
+describe('Notifications — état ios-not-installed (iOS sans installation)', () => {
   it('affiche l’encart d’installation avec un lien vers /installation?os=ios', async () => {
-    const { fixture } = await render({ state: 'ios-non-installee' });
+    const { fixture } = await render({ state: 'ios-not-installed' });
     const panel = q(fixture, '[data-testid="state-ios"]');
     expect(panel?.textContent).toContain("Installez d'abord l'application");
     const link = q<HTMLAnchorElement>(
@@ -146,16 +143,16 @@ describe('Notifications — état ios-non-installee', () => {
   });
 
   it('affiche l’icône partagée de l’app (chemin absolu)', async () => {
-    const { fixture } = await render({ state: 'ios-non-installee' });
+    const { fixture } = await render({ state: 'ios-not-installed' });
     const icon = q<HTMLImageElement>(fixture, '[data-testid="state-ios"] img');
     expect(icon?.getAttribute('src')).toBe(APP_ICON);
   });
 });
 
-describe('Notifications — état permission-refusee', () => {
+describe('Notifications — état permission-denied (permission refusée)', () => {
   it('n’affiche que le guide Android quand la plateforme est android', async () => {
     const { fixture } = await render({
-      state: 'permission-refusee',
+      state: 'permission-denied',
       platform: 'android',
     });
     const panel = q(fixture, '[data-testid="state-permission-denied"]');
@@ -167,7 +164,7 @@ describe('Notifications — état permission-refusee', () => {
 
   it('n’affiche que le guide iOS quand la plateforme est ios (app installée)', async () => {
     const { fixture } = await render({
-      state: 'permission-refusee',
+      state: 'permission-denied',
       platform: 'ios',
       installed: true,
     });
@@ -179,7 +176,7 @@ describe('Notifications — état permission-refusee', () => {
 
   it('n’affiche que le guide Ordinateur pour les autres plateformes', async () => {
     const { fixture } = await render({
-      state: 'permission-refusee',
+      state: 'permission-denied',
       platform: 'autre',
     });
     const panel = q(fixture, '[data-testid="state-permission-denied"]');
@@ -189,15 +186,15 @@ describe('Notifications — état permission-refusee', () => {
   });
 
   it('relit la permission au retour sur l’onglet (visibilitychange)', async () => {
-    const { push } = await render({ state: 'permission-refusee' });
+    const { push } = await render({ state: 'permission-denied' });
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(push.rafraichirPermission).toHaveBeenCalled();
+    expect(push.refreshPermission).toHaveBeenCalled();
   });
 });
 
-describe('Notifications — état desactive', () => {
+describe('Notifications — état disabled (désactivées)', () => {
   it('affiche la pastille vide, le libellé et le bouton d’activation', async () => {
-    const { fixture } = await render({ state: 'desactive' });
+    const { fixture } = await render({ state: 'disabled' });
     const panel = q(fixture, '[data-testid="state-disabled"]');
     expect(panel?.textContent).toContain('Désactivées sur cet appareil');
     const button = q<HTMLButtonElement>(
@@ -211,13 +208,13 @@ describe('Notifications — état desactive', () => {
     );
   });
 
-  it('désactive le bouton et affiche « Activation… » avec aria-busy pendant activer()', async () => {
-    const { fixture, push } = await render({ state: 'desactive' });
+  it('désactive le bouton et affiche « Activation… » avec aria-busy pendant enable()', async () => {
+    const { fixture, push } = await render({ state: 'disabled' });
     let release!: () => void;
-    push.activer.mockImplementation(
+    push.enable.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
+        new Promise<boolean>((resolve) => {
+          release = () => resolve(true);
         }),
     );
 
@@ -241,8 +238,8 @@ describe('Notifications — état desactive', () => {
   });
 
   it('affiche un message d’erreur role="alert" quand l’activation échoue', async () => {
-    const { fixture, push } = await render({ state: 'desactive' });
-    push.activer.mockRejectedValue(new Error('réseau indisponible'));
+    const { fixture, push } = await render({ state: 'disabled' });
+    push.enable.mockRejectedValue(new Error('réseau indisponible'));
 
     q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     await fixture.whenStable();
@@ -256,8 +253,8 @@ describe('Notifications — état desactive', () => {
   });
 
   it('navigateur sans réponse à l’abonnement : message dédié invitant à changer de navigateur', async () => {
-    const { fixture, push } = await render({ state: 'desactive' });
-    push.activer.mockRejectedValue(new AbonnementSansReponseError());
+    const { fixture, push } = await render({ state: 'disabled' });
+    push.enable.mockRejectedValue(new SubscriptionTimeoutError());
 
     q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
     await fixture.whenStable();
@@ -273,11 +270,11 @@ describe('Notifications — état desactive', () => {
     ).toBe(false);
   });
 
-  it('activer() rejeté alors que l’état est passé à permission-refusee : aucun message d’erreur', async () => {
-    const { fixture, push } = await render({ state: 'desactive' });
-    push.activer.mockImplementation(async () => {
+  it('enable() rejeté alors que l’état est passé à permission-denied : aucun message d’erreur', async () => {
+    const { fixture, push } = await render({ state: 'disabled' });
+    push.enable.mockImplementation(async () => {
       // Refusal at the browser prompt: the state flips before the rejection.
-      push.etat.set('permission-refusee');
+      push.state.set('permission-denied');
       throw new Error('permission refusée');
     });
 
@@ -290,9 +287,9 @@ describe('Notifications — état desactive', () => {
   });
 });
 
-describe('Notifications — état active', () => {
+describe('Notifications — état enabled (activées)', () => {
   it('affiche la pastille verte, le bouton de test et le bouton de désactivation', async () => {
-    const { fixture } = await render({ state: 'active' });
+    const { fixture } = await render({ state: 'enabled' });
     const panel = q(fixture, '[data-testid="state-enabled"]');
     expect(panel?.textContent).toContain('Activées sur cet appareil');
     expect(q(fixture, '[data-testid="test-button"]')?.textContent).toContain(
@@ -304,7 +301,7 @@ describe('Notifications — état active', () => {
   });
 
   it('après un test accepté : message role="status", bouton désactivé tant que l’intervalle serveur (PUSH_TEST_MIN_INTERVAL_MS) n’est pas écoulé', async () => {
-    const { fixture, push, announce } = await render({ state: 'active' });
+    const { fixture, push, announce } = await render({ state: 'enabled' });
     // Fake timers installed only after the initial render: a pending
     // setTimeout in the Angular zone would block `whenStable()` forever.
     vi.useFakeTimers();
@@ -316,12 +313,12 @@ describe('Notifications — état active', () => {
       expect(region?.textContent?.trim()).toBe('');
 
       q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
-      // Flush the microtask of `push.envoyerTest()` (a real Promise) without
+      // Flush the microtask of `push.sendTest()` (a real Promise) without
       // advancing the clock.
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
 
-      expect(push.envoyerTest).toHaveBeenCalledOnce();
+      expect(push.sendTest).toHaveBeenCalledOnce();
       const message = q(fixture, '[data-testid="test-message"]');
       expect(message?.closest('[role="status"]')).toBe(region);
       expect(message?.textContent).toContain(
@@ -347,11 +344,11 @@ describe('Notifications — état active', () => {
   });
 
   it('le blocage de l’intervalle court à partir de la réponse serveur, pas du clic', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       let respond!: () => void;
-      push.envoyerTest.mockImplementation(
+      push.sendTest.mockImplementation(
         () => new Promise<void>((resolve) => (respond = resolve)),
       );
       const button = () =>
@@ -377,25 +374,25 @@ describe('Notifications — état active', () => {
   });
 
   it('échec sans horodatage serveur (réseau, 5xx) : bouton débloqué aussitôt ; 429 : bloqué tout l’intervalle', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       const button = () =>
         q<HTMLButtonElement>(fixture, '[data-testid="test-button"]');
 
-      push.envoyerTest.mockRejectedValueOnce(new Error('réseau indisponible'));
+      push.sendTest.mockRejectedValueOnce(new Error('réseau indisponible'));
       button()?.click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(button()?.disabled).toBe(false);
 
-      push.envoyerTest.mockRejectedValueOnce(apiError(500, 'INTERNAL_ERROR'));
+      push.sendTest.mockRejectedValueOnce(apiError(500, 'INTERNAL_ERROR'));
       button()?.click();
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(button()?.disabled).toBe(false);
 
-      push.envoyerTest.mockRejectedValueOnce(
+      push.sendTest.mockRejectedValueOnce(
         apiError(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
       );
       button()?.click();
@@ -411,7 +408,7 @@ describe('Notifications — état active', () => {
   });
 
   it('page quittée avant la fin de l’intervalle : le minuteur de déblocage est annulé', async () => {
-    const { fixture } = await render({ state: 'active' });
+    const { fixture } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
@@ -427,11 +424,11 @@ describe('Notifications — état active', () => {
   });
 
   it('page quittée pendant l’envoi : aucun minuteur armé à l’arrivée de la réponse', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       let respond!: () => void;
-      push.envoyerTest.mockImplementation(
+      push.sendTest.mockImplementation(
         () => new Promise<void>((resolve) => (respond = resolve)),
       );
       q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
@@ -448,7 +445,7 @@ describe('Notifications — état active', () => {
   });
 
   it('double clic avant le rafraîchissement du bouton : un seul envoi', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       const button = q<HTMLButtonElement>(
@@ -459,14 +456,14 @@ describe('Notifications — état active', () => {
       button?.click();
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(push.envoyerTest).toHaveBeenCalledOnce();
+      expect(push.sendTest).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('un second test réussi ré-annonce le message (retiré puis réinséré dans la région)', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     vi.useFakeTimers();
     try {
       const button = () =>
@@ -483,7 +480,7 @@ describe('Notifications — état active', () => {
       fixture.detectChanges();
 
       let release!: () => void;
-      push.envoyerTest.mockImplementation(
+      push.sendTest.mockImplementation(
         () =>
           new Promise<void>((resolve) => {
             release = resolve;
@@ -505,20 +502,20 @@ describe('Notifications — état active', () => {
     }
   });
 
-  it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par desactiver()', async () => {
-    const { fixture, push } = await render({ state: 'active' });
-    push.envoyerTest.mockRejectedValue(
+  it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par disable()', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.sendTest.mockRejectedValue(
       apiError(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
     );
-    push.desactiver.mockImplementation(async () => {
-      push.etat.set('desactive');
+    push.disable.mockImplementation(async () => {
+      push.state.set('disabled');
     });
 
     q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(push.desactiver).toHaveBeenCalledOnce();
+    expect(push.disable).toHaveBeenCalledOnce();
     const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
     expect(message?.textContent).toContain(
@@ -528,22 +525,22 @@ describe('Notifications — état active', () => {
   });
 
   it('un 404 sans le code PUSH_SUBSCRIPTION_NOT_FOUND reste un échec d’envoi générique', async () => {
-    const { fixture, push } = await render({ state: 'active' });
-    push.envoyerTest.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.sendTest.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
 
     q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(push.desactiver).not.toHaveBeenCalled();
+    expect(push.disable).not.toHaveBeenCalled();
     expect(q(fixture, '[data-testid="error-message"]')?.textContent).toContain(
       "L'envoi n'a pas abouti. Vérifiez votre connexion et réessayez.",
     );
   });
 
   it('un test refusé pour cadence (429 PUSH_TEST_RATE_LIMITED) invite à patienter', async () => {
-    const { fixture, push } = await render({ state: 'active' });
-    push.envoyerTest.mockRejectedValue(
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.sendTest.mockRejectedValue(
       apiError(429, PUSH_ERROR_CODES.TEST_RATE_LIMITED),
     );
 
@@ -551,7 +548,7 @@ describe('Notifications — état active', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(push.desactiver).not.toHaveBeenCalled();
+    expect(push.disable).not.toHaveBeenCalled();
     expect(q(fixture, '[data-testid="test-message"]')).toBeFalsy();
     const message = q(fixture, '[data-testid="error-message"]');
     expect(message?.getAttribute('role')).toBe('alert');
@@ -560,8 +557,8 @@ describe('Notifications — état active', () => {
     );
   });
 
-  it('Désactiver : appelle desactiver() une fois et efface le message de test', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+  it('Désactiver : appelle disable() une fois et efface le message de test', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
     q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -571,13 +568,13 @@ describe('Notifications — état active', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(push.desactiver).toHaveBeenCalledOnce();
+    expect(push.disable).toHaveBeenCalledOnce();
     expect(q(fixture, '[data-testid="test-message"]')).toBeFalsy();
   });
 
   it('Désactiver en échec : message role="alert" « La désactivation n’a pas abouti… »', async () => {
-    const { fixture, push } = await render({ state: 'active' });
-    push.desactiver.mockRejectedValue(new Error('réseau indisponible'));
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.disable.mockRejectedValue(new Error('réseau indisponible'));
 
     q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
     await fixture.whenStable();
@@ -591,9 +588,9 @@ describe('Notifications — état active', () => {
   });
 
   it('Désactiver occupé : bouton désactivé, aria-busy, un second tap ne relance rien', async () => {
-    const { fixture, push } = await render({ state: 'active' });
+    const { fixture, push } = await render({ state: 'enabled' });
     let release!: () => void;
-    push.desactiver.mockImplementation(
+    push.disable.mockImplementation(
       () =>
         new Promise<void>((resolve) => {
           release = resolve;
@@ -612,13 +609,59 @@ describe('Notifications — état active', () => {
     // of `disable()` is therefore exercised by a direct call (second event
     // arriving before change detection).
     void fixture.componentInstance['disable']();
-    expect(push.desactiver).toHaveBeenCalledOnce();
+    expect(push.disable).toHaveBeenCalledOnce();
 
     release();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(button()?.disabled).toBe(false);
     expect(button()?.getAttribute('aria-busy')).toBeNull();
+  });
+});
+
+describe('Notifications — marqueur « désactivé volontairement » de l’appareil', () => {
+  afterEach(() => localStorage.clear());
+
+  it('Désactiver réussi : pose le marqueur', async () => {
+    const { fixture } = await render({ state: 'enabled' });
+
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(isManuallyDisabled()).toBe(true);
+  });
+
+  it('Désactiver en échec : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.disable.mockRejectedValue(new Error('réseau indisponible'));
+
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(isManuallyDisabled()).toBe(false);
+  });
+
+  it('resynchronisation sur abonnement introuvable (PUSH_SUBSCRIPTION_NOT_FOUND) : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.sendTest.mockRejectedValue(
+      apiError(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
+    );
+
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(push.disable).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(false);
+  });
+
+  it('Activer les notifications réussi : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'disabled' });
+
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(push.enable).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(false);
   });
 });
 
