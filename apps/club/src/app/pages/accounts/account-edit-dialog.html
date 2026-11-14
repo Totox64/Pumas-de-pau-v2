@@ -161,7 +161,7 @@
         #createResetLinkButton
         mat-stroked-button
         type="button"
-        [disabled]="creatingResetLink()"
+        [disabled]="resetActionPending()"
         (click)="createResetLink()"
       >
         Créer un lien de réinitialisation
@@ -171,7 +171,7 @@
         mat-button
         type="button"
         data-testid="dismiss-request"
-        [disabled]="dismissingResetRequest()"
+        [disabled]="resetActionPending()"
         (click)="dismissResetRequest()"
       >
         Ignorer la demande

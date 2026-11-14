@@ -590,4 +590,37 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     expect(document.activeElement).toBe(createButton(el));
     el.remove();
   });
+
+  it('pendant « Ignorer la demande », « Créer un lien » est désactivé et ne part pas', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
+    expect(createButton(el).disabled).toBe(true);
+    createButton(el).click();
+    http.expectNone({ method: 'POST', url: LINK_URL });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(createButton(el).disabled).toBe(false);
+  });
+
+  it('pendant la création du lien, « Ignorer la demande » est désactivé et ne part pas', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    createButton(el).click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: LINK_URL });
+    expect(dismissButton(el)?.disabled).toBe(true);
+    dismissButton(el)?.click();
+    http.expectNone({ method: 'DELETE', url: REQUEST_URL });
+    req.flush(
+      { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+      { status: 500, statusText: 'Server Error' },
+    );
+    fixture.detectChanges();
+    expect(dismissButton(el)?.disabled).toBe(false);
+  });
 });

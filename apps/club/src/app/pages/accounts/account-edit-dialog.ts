@@ -173,6 +173,11 @@ export class AccountEditDialog {
   );
   protected readonly dismissingResetRequest = signal(false);
   protected readonly dismissResetRequestFailed = signal(false);
+  /** Both actions act on the same request: one call at a time, so a late
+   * response never lands behind the link dialog or revives a stale alert. */
+  protected readonly resetActionPending = computed(
+    () => this.creatingResetLink() || this.dismissingResetRequest(),
+  );
   /** State line of the "Mot de passe" zone: a pending request wins over a
    * still valid link (it is necessarily more recent); neither → no line. */
   protected readonly passwordState = computed(() => {
@@ -300,7 +305,7 @@ export class AccountEditDialog {
   /** `POST /users/:id/password-reset-link`, without confirmation (creating a
    * link does not change the password) and without saving the form. */
   protected createResetLink(): void {
-    if (this.creatingResetLink()) return;
+    if (this.resetActionPending()) return;
     this.creatingResetLink.set(true);
     this.resetLinkFailed.set(false);
     this.accountsService
@@ -334,7 +339,7 @@ export class AccountEditDialog {
   /** `DELETE /users/:id/password-reset-request`, without confirmation and
    * without saving the form: a still valid link stays valid. */
   protected dismissResetRequest(): void {
-    if (this.dismissingResetRequest()) return;
+    if (this.resetActionPending()) return;
     this.dismissingResetRequest.set(true);
     this.dismissResetRequestFailed.set(false);
     this.accountsService
