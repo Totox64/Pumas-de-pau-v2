@@ -9,6 +9,7 @@ import {
   validBirthDate,
 } from '@pumas/shared-contracts';
 import type {
+  PasswordResetLinkResponse,
   Role,
   UpdateAccountRequest,
   UsersListResponse,
@@ -22,6 +23,12 @@ import {
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
+import {
+  PASSWORD_RESET_LINK_TTL_MS,
+  generateResetToken,
+  hashResetToken,
+} from '../auth/password-reset-token';
 import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
@@ -86,8 +93,13 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
 export const usersRoute = new Hono<AppEnv>()
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
+    const now = new Date();
+    const [list, states] = await Promise.all([
+      users.list(),
+      new PasswordResetRepository(c.env.DB).states(now.toISOString()),
+    ]);
     const body: UsersListResponse = {
-      accounts: (await users.list()).map((u) => toAccountDto(u)),
+      accounts: list.map((u) => toAccountDto(u, now, states.get(u.id))),
     };
     return c.json(body, 200);
   })
@@ -177,7 +189,14 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      return c.json({ account: toAccountDto(updated) }, 200);
+      const now = new Date();
+      const states = await new PasswordResetRepository(c.env.DB).states(
+        now.toISOString(),
+      );
+      return c.json(
+        { account: toAccountDto(updated, now, states.get(id)) },
+        200,
+      );
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
         return error(
@@ -190,6 +209,35 @@ export const usersRoute = new Hono<AppEnv>()
       throw err;
     }
   })
+  .post(
+    '/users/:id/password-reset-link',
+    requireRole('bureau-admin'),
+    async (c) => {
+      const token = generateResetToken();
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + PASSWORD_RESET_LINK_TTL_MS);
+      const created = await new PasswordResetRepository(c.env.DB).createLink({
+        userId: c.req.param('id'),
+        tokenHash: await hashResetToken(token),
+        now: now.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        createdBy: c.get('session').userId,
+      });
+      if (!created)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      c.header('cache-control', 'no-store');
+      const body: PasswordResetLinkResponse = {
+        token,
+        expiresAt: expiresAt.toISOString(),
+      };
+      return c.json(body, 201);
+    },
+  )
   .put(
     '/users/:id/diplomas',
     requireAnyRole('bureau-admin', 'officiel-admin'),

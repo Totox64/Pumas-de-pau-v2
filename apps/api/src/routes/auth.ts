@@ -17,6 +17,7 @@ import {
   toUserDto,
   type UserRecord,
 } from '../auth/users';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { createSession, destroySession } from '../auth/session';
@@ -167,6 +168,9 @@ export const authRoute = new Hono<AppEnv>()
       );
     }
 
+    // Before the session: a failure leaves no session and no cookie. A
+    // successful login cancels any pending reset request and link (DF-020).
+    await new PasswordResetRepository(c.env.DB).clearForUser(user.id);
     // Loaded before the session: a failure leaves no session and no cookie.
     const effective = await EffectiveDiplomas.load(c.env.DB);
     const sessionId = await createSession(c.env.SESSIONS, user);

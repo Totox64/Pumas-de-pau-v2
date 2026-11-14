@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { createApp } from '../app';
 import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
@@ -5,6 +6,7 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { ProfileRepository } from '../profile/profile-repository';
 import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
 
@@ -635,5 +637,251 @@ describe('DELETE /users/:id', () => {
     expect((await admin('/api/users/ghost', { method: 'DELETE' })).status).toBe(
       404,
     );
+  });
+});
+
+describe('POST /users/:id/password-reset-link (DF-020)', () => {
+  const create = (cli: Awaited<ReturnType<typeof loginAs>>, id: string) =>
+    cli(`/api/users/${id}/password-reset-link`, { method: 'POST' });
+  const check = (cli: Awaited<ReturnType<typeof loginAs>>, token: string) =>
+    cli('/api/auth/password-reset/check', json('POST', { token }));
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('bureau-admin : 201, jeton de 43 caractères, expiration à +24 h, no-store, jeton accepté', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const now = new Date('2026-11-14T10:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+
+    const res = await create(admin, member);
+
+    expect(res.status).toBe(201);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = (await res.json()) as { token: string; expiresAt: string };
+    expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(body.expiresAt).toBe(
+      new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    );
+    const checked = await check(admin, body.token);
+    expect(checked.status).toBe(200);
+    expect(await checked.json()).toEqual({ email: 'membre@x.fr' });
+  });
+
+  it('la base ne contient pas le jeton en clair', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    const { token } = (await (await create(admin, member)).json()) as {
+      token: string;
+    };
+
+    expect(h.db.passwordResetLinks).toHaveLength(1);
+    expect(h.db.passwordResetLinks[0].token_hash).not.toBe(token);
+    expect(JSON.stringify(h.db.passwordResetLinks)).not.toContain(token);
+  });
+
+  it('un second lien pour le même compte invalide le premier', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const first = (await (await create(admin, member)).json()) as {
+      token: string;
+    };
+    const second = (await (await create(admin, member)).json()) as {
+      token: string;
+    };
+
+    const stale = await check(admin, first.token);
+
+    expect(stale.status).toBe(400);
+    expect(await stale.json()).toMatchObject({
+      error: { code: 'RESET_LINK_INVALID' },
+    });
+    expect((await check(admin, second.token)).status).toBe(200);
+  });
+
+  it('la création efface la demande en attente du compte', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const resets = new PasswordResetRepository(h.db as unknown as D1Database);
+    await resets.recordRequest('membre@x.fr', new Date().toISOString());
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    await create(admin, member);
+
+    expect(h.db.passwordResetRequests).toHaveLength(0);
+  });
+
+  it('id inconnu : 404 USER_NOT_FOUND', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    const res = await create(admin, 'inconnu');
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({
+      error: { code: 'USER_NOT_FOUND' },
+    });
+    expect(h.db.passwordResetLinks).toHaveLength(0);
+  });
+
+  it('401 sans session', async () => {
+    const h = harness();
+    const member = await seed(h.repo, 'membre@x.fr', []);
+
+    expect((await create(h.client(), member)).status).toBe(401);
+    expect(h.db.passwordResetLinks).toHaveLength(0);
+  });
+
+  it.each([['coach'], ['officiel'], ['officiel-admin']] as const)(
+    '403 pour le seul rôle %s',
+    async (role) => {
+      const h = harness();
+      await seed(h.repo, 'autre@x.fr', [role]);
+      const member = await seed(h.repo, 'membre@x.fr', []);
+
+      const res = await create(await loginAs(h, 'autre@x.fr'), member);
+
+      expect(res.status).toBe(403);
+      expect(h.db.passwordResetLinks).toHaveLength(0);
+    },
+  );
+
+  it('un bureau-admin peut créer un lien pour son propre compte', async () => {
+    const h = harness();
+    const id = await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+
+    const res = await create(await loginAs(h, 'admin@x.fr'), id);
+
+    expect(res.status).toBe(201);
+  });
+
+  it('un bureau-admin peut créer un lien pour un autre bureau-admin', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const other = await seed(h.repo, 'autre-admin@x.fr', ['bureau-admin']);
+
+    const res = await create(await loginAs(h, 'admin@x.fr'), other);
+
+    expect(res.status).toBe(201);
+  });
+});
+
+describe('état de réinitialisation dans la liste des comptes (DF-020)', () => {
+  interface Listed {
+    email: string;
+    passwordResetRequestedAt: string | null;
+    passwordResetLinkExpiresAt: string | null;
+  }
+  const listed = async (h: ReturnType<typeof harness>): Promise<Listed[]> => {
+    const res = await (await loginAs(h, 'admin@x.fr'))('/api/users');
+    return ((await res.json()) as { accounts: Listed[] }).accounts;
+  };
+  const stateOf = (accounts: Listed[], email: string): Listed => {
+    const found = accounts.find((a) => a.email === email);
+    if (!found) throw new Error('missing account');
+    return found;
+  };
+  const resetsOf = (h: ReturnType<typeof harness>) =>
+    new PasswordResetRepository(h.db as unknown as D1Database);
+  const link = (
+    h: ReturnType<typeof harness>,
+    userId: string,
+    now: Date,
+    ttl: number,
+  ) =>
+    resetsOf(h).createLink({
+      userId,
+      tokenHash: `hash-${userId}`,
+      now: now.toISOString(),
+      expiresAt: new Date(now.getTime() + ttl).toISOString(),
+      createdBy: userId,
+    });
+
+  it('compte avec demande : passwordResetRequestedAt renseigné', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    await seed(h.repo, 'membre@x.fr', []);
+    await resetsOf(h).recordRequest('membre@x.fr', '2026-11-14T09:00:00.000Z');
+
+    const state = stateOf(await listed(h), 'membre@x.fr');
+
+    expect(state.passwordResetRequestedAt).toBe('2026-11-14T09:00:00.000Z');
+    expect(state.passwordResetLinkExpiresAt).toBeNull();
+  });
+
+  it('compte avec lien valable : passwordResetLinkExpiresAt renseigné', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    const now = new Date();
+    await link(h, member, now, 60_000);
+
+    const state = stateOf(await listed(h), 'membre@x.fr');
+
+    expect(state.passwordResetLinkExpiresAt).toBe(
+      new Date(now.getTime() + 60_000).toISOString(),
+    );
+    expect(state.passwordResetRequestedAt).toBeNull();
+  });
+
+  it('compte avec lien expiré : les deux champs à null', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    await link(h, member, new Date(Date.now() - 120_000), 60_000);
+
+    const state = stateOf(await listed(h), 'membre@x.fr');
+
+    expect(state.passwordResetLinkExpiresAt).toBeNull();
+    expect(state.passwordResetRequestedAt).toBeNull();
+  });
+
+  it('compte sans rien : les deux champs à null', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+
+    const state = stateOf(await listed(h), 'admin@x.fr');
+
+    expect(state.passwordResetRequestedAt).toBeNull();
+    expect(state.passwordResetLinkExpiresAt).toBeNull();
+  });
+
+  it('demande postérieure à la création d’un lien : les deux champs renseignés', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    await link(h, member, new Date(), 60_000);
+    await resetsOf(h).recordRequest('membre@x.fr', new Date().toISOString());
+
+    const state = stateOf(await listed(h), 'membre@x.fr');
+
+    expect(state.passwordResetRequestedAt).not.toBeNull();
+    expect(state.passwordResetLinkExpiresAt).not.toBeNull();
+  });
+
+  it('PUT /users/:id rend l’état de réinitialisation à jour dans account', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const member = await seed(h.repo, 'membre@x.fr', []);
+    await resetsOf(h).recordRequest('membre@x.fr', '2026-11-14T09:00:00.000Z');
+    const admin = await loginAs(h, 'admin@x.fr');
+
+    const res = await admin(`/api/users/${member}`, json('PUT', BASE));
+
+    const { account } = (await res.json()) as { account: Listed };
+    expect(account.passwordResetRequestedAt).toBe('2026-11-14T09:00:00.000Z');
+    expect(account.passwordResetLinkExpiresAt).toBeNull();
   });
 });
