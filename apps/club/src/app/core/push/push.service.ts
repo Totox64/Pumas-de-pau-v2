@@ -34,7 +34,17 @@ export const UNSUBSCRIBE_TIMEOUT_MS = 3000;
  */
 export const SUBSCRIBE_TIMEOUT_MS = 15000;
 
-/** The browser did not create the subscription within {@link SUBSCRIBE_TIMEOUT_MS}. */
+/**
+ * Maximum wait for a service worker to take control of the page before the
+ * subscription (see {@link SERVICE_WORKER_CONTROL}).
+ */
+export const SERVICE_WORKER_CONTROL_TIMEOUT_MS = 60000;
+
+/**
+ * The browser did not create the subscription within
+ * {@link SUBSCRIBE_TIMEOUT_MS}, or no service worker took control of the page
+ * (see {@link SERVICE_WORKER_CONTROL}).
+ */
 export class SubscriptionTimeoutError extends Error {
   constructor() {
     super("Le navigateur n'a pas répondu à la demande d'abonnement push.");
@@ -47,7 +57,10 @@ export class SubscriptionTimeoutError extends Error {
  * does, or if the browser has no service worker API). `SwPush` only reaches
  * the push registration through the controlling worker: on a very first visit
  * (ngsw registered up to 30 s after stabilisation), a subscription requested
- * earlier would wait out {@link SUBSCRIBE_TIMEOUT_MS} for nothing.
+ * earlier would wait out {@link SUBSCRIBE_TIMEOUT_MS} for nothing. Rejects
+ * with {@link SubscriptionTimeoutError} at once when an activated worker does
+ * not control the page (hard reload: no control before the next navigation),
+ * otherwise after {@link SERVICE_WORKER_CONTROL_TIMEOUT_MS}.
  */
 export const SERVICE_WORKER_CONTROL = new InjectionToken<() => Promise<void>>(
   'SERVICE_WORKER_CONTROL',
@@ -258,14 +271,18 @@ export class PushService {
    * the server while the session is valid, then in the browser (even if the
    * DELETE failed). Reads the real subscription through
    * `SwPush.subscription` (the `state` mirror may not have received it yet).
-   * Best effort, never rejects. Reading the subscription and the DELETE are
-   * each bounded by {@link UNSUBSCRIBE_TIMEOUT_MS}; the final
+   * Best effort, never rejects. Waits first for an activation in flight
+   * (its subscription is removed too). That wait, reading the subscription
+   * and the DELETE are each bounded by {@link UNSUBSCRIBE_TIMEOUT_MS}; the final
    * `swPush.unsubscribe()` (local to the browser) is not. The logout wait
    * time is bounded by the caller (`AuthService`'s
    * `LOGOUT_UNSUBSCRIBE_BUDGET_MS`).
    */
   async unsubscribeOnLogout(): Promise<void> {
     if (!this.swPush.isEnabled) return;
+    // A subscription created by an activation still in flight must be
+    // removed too: wait for it (bounded) before reading the subscription.
+    if (this.activation) await this.activationSettled(UNSUBSCRIBE_TIMEOUT_MS);
     let subscription: PushSubscription | null;
     try {
       subscription = await firstValueFrom(
@@ -294,6 +311,19 @@ export class PushService {
       await this.swPush.unsubscribe();
     } catch {
       // Already unsubscribed or SW unavailable: the logout goes on.
+    }
+  }
+
+  /** Resolves once the activation in flight settles, or after `maxMs`. */
+  private async activationSettled(maxMs: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.activation?.catch(() => undefined),
+        new Promise<void>((resolve) => (timer = setTimeout(resolve, maxMs))),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -330,11 +360,32 @@ function defaultServiceWorkerControl(): Promise<void> {
   const container =
     typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
   if (!container || container.controller) return Promise.resolve();
-  return new Promise((resolve) =>
-    container.addEventListener('controllerchange', () => resolve(), {
-      once: true,
-    }),
-  );
+  return new Promise<void>((resolve, reject) => {
+    const settle = (outcome: () => void) => {
+      clearTimeout(timer);
+      container.removeEventListener('controllerchange', onControllerChange);
+      outcome();
+    };
+    const onControllerChange = () => settle(resolve);
+    const timer = setTimeout(
+      () => settle(() => reject(new SubscriptionTimeoutError())),
+      SERVICE_WORKER_CONTROL_TIMEOUT_MS,
+    );
+    container.addEventListener('controllerchange', onControllerChange);
+    // An activated worker has already claimed its clients: if it does not
+    // control this page, only the next navigation will (hard reload).
+    container
+      .getRegistration()
+      .then((registration) => {
+        if (
+          !container.controller &&
+          registration?.active?.state === 'activated'
+        ) {
+          settle(() => reject(new SubscriptionTimeoutError()));
+        }
+      })
+      .catch(() => undefined);
+  });
 }
 
 function readPermission(): NotificationPermission | 'absent' {

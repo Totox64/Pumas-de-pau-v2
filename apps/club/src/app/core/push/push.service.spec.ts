@@ -17,6 +17,7 @@ import {
 } from './push-device-markers';
 import {
   SERVICE_WORKER_CONTROL,
+  SERVICE_WORKER_CONTROL_TIMEOUT_MS,
   SubscriptionTimeoutError,
   SUBSCRIBE_TIMEOUT_MS,
   UNSUBSCRIBE_TIMEOUT_MS,
@@ -713,6 +714,33 @@ describe('PushService — enregistrer (activation unique, service worker, marque
     await outcome;
   });
 
+  it('attente du service worker rejetée (SubscriptionTimeoutError) : ni abonnement ni rollback, et un nouveau register() repart de zéro', async () => {
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.wait.mockRejectedValueOnce(
+      new SubscriptionTimeoutError(),
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await expect(first).rejects.toBeInstanceOf(SubscriptionTimeoutError);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    expect(swPush.unsubscribe).not.toHaveBeenCalled();
+
+    const second = service.register();
+    await completeRegistration(http);
+
+    await expect(second).resolves.toBeUndefined();
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    expect(service.state()).toBe('enabled');
+  });
+
   it('enable() permission déjà accordée : enregistre et résout true', async () => {
     const { service, http, swPush } = setup({}, {}, 'granted');
     simulateSubscriptionSuccess(swPush, fakeSubscription);
@@ -987,6 +1015,70 @@ describe('PushService — desabonnerALaDeconnexion (DF-008, appareil partagé)',
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
   });
 
+  it('activation en cours : attendue avant la lecture, l’abonnement qu’elle crée est supprimé (DELETE puis swPush.unsubscribe())', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    let resolveSubscription: (subscription: PushSubscription) => void = () =>
+      undefined;
+    swPush.requestSubscription.mockReturnValue(
+      new Promise<PushSubscription>((resolve) => {
+        resolveSubscription = (subscription) => {
+          swPush.subscription.next(subscription);
+          resolve(subscription);
+        };
+      }),
+    );
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+
+    const unsubscription = service.unsubscribeOnLogout();
+    resolveSubscription(fakeSubscription);
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await registration;
+    await flushPendingTasks();
+
+    const req = http.expectOne({
+      method: 'DELETE',
+      url: '/api/push/abonnement',
+    });
+    expect(req.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('activation en cours qui ne se termine pas : attente bornée à UNSUBSCRIBE_TIMEOUT_MS, puis désabonnement', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    void service.register().catch(() => undefined);
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+
+    const unsubscription = service.unsubscribeOnLogout();
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS - 1);
+    http.expectNone({ method: 'DELETE', url: '/api/push/abonnement' });
+    await vi.advanceTimersByTimeAsync(1);
+
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
   it('DELETE sans réponse : abandonne après le délai et désabonne quand même le navigateur', async () => {
     vi.useFakeTimers();
     const { service, http, swPush } = setup({
@@ -1039,5 +1131,111 @@ describe('PushService — desabonnerLocalement (session déjà révoquée)', () 
     await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
 
     expect(swPush.unsubscribe).not.toHaveBeenCalled();
+  });
+});
+
+/** Fake `navigator.serviceWorker` (jsdom exposes none). */
+function stubServiceWorkerContainer(options: {
+  controller?: ServiceWorker | null;
+  activeState?: ServiceWorkerState;
+}) {
+  const container = Object.assign(new EventTarget(), {
+    controller: options.controller ?? null,
+    getRegistration: vi.fn(async () =>
+      options.activeState === undefined
+        ? undefined
+        : { active: { state: options.activeState } },
+    ),
+  });
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: container,
+  });
+  return container;
+}
+
+describe('SERVICE_WORKER_CONTROL (attente par défaut, bornée)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  function defaultControl(): () => Promise<void> {
+    return TestBed.inject(SERVICE_WORKER_CONTROL);
+  }
+
+  /** Settlement of the promise once pending tasks have run. */
+  async function outcomeOf(promise: Promise<void>) {
+    let outcome: 'pending' | 'resolved' | unknown = 'pending';
+    promise.then(
+      () => (outcome = 'resolved'),
+      (cause: unknown) => (outcome = cause),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    return () => outcome;
+  }
+
+  it('délai de 60 s', () => {
+    expect(SERVICE_WORKER_CONTROL_TIMEOUT_MS).toBe(60000);
+  });
+
+  it('navigateur sans API service worker : résout immédiatement', async () => {
+    expect('serviceWorker' in navigator).toBe(false);
+
+    await expect(defaultControl()()).resolves.toBeUndefined();
+  });
+
+  it('service worker déjà maître de la page : résout immédiatement', async () => {
+    stubServiceWorkerContainer({
+      controller: {} as ServiceWorker,
+      activeState: 'activated',
+    });
+
+    await expect(defaultControl()()).resolves.toBeUndefined();
+  });
+
+  it('première visite : attend controllerchange puis résout', async () => {
+    vi.useFakeTimers();
+    const container = stubServiceWorkerContainer({});
+
+    const outcome = await outcomeOf(defaultControl()());
+    expect(outcome()).toBe('pending');
+
+    container.dispatchEvent(new Event('controllerchange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outcome()).toBe('resolved');
+  });
+
+  it('service worker encore en activation : attend controllerchange', async () => {
+    vi.useFakeTimers();
+    const container = stubServiceWorkerContainer({ activeState: 'activating' });
+
+    const outcome = await outcomeOf(defaultControl()());
+    expect(outcome()).toBe('pending');
+
+    container.dispatchEvent(new Event('controllerchange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outcome()).toBe('resolved');
+  });
+
+  it('rechargement forcé (service worker actif mais page non contrôlée) : rejette aussitôt en SubscriptionTimeoutError', async () => {
+    vi.useFakeTimers();
+    stubServiceWorkerContainer({ activeState: 'activated' });
+
+    const outcome = await outcomeOf(defaultControl()());
+
+    expect(outcome()).toBeInstanceOf(SubscriptionTimeoutError);
+  });
+
+  it('aucun controllerchange en 60 s : rejette en SubscriptionTimeoutError', async () => {
+    vi.useFakeTimers();
+    stubServiceWorkerContainer({});
+
+    const outcome = await outcomeOf(defaultControl()());
+    await vi.advanceTimersByTimeAsync(SERVICE_WORKER_CONTROL_TIMEOUT_MS - 1);
+    expect(outcome()).toBe('pending');
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(outcome()).toBeInstanceOf(SubscriptionTimeoutError);
   });
 });
