@@ -99,7 +99,7 @@ describe('Notifications — en-tête et pied communs', () => {
   });
 });
 
-describe('Notifications — état non-supporte', () => {
+describe('Notifications — état unsupported (non pris en charge)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('navigateur sans API Push : encart « Indisponibles sur ce navigateur »', async () => {
@@ -129,7 +129,7 @@ describe('Notifications — état non-supporte', () => {
   });
 });
 
-describe('Notifications — état ios-non-installee', () => {
+describe('Notifications — état ios-not-installed (iOS sans installation)', () => {
   it('affiche l’encart d’installation avec un lien vers /installation?os=ios', async () => {
     const { fixture } = await render({ state: 'ios-not-installed' });
     const panel = q(fixture, '[data-testid="state-ios"]');
@@ -149,7 +149,7 @@ describe('Notifications — état ios-non-installee', () => {
   });
 });
 
-describe('Notifications — état permission-refusee', () => {
+describe('Notifications — état permission-denied (permission refusée)', () => {
   it('n’affiche que le guide Android quand la plateforme est android', async () => {
     const { fixture } = await render({
       state: 'permission-denied',
@@ -192,7 +192,7 @@ describe('Notifications — état permission-refusee', () => {
   });
 });
 
-describe('Notifications — état desactive', () => {
+describe('Notifications — état disabled (désactivées)', () => {
   it('affiche la pastille vide, le libellé et le bouton d’activation', async () => {
     const { fixture } = await render({ state: 'disabled' });
     const panel = q(fixture, '[data-testid="state-disabled"]');
@@ -208,7 +208,7 @@ describe('Notifications — état desactive', () => {
     );
   });
 
-  it('désactive le bouton et affiche « Activation… » avec aria-busy pendant activer()', async () => {
+  it('désactive le bouton et affiche « Activation… » avec aria-busy pendant enable()', async () => {
     const { fixture, push } = await render({ state: 'disabled' });
     let release!: () => void;
     push.enable.mockImplementation(
@@ -270,7 +270,7 @@ describe('Notifications — état desactive', () => {
     ).toBe(false);
   });
 
-  it('activer() rejeté alors que l’état est passé à permission-refusee : aucun message d’erreur', async () => {
+  it('enable() rejeté alors que l’état est passé à permission-denied : aucun message d’erreur', async () => {
     const { fixture, push } = await render({ state: 'disabled' });
     push.enable.mockImplementation(async () => {
       // Refusal at the browser prompt: the state flips before the rejection.
@@ -287,7 +287,7 @@ describe('Notifications — état desactive', () => {
   });
 });
 
-describe('Notifications — état active', () => {
+describe('Notifications — état enabled (activées)', () => {
   it('affiche la pastille verte, le bouton de test et le bouton de désactivation', async () => {
     const { fixture } = await render({ state: 'enabled' });
     const panel = q(fixture, '[data-testid="state-enabled"]');
@@ -502,7 +502,7 @@ describe('Notifications — état active', () => {
     }
   });
 
-  it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par desactiver()', async () => {
+  it('un test rejeté en 404 affiche « n’était plus inscrit » et repasse par disable()', async () => {
     const { fixture, push } = await render({ state: 'enabled' });
     push.sendTest.mockRejectedValue(
       apiError(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
@@ -557,7 +557,7 @@ describe('Notifications — état active', () => {
     );
   });
 
-  it('Désactiver : appelle desactiver() une fois et efface le message de test', async () => {
+  it('Désactiver : appelle disable() une fois et efface le message de test', async () => {
     const { fixture, push } = await render({ state: 'enabled' });
     q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
     await fixture.whenStable();

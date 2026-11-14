@@ -19,7 +19,7 @@ import {
 } from '../../core/push/push.service';
 
 /**
- * "Notifications" page (/notifications, spec §7, mockup screens 02-04):
+ * "Notifications" page (/notifications, DF-008, mockup screens 02-04):
  * Web Push setting specific to this device. Only one panel is shown at a
  * time, driven by `PushService.state`. Lazy route reserved for signed-in
  * users (`authGuard`): the Material imports below do not weigh on the
