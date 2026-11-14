@@ -46,6 +46,8 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   diplomas: [],
   createdAt: '',
   updatedAt: '',
+  passwordResetRequestedAt: null,
+  passwordResetLinkExpiresAt: null,
   ...p,
 });
 const ACCOUNTS = [
@@ -433,7 +435,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("affiche exactement les 6 chips, dans l'ordre", () => {
+  it("affiche exactement les 7 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -446,6 +448,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'Admin officiels',
       'Bureau',
       'Sans rôle',
+      'Mot de passe oublié',
     ]);
   });
 

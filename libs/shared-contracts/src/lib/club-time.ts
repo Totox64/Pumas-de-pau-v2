@@ -31,6 +31,14 @@ export function clubNow(now: Date = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
+/** An instant for display in club time, `dd/mm/yyyy à hh:mm`. */
+export function formatClubDateTime(instant: string | Date): string {
+  const parts = clubFormatter().formatToParts(new Date(instant));
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '00';
+  return `${get('day')}/${get('month')}/${get('year')} à ${get('hour')}:${get('minute')}`;
+}
+
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
 const MINUTE_MS = 60_000;
 

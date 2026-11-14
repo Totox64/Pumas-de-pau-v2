@@ -97,7 +97,10 @@ describe('/users — accès', () => {
     ]);
     expect(body.accounts[0].roles).toEqual(['bureau-admin']);
     expect(typeof body.accounts[0].age).toBe('number');
-    expect(JSON.stringify(body)).not.toContain('password');
+    // The reset state fields are the only ones allowed to mention "password".
+    expect(
+      JSON.stringify(body).replaceAll(/"passwordReset\w+"/g, ''),
+    ).not.toContain('password');
   });
 });
 

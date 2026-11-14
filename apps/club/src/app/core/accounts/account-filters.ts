@@ -23,6 +23,8 @@ export function matchesFilter(a: AccountDto, filter: AccountFilter): boolean {
       return true;
     case 'sans-role':
       return a.roles.length === 0;
+    case 'mot-de-passe-oublie':
+      return a.passwordResetRequestedAt !== null;
     default:
       return a.roles.includes(filter);
   }

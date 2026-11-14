@@ -32,6 +32,8 @@ const ACCOUNT: AccountDto = {
   diplomas: [],
   createdAt: '',
   updatedAt: '',
+  passwordResetRequestedAt: null,
+  passwordResetLinkExpiresAt: null,
 };
 
 function setup(

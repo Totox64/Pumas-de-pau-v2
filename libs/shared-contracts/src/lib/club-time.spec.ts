@@ -4,7 +4,19 @@ import {
   clubInstant,
   clubNow,
   clubToday,
+  formatClubDateTime,
 } from './club-time';
+
+describe('formatClubDateTime', () => {
+  it('formate un instant en heure de Paris, hiver et été', () => {
+    expect(formatClubDateTime('2026-11-15T13:05:00.000Z')).toBe(
+      '15/11/2026 à 14:05',
+    );
+    expect(formatClubDateTime('2026-07-01T22:30:00.000Z')).toBe(
+      '02/07/2026 à 00:30',
+    );
+  });
+});
 
 describe('club-time (date et heure du club, Europe/Paris)', () => {
   afterEach(() => vi.restoreAllMocks());

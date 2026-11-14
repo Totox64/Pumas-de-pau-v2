@@ -58,6 +58,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
   ...ROLE_LABELS,
   tous: 'Tous',
   'sans-role': 'Sans rôle',
+  'mot-de-passe-oublie': 'Mot de passe oublié',
 };
 
 /**

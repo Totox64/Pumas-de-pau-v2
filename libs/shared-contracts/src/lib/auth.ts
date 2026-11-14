@@ -64,6 +64,8 @@ export const AUTH_ERROR_CODES = {
   INVALID_CURRENT_PASSWORD: 'INVALID_CURRENT_PASSWORD',
   /** A minor tries to set a birth date that would make them an adult. */
   MINOR_TO_ADULT_FORBIDDEN: 'MINOR_TO_ADULT_FORBIDDEN',
+  /** Password reset link unknown, expired, used or superseded (DF-020). */
+  RESET_LINK_INVALID: 'RESET_LINK_INVALID',
 } as const;
 
 /** Minimum password length, enforced at registration and password change. */
@@ -131,6 +133,10 @@ export interface AccountDto {
   readonly diplomas: readonly HeldDiplomaDto[];
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Pending password reset request (ISO), `null` when none. */
+  readonly passwordResetRequestedAt: string | null;
+  /** Expiry (ISO) of the still valid reset link, `null` when none. */
+  readonly passwordResetLinkExpiresAt: string | null;
 }
 
 /** `PUT /users/:id`: full replacement of the editable fields. */
