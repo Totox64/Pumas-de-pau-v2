@@ -1,0 +1,259 @@
+import { Injector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  openPushFallbackPrompt,
+  openPushResult,
+} from '../../shared/push-prompts/push-prompts';
+import { AuthService } from '../auth/auth.service';
+import { handlePromptAnswer, registerSilently } from './push-auto-enable';
+import { PushService } from './push.service';
+
+vi.mock('../../shared/push-prompts/push-prompts', () => ({
+  openPushFallbackPrompt: vi.fn(),
+  openPushResult: vi.fn(),
+}));
+
+/** Fallback snack-bar reference double: action and dismissal on demand. */
+function createFallbackRefFake() {
+  const action = new Subject<void>();
+  const dismissed = new Subject<void>();
+  return {
+    onAction: () => action.asObservable(),
+    afterDismissed: () => dismissed.asObservable(),
+    dismiss: vi.fn(() => {
+      dismissed.next();
+      dismissed.complete();
+    }),
+    clickActivate() {
+      action.next();
+      action.complete();
+      dismissed.next();
+      dismissed.complete();
+    },
+  };
+}
+
+function flushPendingTasks(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function setup() {
+  const push = {
+    register: vi.fn().mockResolvedValue(undefined),
+    enable: vi.fn().mockResolvedValue(true),
+    refreshPermission: vi.fn(),
+  };
+  const isAuthenticated = signal(true);
+  const fallbackRef = createFallbackRefFake();
+  vi.mocked(openPushFallbackPrompt).mockReturnValue(
+    fallbackRef as unknown as ReturnType<typeof openPushFallbackPrompt>,
+  );
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: PushService, useValue: push },
+      {
+        provide: AuthService,
+        useValue: { isAuthenticated: isAuthenticated.asReadonly() },
+      },
+    ],
+  });
+  return {
+    injector: TestBed.inject(Injector),
+    push,
+    isAuthenticated,
+    fallbackRef,
+  };
+}
+
+describe('push-auto-enable', () => {
+  beforeEach(() => {
+    vi.mocked(openPushFallbackPrompt).mockReset();
+    vi.mocked(openPushResult).mockReset();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  describe('registerSilently (cas 4/5)', () => {
+    it('abonnement réussi : aucun message', async () => {
+      const { injector, push } = setup();
+
+      await registerSilently(injector);
+
+      expect(push.register).toHaveBeenCalledTimes(1);
+      expect(openPushResult).not.toHaveBeenCalled();
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+    });
+
+    it('abonnement en échec : aucun message, aucune exception', async () => {
+      const { injector, push } = setup();
+      push.register.mockRejectedValue(new Error('PUT failed'));
+
+      await expect(registerSilently(injector)).resolves.toBeUndefined();
+
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handlePromptAnswer (spec §5.4)', () => {
+    it('granted puis abonnement réussi : message de succès', async () => {
+      const { injector, push } = setup();
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(push.refreshPermission).toHaveBeenCalled();
+      expect(push.register).toHaveBeenCalledTimes(1);
+      expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        'enabled',
+      );
+    });
+
+    it("granted puis abonnement en échec : message d'échec", async () => {
+      const { injector, push } = setup();
+      push.register.mockRejectedValue(new Error('timeout'));
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        'failed',
+      );
+    });
+
+    it('denied : rien', async () => {
+      const { injector, push } = setup();
+
+      await handlePromptAnswer(injector, Promise.resolve('denied'));
+
+      expect(push.refreshPermission).toHaveBeenCalled();
+      expect(push.register).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+    });
+
+    it('default : proposition de repli ouverte', async () => {
+      const { injector, push } = setup();
+
+      await handlePromptAnswer(injector, Promise.resolve('default'));
+
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(push.register).not.toHaveBeenCalled();
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('déconnecté avant le résultat : aucun message', async () => {
+      const { injector, push, isAuthenticated } = setup();
+      let resolveRegister: () => void = () => undefined;
+      push.register.mockReturnValue(
+        new Promise<void>((resolve) => (resolveRegister = resolve)),
+      );
+
+      const done = handlePromptAnswer(injector, Promise.resolve('granted'));
+      await flushPendingTasks();
+      isAuthenticated.set(false);
+      resolveRegister();
+      await done;
+
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('déconnecté avant la réponse default : pas de repli', async () => {
+      const { injector, isAuthenticated } = setup();
+      isAuthenticated.set(false);
+
+      await handlePromptAnswer(injector, Promise.resolve('default'));
+
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('proposition de repli (spec §5.5)', () => {
+    async function openFallback() {
+      const context = setup();
+      await handlePromptAnswer(context.injector, Promise.resolve('default'));
+      return context;
+    }
+
+    it('« Activer » : enable() appelé de façon synchrone dans le clic', async () => {
+      const { push, fallbackRef } = await openFallback();
+
+      fallbackRef.clickActivate();
+
+      expect(push.enable).toHaveBeenCalledTimes(1);
+    });
+
+    it('« Activer » puis abonnement réussi : message de succès', async () => {
+      const { injector, fallbackRef } = await openFallback();
+
+      fallbackRef.clickActivate();
+      await flushPendingTasks();
+
+      expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        'enabled',
+      );
+    });
+
+    it("« Activer » puis abonnement en échec : message d'échec", async () => {
+      const { injector, push, fallbackRef } = await openFallback();
+      push.enable.mockRejectedValue(new Error('PUT failed'));
+
+      fallbackRef.clickActivate();
+      await flushPendingTasks();
+
+      expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        'failed',
+      );
+    });
+
+    it('« Activer » puis permission refusée ou ignorée : aucun message', async () => {
+      const { push, fallbackRef } = await openFallback();
+      push.enable.mockResolvedValue(false);
+
+      fallbackRef.clickActivate();
+      await flushPendingTasks();
+
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('« Activer » puis déconnexion avant le résultat : aucun message', async () => {
+      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      let resolveEnable: (enabled: boolean) => void = () => undefined;
+      push.enable.mockReturnValue(
+        new Promise<boolean>((resolve) => (resolveEnable = resolve)),
+      );
+
+      fallbackRef.clickActivate();
+      isAuthenticated.set(false);
+      resolveEnable(true);
+      await flushPendingTasks();
+
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('déconnexion pendant l’affichage : la proposition disparaît', async () => {
+      const { fallbackRef, isAuthenticated } = await openFallback();
+      TestBed.tick();
+
+      isAuthenticated.set(false);
+      TestBed.tick();
+
+      expect(fallbackRef.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('fermée puis déconnexion : plus rien à fermer', async () => {
+      const { push, fallbackRef, isAuthenticated } = await openFallback();
+      TestBed.tick();
+      fallbackRef.dismiss();
+      fallbackRef.dismiss.mockClear();
+
+      isAuthenticated.set(false);
+      TestBed.tick();
+
+      expect(fallbackRef.dismiss).not.toHaveBeenCalled();
+      expect(push.enable).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -10,6 +10,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import { PushLoginTrigger } from '../../core/push/push-login-trigger';
 import { Login } from './login';
 
 const COACH: UserDto = {
@@ -26,7 +27,9 @@ const COACH: UserDto = {
 function setup(
   authOverrides: Partial<AuthService> = {},
   query: Record<string, string> = {},
+  onLoginSucceeded: () => void = () => undefined,
 ) {
+  const pushTrigger = { onLoginSucceeded: vi.fn(onLoginSucceeded) };
   const fakeAuth = {
     login: vi.fn().mockReturnValue(of(COACH)),
     ...authOverrides,
@@ -38,6 +41,7 @@ function setup(
       provideRouter([]),
       provideNoopAnimations(),
       { provide: AuthService, useValue: fakeAuth },
+      { provide: PushLoginTrigger, useValue: pushTrigger },
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
@@ -48,7 +52,7 @@ function setup(
   const fixture = TestBed.createComponent(Login);
   const router = TestBed.inject(Router);
   fixture.detectChanges();
-  return { fixture, fakeAuth, router };
+  return { fixture, fakeAuth, router, pushTrigger };
 }
 
 describe('Login (écran connexion — US-001)', () => {
@@ -140,6 +144,47 @@ describe('Login (écran connexion — US-001)', () => {
       expect(navigateSpy).toHaveBeenCalledWith(expected);
     },
   );
+
+  it('tente l’activation des notifications une fois, avant la navigation', () => {
+    const { fixture, router, pushTrigger } = setup();
+    const navigateSpy = vi
+      .spyOn(router, 'navigateByUrl')
+      .mockResolvedValue(true);
+
+    submitValid(fixture);
+
+    expect(pushTrigger.onLoginSucceeded).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(
+      pushTrigger.onLoginSucceeded.mock.invocationCallOrder[0],
+    ).toBeLessThan(navigateSpy.mock.invocationCallOrder[0]);
+  });
+
+  it('navigue même si la tentative d’activation lève', () => {
+    const { fixture, router } = setup({}, {}, () => {
+      throw new Error('push');
+    });
+    const navigateSpy = vi
+      .spyOn(router, 'navigateByUrl')
+      .mockResolvedValue(true);
+
+    submitValid(fixture);
+
+    expect(navigateSpy).toHaveBeenCalledWith('/');
+  });
+
+  it('ne tente pas l’activation quand la connexion échoue', () => {
+    const { fixture, pushTrigger } = setup({
+      login: vi.fn().mockReturnValue(throwError(() => new Error('401'))),
+    });
+
+    submitValid(fixture);
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Identifiants invalides.',
+    );
+    expect(pushTrigger.onLoginSucceeded).not.toHaveBeenCalled();
+  });
 
   it('affiche un message d’erreur générique quand la connexion échoue (401)', () => {
     const { fixture } = setup({

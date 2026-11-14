@@ -1,0 +1,145 @@
+import { Injectable, InjectionToken, Injector, inject } from '@angular/core';
+import { SwPush } from '@angular/service-worker';
+import { InstallationService } from '../pwa/installation.service';
+import {
+  isManuallyDisabled,
+  markAutoPromptOffered,
+  wasAutoPromptOffered,
+} from './push-device-markers';
+
+/** What a successful login does about push notifications on this device. */
+export type LoginPushAction = 'none' | 'register' | 'prompt';
+
+export interface LoginPushContext {
+  pushAvailable: boolean;
+  permission: NotificationPermission;
+  manuallyDisabled: boolean;
+  autoPromptOffered: boolean;
+}
+
+/**
+ * Spec § 5.3, rows in order: unavailable → none; denied → none;
+ * manuallyDisabled → none; granted → register; default && !autoPromptOffered
+ * → prompt; otherwise none.
+ */
+export function decideLoginPushAction(
+  context: LoginPushContext,
+): LoginPushAction {
+  if (!context.pushAvailable) return 'none';
+  if (context.permission === 'denied') return 'none';
+  if (context.manuallyDisabled) return 'none';
+  if (context.permission === 'granted') return 'register';
+  return context.autoPromptOffered ? 'none' : 'prompt';
+}
+
+/** What the trigger needs from the lazy chunk (`push-auto-enable.ts`). */
+export interface PushAutoEnableChunk {
+  registerSilently(injector: Injector): Promise<void>;
+  handlePromptAnswer(
+    injector: Injector,
+    answer: Promise<NotificationPermission>,
+  ): Promise<void>;
+}
+
+/**
+ * Loads the chunk holding `PushService` and the snack-bars, out of the initial
+ * bundle (DT-022).
+ */
+export const LOAD_PUSH_AUTO_ENABLE = new InjectionToken<
+  () => Promise<PushAutoEnableChunk>
+>('Loads the push auto-enable chunk', {
+  providedIn: 'root',
+  factory: () => () => import('./push-auto-enable'),
+});
+
+/**
+ * Tries to enable push notifications right after a successful login (DF-008).
+ * Eager and light: imports neither `PushService` nor Material; everything that
+ * follows the native prompt lives in the lazy chunk.
+ */
+@Injectable({ providedIn: 'root' })
+export class PushLoginTrigger {
+  // Optional: the login page must render even without a service worker
+  // provider (tests); push is then unavailable.
+  private readonly swPush = inject(SwPush, { optional: true });
+  private readonly installation = inject(InstallationService);
+  private readonly injector = inject(Injector);
+  private readonly loadChunk = inject(LOAD_PUSH_AUTO_ENABLE);
+
+  /**
+   * Never throws, never awaited. pushAvailable = SwPush.isEnabled &&
+   * Notification and PushManager defined && !(iOS && !installed). 'prompt':
+   * markAutoPromptOffered(), then Notification.requestPermission()
+   * synchronously (a throw or a non-promise result ends the attempt
+   * silently), then the chunk's handlePromptAnswer. 'register': the chunk's
+   * registerSilently.
+   */
+  onLoginSucceeded(): void {
+    try {
+      const pushAvailable = this.isPushAvailable();
+      const action = decideLoginPushAction({
+        pushAvailable,
+        // Only read when the API exists (row 1 wins otherwise).
+        permission: pushAvailable ? Notification.permission : 'default',
+        manuallyDisabled: isManuallyDisabled(),
+        autoPromptOffered: wasAutoPromptOffered(),
+      });
+      if (action === 'register') {
+        this.runChunk((chunk) => chunk.registerSilently(this.injector));
+      } else if (action === 'prompt') {
+        this.prompt();
+      }
+    } catch {
+      // The login goes on whatever happens here.
+    }
+  }
+
+  private isPushAvailable(): boolean {
+    if (
+      this.installation.plateforme() === 'ios' &&
+      !this.installation.estInstallee()
+    ) {
+      return false;
+    }
+    return (
+      this.swPush?.isEnabled === true &&
+      typeof Notification !== 'undefined' &&
+      typeof PushManager !== 'undefined'
+    );
+  }
+
+  /**
+   * The marker is set first: the prompt is offered at most once per device,
+   * even if the browser refuses to open it. The request leaves synchronously,
+   * within the login click's gesture, before any chunk loading.
+   */
+  private prompt(): void {
+    markAutoPromptOffered();
+    let request: unknown;
+    try {
+      request = Notification.requestPermission();
+    } catch {
+      return;
+    }
+    // Old Safari only exposes the callback form and returns undefined.
+    if (!isThenable(request)) return;
+    const answer = Promise.resolve(request) as Promise<NotificationPermission>;
+    answer.catch(() => undefined);
+    this.runChunk((chunk) => chunk.handlePromptAnswer(this.injector, answer));
+  }
+
+  private runChunk(action: (chunk: PushAutoEnableChunk) => Promise<void>) {
+    // A chunk that cannot load, or a failure inside it, stays silent.
+    this.loadChunk()
+      .then(action)
+      .catch(() => undefined);
+  }
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as PromiseLike<unknown>).then === 'function'
+  );
+}
