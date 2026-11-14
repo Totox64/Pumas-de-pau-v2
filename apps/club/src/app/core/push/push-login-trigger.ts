@@ -32,7 +32,10 @@ export function decideLoginPushAction(
   return context.autoPromptOffered ? 'none' : 'prompt';
 }
 
-/** What the trigger needs from the lazy chunk (`push-auto-enable.ts`). */
+/**
+ * What the trigger needs from the lazy chunk
+ * (`shared/push-prompts/push-auto-enable.ts`).
+ */
 export interface PushAutoEnableChunk {
   registerSilently(injector: Injector): Promise<void>;
   handlePromptAnswer(
@@ -43,14 +46,12 @@ export interface PushAutoEnableChunk {
 
 /**
  * Loads the chunk holding `PushService` and the snack-bars, out of the initial
- * bundle (DT-022).
+ * bundle (DT-022). Provided by `app.config.ts`: `core/` does not depend on
+ * `shared/`.
  */
 export const LOAD_PUSH_AUTO_ENABLE = new InjectionToken<
   () => Promise<PushAutoEnableChunk>
->('Loads the push auto-enable chunk', {
-  providedIn: 'root',
-  factory: () => () => import('./push-auto-enable'),
-});
+>('Loads the push auto-enable chunk');
 
 /**
  * Tries to enable push notifications right after a successful login (DF-008).
@@ -64,7 +65,10 @@ export class PushLoginTrigger {
   private readonly swPush = inject(SwPush, { optional: true });
   private readonly installation = inject(InstallationService);
   private readonly injector = inject(Injector);
-  private readonly loadChunk = inject(LOAD_PUSH_AUTO_ENABLE);
+  // Optional too (tests): without the chunk loader, no action at all.
+  private readonly loadChunk = inject(LOAD_PUSH_AUTO_ENABLE, {
+    optional: true,
+  });
 
   /**
    * Never throws, never awaited. pushAvailable = SwPush.isEnabled &&
@@ -72,9 +76,11 @@ export class PushLoginTrigger {
    * markAutoPromptOffered(), then Notification.requestPermission()
    * synchronously (a throw or a non-promise result ends the attempt
    * silently), then the chunk's handlePromptAnswer. 'register': the chunk's
-   * registerSilently.
+   * registerSilently. No chunk loader provided: no action.
    */
   onLoginSucceeded(): void {
+    const loadChunk = this.loadChunk;
+    if (!loadChunk) return;
     try {
       const pushAvailable = this.isPushAvailable();
       const action = decideLoginPushAction({
@@ -85,9 +91,11 @@ export class PushLoginTrigger {
         autoPromptOffered: wasAutoPromptOffered(),
       });
       if (action === 'register') {
-        this.runChunk((chunk) => chunk.registerSilently(this.injector));
+        this.runChunk(loadChunk, (chunk) =>
+          chunk.registerSilently(this.injector),
+        );
       } else if (action === 'prompt') {
-        this.prompt();
+        this.prompt(loadChunk);
       }
     } catch {
       // The login goes on whatever happens here.
@@ -113,7 +121,7 @@ export class PushLoginTrigger {
    * even if the browser refuses to open it. The request leaves synchronously,
    * within the login click's gesture, before any chunk loading.
    */
-  private prompt(): void {
+  private prompt(loadChunk: () => Promise<PushAutoEnableChunk>): void {
     markAutoPromptOffered();
     let request: unknown;
     try {
@@ -125,12 +133,17 @@ export class PushLoginTrigger {
     if (!isThenable(request)) return;
     const answer = Promise.resolve(request) as Promise<NotificationPermission>;
     answer.catch(() => undefined);
-    this.runChunk((chunk) => chunk.handlePromptAnswer(this.injector, answer));
+    this.runChunk(loadChunk, (chunk) =>
+      chunk.handlePromptAnswer(this.injector, answer),
+    );
   }
 
-  private runChunk(action: (chunk: PushAutoEnableChunk) => Promise<void>) {
+  private runChunk(
+    loadChunk: () => Promise<PushAutoEnableChunk>,
+    action: (chunk: PushAutoEnableChunk) => Promise<void>,
+  ) {
     // A chunk that cannot load, or a failure inside it, stays silent.
-    this.loadChunk()
+    loadChunk()
       .then(action)
       .catch(() => undefined);
   }

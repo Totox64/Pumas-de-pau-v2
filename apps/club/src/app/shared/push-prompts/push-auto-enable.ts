@@ -1,17 +1,16 @@
-import { Injector } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { filter, takeUntil } from 'rxjs';
+import { Injector, effect } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
+import { PushService } from '../../core/push/push.service';
 import {
   openPushFallbackPrompt,
   openPushResult,
   type PushResult,
-} from '../../shared/push-prompts/push-prompts';
-import { AuthService } from '../auth/auth.service';
-import { PushService } from './push.service';
+} from './push-prompts';
 
 /**
- * Lazy chunk of the login push activation (`PushLoginTrigger`, DF-008):
- * holds `PushService` and the snack-bars out of the initial bundle (DT-022).
+ * Lazy chunk of the login push activation (`PushLoginTrigger`, DF-008),
+ * loaded through `LOAD_PUSH_AUTO_ENABLE` (provided by `app.config.ts`): holds
+ * `PushService` and the snack-bars out of the initial bundle (DT-022).
  */
 
 /** Rows 4/5 of spec §5.3: no message, success or failure. */
@@ -50,19 +49,22 @@ function showFallbackPrompt(injector: Injector): void {
   const auth = injector.get(AuthService);
   if (!auth.isAuthenticated()) return;
   const ref = openPushFallbackPrompt(injector);
-  toObservable(auth.isAuthenticated, { injector })
-    .pipe(
-      filter((authenticated) => !authenticated),
-      takeUntil(ref.afterDismissed()),
-    )
-    .subscribe(() => ref.dismiss());
+  const logoutWatcher = effect(
+    () => {
+      if (!auth.isAuthenticated()) ref.dismiss();
+    },
+    { injector, manualCleanup: true },
+  );
+  ref.afterDismissed().subscribe(() => logoutWatcher.destroy());
   ref.onAction().subscribe(() => {
     // Synchronous within the click: `enable()` opens the native prompt first.
     injector
       .get(PushService)
       .enable()
       .then(
-        (enabled) => enabled && showResult(injector, 'enabled'),
+        (enabled) => {
+          if (enabled) showResult(injector, 'enabled');
+        },
         () => showResult(injector, 'failed'),
       );
   });

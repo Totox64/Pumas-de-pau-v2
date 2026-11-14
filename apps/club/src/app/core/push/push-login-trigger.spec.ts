@@ -277,18 +277,43 @@ describe('PushLoginTrigger', () => {
     expect(requestPermission).toHaveBeenCalledTimes(1);
   });
 
-  it('module différé introuvable : aucune exception', async () => {
-    const { trigger } = setup({
-      permission: 'granted',
-      loadChunk: () => Promise.reject(new Error('ChunkLoadError')),
+  it.each<[string, NotificationPermission]>([
+    ['abonnement silencieux', 'granted'],
+    ['fenêtre native', 'default'],
+  ])(
+    'module différé introuvable (%s) : aucune exception',
+    async (_, permission) => {
+      const { trigger, requestPermission } = setup({
+        permission,
+        loadChunk: () => Promise.reject(new Error('ChunkLoadError')),
+      });
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+
+      expect(() => trigger.onLoginSucceeded()).not.toThrow();
+      await flushPendingTasks();
+
+      process.off('unhandledRejection', unhandled);
+      expect(unhandled).not.toHaveBeenCalled();
+      if (permission === 'default') {
+        expect(requestPermission).toHaveBeenCalledTimes(1);
+        expect(wasAutoPromptOffered()).toBe(true);
+      }
+    },
+  );
+
+  it('sans chargeur du module différé fourni : rien, sans exception', () => {
+    const requestPermission = vi.fn();
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission });
+    vi.stubGlobal('PushManager', class {});
+    TestBed.configureTestingModule({
+      providers: [{ provide: SwPush, useValue: { isEnabled: true } }],
     });
-    const unhandled = vi.fn();
-    process.on('unhandledRejection', unhandled);
 
-    expect(() => trigger.onLoginSucceeded()).not.toThrow();
-    await flushPendingTasks();
-
-    process.off('unhandledRejection', unhandled);
-    expect(unhandled).not.toHaveBeenCalled();
+    expect(() =>
+      TestBed.inject(PushLoginTrigger).onLoginSucceeded(),
+    ).not.toThrow();
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(wasAutoPromptOffered()).toBe(false);
   });
 });

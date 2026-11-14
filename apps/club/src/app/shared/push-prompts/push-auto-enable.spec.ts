@@ -2,15 +2,12 @@ import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  openPushFallbackPrompt,
-  openPushResult,
-} from '../../shared/push-prompts/push-prompts';
-import { AuthService } from '../auth/auth.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { PushService } from '../../core/push/push.service';
 import { handlePromptAnswer, registerSilently } from './push-auto-enable';
-import { PushService } from './push.service';
+import { openPushFallbackPrompt, openPushResult } from './push-prompts';
 
-vi.mock('../../shared/push-prompts/push-prompts', () => ({
+vi.mock('./push-prompts', () => ({
   openPushFallbackPrompt: vi.fn(),
   openPushResult: vi.fn(),
 }));
