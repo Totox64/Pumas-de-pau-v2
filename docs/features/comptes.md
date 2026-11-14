@@ -175,8 +175,8 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   `AuthService.logout()` — et, si cet appel échoue, `clearLocalSession()`,
   sans risque puisque la session serveur est déjà révoquée —, renvoie à
   `/login` et affiche une snack-bar d'information, avec croix « Fermer » :
-  « Vos rôles ont changé. Reconnectez-vous pour les appliquer. ». Les deux chemins désabonnent aussi l'appareil des
-  notifications push (best effort, DF-008 — détail dans
+  « Vos rôles ont changé. Reconnectez-vous pour les appliquer. ». Les deux
+  chemins désabonnent aussi l'appareil des notifications push (best effort, DF-008 — détail dans
   [`notifications-push.md`](notifications-push.md)). La suppression ouvre
   le dialogue de confirmation partagé `ConfirmDialog`
   ([DT-047](../decisions/decisions-techniques.md), données de

@@ -44,11 +44,8 @@ const SNACK_STYLES = `
     .app-snack__action.mat-mdc-snack-bar-action:not(:disabled) {
     --mat-button-text-state-layer-color: var(--white);
     --mat-icon-button-state-layer-color: var(--white);
-    --mat-button-text-ripple-color: color-mix(
-      in srgb,
-      var(--white) 12%,
-      transparent
-    );
+    /* Material already fades the text action's ripple to 0.1 opacity. */
+    --mat-button-text-ripple-color: var(--white);
     --mat-icon-button-ripple-color: color-mix(
       in srgb,
       var(--white) 12%,
