@@ -377,6 +377,9 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
           expiresAt: EXPIRES,
         },
         width: '520px',
+        disableClose: true,
+        autoFocus: '[cdkFocusInitial]',
+        panelClass: 'account-edit-dialog',
       }),
     );
     expect(emitted).toEqual([EXPIRES]);

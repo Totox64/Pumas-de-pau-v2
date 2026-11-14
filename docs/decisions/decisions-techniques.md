@@ -811,7 +811,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil` et table des contacts parents
-- 2026-10-19 · actée (révisée 2026-10-23) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-11-14) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
@@ -1075,7 +1075,7 @@ courant**, pas l'historique du raisonnement.
   au plus, cascade sur `users`). Jeton de 32 octets, seule son empreinte SHA-256 est stockée. Le lien
   vaut 24 h, est remplacé par un plus récent, annulé par une connexion réussie ou un changement de
   mot de passe dans `/profil`. Consommation en un lot D1 atomique ; demande en une instruction SQL
-  identique que l'e-mail existe ou non ; liens expirés supprimés au passage. Notification par
+  identique que l'e-mail existe ou non ; liens expirés supprimés à chaque création de lien. Notification par
   l'émetteur de DF-009, avec sa propre fenêtre KV.
 - **Pourquoi** : un jeton à usage unique, remplaçable et annulable exige une lecture-écriture
   cohérente ; D1 la garantit.

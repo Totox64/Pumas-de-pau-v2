@@ -236,6 +236,8 @@ describe('NewPassword (page nouveau mot de passe — DF-020)', () => {
     );
     const link = el.querySelector('a[href="/login"]');
     expect(link?.textContent).toContain('Se connecter');
+    expect(el.querySelectorAll('a[href="/login"]')).toHaveLength(1);
+    expect(el.textContent).not.toContain('Retour à la connexion');
   });
 
   it("reset en lien non valable : bascule dans l'état lien non valable", () => {

@@ -326,7 +326,12 @@ export class AccountEditDialog {
         maxWidth: '100vw',
         height: compact ? '100dvh' : undefined,
         ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
-        autoFocus: 'first-tabbable',
+        panelClass: 'account-edit-dialog',
+        // "Fermer" is the only way out: the link can never be shown again.
+        disableClose: true,
+        // On "Copier le lien": the readonly input would scroll to its end and
+        // hide the domain.
+        autoFocus: '[cdkFocusInitial]',
       },
     );
   }

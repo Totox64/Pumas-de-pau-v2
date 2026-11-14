@@ -114,11 +114,12 @@ describe('PasswordResetRepository', () => {
       const { repo, db, a } = await setup();
       await repo.createLink(link(a.id, 'hash-1'));
       await repo.recordRequest('a@x.fr', T0);
-      const generation = db.users.find(
-        (u) => u.id === a.id,
-      )!.session_generation;
+      const before = db.users.find((u) => u.id === a.id);
+      if (!before) throw new Error('account not seeded');
+      const generation = before.session_generation;
       expect(await repo.consumeLink('hash-1', T0, NEW_PASSWORD)).toBe(true);
-      const after = db.users.find((u) => u.id === a.id)!;
+      const after = db.users.find((u) => u.id === a.id);
+      if (!after) throw new Error('account not found');
       expect(after.password_hash).toBe('h2');
       expect(after.password_salt).toBe('s2');
       expect(after.password_iterations).toBe(200);

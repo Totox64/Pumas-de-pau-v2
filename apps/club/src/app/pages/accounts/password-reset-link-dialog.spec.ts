@@ -55,6 +55,16 @@ function setup({ copied = true }: { copied?: boolean } = {}) {
 }
 
 describe('PasswordResetLinkDialog', () => {
+  it('donne le focus initial au bouton « Copier le lien », pas au champ du lien', () => {
+    const { el, button } = setup();
+    expect(button('Copier le lien')?.hasAttribute('cdkFocusInitial')).toBe(
+      true,
+    );
+    expect(el.querySelector('input')?.hasAttribute('cdkFocusInitial')).toBe(
+      false,
+    );
+  });
+
   afterEach(() => {
     stubShare(undefined);
     vi.restoreAllMocks();

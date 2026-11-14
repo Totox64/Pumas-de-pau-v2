@@ -16,6 +16,11 @@ vi.mock('../auth/password-reset-notification', () => ({
   notifyBoardOfPasswordResetRequest: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock('../auth/password', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../auth/password')>();
+  return { ...actual, hashPassword: vi.fn(actual.hashPassword) };
+});
+
 const EMAIL = 'sophie.bidegain@gmail.com';
 
 function harness() {
@@ -349,11 +354,13 @@ describe('POST /auth/password-reset (DF-020)', () => {
   it('jeton non valable avec mot de passe correct : 400 RESET_LINK_INVALID, aucune dérivation', async () => {
     const h = harness();
     await h.createAccount();
+    vi.mocked(hashPassword).mockClear();
 
     const res = await reset(h, {
       token: generateResetToken(),
       newPassword: 'nouveau-mdp-1',
     });
+    expect(hashPassword).not.toHaveBeenCalled();
 
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({

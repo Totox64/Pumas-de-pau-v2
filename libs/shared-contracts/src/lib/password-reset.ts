@@ -14,7 +14,7 @@ export function passwordResetUrl(origin: string, token: string): string {
   return `${origin}${PASSWORD_RESET_PATH}?${PASSWORD_RESET_TOKEN_QUERY_PARAM}=${token}`;
 }
 
-/** `POST /auth/password-reset-request`. */
+/** `POST /auth/password-reset/request`. */
 export interface PasswordResetRequestBody {
   readonly email: string;
 }
