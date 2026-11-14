@@ -654,13 +654,13 @@ courant**, pas l'historique du raisonnement.
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
   ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
   TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par
-  compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403.
-  Anti-SSRF : endpoint limité à FCM, Mozilla, WNS et Apple (sous-domaine sur frontière de
-  point), 2048 caractères, clés aux tailles exactes, aucune redirection suivie. Auto-test :
-  1 envoi par compte / 10 s (KV `CACHE`). Logs sans endpoint complet (DT-006). Front : prompt hors délai ; permission demandée dans le clic de
-  connexion, avant tout chargement différé ; abonnement borné à 15 s dès que le service
-  worker contrôle la page ; marqueurs « déjà proposé » et « désactivé volontairement » en
-  `localStorage` par appareil.
+  compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403
+  (rotation de paire = purge manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
+  et Apple (sous-domaine sur frontière de point), 2048 caractères, clés aux tailles
+  exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`).
+  Logs sans endpoint complet (DT-006). Front : permission demandée dans le clic de
+  connexion (hors délai, avant tout chargement différé) ; service worker attendu 60 s
+  au plus, puis abonnement borné à 15 s ; marqueurs d'appareil en `localStorage`.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
   libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
