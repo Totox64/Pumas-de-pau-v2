@@ -1,4 +1,5 @@
 import { Injector, effect } from '@angular/core';
+import type { MatSnackBarRef } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/auth/auth.service';
 import { PushService } from '../../core/push/push.service';
 import {
@@ -28,7 +29,7 @@ export async function handlePromptAnswer(
   answer: Promise<NotificationPermission>,
 ): Promise<void> {
   const push = injector.get(PushService);
-  const permission = await answer;
+  const permission = effectiveAnswer(await answer);
   push.refreshPermission();
   if (permission === 'granted') {
     const result = await push.register().then(
@@ -42,20 +43,28 @@ export async function handlePromptAnswer(
 }
 
 /**
+ * A browser that refuses to open the prompt outside a user gesture may answer
+ * 'denied' while leaving the permission at 'default': no choice was made, so
+ * the fallback prompt applies (spec §5.4).
+ */
+function effectiveAnswer(
+  answer: NotificationPermission,
+): NotificationPermission {
+  return answer === 'denied' &&
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'default'
+    ? 'default'
+    : answer;
+}
+
+/**
  * Fallback prompt (spec §5.5): "Activer" requests the permission within its
  * click; the prompt disappears as soon as the session closes.
  */
 function showFallbackPrompt(injector: Injector): void {
-  const auth = injector.get(AuthService);
-  if (!auth.isAuthenticated()) return;
+  if (!isSessionOpen(injector)) return;
   const ref = openPushFallbackPrompt(injector);
-  const logoutWatcher = effect(
-    () => {
-      if (!auth.isAuthenticated()) ref.dismiss();
-    },
-    { injector, manualCleanup: true },
-  );
-  ref.afterDismissed().subscribe(() => logoutWatcher.destroy());
+  dismissOnLogout(injector, ref);
   ref.onAction().subscribe(() => {
     // Synchronous within the click: `enable()` opens the native prompt first.
     injector
@@ -70,8 +79,26 @@ function showFallbackPrompt(injector: Injector): void {
   });
 }
 
-/** No message for a session closed in the meantime. */
+/** No message for a session closed or closing in the meantime. */
 function showResult(injector: Injector, result: PushResult): void {
-  if (!injector.get(AuthService).isAuthenticated()) return;
-  openPushResult(injector, result);
+  if (!isSessionOpen(injector)) return;
+  dismissOnLogout(injector, openPushResult(injector, result));
+}
+
+/** Signed in, and no logout in progress. */
+function isSessionOpen(injector: Injector): boolean {
+  const auth = injector.get(AuthService);
+  return auth.isAuthenticated() && !auth.isClosing();
+}
+
+/** Dismisses the snack-bar as soon as the session closes. */
+function dismissOnLogout(injector: Injector, ref: MatSnackBarRef<unknown>) {
+  const auth = injector.get(AuthService);
+  const logoutWatcher = effect(
+    () => {
+      if (!auth.isAuthenticated()) ref.dismiss();
+    },
+    { injector, manualCleanup: true },
+  );
+  ref.afterDismissed().subscribe(() => logoutWatcher.destroy());
 }

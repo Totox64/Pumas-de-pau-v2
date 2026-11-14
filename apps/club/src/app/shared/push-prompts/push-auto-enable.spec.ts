@@ -12,8 +12,8 @@ vi.mock('./push-prompts', () => ({
   openPushResult: vi.fn(),
 }));
 
-/** Fallback snack-bar reference double: action and dismissal on demand. */
-function createFallbackRefFake() {
+/** Snack-bar reference double: action and dismissal on demand. */
+function createSnackRefFake() {
   const action = new Subject<void>();
   const dismissed = new Subject<void>();
   return {
@@ -43,16 +43,24 @@ function setup() {
     refreshPermission: vi.fn(),
   };
   const isAuthenticated = signal(true);
-  const fallbackRef = createFallbackRefFake();
+  const closing = { value: false };
+  const fallbackRef = createSnackRefFake();
   vi.mocked(openPushFallbackPrompt).mockReturnValue(
     fallbackRef as unknown as ReturnType<typeof openPushFallbackPrompt>,
+  );
+  const resultRef = createSnackRefFake();
+  vi.mocked(openPushResult).mockReturnValue(
+    resultRef as unknown as ReturnType<typeof openPushResult>,
   );
   TestBed.configureTestingModule({
     providers: [
       { provide: PushService, useValue: push },
       {
         provide: AuthService,
-        useValue: { isAuthenticated: isAuthenticated.asReadonly() },
+        useValue: {
+          isAuthenticated: isAuthenticated.asReadonly(),
+          isClosing: () => closing.value,
+        },
       },
     ],
   });
@@ -60,7 +68,9 @@ function setup() {
     injector: TestBed.inject(Injector),
     push,
     isAuthenticated,
+    closing,
     fallbackRef,
+    resultRef,
   };
 }
 
@@ -69,7 +79,10 @@ describe('push-auto-enable', () => {
     vi.mocked(openPushFallbackPrompt).mockReset();
     vi.mocked(openPushResult).mockReset();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   describe('registerSilently (cas 4/5)', () => {
     it('abonnement réussi : aucun message', async () => {
@@ -120,6 +133,7 @@ describe('push-auto-enable', () => {
 
     it('denied : rien', async () => {
       const { injector, push } = setup();
+      vi.stubGlobal('Notification', { permission: 'denied' });
 
       await handlePromptAnswer(injector, Promise.resolve('denied'));
 
@@ -153,6 +167,45 @@ describe('push-auto-enable', () => {
       await done;
 
       expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('denied alors que la permission reste « default » (fenêtre refusée par le navigateur) : proposition de repli ouverte', async () => {
+      const { injector, push } = setup();
+      vi.stubGlobal('Notification', { permission: 'default' });
+
+      await handlePromptAnswer(injector, Promise.resolve('denied'));
+
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(push.register).not.toHaveBeenCalled();
+    });
+
+    it('déconnexion en cours au résultat : aucun message', async () => {
+      const { injector, closing } = setup();
+      closing.value = true;
+
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+
+      expect(openPushResult).not.toHaveBeenCalled();
+    });
+
+    it('déconnexion en cours à la réponse default : pas de repli', async () => {
+      const { injector, closing } = setup();
+      closing.value = true;
+
+      await handlePromptAnswer(injector, Promise.resolve('default'));
+
+      expect(openPushFallbackPrompt).not.toHaveBeenCalled();
+    });
+
+    it('déconnexion pendant l’affichage du résultat : le message disparaît', async () => {
+      const { injector, isAuthenticated, resultRef } = setup();
+      await handlePromptAnswer(injector, Promise.resolve('granted'));
+      TestBed.tick();
+
+      isAuthenticated.set(false);
+      TestBed.tick();
+
+      expect(resultRef.dismiss).toHaveBeenCalledTimes(1);
     });
 
     it('déconnecté avant la réponse default : pas de repli', async () => {
@@ -238,6 +291,16 @@ describe('push-auto-enable', () => {
       TestBed.tick();
 
       expect(fallbackRef.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('« Activer » puis déconnexion en cours au résultat : aucun message', async () => {
+      const { fallbackRef, closing } = await openFallback();
+
+      fallbackRef.clickActivate();
+      closing.value = true;
+      await flushPendingTasks();
+
+      expect(openPushResult).not.toHaveBeenCalled();
     });
 
     it('fermée puis déconnexion : plus rien à fermer', async () => {
