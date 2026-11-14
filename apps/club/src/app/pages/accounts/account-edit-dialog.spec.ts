@@ -581,14 +581,21 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
       passwordResetRequestedAt: REQUESTED,
     });
     document.body.appendChild(el);
-    dismissButton(el)?.focus();
-    dismissButton(el)?.click();
-    http
-      .expectOne({ method: 'DELETE', url: REQUEST_URL })
-      .flush(null, { status: 204, statusText: 'No Content' });
-    fixture.detectChanges();
-    expect(document.activeElement).toBe(createButton(el));
-    el.remove();
+    try {
+      dismissButton(el)?.focus();
+      dismissButton(el)?.click();
+      // Rendered while the call is pending, as in a browser: "create" is
+      // disabled until the response.
+      fixture.detectChanges();
+      expect(createButton(el).disabled).toBe(true);
+      http
+        .expectOne({ method: 'DELETE', url: REQUEST_URL })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(createButton(el));
+    } finally {
+      el.remove();
+    }
   });
 
   it('pendant « Ignorer la demande », « Créer un lien » est désactivé et ne part pas', () => {

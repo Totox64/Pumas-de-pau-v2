@@ -2,7 +2,9 @@ import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
   ElementRef,
+  Injector,
   ViewEncapsulation,
+  afterNextRender,
   computed,
   inject,
   output,
@@ -128,6 +130,7 @@ export class AccountEditDialog {
     );
   private readonly dialog = inject(MatDialog);
   private readonly accountsService = inject(AccountsService);
+  private readonly injector = inject(Injector);
   private readonly fb = inject(NonNullableFormBuilder);
   /** Below 960 px (shell compact format): the link dialog opens full screen. */
   private readonly isCompact = toSignal(
@@ -352,7 +355,12 @@ export class AccountEditDialog {
           this.resetRequestDismissed.emit();
           // The focused "dismiss" button leaves the DOM: keep keyboard and
           // screen-reader users in the zone instead of falling to <body>.
-          this.createResetLinkButton()?.nativeElement.focus();
+          // After the next render: until then "create" is still disabled
+          // (`resetActionPending`) and a disabled button cannot take focus.
+          afterNextRender(
+            () => this.createResetLinkButton()?.nativeElement.focus(),
+            { injector: this.injector },
+          );
         },
         error: (err: unknown) => {
           this.dismissingResetRequest.set(false);
