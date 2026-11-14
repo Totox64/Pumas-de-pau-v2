@@ -1104,6 +1104,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : styles livrés avec le composant (`ViewEncapsulation.None`,
   préfixe `app-snack`, DT-022, DT-031) ; une snack-bar à la fois, la nouvelle
   remplace la précédente ; tout nouveau message passe par `SnackService.show()`.
+  Fermer un message précis passe par `closeOn` (`AbortSignal`) ; `dismiss()`
+  ferme le message courant, quel qu'il soit.
 
 ---
 

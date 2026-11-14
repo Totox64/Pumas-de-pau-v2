@@ -194,8 +194,12 @@ describe('SnackService', () => {
       expect(all[0].textContent).toContain('Second.');
     });
 
-    it('un signal déjà avorté ferme le message aussitôt ouvert', async () => {
-      const closed = firstValueFrom(
+    it('un signal déjà avorté n’ouvre rien et laisse le message courant', async () => {
+      snack.show({ kind: 'info', message: 'Courant.' });
+      await container();
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
+
+      const emitted = await firstValueFrom(
         snack
           .show({
             kind: 'info',
@@ -205,8 +209,23 @@ describe('SnackService', () => {
           .pipe(toArray()),
       );
 
-      await expect(closed).resolves.toEqual([]);
-      expect(document.querySelector(CONTAINER)).toBeNull();
+      expect(emitted).toEqual([]);
+      expect(open).not.toHaveBeenCalled();
+      const all = document.querySelectorAll(CONTAINER);
+      expect(all).toHaveLength(1);
+      expect(all[0].textContent).toContain('Courant.');
+    });
+
+    it('ne transmet pas le signal au composant (données de présentation)', () => {
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
+
+      snack.show({
+        kind: 'info',
+        message: 'Info.',
+        closeOn: new AbortController().signal,
+      });
+
+      expect(open.mock.calls[0][1]?.data).not.toHaveProperty('closeOn');
     });
 
     it("retire l'écouteur une fois le message fermé", async () => {

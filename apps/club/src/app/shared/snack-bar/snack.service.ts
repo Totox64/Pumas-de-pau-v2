@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { Observable } from 'rxjs';
-import { map } from 'rxjs';
+import { EMPTY, map } from 'rxjs';
 import { SNACK_PANEL_CLASS, Snack } from './snack';
 
 type SnackBase = {
@@ -18,8 +18,9 @@ type SnackBase = {
   duration?: number;
   /**
    * Aborting this signal closes this very message and nothing else: a message
-   * shown since then stays. An already aborted signal closes it as soon as it
-   * opens.
+   * shown since then stays. An already aborted signal opens nothing: the
+   * current message stays and `show()` returns an observable that completes
+   * at once.
    */
   closeOn?: AbortSignal;
 };
@@ -43,26 +44,27 @@ export class SnackService {
    * closed by the user.
    */
   show(options: SnackOptions): Observable<void> {
+    const { closeOn, ...presentation } = options;
+    if (closeOn?.aborted) return EMPTY;
     const ref = this.snackBar.openFromComponent(Snack, {
-      data: options,
+      data: presentation,
       duration: options.duration,
       panelClass: SNACK_PANEL_CLASS,
     });
-    const { closeOn } = options;
     if (closeOn) {
       const close = () => ref.dismiss();
-      if (closeOn.aborted) {
-        close();
-      } else {
-        closeOn.addEventListener('abort', close, { once: true });
-        ref
-          .afterDismissed()
-          .subscribe(() => closeOn.removeEventListener('abort', close));
-      }
+      closeOn.addEventListener('abort', close, { once: true });
+      ref
+        .afterDismissed()
+        .subscribe(() => closeOn.removeEventListener('abort', close));
     }
     return ref.onAction().pipe(map(() => undefined));
   }
 
+  /**
+   * Closes the current message, whatever it is: reserved to cases where that
+   * is intended. To close one specific message, use `closeOn`.
+   */
   dismiss(): void {
     this.snackBar.dismiss();
   }
