@@ -84,8 +84,9 @@ $color-scheme: tokens.$club-color-scheme;
       box-shadow: var(--shadow-float);
     }
 
-    .mat-mdc-button:hover {
-      background: rgb(255 255 255 / 8%);
+    .mat-mdc-button:hover,
+    .mat-mdc-icon-button:hover {
+      background: color-mix(in srgb, var(--white) 8%, transparent);
     }
   }
 }

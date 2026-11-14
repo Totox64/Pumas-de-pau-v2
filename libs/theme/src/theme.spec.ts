@@ -318,4 +318,11 @@ describe("Snack-bars de l'activation des notifications (DT-031)", () => {
     }
     expect(themeScss).toMatch(/border-left:[^;]*var\(--pumas-gold\)/);
   });
+
+  it('le voile de survol vient du token blanc (color-mix), sans littéral rgb()/rgba()', () => {
+    expect(themeScss).toMatch(
+      /\.mat-mdc-button:hover[\s\S]*?\.mat-mdc-icon-button:hover[\s\S]*?color-mix\(in srgb, var\(--white\)/,
+    );
+    expect(themeScss).not.toMatch(/rgba?\(/);
+  });
 });
