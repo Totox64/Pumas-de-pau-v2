@@ -12,6 +12,7 @@ import {
 import { APP_ICON } from '../../core/pwa/installation-guide';
 import type { Plateforme } from '../../core/pwa/plateforme';
 import { InstallationService } from '../../core/pwa/installation.service';
+import { isManuallyDisabled } from '../../core/push/push-device-markers';
 import {
   SubscriptionTimeoutError,
   PushService,
@@ -22,7 +23,7 @@ import { Notifications } from './notifications';
 /** `PushService` double: state and actions driven by each test. */
 class FakePushService {
   readonly state = signal<PushState>('disabled');
-  readonly enable = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  readonly enable = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   readonly disable = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   readonly sendTest = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   readonly refreshPermission = vi.fn();
@@ -212,8 +213,8 @@ describe('Notifications — état desactive', () => {
     let release!: () => void;
     push.enable.mockImplementation(
       () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
+        new Promise<boolean>((resolve) => {
+          release = () => resolve(true);
         }),
     );
 
@@ -615,6 +616,52 @@ describe('Notifications — état active', () => {
     fixture.detectChanges();
     expect(button()?.disabled).toBe(false);
     expect(button()?.getAttribute('aria-busy')).toBeNull();
+  });
+});
+
+describe('Notifications — marqueur « désactivé volontairement » de l’appareil', () => {
+  afterEach(() => localStorage.clear());
+
+  it('Désactiver réussi : pose le marqueur', async () => {
+    const { fixture } = await render({ state: 'enabled' });
+
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(isManuallyDisabled()).toBe(true);
+  });
+
+  it('Désactiver en échec : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.disable.mockRejectedValue(new Error('réseau indisponible'));
+
+    q<HTMLButtonElement>(fixture, '[data-testid="disable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(isManuallyDisabled()).toBe(false);
+  });
+
+  it('resynchronisation sur abonnement introuvable (PUSH_SUBSCRIPTION_NOT_FOUND) : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'enabled' });
+    push.sendTest.mockRejectedValue(
+      apiError(404, PUSH_ERROR_CODES.SUBSCRIPTION_NOT_FOUND),
+    );
+
+    q<HTMLButtonElement>(fixture, '[data-testid="test-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(push.disable).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(false);
+  });
+
+  it('Activer les notifications réussi : ne pose pas le marqueur', async () => {
+    const { fixture, push } = await render({ state: 'disabled' });
+
+    q<HTMLButtonElement>(fixture, '[data-testid="enable-button"]')?.click();
+    await fixture.whenStable();
+
+    expect(push.enable).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(false);
   });
 });
 

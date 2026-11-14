@@ -11,6 +11,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
 import type { Plateforme } from '../pwa/plateforme';
 import {
+  isManuallyDisabled,
+  MANUALLY_DISABLED_KEY,
+  setManuallyDisabled,
+} from './push-device-markers';
+import {
+  SERVICE_WORKER_CONTROL,
   SubscriptionTimeoutError,
   SUBSCRIBE_TIMEOUT_MS,
   UNSUBSCRIBE_TIMEOUT_MS,
@@ -96,6 +102,22 @@ function stubNotification(permission: NotificationPermission | undefined) {
   return notif;
 }
 
+/**
+ * `SERVICE_WORKER_CONTROL` double: resolved by default (a service worker
+ * already controls the page); after `pending()`, resolved by `release()`.
+ */
+function createServiceWorkerControlFake() {
+  let release: () => void = () => undefined;
+  let control = Promise.resolve();
+  return {
+    wait: vi.fn(() => control),
+    pending() {
+      control = new Promise<void>((resolve) => (release = resolve));
+    },
+    release: () => release(),
+  };
+}
+
 function setup(
   swPushOptions: SwPushFakeOptions = {},
   installationOptions: InstallationFakeOptions = {},
@@ -104,12 +126,14 @@ function setup(
   const swPush = createSwPushFake(swPushOptions);
   const installation = createInstallationFake(installationOptions);
   const notif = stubNotification(permission);
+  const serviceWorkerControl = createServiceWorkerControlFake();
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: SwPush, useValue: swPush },
       { provide: InstallationService, useValue: installation },
+      { provide: SERVICE_WORKER_CONTROL, useValue: serviceWorkerControl.wait },
     ],
   });
   return {
@@ -118,6 +142,7 @@ function setup(
     swPush,
     installation,
     notif,
+    serviceWorkerControl,
   };
 }
 
@@ -525,6 +550,267 @@ describe('PushService — activer', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+});
+
+describe('PushService — enregistrer (activation unique, service worker, marqueur)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  /** Answers the public key GET, lets the subscription run, answers the PUT. */
+  async function completeRegistration(http: HttpTestingController) {
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+  }
+
+  it('register() : GET clé publique → requestSubscription → PUT, puis lève le marqueur « désactivé volontairement »', async () => {
+    setManuallyDisabled(true);
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const registration = service.register();
+    await completeRegistration(http);
+    await registration;
+
+    expect(swPush.requestSubscription).toHaveBeenCalledWith({
+      serverPublicKey: 'clePublique123',
+    });
+    expect(isManuallyDisabled()).toBe(false);
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('register() sur un navigateur déjà abonné : PUT de l’abonnement existant', async () => {
+    const existing = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+      toJSON: () => ({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+        keys: { p256dh: 'BEx', auth: 'aEx' },
+      }),
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    } as unknown as PushSubscription;
+    const { service, http, swPush } = setup(
+      { initialSubscription: existing },
+      {},
+      'granted',
+    );
+    // Like `pushManager.subscribe`, the browser hands back the subscription
+    // it already holds.
+    simulateSubscriptionSuccess(swPush, existing);
+
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    const put = http.expectOne({ method: 'PUT', url: '/api/push/abonnement' });
+    expect(put.request.body).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/existant',
+      p256dh: 'BEx',
+      auth: 'aEx',
+    });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(registration).resolves.toBeUndefined();
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('deux register() concurrents puis enable() pendant l’activation : un seul abonnement et un seul PUT, toutes les promesses résolues', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    const second = service.register();
+    const third = service.enable();
+    await completeRegistration(http);
+
+    await expect(first).resolves.toBeUndefined();
+    await expect(second).resolves.toBeUndefined();
+    await expect(third).resolves.toBe(true);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    http.verify();
+  });
+
+  it('nouvel appel une fois l’activation terminée : nouvel abonnement (partage limité à l’activation en cours)', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const first = service.register();
+    await completeRegistration(http);
+    await first;
+    const second = service.register();
+    await completeRegistration(http);
+    await second;
+
+    expect(swPush.requestSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  it('service worker pas encore maître de la page : ni rejet ni abonnement avant sa prise de contrôle, puis l’abonnement aboutit', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+    let settled = false;
+    const registration = service.register();
+    void registration.catch(() => undefined).finally(() => (settled = true));
+
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS + 1);
+
+    expect(settled).toBe(false);
+    expect(swPush.requestSubscription).not.toHaveBeenCalled();
+
+    serviceWorkerControl.release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(swPush.requestSubscription).toHaveBeenCalledOnce();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(registration).resolves.toBeUndefined();
+    expect(service.state()).toBe('enabled');
+  });
+
+  it('service worker prêt tardivement puis navigateur muet : rejet SUBSCRIBE_TIMEOUT_MS après la prise de contrôle', async () => {
+    vi.useFakeTimers();
+    const { service, http, swPush, serviceWorkerControl } = setup(
+      {},
+      {},
+      'granted',
+    );
+    serviceWorkerControl.pending();
+    swPush.requestSubscription.mockReturnValue(new Promise(() => undefined));
+    let settled = false;
+    const registration = service.register();
+    void registration.catch(() => undefined).finally(() => (settled = true));
+
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS * 2);
+    serviceWorkerControl.release();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+
+    const outcome = expect(registration).rejects.toBeInstanceOf(
+      SubscriptionTimeoutError,
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    await outcome;
+  });
+
+  it('enable() permission déjà accordée : enregistre et résout true', async () => {
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const activation = service.enable();
+    await completeRegistration(http);
+
+    await expect(activation).resolves.toBe(true);
+  });
+
+  it('enable() permission « default » acceptée : enregistre et résout true', async () => {
+    const { service, http, swPush, notif } = setup({}, {}, 'default');
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, {
+        requestPermission: vi.fn(async () => {
+          if (notif) notif.permission = 'granted';
+          return 'granted' as NotificationPermission;
+        }),
+      }),
+    );
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const activation = service.enable();
+    await flushPendingTasks();
+    await completeRegistration(http);
+
+    await expect(activation).resolves.toBe(true);
+  });
+
+  it('enable() : Notification.requestPermission appelé de façon synchrone, avant tout await (geste utilisateur)', () => {
+    const { service, notif } = setup({}, {}, 'default');
+    const requestPermission = vi.fn(
+      () => new Promise<NotificationPermission>(() => undefined),
+    );
+    vi.stubGlobal(
+      'Notification',
+      Object.assign(notif ?? {}, { requestPermission }),
+    );
+
+    void service.enable();
+
+    expect(requestPermission).toHaveBeenCalledOnce();
+  });
+
+  it.each(['default', 'denied'] as const)(
+    'enable() prompt répondu « %s » : résout false sans appel',
+    async (answer) => {
+      const { service, http, swPush, notif } = setup({}, {}, 'default');
+      vi.stubGlobal(
+        'Notification',
+        Object.assign(notif ?? {}, {
+          requestPermission: vi.fn(async () => answer),
+        }),
+      );
+
+      await expect(service.enable()).resolves.toBe(false);
+
+      http.expectNone({ method: 'GET', url: '/api/push/cle-publique' });
+      expect(swPush.requestSubscription).not.toHaveBeenCalled();
+    },
+  );
+
+  it('PUT en échec : register() rejette, rollback swPush.unsubscribe(), marqueur « désactivé volontairement » inchangé', async () => {
+    setManuallyDisabled(true);
+    const { service, http, swPush } = setup({}, {}, 'granted');
+    simulateSubscriptionSuccess(swPush, fakeSubscription);
+
+    const registration = service.register();
+    http
+      .expectOne({ method: 'GET', url: '/api/push/cle-publique' })
+      .flush({ publicKey: 'clePublique123' });
+    await flushPendingTasks();
+    http
+      .expectOne({ method: 'PUT', url: '/api/push/abonnement' })
+      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+
+    await expect(registration).rejects.toMatchObject({ status: 500 });
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+    expect(isManuallyDisabled()).toBe(true);
+  });
+
+  it('unsubscribeOnLogout() et unsubscribeLocally() ne posent jamais le marqueur « désactivé volontairement »', async () => {
+    const { service, http } = setup(
+      { initialSubscription: fakeSubscription },
+      {},
+      'granted',
+    );
+
+    const logout = service.unsubscribeOnLogout();
+    await Promise.resolve();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await logout;
+    await service.unsubscribeLocally();
+
+    expect(localStorage.getItem(MANUALLY_DISABLED_KEY)).toBeNull();
   });
 });
 

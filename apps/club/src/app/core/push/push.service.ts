@@ -1,5 +1,11 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import {
+  Injectable,
+  InjectionToken,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SwPush } from '@angular/service-worker';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -11,6 +17,7 @@ import type {
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 import { InstallationService } from '../pwa/installation.service';
+import { setManuallyDisabled } from './push-device-markers';
 
 /**
  * Maximum delay for reading the subscription and for the DELETE in
@@ -35,6 +42,18 @@ export class SubscriptionTimeoutError extends Error {
   }
 }
 
+/**
+ * Resolves once a service worker controls the page (immediately if it already
+ * does, or if the browser has no service worker API). `SwPush` only reaches
+ * the push registration through the controlling worker: on a very first visit
+ * (ngsw registered up to 30 s after stabilisation), a subscription requested
+ * earlier would wait out {@link SUBSCRIBE_TIMEOUT_MS} for nothing.
+ */
+export const SERVICE_WORKER_CONTROL = new InjectionToken<() => Promise<void>>(
+  'SERVICE_WORKER_CONTROL',
+  { providedIn: 'root', factory: () => defaultServiceWorkerControl },
+);
+
 /** Exclusive states of the /notifications page (spec §7, mockup 02-04). */
 export type PushState =
   | 'unsupported'
@@ -55,6 +74,7 @@ export class PushService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly installation = inject(InstallationService);
+  private readonly serviceWorkerControl = inject(SERVICE_WORKER_CONTROL);
 
   /** `Notification.permission`, re-read on demand (tab refocus). */
   private readonly permission = signal<NotificationPermission | 'absent'>(
@@ -81,10 +101,12 @@ export class PushService {
     return this.subscription() ? 'enabled' : 'disabled';
   });
 
-  /** An activation is in progress: it alone decides about the subscription.
-   * Only one `enable()` at a time (the page guarantees it through its own
-   * state). */
-  private activationInProgress = false;
+  /**
+   * Activation in progress, shared by every concurrent caller (login trigger,
+   * /notifications page): it alone decides about the subscription. `null`
+   * once settled, so a later call starts a new attempt.
+   */
+  private activation: Promise<void> | null = null;
 
   /** Endpoint registered on the server by the last successful activation. */
   private registeredEndpoint: string | null = null;
@@ -94,23 +116,40 @@ export class PushService {
   }
 
   /**
-   * Permission → browser subscription → server registration. Prompt denied or
-   * dismissed without a choice: resolves doing nothing (`state` reflects a
-   * denial, no error to display).
+   * Permission must already be granted. Subscribes this browser (or reuses
+   * its subscription) and registers it for the signed-in account
+   * (PUT /push/abonnement). Single flight: concurrent calls share one
+   * promise. Waits for {@link SERVICE_WORKER_CONTROL}, then bounds the
+   * browser subscription by {@link SUBSCRIBE_TIMEOUT_MS}. On success, lifts
+   * the device's "manually disabled" marker. Rejects (after rolling back the
+   * browser subscription) on timeout or HTTP failure.
    */
-  async enable(): Promise<void> {
+  register(): Promise<void> {
+    this.activation ??= this.subscribeAndRegister().finally(() => {
+      this.activation = null;
+      this.refreshPermission();
+    });
+    return this.activation;
+  }
+
+  /**
+   * Permission → {@link register}. Resolves `true` once registered, `false`
+   * when the prompt is denied or dismissed without a choice (`state` reflects
+   * a denial, no error to display).
+   */
+  async enable(): Promise<boolean> {
     try {
-      // Prompt first and outside the timeout: the user answers at their own
-      // pace; only the subscription that follows is bounded by
+      // Prompt first, synchronously within the call (browsers only open it
+      // during a user gesture), and outside the timeout: the user answers at
+      // their own pace; only the subscription that follows is bounded by
       // SUBSCRIBE_TIMEOUT_MS.
       if (Notification.permission !== 'granted') {
         const choice = await Notification.requestPermission();
-        if (choice !== 'granted') return;
+        if (choice !== 'granted') return false;
       }
-      this.activationInProgress = true;
-      await this.subscribeAndRegister();
+      await this.register();
+      return true;
     } finally {
-      this.activationInProgress = false;
       this.refreshPermission();
     }
   }
@@ -123,6 +162,9 @@ export class PushService {
           { withCredentials: true },
         ),
       );
+      // The subscription timeout only starts once SwPush can reach the
+      // push registration.
+      await this.serviceWorkerControl();
       const subscription = await this.subscribeWithinTimeout(publicKey);
       const json = subscription.toJSON();
       const body: PushSubscriptionRequest = {
@@ -136,6 +178,7 @@ export class PushService {
         }),
       );
       this.registeredEndpoint = subscription.endpoint;
+      setManuallyDisabled(false);
     } catch (cause) {
       // Failure before or after the browser subscription (public key, PUT,
       // expired session): do not leave a device subscribed in the browser but
@@ -183,7 +226,7 @@ export class PushService {
       if (cause instanceof SubscriptionTimeoutError) {
         request
           .then((late) =>
-            this.activationInProgress ||
+            this.activation !== null ||
             late.endpoint === this.registeredEndpoint
               ? undefined
               : this.swPush.unsubscribe(),
@@ -281,6 +324,17 @@ export class PushService {
       }),
     );
   }
+}
+
+function defaultServiceWorkerControl(): Promise<void> {
+  const container =
+    typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+  if (!container || container.controller) return Promise.resolve();
+  return new Promise((resolve) =>
+    container.addEventListener('controllerchange', () => resolve(), {
+      once: true,
+    }),
+  );
 }
 
 function readPermission(): NotificationPermission | 'absent' {

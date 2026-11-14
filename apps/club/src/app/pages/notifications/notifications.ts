@@ -12,6 +12,7 @@ import { apiErrorCode } from '../../core/http/api-error';
 import { APP_ICON, type Os } from '../../core/pwa/installation-guide';
 import { InstallationService } from '../../core/pwa/installation.service';
 import { Page } from '../../shared/page/page';
+import { setManuallyDisabled } from '../../core/push/push-device-markers';
 import {
   SubscriptionTimeoutError,
   PushService,
@@ -20,7 +21,7 @@ import {
 /**
  * "Notifications" page (/notifications, spec §7, mockup screens 02-04):
  * Web Push setting specific to this device. Only one panel is shown at a
- * time, driven by `PushService.etat`. Lazy route reserved for signed-in
+ * time, driven by `PushService.state`. Lazy route reserved for signed-in
  * users (`authGuard`): the Material imports below do not weigh on the
  * initial bundle (DT-022).
  */
@@ -107,6 +108,9 @@ export class Notifications {
     this.deactivating.set(true);
     try {
       await this.push.disable();
+      // Only this click records the choice on the device (not the logout nor
+      // the resynchronisation of `sendTest`): the login activation skips it.
+      setManuallyDisabled(true);
     } catch {
       this.error.set(
         "La désactivation n'a pas abouti. Vérifiez votre connexion et réessayez.",
