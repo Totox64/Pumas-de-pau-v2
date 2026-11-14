@@ -314,7 +314,7 @@ describe('Installation — présélection par ?os=', () => {
 });
 
 describe('Installation — app déjà installée (standalone)', () => {
-  it('remplace sélecteur et guides par l’encart « déjà installée » + retour accueil', async () => {
+  it('remplace sélecteur et guides par l’encart « déjà installée » + lien « Retour »', async () => {
     const { fixture } = await render({
       platform: 'android',
       installed: true,
@@ -322,8 +322,8 @@ describe('Installation — app déjà installée (standalone)', () => {
     const panel = q(fixture, '[data-testid="already-installed"]');
     expect(panel?.getAttribute('role')).toBe('status');
     expect(panel?.textContent).toContain('déjà installée sur cet appareil');
-    expect(panel?.querySelector('a[routerLink="/"]')?.textContent).toContain(
-      "Retour à l'accueil",
+    expect(panel?.querySelector('a[routerLink="/"]')?.textContent?.trim()).toBe(
+      'Retour',
     );
     expect(q(fixture, '[data-testid="os-android"]')).toBeFalsy();
     expect(q(fixture, '.page__actions mat-button-toggle-group')).toBeFalsy();

@@ -92,8 +92,8 @@ export class App {
   );
 
   /**
-   * Events screen: any role. Such an account lands on it from `/` and does
-   * not see the "Accueil" entry (DF-013).
+   * Events screen: any role. Such an account lands on it from `/` (DF-013).
+   * Every navigation entry needs a role, so it also gates the whole menu.
    */
   protected readonly canSeeEvents = computed(
     () => this.auth.roles().length > 0,
@@ -219,7 +219,7 @@ export class App {
   /** Failure of the last logout (the session may survive). */
   protected readonly logoutError = signal<string | null>(null);
 
-  /** Logout: clears the session, closes the menu, returns to the home page. */
+  /** Logout: clears the session, closes the menu, returns to `/` (→ `/login`). */
   protected logout(): void {
     if (this.loggingOut()) return;
     this.loggingOut.set(true);

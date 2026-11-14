@@ -20,8 +20,8 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
 ### Page `/profil`
 - Route protégée par `authGuard` seul (aucun rôle requis), titre « Mon
   profil ». Points d'entrée : entrée « Mon profil » du menu du compte (barre et
-  tiroir du shell) et lien « votre profil » du bandeau d'accueil d'un compte
-  sans rôle (seul compte à rester sur l'accueil).
+  tiroir du shell) et lien « votre profil » du bandeau de la page `/en-attente`
+  d'un compte sans rôle.
 - Mise en page (`width="wide"`, maquette `pages-mon-profil`) : deux colonnes
   sur desktop (carte du formulaire | colonne de droite : « Informations du
   club » puis « Mot de passe »), une seule colonne en compact (< 960 px), dans
@@ -210,10 +210,10 @@ reçu sur une route publique, il efface seulement la session locale.
 - Front : `apps/club/src/app/pages/profile/` (`profile`, `profile-club-info`,
   `password-change`),
   `apps/club/src/app/core/profile/profile.service.ts`,
-  `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/home/`.
+  `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/awaiting-access/`.
 - Décisions : DF-012, DF-006, DT-046, DT-048, DT-023, DT-006, DT-043.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 
 ## Dernière mise à jour
-2026-10-23
+2026-11-14

@@ -21,7 +21,7 @@ import { Page } from '../../shared/page/page';
         accès coach. Contactez le bureau si vous pensez qu'il s'agit d'une
         erreur.
       </p>
-      <a mat-flat-button routerLink="/">Retour à l'accueil</a>
+      <a mat-flat-button routerLink="/">Retour</a>
     </app-page>
   `,
   imports: [RouterLink, MatButton, Page],

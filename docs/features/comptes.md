@@ -25,7 +25,7 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)), stockés en table de liaison `user_roles`, **sans
+Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
@@ -38,8 +38,9 @@ hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
 compte fraîchement inscrit démarre **sans rôle** : connecté, il ne voit rien
-de plus qu'un visiteur, plus son propre profil ; l'accueil affiche alors un
-bandeau « Votre compte attend ses accès » (`apps/club/src/app/pages/home/home.ts`)
+de plus qu'un visiteur, plus son propre profil ; il est
+dirigé vers la page `/en-attente`, qui affiche un bandeau « Votre compte attend
+ses accès » (`apps/club/src/app/pages/awaiting-access/awaiting-access.ts`)
 expliquant que « Le bureau est informé de votre inscription et doit vous
 attribuer un rôle. En attendant, vous avez accès aux informations publiques
 du club et à votre profil. » (« votre profil » est un lien vers
@@ -196,12 +197,18 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   informé de votre inscription et vous attribuera vos accès. Vous pouvez vous
   connecter. ». Le formulaire est sous un titre de page `app-page`
   (sur-titre « Mon compte », largeur `narrow`).
-- `pages/home/` : un compte connecté sans aucun rôle voit un bandeau dédié
-  plutôt que l'accueil standard (un compte avec un rôle n'y reste pas :
-  `landingGuard` le renvoie vers `/evenements`, DF-013) ; « votre profil » y est un lien vers `/profil`
+- `pages/awaiting-access/` : page `/en-attente` (titre d'onglet « Accès en
+  attente », sur-titre « Bienvenue », en-tête « Bonjour <prénom> ») réservée au
+  compte connecté sans aucun rôle, qui y voit le bandeau d'attente. La route est
+  gardée par `awaitingAccessGuard` (garde de session) : un compte avec un rôle
+  est renvoyé vers `/evenements`, un visiteur vers `/login?retour=%2Fen-attente`
+  (DF-013). « votre profil » y est un lien vers `/profil`
   ([`profil.md`](profil.md)).
 - Shell (`app.html`) : entrée de menu « Comptes » visible du seul
-  `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`).
+  `bureau-admin`, aux côtés de « Bureau admin » (si `bureau-admin`). Toutes
+  les entrées exigeant un rôle, le bloc de navigation n'est rendu que pour un
+  compte qui en porte un (pas de landmark vide pour le visiteur ni le compte
+  sans rôle).
 
 ## API comptes (`apps/api/src/routes/users.ts`)
 
@@ -328,9 +335,9 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`, `account-delete-confirmation.ts`),
   `apps/club/src/app/pages/bureau-admin-hub/`,
-  `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/home/`.
+  `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/awaiting-access/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-12
+2026-11-14

@@ -247,22 +247,24 @@ pas l'historique du raisonnement.
   self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
-### [DF-013] Accueil provisoire : atterrissage sur les événements, rôle `joueur` retiré
-- 2026-10-23 · actée · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
-- **Décision** : tant que la page d'accueil n'est pas développée, tout compte portant au moins un
-  rôle qui ouvre `/` atterrit sur `/evenements` ; l'entrée de menu « Accueil » lui est masquée.
-  Le visiteur et le compte sans rôle restent sur `/` (page de bienvenue, bandeau d'attente des
-  accès). Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements qui le
-  concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un compte
-  qui ne portait que lui devient sans rôle).
-- **Pourquoi** : l'accueil actuel n'apporte rien ; les événements sont l'écran utile de chacun ;
-  un rôle sans fonction n'a pas d'écran où atterrir.
-- **Écarté** : supprimer la route `/` (le compte sans rôle y perd son bandeau) ; ouvrir les
-  événements au `joueur` avec un périmètre vide (écran sans contenu) ; garder ses attributions en
-  sommeil (perdues au premier enregistrement du compte, état incohérent).
-- **Impact** : provisoire, à défaire quand l'accueil sera conçu ; réintroduire `joueur` demande
-  une migration (CHECK de `user_roles`), une réattribution par le bureau et un arbitrage de son
-  accès aux événements (ouverts à tout rôle par défaut).
+### [DF-013] Pas d'accueil dans l'espace club : atterrissage selon la session, rôle `joueur` retiré
+- 2026-10-23 · actée (révisée 2026-11-14) · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
+- **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
+  vers `/login`, tout compte portant au moins un rôle vers `/evenements`, le compte sans rôle
+  vers `/en-attente` (page réservée, bandeau d'attente des accès). Aucune entrée de menu
+  « Accueil ». Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements
+  qui le concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un
+  compte qui ne portait que lui devient sans rôle).
+- **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
+  utile de chacun ; le compte sans rôle n'a accès à aucun écran et doit savoir qu'il attend le
+  bureau ; un rôle sans fonction n'a pas d'écran où atterrir.
+- **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
+  `/profil` (bandeau mêlé au profil) ; ouvrir les événements au `joueur` avec un périmètre vide
+  (écran sans contenu) ; garder ses attributions en sommeil (perdues au premier enregistrement
+  du compte, état incohérent).
+- **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; réintroduire
+  `joueur` demande une migration (CHECK de `user_roles`), une réattribution par le bureau et un
+  arbitrage de son accès aux événements (ouverts à tout rôle par défaut).
 
 ### [DF-014] Accueil de la vitrine : quatre zones, agenda public sur sept jours
 - 2026-10-31 · actée · liens : DF-001, DT-007, DT-049, DT-050, DT-051 · arbitrage humain

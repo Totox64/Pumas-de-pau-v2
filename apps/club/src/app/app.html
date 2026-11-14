@@ -19,20 +19,9 @@
       />
     </a>
 
+    <!-- Every entry needs a role: no empty navigation landmark otherwise. -->
+    @if (canSeeEvents()) {
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-      @if (!canSeeEvents()) {
-      <a
-        mat-list-item
-        routerLink="/"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{ exact: true }"
-        data-testid="nav-home"
-        (click)="closeDrawer()"
-      >
-        Accueil
-      </a>
-      } @else {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -43,7 +32,7 @@
       >
         Événements
       </a>
-      } @if (isBureauAdmin()) {
+      @if (isBureauAdmin()) {
       <a
         mat-list-item
         routerLink="/bureau-admin"
@@ -76,6 +65,7 @@
       </a>
       }
     </mat-nav-list>
+    }
 
     <div class="app-shell__drawer-footer">
       @if (auth.isAuthenticated()) {
@@ -151,23 +141,13 @@
             class="app-shell__logo"
           />
         </a>
+        <!-- Every entry needs a role: no empty navigation landmark otherwise. -->
+        @if (canSeeEvents()) {
         <nav
           class="app-shell__nav"
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
-          @if (!canSeeEvents()) {
-          <a
-            routerLink="/"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: true }"
-            class="app-shell__nav-link"
-            data-testid="nav-home"
-          >
-            Accueil
-          </a>
-          } @else {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
@@ -177,7 +157,7 @@
           >
             Événements
           </a>
-          } @if (isBureauAdmin()) {
+          @if (isBureauAdmin()) {
           <a
             routerLink="/bureau-admin"
             [class.app-shell__nav-link--active]="isBureauSectionActive()"
@@ -207,7 +187,7 @@
           </a>
           }
         </nav>
-        }
+        } }
 
         <div class="app-shell__account">
           @if (showInstallButton()) {

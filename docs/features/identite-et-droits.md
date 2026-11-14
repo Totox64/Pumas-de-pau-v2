@@ -19,7 +19,7 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Quatre rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-accueil-provisoire--atterrissage-sur-les-événements-rôle-joueur-retiré)), **sans hiérarchie**, un compte peut en porter
+Quatre rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)), **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
@@ -189,16 +189,23 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   forme encodée), parenthèses dans le chemin (syntaxe d'outlet du routeur,
   qui résoudrait `/(login)` en `/login`), encodage malformé ; le repli est `/`. Le même module exporte `RETURN_QUERY_PARAM`
   (`'retour'`) et `loginRedirect`, qui construisent la redirection
-  `/login?retour=` partagée par `authGuard` et `roleGuard` (simple `/login`
-  pour `/`).
+  `/login?retour=` partagée par `authGuard`, `roleGuard`,
+  `awaitingAccessGuard` et `landingRedirect` (simple `/login` pour `/`).
 - `apps/club/src/app/core/auth/guest.guard.ts` (`guestGuard`) : garde
   « visiteurs seulement » de `/login` et `/register` ; un compte connecté est
-  renvoyé vers `safeReturnPath(retour)` (DT-039), donc `/` par défaut, que le
-  `landingGuard` redirige vers `/evenements` s'il porte un rôle.
-- `apps/club/src/app/core/auth/landing.guard.ts` (`landingGuard`) : garde de
-  `/` (accueil provisoire, DF-013) ; tout compte portant au moins un rôle est
-  renvoyé vers `/evenements`, le visiteur et le compte sans rôle restent sur
-  `/`. Redirection d'ergonomie seulement (DT-006).
+  renvoyé vers `safeReturnPath(retour)` (DT-039), donc `/` par défaut, d'où
+  `landingRedirect` le redirige selon sa session (voir ci-dessous).
+- `apps/club/src/app/core/auth/landing-redirect.ts` (`landingRedirect`) :
+  `redirectTo` de `/` (aucune page affichée, DF-013) : redirige toujours, le visiteur vers
+  `/login` (sans `retour`), tout compte portant au moins un rôle vers
+  `/evenements`, le compte connecté sans rôle vers `/en-attente`. Seule règle
+  d'atterrissage : connexion, déconnexion, `retour` par défaut et
+  `awaitingAccessGuard` repassent par `/`. Redirection d'ergonomie seulement
+  (DT-006).
+- `apps/club/src/app/core/auth/awaiting-access.guard.ts`
+  (`awaitingAccessGuard`) : garde de session de `/en-attente` ; le compte sans
+  rôle passe, le compte avec un rôle est renvoyé vers `/` (donc `/evenements`), le visiteur
+  vers `/login?retour=%2Fen-attente`.
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
   `appConfig.providers`) ; l'hydratation réelle est déclenchée une fois dans
@@ -271,7 +278,7 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   Échap, backdrop et restauration du focus.
 - **Routing** (`apps/club/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
-  derrière `landingGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
+  redirigée par `landingRedirect`, `/en-attente` derrière `awaitingAccessGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
   rôle) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
@@ -367,4 +374,4 @@ Codes d'erreur stables exposés par le contrat (`AUTH_ERROR_CODES`) :
   rôle.
 
 ## Dernière mise à jour
-2026-11-12
+2026-11-14
