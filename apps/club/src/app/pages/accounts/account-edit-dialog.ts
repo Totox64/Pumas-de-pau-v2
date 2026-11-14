@@ -1,6 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   ViewEncapsulation,
@@ -131,6 +132,7 @@ export class AccountEditDialog {
   private readonly dialog = inject(MatDialog);
   private readonly accountsService = inject(AccountsService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
   /** Below 960 px (shell compact format): the link dialog opens full screen. */
   private readonly isCompact = toSignal(
@@ -349,6 +351,9 @@ export class AccountEditDialog {
       .dismissPasswordResetRequest(this.data.account.id)
       .subscribe({
         next: () => {
+          // The request is not cancelled when the dialog closes (the DELETE
+          // still goes through); a closed dialog has no view left to update.
+          if (this.destroyRef.destroyed) return;
           this.dismissingResetRequest.set(false);
           this.resetLinkFailed.set(false);
           this.resetRequestedAt.set(null);

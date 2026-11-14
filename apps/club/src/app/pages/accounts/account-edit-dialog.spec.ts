@@ -606,7 +606,9 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     fixture.detectChanges();
     const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
     expect(createButton(el).disabled).toBe(true);
-    createButton(el).click();
+    // Calls the handler directly: a native click on a disabled button would
+    // never reach it, leaving the method's own guard untested.
+    fixture.componentInstance['createResetLink']();
     http.expectNone({ method: 'POST', url: LINK_URL });
     req.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
@@ -621,7 +623,7 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     fixture.detectChanges();
     const req = http.expectOne({ method: 'POST', url: LINK_URL });
     expect(dismissButton(el)?.disabled).toBe(true);
-    dismissButton(el)?.click();
+    fixture.componentInstance['dismissResetRequest']();
     http.expectNone({ method: 'DELETE', url: REQUEST_URL });
     req.flush(
       { error: { code: 'INTERNAL_ERROR', message: 'x' } },
@@ -629,5 +631,17 @@ describe('AccountEditDialog — zone « Mot de passe »', () => {
     );
     fixture.detectChanges();
     expect(dismissButton(el)?.disabled).toBe(false);
+  });
+
+  it('dialogue fermé pendant « Ignorer la demande » : la réponse ne lève aucune erreur', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
+    fixture.destroy();
+    expect(() =>
+      req.flush(null, { status: 204, statusText: 'No Content' }),
+    ).not.toThrow();
   });
 });
