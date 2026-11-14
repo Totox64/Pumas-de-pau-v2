@@ -7,6 +7,7 @@ import {
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
+import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { runInBackground } from '../http/background-task';
 import { hashPassword } from '../auth/password';
@@ -39,14 +40,8 @@ function invalidLink(c: Context<AppEnv>): Response {
  * link; every response is `no-store`.
  */
 export const passwordResetRoute = new Hono<AppEnv>()
-  .use('/auth/password-reset', async (c, next) => {
-    await next();
-    c.res.headers.set('cache-control', 'no-store');
-  })
-  .use('/auth/password-reset/*', async (c, next) => {
-    await next();
-    c.res.headers.set('cache-control', 'no-store');
-  })
+  .use('/auth/password-reset', noStore)
+  .use('/auth/password-reset/*', noStore)
   .post('/auth/password-reset/request', async (c) => {
     const rawEmail = field(await readJson(c), 'email');
     const email = typeof rawEmail === 'string' ? validEmail(rawEmail) : null;

@@ -16,6 +16,7 @@ import type {
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
+import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import {
   LicenceAlreadyUsedError,
@@ -209,10 +210,7 @@ export const usersRoute = new Hono<AppEnv>()
       throw err;
     }
   })
-  .use('/users/:id/password-reset-link', async (c, next) => {
-    await next();
-    c.res.headers.set('cache-control', 'no-store');
-  })
+  .use('/users/:id/password-reset-link', noStore)
   .post(
     '/users/:id/password-reset-link',
     requireRole('bureau-admin'),

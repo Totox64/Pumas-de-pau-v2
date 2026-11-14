@@ -14,6 +14,7 @@ import {
   type PartnersResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireRole } from '../middleware/auth';
@@ -49,11 +50,6 @@ const unavailable = (c: Context, cause: unknown): Response => {
   console.error('Partenaires: stockage en échec', cause);
   return fail(c, 502, CODES.STORAGE_UNAVAILABLE);
 };
-
-async function noStore(c: Context, next: () => Promise<void>): Promise<void> {
-  c.header('cache-control', 'no-store');
-  await next();
-}
 
 interface PartnerFields {
   readonly name: string;

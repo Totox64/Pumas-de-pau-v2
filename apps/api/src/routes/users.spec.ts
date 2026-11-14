@@ -103,6 +103,7 @@ describe('/users — accès', () => {
     expect(
       JSON.stringify(body).replaceAll(/"passwordReset\w+"/g, ''),
     ).not.toContain('password');
+    expect(JSON.stringify(body)).not.toMatch(/"(token|tokenHash|token_hash)"/);
   });
 });
 
