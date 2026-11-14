@@ -2,7 +2,6 @@ import { Injector, effect } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PushService } from '../../core/push/push.service';
-import { SnackService } from '../snack-bar/snack.service';
 import {
   openPushFallbackPrompt,
   openPushResult,
@@ -77,8 +76,9 @@ function effectiveAnswer(
  */
 function showFallbackPrompt(injector: Injector): void {
   if (!isSessionOpen(injector)) return;
-  const prompt = openPushFallbackPrompt(injector);
-  dismissOnLogout(injector, prompt);
+  const prompt = openUntilLogout(injector, (closeOn) =>
+    openPushFallbackPrompt(injector, closeOn),
+  );
   prompt.subscribe(() => {
     if (!isSessionOpen(injector)) return;
     // Synchronous within the click: `enable()` opens the native prompt first.
@@ -97,7 +97,9 @@ function showFallbackPrompt(injector: Injector): void {
 /** No message for a session closed or closing in the meantime. */
 function showResult(injector: Injector, result: PushResult): void {
   if (!isSessionOpen(injector)) return;
-  dismissOnLogout(injector, openPushResult(injector, result));
+  openUntilLogout(injector, (closeOn) =>
+    openPushResult(injector, result, closeOn),
+  );
 }
 
 /** Signed in, and no logout in progress. */
@@ -107,19 +109,28 @@ function isSessionOpen(injector: Injector): boolean {
 }
 
 /**
- * Dismisses the snack-bar as soon as the session closes. The watcher stops
- * once the snack-bar has finished closing (whatever the reason, replacement
- * included). A replaced snack-bar completes only after its exit animation
- * (about 200 ms): a logout in that window would dismiss the replacement too,
- * which is accepted as no message opens at logout.
+ * Opens a snack-bar that closes as soon as the session closes: `open` receives
+ * the `closeOn` signal, aborted at logout. That closes this very message only:
+ * a message shown meanwhile (the logout may itself open one) stays. The
+ * watcher stops once the snack-bar has finished closing (whatever the reason,
+ * replacement included) or once the signal is aborted.
  */
-function dismissOnLogout(injector: Injector, snack: Observable<void>) {
+function openUntilLogout(
+  injector: Injector,
+  open: (closeOn: AbortSignal) => Observable<void>,
+): Observable<void> {
   const auth = injector.get(AuthService);
+  const controller = new AbortController();
   const logoutWatcher = effect(
     () => {
-      if (!auth.isAuthenticated()) injector.get(SnackService).dismiss();
+      if (!auth.isAuthenticated()) controller.abort();
     },
     { injector, manualCleanup: true },
   );
+  controller.signal.addEventListener('abort', () => logoutWatcher.destroy(), {
+    once: true,
+  });
+  const snack = open(controller.signal);
   snack.subscribe({ complete: () => logoutWatcher.destroy() });
+  return snack;
 }

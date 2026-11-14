@@ -182,7 +182,8 @@ Material (DT-022). Après réponse :
 - **non** (`denied`) : aucun message.
 
 Aucun message n'apparaît si la session est fermée ou en cours de fermeture,
-et tout snack-bar encore affiché est fermé dès la déconnexion. Un chunk qui ne
+et le message de notifications encore affiché est fermé dès la déconnexion
+(fermeture ciblée : un autre message affiché entre-temps reste). Un chunk qui ne
 charge pas ou un échec interne restent silencieux : `/notifications` montre
 l'état réel. Les messages (`push-prompts.ts`) sont ceux de la snack-bar
 standard du club (`SnackService`, DT-060) : la proposition de repli est une

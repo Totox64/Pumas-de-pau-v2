@@ -4,23 +4,9 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { firstValueFrom, toArray } from 'rxjs';
 import { vi } from 'vitest';
 import { SnackService } from './snack.service';
+import { snackButton } from './testing';
 
 const CONTAINER = 'mat-snack-bar-container';
-
-/** Waits for the snack-bar to render, then returns the named button. */
-function button(name: string): Promise<HTMLButtonElement> {
-  return vi.waitFor(() => {
-    const found = Array.from(
-      document.querySelectorAll<HTMLButtonElement>(`${CONTAINER} button`),
-    ).find(
-      (candidate) =>
-        candidate.textContent?.trim() === name ||
-        candidate.getAttribute('aria-label') === name,
-    );
-    if (!found) throw new Error(`Button not found: ${name}`);
-    return found;
-  });
-}
 
 /** Waits for the snack-bar container to render. */
 function container(): Promise<Element> {
@@ -94,7 +80,7 @@ describe('SnackService', () => {
       snack.show({ kind: 'info', message: 'Info.', action: 'Voir' }),
     );
 
-    (await button('Voir')).click();
+    (await snackButton('Voir')).click();
 
     await expect(emitted).resolves.toBeUndefined();
   });
@@ -102,7 +88,7 @@ describe('SnackService', () => {
   it("se ferme au clic sur l'action", async () => {
     snack.show({ kind: 'info', message: 'Info.', action: 'Voir' });
 
-    (await button('Voir')).click();
+    (await snackButton('Voir')).click();
 
     await vi.waitFor(() =>
       expect(document.querySelector(CONTAINER)).toBeNull(),
@@ -114,7 +100,7 @@ describe('SnackService', () => {
     snack
       .show({ kind: 'info', message: 'Info.', action: 'Voir' })
       .subscribe(next);
-    const action = await button('Voir');
+    const action = await snackButton('Voir');
 
     action.click();
 
@@ -128,7 +114,7 @@ describe('SnackService', () => {
         .pipe(toArray()),
     );
 
-    (await button('Fermer')).click();
+    (await snackButton('Fermer')).click();
 
     await expect(emitted).resolves.toEqual([]);
   });
@@ -160,6 +146,87 @@ describe('SnackService', () => {
       const all = document.querySelectorAll(CONTAINER);
       expect(all).toHaveLength(1);
       expect(all[0].textContent).toContain('Second.');
+    });
+  });
+
+  describe('closeOn', () => {
+    it("le signal avorté ferme ce message et complète l'observable", async () => {
+      const controller = new AbortController();
+      const closed = firstValueFrom(
+        snack
+          .show({
+            kind: 'info',
+            message: 'Premier.',
+            closeOn: controller.signal,
+          })
+          .pipe(toArray()),
+      );
+      await container();
+
+      controller.abort();
+
+      await expect(closed).resolves.toEqual([]);
+      await vi.waitFor(() =>
+        expect(document.querySelector(CONTAINER)).toBeNull(),
+      );
+    });
+
+    it('le signal d’un message remplacé ne ferme pas le nouveau message', async () => {
+      const controller = new AbortController();
+      const first = firstValueFrom(
+        snack
+          .show({
+            kind: 'info',
+            message: 'Premier.',
+            closeOn: controller.signal,
+          })
+          .pipe(toArray()),
+      );
+      await container();
+      snack.show({ kind: 'info', message: 'Second.' });
+
+      controller.abort();
+      await first;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      const all = document.querySelectorAll(CONTAINER);
+      expect(all).toHaveLength(1);
+      expect(all[0].textContent).toContain('Second.');
+    });
+
+    it('un signal déjà avorté ferme le message aussitôt ouvert', async () => {
+      const closed = firstValueFrom(
+        snack
+          .show({
+            kind: 'info',
+            message: 'Trop tard.',
+            closeOn: AbortSignal.abort(),
+          })
+          .pipe(toArray()),
+      );
+
+      await expect(closed).resolves.toEqual([]);
+      expect(document.querySelector(CONTAINER)).toBeNull();
+    });
+
+    it("retire l'écouteur une fois le message fermé", async () => {
+      const controller = new AbortController();
+      const remove = vi.spyOn(controller.signal, 'removeEventListener');
+      const closed = firstValueFrom(
+        snack
+          .show({
+            kind: 'info',
+            message: 'Info.',
+            closable: true,
+            closeOn: controller.signal,
+          })
+          .pipe(toArray()),
+      );
+
+      (await snackButton('Fermer')).click();
+      await closed;
+
+      expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
     });
   });
 });

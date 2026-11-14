@@ -4,28 +4,12 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { SnackService } from '../snack-bar/snack.service';
+import { snackButton } from '../snack-bar/testing';
 import {
   PUSH_RESULT_DURATION_MS,
   openPushFallbackPrompt,
   openPushResult,
 } from './push-prompts';
-
-/** Waits for the snack-bar to render, then returns the named button. */
-function button(name: string): Promise<HTMLButtonElement> {
-  return vi.waitFor(() => {
-    const found = Array.from(
-      document.querySelectorAll<HTMLButtonElement>(
-        'mat-snack-bar-container button',
-      ),
-    ).find(
-      (candidate) =>
-        candidate.textContent?.trim() === name ||
-        candidate.getAttribute('aria-label') === name,
-    );
-    if (!found) throw new Error(`Button not found: ${name}`);
-    return found;
-  });
-}
 
 describe('push-prompts', () => {
   beforeEach(() =>
@@ -50,11 +34,27 @@ describe('push-prompts', () => {
       });
     });
 
+    it('transmet le signal de fermeture et se ferme quand il est avorté', async () => {
+      const controller = new AbortController();
+      const show = vi.spyOn(TestBed.inject(SnackService), 'show');
+      const complete = vi.fn();
+      openPushFallbackPrompt(
+        TestBed.inject(Injector),
+        controller.signal,
+      ).subscribe({ complete });
+      await snackButton('Activer');
+
+      controller.abort();
+
+      expect(show.mock.calls[0][0].closeOn).toBe(controller.signal);
+      await vi.waitFor(() => expect(complete).toHaveBeenCalled());
+    });
+
     it('émet au clic sur « Activer »', async () => {
       const action = vi.fn();
       openPushFallbackPrompt(TestBed.inject(Injector)).subscribe(action);
 
-      (await button('Activer')).click();
+      (await snackButton('Activer')).click();
 
       expect(action).toHaveBeenCalledTimes(1);
     });
@@ -67,7 +67,7 @@ describe('push-prompts', () => {
         complete,
       });
 
-      (await button('Fermer')).click();
+      (await snackButton('Fermer')).click();
 
       await vi.waitFor(() => expect(complete).toHaveBeenCalled());
       expect(action).not.toHaveBeenCalled();
@@ -103,6 +103,15 @@ describe('push-prompts', () => {
       });
     });
 
+    it('transmet le signal de fermeture', () => {
+      const controller = new AbortController();
+      const show = vi.spyOn(TestBed.inject(SnackService), 'show');
+
+      openPushResult(TestBed.inject(Injector), 'enabled', controller.signal);
+
+      expect(show.mock.calls[0][0].closeOn).toBe(controller.signal);
+    });
+
     it.each(['enabled', 'failed'] as const)(
       'ouvre /notifications au clic sur « Gérer » (%s)',
       async (result) => {
@@ -111,7 +120,7 @@ describe('push-prompts', () => {
           .mockResolvedValue(true);
         openPushResult(TestBed.inject(Injector), result);
 
-        (await button('Gérer')).click();
+        (await snackButton('Gérer')).click();
 
         expect(navigate).toHaveBeenCalledExactlyOnceWith('/notifications');
       },

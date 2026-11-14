@@ -154,6 +154,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'enabled',
+        expect.any(AbortSignal),
       );
     });
 
@@ -166,6 +167,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'failed',
+        expect.any(AbortSignal),
       );
     });
 
@@ -189,7 +191,10 @@ describe('push-auto-enable', () => {
       ).resolves.toBeUndefined();
 
       expect(push.refreshPermission).toHaveBeenCalled();
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
       expect(openPushResult).not.toHaveBeenCalled();
     });
@@ -224,7 +229,10 @@ describe('push-auto-enable', () => {
 
       await handlePromptAnswer(injector, Promise.resolve('default'));
 
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
       expect(openPushResult).not.toHaveBeenCalled();
     });
@@ -251,7 +259,10 @@ describe('push-auto-enable', () => {
 
       await handlePromptAnswer(injector, Promise.resolve('denied'));
 
-      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(injector);
+      expect(openPushFallbackPrompt).toHaveBeenCalledExactlyOnceWith(
+        injector,
+        expect.any(AbortSignal),
+      );
       expect(push.register).not.toHaveBeenCalled();
     });
 
@@ -293,15 +304,18 @@ describe('push-auto-enable', () => {
       expect(openPushFallbackPrompt).not.toHaveBeenCalled();
     });
 
-    it('déconnexion pendant l’affichage du résultat : le message disparaît', async () => {
+    it('déconnexion pendant l’affichage du résultat : son signal de fermeture est avorté, sans fermeture globale', async () => {
       const { injector, isAuthenticated, snack } = setup();
       await handlePromptAnswer(injector, Promise.resolve('granted'));
       TestBed.tick();
+      const closeOn = vi.mocked(openPushResult).mock.calls[0][2];
+      expect(closeOn?.aborted).toBe(false);
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(snack.dismiss).toHaveBeenCalledTimes(1);
+      expect(closeOn?.aborted).toBe(true);
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('déconnecté avant la réponse default : pas de repli', async () => {
@@ -349,6 +363,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'enabled',
+        expect.any(AbortSignal),
       );
     });
 
@@ -362,6 +377,7 @@ describe('push-auto-enable', () => {
       expect(openPushResult).toHaveBeenCalledExactlyOnceWith(
         injector,
         'failed',
+        expect.any(AbortSignal),
       );
     });
 
@@ -393,14 +409,17 @@ describe('push-auto-enable', () => {
       expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
-    it('déconnexion pendant l’affichage : la proposition disparaît', async () => {
+    it('déconnexion pendant l’affichage : le signal de fermeture de la proposition est avorté, sans fermeture globale', async () => {
       const { snack, isAuthenticated } = await openFallback();
       TestBed.tick();
+      const closeOn = vi.mocked(openPushFallbackPrompt).mock.calls[0][1];
+      expect(closeOn?.aborted).toBe(false);
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(snack.dismiss).toHaveBeenCalledTimes(1);
+      expect(closeOn?.aborted).toBe(true);
+      expect(snack.dismiss).not.toHaveBeenCalled();
     });
 
     it('« Activer » puis déconnexion en cours au résultat : aucun message', async () => {
@@ -413,28 +432,29 @@ describe('push-auto-enable', () => {
       expect(openPushResult).not.toHaveBeenCalled();
     });
 
-    it('résultat fermé puis déconnexion : plus rien à fermer', async () => {
-      const { injector, resultRef, snack, isAuthenticated } = setup();
+    it('résultat fermé puis déconnexion : veilleur détruit, signal intact', async () => {
+      const { injector, resultRef, isAuthenticated } = setup();
       await handlePromptAnswer(injector, Promise.resolve('granted'));
       TestBed.tick();
+      const closeOn = vi.mocked(openPushResult).mock.calls[0][2];
       resultRef.close();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(snack.dismiss).not.toHaveBeenCalled();
+      expect(closeOn?.aborted).toBe(false);
     });
 
-    it('fermée puis déconnexion : plus rien à fermer', async () => {
-      const { push, fallbackRef, snack, isAuthenticated } =
-        await openFallback();
+    it('fermée puis déconnexion : veilleur détruit, signal intact', async () => {
+      const { push, fallbackRef, isAuthenticated } = await openFallback();
       TestBed.tick();
+      const closeOn = vi.mocked(openPushFallbackPrompt).mock.calls[0][1];
       fallbackRef.close();
 
       isAuthenticated.set(false);
       TestBed.tick();
 
-      expect(snack.dismiss).not.toHaveBeenCalled();
+      expect(closeOn?.aborted).toBe(false);
       expect(push.enable).not.toHaveBeenCalled();
     });
   });

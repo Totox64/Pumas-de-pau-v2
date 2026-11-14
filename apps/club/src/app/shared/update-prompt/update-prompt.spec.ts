@@ -5,24 +5,8 @@ import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { LOAD_UPDATE_PROMPT } from '../../core/pwa/app-update.service';
 import { SnackService } from '../snack-bar/snack.service';
+import { snackButton } from '../snack-bar/testing';
 import { openUpdatePrompt } from './update-prompt';
-
-/** Waits for the snack-bar to render, then returns the named button. */
-function button(name: string): Promise<HTMLButtonElement> {
-  return vi.waitFor(() => {
-    const found = Array.from(
-      document.querySelectorAll<HTMLButtonElement>(
-        'mat-snack-bar-container button',
-      ),
-    ).find(
-      (candidate) =>
-        candidate.textContent?.trim() === name ||
-        candidate.getAttribute('aria-label') === name,
-    );
-    if (!found) throw new Error(`Button not found: ${name}`);
-    return found;
-  });
-}
 
 describe('openUpdatePrompt', () => {
   afterEach(() => TestBed.inject(SnackService).dismiss());
@@ -39,7 +23,7 @@ describe('openUpdatePrompt', () => {
     const show = vi.spyOn(TestBed.inject(SnackService), 'show');
     openUpdatePrompt(TestBed.inject(Injector), 'new-version');
 
-    await button('Recharger');
+    await snackButton('Recharger');
 
     expect(
       document.querySelector('mat-snack-bar-container')?.textContent,
@@ -50,7 +34,7 @@ describe('openUpdatePrompt', () => {
   it('porte le style de la charte', async () => {
     openUpdatePrompt(TestBed.inject(Injector), 'new-version');
 
-    await button('Recharger');
+    await snackButton('Recharger');
 
     const el = document.querySelector('mat-snack-bar-container');
     expect(el?.classList).toContain('app-snack-panel');
@@ -61,7 +45,7 @@ describe('openUpdatePrompt', () => {
   it('dit que le rechargement est nécessaire quand la version est irrécupérable', async () => {
     openUpdatePrompt(TestBed.inject(Injector), 'unrecoverable');
 
-    await button('Recharger');
+    await snackButton('Recharger');
 
     const text = document.querySelector('mat-snack-bar-container')?.textContent;
     expect(text).toContain("L'application doit être rechargée");
@@ -73,7 +57,7 @@ describe('openUpdatePrompt', () => {
       openUpdatePrompt(TestBed.inject(Injector), 'new-version'),
     );
 
-    (await button('Recharger')).click();
+    (await snackButton('Recharger')).click();
 
     await expect(reload).resolves.toBeUndefined();
   });
@@ -83,7 +67,7 @@ describe('openUpdatePrompt', () => {
       openUpdatePrompt(TestBed.inject(Injector), 'new-version').pipe(toArray()),
     );
 
-    (await button('Fermer')).click();
+    (await snackButton('Fermer')).click();
 
     await expect(requests).resolves.toEqual([]);
   });
