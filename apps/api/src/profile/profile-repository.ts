@@ -1,5 +1,6 @@
 import type { GuardianDto } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
+import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
 import {
   EmailAlreadyUsedError,
   UPDATED_AT,
@@ -89,15 +90,18 @@ export class ProfileRepository {
 
   /**
    * Bumping `session_generation` is part of this method's contract: it revokes
-   * every session of the account (DT-046), in the same UPDATE for atomicity.
+   * every session of the account (DT-046), and deleting the pending reset
+   * request and link (DF-020), in the same batch for atomicity.
    */
   async setPassword(userId: string, password: StoredPassword): Promise<void> {
-    await this.db
-      .prepare(
-        `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
-      )
-      .bind(password.hash, password.salt, password.iterations, userId)
-      .run();
+    await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
+        )
+        .bind(password.hash, password.salt, password.iterations, userId),
+      ...passwordResetCleanupStatements(this.db, userId),
+    ]);
   }
 
   /**

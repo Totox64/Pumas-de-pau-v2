@@ -4,6 +4,7 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
 
@@ -521,6 +522,53 @@ describe('PUT /profil/mot-de-passe', () => {
     expect((await b('/api/profil')).status).toBe(200);
     expect(await tryLogin(h, 'password123')).toBe(200);
     expect(await tryLogin(h, 'nouveau-mdp-1')).toBe(401);
+  });
+
+  const seedReset = async (h: ReturnType<typeof harness>, userId: string) => {
+    const resets = new PasswordResetRepository(h.db as unknown as D1Database);
+    const now = Date.now();
+    await resets.createLink({
+      userId,
+      tokenHash: 'hash-1',
+      now: new Date(now).toISOString(),
+      expiresAt: new Date(now + 60_000).toISOString(),
+    });
+    await resets.recordRequest('sophie@x.fr', new Date(now).toISOString());
+  };
+
+  it('changement réussi : demande et lien du compte supprimés, 204 et rotation inchangés', async () => {
+    const h = harness();
+    const id = await seed(h);
+    const a = await login(h);
+    await seedReset(h, id);
+    const oldCookie = a.cookie();
+
+    const res = await put(a, {
+      currentPassword: 'password123',
+      newPassword: 'nouveau-mdp-1',
+    });
+
+    expect(res.status).toBe(204);
+    expect(a.cookie()).not.toBe(oldCookie);
+    expect((await a('/api/profil')).status).toBe(200);
+    expect(h.db.passwordResetRequests).toHaveLength(0);
+    expect(h.db.passwordResetLinks).toHaveLength(0);
+  });
+
+  it('mot de passe actuel refusé (403) : demande et lien intacts', async () => {
+    const h = harness();
+    const id = await seed(h);
+    const a = await login(h);
+    await seedReset(h, id);
+
+    const res = await put(a, {
+      currentPassword: 'faux-mot-de-passe',
+      newPassword: 'nouveau-mdp-1',
+    });
+
+    expect(res.status).toBe(403);
+    expect(h.db.passwordResetRequests).toHaveLength(1);
+    expect(h.db.passwordResetLinks).toHaveLength(1);
   });
 
   it('nouveau mot de passe de 7 caractères : 400', async () => {

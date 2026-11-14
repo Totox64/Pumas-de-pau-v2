@@ -219,6 +219,24 @@ describe('Login (écran connexion — US-001)', () => {
     expect(compiled.querySelector('a[routerLink="/register"]')).toBeTruthy();
   });
 
+  it('propose « Mot de passe oublié ? » après le champ mot de passe et avant « Se connecter »', () => {
+    const { fixture } = setup();
+    const el = fixture.nativeElement as HTMLElement;
+    const link = el.querySelector(
+      'a[routerLink="/mot-de-passe-oublie"]',
+    ) as HTMLElement;
+    const password = el.querySelector('input[type="password"]') as HTMLElement;
+    const submit = el.querySelector('button[type="submit"]') as HTMLElement;
+    expect(link.textContent).toContain('Mot de passe oublié ?');
+    expect(
+      password.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(el.textContent).toContain("Pas encore de compte ? S'inscrire");
+  });
+
   it("utilise l'en-tête de page, sans titre de carte", () => {
     const { fixture } = setup();
     const titles = (fixture.nativeElement as HTMLElement).querySelectorAll(

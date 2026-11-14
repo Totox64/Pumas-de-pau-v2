@@ -17,6 +17,7 @@ import {
   AccountEditDialog,
   type AccountEditDialogData,
 } from './account-edit-dialog';
+import { PasswordResetLinkDialog } from './password-reset-link-dialog';
 
 const ACCOUNT: AccountDto = {
   id: 'a',
@@ -32,6 +33,8 @@ const ACCOUNT: AccountDto = {
   diplomas: [],
   createdAt: '',
   updatedAt: '',
+  passwordResetRequestedAt: null,
+  passwordResetLinkExpiresAt: null,
 };
 
 function setup(
@@ -266,5 +269,386 @@ describe('AccountEditDialog', () => {
     expect(banner?.textContent).toContain('Fermer et recharger la liste');
     (banner?.querySelector('button') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+});
+
+describe('AccountEditDialog — zone « Mot de passe »', () => {
+  const REQUESTED = '2026-11-14T09:32:00.000Z';
+  const EXPIRES = '2026-11-15T13:05:00.000Z';
+  const LINK_URL = '/api/users/a/password-reset-link';
+  const zone = (el: HTMLElement) =>
+    el.querySelector('[data-testid="password-zone"]') as HTMLElement | null;
+  const state = (el: HTMLElement) =>
+    zone(el)
+      ?.querySelector('[data-testid="password-state"]')
+      ?.textContent?.trim();
+  const createButton = (el: HTMLElement) =>
+    zone(el)?.querySelector('button') as HTMLButtonElement;
+  const REQUEST_URL = '/api/users/a/password-reset-request';
+  const dismissButton = (el: HTMLElement) =>
+    zone(el)?.querySelector(
+      '[data-testid="dismiss-request"]',
+    ) as HTMLButtonElement | null;
+
+  it('présente la zone et le bouton pour tout compte, y compris le sien', () => {
+    for (const isSelf of [false, true]) {
+      TestBed.resetTestingModule();
+      const { el } = setup(isSelf);
+      expect(zone(el)?.querySelector('h3')?.textContent?.trim()).toBe(
+        'Mot de passe',
+      );
+      expect(createButton(el).textContent?.trim()).toBe(
+        'Créer un lien de réinitialisation',
+      );
+      expect(createButton(el).disabled).toBe(false);
+    }
+  });
+
+  it('demande en attente : ligne « Demande de réinitialisation reçue le… »', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    expect(state(el)).toContain(
+      'Demande de réinitialisation reçue le 14/11/2026 à 10:32.',
+    );
+    expect(
+      zone(el)?.querySelector('[data-testid="password-state"] mat-icon')
+        ?.textContent,
+    ).toContain('info');
+  });
+
+  it('lien valable sans demande : ligne « Un lien de réinitialisation est valable jusqu’au… »', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    expect(state(el)).toContain(
+      "Un lien de réinitialisation est valable jusqu'au 15/11/2026 à 14:05.",
+    );
+    expect(
+      zone(el)?.querySelector('[data-testid="password-state"] mat-icon')
+        ?.textContent,
+    ).toContain('schedule');
+  });
+
+  it('demande et lien : seule la ligne de demande ; ni l’un ni l’autre : pas de ligne d’état', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    expect(state(el)).toContain('Demande de réinitialisation reçue le');
+    expect(zone(el)?.textContent).not.toContain('est valable');
+    TestBed.resetTestingModule();
+    const { el: none } = setup();
+    expect(zone(none)).not.toBeNull();
+    expect(none.querySelector('[data-testid="password-state"]')).toBeNull();
+  });
+
+  it('crée le lien en un appel, bouton désactivé pendant l’appel, sans enregistrer le formulaire', () => {
+    const { fixture, http, el } = setup(false, vi.fn());
+    createButton(el).click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: LINK_URL });
+    expect(createButton(el).disabled).toBe(true);
+    createButton(el).click();
+    http.expectNone({ method: 'POST', url: LINK_URL });
+    http.expectNone({ method: 'PUT', url: '/api/users/a' });
+    req.flush({ token: 'jeton', expiresAt: EXPIRES });
+    fixture.detectChanges();
+    expect(createButton(el).disabled).toBe(false);
+  });
+
+  it('succès : ouvre le dialogue du lien, émet l’échéance et passe la ligne d’état au lien valable', () => {
+    const open = vi.fn();
+    const { fixture, http, el } = setup(false, open, {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    const emitted: string[] = [];
+    fixture.componentInstance.resetLinkCreated.subscribe((e) =>
+      emitted.push(e),
+    );
+    createButton(el).click();
+    http.expectOne({ method: 'POST', url: LINK_URL }).flush({
+      token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+      expiresAt: EXPIRES,
+    });
+    fixture.detectChanges();
+    expect(open).toHaveBeenCalledWith(
+      PasswordResetLinkDialog,
+      expect.objectContaining({
+        data: {
+          firstName: 'Sophie',
+          lastName: 'Bidegain',
+          token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+          expiresAt: EXPIRES,
+        },
+        width: '520px',
+        disableClose: true,
+        autoFocus: '[cdkFocusInitial]',
+        panelClass: 'account-edit-dialog',
+      }),
+    );
+    expect(emitted).toEqual([EXPIRES]);
+    expect(state(el)).toContain(
+      "Un lien de réinitialisation est valable jusqu'au 15/11/2026 à 14:05.",
+    );
+  });
+
+  it('compte supprimé entre-temps (404 USER_NOT_FOUND) : bandeau existant du compte disparu', () => {
+    const open = vi.fn();
+    const { fixture, http, el } = setup(false, open);
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'USER_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Ce compte n’existe plus',
+    );
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('autre échec : alerte « Le lien n’a pas pu être créé. Réessayez. » dans la zone, bouton réactivé', () => {
+    const { fixture, http, el } = setup();
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "Le lien n'a pas pu être créé. Réessayez.",
+    );
+    expect(createButton(el).disabled).toBe(false);
+  });
+
+  it('« Ignorer la demande » : bouton texte présent seulement avec une demande en attente', () => {
+    const { el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    const button = dismissButton(el);
+    expect(button?.textContent?.trim()).toBe('Ignorer la demande');
+    expect(button?.hasAttribute('mat-button')).toBe(true);
+    expect(button?.disabled).toBe(false);
+    TestBed.resetTestingModule();
+    const { el: linkOnly } = setup(false, vi.fn(), {
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    expect(dismissButton(linkOnly)).toBeNull();
+  });
+
+  it('ignore la demande en un appel, bouton désactivé pendant l’appel, sans enregistrer le formulaire', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
+    expect(dismissButton(el)?.disabled).toBe(true);
+    dismissButton(el)?.click();
+    http.expectNone({ method: 'DELETE', url: REQUEST_URL });
+    http.expectNone({ method: 'PUT', url: '/api/users/a' });
+    http.expectNone({ method: 'POST', url: LINK_URL });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('succès sans lien valable : plus de ligne d’état ni de bouton, la page est prévenue', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    let dismissed = 0;
+    fixture.componentInstance.resetRequestDismissed.subscribe(
+      () => dismissed++,
+    );
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="password-state"]')).toBeNull();
+    expect(dismissButton(el)).toBeNull();
+    expect(dismissed).toBe(1);
+    expect(createButton(el).textContent?.trim()).toBe(
+      'Créer un lien de réinitialisation',
+    );
+  });
+
+  it('succès avec un lien encore valable : la ligne d’état passe au lien valable', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+      passwordResetLinkExpiresAt: EXPIRES,
+    });
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(state(el)).toContain(
+      "Un lien de réinitialisation est valable jusqu'au 15/11/2026 à 14:05.",
+    );
+  });
+
+  it('ignorer, compte supprimé entre-temps (404 USER_NOT_FOUND) : bandeau existant du compte disparu', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(
+        { error: { code: 'USER_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
+      'Ce compte n’existe plus',
+    );
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('ignorer, autre échec : alerte « La demande n’a pas pu être ignorée. Réessayez. » dans la zone, bouton réactivé', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    let dismissed = 0;
+    fixture.componentInstance.resetRequestDismissed.subscribe(
+      () => dismissed++,
+    );
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "La demande n'a pas pu être ignorée. Réessayez.",
+    );
+    expect(dismissButton(el)?.disabled).toBe(false);
+    expect(state(el)).toContain('Demande de réinitialisation reçue le');
+    expect(dismissed).toBe(0);
+  });
+
+  it('ignorer en échec puis lien créé : l’alerte « ignorer » disparaît avec sa cause', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    createButton(el).click();
+    http.expectOne({ method: 'POST', url: LINK_URL }).flush({
+      token: 'q7Yt2mXc9LrB4nVd0sKfJ8hWg3ZpEa6uTiNoRy1Qx5M',
+      expiresAt: EXPIRES,
+    });
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('lien en échec puis demande ignorée : l’alerte « lien » disparaît avec sa cause', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    createButton(el).click();
+    http
+      .expectOne({ method: 'POST', url: LINK_URL })
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+        { status: 500, statusText: 'Server Error' },
+      );
+    fixture.detectChanges();
+    dismissButton(el)?.click();
+    http
+      .expectOne({ method: 'DELETE', url: REQUEST_URL })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(zone(el)?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('demande ignorée : le focus passe sur « Créer un lien de réinitialisation »', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    document.body.appendChild(el);
+    try {
+      dismissButton(el)?.focus();
+      dismissButton(el)?.click();
+      // Rendered while the call is pending, as in a browser: "create" is
+      // disabled until the response.
+      fixture.detectChanges();
+      expect(createButton(el).disabled).toBe(true);
+      http
+        .expectOne({ method: 'DELETE', url: REQUEST_URL })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(createButton(el));
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('pendant « Ignorer la demande », « Créer un lien » est désactivé et ne part pas', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
+    expect(createButton(el).disabled).toBe(true);
+    // Calls the handler directly: a native click on a disabled button would
+    // never reach it, leaving the method's own guard untested.
+    fixture.componentInstance['createResetLink']();
+    http.expectNone({ method: 'POST', url: LINK_URL });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(createButton(el).disabled).toBe(false);
+  });
+
+  it('pendant la création du lien, « Ignorer la demande » est désactivé et ne part pas', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    createButton(el).click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: LINK_URL });
+    expect(dismissButton(el)?.disabled).toBe(true);
+    fixture.componentInstance['dismissResetRequest']();
+    http.expectNone({ method: 'DELETE', url: REQUEST_URL });
+    req.flush(
+      { error: { code: 'INTERNAL_ERROR', message: 'x' } },
+      { status: 500, statusText: 'Server Error' },
+    );
+    fixture.detectChanges();
+    expect(dismissButton(el)?.disabled).toBe(false);
+  });
+
+  it('dialogue fermé pendant « Ignorer la demande » : la réponse ne touche plus la vue détruite', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), {
+      passwordResetRequestedAt: REQUESTED,
+    });
+    dismissButton(el)?.click();
+    const req = http.expectOne({ method: 'DELETE', url: REQUEST_URL });
+    fixture.destroy();
+    // Observable and synchronous: touching the destroyed view would first
+    // warn NG0953 (emit on a destroyed output), then raise NG0911
+    // asynchronously (afterNextRender), which RxJS reports out of band.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

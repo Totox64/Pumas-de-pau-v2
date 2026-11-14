@@ -1,4 +1,17 @@
-import { Component, ViewEncapsulation, inject, signal } from '@angular/core';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  ViewEncapsulation,
+  afterNextRender,
+  computed,
+  inject,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
@@ -23,6 +36,7 @@ import {
   AUTH_ERROR_CODES,
   ROLES,
   ageAt,
+  formatClubDateTime,
   validBirthDate,
   type AccountDto,
   type CategoryDto,
@@ -35,7 +49,12 @@ import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
+import {
+  PasswordResetLinkDialog,
+  type PasswordResetLinkDialogData,
+} from './password-reset-link-dialog';
 
 export interface AccountEditDialogData {
   readonly account: AccountDto;
@@ -79,6 +98,10 @@ function integerOrNull(
  * `LICENCE_ALREADY_USED`, `NOT_FOUND`) or in a banner (`LAST_ADMIN_FORBIDDEN`,
  * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input is never lost.
  *
+ * "Mot de passe" zone (design screen 06, DF-020), independent of the form:
+ * creates a reset link without saving, then opens the link dialog over this
+ * one; or dismisses a pending request without creating a link.
+ *
  * `encapsulation: None`: the charter corner styles the Material dialog
  * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
  * component's view; its styles ship with this lazy dialog instead of the
@@ -108,7 +131,27 @@ export class AccountEditDialog {
     );
   private readonly dialog = inject(MatDialog);
   private readonly accountsService = inject(AccountsService);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
+  /** Below 960 px (shell compact format): the link dialog opens full screen. */
+  private readonly isCompact = toSignal(
+    inject(BreakpointObserver)
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  /** Emits the new link's `expiresAt` as soon as a link is created. */
+  readonly resetLinkCreated = output<string>();
+  /** Emits as soon as the pending request is dismissed. */
+  readonly resetRequestDismissed = output<void>();
+
+  // `read: ElementRef`: on a Material button the template reference would
+  // otherwise resolve to the `MatButton` component, not the element.
+  private readonly createResetLinkButton = viewChild('createResetLinkButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
 
   protected readonly roles = ROLES;
   protected readonly roleLabel = roleLabel;
@@ -122,6 +165,45 @@ export class AccountEditDialog {
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
+  private readonly resetRequestedAt = signal(
+    this.data.account.passwordResetRequestedAt,
+  );
+  private readonly resetLinkExpiresAt = signal(
+    this.data.account.passwordResetLinkExpiresAt,
+  );
+  protected readonly creatingResetLink = signal(false);
+  protected readonly resetLinkFailed = signal(false);
+  protected readonly hasResetRequest = computed(
+    () => this.resetRequestedAt() !== null,
+  );
+  protected readonly dismissingResetRequest = signal(false);
+  protected readonly dismissResetRequestFailed = signal(false);
+  /** Both actions act on the same request: one call at a time, so a late
+   * response never lands behind the link dialog or revives a stale alert. */
+  protected readonly resetActionPending = computed(
+    () => this.creatingResetLink() || this.dismissingResetRequest(),
+  );
+  /** State line of the "Mot de passe" zone: a pending request wins over a
+   * still valid link (it is necessarily more recent); neither → no line. */
+  protected readonly passwordState = computed(() => {
+    const requestedAt = this.resetRequestedAt();
+    if (requestedAt) {
+      return {
+        kind: 'request',
+        icon: 'info',
+        text: `Demande de réinitialisation reçue le ${formatClubDateTime(requestedAt)}.`,
+      };
+    }
+    const expiresAt = this.resetLinkExpiresAt();
+    if (expiresAt) {
+      return {
+        kind: 'link',
+        icon: 'schedule',
+        text: `Un lien de réinitialisation est valable jusqu'au ${formatClubDateTime(expiresAt)}.`,
+      };
+    }
+    return null;
+  });
   protected readonly banner = signal<{
     tone: 'error' | 'info';
     title: string;
@@ -223,6 +305,99 @@ export class AccountEditDialog {
   private accountFailed(err: unknown): void {
     this.saving.set(false);
     this.showError(apiErrorCode(err));
+  }
+
+  /** `POST /users/:id/password-reset-link`, without confirmation (creating a
+   * link does not change the password) and without saving the form. */
+  protected createResetLink(): void {
+    if (this.resetActionPending()) return;
+    this.creatingResetLink.set(true);
+    this.resetLinkFailed.set(false);
+    this.accountsService
+      .createPasswordResetLink(this.data.account.id)
+      .subscribe({
+        next: ({ token, expiresAt }) => {
+          this.creatingResetLink.set(false);
+          // The request is gone: a pending "dismiss" alert has no cause left.
+          this.dismissResetRequestFailed.set(false);
+          this.resetRequestedAt.set(null);
+          this.resetLinkExpiresAt.set(expiresAt);
+          this.resetLinkCreated.emit(expiresAt);
+          this.openResetLink({
+            firstName: this.data.account.firstName,
+            lastName: this.data.account.lastName,
+            token,
+            expiresAt,
+          });
+        },
+        error: (err: unknown) => {
+          this.creatingResetLink.set(false);
+          if (apiErrorCode(err) === AUTH_ERROR_CODES.USER_NOT_FOUND) {
+            this.showError(AUTH_ERROR_CODES.USER_NOT_FOUND);
+          } else {
+            this.resetLinkFailed.set(true);
+          }
+        },
+      });
+  }
+
+  /** `DELETE /users/:id/password-reset-request`, without confirmation and
+   * without saving the form: a still valid link stays valid. */
+  protected dismissResetRequest(): void {
+    if (this.resetActionPending()) return;
+    this.dismissingResetRequest.set(true);
+    this.dismissResetRequestFailed.set(false);
+    this.accountsService
+      .dismissPasswordResetRequest(this.data.account.id)
+      .subscribe({
+        next: () => {
+          // The request is not cancelled when the dialog closes (the DELETE
+          // still goes through); a closed dialog has no view left to update.
+          if (this.destroyRef.destroyed) return;
+          this.dismissingResetRequest.set(false);
+          this.resetLinkFailed.set(false);
+          this.resetRequestedAt.set(null);
+          this.resetRequestDismissed.emit();
+          // The focused "dismiss" button leaves the DOM: keep keyboard and
+          // screen-reader users in the zone instead of falling to <body>.
+          // After the next render: until then "create" is still disabled
+          // (`resetActionPending`) and a disabled button cannot take focus.
+          afterNextRender(
+            () => this.createResetLinkButton()?.nativeElement.focus(),
+            { injector: this.injector },
+          );
+        },
+        error: (err: unknown) => {
+          this.dismissingResetRequest.set(false);
+          if (apiErrorCode(err) === AUTH_ERROR_CODES.USER_NOT_FOUND) {
+            this.showError(AUTH_ERROR_CODES.USER_NOT_FOUND);
+          } else {
+            this.dismissResetRequestFailed.set(true);
+          }
+        },
+      });
+  }
+
+  /** 520 px pinned near the top on desktop, full screen in compact (as this
+   * dialog). */
+  private openResetLink(data: PasswordResetLinkDialogData): void {
+    const compact = this.isCompact();
+    this.dialog.open<PasswordResetLinkDialog, PasswordResetLinkDialogData>(
+      PasswordResetLinkDialog,
+      {
+        data,
+        width: compact ? '100vw' : '520px',
+        maxWidth: '100vw',
+        height: compact ? '100dvh' : undefined,
+        ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
+        panelClass: 'account-edit-dialog',
+        // "Fermer" is the only way out: the link can never be shown again.
+        disableClose: true,
+        // On "Copier le lien": the readonly input would scroll to its end and
+        // hide the domain.
+        autoFocus: '[cdkFocusInitial]',
+      },
+    );
   }
 
   protected askDelete(): void {

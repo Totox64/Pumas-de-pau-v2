@@ -4,8 +4,9 @@
 Un socle Web Push par appareil : l'application tente d'activer les
 notifications de l'appareil à chaque connexion réussie, le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
-contenu via une file d'envoi D1 vidée par un Cron Trigger ; trois émetteurs
-métier l'utilisent : « nouveau compte » (vers les `bureau-admin`),
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; quatre émetteurs
+métier l'utilisent : « nouveau compte » et « mot de passe oublié » (vers les
+`bureau-admin`),
 « Officiels à valider » (vers les `officiel-admin`) et « Match à pourvoir »
 (vers les officiels éligibles).
 
@@ -477,6 +478,23 @@ aussi.
   loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
   que `sendPush`).
 
+### Émetteur « mot de passe oublié » (`apps/api/src/auth/password-reset-notification.ts`)
+`notifyBoardOfPasswordResetRequest(env)` prévient les `bureau-admin` qu'un
+membre signale un mot de passe oublié (DF-020). Appelé via `runInBackground`
+par `POST /auth/password-reset/request` **uniquement quand une demande a été
+enregistrée** ; la réponse `202` n'en dépend jamais. Il partage avec
+« nouveau compte » la logique commune `notifyBoard`
+(`apps/api/src/auth/board-notification.ts` : résolution des `bureau-admin`
+avant la fenêtre, fenêtre KV, `sendPush`, jamais de rejet).
+- **Payload fixe et anonyme** : type `mot-de-passe-oublie`, titre « Mot de
+  passe oublié », corps « Un membre demande à réinitialiser son mot de passe.
+  Créez-lui un lien depuis la page Comptes. », `url`
+  `accountsUrl('mot-de-passe-oublie')` (`/comptes?filtre=mot-de-passe-oublie`).
+  Rien du demandeur n'entre dans le payload, la clé KV ni les logs.
+- **Fenêtre de 10 min propre à ce type** : clé KV
+  `push-mot-de-passe-oublie:dernier-envoi`, distincte de celle de « nouveau
+  compte » (`PASSWORD_RESET_MIN_INTERVAL_MS`) ; même dégradation.
+
 ### Émetteurs du volet officiels (DF-010, DT-042)
 Deux émetteurs dans `apps/api/src/evenements/`, même posture que le précédent
 (contenu sans titre libre, lancés via `runInBackground`, jamais rejetés,
@@ -603,9 +621,10 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
-- **Trois émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009),
-  « Officiels à valider » (`officiel-admin`) et « Match à pourvoir »
-  (officiels éligibles), ces deux derniers étant ceux de DF-010 ; tous passent
+- **Quatre émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009),
+  « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
+  (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
+  derniers étant ceux de DF-010 ; tous passent
   par la file. L'auto-test `POST /push/test` n'utilise pas la file
   (`sendToSubscriptions`, envoi direct).
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
@@ -678,6 +697,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   (activation à la connexion, désabonnement, garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
   (notification du bureau à l'inscription, premier émetteur),
+  [DF-020](../decisions/decisions-fonctionnelles.md#df-020-mot-de-passe-oublié--lien-de-réinitialisation-remis-par-le-bureau)
+  (notification « mot de passe oublié »),
   [DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)
   (règle de contenu prolongée),
   [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
@@ -723,7 +744,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`sendPush`, `drainOutbox`), `apps/api/src/push/outbox.ts` (dépôt,
   réclamation, solde, purge, backoff), `apps/api/src/push/transport.ts`
   (`PushNotification`, `deliver`, `sendToSubscriptions`),
-  `apps/api/src/scheduled.ts` (handler Cron), `apps/api/src/main.ts`
+  `apps/api/src/auth/board-notification.ts` et
+  `apps/api/src/auth/password-reset-notification.ts` (émetteurs vers le
+  bureau), `apps/api/src/scheduled.ts` (handler Cron), `apps/api/src/main.ts`
   (export `fetch` + `scheduled`), `apps/api/src/testing/fake-bindings.ts`
   (D1 factice de la file),
   `apps/api/src/bindings.ts` (bindings VAPID), `apps/api/wrangler.toml`,

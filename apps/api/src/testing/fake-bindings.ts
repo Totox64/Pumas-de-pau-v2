@@ -16,6 +16,7 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * PRIMARY KEY(user_guardians.user_id, position),
  * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
+ * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
@@ -37,6 +38,16 @@ export interface UserRow {
   session_generation: number;
   created_at: string;
   updated_at: string;
+}
+interface PasswordResetRequestRow {
+  user_id: string;
+  requested_at: string;
+}
+interface PasswordResetLinkRow {
+  user_id: string;
+  token_hash: string;
+  expires_at: string;
+  created_at: string;
 }
 interface UserRoleRow {
   user_id: string;
@@ -161,7 +172,7 @@ function now(): string {
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
  * callers read it (match_officials validation, push outbox enqueue,
- * guardians purge);
+ * guardians purge, password reset);
  * elsewhere it is omitted.
  */
 interface FakeRunResult {
@@ -175,6 +186,8 @@ export class FakeD1Database {
   readonly userTeams: UserTeamRow[] = [];
   readonly categories: CategoryRow[] = [];
   readonly partners: PartnerRow[] = [];
+  readonly passwordResetRequests: PasswordResetRequestRow[] = [];
+  readonly passwordResetLinks: PasswordResetLinkRow[] = [];
   readonly teams: TeamRow[] = [];
   readonly players: PlayerRow[] = [];
   readonly events: EventRow[] = [];
@@ -239,8 +252,41 @@ export class FakeStatement {
     if (sql.startsWith('SELECT * FROM users WHERE email = ?')) {
       return (db.users.find((r) => r.email === a[0]) ?? null) as T | null;
     }
+    if (
+      sql.startsWith(
+        'SELECT l.user_id AS user_id, u.email AS email FROM password_reset_links',
+      )
+    ) {
+      const [tokenHash, at] = a as [string, string];
+      const link = db.passwordResetLinks.find(
+        (r) => r.token_hash === tokenHash && r.expires_at > at,
+      );
+      const user = link && db.users.find((u) => u.id === link.user_id);
+      return (
+        user ? { user_id: user.id, email: user.email } : null
+      ) as T | null;
+    }
     if (sql.startsWith('SELECT * FROM users WHERE id = ?')) {
       return (db.users.find((r) => r.id === a[0]) ?? null) as T | null;
+    }
+    if (
+      sql.startsWith(
+        'SELECT requested_at FROM password_reset_requests WHERE user_id = ?',
+      )
+    ) {
+      const row = db.passwordResetRequests.find((r) => r.user_id === a[0]);
+      return (row ? { requested_at: row.requested_at } : null) as T | null;
+    }
+    if (
+      sql.startsWith(
+        'SELECT expires_at FROM password_reset_links WHERE user_id = ? AND expires_at > ?',
+      )
+    ) {
+      const [userId, at] = a as [string, string];
+      const row = db.passwordResetLinks.find(
+        (r) => r.user_id === userId && r.expires_at > at,
+      );
+      return (row ? { expires_at: row.expires_at } : null) as T | null;
     }
     if (sql.startsWith('SELECT session_generation FROM users WHERE id = ?')) {
       const row = db.users.find((r) => r.id === a[0]);
@@ -621,6 +667,25 @@ export class FakeStatement {
         });
       return { results: rows as T[] };
     }
+    if (
+      sql.startsWith(
+        'SELECT user_id, requested_at FROM password_reset_requests',
+      )
+    ) {
+      return {
+        results: db.passwordResetRequests.map((r) => ({ ...r })) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, expires_at FROM password_reset_links WHERE expires_at > ?',
+      )
+    ) {
+      const rows = db.passwordResetLinks
+        .filter((r) => r.expires_at > (a[0] as string))
+        .map((r) => ({ user_id: r.user_id, expires_at: r.expires_at }));
+      return { results: rows as T[] };
+    }
     throw new Error(`FakeD1.all: requête non gérée: ${sql}`);
   }
 
@@ -684,6 +749,33 @@ export class FakeStatement {
       }
       return { success: true };
     }
+    // Consumption of a reset link: must be tested before the plain password
+    // update below, which shares its prefix.
+    if (
+      sql.startsWith(
+        "UPDATE users SET password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = (SELECT user_id FROM password_reset_links",
+      )
+    ) {
+      const [hash, salt, iterations, tokenHash, at] = a as [
+        string,
+        string,
+        number,
+        string,
+        string,
+      ];
+      const link = db.passwordResetLinks.find(
+        (r) => r.token_hash === tokenHash && r.expires_at > at,
+      );
+      const row = link && db.users.find((r) => r.id === link.user_id);
+      if (row) {
+        row.password_hash = hash;
+        row.password_salt = salt;
+        row.password_iterations = iterations;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
     if (sql.startsWith('UPDATE users SET password_hash = ?')) {
       const [hash, salt, iterations, id] = a as [
         string,
@@ -746,6 +838,8 @@ export class FakeStatement {
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.userGuardians, (r) => r.user_id === id);
+      removeAll(db.passwordResetRequests, (r) => r.user_id === id);
+      removeAll(db.passwordResetLinks, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
       // push_outbox cascades both from users (user_id) and from the deleted
       // subscriptions (endpoint), which may carry rows enqueued for another
@@ -761,6 +855,90 @@ export class FakeStatement {
         (r) => r.user_id === id || endpoints.has(r.endpoint),
       );
       return { success: true };
+    }
+    // ── password reset (DT-059) ─────────────────────────────────────────────
+    if (sql.startsWith('INSERT INTO password_reset_requests')) {
+      const [requestedAt, email] = a as [string, string];
+      const user = db.users.find((r) => r.email === email);
+      if (!user) return { success: true, meta: { changes: 0 } };
+      const existing = db.passwordResetRequests.find(
+        (r) => r.user_id === user.id,
+      );
+      if (existing) existing.requested_at = requestedAt;
+      else
+        db.passwordResetRequests.push({
+          user_id: user.id,
+          requested_at: requestedAt,
+        });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (sql.startsWith('INSERT INTO password_reset_links')) {
+      const [tokenHash, expiresAt, createdAt, userId] = a as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      if (!db.users.some((r) => r.id === userId)) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      const existing = db.passwordResetLinks.find((r) => r.user_id === userId);
+      if (existing) {
+        existing.token_hash = tokenHash;
+        existing.expires_at = expiresAt;
+        existing.created_at = createdAt;
+      } else {
+        db.passwordResetLinks.push({
+          user_id: userId,
+          token_hash: tokenHash,
+          expires_at: expiresAt,
+          created_at: createdAt,
+        });
+      }
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (
+      sql.startsWith('DELETE FROM password_reset_links WHERE expires_at <= ?')
+    ) {
+      const before = db.passwordResetLinks.length;
+      removeAll(db.passwordResetLinks, (r) => r.expires_at <= (a[0] as string));
+      return {
+        success: true,
+        meta: { changes: before - db.passwordResetLinks.length },
+      };
+    }
+    if (
+      sql.startsWith('DELETE FROM password_reset_links WHERE token_hash = ?')
+    ) {
+      removeAll(db.passwordResetLinks, (r) => r.token_hash === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('DELETE FROM password_reset_links WHERE user_id = ?')) {
+      removeAll(db.passwordResetLinks, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM password_reset_requests WHERE user_id = (SELECT user_id FROM password_reset_links',
+      )
+    ) {
+      const [tokenHash, at] = a as [string, string];
+      const link = db.passwordResetLinks.find(
+        (r) => r.token_hash === tokenHash && r.expires_at > at,
+      );
+      if (link)
+        removeAll(db.passwordResetRequests, (r) => r.user_id === link.user_id);
+      return { success: true };
+    }
+    if (
+      sql.startsWith('DELETE FROM password_reset_requests WHERE user_id = ?')
+    ) {
+      const before = db.passwordResetRequests.length;
+      removeAll(db.passwordResetRequests, (r) => r.user_id === a[0]);
+      return {
+        success: true,
+        meta: { changes: before - db.passwordResetRequests.length },
+      };
     }
     // ── user_guardians ──────────────────────────────────────────────────────
     if (sql.startsWith('DELETE FROM user_guardians WHERE user_id = ?')) {

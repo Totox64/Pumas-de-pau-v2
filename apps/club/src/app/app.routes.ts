@@ -13,8 +13,9 @@ import { roleGuard } from './core/auth/role.guard';
  *   without a role to `/en-attente`.
  * - `/en-attente` ("waiting for access" banner): logged-in accounts without
  *   a role only (`awaitingAccessGuard`).
- * - `/login`, `/register`: visitors only (`guestGuard`), a logged-in user is
- *   sent to the `retour` page when it is safe (DT-039), to `/` otherwise.
+ * - `/login`, `/register`, `/mot-de-passe-oublie`: visitors only
+ *   (`guestGuard`), a logged-in user is sent to the `retour` page when it is
+ *   safe (DT-039), to `/` otherwise.
  * - `/installation` (PWA guide, DT-037): public.
  * - `/profil` (self-service profile) and `/notifications` (per-device Web Push
  *   setting): logged-in users (`authGuard`, no role required).
@@ -56,6 +57,23 @@ export const appRoutes: Route[] = [
     canActivate: [guestGuard],
     loadComponent: () =>
       import('./pages/register/register').then((m) => m.Register),
+  },
+  {
+    path: 'mot-de-passe-oublie',
+    title: 'Mot de passe oublié',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./pages/forgot-password/forgot-password').then(
+        (m) => m.ForgotPassword,
+      ),
+  },
+  {
+    // Public, no guest guard: a logged-in user testing a link must not be
+    // redirected (DF-020).
+    path: 'nouveau-mot-de-passe',
+    title: 'Nouveau mot de passe',
+    loadComponent: () =>
+      import('./pages/new-password/new-password').then((m) => m.NewPassword),
   },
   {
     path: 'access-denied',

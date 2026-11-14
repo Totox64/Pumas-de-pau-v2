@@ -1,11 +1,12 @@
 import { ROLES, type Role } from './auth';
 
 /**
- * Accounts list filter: "tous" (all), a role, or "sans-role" (no role).
+ * Accounts list filter: "tous" (all), a role, "sans-role" (no role), or
+ * "mot-de-passe-oublie" (pending password reset request).
  * Shared: the web app reads and offers these filters, the API uses them for
  * notification links (DF-009).
  */
-export type AccountFilter = 'tous' | Role | 'sans-role';
+export type AccountFilter = 'tous' | Role | 'sans-role' | 'mot-de-passe-oublie';
 
 /**
  * Values accepted by the filter chip (and by `?filtre=` on `/comptes`), in
@@ -16,6 +17,7 @@ export const ACCOUNT_FILTERS: readonly AccountFilter[] = [
   'tous',
   ...ROLES,
   'sans-role',
+  'mot-de-passe-oublie',
 ];
 
 /**

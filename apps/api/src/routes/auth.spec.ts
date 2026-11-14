@@ -1,4 +1,11 @@
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { UserRepository } from '../auth/users';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
+import {
+  PASSWORD_RESET_LINK_TTL_MS,
+  generateResetToken,
+  hashResetToken,
+} from '../auth/password-reset-token';
 import { createApp } from '../app';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
@@ -336,5 +343,91 @@ describe('POST /auth/register — notification du bureau (DF-009)', () => {
     );
 
     expect(res.status).toBe(201);
+  });
+});
+
+describe('POST /auth/login — annulation de la réinitialisation (DF-020)', () => {
+  const seedReset = async (
+    h: ReturnType<typeof harness>,
+    email: string,
+  ): Promise<string> => {
+    const db = h.env.DB;
+    const user = await new UserRepository(db).findByEmail(email);
+    if (!user) throw new Error('missing user');
+    const resets = new PasswordResetRepository(db);
+    const token = generateResetToken();
+    const now = Date.now();
+    await resets.createLink({
+      userId: user.id,
+      tokenHash: await hashResetToken(token),
+      now: new Date(now).toISOString(),
+      expiresAt: new Date(now + PASSWORD_RESET_LINK_TTL_MS).toISOString(),
+    });
+    await resets.recordRequest(email, new Date(now).toISOString());
+    return token;
+  };
+  const rows = (h: ReturnType<typeof harness>) =>
+    h.env.DB as unknown as FakeD1Database;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('connexion réussie : demande et lien du compte supprimés, jeton invalide', async () => {
+    const h = harness();
+    await register(h, 'sophie@example.com');
+    const token = await seedReset(h, 'sophie@example.com');
+
+    expect((await login(h, 'sophie@example.com')).status).toBe(200);
+
+    expect(rows(h).passwordResetRequests).toHaveLength(0);
+    expect(rows(h).passwordResetLinks).toHaveLength(0);
+    const check = await h.request(
+      '/api/auth/password-reset/check',
+      json({ token }),
+    );
+    expect(await check.json()).toMatchObject({
+      error: { code: 'RESET_LINK_INVALID' },
+    });
+  });
+
+  it('connexion échouée (mauvais mot de passe) : demande et lien intacts', async () => {
+    const h = harness();
+    await register(h, 'sophie@example.com');
+    await seedReset(h, 'sophie@example.com');
+
+    expect((await login(h, 'sophie@example.com', 'faux-mdp-1')).status).toBe(
+      401,
+    );
+
+    expect(rows(h).passwordResetRequests).toHaveLength(1);
+    expect(rows(h).passwordResetLinks).toHaveLength(1);
+  });
+
+  it('connexion réussie d’un compte : demande et lien d’un autre compte intacts', async () => {
+    const h = harness();
+    await register(h, 'sophie@example.com');
+    await register(h, 'autre@example.com');
+    await seedReset(h, 'autre@example.com');
+
+    expect((await login(h, 'sophie@example.com')).status).toBe(200);
+
+    expect(rows(h).passwordResetRequests).toHaveLength(1);
+    expect(rows(h).passwordResetLinks).toHaveLength(1);
+  });
+
+  it('nettoyage en échec : pas de 200, aucun cookie, aucune session en KV', async () => {
+    const h = harness();
+    await register(h, 'sophie@example.com');
+    vi.spyOn(
+      PasswordResetRepository.prototype,
+      'clearForUser',
+    ).mockRejectedValue(new Error('D1 indisponible'));
+
+    const res = await login(h, 'sophie@example.com');
+
+    expect(res.status).not.toBe(200);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect((h.env.SESSIONS as unknown as FakeKVNamespace).size).toBe(0);
   });
 });

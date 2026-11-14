@@ -1,8 +1,19 @@
 import {
+  ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
   accountsUrl,
   isAccountFilter,
 } from './accounts';
+
+describe('filtre mot-de-passe-oublie', () => {
+  it('accepte le filtre mot-de-passe-oublie, placé après sans-role', () => {
+    expect(isAccountFilter('mot-de-passe-oublie')).toBe(true);
+    expect(ACCOUNT_FILTERS.at(-1)).toBe('mot-de-passe-oublie');
+    expect(accountsUrl('mot-de-passe-oublie')).toBe(
+      '/comptes?filtre=mot-de-passe-oublie',
+    );
+  });
+});
 
 describe('isAccountFilter', () => {
   it('accepte « tous », chaque rôle et « sans-role »', () => {

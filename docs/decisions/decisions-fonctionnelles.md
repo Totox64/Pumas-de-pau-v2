@@ -148,17 +148,17 @@ pas l'historique du raisonnement.
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DT-006, DT-038 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
-  notification du bureau à l'inscription (DF-009) et les deux notifications du volet
-  officiels des matchs (DF-010). À chaque connexion réussie depuis `/login`, l'appareil
-  est réabonné sans message si la permission est déjà accordée (rattaché au compte
-  connecté) ; sinon la fenêtre native du navigateur s'ouvre une fois par appareil, avec un
-  repli « Activer » si elle n'a pas pu s'ouvrir. Un message confirme l'activation après un
-  oui seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par
-  l'appareil (plus de réabonnement automatique tant que personne ne réactive). La
-  déconnexion désabonne l'appareil (best effort, sans bloquer). Jamais de nominatif de
-  mineur (prolonge DF-006) ; seul un champ `type` transite.
+  notification du bureau à l'inscription (DF-009), les deux notifications du volet
+  officiels des matchs (DF-010) et la notification du bureau « mot de passe oublié » (DF-020).
+  À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans message si la
+  permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
+  navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
+  s'ouvrir. Un message confirme l'activation après un oui seulement. Gestion manuelle sur
+  `/notifications` ; sa désactivation est retenue par l'appareil (plus de réabonnement
+  automatique tant que personne ne réactive). La déconnexion désabonne l'appareil (best
+  effort). Jamais de nominatif de mineur (prolonge DF-006) ; seul un `type` transite.
 - **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
   démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du
   précédent.
@@ -363,3 +363,18 @@ pas l'historique du raisonnement.
   groupes administrables ; interrupteur « masqué » ; ordre alphabétique.
 - **Impact** : le bureau publie un partenaire sans livraison ; un changement paraît sous quelques
   minutes ; le bureau nomme le dossier comme il doit se lire (DT-056).
+
+### [DF-020] Mot de passe oublié : lien de réinitialisation remis par le bureau
+- 2026-11-14 · actée · liens : DF-008, DF-009, DT-005, DT-006, DT-059 · arbitrage humain
+- **Décision** : aucun e-mail n'est envoyé. Le membre signale son oubli depuis la connexion
+  (réponse identique que le compte existe ou non). Les `bureau-admin` sont notifiés en push
+  (contenu fixe et anonyme, fenêtre de 10 min) et voient le compte étiqueté dans `/comptes`. Un
+  `bureau-admin` crée pour tout compte un lien à usage unique valable 24 h, affiché une seule fois,
+  qu'il transmet lui-même ; il peut aussi ignorer une demande sans créer de lien. Le membre choisit
+  son mot de passe puis se connecte (pas de connexion automatique, toutes ses sessions fermées).
+- **Pourquoi** : un membre sans accès n'a aucun recours tant qu'il n'est pas connecté ; le free
+  tier ne permet pas l'envoi d'e-mail.
+- **Écarté** : Brevo (service en plus) ; Cloudflare Email Sending (Workers Paid, DT-002) ; API
+  Gmail (hors UE, DT-006) ; simple consigne ; connexion automatique ; trace des créations.
+- **Impact** : le bureau s'assure de l'identité du demandeur ; un `bureau-admin` peut reprendre
+  n'importe quel compte, sans trace (risque accepté, pas d'élévation : DT-032).

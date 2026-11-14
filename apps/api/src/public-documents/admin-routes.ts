@@ -7,6 +7,7 @@ import {
   type PublicDocumentsResponse,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireRole } from '../middleware/auth';
@@ -68,11 +69,6 @@ const FAILURES: Readonly<
   'name-taken': [409, 'DOCUMENT_NAME_TAKEN'],
   'limit-reached': [409, 'DOCUMENT_LIMIT_REACHED'],
 };
-
-async function noStore(c: Context, next: () => Promise<void>): Promise<void> {
-  c.header('cache-control', 'no-store');
-  await next();
-}
 
 /**
  * Bureau-admin management of the documents under one R2 prefix (DT-056):

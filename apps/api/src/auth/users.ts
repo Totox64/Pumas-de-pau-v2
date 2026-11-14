@@ -123,10 +123,17 @@ export function toUserDto(
   };
 }
 
+/** Password reset state of an account, as shown on the accounts page. */
+export interface PasswordResetState {
+  readonly requestedAt: string | null;
+  readonly linkExpiresAt: string | null;
+}
+
 /** Row of the accounts page (age computed at read time). */
 export function toAccountDto(
   user: UserRecord,
   now: Date = new Date(),
+  reset: PasswordResetState = { requestedAt: null, linkExpiresAt: null },
 ): AccountDto {
   return {
     id: user.id,
@@ -142,6 +149,8 @@ export function toAccountDto(
     diplomas: [...user.diplomas],
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+    passwordResetRequestedAt: reset.requestedAt,
+    passwordResetLinkExpiresAt: reset.linkExpiresAt,
   };
 }
 

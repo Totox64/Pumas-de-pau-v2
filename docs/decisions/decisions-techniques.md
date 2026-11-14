@@ -86,25 +86,24 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée (révisée 2026-10-23) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048
-- **Décision** : auth implémentée dans le Worker. **Auto-inscription avec
-  identité obligatoire** (prénom, nom, date de naissance), compte créé **sans
-  rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page
-  comptes, effectifs à la prochaine connexion (révocation immédiate des
-  sessions au changement, cf. DT-032). Sessions = cookie signé + KV ; la
-  validité se vérifie à chaque requête authentifiée contre
-  `users.session_generation` (D1, copiée dans la session au login, 0 pour une
-  session sans génération) : génération périmée ⇒ clé KV supprimée et 401, sans
-  effacer le cookie ; compte absent ⇒ 401, cookie effacé. Volumétrie ~10
-  connexions/jour (une lecture D1 par requête portant une session).
-- **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du
-  gating interne ; un provider externe ajoute une dépendance et un risque hors-UE.
+- 2026-08-09 · actée (révisée 2026-11-14) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059
+- **Décision** : auth implémentée dans le Worker. **Auto-inscription avec identité obligatoire**
+  (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin` attribue ensuite
+  les rôles depuis la page comptes, effectifs à la prochaine connexion (révocation immédiate des
+  sessions au changement, cf. DT-032). Sessions = cookie signé + KV ; la validité se vérifie à
+  chaque requête authentifiée contre `users.session_generation` (D1, copiée dans la session au
+  login, 0 pour une session sans génération) : génération périmée ⇒ clé KV supprimée et 401, sans
+  effacer le cookie ; compte absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil`
+  (DT-046) ou par un lien de réinitialisation (DT-059), les deux incrémentant
+  `users.session_generation`. Volumétrie ~10 connexions/jour (une lecture D1 par requête portant
+  une session).
+- **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du gating interne ; un
+  provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
-- **Impact** : **dette/risque assumé** : la sécurité repose sur l'implémentation
-  maison (hachage, sessions, protection des routes), à couvrir par les gates.
-  Les sessions KV d'un compte supprimé (userId, email, rôles) restent stockées
-  jusqu'à leur prochain usage (rejetées et supprimées) ou au TTL de 7 jours. Un
-  rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
+- **Impact** : **dette/risque assumé** : la sécurité repose sur l'implémentation maison (hachage,
+  sessions, protection des routes), à couvrir par les gates. Les sessions KV d'un compte supprimé
+  (userId, email, rôles) restent stockées jusqu'à leur prochain usage (rejetées et supprimées) ou
+  au TTL de 7 jours. Un rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
 - 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-004, DF-017, DF-018, DT-038, DT-049, DT-055, DT-057 · arbitrage humain
@@ -814,7 +813,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil` et table des contacts parents
-- 2026-10-19 · actée (révisée 2026-10-23) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-11-14) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
@@ -822,10 +821,10 @@ courant**, pas l'historique du raisonnement.
   cascade) via `ProfileRepository`, sauf l'effacement côté bureau, dans le batch de
   `UserRepository.updateAccount` (seule atomicité D1). Le changement de mot de passe incrémente
   `users.session_generation` puis fait tourner la session courante (nouveau cookie dans le 204,
-  ancienne clé KV supprimée) : les autres sessions sont rejetées. Contacts effacés à la majorité à
-  l'écriture (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture et purgés chaque heure
-  (minute 0 UTC) dans le Cron Trigger existant (DT-043), sans nouvelle chaîne cron.
-  `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
+  ancienne clé KV supprimée) : les autres sessions sont rejetées ; le même lot efface la demande
+  et le lien de réinitialisation du compte (DT-059). Contacts effacés à la majorité à l'écriture
+  (`PUT /profil`, `PUT /users/:id`), filtrés à la lecture, purgés chaque heure (minute 0 UTC) par
+  le Cron existant (DT-043). `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
 - **Pourquoi** : une écriture self-service ne doit jamais toucher rôles, licence ou équipes ; le
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; contacts en
@@ -1071,6 +1070,22 @@ courant**, pas l'historique du raisonnement.
   par ce script, sinon les six partenaires repris s'affichent avec un logo cassé. Un changement
   paraît sous 6 min environ ; un logo remplacé ou supprimé quitte R2 aussitôt, alors que la
   liste publique en cache peut encore le citer jusqu'à 6 min environ.
+
+### [DT-059] Réinitialisation de mot de passe : jeton haché en D1
+- 2026-11-14 · actée · liens : DF-020, DT-005, DT-006, DT-012, DT-023, DT-028, DT-043, DT-046 · arbitrage humain
+- **Décision** : tables D1 `password_reset_requests` et `password_reset_links` (une ligne par compte
+  au plus, cascade sur `users`). Jeton de 32 octets, seule son empreinte SHA-256 est stockée. Le lien
+  vaut 24 h, est remplacé par un plus récent, annulé par une connexion réussie ou un changement de
+  mot de passe dans `/profil`. Consommation en un lot D1 atomique ; demande en une instruction SQL
+  identique que l'e-mail existe ou non ; liens expirés supprimés à chaque création de lien. Notification par
+  l'émetteur de DF-009, avec sa propre fenêtre KV.
+- **Pourquoi** : un jeton à usage unique, remplaçable et annulable exige une lecture-écriture
+  cohérente ; D1 la garantit.
+- **Écarté** : jeton en KV (cohérence éventuelle, usage unique non garanti) ; jeton signé sans état
+  (ni remplacement ni annulation) ; purge planifiée ; table d'audit (durée de conservation à
+  définir, PO-T12).
+- **Impact** : endpoints publics sans limiteur de débit ni contrôle d'`Origin` (PO-T11) ; jeton
+  présent dans l'URL de la page (aucune ressource tierce, donc pas de fuite par `Referer`).
 
 ---
 

@@ -76,6 +76,9 @@
           <div>
             <div class="accounts__name">{{ a.lastName }} {{ a.firstName }}</div>
             <div class="accounts__email">{{ a.email }}</div>
+            <ng-container
+              *ngTemplateOutlet="resetTag; context: { $implicit: a }"
+            ></ng-container>
             @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
           </div>
           <button
@@ -212,6 +215,9 @@
           >
             <td>
               <div class="accounts__name">{{ a.lastName }}</div>
+              <ng-container
+                *ngTemplateOutlet="resetTag; context: { $implicit: a }"
+              ></ng-container>
               @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
             </td>
             <td>
@@ -272,6 +278,14 @@
     >
     }
   </span>
+  }
+</ng-template>
+
+<ng-template #resetTag let-a>
+  @if (a.passwordResetRequestedAt) {
+  <span class="accounts__reset-tag" data-testid="password-reset-tag"
+    >Mot de passe oublié</span
+  >
   }
 </ng-template>
 

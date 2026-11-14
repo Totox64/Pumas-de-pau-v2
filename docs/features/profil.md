@@ -116,7 +116,9 @@ si un email est déjà inscrit à qui ne connaît pas le mot de passe du compte.
 (400), mauvais mot de passe actuel (403). Après changement, toutes les
 **autres** sessions du compte sont révoquées immédiatement
 (`users.session_generation` incrémentée) et la session courante est
-**renouvelée** : le `204` porte un nouveau cookie, l'onglet reste connecté.
+**renouvelée** : le `204` porte un nouveau cookie, l'onglet reste connecté. Le
+même lot d'écriture efface la demande et le lien de réinitialisation en
+attente du compte (DF-020, voir [`identite-et-droits.md`](identite-et-droits.md)).
 
 Un compte supprimé alors que sa session est encore valide reçoit `401` et la
 session est rejetée (`rejectOrphanedSession`, partagé avec `GET /auth/me`). La
@@ -189,8 +191,9 @@ reçu sur une route publique, il efface seulement la session locale.
 
 ## Périmètre & limites connues
 - Chacun ne voit que **son** profil ; pas de profil d'autrui pour les admins.
-- Pas de récupération de mot de passe oublié, pas de vérification d'email par
-  lien, pas de demande de correction des données gérées par le club.
+- Pas de vérification d'email par lien, pas de demande de correction des
+  données gérées par le club (le mot de passe oublié passe par le bureau, voir
+  [`identite-et-droits.md`](identite-et-droits.md)).
 - **Aucune limitation des essais** sur le mot de passe actuel (pas de
   throttling dans l'API), assumée dans DT-046.
 - Numéro de licence non modifiable par le titulaire.
@@ -211,7 +214,7 @@ reçu sur une route publique, il efface seulement la session locale.
   `password-change`),
   `apps/club/src/app/core/profile/profile.service.ts`,
   `apps/club/src/app/shared/account-menu/`, `apps/club/src/app/pages/awaiting-access/`.
-- Décisions : DF-012, DF-006, DT-046, DT-048, DT-023, DT-006, DT-043.
+- Décisions : DF-012, DF-006, DF-020, DT-046, DT-048, DT-023, DT-006, DT-043, DT-059.
 - Voir aussi [`comptes.md`](comptes.md),
   [`identite-et-droits.md`](identite-et-droits.md).
 
