@@ -422,7 +422,8 @@ compte au plus, supprimées avec le compte).
   `password-reset.service.ts`, `passwords-match.validator.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
   `role-label.ts`), `apps/club/src/app/pages/` (`login/`, `register/`,
-  `forgot-password/`, `new-password/`, `access-denied/`, `not-found/`, `bureau-admin-hub/`),
+  `forgot-password/`, `new-password/`, `access-denied/`, `not-found/`,
+  `bureau-admin-hub/`),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/main.ts`,
   `apps/club/src/app/app.ts` / `app.html` (shell de navigation),
   `apps/club/src/app/core/navigation/page-title.strategy.ts`.
