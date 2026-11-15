@@ -1,15 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
 import { ChoiceCards, type ChoiceCard } from './choice-cards';
+import type { DialogAction } from './dialog-action';
+import { DialogFrame } from './dialog-frame';
 
 /** Bulleted consequence; `kept` marks what the action leaves in place. */
 export interface ConfirmDialogItem {
@@ -75,139 +75,80 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
  */
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [
-    ChoiceCards,
-    MatButtonModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [ChoiceCards, DialogFrame, MatFormFieldModule, MatInputModule],
   template: `
-    <div class="confirm__head">
-      @if (data.kicker) {
-        @if (danger) {
-          <div class="confirm__bar"></div>
-        }
-        <p class="confirm__kicker" [class.confirm__kicker--danger]="danger">
-          {{ data.kicker }}
-        </p>
-      }
-      <h2 mat-dialog-title class="confirm__title">{{ data.title }}</h2>
-    </div>
-    <mat-dialog-content class="confirm__content">
-      @if (!data.choice) {
-        @for (paragraph of data.paragraphs ?? []; track $index) {
-          <p class="confirm__text">{{ paragraph }}</p>
-        }
-      }
-      @if (data.items?.length) {
-        <ul class="confirm__items">
-          @for (item of data.items; track $index) {
-            <li class="confirm__item" [class.confirm__item--kept]="item.kept">
-              {{ item.text }}
-            </li>
+    <app-dialog-frame
+      [title]="data.title"
+      [kicker]="data.kicker"
+      [tone]="data.tone ?? 'neutral'"
+      [closeDisabled]="running()"
+      [exitAction]="exitAction()"
+      [primaryAction]="primaryAction()"
+      (closeRequested)="close(false)"
+    >
+      <div class="confirm__content">
+        @if (!data.choice) {
+          @for (paragraph of data.paragraphs ?? []; track $index) {
+            <p class="confirm__text">{{ paragraph }}</p>
           }
-        </ul>
-      }
-      @if (data.detail; as detail) {
-        <div class="confirm__card">
-          <div class="confirm__row">
-            @if (detail.badge; as badge) {
-              <span
-                class="confirm__badge"
-                [class.confirm__badge--strong]="badge.strong"
-                >{{ badge.label }}</span
-              >
+        }
+        @if (data.items?.length) {
+          <ul class="confirm__items">
+            @for (item of data.items; track $index) {
+              <li class="confirm__item" [class.confirm__item--kept]="item.kept">
+                {{ item.text }}
+              </li>
             }
-            <strong>{{ detail.heading }}</strong>
-          </div>
-          @for (line of detail.lines; track $index) {
-            <div class="confirm__meta">{{ line }}</div>
-          }
-        </div>
-      }
-      @if (data.choice; as choice) {
-        <app-choice-cards
-          [label]="choice.label"
-          [options]="choice.options"
-          [stacked]="true"
-          [disabled]="running()"
-          [(value)]="chosen"
-        />
-        @for (paragraph of option()?.paragraphs; track $index) {
-          <p class="confirm__text">{{ paragraph }}</p>
+          </ul>
         }
-      }
-      @if (data.confirmWord; as word) {
-        <mat-form-field appearance="outline" class="confirm__field">
-          <mat-label>Saisissez {{ word }} pour confirmer</mat-label>
-          <input
-            matInput
-            autocomplete="off"
-            [value]="typed()"
-            (input)="typed.set($any($event.target).value)"
+        @if (data.detail; as detail) {
+          <div class="confirm__card">
+            <div class="confirm__row">
+              @if (detail.badge; as badge) {
+                <span
+                  class="confirm__badge"
+                  [class.confirm__badge--strong]="badge.strong"
+                  >{{ badge.label }}</span
+                >
+              }
+              <strong>{{ detail.heading }}</strong>
+            </div>
+            @for (line of detail.lines; track $index) {
+              <div class="confirm__meta">{{ line }}</div>
+            }
+          </div>
+        }
+        @if (data.choice; as choice) {
+          <app-choice-cards
+            [label]="choice.label"
+            [options]="choice.options"
+            [stacked]="true"
+            [disabled]="running()"
+            [(value)]="chosen"
           />
-        </mat-form-field>
-      }
-      @if (error(); as message) {
-        <p class="confirm__error" role="alert">{{ message }}</p>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button
-        mat-stroked-button
-        type="button"
-        data-testid="cancel"
-        [disabled]="running()"
-        (click)="close(false)"
-      >
-        Annuler
-      </button>
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="confirm"
-        [disabled]="!canConfirm() || running()"
-        [attr.aria-busy]="running() || null"
-        (click)="confirm()"
-      >
-        {{ option()?.confirmLabel ?? data.confirmLabel }}
-      </button>
-    </mat-dialog-actions>
+          @for (paragraph of option()?.paragraphs; track $index) {
+            <p class="confirm__text">{{ paragraph }}</p>
+          }
+        }
+        @if (data.confirmWord; as word) {
+          <mat-form-field appearance="outline" class="confirm__field">
+            <mat-label>Saisissez {{ word }} pour confirmer</mat-label>
+            <input
+              matInput
+              cdkFocusInitial
+              autocomplete="off"
+              [value]="typed()"
+              (input)="typed.set($any($event.target).value)"
+            />
+          </mat-form-field>
+        }
+        @if (error(); as message) {
+          <p class="confirm__error" role="alert">{{ message }}</p>
+        }
+      </div>
+    </app-dialog-frame>
   `,
   styles: `
-    .confirm__head {
-      padding: var(--space-6) var(--space-6) 0;
-    }
-    .confirm__bar {
-      width: 48px;
-      height: 4px;
-      margin: 0 0 var(--space-3);
-      border-radius: 999px;
-      background: var(--loss);
-    }
-    .confirm__kicker {
-      margin: 0 0 var(--space-1);
-      font-family: var(--font-label);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--pumas-gold-text);
-    }
-    .confirm__kicker--danger {
-      color: var(--loss);
-    }
-    .confirm__title {
-      margin: 0;
-      padding: 0;
-      white-space: normal;
-      line-height: 1.3;
-      color: var(--mat-sys-on-surface);
-    }
-    .confirm__title::before {
-      display: none;
-    }
     .confirm__content {
       display: flex;
       flex-direction: column;
@@ -277,7 +218,6 @@ export class ConfirmDialog {
   private readonly ref =
     inject<MatDialogRef<ConfirmDialog, boolean>>(MatDialogRef);
 
-  protected readonly danger = this.data.tone === 'danger';
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -288,6 +228,20 @@ export class ConfirmDialog {
   protected readonly canConfirm = computed(
     () => !this.data.confirmWord || this.typed() === this.data.confirmWord,
   );
+
+  protected readonly exitAction = computed<DialogAction>(() => ({
+    label: 'Annuler',
+    testId: 'cancel',
+    disabled: this.running(),
+    run: () => this.close(false),
+  }));
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: this.option()?.confirmLabel ?? this.data.confirmLabel,
+    testId: 'confirm',
+    disabled: !this.canConfirm() || this.running(),
+    busy: this.running(),
+    run: () => this.confirm(),
+  }));
 
   protected confirm(): void {
     if (!this.canConfirm() || this.running()) return;

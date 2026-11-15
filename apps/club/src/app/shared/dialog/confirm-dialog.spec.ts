@@ -185,7 +185,7 @@ describe('ConfirmDialog', () => {
     expect(el.querySelector('h2')?.textContent).toContain(
       'Supprimer le compte ?',
     );
-    expect(el.querySelector('.confirm__kicker--danger')?.textContent).toContain(
+    expect(el.querySelector('.app-dialog__kicker')?.textContent).toContain(
       'Suppression définitive',
     );
     expect(el.textContent).toContain('Cette action est définitive.');
@@ -301,6 +301,60 @@ describe('ConfirmDialog', () => {
 
     expect(close).toHaveBeenCalledWith(true);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe('ConfirmDialog — cadre', () => {
+  const closeButton = (el: HTMLElement) =>
+    el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement;
+
+  it('the close cross closes with false', () => {
+    const { el, close } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    closeButton(el).click();
+
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('the close cross is disabled while running', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action: () => new Subject<void>(),
+    });
+    expect(closeButton(el).disabled).toBe(false);
+
+    button('confirm').click();
+    fixture.detectChanges();
+
+    expect(closeButton(el).disabled).toBe(true);
+    expect(button('cancel').disabled).toBe(true);
+  });
+
+  it('the confirm word field keeps the initial focus', () => {
+    const { el } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      confirmWord: 'SUPPRIMER',
+    });
+
+    expect(el.querySelector('input')?.hasAttribute('cdkfocusinitial')).toBe(
+      true,
+    );
+  });
+
+  it('kicker and danger bar come from the frame', () => {
+    const { el } = setup({
+      title: 'T',
+      kicker: 'Attention',
+      tone: 'danger',
+      confirmLabel: 'OK',
+    });
+
+    expect(el.querySelector('.app-dialog__bar')).not.toBeNull();
+    expect(el.querySelector('.app-dialog__kicker')?.textContent).toContain(
+      'Attention',
+    );
   });
 });
 

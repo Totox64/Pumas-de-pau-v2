@@ -846,8 +846,8 @@ courant**, pas l'historique du raisonnement.
   en mineur) avait son propre dialogue, avec un style et une gestion d'erreur différents.
 - **Écarté** : un dialogue par cas (divergences) ; `window.confirm` natif (hors charte,
   pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
-- **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
-  sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
+- **Impact** : `ConfirmDialog` est rendu par le cadre de modale partagé (DT-061) ; bouton de
+  confirmation noir de la charte, le ton `danger` colore le sur-titre et la barre du cadre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
   (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053)
   plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
