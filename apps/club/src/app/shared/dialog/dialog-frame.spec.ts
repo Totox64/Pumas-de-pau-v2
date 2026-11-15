@@ -132,6 +132,14 @@ describe('DialogFrame', () => {
     expect(head.textContent).not.toContain('Ignoré');
     expect(el.querySelector('.app-dialog__kicker')).toBeNull();
     expect(el.querySelector('.app-dialog__meta')).toBeNull();
+    // The projected meta is styled by attribute, like the frame's own line.
+    expect(
+      head.querySelector('.app-dialog__heading > [appDialogMeta]'),
+    ).not.toBeNull();
+    const css = Array.from(document.querySelectorAll('style'))
+      .map((st) => st.textContent)
+      .join('\n');
+    expect(css).toMatch(/\.app-dialog \[appDialogMeta\]/);
   });
 
   it('danger tone colours the kicker and shows the bar', () => {

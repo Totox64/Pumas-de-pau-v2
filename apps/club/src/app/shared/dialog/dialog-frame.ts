@@ -94,7 +94,8 @@ const DIALOG_FRAME_STYLES = `
     display: none;
   }
 
-  .app-dialog__meta {
+  .app-dialog__meta,
+  .app-dialog [appDialogMeta] {
     margin: var(--space-1) 0 0;
     color: var(--grey-700);
     font: var(--mat-sys-body-small);
