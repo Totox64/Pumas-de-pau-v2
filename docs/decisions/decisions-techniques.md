@@ -366,8 +366,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
-- **Impact** : initial ~603 kB (marge ~67 kB) ; feuille la plus lourde
-  `event-consultation-dialog.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
+- **Impact** : initial ~609 kB (marge ~61 kB) ; feuille la plus lourde
+  `events-month.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
   `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
@@ -847,9 +847,10 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : un dialogue par cas (divergences) ; `window.confirm` natif (hors charte,
   pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
 - **Impact** : `ConfirmDialog` est rendu par le cadre de modale partagé (DT-061) ; bouton de
-  confirmation noir de la charte, le ton `danger` colore le sur-titre et la barre du cadre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
-  (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053)
-  plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
+  confirmation noir de la charte, le ton `danger` colore le sur-titre et la barre du cadre ;
+  un nouveau besoin de contenu enrichit `ConfirmDialogData` (`choice` : cartes
+  `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053) plutôt que
+  de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
 
 ---
@@ -1121,12 +1122,14 @@ courant**, pas l'historique du raisonnement.
 - **Pourquoi** : les barres et les en-têtes divergeaient d'une modale à
   l'autre, la barre flottait en plein écran et les barres de 3 à 5 boutons
   cassaient.
-- **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px) ; actions
-  secondaires en boutons texte (hiérarchie fragile) ; suppression déplacée dans
-  le contenu (ne résout pas la consultation).
-- **Impact** : la vitrine (`apps/web`) est hors périmètre ; une action
-  secondaire coûte un clic de plus ; les tests atteignent les actions du menu
-  via `shared/dialog/testing.ts` ; toute nouvelle modale passe par le cadre.
+- **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px de haut) ;
+  actions secondaires en boutons texte (hiérarchie fragile) ; suppression
+  déplacée dans le contenu (ne résout pas la consultation).
+- **Impact** : vitrine (`apps/web`) hors périmètre ; une action secondaire coûte
+  un clic de plus ; tests des actions du menu via `shared/dialog/testing.ts` ;
+  toute nouvelle modale passe par le cadre. Dette : le plein écran compact
+  repose sur chaque ouvreur (`height: '100dvh'` sous 960 px, config répétée ;
+  un helper d'ouverture commun est une suite possible).
 
 ---
 

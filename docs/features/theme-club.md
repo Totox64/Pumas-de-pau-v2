@@ -142,7 +142,8 @@ bas de l'écran en plein écran mobile. Les actions sont décrites par
 (⋮) à gauche de la barre, les destructives en dernier, en rouge, après un
 séparateur. Une action bloquée pour une raison métier l'explique : bouton de
 barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
-survol ; ligne de menu grisée avec la raison sous le libellé. Une note
+survol ; ligne de menu grisée avec la raison sous le libellé, atteinte au
+clavier et annoncée indisponible (`aria-disabled`), sans effet au clic. Une note
 (« * champs obligatoires », résumé de verrouillage) se place dans la barre
 (`appDialogNote`). Une règle de lint interdit les directives de mise en page
 des modales Material hors de `shared/dialog/`. Toutes les confirmations passent
