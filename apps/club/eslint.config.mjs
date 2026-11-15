@@ -49,6 +49,33 @@ export default [
     },
   },
   {
+    // Dialog layout directives are owned by DialogFrame. A separate block with
+    // the typescript-eslint rule: the core 'no-restricted-imports' above
+    // would be replaced by a second block redefining it.
+    files: ['**/*.ts'],
+    ignores: ['**/shared/dialog/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@angular/material/dialog',
+              importNames: [
+                'MatDialogModule',
+                'MatDialogTitle',
+                'MatDialogContent',
+                'MatDialogActions',
+                'MatDialogClose',
+              ],
+              message: 'Use DialogFrame from shared/dialog (DT-061).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     // Override or add rules here
     rules: {},

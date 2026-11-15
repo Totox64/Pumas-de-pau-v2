@@ -1109,6 +1109,27 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-061] Cadre de modale unique : `DialogFrame`
+- 2026-11-15 · actée · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060 · arbitrage humain
+- **Décision** : toute modale de `apps/club` est rendue par `DialogFrame`
+  (`apps/club/src/app/shared/dialog/`). La barre montre au plus deux boutons
+  (sortie et principal) construits depuis `DialogAction` ; les autres actions
+  vont dans le menu « Autres actions », les destructives en dernier. Une raison
+  métier s'affiche en infobulle dans la barre et sur la ligne du menu.
+  `@typescript-eslint/no-restricted-imports` interdit les directives de mise en
+  page des modales Material hors de `shared/dialog/`.
+- **Pourquoi** : les barres et les en-têtes divergeaient d'une modale à
+  l'autre, la barre flottait en plein écran et les barres de 3 à 5 boutons
+  cassaient.
+- **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px) ; actions
+  secondaires en boutons texte (hiérarchie fragile) ; suppression déplacée dans
+  le contenu (ne résout pas la consultation).
+- **Impact** : la vitrine (`apps/web`) est hors périmètre ; une action
+  secondaire coûte un clic de plus ; les tests atteignent les actions du menu
+  via `shared/dialog/testing.ts` ; toute nouvelle modale passe par le cadre.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
