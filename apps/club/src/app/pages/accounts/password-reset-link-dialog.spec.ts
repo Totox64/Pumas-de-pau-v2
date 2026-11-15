@@ -7,6 +7,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EMPTY } from 'rxjs';
 import { vi } from 'vitest';
+import {
+  clickDialogMenuAction,
+  openDialogMenu,
+} from '../../shared/dialog/testing';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import {
   PasswordResetLinkDialog,
@@ -123,17 +127,17 @@ describe('PasswordResetLinkDialog', () => {
     });
   });
 
-  it('« Partager » est absent sans partage natif', () => {
+  it('« Partager » est absent sans partage natif : pas de menu', () => {
     stubShare(undefined);
-    const { button } = setup();
-    expect(button('Partager')).toBeUndefined();
+    const { el } = setup();
+    expect(el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
   });
 
-  it('« Partager » ouvre le partage natif avec le lien et le texte', () => {
+  it('« Partager » (menu) ouvre le partage natif avec le lien et le texte', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     stubShare(share);
-    const { button } = setup();
-    button('Partager')?.click();
+    const { fixture } = setup();
+    await clickDialogMenuAction(fixture, 'share');
     expect(share).toHaveBeenCalledWith({
       url: LINK,
       text: "Lien pour choisir un nouveau mot de passe sur l'espace club des Pumas de Pau. Il est valable jusqu'au 15/11/2026 à 14:05 et ne sert qu'une fois.",
@@ -155,13 +159,22 @@ describe('PasswordResetLinkDialog', () => {
     expect(snack.show).not.toHaveBeenCalled();
   });
 
-  it('« Fermer » ferme le dialogue, sans bouton d’icône de fermeture', () => {
+  it('« Fermer » et la croix ferment le dialogue', () => {
     const { el, button, close } = setup();
-    const icons = Array.from(el.querySelectorAll('mat-icon')).map((i) =>
-      i.textContent?.trim(),
-    );
-    expect(icons).not.toContain('close');
     button('Fermer')?.click();
-    expect(close).toHaveBeenCalledWith();
+    expect(close).toHaveBeenCalledTimes(1);
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="dialog-close"]',
+    )?.click();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('le menu ne contient que « Partager » quand le partage natif existe', async () => {
+    stubShare(vi.fn());
+    const { fixture } = setup();
+    await openDialogMenu(fixture);
+    expect(
+      document.querySelectorAll('.cdk-overlay-container [mat-menu-item]'),
+    ).toHaveLength(1);
   });
 });

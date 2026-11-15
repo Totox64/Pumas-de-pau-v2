@@ -1,7 +1,5 @@
 @use '../../shared/styles/components' as charter;
 
-@include charter.dialog-head;
-
 .filters__group {
   display: flex;
   flex-direction: column;
@@ -16,7 +14,5 @@
   text-transform: uppercase;
   color: var(--grey-700);
 }
-
-@include charter.fullscreen-dialog;
 
 @include charter.filter-chips;

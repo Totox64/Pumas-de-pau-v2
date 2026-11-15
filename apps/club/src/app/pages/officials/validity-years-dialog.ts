@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   ReactiveFormsModule,
@@ -6,22 +7,19 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import type { ErrorStateMatcher } from '@angular/material/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { map, merge } from 'rxjs';
 import {
   DIPLOMA_CODES,
   VALIDITY_YEARS_MAX,
   type DiplomaCode,
   type ValidityYears,
 } from '@pumas/shared-contracts';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { OfficialsAdminService } from '../../core/officials/officials-admin.service';
 import { diplomasByTrack } from '../../shared/officials/officials-display';
 
@@ -61,91 +59,72 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
   selector: 'app-validity-years-dialog',
   imports: [
     ReactiveFormsModule,
-    MatButtonModule,
-    MatDialogModule,
+    DialogFrame,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatTooltipModule,
   ],
   template: `
-    <header class="dlg__head">
-      <div>
-        <p class="dlg__kicker">Officiels</p>
-        <h2 mat-dialog-title class="dlg__title">Durées de validité</h2>
-      </div>
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Fermer"
-        mat-dialog-close
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </header>
-    <mat-dialog-content class="vy__content">
-      @if (errorMessage()) {
-        <p class="vy__error" role="alert">{{ errorMessage() }}</p>
-      }
-      @for (group of groups; track group.track) {
-        <div class="vy__group" role="group" [attr.aria-label]="group.label">
-          <span class="vy__track" aria-hidden="true">{{ group.label }}</span>
-          @for (d of group.diplomas; track d.code) {
-            <div class="vy__row">
-              <!-- Full name on hover / focus, and on tap: Material's touch
+    <app-dialog-frame
+      kicker="Officiels"
+      title="Durées de validité"
+      [exitAction]="exitAction"
+      [primaryAction]="primaryAction()"
+      (closeRequested)="close()"
+    >
+      <div class="vy__content">
+        @if (errorMessage()) {
+          <p class="vy__error" role="alert">{{ errorMessage() }}</p>
+        }
+        @for (group of groups; track group.track; let firstGroup = $first) {
+          <div class="vy__group" role="group" [attr.aria-label]="group.label">
+            <span class="vy__track" aria-hidden="true">{{ group.label }}</span>
+            @for (d of group.diplomas; track d.code; let firstRow = $first) {
+              <div class="vy__row">
+                <!-- Full name on hover / focus, and on tap: Material's touch
                    gestures (long press, touch-action: none) are off so the
                    code stays scrollable on touch screens. -->
-              <button
-                type="button"
-                class="vy__short"
-                #tooltip="matTooltip"
-                [matTooltip]="d.label"
-                matTooltipTouchGestures="off"
-                [attr.data-testid]="'diploma-' + d.code"
-                (click)="tooltip.show()"
-              >
-                {{ d.short }}
-              </button>
-              <mat-form-field
-                appearance="outline"
-                subscriptSizing="dynamic"
-                class="vy__years"
-              >
-                <input
-                  matInput
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  [formControl]="controls[d.code]"
-                  [errorStateMatcher]="liveErrors"
-                  [attr.aria-label]="
-                    'Durée de validité ' + d.short + ', ' + d.label
-                  "
-                  [attr.data-testid]="'years-' + d.code"
-                />
-                <span matTextSuffix class="vy__unit">ans</span>
-                <mat-error
-                  >Un nombre entier de 1 à {{ yearsMax }} ans, ou
-                  vide.</mat-error
+                <button
+                  type="button"
+                  class="vy__short"
+                  #tooltip="matTooltip"
+                  [matTooltip]="d.label"
+                  matTooltipTouchGestures="off"
+                  [attr.data-testid]="'diploma-' + d.code"
+                  (click)="tooltip.show()"
                 >
-              </mat-form-field>
-            </div>
-          }
-        </div>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button type="button" mat-dialog-close>Annuler</button>
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="save"
-        [disabled]="saving() || invalid()"
-        (click)="save()"
-      >
-        Enregistrer
-      </button>
-    </mat-dialog-actions>
+                  {{ d.short }}
+                </button>
+                <mat-form-field
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                  class="vy__years"
+                >
+                  <input
+                    matInput
+                    [attr.cdkFocusInitial]="firstGroup && firstRow ? '' : null"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [formControl]="controls[d.code]"
+                    [errorStateMatcher]="liveErrors"
+                    [attr.aria-label]="
+                      'Durée de validité ' + d.short + ', ' + d.label
+                    "
+                    [attr.data-testid]="'years-' + d.code"
+                  />
+                  <span matTextSuffix class="vy__unit">ans</span>
+                  <mat-error
+                    >Un nombre entier de 1 à {{ yearsMax }} ans, ou
+                    vide.</mat-error
+                  >
+                </mat-form-field>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </app-dialog-frame>
   `,
   styleUrl: './validity-years-dialog.scss',
 })
@@ -175,9 +154,32 @@ export class ValidityYearsDialog {
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
+  protected readonly exitAction: DialogAction = {
+    label: 'Annuler',
+    run: () => this.close(),
+  };
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: 'Enregistrer',
+    testId: 'save',
+    disabled: this.saving() || this.hasInvalid(),
+    run: () => this.save(),
+  }));
+
+  protected close(): void {
+    this.ref.close();
+  }
+
   protected invalid(): boolean {
     return DIPLOMA_CODES.some((code) => this.controls[code].invalid);
   }
+
+  /** Signal view of {@link invalid}: the action state follows each keystroke. */
+  private readonly hasInvalid = toSignal(
+    merge(...DIPLOMA_CODES.map((c) => this.controls[c].statusChanges)).pipe(
+      map(() => this.invalid()),
+    ),
+    { initialValue: this.invalid() },
+  );
 
   protected save(): void {
     if (this.invalid()) return;

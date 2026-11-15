@@ -1,15 +1,11 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
+import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
   isPartnerGroupKey,
@@ -22,6 +18,8 @@ import {
   PartnersService,
   type PartnerInput,
 } from '../../core/site-content/partners.service';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import { PARTNER_GROUP_TITLES } from './partner-groups';
 import {
@@ -61,11 +59,11 @@ const GROUP_OPTIONS: readonly ChoiceCard[] = PARTNER_GROUP_TITLES.map(
   selector: 'app-partner-dialog',
   imports: [
     ChoiceCards,
+    DialogFrame,
     ReactiveFormsModule,
-    MatButtonModule,
-    MatDialogModule,
+    MatButton,
     MatFormFieldModule,
-    MatIconModule,
+    MatIcon,
     MatInputModule,
   ],
   templateUrl: './partner-dialog.html',
@@ -147,6 +145,20 @@ export class PartnerDialog {
       isPartnerGroupKey(this.group()) &&
       (this.editing || this.logo() !== undefined),
   );
+
+  protected readonly exitAction = computed<DialogAction>(() => ({
+    label: 'Annuler',
+    testId: 'cancel',
+    disabled: this.sending(),
+    run: () => this.cancel(),
+  }));
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: this.sending() ? 'Envoi en cours…' : 'Enregistrer',
+    testId: 'submit',
+    disabled: !this.canSave(),
+    busy: this.sending(),
+    run: () => this.send(),
+  }));
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.revokeChosen());

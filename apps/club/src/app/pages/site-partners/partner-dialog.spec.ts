@@ -131,6 +131,11 @@ async function setup(data: PartnerDialogData = {}) {
 }
 
 describe('PartnerDialog — création', () => {
+  it('le champ du nom garde le focus initial', async () => {
+    const { byId } = await setup();
+    expect(byId('name').hasAttribute('cdkfocusinitial')).toBe(true);
+  });
+
   it('sur-titre, titre, champs vides, aucun groupe coché, aide du nom', async () => {
     const { el, byId, radios, submit } = await setup();
     expect(el.textContent).toContain('Partenaires');
@@ -324,6 +329,7 @@ describe('PartnerDialog — création', () => {
     expect(submit().textContent).toContain('Envoi en cours…');
     expect(submit().disabled).toBe(true);
     expect(byId<HTMLButtonElement>('cancel').disabled).toBe(true);
+    expect(byId<HTMLButtonElement>('dialog-close').disabled).toBe(true);
     expect(byId<HTMLButtonElement>('logo-button').disabled).toBe(true);
     expect(byId<HTMLInputElement>('name').disabled).toBe(true);
     expect(byId<HTMLInputElement>('url').disabled).toBe(true);

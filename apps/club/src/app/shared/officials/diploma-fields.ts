@@ -37,7 +37,7 @@ function invalidDate(value: string | null, today: string): boolean {
     MatTooltipModule,
   ],
   template: `
-    @for (group of groups; track group.track) {
+    @for (group of groups; track group.track; let firstGroup = $first) {
       <div
         class="diploma-fields__group"
         role="group"
@@ -46,9 +46,12 @@ function invalidDate(value: string | null, today: string): boolean {
         <span class="diploma-fields__track" aria-hidden="true">{{
           group.label
         }}</span>
-        @for (d of group.diplomas; track d.code) {
+        @for (d of group.diplomas; track d.code; let firstRow = $first) {
           <div class="diploma-fields__row">
             <mat-checkbox
+              [attr.cdkFocusInitial]="
+                focusFirst() && firstGroup && firstRow ? '' : null
+              "
               [checked]="isHeld(d.code)"
               (change)="toggle(d.code, $event.checked)"
               [aria-label]="d.short + ', ' + d.label"
@@ -100,6 +103,8 @@ function invalidDate(value: string | null, today: string): boolean {
 export class DiplomaFields {
   readonly held = model<HeldDiplomaDto[]>([]);
   readonly today = input<string>(clubToday());
+  /** Marks the first checkbox `cdkFocusInitial` (dialog opening on these fields). */
+  readonly focusFirst = input(false);
 
   /**
    * Checked diplomas whose date field holds an incomplete or invalid entry

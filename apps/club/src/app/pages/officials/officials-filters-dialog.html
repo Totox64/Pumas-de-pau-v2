@@ -1,14 +1,9 @@
-<header class="dlg__head">
-  <div>
-    <p class="dlg__kicker">Filtres</p>
-    <h2 mat-dialog-title class="dlg__title">Validité, activité et diplômes</h2>
-  </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="close()">
-    <mat-icon>close</mat-icon>
-  </button>
-</header>
-
-<mat-dialog-content>
+<app-dialog-frame
+  kicker="Filtres"
+  title="Validité, activité et diplômes"
+  [primaryAction]="primaryAction"
+  (closeRequested)="close()"
+>
   <div class="filters__group">
     <span class="filters__label">Validité</span>
     <mat-chip-listbox
@@ -73,15 +68,4 @@
     </mat-chip-listbox>
     }
   </div>
-</mat-dialog-content>
-
-<mat-dialog-actions align="end">
-  <button
-    mat-flat-button
-    type="button"
-    data-testid="close-filters"
-    (click)="close()"
-  >
-    Fermer
-  </button>
-</mat-dialog-actions>
+</app-dialog-frame>

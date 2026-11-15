@@ -46,6 +46,32 @@ function setup() {
 }
 
 describe('AccountDiplomasDialog', () => {
+  it('la première case garde le focus initial', () => {
+    const { el } = setup();
+    expect(
+      el.querySelectorAll('app-diploma-fields [cdkfocusinitial]'),
+    ).toHaveLength(1);
+    expect(
+      el
+        .querySelector('app-diploma-fields mat-checkbox')
+        ?.hasAttribute('cdkfocusinitial'),
+    ).toBe(true);
+  });
+
+  it('« Annuler » et la croix ferment sans résultat', () => {
+    const { el, close } = setup();
+    for (const id of ['dialog-close']) {
+      (el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click();
+    }
+    expect(close).toHaveBeenCalledTimes(1);
+    const cancel = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Annuler',
+    );
+    cancel?.click();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledWith();
+  });
+
   it('sans note de bas de dialogue', () => {
     const { el } = setup();
     expect(el.textContent).not.toContain('rôle Officiel');
