@@ -423,8 +423,10 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   validé. Les autres rôles créent sans besoin : il est proposé par le serveur.
 - **Verrouiller/déverrouiller les officiels d'un match** : se connecter en
   `officiel-admin`, ouvrir le match sur `/evenements`, sélectionner les
-  présents éligibles à retenir par poste, « Verrouiller » (ou
-  « Déverrouiller »).
+  présents éligibles à retenir par poste, « Verrouiller la liste » (ou
+  « Déverrouiller »). C'est l'action principale de la consultation, sauf pour
+  un compte qui peut aussi modifier l'événement : elle est alors dans le menu
+  « Autres actions » (⋮), « Modifier » occupant l'action principale.
 - **Attribuer/modifier des diplômes et leur date d'obtention** : `/officiels`
   (`officiel-admin`), crayon (ou tap en compact) de la personne, cocher le
   diplôme et saisir sa date. Un compte sans diplôme n'y figure qu'avec le rôle `officiel`

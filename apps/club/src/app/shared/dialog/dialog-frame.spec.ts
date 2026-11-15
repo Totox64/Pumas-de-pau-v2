@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
@@ -69,6 +69,11 @@ class SlotsHost {}
 class NoImportNoteHost {
   readonly exit: DialogAction = { label: 'Annuler', run: () => undefined };
 }
+
+@Component({
+  template: `<button type="button">Annuler</button>`,
+})
+class OpenedFromMenu {}
 
 function setup() {
   TestBed.configureTestingModule({
@@ -375,6 +380,44 @@ describe('DialogFrame', () => {
       render();
       await clickDialogMenuAction(fixture, 'copy');
       expect(a.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('a dialog opened from an item gives the focus back to the menu trigger when it closes', async () => {
+      const { fixture, host, render, el } = setup();
+      const dialog = TestBed.inject(MatDialog);
+      let opened: MatDialogRef<OpenedFromMenu> | undefined;
+      host.menu.set([
+        action({
+          label: 'Supprimer',
+          testId: 'del',
+          run: () => (opened = dialog.open(OpenedFromMenu)),
+        }),
+      ]);
+      render();
+      trigger(el)?.focus();
+      await clickDialogMenuAction(fixture, 'del');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(opened).toBeDefined();
+      opened?.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(trigger(el));
+    });
+
+    it('closing the menu without picking an item runs nothing', async () => {
+      const { fixture, host, render } = setup();
+      const a = action({ label: 'Copier', testId: 'copy' });
+      host.menu.set([a]);
+      render();
+      await openDialogMenu(fixture);
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelector<HTMLElement>('.cdk-overlay-backdrop')
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(a.run).not.toHaveBeenCalled();
     });
 
     it('item with disabledReason is aria-disabled, not natively disabled, and shows the reason', async () => {

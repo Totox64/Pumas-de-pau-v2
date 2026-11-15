@@ -34,6 +34,9 @@ let nextGroup = 0;
             [name]="group"
             [value]="option.key"
             [checked]="option.key === value()"
+            [attr.cdkFocusInitial]="
+              initialFocus() && option.key === value() ? '' : null
+            "
             [disabled]="disabled()"
             (change)="value.set(option.key)"
           />
@@ -110,6 +113,8 @@ export class ChoiceCards {
   readonly label = input<string>();
   readonly stacked = input(false);
   readonly disabled = input(false);
+  /** The checked radio takes a dialog's initial focus, as Tab would reach it. */
+  readonly initialFocus = input(false);
 
   protected readonly group = `choice-cards-${nextGroup++}`;
 }

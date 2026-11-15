@@ -345,14 +345,21 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
   badge et compteur se rafraîchissent), projetée selon ce que le serveur autorise
-  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
-  action principale « Modifier » (si éditable ; sinon « Verrouiller la liste »
-  ou « Déverrouiller » selon l'état) qui rouvre le dialogue d'édition
-  pré-rempli ; « Fermer » est toujours affiché. Le menu « Autres actions » (⋮)
-  porte « Modifier le besoin », « Verrouiller la liste » / « Déverrouiller » et
-  « Supprimer » (en rouge, dernier, ouvre le dialogue de confirmation). Sur un
-  match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés avec
-  leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
+  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
+  « Fermer » est toujours affiché. L'action principale est « Modifier » si
+  l'événement est éditable : elle rouvre le dialogue d'édition pré-rempli.
+  Sinon, pour l'`officiel-admin` sur un match au besoin validé, c'est
+  « Verrouiller la liste » ou « Déverrouiller » selon l'état. Le menu « Autres
+  actions » (⋮) porte, quand elles s'appliquent :
+  - « Modifier le besoin » : `officiel-admin`, match au besoin validé ;
+  - « Verrouiller la liste » / « Déverrouiller » : `officiel-admin`, match au
+    besoin validé, quand « Modifier » occupe déjà l'action principale (compte
+    éditeur) ;
+  - « Supprimer » : événement éditable ; en rouge, dernier, ouvre le dialogue
+    de confirmation.
+
+  Sur un match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés
+  avec leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
   l'événement. » pour la suppression). Le résumé de verrouillage est la note de
   la barre. Toutes les modales de l'écran reposent sur le cadre commun
   `DialogFrame` ([DT-061](../decisions/decisions-techniques.md), voir

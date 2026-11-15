@@ -332,7 +332,7 @@ describe('ConfirmDialog — cadre', () => {
   });
 
   it('the confirm word field keeps the initial focus', () => {
-    const { el } = setup({
+    const { el, button } = setup({
       title: 'T',
       confirmLabel: 'OK',
       confirmWord: 'SUPPRIMER',
@@ -341,6 +341,41 @@ describe('ConfirmDialog — cadre', () => {
     expect(el.querySelector('input')?.hasAttribute('cdkfocusinitial')).toBe(
       true,
     );
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(false);
+  });
+
+  it('a scope choice takes the initial focus, not the close cross', () => {
+    const { el, button } = setup({
+      title: 'T',
+      confirmLabel: 'ignoré',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'Cette séance',
+            paragraphs: [],
+            confirmLabel: 'Supprimer',
+            action: () => of(null),
+          },
+        ],
+      },
+    });
+
+    expect(
+      el.querySelector('input[type="radio"]')?.hasAttribute('cdkfocusinitial'),
+    ).toBe(true);
+    expect(
+      el.querySelector('app-choice-cards')?.hasAttribute('cdkfocusinitial'),
+    ).toBe(false);
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(false);
+  });
+
+  it('without a confirm word or a choice, "Annuler" takes the initial focus', () => {
+    const { button } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(true);
   });
 
   it('kicker and danger bar come from the frame', () => {

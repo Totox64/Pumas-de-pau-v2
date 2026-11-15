@@ -120,6 +120,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
         }
         @if (data.choice; as choice) {
           <app-choice-cards
+            [initialFocus]="initialFocus === 'choice'"
             [label]="choice.label"
             [options]="choice.options"
             [stacked]="true"
@@ -135,7 +136,7 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
             <mat-label>Saisissez {{ word }} pour confirmer</mat-label>
             <input
               matInput
-              cdkFocusInitial
+              [attr.cdkFocusInitial]="initialFocus === 'word' ? '' : null"
               autocomplete="off"
               [value]="typed()"
               (input)="typed.set($any($event.target).value)"
@@ -221,6 +222,13 @@ export class ConfirmDialog {
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Initial focus: the confirm word, else the scope choice, else Cancel. */
+  protected readonly initialFocus: 'word' | 'choice' | 'cancel' = this.data
+    .confirmWord
+    ? 'word'
+    : this.data.choice
+      ? 'choice'
+      : 'cancel';
   protected readonly chosen = signal(this.data.choice?.initial ?? '');
   protected readonly option = computed(() =>
     this.data.choice?.options.find((o) => o.key === this.chosen()),
@@ -233,6 +241,7 @@ export class ConfirmDialog {
     label: 'Annuler',
     testId: 'cancel',
     disabled: this.running(),
+    initialFocus: this.initialFocus === 'cancel',
     run: () => this.close(false),
   }));
   protected readonly primaryAction = computed<DialogAction>(() => ({

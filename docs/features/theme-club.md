@@ -140,7 +140,9 @@ bas de l'écran en plein écran mobile. Les actions sont décrites par
 `DialogAction` (`dialog-action.ts`) : la barre montre au plus deux boutons
 (sortie et principal) ; les autres actions vont dans le menu « Autres actions »
 (⋮) à gauche de la barre, les destructives en dernier, en rouge, après un
-séparateur. Une action bloquée pour une raison métier l'explique : bouton de
+séparateur. L'action choisie dans le menu s'exécute une fois le menu fermé et
+le focus revenu sur ⋮ : une confirmation ouverte par elle rend le focus à ⋮
+en se fermant. Une action bloquée pour une raison métier l'explique : bouton de
 barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
 survol ; ligne de menu grisée avec la raison sous le libellé, atteinte au
 clavier et annoncée indisponible (`aria-disabled`), sans effet au clic. Une note
@@ -150,7 +152,8 @@ des modales Material hors de `shared/dialog/`. Toutes les confirmations passent
 par `ConfirmDialog`
 (`apps/club/src/app/shared/dialog/confirm-dialog.ts`, rendu par le cadre) :
 bouton de confirmation noir de la charte, le ton danger ne colorant que le
-sur-titre et sa barre.
+sur-titre et sa barre. Son focus initial va au mot à saisir s'il y en a un,
+sinon à l'option cochée du choix de portée, sinon à « Annuler ».
 Contenu défilant avec un ascenseur fin aux neutres de la charte (`styles.scss`). La
 surface propre à un dialogue (`panelClass` : rayon `--radius-modal` de
 l'édition de compte) est stylée par le dialogue lui-même, en

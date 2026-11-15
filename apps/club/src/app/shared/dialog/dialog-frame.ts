@@ -300,6 +300,7 @@ const DIALOG_FRAME_STYLES = `
             aria-label="Autres actions"
             data-testid="dialog-menu"
             [matMenuTriggerFor]="menu"
+            (menuClosed)="runPendingMenuItem()"
           >
             <mat-icon>more_vert</mat-icon>
           </button>
@@ -321,7 +322,7 @@ const DIALOG_FRAME_STYLES = `
                 [disabled]="
                   !!item.action.disabled && !item.action.disabledReason
                 "
-                (click)="runMenuItem(item.action, $event)"
+                (click)="pickMenuItem(item.action, $event)"
               >
                 @if (item.action.icon) {
                   <mat-icon>{{ item.action.icon }}</mat-icon>
@@ -406,6 +407,9 @@ export class DialogFrame {
   readonly primaryAction = input<DialogAction>();
   readonly menuActions = input<readonly DialogAction[]>([]);
 
+  /** Picked in the menu, run once the menu has closed. */
+  private pendingMenuItem: DialogAction | null = null;
+
   readonly closeRequested = output<void>();
 
   /** Plain actions first, destructive ones last after a separator. */
@@ -447,13 +451,23 @@ export class DialogFrame {
    * An item with a business reason is only `aria-disabled`, so the menu's
    * keyboard navigation reaches it and its reason is read: a click on it
    * neither runs it nor closes the menu (as a natively disabled item).
+   *
+   * The picked action runs once the menu has closed and focused its trigger
+   * again: a dialog opened by the action then gives the focus back to the
+   * trigger, not to the menu item, which leaves the DOM with the menu.
    */
-  protected runMenuItem(action: DialogAction, event: Event): void {
+  protected pickMenuItem(action: DialogAction, event: Event): void {
     if (action.disabledReason) {
       event.stopPropagation();
       return;
     }
     if (action.disabled) return;
-    action.run();
+    this.pendingMenuItem = action;
+  }
+
+  protected runPendingMenuItem(): void {
+    const action = this.pendingMenuItem;
+    this.pendingMenuItem = null;
+    action?.run();
   }
 }
