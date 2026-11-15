@@ -184,8 +184,10 @@ les porte plus : `getSession` écarte les rôles hors contrat) ; le test
   danger, liste des effets), qui exige de **saisir le mot `SUPPRIMER`** pour
   activer le bouton de confirmation. Un refus (dernier bureau admin, son
   propre compte, compte déjà supprimé) s'affiche dans le dialogue, qui reste
-  ouvert ; le bouton supprimer est également
-  désactivé sur son propre compte. La liste affiche les diplômes de chaque
+  ouvert. Dans la barre du dialogue d'édition (cadre `DialogFrame`, DT-061),
+  « Supprimer ce compte » est dans le menu « Autres actions » (⋮), en rouge ;
+  sur son propre compte, la ligne est grisée avec la raison « La suppression
+  est désactivée sur votre propre compte. ». La liste affiche les diplômes de chaque
   compte en chips, en lecture seule ; la saisie (modale
   `AccountDiplomasDialog` à date d'obtention) vit dans `pages/officials/` et
   s'ouvre depuis l'écran `/officiels` — voir [`officiels.md`](officiels.md).
@@ -249,8 +251,9 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
   largeur.
 - **Dialogue « Lien de réinitialisation »** : ouvert par-dessus celui du
   compte, affiche le lien (`<origine>/nouveau-mot-de-passe?jeton=…`) **une
-  seule fois**, avec les boutons Copier, Partager (seulement si le navigateur
-  offre le partage natif) et Fermer. Il n'est fermable ni par Échap ni par un
+  seule fois**, dans le cadre de modale commun : « Copier le lien » est
+  l'action principale, « Fermer » la sortie, et « Partager » est dans le menu
+  « Autres actions » (seulement si l'appareil offre le partage natif). Il n'est fermable ni par Échap ni par un
   clic extérieur ; une fois fermé, il faut créer un nouveau lien. Copier
   affiche une snack-bar de succès « Lien copié. » (4 s) ; en cas d'échec, une
   snack-bar d'échec avec croix « Fermer » (8 s) : « La copie a échoué.
@@ -304,8 +307,8 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   encadré avertit dès la case cochée/décochée, et l'enregistrement le
   déconnecte immédiatement et le renvoie à `/login`.
 - **Supprimer un compte** (réservé `bureau-admin`) : dialogue d'édition →
-  « Supprimer » → saisir `SUPPRIMER` → confirmer. Indisponible sur son
-  propre compte. Une snack-bar de succès avec croix « Fermer » (5 s) confirme :
+  menu « Autres actions » (⋮) → « Supprimer ce compte » → saisir
+  `SUPPRIMER` → confirmer. Grisé, avec sa raison, sur son propre compte. Une snack-bar de succès avec croix « Fermer » (5 s) confirme :
   « Compte supprimé. Ses sessions ont été révoquées. ».
 - **Réinitialiser le mot de passe d'un membre** (réservé `bureau-admin`) :
   filtre « Mot de passe oublié » pour retrouver les demandes (ou ouvrir le
@@ -379,11 +382,12 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`, `account-delete-confirmation.ts`,
-  `password-reset-link-dialog.ts`),
+  `password-reset-link-dialog.ts`), `apps/club/src/app/shared/dialog/`
+  (`dialog-frame.ts`, `dialog-action.ts`),
   `apps/club/src/app/pages/bureau-admin-hub/`,
   `apps/club/src/app/pages/register/`, `apps/club/src/app/pages/awaiting-access/`.
 - Voir aussi [`officiels.md`](officiels.md) (rôles `officiel`/`officiel-admin`,
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-14
+2026-11-15

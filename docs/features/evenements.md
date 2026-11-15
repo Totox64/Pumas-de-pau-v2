@@ -346,8 +346,24 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
   badge et compteur se rafraîchissent), projetée selon ce que le serveur autorise
   (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
-  bouton « Modifier » (si éditable) qui rouvre le dialogue d'édition
-  pré-rempli, bouton « Supprimer » qui ouvre le dialogue de confirmation.
+  action principale « Modifier » (si éditable ; sinon « Verrouiller la liste »
+  ou « Déverrouiller » selon l'état) qui rouvre le dialogue d'édition
+  pré-rempli ; « Fermer » est toujours affiché. Le menu « Autres actions » (⋮)
+  porte « Modifier le besoin », « Verrouiller la liste » / « Déverrouiller » et
+  « Supprimer » (en rouge, dernier, ouvre le dialogue de confirmation). Sur un
+  match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés avec
+  leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
+  l'événement. » pour la suppression). Le résumé de verrouillage est la note de
+  la barre. Toutes les modales de l'écran reposent sur le cadre commun
+  `DialogFrame` ([DT-061](../decisions/decisions-techniques.md), voir
+  [`theme-club.md`](theme-club.md)).
+- **Dialogue de création/édition (barre)** : la note « * champs obligatoires »
+  est dans la barre. En édition, « Supprimer » est dans le menu « Autres
+  actions » ; sur un match verrouillé il est grisé avec « Liste verrouillée :
+  déverrouillez-la pour supprimer l'événement. ». En création d'une série, le
+  bouton « Créer les entraînements » reste grisé, avec l'infobulle « Aucune
+  séance à créer : ajustez les jours ou la date de fin. », quand la répétition
+  ne donne aucune séance.
 - **Match « à valider »** : repéré par l'icône `pending_actions` (libellé
   « À valider ») sur la liste, la grille et la consultation, et par le bandeau
   « Officiels à valider » en tête de la consultation (message adapté à l'admin
@@ -387,7 +403,7 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (`coach`/`bureau-admin` uniquement).
 - **Consulter/modifier/supprimer** : clic sur un événement → fenêtre de
   consultation → « Modifier » (si éditable) → dialogue pré-rempli
-  (`PUT /events/:id`) → bouton « Supprimer » → confirmation
+  (`PUT /events/:id`) → menu « Autres actions » → « Supprimer » → confirmation
   (`DELETE /events/:id`).
 - **Planifier une série d'entraînements** : dialogue de création, type
   Entraînement, case « Répéter chaque semaine », jours, « Jusqu'au »
@@ -503,7 +519,8 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (calendrier partagé `libs/event-calendar`),
   [DT-053](../decisions/decisions-techniques.md#dt-053-séries-dentraînements--séances-matérialisées-écriture-en-une-instruction)
   (séries : séances matérialisées, écriture en une instruction), DT-047
-  (dialogue de confirmation partagé, cartes de choix).
+  (dialogue de confirmation partagé, cartes de choix), DT-061 (cadre de modale
+  commun, menu « Autres actions »).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
   `libs/shared-contracts/src/lib/event-series.ts` (`EventSeriesInput`,
@@ -527,7 +544,8 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-repeat-fields.ts`, `event-delete-confirmation.ts`,
   `events-filters-dialog.ts`, `calendar.ts`), `libs/event-calendar/`,
-  `apps/club/src/app/shared/dialog/` (`choice-cards.ts`, `confirm-dialog.ts`),
+  `apps/club/src/app/shared/dialog/` (`choice-cards.ts`, `confirm-dialog.ts`,
+  `dialog-frame.ts`, `dialog-action.ts`),
   `apps/club/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/app/app.html`/`app.ts`
   (entrée de menu).
@@ -538,4 +556,4 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-11-14
+2026-11-15
