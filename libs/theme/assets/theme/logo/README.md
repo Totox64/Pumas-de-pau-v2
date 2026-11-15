@@ -37,8 +37,13 @@ done
 magick favicon-32.png favicon-16.png favicon.ico
 ```
 
+Puis incrémenter la version `?v=N` des liens `rel="icon"` dans
+`apps/web/src/index.html` et `apps/club/src/index.html` : les navigateurs
+gardent longtemps un favicon en cache sous une URL stable.
+
 ## Câblage — HORS PÉRIMÈTRE de ce dossier
 
 Ce dossier ne produit que les **fichiers** : le câblage dans l'app
 (`manifest.webmanifest`, `index.html`, composant app-bar) est réalisé côté
-shell applicatif, pas ici.
+shell applicatif, pas ici. Le favicon est câblé dans
+`apps/web/src/index.html` et `apps/club/src/index.html`.

@@ -6,13 +6,21 @@
       "name": "app",
       "installMode": "prefetch",
       "resources": {
+        "files": ["/index.html", "/manifest.webmanifest", "/*.css", "/*.js"]
+      }
+    },
+    {
+      "name": "favicon",
+      "installMode": "prefetch",
+      "resources": {
         "files": [
-          "/favicon.ico",
-          "/index.html",
-          "/manifest.webmanifest",
-          "/*.css",
-          "/*.js"
+          "/theme/logo/favicon.ico",
+          "/theme/logo/favicon-32.png",
+          "/theme/logo/favicon-16.png"
         ]
+      },
+      "cacheQueryOptions": {
+        "ignoreSearch": true
       }
     },
     {

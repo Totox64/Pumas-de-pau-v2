@@ -298,7 +298,7 @@ describe('Favicons — le blason sur fond transparent (pas de carré noir autour
     'la ligne du haut du favicon %s est transparente (marge de 1 px)',
     (file) => {
       const alphas = pngTopRowAlphas(readFileSync(join(logoDir, file)));
-      expect(alphas.filter((alpha) => alpha !== 0)).toEqual([]);
+      expect(nonTransparentPixels(alphas)).toEqual([]);
     },
   );
 
@@ -306,8 +306,7 @@ describe('Favicons — le blason sur fond transparent (pas de carré noir autour
     const images = icoTopRowAlphas(readFileSync(join(logoDir, 'favicon.ico')));
     expect(images.length).toBeGreaterThan(0);
     for (const alphas of images) {
-      expect(alphas.length).toBeGreaterThan(0);
-      expect(alphas.filter((alpha) => alpha !== 0)).toEqual([]);
+      expect(nonTransparentPixels(alphas)).toEqual([]);
     }
   });
 });
@@ -324,6 +323,11 @@ describe('Forme des boutons (charte §E, DT-031)', () => {
     },
   );
 });
+
+/** `x:alpha` of every pixel that is not fully transparent, to locate a failure. */
+function nonTransparentPixels(alphas: number[]): string[] {
+  return alphas.flatMap((alpha, x) => (alpha !== 0 ? [`${x}:${alpha}`] : []));
+}
 
 /**
  * Alpha (most significant byte) of each pixel of the top row of an RGBA PNG.
@@ -354,6 +358,7 @@ function pngTopRowAlphas(png: Buffer): number[] {
   const filter = scanlines[0];
   expect(filter, 'standard scanline filter (0-4)').toBeLessThanOrEqual(4);
   const row = scanlines.subarray(1, 1 + width * bytesPerPixel);
+  expect(row.length, 'complete first scanline').toBe(width * bytesPerPixel);
   const pixels = Buffer.alloc(row.length);
   for (let i = 0; i < row.length; i++) {
     const left = i >= bytesPerPixel ? pixels[i - bytesPerPixel] : 0;
@@ -389,6 +394,9 @@ function icoTopRowAlphas(ico: Buffer): number[][] {
     );
     expect(image.readUInt32LE(16), 'uncompressed BMP (BI_RGB)').toBe(0);
     const topRow = image.readUInt32LE(0) + (height - 1) * width * 4;
+    expect(image.length, 'complete BMP pixel data').toBeGreaterThanOrEqual(
+      topRow + width * 4,
+    );
     return Array.from({ length: width }, (_, x) => image[topRow + x * 4 + 3]);
   });
 }
