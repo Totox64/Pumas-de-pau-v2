@@ -1,0 +1,259 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { MatDialogRef } from '@angular/material/dialog';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { vi } from 'vitest';
+import type { DialogAction } from './dialog-action';
+import { DialogFrame, DialogNote } from './dialog-frame';
+
+@Component({
+  imports: [DialogFrame, DialogNote],
+  template: `
+    <app-dialog-frame
+      [title]="title()"
+      [kicker]="kicker()"
+      [meta]="meta()"
+      [tone]="tone()"
+      [closeDisabled]="closeDisabled()"
+      [exitAction]="exit()"
+      [primaryAction]="primary()"
+      [menuActions]="menu()"
+      (closeRequested)="closed()"
+    >
+      <p class="body">Contenu</p>
+      @if (withNote()) {
+        <span appDialogNote data-testid="note">* champs obligatoires</span>
+      }
+    </app-dialog-frame>
+  `,
+})
+class Host {
+  readonly title = signal('Dimanche 15 novembre 2026');
+  readonly kicker = signal<string | undefined>('Nouvel événement');
+  readonly meta = signal<string | undefined>(undefined);
+  readonly tone = signal<'neutral' | 'danger'>('neutral');
+  readonly closeDisabled = signal(false);
+  readonly exit = signal<DialogAction | undefined>(undefined);
+  readonly primary = signal<DialogAction | undefined>(undefined);
+  readonly menu = signal<readonly DialogAction[]>([]);
+  readonly withNote = signal(false);
+  readonly closed = vi.fn();
+}
+
+@Component({
+  imports: [DialogFrame],
+  template: `
+    <app-dialog-frame title="Titre" kicker="Ignoré" meta="Ignorée">
+      <p appDialogKicker data-testid="rich-kicker">Match · R1</p>
+      <p appDialogMeta data-testid="rich-meta">Dimanche, 14:00</p>
+    </app-dialog-frame>
+  `,
+})
+class SlotsHost {}
+
+function setup() {
+  TestBed.configureTestingModule({
+    imports: [Host],
+    providers: [
+      provideNoopAnimations(),
+      { provide: MatDialogRef, useValue: {} },
+    ],
+  });
+  const fixture = TestBed.createComponent(Host);
+  const host = fixture.componentInstance;
+  const el = fixture.nativeElement as HTMLElement;
+  const render = () => fixture.detectChanges();
+  render();
+  const byTestId = (id: string) =>
+    el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement | null;
+  /** Bar buttons, menu trigger excluded. */
+  const barButtons = () =>
+    Array.from(
+      el.querySelectorAll<HTMLButtonElement>('mat-dialog-actions button'),
+    ).filter((b) => b.dataset['testid'] !== 'dialog-menu');
+  return { fixture, host, el, render, byTestId, barButtons };
+}
+
+function action(overrides: Partial<DialogAction> = {}): DialogAction {
+  return { label: 'Enregistrer', run: vi.fn(), ...overrides };
+}
+
+describe('DialogFrame', () => {
+  it('renders kicker, title (with mat-dialog-title) and meta', () => {
+    const { el, host, render } = setup();
+    expect(el.querySelector('.mat-mdc-dialog-title')?.textContent?.trim()).toBe(
+      'Dimanche 15 novembre 2026',
+    );
+    expect(el.querySelector('.app-dialog__kicker')?.textContent?.trim()).toBe(
+      'Nouvel événement',
+    );
+    expect(el.querySelector('.app-dialog__meta')).toBeNull();
+
+    host.meta.set('jean@exemple.fr · email non modifiable');
+    render();
+    expect(el.querySelector('.app-dialog__meta')?.textContent?.trim()).toBe(
+      'jean@exemple.fr · email non modifiable',
+    );
+  });
+
+  it('projected kicker and meta slots replace the plain inputs', () => {
+    TestBed.configureTestingModule({
+      imports: [SlotsHost],
+      providers: [
+        provideNoopAnimations(),
+        { provide: MatDialogRef, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(SlotsHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const head = el.querySelector('.app-dialog__head') as HTMLElement;
+    expect(head.querySelector('[data-testid="rich-kicker"]')).not.toBeNull();
+    expect(head.querySelector('[data-testid="rich-meta"]')).not.toBeNull();
+    expect(head.textContent).not.toContain('Ignoré');
+    expect(el.querySelector('.app-dialog__kicker')).toBeNull();
+    expect(el.querySelector('.app-dialog__meta')).toBeNull();
+  });
+
+  it('danger tone colours the kicker and shows the bar', () => {
+    const { el, host, render } = setup();
+    const frame = el.querySelector('app-dialog-frame') as HTMLElement;
+    expect(el.querySelector('.app-dialog__bar')).toBeNull();
+    expect(frame.classList).not.toContain('app-dialog--danger');
+
+    host.tone.set('danger');
+    render();
+    expect(
+      el.querySelector('.app-dialog__head .app-dialog__bar'),
+    ).not.toBeNull();
+    expect(frame.classList).toContain('app-dialog--danger');
+  });
+
+  it('close cross emits closeRequested; disabled when closeDisabled', () => {
+    const { host, render, byTestId } = setup();
+    const cross = byTestId('dialog-close') as HTMLButtonElement;
+    expect(cross.getAttribute('aria-label')).toBe('Fermer');
+    expect(cross.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
+    cross.click();
+    expect(host.closed).toHaveBeenCalledTimes(1);
+
+    host.closed.mockClear();
+    host.closeDisabled.set(true);
+    render();
+    expect(cross.disabled).toBe(true);
+    cross.click();
+    expect(host.closed).not.toHaveBeenCalled();
+  });
+
+  it('renders exit then primary in the bar, with their testIds', () => {
+    const { host, render, barButtons } = setup();
+    const exit = action({ label: 'Annuler', testId: 'cancel' });
+    const primary = action({ label: 'Enregistrer', testId: 'save' });
+    host.exit.set(exit);
+    host.primary.set(primary);
+    render();
+
+    const [first, second, ...rest] = barButtons();
+    expect(rest).toHaveLength(0);
+    expect(first.hasAttribute('mat-stroked-button')).toBe(true);
+    expect(first.dataset['testid']).toBe('cancel');
+    expect(first.textContent?.trim()).toBe('Annuler');
+    expect(second.hasAttribute('mat-flat-button')).toBe(true);
+    expect(second.dataset['testid']).toBe('save');
+    expect(second.textContent?.trim()).toBe('Enregistrer');
+
+    first.click();
+    expect(exit.run).toHaveBeenCalledTimes(1);
+    second.click();
+    expect(primary.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the action icon before the label', () => {
+    const { host, render, byTestId } = setup();
+    host.primary.set(
+      action({ label: 'Copier le lien', testId: 'copy', icon: 'content_copy' }),
+    );
+    render();
+    expect(
+      byTestId('copy')?.querySelector('mat-icon')?.textContent?.trim(),
+    ).toBe('content_copy');
+  });
+
+  it('a disabled action does not run', () => {
+    const { host, render, byTestId } = setup();
+    const primary = action({ testId: 'save', disabled: true });
+    host.primary.set(primary);
+    render();
+    const button = byTestId('save') as HTMLButtonElement;
+    expect(button.hasAttribute('disabled')).toBe(true);
+    button.click();
+    expect(primary.run).not.toHaveBeenCalled();
+  });
+
+  it('a disabledReason action shows the tooltip and never runs', async () => {
+    const { fixture, host, render, byTestId } = setup();
+    const reason =
+      'Aucune séance à créer : ajustez les jours ou la date de fin.';
+    const primary = action({ testId: 'save', disabledReason: reason });
+    host.primary.set(primary);
+    render();
+    const button = byTestId('save') as HTMLButtonElement;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.querySelector('mat-icon')?.textContent?.trim()).toBe('info');
+
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(primary.run).not.toHaveBeenCalled();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.textContent).toContain(reason);
+  });
+
+  it('busy sets aria-busy', () => {
+    const { host, render, byTestId } = setup();
+    host.primary.set(action({ testId: 'save' }));
+    render();
+    expect(byTestId('save')?.hasAttribute('aria-busy')).toBe(false);
+    host.primary.set(action({ testId: 'save', busy: true }));
+    render();
+    expect(byTestId('save')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('initialFocus sets cdkfocusinitial', () => {
+    const { host, render, byTestId } = setup();
+    host.exit.set(action({ label: 'Annuler', testId: 'cancel' }));
+    host.primary.set(action({ testId: 'copy', initialFocus: true }));
+    render();
+    expect(byTestId('copy')?.hasAttribute('cdkfocusinitial')).toBe(true);
+    expect(byTestId('cancel')?.hasAttribute('cdkfocusinitial')).toBe(false);
+  });
+
+  it('note slot renders in the bar', () => {
+    const { host, render, el } = setup();
+    host.primary.set(action({ testId: 'save' }));
+    host.withNote.set(true);
+    render();
+    const note = el.querySelector(
+      'mat-dialog-actions .app-dialog__note [data-testid="note"]',
+    );
+    expect(note?.textContent?.trim()).toBe('* champs obligatoires');
+  });
+
+  it('no actions → no buttons', () => {
+    const { host, render, el, barButtons } = setup();
+    expect(el.querySelector('mat-dialog-actions')).toBeNull();
+
+    host.withNote.set(true);
+    render();
+    expect(el.querySelector('mat-dialog-actions')).not.toBeNull();
+    expect(barButtons()).toHaveLength(0);
+  });
+
+  it('projects the content into mat-dialog-content', () => {
+    const { el } = setup();
+    expect(
+      el.querySelector('mat-dialog-content.app-dialog__content .body'),
+    ).not.toBeNull();
+  });
+});
