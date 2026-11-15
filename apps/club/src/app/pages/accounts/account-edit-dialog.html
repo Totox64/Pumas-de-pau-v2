@@ -1,21 +1,15 @@
 <!-- account-edit-dialog.html -->
-<header class="account-edit__head">
-  <div>
-    <p class="account-edit__kicker">Modifier le compte</p>
-    <h2 mat-dialog-title class="account-edit__title">
-      {{ data.account.firstName }} {{ data.account.lastName }}
-    </h2>
-    <p class="account-edit__meta">
-      {{ data.isSelf ? 'Votre compte' : data.account.email + ' · email non
-      modifiable' }}
-    </p>
-  </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()">
-    <mat-icon>close</mat-icon>
-  </button>
-</header>
-
-<mat-dialog-content class="account-edit__content">
+<app-dialog-frame
+  kicker="Modifier le compte"
+  [title]="data.account.firstName + ' ' + data.account.lastName"
+  [meta]="
+    data.isSelf ? 'Votre compte' : data.account.email + ' · email non modifiable'
+  "
+  [exitAction]="exitAction"
+  [primaryAction]="primaryAction()"
+  [menuActions]="menuActions"
+  (closeRequested)="cancel()"
+>
   @if (banner(); as b) {
   <div
     class="account-edit__banner"
@@ -179,33 +173,4 @@
       }
     </div>
   </section>
-</mat-dialog-content>
-
-<mat-dialog-actions class="account-edit__actions">
-  <button
-    mat-button
-    type="button"
-    class="account-edit__delete"
-    data-testid="delete"
-    [disabled]="data.isSelf"
-    (click)="askDelete()"
-  >
-    Supprimer ce compte
-  </button>
-  @if (data.isSelf) {
-  <span class="account-edit__help"
-    >La suppression est désactivée sur votre propre compte.</span
-  >
-  }
-  <span class="account-edit__spacer"></span>
-  <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
-  <button
-    mat-flat-button
-    type="button"
-    data-testid="save"
-    [disabled]="saving()"
-    (click)="save()"
-  >
-    Enregistrer
-  </button>
-</mat-dialog-actions>
+</app-dialog-frame>

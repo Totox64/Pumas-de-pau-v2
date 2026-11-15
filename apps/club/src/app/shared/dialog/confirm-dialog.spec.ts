@@ -185,7 +185,7 @@ describe('ConfirmDialog', () => {
     expect(el.querySelector('h2')?.textContent).toContain(
       'Supprimer le compte ?',
     );
-    expect(el.querySelector('.confirm__kicker--danger')?.textContent).toContain(
+    expect(el.querySelector('.app-dialog__kicker')?.textContent).toContain(
       'Suppression définitive',
     );
     expect(el.textContent).toContain('Cette action est définitive.');
@@ -301,6 +301,95 @@ describe('ConfirmDialog', () => {
 
     expect(close).toHaveBeenCalledWith(true);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe('ConfirmDialog — cadre', () => {
+  const closeButton = (el: HTMLElement) =>
+    el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement;
+
+  it('the close cross closes with false', () => {
+    const { el, close } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    closeButton(el).click();
+
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('the close cross is disabled while running', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      action: () => new Subject<void>(),
+    });
+    expect(closeButton(el).disabled).toBe(false);
+
+    button('confirm').click();
+    fixture.detectChanges();
+
+    expect(closeButton(el).disabled).toBe(true);
+    expect(button('cancel').disabled).toBe(true);
+  });
+
+  it('the confirm word field keeps the initial focus', () => {
+    const { el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      confirmWord: 'SUPPRIMER',
+    });
+
+    expect(el.querySelector('input')?.hasAttribute('cdkfocusinitial')).toBe(
+      true,
+    );
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(false);
+  });
+
+  it('a scope choice takes the initial focus, not the close cross', () => {
+    const { el, button } = setup({
+      title: 'T',
+      confirmLabel: 'ignoré',
+      choice: {
+        label: 'Portée',
+        initial: 'one',
+        options: [
+          {
+            key: 'one',
+            label: 'Cette séance',
+            paragraphs: [],
+            confirmLabel: 'Supprimer',
+            action: () => of(null),
+          },
+        ],
+      },
+    });
+
+    expect(
+      el.querySelector('input[type="radio"]')?.hasAttribute('cdkfocusinitial'),
+    ).toBe(true);
+    expect(
+      el.querySelector('app-choice-cards')?.hasAttribute('cdkfocusinitial'),
+    ).toBe(false);
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(false);
+  });
+
+  it('without a confirm word or a choice, "Annuler" takes the initial focus', () => {
+    const { button } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(true);
+  });
+
+  it('kicker and danger bar come from the frame', () => {
+    const { el } = setup({
+      title: 'T',
+      kicker: 'Attention',
+      tone: 'danger',
+      confirmLabel: 'OK',
+    });
+
+    expect(el.querySelector('.app-dialog__bar')).not.toBeNull();
+    expect(el.querySelector('.app-dialog__kicker')?.textContent).toContain(
+      'Attention',
+    );
   });
 });
 

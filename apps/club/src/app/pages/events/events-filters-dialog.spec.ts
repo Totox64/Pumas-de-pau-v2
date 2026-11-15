@@ -121,6 +121,14 @@ describe('EventsFiltersDialog', () => {
     expect(el.querySelector('h2')?.textContent).toContain('Statut et effectif');
   });
 
+  it('la croix referme le dialogue, comme « Fermer »', () => {
+    const { el, close } = setup();
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('« Fermer » referme le dialogue', () => {
     const { el, close } = setup();
     (

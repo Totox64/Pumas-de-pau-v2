@@ -1,8 +1,4 @@
-@use '../../shared/styles/components' as charter;
 @use '../../shared/officials/diploma-rows';
-
-@include charter.dialog-head;
-@include charter.fullscreen-dialog;
 
 .vy__content {
   display: flex;

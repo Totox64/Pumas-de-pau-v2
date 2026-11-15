@@ -3,6 +3,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
@@ -19,9 +20,38 @@ import {
   type OfficialCandidateDto,
 } from '@pumas/shared-contracts';
 import {
+  clickDialogMenuAction,
+  dialogMenuItem,
+  openDialogMenu,
+} from '../../shared/dialog/testing';
+import {
   EventConsultationDialog,
   type EventConsultationData,
 } from './event-consultation-dialog';
+
+const DELETE_LOCK_REASON =
+  "Liste verrouillée : déverrouillez-la pour supprimer l'événement.";
+const REQUIREMENT_LOCK_REASON =
+  'Liste verrouillée : déverrouillez-la pour modifier le besoin.';
+
+/** The labels of the open "Autres actions" menu, in order. */
+function menuLabels(): string[] {
+  return Array.from(
+    TestBed.inject(OverlayContainer)
+      .getContainerElement()
+      .querySelectorAll('.app-dialog__menu-label'),
+  ).map((label) => label.textContent?.trim() ?? '');
+}
+
+/** The primary (flat) button of the actions bar. */
+function primaryButton(el: HTMLElement): HTMLButtonElement | null {
+  return el.querySelector('.app-dialog__actions button[mat-flat-button]');
+}
+
+/** The exit (stroked) button of the actions bar. */
+function exitButton(el: HTMLElement): HTMLButtonElement | null {
+  return el.querySelector('.app-dialog__actions button[mat-stroked-button]');
+}
 
 const REQ = {
   arbitre: { count: 2, minLevel: 1 },
@@ -184,15 +214,18 @@ describe('EventConsultationDialog — commun', () => {
     expect(el.querySelector('[data-testid="officials"]')).toBeNull();
   });
 
-  it('coach/bureau : « Modifier » ferme en edit, « Supprimer » passe par le dialogue de confirmation ; désactivé si verrouillé ; compteurs sans noms avant verrouillage', () => {
-    const { el, close, dialogOpen } = setup({
+  it('coach/bureau : « Modifier » (principal) ferme en edit, « Supprimer » (menu) passe par le dialogue de confirmation ; désactivé si verrouillé ; compteurs sans noms avant verrouillage', async () => {
+    const { el, close, dialogOpen, fixture } = setup({
       item: { ...MATCH, editable: true },
     });
     expect(el.textContent).toContain('1 / 2');
     expect(el.querySelector('[data-testid="admin"]')).toBeNull();
-    (el.querySelector('[data-testid="edit"]') as HTMLButtonElement).click();
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
+    expect(primaryButton(el)?.textContent).toContain('Modifier');
+    primaryButton(el)?.click();
     expect(close).toHaveBeenCalledWith({ kind: 'edit' });
-    (el.querySelector('[data-testid="delete"]') as HTMLButtonElement).click();
+    expect(el.querySelector('[data-testid="delete"]')).toBeNull();
+    await clickDialogMenuAction(fixture, 'delete');
     expect(dialogOpen).toHaveBeenCalled();
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
     const locked = setup(
@@ -213,12 +246,55 @@ describe('EventConsultationDialog — commun', () => {
         },
       },
     );
-    expect(
-      (locked.el.querySelector('[data-testid="delete"]') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    await openDialogMenu(locked.fixture);
+    expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(locked.el.textContent).toContain('Hélène Bidart');
     expect(locked.el.textContent).toContain('Verrouillé le 22/09');
+  });
+
+  it('cadre : type et équipe en surtitre, libellé en titre, date et lieu en méta ; la croix ferme comme « Fermer »', () => {
+    const { el, c, close } = setup();
+    expect(el.querySelector('h2[mat-dialog-title]')?.textContent?.trim()).toBe(
+      'Pumas U15 – Stade Nayais',
+    );
+    const kicker = el.querySelector('[appDialogKicker]');
+    expect(kicker?.textContent).toContain('Match');
+    expect(kicker?.textContent).toContain('U15');
+    const meta = Array.from(el.querySelectorAll('[appDialogMeta]')).map(
+      (line) => line.textContent ?? '',
+    );
+    expect(meta).toHaveLength(2);
+    expect(meta[0]).toContain('14:00 → 16:00');
+    expect(meta[1]).toContain('Stade Jean Lacoste, terrain 1');
+    c['changed'] = true;
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
+    const { el } = setup(
+      { item: { ...MATCH, editable: true } },
+      { ...DETAIL, admin: { candidates: CANDIDATES } },
+    );
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
+  });
+
+  it('Fermer is shown with other actions', () => {
+    const { el, close } = setup(
+      { item: { ...MATCH, editable: true } },
+      { ...DETAIL, admin: { candidates: CANDIDATES } },
+    );
+    expect(primaryButton(el)).not.toBeNull();
+    expect(el.querySelector('[data-testid="dialog-menu"]')).not.toBeNull();
+    const exit = exitButton(el);
+    expect(exit?.textContent?.trim()).toBe('Fermer');
+    expect(el.querySelector('.cons__close--redundant')).toBeNull();
+    exit?.click();
+    expect(close).toHaveBeenCalledWith(undefined);
   });
 });
 
@@ -446,14 +522,90 @@ describe('EventConsultationDialog — admin officiels', () => {
     admin: { candidates: CANDIDATES },
   };
 
-  it('le résumé d’encadrement précède « Supprimer » dans le DOM (ordre de lecture = ordre affiché)', () => {
-    const { el } = setup({ item: { ...MATCH, editable: true } }, ADMIN);
-    const summary = el.querySelector('[data-testid="lock-summary"]') as Element;
-    const remove = el.querySelector('[data-testid="delete"]') as Element;
+  it('le résumé d’encadrement est la note de la barre ; éditeur : menu Modifier le besoin, Verrouiller la liste, puis Supprimer', async () => {
+    const { el, fixture } = setup(
+      { item: { ...MATCH, editable: true } },
+      ADMIN,
+    );
+    const summary = el.querySelector('[data-testid="lock-summary"]');
     expect(
-      summary.compareDocumentPosition(remove) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      summary?.closest('.app-dialog__actions .app-dialog__note'),
+    ).not.toBeNull();
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
+    await openDialogMenu(fixture);
+    expect(menuLabels()).toEqual([
+      'Modifier le besoin',
+      'Verrouiller la liste',
+      'Supprimer',
+    ]);
+  });
+
+  it('admin, not editable: primary is Verrouiller la liste and the menu has no lock item', async () => {
+    const { el, fixture } = setup({}, ADMIN);
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
+    expect(primaryButton(el)?.textContent).toContain('Verrouiller la liste');
+    await openDialogMenu(fixture);
+    expect(menuLabels()).toEqual(['Modifier le besoin']);
+    expect(dialogMenuItem('lock')).toBeNull();
+
+    const locked = setup({}, { ...ADMIN, locked: true, lockedAt: 'x' });
+    expect(primaryButton(locked.el)?.getAttribute('data-testid')).toBe(
+      'unlock',
+    );
+    expect(primaryButton(locked.el)?.textContent).toContain('Déverrouiller');
+    await openDialogMenu(locked.fixture);
+    expect(menuLabels()).toEqual(['Modifier le besoin']);
+    expect(dialogMenuItem('unlock')).toBeNull();
+  });
+
+  it('locked: edit-requirement and delete items carry their reasons', async () => {
+    const { fixture } = setup(
+      {
+        item: {
+          ...MATCH,
+          editable: true,
+          event: { ...MATCH.event, locked: true } as never,
+        },
+      },
+      { ...ADMIN, locked: true, lockedAt: 'x' },
+    );
+    await openDialogMenu(fixture);
+    expect(menuLabels()).toEqual([
+      'Modifier le besoin',
+      'Déverrouiller',
+      'Supprimer',
+    ]);
+    const requirement = dialogMenuItem('edit-requirement');
+    expect(requirement?.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      requirement
+        ?.querySelector('.app-dialog__menu-reason')
+        ?.textContent?.trim(),
+    ).toBe(REQUIREMENT_LOCK_REASON);
+    const remove = dialogMenuItem('delete');
+    expect(remove?.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      remove?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
+    ).toBe(DELETE_LOCK_REASON);
+    const unlock = dialogMenuItem('unlock');
+    expect(unlock?.disabled).toBe(false);
+    expect(unlock?.querySelector('.app-dialog__menu-reason')).toBeNull();
+  });
+
+  it('pendant une opération, « Verrouiller la liste » et « Modifier le besoin » sont grisés sans raison', async () => {
+    const { el, c, fixture } = setup(
+      { item: { ...MATCH, editable: true } },
+      ADMIN,
+    );
+    c['busy'].set(true);
+    fixture.detectChanges();
+    await openDialogMenu(fixture);
+    for (const id of ['lock', 'edit-requirement']) {
+      const item = dialogMenuItem(id);
+      expect(item?.disabled).toBe(true);
+      expect(item?.querySelector('.app-dialog__menu-reason')).toBeNull();
+    }
+    expect(primaryButton(el)?.disabled).toBe(false);
   });
 
   it('candidats par poste avec case « Retenir » active sur les seuls présents ; pied de dialogue résume ; Verrouiller envoie la sélection', () => {
@@ -568,13 +720,11 @@ describe('volet officiels à valider (DF-010)', () => {
       PENDING_DETAIL,
     );
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
-    // While pending, no lock action: "Fermer" stays the only action, even on mobile.
+    // While pending, no lock action: "Fermer" stays the only action.
     expect(el.querySelector('[data-testid="lock-summary"]')).toBeNull();
-    expect(
-      el
-        .querySelector('.cons__close')
-        ?.classList.contains('cons__close--redundant'),
-    ).toBe(false);
+    expect(primaryButton(el)).toBeNull();
+    expect(el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
+    expect(exitButton(el)?.textContent?.trim()).toBe('Fermer');
     (
       el.querySelector(
         '[data-testid="validate-requirement"]',
@@ -593,27 +743,24 @@ describe('volet officiels à valider (DF-010)', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="pending-banner"]')).toBeNull();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
-    expect(el.querySelector('[data-testid="lock"]')).not.toBeNull();
-    (
-      el.querySelector(
-        'mat-dialog-actions button[mat-stroked-button]',
-      ) as HTMLButtonElement
-    ).click();
+    expect(primaryButton(el)?.getAttribute('data-testid')).toBe('lock');
+    exitButton(el)?.click();
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
   });
 
-  it('officiel-admin, match validé : « Modifier le besoin » ouvre le formulaire, « Enregistrer » envoie, « Annuler » referme ; désactivé si verrouillé', () => {
+  it('officiel-admin, match validé : « Modifier le besoin » (menu) ouvre le formulaire, « Enregistrer » envoie, « Annuler » referme ; désactivé si verrouillé', async () => {
     const { el, http, fixture } = setup(
       { item: MATCH },
       VALIDATED_ADMIN_DETAIL,
     );
-    const edit = el.querySelector(
-      '[data-testid="edit-requirement"]',
-    ) as HTMLButtonElement;
-    expect(edit.disabled).toBe(false);
-    edit.click();
+    await openDialogMenu(fixture);
+    expect(dialogMenuItem('edit-requirement')?.disabled).toBe(false);
+    dialogMenuItem('edit-requirement')?.click();
     fixture.detectChanges();
+    await fixture.whenStable();
     expect(el.querySelector('[data-testid="requirement-form"]')).not.toBeNull();
+    // While editing, the item leaves the menu, which empties: no trigger.
+    expect(el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
     (
       el.querySelector(
         '[data-testid="cancel-requirement"]',
@@ -621,9 +768,7 @@ describe('volet officiels à valider (DF-010)', () => {
     ).click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="requirement-form"]')).toBeNull();
-    (
-      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
-    ).click();
+    await clickDialogMenuAction(fixture, 'edit-requirement');
     fixture.detectChanges();
     (
       el.querySelector(
@@ -644,13 +789,10 @@ describe('volet officiels à valider (DF-010)', () => {
         lockedAt: '2026-09-20T10:00:00.000Z',
       },
     );
+    await openDialogMenu(locked.fixture);
     expect(
-      (
-        locked.el.querySelector(
-          '[data-testid="edit-requirement"]',
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      dialogMenuItem('edit-requirement')?.getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('erreurs mappées : OFFICIALS_NOT_VALIDATED sur le verrou, MATCH_LOCKED sur la validation', () => {
@@ -714,14 +856,12 @@ describe('volet officiels à valider (DF-010)', () => {
     expect(banner).not.toContain('Un officiel retenu');
   });
 
-  it('échec de la validation : le formulaire d’édition ne se rouvre pas après déverrouillage', () => {
+  it('échec de la validation : le formulaire d’édition ne se rouvre pas après déverrouillage', async () => {
     const { el, http, fixture } = setup(
       { item: MATCH },
       VALIDATED_ADMIN_DETAIL,
     );
-    (
-      el.querySelector('[data-testid="edit-requirement"]') as HTMLButtonElement
-    ).click();
+    await clickDialogMenuAction(fixture, 'edit-requirement');
     fixture.detectChanges();
     (
       el.querySelector(

@@ -1,15 +1,12 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, DOCUMENT, inject } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
+import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { formatClubDateTime, passwordResetUrl } from '@pumas/shared-contracts';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 
 export interface PasswordResetLinkDialogData {
@@ -28,13 +25,7 @@ export interface PasswordResetLinkDialogData {
  */
 @Component({
   selector: 'app-password-reset-link-dialog',
-  imports: [
-    MatButtonModule,
-    MatDialogModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-  ],
+  imports: [DialogFrame, MatFormFieldModule, MatIcon, MatInputModule],
   templateUrl: './password-reset-link-dialog.html',
   styleUrl: './password-reset-link-dialog.scss',
 })
@@ -56,6 +47,27 @@ export class PasswordResetLinkDialog {
   protected readonly validUntil = formatClubDateTime(this.data.expiresAt);
   /** "Partager" only exists where the browser offers the native share. */
   protected readonly canShare = typeof this.navigator?.share === 'function';
+
+  protected readonly exitAction: DialogAction = {
+    label: 'Fermer',
+    run: () => this.close(),
+  };
+  protected readonly primaryAction: DialogAction = {
+    label: 'Copier le lien',
+    icon: 'content_copy',
+    initialFocus: true,
+    run: () => this.copy(),
+  };
+  protected readonly menuActions: readonly DialogAction[] = this.canShare
+    ? [
+        {
+          label: 'Partager',
+          icon: 'share',
+          testId: 'share',
+          run: () => void this.share(),
+        },
+      ]
+    : [];
 
   protected copy(): void {
     if (this.clipboard.copy(this.link)) {

@@ -85,6 +85,14 @@ describe('OfficialsFiltersDialog', () => {
     });
   });
 
+  it('la croix referme le dialogue, comme « Fermer »', () => {
+    const { el, close } = setup();
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('pré-sélectionne les filtres en cours ; « Fermer » ferme seulement', () => {
     const { chips, el, close, onChange } = setup({
       validity: 'valid',

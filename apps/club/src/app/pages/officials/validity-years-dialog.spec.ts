@@ -62,6 +62,24 @@ function setup() {
 }
 
 describe('ValidityYearsDialog', () => {
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
+    const { el } = setup();
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
+  });
+
+  it('« Annuler » et la croix ferment sans résultat', () => {
+    const { el, close } = setup();
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
+    const cancel = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Annuler',
+    );
+    cancel?.click();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledWith();
+  });
+
   it('pré-remplit AI à 3 et laisse AF1 vide', () => {
     const { input, el } = setup();
     expect(input('AI').value).toBe('3');

@@ -13,7 +13,6 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -60,6 +59,8 @@ import {
 } from '../../shared/officials/officials-display';
 import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame, DialogNote } from '../../shared/dialog/dialog-frame';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventRepeatFields } from './event-repeat-fields';
 
@@ -211,7 +212,8 @@ function meetingDayGapLabel(event: EventDto): string | null {
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,
-    MatDialogModule,
+    DialogFrame,
+    DialogNote,
     MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
@@ -231,6 +233,8 @@ export class EventDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
 
+  protected readonly kicker =
+    this.data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement';
   protected readonly types = EVENT_TYPES;
   protected readonly typeLabel = typeLabel;
   protected readonly saving = signal(false);
@@ -441,6 +445,42 @@ export class EventDialog {
       : requirementSummary(value);
   });
 
+  /**
+   * Form status as a signal, so the primary action follows validity
+   * (`statusChanges` also fires when the scope enables or disables fields).
+   */
+  private readonly formStatus = toSignal(this.form.statusChanges, {
+    initialValue: this.form.status,
+  });
+
+  protected readonly exitAction: DialogAction = {
+    label: 'Annuler',
+    run: () => this.cancel(),
+  };
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: this.data.mode === 'edit' ? this.editLabel() : this.createLabel(),
+    testId: 'save',
+    disabled: this.formStatus() === 'INVALID' || this.saving(),
+    disabledReason: this.seriesBlocked()
+      ? 'Aucune séance à créer : ajustez les jours ou la date de fin.'
+      : null,
+    run: () => this.save(),
+  }));
+  protected readonly menuActions: readonly DialogAction[] =
+    this.data.mode === 'edit'
+      ? [
+          {
+            label: 'Supprimer',
+            testId: 'delete',
+            danger: true,
+            disabledReason: this.locked
+              ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+              : null,
+            run: () => this.askDelete(),
+          },
+        ]
+      : [];
+
   constructor() {
     const { startsAt, endsAt, meetingAt, teamId, type } = this.form.controls;
     endsAt.setValue(
@@ -475,6 +515,9 @@ export class EventDialog {
         // Without the figures, both scopes stay usable.
         error: () => undefined,
       });
+    // The values above were set silently: re-emits the status so `formStatus`
+    // starts from the form's actual validity.
+    this.form.updateValueAndValidity();
   }
 
   /** The following sessions keep their team, type and date: time fields replace the dates. */

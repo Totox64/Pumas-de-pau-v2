@@ -366,8 +366,8 @@ courant**, pas l'historique du raisonnement.
 - **Écarté** : abandonner Material/Reactive Forms ; désactiver les budgets ;
   `MatMenu` sans `@defer` ; `title` natif pour le tooltip (aucun détail au tap
   mobile) ; shell natif (Material partout) ; styles métier dans la charte.
-- **Impact** : initial ~603 kB (marge ~67 kB) ; feuille la plus lourde
-  `event-consultation-dialog.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
+- **Impact** : initial ~609 kB (marge ~61 kB) ; feuille la plus lourde
+  `events-month.scss` ~5,8 kB (marge ~0,2 kB) ; dette assumée ~75 kB
   `MatNavList` + Forms ; `libs/shared-contracts` en `"sideEffects": false`.
 
 ### [DT-023] `MIN_PASSWORD_LENGTH` centralisé dans `shared-contracts`
@@ -846,10 +846,11 @@ courant**, pas l'historique du raisonnement.
   en mineur) avait son propre dialogue, avec un style et une gestion d'erreur différents.
 - **Écarté** : un dialogue par cas (divergences) ; `window.confirm` natif (hors charte,
   pas d'erreur affichée dans le dialogue) ; un service injectable (une fonction suffit).
-- **Impact** : bouton de confirmation noir de la charte, le ton `danger` ne colore que le
-  sur-titre et sa barre ; un nouveau besoin de contenu enrichit `ConfirmDialogData`
-  (`choice` : cartes `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053)
-  plutôt que de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
+- **Impact** : `ConfirmDialog` est rendu par le cadre de modale partagé (DT-061) ; bouton de
+  confirmation noir de la charte, le ton `danger` colore le sur-titre et la barre du cadre ;
+  un nouveau besoin de contenu enrichit `ConfirmDialogData` (`choice` : cartes
+  `ChoiceCards` dont le texte, le bouton et l'action suivent le choix, DT-053) plutôt que
+  de créer un autre dialogue ; les gates bloquent un dialogue de confirmation
   écrit à part.
 
 ---
@@ -1106,6 +1107,29 @@ courant**, pas l'historique du raisonnement.
   remplace la précédente ; tout nouveau message passe par `SnackService.show()`.
   Fermer un message précis passe par `closeOn` (`AbortSignal`) ; `dismiss()`
   ferme le message courant, quel qu'il soit.
+
+---
+
+### [DT-061] Cadre de modale unique : `DialogFrame`
+- 2026-11-15 · actée · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060 · arbitrage humain
+- **Décision** : toute modale de `apps/club` est rendue par `DialogFrame`
+  (`apps/club/src/app/shared/dialog/`). La barre montre au plus deux boutons
+  (sortie et principal) construits depuis `DialogAction` ; les autres actions
+  vont dans le menu « Autres actions », les destructives en dernier. Une raison
+  métier s'affiche en infobulle dans la barre et sur la ligne du menu.
+  `@typescript-eslint/no-restricted-imports` interdit les directives de mise en
+  page des modales Material hors de `shared/dialog/`.
+- **Pourquoi** : les barres et les en-têtes divergeaient d'une modale à
+  l'autre, la barre flottait en plein écran et les barres de 3 à 5 boutons
+  cassaient.
+- **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px de haut) ;
+  actions secondaires en boutons texte (hiérarchie fragile) ; suppression
+  déplacée dans le contenu (ne résout pas la consultation).
+- **Impact** : vitrine (`apps/web`) hors périmètre ; une action secondaire coûte
+  un clic de plus ; tests des actions du menu via `shared/dialog/testing.ts` ;
+  toute nouvelle modale passe par le cadre. Dette : le plein écran compact
+  repose sur chaque ouvreur (`height: '100dvh'` sous 960 px, config répétée ;
+  un helper d'ouverture commun est une suite possible).
 
 ---
 

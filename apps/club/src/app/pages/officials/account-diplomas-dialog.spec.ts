@@ -46,6 +46,25 @@ function setup() {
 }
 
 describe('AccountDiplomasDialog', () => {
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
+    const { el } = setup();
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
+  });
+
+  it('« Annuler » et la croix ferment sans résultat', () => {
+    const { el, close } = setup();
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
+    expect(close).toHaveBeenCalledTimes(1);
+    const cancel = Array.from(el.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Annuler',
+    );
+    cancel?.click();
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledWith();
+  });
+
   it('sans note de bas de dialogue', () => {
     const { el } = setup();
     expect(el.textContent).not.toContain('rôle Officiel');

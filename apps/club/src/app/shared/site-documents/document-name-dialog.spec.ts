@@ -67,6 +67,12 @@ async function setup(overrides: Partial<DocumentNameDialogData> = {}) {
 }
 
 describe('DocumentNameDialog — ajout', () => {
+  it('la croix ferme avec false', async () => {
+    const { click, close } = await setup();
+    await click('dialog-close');
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
   it('titre, sur-titre, fichier choisi et champ prérempli', async () => {
     const { el, input, button } = await setup();
     expect(el.querySelector('h2')?.textContent).toContain(
@@ -118,6 +124,7 @@ describe('DocumentNameDialog — ajout', () => {
     expect(button('submit').disabled).toBe(true);
     expect(button('cancel').disabled).toBe(true);
     expect(button('change').disabled).toBe(true);
+    expect(button('dialog-close').disabled).toBe(true);
     expect(input().disabled).toBe(true);
     expect(ref.disableClose).toBe(true);
 

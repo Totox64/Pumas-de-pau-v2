@@ -8,7 +8,7 @@ import {
   MatChipsModule,
   type MatChipListboxChange,
 } from '@angular/material/chips';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -79,7 +79,6 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
     Page,
     MatButtonModule,
     MatChipsModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,

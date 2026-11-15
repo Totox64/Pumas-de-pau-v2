@@ -1,71 +1,51 @@
-<header class="dlg__head">
-  <div>
-    <p class="dlg__kicker">{{ data.kicker }}</p>
-    <h2 mat-dialog-title class="dlg__title">
-      {{ adding ? 'Ajouter un document' : 'Renommer le document' }}
-    </h2>
-  </div>
-</header>
-<mat-dialog-content class="doc-name__content">
-  @if (error(); as message) {
-  <p class="doc-name__alert" role="alert">{{ message }}</p>
-  } @if (file(); as chosen) {
-  <div class="doc-name__file">
-    <mat-icon aria-hidden="true">description</mat-icon>
-    <div class="doc-name__file-text">
-      <span class="doc-name__file-name">{{ chosen.name }}</span>
-      <span class="doc-name__file-meta">{{ fileMeta(chosen) }}</span>
+<app-dialog-frame
+  [kicker]="data.kicker"
+  [title]="adding ? 'Ajouter un document' : 'Renommer le document'"
+  [closeDisabled]="sending()"
+  [exitAction]="exitAction()"
+  [primaryAction]="primaryAction()"
+  (closeRequested)="cancel()"
+>
+  <div class="doc-name__content">
+    @if (error(); as message) {
+    <p class="doc-name__alert" role="alert">{{ message }}</p>
+    } @if (file(); as chosen) {
+    <div class="doc-name__file">
+      <mat-icon aria-hidden="true">description</mat-icon>
+      <div class="doc-name__file-text">
+        <span class="doc-name__file-name">{{ chosen.name }}</span>
+        <span class="doc-name__file-meta">{{ fileMeta(chosen) }}</span>
+      </div>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="change"
+        [disabled]="sending()"
+        (click)="picker.click()"
+      >
+        Changer
+      </button>
+      <input
+        #picker
+        type="file"
+        hidden
+        [accept]="accept"
+        (change)="onFileChosen($event)"
+      />
     </div>
-    <button
-      mat-stroked-button
-      type="button"
-      data-testid="change"
-      [disabled]="sending()"
-      (click)="picker.click()"
-    >
-      Changer
-    </button>
-    <input
-      #picker
-      type="file"
-      hidden
-      [accept]="accept"
-      (change)="onFileChosen($event)"
-    />
+    }
+    <mat-form-field appearance="outline" class="doc-name__field">
+      <mat-label>Nom affiché</mat-label>
+      <input
+        matInput
+        data-testid="label"
+        autocomplete="off"
+        [formControl]="label"
+        [errorStateMatcher]="liveErrors"
+        (keydown.enter)="send()"
+      />
+      <mat-hint>{{ data.hint }}</mat-hint>
+      <mat-error>{{ labelError() }}</mat-error>
+    </mat-form-field>
   </div>
-  }
-  <mat-form-field appearance="outline" class="doc-name__field">
-    <mat-label>Nom affiché</mat-label>
-    <input
-      matInput
-      data-testid="label"
-      autocomplete="off"
-      [formControl]="label"
-      [errorStateMatcher]="liveErrors"
-      (keydown.enter)="send()"
-    />
-    <mat-hint>{{ data.hint }}</mat-hint>
-    <mat-error>{{ labelError() }}</mat-error>
-  </mat-form-field>
-</mat-dialog-content>
-<mat-dialog-actions align="end">
-  <button
-    mat-stroked-button
-    type="button"
-    data-testid="cancel"
-    [disabled]="sending()"
-    (click)="cancel()"
-  >
-    Annuler
-  </button>
-  <button
-    mat-flat-button
-    type="button"
-    data-testid="submit"
-    [disabled]="sending() || labelError() !== null"
-    [attr.aria-busy]="sending() || null"
-    (click)="send()"
-  >
-    {{ submitLabel() }}
-  </button>
-</mat-dialog-actions>
+</app-dialog-frame>

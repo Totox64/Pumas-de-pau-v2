@@ -17,6 +17,12 @@ import {
   AccountEditDialog,
   type AccountEditDialogData,
 } from './account-edit-dialog';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import {
+  clickDialogMenuAction,
+  dialogMenuItem,
+  openDialogMenu,
+} from '../../shared/dialog/testing';
 import { PasswordResetLinkDialog } from './password-reset-link-dialog';
 
 const ACCOUNT: AccountDto = {
@@ -68,10 +74,8 @@ function setup(
       { provide: MatDialogRef, useValue: { close } },
     ],
   });
-  // See the equivalent comment in accounts.spec.ts: `MatDialogModule` is
-  // imported by `AccountEditDialog` for its template directives, which
-  // creates a child injector with its own `MatDialog` instance —
-  // `overrideProvider` is the only way to reach it from the test.
+  // The dialog opens the delete confirmation through the `MatDialog` it
+  // injects: replaced here to observe it.
   TestBed.overrideProvider(MatDialog, { useValue: { open: deleteOpen } });
   const fixture = TestBed.createComponent(AccountEditDialog);
   fixture.detectChanges();
@@ -121,16 +125,22 @@ describe('AccountEditDialog', () => {
     });
   });
 
-  it('verrouille bureau-admin et la suppression sur son propre compte', () => {
+  it('verrouille bureau-admin et la suppression sur son propre compte', async () => {
     const { fixture, el } = setup(true);
     expect(
       fixture.componentInstance['form'].controls.roles.controls['bureau-admin']
         .disabled,
     ).toBe(true);
+    await openDialogMenu(fixture);
+    expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(
-      (el.querySelector('[data-testid="delete"]') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelector('.app-dialog__menu-reason')
+        ?.textContent?.trim(),
+    ).toBe('La suppression est désactivée sur votre propre compte.');
     expect(el.textContent).toContain(
       'Vous ne pouvez pas retirer votre propre rôle bureau admin',
     );
@@ -228,12 +238,31 @@ describe('AccountEditDialog', () => {
     });
   });
 
-  it('délègue la suppression au dialogue dédié et ferme sur succès', () => {
+  it('délègue la suppression au dialogue dédié et ferme sur succès', async () => {
     const deleteOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
     const { fixture, close } = setup(false, deleteOpen);
-    fixture.componentInstance['askDelete']();
+    await clickDialogMenuAction(fixture, 'delete');
     expect(deleteOpen).toHaveBeenCalled();
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
+  });
+
+  it('no reason line on a deletable account, and no help note in the bar', async () => {
+    const { fixture, el } = setup(false);
+    await openDialogMenu(fixture);
+    expect(dialogMenuItem('delete')?.disabled).toBe(false);
+    expect(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelector('.app-dialog__menu-reason'),
+    ).toBeNull();
+    expect(
+      el.querySelector('.app-dialog__actions .account-edit__help'),
+    ).toBeNull();
+  });
+
+  it('keeps the initial focus on the close cross: no cdkFocusInitial', () => {
+    const { el } = setup();
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
   it('n’offre aucune saisie de diplômes : seul PUT /users/:id part, les diplômes renvoyés par le serveur sont conservés', () => {

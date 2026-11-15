@@ -1,14 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { AUTH_ERROR_CODES, type HeldDiplomaDto } from '@pumas/shared-contracts';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DiplomaFields } from '../../shared/officials/diploma-fields';
 
 export interface AccountDiplomasDialogData {
@@ -30,42 +26,22 @@ export type AccountDiplomasDialogResult =
  */
 @Component({
   selector: 'app-account-diplomas-dialog',
-  imports: [DiplomaFields, MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [DiplomaFields, DialogFrame],
   template: `
-    <header class="dlg__head">
-      <div>
-        <p class="dlg__kicker">Diplômes</p>
-        <h2 mat-dialog-title class="dlg__title">
-          {{ data.account.lastName }} {{ data.account.firstName }}
-        </h2>
+    <app-dialog-frame
+      kicker="Diplômes"
+      [title]="data.account.lastName + ' ' + data.account.firstName"
+      [exitAction]="exitAction"
+      [primaryAction]="primaryAction()"
+      (closeRequested)="close()"
+    >
+      <div class="dip__content">
+        <app-diploma-fields [(held)]="held" />
+        @if (errorMessage()) {
+          <p class="dip__error" role="alert">{{ errorMessage() }}</p>
+        }
       </div>
-      <button
-        mat-icon-button
-        type="button"
-        aria-label="Fermer"
-        mat-dialog-close
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </header>
-    <mat-dialog-content class="dip__content">
-      <app-diploma-fields [(held)]="held" #fields />
-      @if (errorMessage()) {
-        <p class="dip__error" role="alert">{{ errorMessage() }}</p>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-stroked-button type="button" mat-dialog-close>Annuler</button>
-      <button
-        mat-flat-button
-        type="button"
-        data-testid="save"
-        [disabled]="saving() || fields.hasInvalidDate()"
-        (click)="save()"
-      >
-        Enregistrer
-      </button>
-    </mat-dialog-actions>
+    </app-dialog-frame>
   `,
   styleUrl: './account-diplomas-dialog.scss',
 })
@@ -82,6 +58,22 @@ export class AccountDiplomasDialog {
   ]);
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  private readonly fields = viewChild(DiplomaFields);
+
+  protected readonly exitAction: DialogAction = {
+    label: 'Annuler',
+    run: () => this.close(),
+  };
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: 'Enregistrer',
+    testId: 'save',
+    disabled: this.saving() || !!this.fields()?.hasInvalidDate(),
+    run: () => this.save(),
+  }));
+
+  protected close(): void {
+    this.ref.close();
+  }
 
   protected save(): void {
     this.saving.set(true);

@@ -1,18 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButton } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
+import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { normalizeDocumentLabel } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
+import type { DialogAction } from '../dialog/dialog-action';
+import { DialogFrame } from '../dialog/dialog-frame';
 import {
   DOCUMENT_ACCEPT,
   documentFileError,
@@ -47,10 +45,10 @@ export interface DocumentNameDialogData {
   selector: 'app-document-name-dialog',
   imports: [
     ReactiveFormsModule,
-    MatButtonModule,
-    MatDialogModule,
+    DialogFrame,
+    MatButton,
     MatFormFieldModule,
-    MatIconModule,
+    MatIcon,
     MatInputModule,
   ],
   templateUrl: './document-name-dialog.html',
@@ -86,6 +84,19 @@ export class DocumentNameDialog {
     if (this.sending()) return 'Envoi en cours…';
     return this.adding ? 'Envoyer' : 'Renommer';
   });
+  protected readonly exitAction = computed<DialogAction>(() => ({
+    label: 'Annuler',
+    testId: 'cancel',
+    disabled: this.sending(),
+    run: () => this.cancel(),
+  }));
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: this.submitLabel(),
+    testId: 'submit',
+    disabled: this.sending() || this.labelError() !== null,
+    busy: this.sending(),
+    run: () => this.send(),
+  }));
 
   /** « Changer »: same checks as the first choice; a refused file leaves the current one. */
   protected onFileChosen(event: Event): void {

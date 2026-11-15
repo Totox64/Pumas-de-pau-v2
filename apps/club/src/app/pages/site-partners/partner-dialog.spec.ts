@@ -324,6 +324,7 @@ describe('PartnerDialog — création', () => {
     expect(submit().textContent).toContain('Envoi en cours…');
     expect(submit().disabled).toBe(true);
     expect(byId<HTMLButtonElement>('cancel').disabled).toBe(true);
+    expect(byId<HTMLButtonElement>('dialog-close').disabled).toBe(true);
     expect(byId<HTMLButtonElement>('logo-button').disabled).toBe(true);
     expect(byId<HTMLInputElement>('name').disabled).toBe(true);
     expect(byId<HTMLInputElement>('url').disabled).toBe(true);
@@ -376,6 +377,13 @@ describe('PartnerDialog — création', () => {
   it('« Annuler » : fermeture avec false, sans appel', async () => {
     const { byId, settle, close } = await setup();
     byId<HTMLButtonElement>('cancel').click();
+    await settle();
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('la croix ferme avec false, comme « Annuler »', async () => {
+    const { byId, settle, close } = await setup();
+    byId<HTMLButtonElement>('dialog-close').click();
     await settle();
     expect(close).toHaveBeenCalledWith(false);
   });

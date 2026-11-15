@@ -25,7 +25,6 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -49,6 +48,8 @@ import { roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
 import {
@@ -113,7 +114,7 @@ function integerOrNull(
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
-    MatDialogModule,
+    DialogFrame,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -391,7 +392,8 @@ export class AccountEditDialog {
         height: compact ? '100dvh' : undefined,
         ...(compact ? {} : DESKTOP_DIALOG_CONFIG),
         panelClass: 'account-edit-dialog',
-        // "Fermer" is the only way out: the link can never be shown again.
+        // Only "Fermer" or the close cross leave the dialog (no backdrop or
+        // Escape dismissal): the link can never be shown again.
         disableClose: true,
         // On "Copier le lien": the readonly input would scroll to its end and
         // hide the domain.
@@ -399,6 +401,28 @@ export class AccountEditDialog {
       },
     );
   }
+
+  protected readonly exitAction: DialogAction = {
+    label: 'Annuler',
+    run: () => this.cancel(),
+  };
+  protected readonly primaryAction = computed<DialogAction>(() => ({
+    label: 'Enregistrer',
+    testId: 'save',
+    disabled: this.saving(),
+    run: () => this.save(),
+  }));
+  protected readonly menuActions: readonly DialogAction[] = [
+    {
+      label: 'Supprimer ce compte',
+      testId: 'delete',
+      danger: true,
+      disabledReason: this.data.isSelf
+        ? 'La suppression est désactivée sur votre propre compte.'
+        : null,
+      run: () => this.askDelete(),
+    },
+  ];
 
   protected askDelete(): void {
     if (this.data.isSelf) return;

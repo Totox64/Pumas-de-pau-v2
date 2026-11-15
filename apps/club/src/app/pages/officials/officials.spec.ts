@@ -107,8 +107,8 @@ function setup({
       },
     ],
   });
-  // `Officials` imports `MatDialogModule`: its own `MatDialog` lives in a
-  // child injector, only reachable through `overrideProvider`.
+  // `MatDialog` is `providedIn: 'root'`; `overrideProvider` patches its
+  // definition wherever it is resolved.
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
   const fixture = TestBed.createComponent(Officials);
   const http = TestBed.inject(HttpTestingController);

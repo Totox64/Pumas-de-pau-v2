@@ -135,12 +135,8 @@ function setup(
       },
     ],
   });
-  // `Accounts` imports `MatDialogModule` (provided at module level, not
-  // `providedIn: 'root'`): a standalone component that imports this module
-  // gets its OWN `MatDialog` instance in a child injector, which
-  // `providers: [{ provide: MatDialog, useValue }]` of `configureTestingModule`
-  // cannot reach. `overrideProvider` patches the definition upstream and thus
-  // also applies to that child injector.
+  // `MatDialog` is `providedIn: 'root'`; `overrideProvider` patches its
+  // definition wherever it is resolved.
   TestBed.overrideProvider(MatDialog, { useValue: { open: dialogOpen } });
   const fixture = TestBed.createComponent(Accounts);
   const http = TestBed.inject(HttpTestingController);

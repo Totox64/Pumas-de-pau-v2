@@ -1,12 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import {
   DIPLOMA_CODES,
   type DiplomaCode,
@@ -17,6 +11,8 @@ import {
   fromChip,
   keepAllChipSelected,
 } from '../../shared/chips/filter-chip';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import {
   VALIDITY_LABELS,
   activityLabel,
@@ -43,7 +39,7 @@ export interface OfficialsFiltersDialogData {
  */
 @Component({
   selector: 'app-officials-filters-dialog',
-  imports: [MatButtonModule, MatChipsModule, MatDialogModule, MatIconModule],
+  imports: [DialogFrame, MatChipsModule],
   templateUrl: './officials-filters-dialog.html',
   styleUrl: './officials-filters-dialog.scss',
 })
@@ -84,6 +80,12 @@ export class OfficialsFiltersDialog {
   protected trackCodes(group: DiplomaGroup): DiplomaCode[] {
     return group.diplomas.map((d) => d.code);
   }
+
+  protected readonly primaryAction: DialogAction = {
+    label: 'Fermer',
+    testId: 'close-filters',
+    run: () => this.close(),
+  };
 
   protected close(): void {
     this.ref.close();

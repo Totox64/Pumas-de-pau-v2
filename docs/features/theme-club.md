@@ -131,10 +131,29 @@ plein écran en compact et, en vue large, ancrés en haut de l'écran
 fenêtre ne saute pas quand son contenu change de hauteur. La même config
 plafonne la hauteur à `88vh` (même marge de 6vh en bas) : le contenu défile
 et les actions restent visibles au lieu de sortir de l'écran. Les petits
-dialogues fixes (confirmations, « Diplômes ») restent centrés. Toutes les
-confirmations passent par `ConfirmDialog`
-(`apps/club/src/app/shared/dialog/confirm-dialog.ts`) : bouton de confirmation
-noir de la charte, le ton danger ne colorant que le sur-titre et sa barre.
+dialogues fixes (confirmations, « Diplômes ») restent centrés. Toute modale de
+`apps/club` est rendue par le cadre commun `DialogFrame`
+(`apps/club/src/app/shared/dialog/dialog-frame.ts`, DT-061) : en-tête (sur-titre
+or, titre, ligne d'information facultative, croix « Fermer » sur chaque
+modale), contenu défilant avec 24 px avant la barre, barre d'actions collée au
+bas de l'écran en plein écran mobile. Les actions sont décrites par
+`DialogAction` (`dialog-action.ts`) : la barre montre au plus deux boutons
+(sortie et principal) ; les autres actions vont dans le menu « Autres actions »
+(⋮) à gauche de la barre, les destructives en dernier, en rouge, après un
+séparateur. L'action choisie dans le menu s'exécute une fois le menu fermé et
+le focus revenu sur ⋮ : une confirmation ouverte par elle rend le focus à ⋮
+en se fermant. Une action bloquée pour une raison métier l'explique : bouton de
+barre grisé avec une icône `info` et une infobulle au clic, au toucher et au
+survol ; ligne de menu grisée avec la raison sous le libellé, atteinte au
+clavier et annoncée indisponible (`aria-disabled`), sans effet au clic. Une note
+(« * champs obligatoires », résumé de verrouillage) se place dans la barre
+(`appDialogNote`). Une règle de lint interdit les directives de mise en page
+des modales Material hors de `shared/dialog/`. Toutes les confirmations passent
+par `ConfirmDialog`
+(`apps/club/src/app/shared/dialog/confirm-dialog.ts`, rendu par le cadre) :
+bouton de confirmation noir de la charte, le ton danger ne colorant que le
+sur-titre et sa barre. Son focus initial va au mot à saisir s'il y en a un,
+sinon à l'option cochée du choix de portée, sinon à « Annuler ».
 Contenu défilant avec un ascenseur fin aux neutres de la charte (`styles.scss`). La
 surface propre à un dialogue (`panelClass` : rayon `--radius-modal` de
 l'édition de compte) est stylée par le dialogue lui-même, en
@@ -168,11 +187,8 @@ desktop (libellés gris en capitales, séparateurs verticaux) par le mixin
 `filter-bar(<bloc>)` et pastille « filtres actifs » or par `filter-dot`
 (Événements, Officiels).
 
-**Dialogues** — en-tête commun (sur-titre or en capitales, titre, bouton
-fermer, filet `--grey-200` dessous) par le mixin `dialog-head` (classes
-`dlg__head` / `dlg__kicker` / `dlg__title`) ; en compact, plein écran avec la
-barre d'actions en bas par `fullscreen-dialog`. Ces mixins de classes exigent
-l'encapsulation émulée (jamais sous `ViewEncapsulation.None`). Lignes de
+**Dialogues** — en-tête, mise en page plein écran en compact et barre
+d'actions en bas sont portés par `DialogFrame` (voir plus haut). Lignes de
 diplômes (Officiels, édition de compte) : partial du domaine
 `apps/club/src/app/shared/officials/_diploma-rows.scss` — groupes par filière
 et filets par `diploma-rows`, sigle souligné en pointillé avec infobulle par
@@ -384,11 +400,11 @@ par `<app-page>` (§E « En-tête de page »).
   bundle), `DT-060` (snack-bar).
 - Code : `libs/theme/src/**`, `apps/club/src/styles.scss`,
   `apps/club/src/app/shared/styles/_components.scss` (mixins chips, cartes,
-  filtres et dialogues), `apps/club/src/app/shared/officials/_diploma-rows.scss`
+  lien d'action, barre et pastille de filtres), `apps/club/src/app/shared/officials/_diploma-rows.scss`
   (lignes de diplômes),
   `apps/club/src/app/shared/nav-card/` (cartes de navigation),
   `apps/club/src/app/shared/snack-bar/` (snack-bar),
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-11-14.
+**Dernière mise à jour** : 2026-11-15.

@@ -11,7 +11,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -108,7 +108,6 @@ function storeView(view: View): void {
     MatButtonModule,
     MatButtonToggleModule,
     MatChipsModule,
-    MatDialogModule,
     MatIconModule,
     EventsList,
     EventsMonth,

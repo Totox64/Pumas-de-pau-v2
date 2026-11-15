@@ -251,7 +251,7 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
 | `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles) : détail, réponse et verrouillage des officiels sur un match — voir [`officiels.md`](officiels.md). |
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. |
 | `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création, juste au-dessus des notes : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
-| `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, bouton « Supprimer ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
+| `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, par la ligne « Supprimer » du menu « Autres actions ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
 | `events-filters-dialog.ts` / `.html` | Dialogue de filtres ouvert par le bouton ⋮ : plein écran avec **Équipe**/**Type**/**Statut**/**Effectif** en compact ; sur desktop, réservé à un `officiel`/`officiel-admin` et réduit à **Statut**/**Effectif** (équipe et type restent en chips inline) — voir [`officiels.md`](officiels.md). Application en direct. |
 | `shared/dialog/choice-cards.ts` | Cartes radio (`ChoiceCards`, radios natifs) : un choix dont chaque option demande une ligne d'explication. Utilisées par le dialogue d'édition (portée) et par `ConfirmDialog` (`choice`, DT-047 : texte, libellé du bouton et action suivent le choix). |
 | Icône « Privé » | Un événement privé porte une icône `visibility_off` (libellé accessible « Privé ») dans la liste (compacte et étendue), dans la grille mois (pastille, et détail du jour sélectionné) et dans l'en-tête de la fenêtre de consultation. |
@@ -345,9 +345,32 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
   badge et compteur se rafraîchissent), projetée selon ce que le serveur autorise
-  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)) ;
-  bouton « Modifier » (si éditable) qui rouvre le dialogue d'édition
-  pré-rempli, bouton « Supprimer » qui ouvre le dialogue de confirmation.
+  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
+  « Fermer » est toujours affiché. L'action principale est « Modifier » si
+  l'événement est éditable : elle rouvre le dialogue d'édition pré-rempli.
+  Sinon, pour l'`officiel-admin` sur un match au besoin validé, c'est
+  « Verrouiller la liste » ou « Déverrouiller » selon l'état. Le menu « Autres
+  actions » (⋮) porte, quand elles s'appliquent :
+  - « Modifier le besoin » : `officiel-admin`, match au besoin validé ;
+  - « Verrouiller la liste » / « Déverrouiller » : `officiel-admin`, match au
+    besoin validé, quand « Modifier » occupe déjà l'action principale (compte
+    éditeur) ;
+  - « Supprimer » : événement éditable ; en rouge, dernier, ouvre le dialogue
+    de confirmation.
+
+  Sur un match verrouillé, « Modifier le besoin » et « Supprimer » sont grisés
+  avec leur raison (« Liste verrouillée : déverrouillez-la pour supprimer
+  l'événement. » pour la suppression). Le résumé de verrouillage est la note de
+  la barre. Toutes les modales de l'écran reposent sur le cadre commun
+  `DialogFrame` ([DT-061](../decisions/decisions-techniques.md), voir
+  [`theme-club.md`](theme-club.md)).
+- **Dialogue de création/édition (barre)** : la note « * champs obligatoires »
+  est dans la barre. En édition, « Supprimer » est dans le menu « Autres
+  actions » ; sur un match verrouillé il est grisé avec « Liste verrouillée :
+  déverrouillez-la pour supprimer l'événement. ». En création d'une série, le
+  bouton « Créer les entraînements » reste grisé, avec l'infobulle « Aucune
+  séance à créer : ajustez les jours ou la date de fin. », quand la répétition
+  ne donne aucune séance.
 - **Match « à valider »** : repéré par l'icône `pending_actions` (libellé
   « À valider ») sur la liste, la grille et la consultation, et par le bandeau
   « Officiels à valider » en tête de la consultation (message adapté à l'admin
@@ -387,7 +410,7 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (`coach`/`bureau-admin` uniquement).
 - **Consulter/modifier/supprimer** : clic sur un événement → fenêtre de
   consultation → « Modifier » (si éditable) → dialogue pré-rempli
-  (`PUT /events/:id`) → bouton « Supprimer » → confirmation
+  (`PUT /events/:id`) → menu « Autres actions » → « Supprimer » → confirmation
   (`DELETE /events/:id`).
 - **Planifier une série d'entraînements** : dialogue de création, type
   Entraînement, case « Répéter chaque semaine », jours, « Jusqu'au »
@@ -503,7 +526,8 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (calendrier partagé `libs/event-calendar`),
   [DT-053](../decisions/decisions-techniques.md#dt-053-séries-dentraînements--séances-matérialisées-écriture-en-une-instruction)
   (séries : séances matérialisées, écriture en une instruction), DT-047
-  (dialogue de confirmation partagé, cartes de choix).
+  (dialogue de confirmation partagé, cartes de choix), DT-061 (cadre de modale
+  commun, menu « Autres actions »).
 - Contrat partagé : `libs/shared-contracts/src/lib/events.ts`
   (`EVENT_FACETS`, `pendingFacets`, `eventsUrl`),
   `libs/shared-contracts/src/lib/event-series.ts` (`EventSeriesInput`,
@@ -527,7 +551,8 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   `events-list.ts`, `event-consultation-dialog.ts`,
   `event-dialog.ts`, `event-repeat-fields.ts`, `event-delete-confirmation.ts`,
   `events-filters-dialog.ts`, `calendar.ts`), `libs/event-calendar/`,
-  `apps/club/src/app/shared/dialog/` (`choice-cards.ts`, `confirm-dialog.ts`),
+  `apps/club/src/app/shared/dialog/` (`choice-cards.ts`, `confirm-dialog.ts`,
+  `dialog-frame.ts`, `dialog-action.ts`),
   `apps/club/src/app/core/auth/role.guard.ts` (garde multi-rôles),
   `apps/club/src/app/app.routes.ts`, `apps/club/src/app/app.html`/`app.ts`
   (entrée de menu).
@@ -538,4 +563,4 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (émetteurs « Officiels à valider » / « Match à pourvoir »).
 
 ## Dernière mise à jour
-2026-11-14
+2026-11-15

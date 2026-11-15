@@ -9,11 +9,10 @@
 //   `mat-card`…) sit in the component template, so the emulated
 //   encapsulation reaches them. Under `ViewEncapsulation.None`, include them
 //   under the component tag instead, or they would apply app-wide.
-// - Class mixins (`dialog-head`, `fullscreen-dialog`, `filter-bar`), included
-//   at the root of a component stylesheet: they emit shared class names
-//   (`dlg__*`, `<block>__filters`…) or `:host(...)`, so they require the
-//   emulated encapsulation. Never include them under `ViewEncapsulation.None`
-//   (the classes would apply app-wide, `:host` would match nothing).
+// - Class mixins (`filter-bar`), included at the root of a component
+//   stylesheet: they emit shared class names (`<block>__filters`…), so they
+//   require the emulated encapsulation. Never include them under
+//   `ViewEncapsulation.None` (the classes would apply app-wide).
 // - Element mixins (`text-link`, `filter-dot`), included inside the
 //   element's own rule.
 
@@ -74,62 +73,6 @@
   &:focus-visible {
     outline: var(--focus-ring);
     outline-offset: 2px;
-  }
-}
-
-// Dialog header (`dlg__head` / `dlg__kicker` / `dlg__title`): kicker in gold
-// capitals above the title, close button on the right, rule underneath.
-// Material's title padding and baseline strut are reset. Included at the root
-// of a dialog stylesheet (emulated encapsulation).
-@mixin dialog-head {
-  .dlg__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-6) var(--space-6) var(--space-4);
-    border-bottom: 1px solid var(--grey-200);
-  }
-  .dlg__kicker {
-    margin: 0 0 var(--space-1);
-    font-family: var(--font-label);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--pumas-gold-text);
-  }
-  .dlg__title {
-    margin: 0;
-    padding: 0;
-    white-space: normal;
-    line-height: 1.3;
-    color: var(--mat-sys-on-surface);
-    &::before {
-      display: none;
-    }
-  }
-}
-
-// Full-screen dialog in compact (`100dvh`): the host fills Material's
-// flex-column surface and the content grows, which pushes the actions bar to
-// the very bottom of the viewport. Material caps the content at 65vh: lifted,
-// so the content really fills the pane; desktop keeps the cap. The host
-// carries Material's class so the rule outweighs its `display: contents`
-// whatever the style injection order. Included at the root of a dialog
-// stylesheet (emulated encapsulation).
-@mixin fullscreen-dialog {
-  @media (max-width: 959.98px) {
-    :host(.mat-mdc-dialog-component-host) {
-      display: flex;
-      flex-direction: column;
-      flex: 1 1 auto;
-      min-height: 0;
-    }
-    mat-dialog-content {
-      flex: 1 1 auto;
-      max-height: none;
-    }
   }
 }
 

@@ -7,7 +7,6 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
-  MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -32,6 +31,8 @@ import type {
 } from '@pumas/shared-contracts';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import type { DialogAction } from '../../shared/dialog/dialog-action';
+import { DialogFrame, DialogNote } from '../../shared/dialog/dialog-frame';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import {
   PENDING_ICON,
@@ -65,16 +66,19 @@ export type EventConsultationResult =
  * a training has no officials block. While the officials facet is pending, a
  * banner is shown and the admin validates the requirement inline (the same
  * form edits it afterwards, unless locked). Actions: Edit / Delete (editable),
- * Present / Absent (official), Lock / Unlock (officials admin). Server errors
- * are mapped by code.
+ * Present / Absent (official, in the content), Edit requirement / Lock /
+ * Unlock (officials admin). The frame's bar shows Close and one primary (Edit,
+ * else Lock / Unlock); the others go to its "Autres actions" menu. Server
+ * errors are mapped by code.
  */
 @Component({
   selector: 'app-event-consultation-dialog',
   imports: [
+    DialogFrame,
+    DialogNote,
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,
-    MatDialogModule,
     MatIconModule,
     OfficialsNeedFields,
     ReactiveFormsModule,
@@ -227,6 +231,69 @@ export class EventConsultationDialog {
     );
     return `${parts} retenus · ${covered ? 'le match sera complet' : 'le match restera signalé insuffisant'}`;
   });
+
+  protected readonly exitAction: DialogAction = {
+    label: 'Fermer',
+    run: () => this.close(),
+  };
+  private readonly editAction: DialogAction | null = this.editable
+    ? { label: 'Modifier', testId: 'edit', run: () => this.edit() }
+    : null;
+  private readonly deleteAction = computed<DialogAction | null>(() =>
+    this.editable
+      ? {
+          label: 'Supprimer',
+          testId: 'delete',
+          danger: true,
+          disabledReason: this.locked()
+            ? "Liste verrouillée : déverrouillez-la pour supprimer l'événement."
+            : null,
+          run: () => this.askDelete(),
+        }
+      : null,
+  );
+  /** Lock / Unlock, for the officials admin once the requirement is validated. */
+  private readonly lockAction = computed<DialogAction | null>(() => {
+    if (!this.admin() || this.pending()) return null;
+    return this.locked()
+      ? {
+          label: 'Déverrouiller',
+          testId: 'unlock',
+          disabled: this.busy(),
+          run: () => this.unlock(),
+        }
+      : {
+          label: 'Verrouiller la liste',
+          testId: 'lock',
+          disabled: this.busy(),
+          run: () => this.lock(),
+        };
+  });
+  private readonly requirementAction = computed<DialogAction | null>(() =>
+    this.admin() && !this.pending() && !this.editingRequirement()
+      ? {
+          label: 'Modifier le besoin',
+          testId: 'edit-requirement',
+          disabled: this.busy(),
+          disabledReason: this.locked()
+            ? 'Liste verrouillée : déverrouillez-la pour modifier le besoin.'
+            : null,
+          run: () => this.startEditRequirement(),
+        }
+      : null,
+  );
+  /** Edit for an editor, else Lock / Unlock for the officials admin. */
+  protected readonly primaryAction = computed(
+    () => this.editAction ?? this.lockAction() ?? undefined,
+  );
+  /** The secondary actions: Lock / Unlock joins them when Edit is the primary. */
+  protected readonly menuActions = computed(() =>
+    [
+      this.requirementAction(),
+      this.editAction ? this.lockAction() : null,
+      this.deleteAction(),
+    ].filter((action): action is DialogAction => !!action),
+  );
 
   constructor() {
     // The dialog is opened with `disableClose`: Escape and backdrop clicks are
