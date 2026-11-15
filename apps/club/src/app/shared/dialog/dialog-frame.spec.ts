@@ -2,10 +2,16 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatDialogRef } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import type { DialogAction } from './dialog-action';
 import { DialogFrame, DialogNote } from './dialog-frame';
+import {
+  clickDialogMenuAction,
+  dialogMenuItem,
+  openDialogMenu,
+} from './testing';
 
 @Component({
   imports: [DialogFrame, DialogNote],
@@ -51,6 +57,18 @@ class Host {
   `,
 })
 class SlotsHost {}
+
+@Component({
+  imports: [DialogFrame],
+  template: `
+    <app-dialog-frame title="Titre" [exitAction]="exit">
+      <span appDialogNote data-testid="note">* champs obligatoires</span>
+    </app-dialog-frame>
+  `,
+})
+class NoImportNoteHost {
+  readonly exit: DialogAction = { label: 'Annuler', run: () => undefined };
+}
 
 function setup() {
   TestBed.configureTestingModule({
@@ -248,6 +266,142 @@ describe('DialogFrame', () => {
     render();
     expect(el.querySelector('mat-dialog-actions')).not.toBeNull();
     expect(barButtons()).toHaveLength(0);
+  });
+
+  it('a note projected without importing DialogNote still shows in the bar', () => {
+    TestBed.configureTestingModule({
+      imports: [NoImportNoteHost],
+      providers: [
+        provideNoopAnimations(),
+        { provide: MatDialogRef, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(NoImportNoteHost);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'mat-dialog-actions .app-dialog__note [data-testid="note"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('activate does not run a disabled action (guard, bypassing the native button)', () => {
+    const { fixture } = setup();
+    const frame = fixture.debugElement.query(By.directive(DialogFrame))
+      .componentInstance as {
+      activate(a: DialogAction, t: unknown): void;
+    };
+    const disabled = action({ disabled: true });
+    frame.activate(disabled, { show: vi.fn() });
+    expect(disabled.run).not.toHaveBeenCalled();
+    const enabled = action();
+    frame.activate(enabled, { show: vi.fn() });
+    expect(enabled.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('the danger bar is decorative (aria-hidden)', () => {
+    const { host, render, el } = setup();
+    host.tone.set('danger');
+    render();
+    expect(
+      el.querySelector('.app-dialog__bar')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
+  describe('Autres actions menu', () => {
+    const trigger = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('[data-testid="dialog-menu"]');
+
+    it('no menu trigger without menuActions', () => {
+      const { el } = setup();
+      expect(trigger(el)).toBeNull();
+    });
+
+    it('menu trigger has aria-label "Autres actions" and a more_vert icon', () => {
+      const { host, render, el } = setup();
+      host.menu.set([action({ testId: 'a' })]);
+      render();
+      expect(trigger(el)?.getAttribute('aria-label')).toBe('Autres actions');
+      expect(trigger(el)?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+        'more_vert',
+      );
+    });
+
+    it('danger items come last after a separator', async () => {
+      const { fixture, host, render } = setup();
+      host.menu.set([
+        action({ label: 'A', testId: 'a', danger: true }),
+        action({ label: 'B', testId: 'b' }),
+        action({ label: 'C', testId: 'c' }),
+      ]);
+      render();
+      await openDialogMenu(fixture);
+      const panel = TestBed.inject(OverlayContainer).getContainerElement();
+      const parts = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          '[mat-menu-item], .app-dialog__menu-sep',
+        ),
+      );
+      expect(parts.map((p) => p.dataset['testid'] ?? 'sep')).toEqual([
+        'b',
+        'c',
+        'sep',
+        'a',
+      ]);
+      expect(
+        dialogMenuItem('a')?.classList.contains(
+          'app-dialog__menu-item--danger',
+        ),
+      ).toBe(true);
+      expect(
+        dialogMenuItem('b')?.classList.contains(
+          'app-dialog__menu-item--danger',
+        ),
+      ).toBe(false);
+    });
+
+    it('clicking an item runs it', async () => {
+      const { fixture, host, render } = setup();
+      const a = action({ label: 'Copier', testId: 'copy' });
+      host.menu.set([a]);
+      render();
+      await clickDialogMenuAction(fixture, 'copy');
+      expect(a.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('item with disabledReason is disabled and shows the reason', async () => {
+      const { fixture, host, render } = setup();
+      const a = action({
+        label: 'Supprimer',
+        testId: 'del',
+        disabledReason: 'Des membres sont inscrits.',
+      });
+      host.menu.set([a]);
+      render();
+      await openDialogMenu(fixture);
+      const item = dialogMenuItem('del');
+      expect(item?.disabled).toBe(true);
+      expect(
+        item?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
+      ).toBe('Des membres sont inscrits.');
+      item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await fixture.whenStable();
+      expect(a.run).not.toHaveBeenCalled();
+    });
+
+    it('item disabled without reason shows no reason line and does not run', async () => {
+      const { fixture, host, render } = setup();
+      const a = action({ label: 'Copier', testId: 'copy', disabled: true });
+      host.menu.set([a]);
+      render();
+      await openDialogMenu(fixture);
+      const item = dialogMenuItem('copy');
+      expect(item?.disabled).toBe(true);
+      expect(item?.querySelector('.app-dialog__menu-reason')).toBeNull();
+      item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await fixture.whenStable();
+      expect(a.run).not.toHaveBeenCalled();
+    });
   });
 
   it('projects the content into mat-dialog-content', () => {

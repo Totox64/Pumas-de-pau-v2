@@ -13,7 +13,9 @@ import {
   MatDialogContent,
   MatDialogTitle,
 } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import type { DialogAction } from './dialog-action';
 
@@ -122,6 +124,37 @@ const DIALOG_FRAME_STYLES = `
     color: var(--grey-700);
   }
 
+  .app-dialog__note:empty {
+    display: none;
+  }
+
+  .app-dialog__menu-trigger.mat-mdc-icon-button {
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border: 1.5px solid var(--grey-200);
+    border-radius: var(--radius-card);
+  }
+
+  .app-dialog__menu-sep {
+    margin: var(--space-1) 0;
+  }
+
+  .app-dialog__menu-item--danger.mat-mdc-menu-item .mdc-list-item__primary-text,
+  .app-dialog__menu-item--danger.mat-mdc-menu-item .mat-icon {
+    color: var(--loss);
+  }
+
+  .app-dialog__menu-label,
+  .app-dialog__menu-reason {
+    display: block;
+  }
+
+  .app-dialog__menu-reason {
+    font-size: 12px;
+    color: var(--grey-700);
+  }
+
   .app-dialog__spacer {
     flex: 1 1 auto;
   }
@@ -176,7 +209,11 @@ const DIALOG_FRAME_STYLES = `
     MatDialogActions,
     MatDialogContent,
     MatDialogTitle,
+    MatDividerModule,
     MatIcon,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatTooltip,
   ],
   host: {
@@ -187,7 +224,7 @@ const DIALOG_FRAME_STYLES = `
     <header class="app-dialog__head">
       <div class="app-dialog__heading">
         @if (tone() === 'danger') {
-          <div class="app-dialog__bar"></div>
+          <div class="app-dialog__bar" aria-hidden="true"></div>
         }
         <ng-content select="[appDialogKicker]">
           @if (kicker()) {
@@ -219,12 +256,50 @@ const DIALOG_FRAME_STYLES = `
 
     @if (hasBar()) {
       <mat-dialog-actions class="app-dialog__actions">
-        <!-- "Autres actions" menu trigger (data-testid="dialog-menu") goes here. -->
-        @if (note()) {
-          <div class="app-dialog__note">
-            <ng-content select="[appDialogNote]" />
-          </div>
+        @if (menuItems().length > 0) {
+          <button
+            mat-icon-button
+            type="button"
+            class="app-dialog__menu-trigger"
+            aria-label="Autres actions"
+            data-testid="dialog-menu"
+            [matMenuTriggerFor]="menu"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #menu="matMenu" yPosition="above">
+            @for (item of menuItems(); track $index) {
+              @if (item.separatorBefore) {
+                <mat-divider class="app-dialog__menu-sep" />
+              }
+              <button
+                mat-menu-item
+                type="button"
+                [class.app-dialog__menu-item--danger]="item.action.danger"
+                [attr.data-testid]="item.action.testId ?? null"
+                [disabled]="
+                  !!item.action.disabled || !!item.action.disabledReason
+                "
+                (click)="runMenuItem(item.action)"
+              >
+                @if (item.action.icon) {
+                  <mat-icon>{{ item.action.icon }}</mat-icon>
+                }
+                <span class="app-dialog__menu-label">{{
+                  item.action.label
+                }}</span>
+                @if (item.action.disabledReason) {
+                  <span class="app-dialog__menu-reason">{{
+                    item.action.disabledReason
+                  }}</span>
+                }
+              </button>
+            }
+          </mat-menu>
         }
+        <div class="app-dialog__note">
+          <ng-content select="[appDialogNote]" />
+        </div>
         <span class="app-dialog__spacer"></span>
         @if (exitAction(); as a) {
           <button
@@ -292,6 +367,18 @@ export class DialogFrame {
 
   readonly closeRequested = output<void>();
 
+  /** Plain actions first, destructive ones last after a separator. */
+  protected readonly menuItems = computed(() => {
+    const all = this.menuActions();
+    const plain = all.filter((a) => !a.danger);
+    const danger = all.filter((a) => a.danger);
+    return [...plain, ...danger].map((action, i) => ({
+      action,
+      separatorBefore: !!action.danger && i === plain.length && i > 0,
+    }));
+  });
+
+  /** Only decides whether a note-only bar exists; the note is always projected. */
   protected readonly note = contentChild(DialogNote);
   protected readonly hasBar = computed(
     () =>
@@ -312,6 +399,12 @@ export class DialogFrame {
       return;
     }
     if (action.disabled) return;
+    action.run();
+  }
+
+  /** Same guard as {@link activate}: a click event can reach a disabled item. */
+  protected runMenuItem(action: DialogAction): void {
+    if (action.disabled || action.disabledReason) return;
     action.run();
   }
 }
