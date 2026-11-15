@@ -39,10 +39,10 @@ conforme DT-006.
 
 Tous les assets de la lib vivent sous `/theme/` pour ne jamais entrer en
 collision avec les fichiers du `public/` d'une app. Emplacement prévu :
-`libs/theme/assets/theme/logo/` (voir README de ce dossier). Le câblage effectif (app-bar, favicon, manifest PWA, écran
-d'accueil) est **hors périmètre THEME-T01** (pas de composant/manifest
-touché ici) — à traiter par THEME-T02 ou la tâche pertinente, une fois les
-fichiers réels fournis.
+`libs/theme/assets/theme/logo/` (voir README de ce dossier). La lib ne
+produit que les fichiers : le câblage (app-bar, manifest PWA, favicon) est
+fait côté apps, le favicon dans `apps/{web,club}/src/index.html` avec une
+version `?v=N` à incrémenter quand ses fichiers changent.
 
 ## Valeurs de charte attendues (à réclamer à l'humain pour THEME-T02)
 
@@ -53,7 +53,7 @@ fichiers réels fournis.
 | 3 | Palette **erreur** (si la charte l'impose ; sinon garder le défaut M3) | `_palette.scss` → `$club-error-palette` |
 | 4 | Palette **neutre** (si la charte l'impose) | `_palette.scss` → `$club-neutral-palette` |
 | 5 | **Typographie** — famille(s) en fichiers auto-hébergeables (`.woff2` de préférence), licence vérifiée pour auto-hébergement | fichiers → `libs/theme/assets/theme/fonts/<famille>/` ; déclaration → `_typography.scss` (`$club-font-faces`, `$club-font-family-name`) |
-| 6 | **Logo** + déclinaisons (app-bar, favicon, icônes PWA, écran d'accueil) + règles d'usage | fichiers → `libs/theme/assets/theme/logo/` ; câblage manifest/composants hors périmètre THEME-T01 |
+| 6 | **Logo** + déclinaisons (app-bar, favicon, icônes PWA, écran d'accueil) + règles d'usage | fichiers → `libs/theme/assets/theme/logo/` ; câblage côté apps (`index.html`, manifest, composants) |
 | 7 | **Schéma clair/sombre** : clair seul (défaut socle) ou clair + sombre ? | `_tokens.scss` → `$club-color-scheme` |
 | 8 | **M3 vs M2**, **densité** — trancher seulement si la charte l'impose ; sinon défauts socle conservés | `_tokens.scss` → `$club-density` |
 

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 /**
  * Structural guardrails of the club theme (THEME-T01 structure + THEME-T02
@@ -290,6 +291,26 @@ describe('Assets police/logo — documentés (README) et présents sur disque', 
   });
 });
 
+describe('Favicons — le blason sur fond transparent (pas de carré noir autour)', () => {
+  const logoDir = join(publicThemeDir, 'logo');
+
+  it.each(['favicon-16.png', 'favicon-32.png'])(
+    'la ligne du haut du favicon %s est transparente (marge de 1 px)',
+    (file) => {
+      const alphas = pngTopRowAlphas(readFileSync(join(logoDir, file)));
+      expect(nonTransparentPixels(alphas)).toEqual([]);
+    },
+  );
+
+  it('la ligne du haut de chaque image de favicon.ico est transparente (marge de 1 px)', () => {
+    const images = icoTopRowAlphas(readFileSync(join(logoDir, 'favicon.ico')));
+    expect(images.length).toBeGreaterThan(0);
+    for (const alphas of images) {
+      expect(nonTransparentPixels(alphas)).toEqual([]);
+    }
+  });
+});
+
 describe('Forme des boutons (charte §E, DT-031)', () => {
   const themeScss = readFileSync(join(__dirname, '_theme.scss'), 'utf-8');
 
@@ -302,3 +323,80 @@ describe('Forme des boutons (charte §E, DT-031)', () => {
     },
   );
 });
+
+/** `x:alpha` of every pixel that is not fully transparent, to locate a failure. */
+function nonTransparentPixels(alphas: number[]): string[] {
+  return alphas.flatMap((alpha, x) => (alpha !== 0 ? [`${x}:${alpha}`] : []));
+}
+
+/**
+ * Alpha (most significant byte) of each pixel of the top row of an RGBA PNG.
+ * The previous row of the first scanline is all zeros, so its filter reduces
+ * to "add the left neighbour" (Sub, Paeth), "add half of it" (Average) or
+ * nothing (None, Up).
+ */
+function pngTopRowAlphas(png: Buffer): number[] {
+  const width = png.readUInt32BE(16);
+  const bytesPerSample = png[24] / 8;
+  const colorType = png[25];
+  expect(colorType, 'RGBA PNG (with an alpha channel)').toBe(6);
+  expect(png[28], 'non-interlaced PNG').toBe(0);
+  const idat: Buffer[] = [];
+  for (let offset = 8; offset < png.length;) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString('ascii', offset + 4, offset + 8);
+    if (type === 'IEND') {
+      break;
+    }
+    if (type === 'IDAT') {
+      idat.push(png.subarray(offset + 8, offset + 8 + length));
+    }
+    offset += length + 12;
+  }
+  const scanlines = inflateSync(Buffer.concat(idat));
+  const bytesPerPixel = 4 * bytesPerSample;
+  const filter = scanlines[0];
+  expect(filter, 'standard scanline filter (0-4)').toBeLessThanOrEqual(4);
+  const row = scanlines.subarray(1, 1 + width * bytesPerPixel);
+  expect(row.length, 'complete first scanline').toBe(width * bytesPerPixel);
+  const pixels = Buffer.alloc(row.length);
+  for (let i = 0; i < row.length; i++) {
+    const left = i >= bytesPerPixel ? pixels[i - bytesPerPixel] : 0;
+    const prediction =
+      filter === 1 || filter === 4 ? left : filter === 3 ? left >> 1 : 0;
+    pixels[i] = (row[i] + prediction) & 0xff;
+  }
+  return Array.from(
+    { length: width },
+    (_, x) => pixels[x * bytesPerPixel + 3 * bytesPerSample],
+  );
+}
+
+/**
+ * Alpha of each pixel of the top row of every image in an ICO file. An entry
+ * is either an embedded PNG or a 32 bpp BMP stored bottom-up (BGRA rows after
+ * its header), whose top row is the last stored one.
+ */
+function icoTopRowAlphas(ico: Buffer): number[][] {
+  const count = ico.readUInt16LE(4);
+  return Array.from({ length: count }, (_, index) => {
+    const entry = 6 + index * 16;
+    const width = ico[entry] || 256;
+    const height = ico[entry + 1] || 256;
+    const size = ico.readUInt32LE(entry + 8);
+    const offset = ico.readUInt32LE(entry + 12);
+    const image = ico.subarray(offset, offset + size);
+    if (image.readUInt32BE(0) === 0x89504e47) {
+      return pngTopRowAlphas(image);
+    }
+    expect(image.readUInt16LE(14), '32 bpp BMP (with an alpha channel)').toBe(
+      32,
+    );
+    expect(image.readUInt32LE(16), 'uncompressed BMP (BI_RGB)').toBe(0);
+    const topRow = image.readUInt32LE(0) + (height - 1) * width * 4;
+    expect(image.length, 'complete BMP pixel data').toBeGreaterThanOrEqual(
+      topRow + width * 4,
+    );
+    return Array.from({ length: width }, (_, x) => image[topRow + x * 4 + 3]);
+  });
+}
