@@ -141,9 +141,19 @@ const DIALOG_FRAME_STYLES = `
     margin: var(--space-1) 0;
   }
 
-  .app-dialog__menu-item--danger.mat-mdc-menu-item .mdc-list-item__primary-text,
-  .app-dialog__menu-item--danger.mat-mdc-menu-item .mat-icon {
-    color: var(--loss);
+  /* Material sets the label colour on the item itself (a token), so the
+     token is overridden rather than the text node. */
+  .app-dialog__menu-item--danger.mat-mdc-menu-item {
+    --mat-menu-item-label-text-color: var(--loss);
+    --mat-menu-item-icon-color: var(--loss);
+  }
+
+  /* Disabled with a reason: Material's 0.38 opacity would make the reason
+     unreadable, so the dimming is cancelled and the greys do the muting. */
+  .app-dialog__menu-item--blocked.mat-mdc-menu-item[disabled] {
+    opacity: 1;
+    --mat-menu-item-label-text-color: var(--grey-700);
+    --mat-menu-item-icon-color: var(--grey-700);
   }
 
   .app-dialog__menu-label,
@@ -277,6 +287,9 @@ const DIALOG_FRAME_STYLES = `
                 mat-menu-item
                 type="button"
                 [class.app-dialog__menu-item--danger]="item.action.danger"
+                [class.app-dialog__menu-item--blocked]="
+                  !!item.action.disabledReason
+                "
                 [attr.data-testid]="item.action.testId ?? null"
                 [disabled]="
                   !!item.action.disabled || !!item.action.disabledReason

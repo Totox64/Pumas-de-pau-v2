@@ -389,6 +389,10 @@ describe('DialogFrame', () => {
       await openDialogMenu(fixture);
       const item = dialogMenuItem('del');
       expect(item?.disabled).toBe(true);
+      // Style hook cancelling Material's dimming (jsdom cannot compute it).
+      expect(item?.classList.contains('app-dialog__menu-item--blocked')).toBe(
+        true,
+      );
       expect(
         item?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
       ).toBe('Des membres sont inscrits.');
@@ -406,6 +410,9 @@ describe('DialogFrame', () => {
       const item = dialogMenuItem('copy');
       expect(item?.disabled).toBe(true);
       expect(item?.querySelector('.app-dialog__menu-reason')).toBeNull();
+      expect(item?.classList.contains('app-dialog__menu-item--blocked')).toBe(
+        false,
+      );
       item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       await fixture.whenStable();
       expect(a.run).not.toHaveBeenCalled();
