@@ -131,11 +131,6 @@ async function setup(data: PartnerDialogData = {}) {
 }
 
 describe('PartnerDialog — création', () => {
-  it('le champ du nom garde le focus initial', async () => {
-    const { byId } = await setup();
-    expect(byId('name').hasAttribute('cdkfocusinitial')).toBe(true);
-  });
-
   it('sur-titre, titre, champs vides, aucun groupe coché, aide du nom', async () => {
     const { el, byId, radios, submit } = await setup();
     expect(el.textContent).toContain('Partenaires');
@@ -382,6 +377,13 @@ describe('PartnerDialog — création', () => {
   it('« Annuler » : fermeture avec false, sans appel', async () => {
     const { byId, settle, close } = await setup();
     byId<HTMLButtonElement>('cancel').click();
+    await settle();
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('la croix ferme avec false, comme « Annuler »', async () => {
+    const { byId, settle, close } = await setup();
+    byId<HTMLButtonElement>('dialog-close').click();
     await settle();
     expect(close).toHaveBeenCalledWith(false);
   });

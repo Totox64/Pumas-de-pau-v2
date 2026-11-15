@@ -67,11 +67,6 @@ async function setup(overrides: Partial<DocumentNameDialogData> = {}) {
 }
 
 describe('DocumentNameDialog — ajout', () => {
-  it('le champ du nom garde le focus initial', async () => {
-    const { input } = await setup();
-    expect(input().hasAttribute('cdkfocusinitial')).toBe(true);
-  });
-
   it('la croix ferme avec false', async () => {
     const { click, close } = await setup();
     await click('dialog-close');

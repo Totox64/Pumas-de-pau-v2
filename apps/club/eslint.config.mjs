@@ -27,8 +27,9 @@ export default [
     },
   },
   {
-    // Flat config: a later block redefining 'no-restricted-imports' replaces
-    // this one. Add any other restricted import to this block.
+    // Snack-bar restriction: core 'no-restricted-imports', with its own
+    // ignores. In flat config a later block redefining this rule would replace
+    // it, so the dialog restriction below uses the typescript-eslint rule.
     files: ['**/*.ts'],
     ignores: ['**/shared/snack-bar/**'],
     rules: {
@@ -49,9 +50,9 @@ export default [
     },
   },
   {
-    // Dialog layout directives are owned by DialogFrame. A separate block with
-    // the typescript-eslint rule: the core 'no-restricted-imports' above
-    // would be replaced by a second block redefining it.
+    // Dialog restriction: '@typescript-eslint/no-restricted-imports', with its
+    // own ignores. Dialog layout directives are owned by DialogFrame. A
+    // restriction with other ignores needs its own block and rule.
     files: ['**/*.ts'],
     ignores: ['**/shared/dialog/**'],
     rules: {

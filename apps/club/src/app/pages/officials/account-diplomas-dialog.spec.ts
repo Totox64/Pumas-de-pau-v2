@@ -53,9 +53,9 @@ describe('AccountDiplomasDialog', () => {
 
   it('« Annuler » et la croix ferment sans résultat', () => {
     const { el, close } = setup();
-    for (const id of ['dialog-close']) {
-      (el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click();
-    }
+    (
+      el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement
+    ).click();
     expect(close).toHaveBeenCalledTimes(1);
     const cancel = Array.from(el.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === 'Annuler',

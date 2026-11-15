@@ -168,7 +168,7 @@ export class ValidityYearsDialog {
     this.ref.close();
   }
 
-  protected invalid(): boolean {
+  private invalid(): boolean {
     return DIPLOMA_CODES.some((code) => this.controls[code].invalid);
   }
 
