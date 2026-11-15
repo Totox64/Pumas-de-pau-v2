@@ -62,12 +62,9 @@ function setup() {
 }
 
 describe('ValidityYearsDialog', () => {
-  it('le premier champ de durée garde le focus initial', () => {
-    const { el, input } = setup();
-    expect(el.querySelectorAll('[cdkfocusinitial]')).toHaveLength(1);
-    expect(
-      el.querySelector('[cdkfocusinitial]')?.getAttribute('data-testid'),
-    ).toBe(input(DIPLOMA_CODES[0]).getAttribute('data-testid'));
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
+    const { el } = setup();
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
   it('« Annuler » et la croix ferment sans résultat', () => {

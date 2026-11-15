@@ -397,10 +397,9 @@ describe('EventDialog — modifier une séance de série', () => {
     expect(saveButton(el)?.textContent).toContain('Enregistrer');
   });
 
-  it('garde le focus initial sur la première carte de portée, pas sur la croix', () => {
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
     const { el } = session();
-    expect(scopes(el)[0].hasAttribute('cdkFocusInitial')).toBe(true);
-    expect(el.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
   it('propose les deux portées, « Cette séance » présélectionnée', () => {
@@ -1185,12 +1184,10 @@ describe('EventDialog — cadre de modale', () => {
       { mode: 'edit' as const, event: { ...EVENT, locked: true } },
     ],
   ])(
-    'garde le focus initial sur le champ Équipe %s, pas sur la croix',
+    'le focus initial reste sur la croix %s : aucun cdkFocusInitial',
     (_label, data) => {
       const { el } = setup(data);
-      const team = el.querySelector('mat-select[formControlName="teamId"]');
-      expect(team?.hasAttribute('cdkFocusInitial')).toBe(true);
-      expect(el.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+      expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
     },
   );
 });

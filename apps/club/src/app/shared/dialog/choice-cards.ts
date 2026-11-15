@@ -23,7 +23,7 @@ let nextGroup = 0;
       [attr.aria-label]="label()"
       [class.choice-cards--stacked]="stacked()"
     >
-      @for (option of options(); track option.key; let first = $first) {
+      @for (option of options(); track option.key) {
         <label
           class="choice-card"
           [class.choice-card--on]="option.key === value()"
@@ -34,7 +34,6 @@ let nextGroup = 0;
             [name]="group"
             [value]="option.key"
             [checked]="option.key === value()"
-            [attr.cdkFocusInitial]="focusFirst() && first ? '' : null"
             [disabled]="disabled()"
             (change)="value.set(option.key)"
           />
@@ -111,8 +110,6 @@ export class ChoiceCards {
   readonly label = input<string>();
   readonly stacked = input(false);
   readonly disabled = input(false);
-  /** Marks the first radio `cdkFocusInitial` (dialog opening on this choice). */
-  readonly focusFirst = input(false);
 
   protected readonly group = `choice-cards-${nextGroup++}`;
 }

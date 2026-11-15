@@ -36,7 +36,7 @@ export type AccountDiplomasDialogResult =
       (closeRequested)="close()"
     >
       <div class="dip__content">
-        <app-diploma-fields [(held)]="held" [focusFirst]="true" />
+        <app-diploma-fields [(held)]="held" />
         @if (errorMessage()) {
           <p class="dip__error" role="alert">{{ errorMessage() }}</p>
         }

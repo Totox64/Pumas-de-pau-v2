@@ -258,10 +258,9 @@ describe('AccountEditDialog', () => {
     ).toBeNull();
   });
 
-  it('keeps the initial focus on the first form field, not the close cross', () => {
+  it('keeps the initial focus on the close cross: no cdkFocusInitial', () => {
     const { el } = setup();
-    const first = el.querySelector('input[formControlName="lastName"]');
-    expect(first?.hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
   it('n’offre aucune saisie de diplômes : seul PUT /users/:id part, les diplômes renvoyés par le serveur sont conservés', () => {

@@ -46,16 +46,9 @@ function setup() {
 }
 
 describe('AccountDiplomasDialog', () => {
-  it('la première case garde le focus initial', () => {
+  it('le focus initial reste sur la croix : aucun cdkFocusInitial', () => {
     const { el } = setup();
-    expect(
-      el.querySelectorAll('app-diploma-fields [cdkfocusinitial]'),
-    ).toHaveLength(1);
-    expect(
-      el
-        .querySelector('app-diploma-fields mat-checkbox')
-        ?.hasAttribute('cdkfocusinitial'),
-    ).toBe(true);
+    expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
   });
 
   it('« Annuler » et la croix ferment sans résultat', () => {

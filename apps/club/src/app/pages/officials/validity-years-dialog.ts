@@ -76,10 +76,10 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
         @if (errorMessage()) {
           <p class="vy__error" role="alert">{{ errorMessage() }}</p>
         }
-        @for (group of groups; track group.track; let firstGroup = $first) {
+        @for (group of groups; track group.track) {
           <div class="vy__group" role="group" [attr.aria-label]="group.label">
             <span class="vy__track" aria-hidden="true">{{ group.label }}</span>
-            @for (d of group.diplomas; track d.code; let firstRow = $first) {
+            @for (d of group.diplomas; track d.code) {
               <div class="vy__row">
                 <!-- Full name on hover / focus, and on tap: Material's touch
                    gestures (long press, touch-action: none) are off so the
@@ -102,7 +102,6 @@ function wholeYears(control: AbstractControl<string>): ValidationErrors | null {
                 >
                   <input
                     matInput
-                    [attr.cdkFocusInitial]="firstGroup && firstRow ? '' : null"
                     type="text"
                     inputmode="numeric"
                     autocomplete="off"
