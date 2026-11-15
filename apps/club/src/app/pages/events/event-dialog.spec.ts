@@ -3,12 +3,15 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestBed } from '@angular/core/testing';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -19,7 +22,17 @@ import {
   type EventTeamDto,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
+import {
+  clickDialogMenuAction,
+  dialogMenuItem,
+  openDialogMenu,
+} from '../../shared/dialog/testing';
 import { EventDialog, type EventDialogData } from './event-dialog';
+
+const SERIES_REASON =
+  'Aucune séance à créer : ajustez les jours ou la date de fin.';
+const LOCK_REASON =
+  "Liste verrouillée : déverrouillez-la pour supprimer l'événement.";
 
 const TEAMS: EventTeamDto[] = [
   {
@@ -195,7 +208,34 @@ describe('EventDialog — série à la création', () => {
     c['until'].set(until);
     fixture.detectChanges();
     expect(saveButton(el)?.textContent).toContain('Créer les entraînements');
-    expect(saveButton(el)?.disabled).toBe(true);
+    expect(saveButton(el)?.getAttribute('aria-disabled')).toBe('true');
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="save"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe(SERIES_REASON);
+  });
+
+  it('sans séance à créer, un clic sur le bouton explique et n’envoie rien', async () => {
+    const { fixture, c, el, http, close } = repeating();
+    c['weekdays'].set([]);
+    fixture.detectChanges();
+    saveButton(el)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    http.expectNone(() => true);
+    expect(close).not.toHaveBeenCalled();
+    expect(
+      TestBed.inject(OverlayContainer).getContainerElement().textContent,
+    ).toContain(SERIES_REASON);
+  });
+
+  it('une série valide ne porte aucune raison sur le bouton', () => {
+    const { fixture, el } = repeating();
+    expect(saveButton(el)?.hasAttribute('aria-disabled')).toBe(false);
+    const tooltip = fixture.debugElement
+      .query(By.css('[data-testid="save"]'))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('');
   });
 
   it('envoie la série et ferme avec son résumé', () => {
@@ -355,6 +395,12 @@ describe('EventDialog — modifier une séance de série', () => {
     expect(scopes(el)).toHaveLength(0);
     http.expectNone(FOLLOWING_URL);
     expect(saveButton(el)?.textContent).toContain('Enregistrer');
+  });
+
+  it('garde le focus initial sur la première carte de portée, pas sur la croix', () => {
+    const { el } = session();
+    expect(scopes(el)[0].hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(el.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
   });
 
   it('propose les deux portées, « Cette séance » présélectionnée', () => {
@@ -802,13 +848,18 @@ describe('EventDialog — édition', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
   });
 
-  it('le bouton Supprimer n’existe qu’en édition', () => {
-    expect(setup().el.querySelector('[data-testid="delete"]')).toBeNull();
-    expect(
-      setup({ mode: 'edit', event: EVENT }).el.querySelector(
-        '[data-testid="delete"]',
-      ),
-    ).not.toBeNull();
+  it('« Supprimer » n’existe qu’en édition, dans le menu « Autres actions »', async () => {
+    const creation = setup();
+    expect(creation.el.querySelector('[data-testid="dialog-menu"]')).toBeNull();
+    expect(creation.el.querySelector('[data-testid="delete"]')).toBeNull();
+
+    const edition = setup({ mode: 'edit', event: EVENT });
+    expect(edition.el.querySelector('[data-testid="delete"]')).toBeNull();
+    await openDialogMenu(edition.fixture);
+    const item = dialogMenuItem('delete');
+    expect(item?.textContent).toContain('Supprimer');
+    expect(item?.disabled).toBe(false);
+    expect(item?.querySelector('.app-dialog__menu-reason')).toBeNull();
   });
 });
 
@@ -871,8 +922,8 @@ describe('EventDialog — officiels', () => {
     });
   });
 
-  it('édition d’un match verrouillé : mention de verrou, type et « Supprimer » désactivés, aucun panneau, officials absent du PUT', () => {
-    const { c, el, http } = setup(
+  it('édition d’un match verrouillé : mention de verrou, type et « Supprimer » désactivés, aucun panneau, officials absent du PUT', async () => {
+    const { c, el, http, fixture } = setup(
       {
         mode: 'edit',
         event: {
@@ -889,10 +940,12 @@ describe('EventDialog — officiels', () => {
       el.querySelector('[data-testid="officials-locked"]')?.textContent,
     ).toContain('La liste des officiels est verrouillée');
     expect(c['form'].controls.type.disabled).toBe(true);
+    await openDialogMenu(fixture);
+    const remove = dialogMenuItem('delete');
+    expect(remove?.disabled).toBe(true);
     expect(
-      (el.querySelector('[data-testid="delete"]') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+      remove?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
+    ).toBe(LOCK_REASON);
     c['save']();
     const body = http.expectOne(`/api/events/${EVENT.id}`).request.body;
     expect('officials' in body).toBe(false);
@@ -1048,17 +1101,96 @@ describe('EventDialog — volet officiels (DF-010)', () => {
 });
 
 describe('EventDialog — suppression', () => {
-  it('ferme sur { kind: "deleted" } une fois la suppression confirmée', () => {
+  it('ferme sur { kind: "deleted" } une fois la suppression confirmée', async () => {
     const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
-    const { el, close } = setup(
+    const { fixture, close } = setup(
       { mode: 'edit', event: EVENT },
       ['coach'],
       dialogOpen,
     );
 
-    (el.querySelector('[data-testid="delete"]') as HTMLButtonElement).click();
+    await clickDialogMenuAction(fixture, 'delete');
 
     expect(dialogOpen).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
   });
+});
+
+describe('EventDialog — cadre de modale', () => {
+  const bar = (el: HTMLElement) => el.querySelector('.app-dialog__actions');
+
+  it('en-tête : sur-titre selon le mode, titre = jour du début', () => {
+    const creation = setup();
+    expect(
+      creation.el.querySelector('.app-dialog__kicker')?.textContent?.trim(),
+    ).toBe('Nouvel événement');
+    expect(
+      creation.el.querySelector('.app-dialog__title')?.textContent?.trim(),
+    ).toBe(creation.c['heading']());
+    expect(creation.c['heading']()).not.toBe('Date à définir');
+
+    const edition = setup({ mode: 'edit', event: EVENT });
+    expect(
+      edition.el.querySelector('.app-dialog__kicker')?.textContent?.trim(),
+    ).toBe("Modifier l'événement");
+  });
+
+  it('la croix ferme sans résultat', () => {
+    const { el, close } = setup();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="dialog-close"]',
+    )?.click();
+    expect(close).toHaveBeenCalledWith();
+  });
+
+  it('création : la note « * champs obligatoires » est dans la barre, avec Annuler et le bouton principal', () => {
+    const { el, close } = setup();
+    expect(bar(el)?.querySelector('[appDialogNote]')?.textContent?.trim()).toBe(
+      '* champs obligatoires',
+    );
+    expect(
+      bar(el)?.querySelector('[data-testid="save"]')?.textContent?.trim(),
+    ).toBe("Créer l'événement");
+    const cancel = Array.from(
+      bar(el)?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    ).find((b) => b.textContent?.trim() === 'Annuler');
+    cancel?.click();
+    expect(close).toHaveBeenCalledWith();
+  });
+
+  it('édition : pas de note dans la barre', () => {
+    const { el } = setup({ mode: 'edit', event: EVENT });
+    expect(bar(el)?.querySelector('[appDialogNote]')).toBeNull();
+    expect(bar(el)?.textContent).not.toContain('champs obligatoires');
+  });
+
+  it('le bouton principal suit la validité du formulaire', () => {
+    const { fixture, c, el } = setup();
+    const save = () =>
+      el.querySelector<HTMLButtonElement>('[data-testid="save"]');
+    expect(save()?.disabled).toBe(false);
+    c['form'].controls.teamId.setValue('');
+    fixture.detectChanges();
+    expect(save()?.disabled).toBe(true);
+    c['form'].controls.teamId.setValue('t1');
+    fixture.detectChanges();
+    expect(save()?.disabled).toBe(false);
+  });
+
+  it.each([
+    ['en création', {}],
+    ['en édition', { mode: 'edit' as const, event: EVENT }],
+    [
+      'sur un match verrouillé',
+      { mode: 'edit' as const, event: { ...EVENT, locked: true } },
+    ],
+  ])(
+    'garde le focus initial sur le champ Équipe %s, pas sur la croix',
+    (_label, data) => {
+      const { el } = setup(data);
+      const team = el.querySelector('mat-select[formControlName="teamId"]');
+      expect(team?.hasAttribute('cdkFocusInitial')).toBe(true);
+      expect(el.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
+    },
+  );
 });

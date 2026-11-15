@@ -1,16 +1,11 @@
-<header class="dlg__head">
-  <div>
-    <p class="dlg__kicker">
-      {{ data.mode === 'edit' ? "Modifier l'événement" : 'Nouvel événement' }}
-    </p>
-    <h2 mat-dialog-title class="dlg__title">{{ heading() }}</h2>
-  </div>
-  <button mat-icon-button type="button" aria-label="Fermer" (click)="cancel()">
-    <mat-icon>close</mat-icon>
-  </button>
-</header>
-
-<mat-dialog-content>
+<app-dialog-frame
+  [kicker]="kicker"
+  [title]="heading()"
+  [exitAction]="exitAction"
+  [primaryAction]="primaryAction()"
+  [menuActions]="menuActions"
+  (closeRequested)="cancel()"
+>
   <form
     [formGroup]="form"
     (ngSubmit)="save()"
@@ -23,6 +18,7 @@
       <span class="dlg__scope-label">Appliquer à</span>
       <app-choice-cards
         label="Appliquer à"
+        [focusFirst]="true"
         [options]="scopeOptions()"
         [value]="scope()"
         (valueChange)="setScope($event)"
@@ -31,7 +27,11 @@
     }
     <mat-form-field appearance="outline" subscriptSizing="dynamic"
       ><mat-label>Équipe</mat-label>
-      <mat-select formControlName="teamId" required>
+      <mat-select
+        formControlName="teamId"
+        required
+        [attr.cdkFocusInitial]="inSeries ? null : ''"
+      >
         @for (t of editableTeams; track t.id) {
         <mat-option [value]="t.id">{{ t.name }}</mat-option> }
       </mat-select>
@@ -269,33 +269,7 @@
     </button>
     }
   </div>
+  } @if (data.mode === 'create') {
+  <span appDialogNote>* champs obligatoires</span>
   }
-</mat-dialog-content>
-
-<mat-dialog-actions class="dlg__actions">
-  @if (data.mode === 'edit') {
-  <button
-    mat-button
-    type="button"
-    class="dlg__delete"
-    data-testid="delete"
-    [disabled]="locked"
-    (click)="askDelete()"
-  >
-    Supprimer
-  </button>
-  } @else {
-  <span class="dlg__legend">* champs obligatoires</span>
-  }
-  <span class="dlg__spacer"></span>
-  <button mat-stroked-button type="button" (click)="cancel()">Annuler</button>
-  <button
-    mat-flat-button
-    type="button"
-    data-testid="save"
-    [disabled]="form.invalid || saving() || seriesBlocked()"
-    (click)="save()"
-  >
-    {{ data.mode === 'edit' ? editLabel() : createLabel() }}
-  </button>
-</mat-dialog-actions>
+</app-dialog-frame>

@@ -13,6 +13,7 @@ const OPTIONS: readonly ChoiceCard[] = [
     label="Appliquer à"
     [options]="options()"
     [disabled]="disabled()"
+    [focusFirst]="focusFirst()"
     [(value)]="value"
   />`,
 })
@@ -20,6 +21,7 @@ class Host {
   readonly options = signal<readonly ChoiceCard[]>(OPTIONS);
   readonly value = signal('one');
   readonly disabled = signal(false);
+  readonly focusFirst = signal(false);
 }
 
 function setup() {
@@ -83,5 +85,14 @@ describe('ChoiceCards', () => {
     fixture.componentInstance.disabled.set(true);
     fixture.detectChanges();
     expect(radios().every((r) => r.disabled)).toBe(true);
+  });
+
+  it('marks the first radio cdkFocusInitial on request only', () => {
+    const { fixture, el, radios } = setup();
+    expect(el.querySelector('[cdkFocusInitial]')).toBeNull();
+    fixture.componentInstance.focusFirst.set(true);
+    fixture.detectChanges();
+    expect(radios()[0].hasAttribute('cdkFocusInitial')).toBe(true);
+    expect(el.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);
   });
 });
