@@ -1,9 +1,12 @@
 import {
   Component,
   Directive,
+  ElementRef,
   ViewEncapsulation,
+  afterRenderEffect,
   computed,
   contentChild,
+  inject,
   input,
   output,
 } from '@angular/core';
@@ -17,7 +20,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
-import type { DialogAction } from './dialog-action';
+import type { DialogAction, DialogTone } from './dialog-action';
 
 /**
  * Marks the bar note of a {@link DialogFrame} (« * champs obligatoires »,
@@ -26,6 +29,27 @@ import type { DialogAction } from './dialog-action';
  */
 @Directive({ selector: '[appDialogNote]' })
 export class DialogNote {}
+
+/**
+ * Menu item blocked by a business reason: left enabled for MatMenu, whose
+ * keyboard navigation skips disabled items, so its reason line is reached,
+ * and announced as `aria-disabled="true"`. Written after render because
+ * MatMenuItem's own `aria-disabled` host binding would win over a template
+ * binding.
+ */
+@Directive({ selector: '[appMenuItemBlocked]' })
+export class MenuItemBlocked {
+  readonly appMenuItemBlocked = input(false);
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const item = inject(MatMenuItem);
+    afterRenderEffect(() => {
+      const blocked = this.appMenuItemBlocked();
+      host.setAttribute('aria-disabled', String(blocked || item.disabled));
+    });
+  }
+}
 
 /**
  * `encapsulation: None` (DT-022, DT-060): the frame styles content projected
@@ -148,10 +172,10 @@ const DIALOG_FRAME_STYLES = `
     --mat-menu-item-icon-color: var(--loss);
   }
 
-  /* Disabled with a reason: Material's 0.38 opacity would make the reason
-     unreadable, so the dimming is cancelled and the greys do the muting. */
-  .app-dialog__menu-item--blocked.mat-mdc-menu-item[disabled] {
-    opacity: 1;
+  /* Blocked with a reason: only aria-disabled, so it stays readable (no
+     Material dimming) and the greys do the muting. */
+  .app-dialog__menu-item--blocked.mat-mdc-menu-item {
+    cursor: default;
     --mat-menu-item-label-text-color: var(--grey-700);
     --mat-menu-item-icon-color: var(--grey-700);
   }
@@ -226,6 +250,7 @@ const DIALOG_FRAME_STYLES = `
     MatMenuItem,
     MatMenuTrigger,
     MatTooltip,
+    MenuItemBlocked,
   ],
   host: {
     class: 'app-dialog',
@@ -291,10 +316,12 @@ const DIALOG_FRAME_STYLES = `
                   !!item.action.disabledReason
                 "
                 [attr.data-testid]="item.action.testId ?? null"
+                [appMenuItemBlocked]="!!item.action.disabledReason"
+                [disableRipple]="!!item.action.disabledReason"
                 [disabled]="
-                  !!item.action.disabled || !!item.action.disabledReason
+                  !!item.action.disabled && !item.action.disabledReason
                 "
-                (click)="runMenuItem(item.action)"
+                (click)="runMenuItem(item.action, $event)"
               >
                 @if (item.action.icon) {
                   <mat-icon>{{ item.action.icon }}</mat-icon>
@@ -373,7 +400,7 @@ export class DialogFrame {
   readonly title = input.required<string>();
   readonly kicker = input<string>();
   readonly meta = input<string>();
-  readonly tone = input<'neutral' | 'danger'>('neutral');
+  readonly tone = input<DialogTone>('neutral');
   readonly closeDisabled = input(false);
   readonly exitAction = input<DialogAction>();
   readonly primaryAction = input<DialogAction>();
@@ -416,9 +443,17 @@ export class DialogFrame {
     action.run();
   }
 
-  /** Same guard as {@link activate}: a click event can reach a disabled item. */
-  protected runMenuItem(action: DialogAction): void {
-    if (action.disabled || action.disabledReason) return;
+  /**
+   * An item with a business reason is only `aria-disabled`, so the menu's
+   * keyboard navigation reaches it and its reason is read: a click on it
+   * neither runs it nor closes the menu (as a natively disabled item).
+   */
+  protected runMenuItem(action: DialogAction, event: Event): void {
+    if (action.disabledReason) {
+      event.stopPropagation();
+      return;
+    }
+    if (action.disabled) return;
     action.run();
   }
 }

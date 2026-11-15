@@ -247,7 +247,9 @@ describe('EventConsultationDialog — commun', () => {
       },
     );
     await openDialogMenu(locked.fixture);
-    expect(dialogMenuItem('delete')?.disabled).toBe(true);
+    expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(locked.el.textContent).toContain('Hélène Bidart');
     expect(locked.el.textContent).toContain('Verrouillé le 22/09');
   });
@@ -574,14 +576,14 @@ describe('EventConsultationDialog — admin officiels', () => {
       'Supprimer',
     ]);
     const requirement = dialogMenuItem('edit-requirement');
-    expect(requirement?.disabled).toBe(true);
+    expect(requirement?.getAttribute('aria-disabled')).toBe('true');
     expect(
       requirement
         ?.querySelector('.app-dialog__menu-reason')
         ?.textContent?.trim(),
     ).toBe(REQUIREMENT_LOCK_REASON);
     const remove = dialogMenuItem('delete');
-    expect(remove?.disabled).toBe(true);
+    expect(remove?.getAttribute('aria-disabled')).toBe('true');
     expect(
       remove?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
     ).toBe(DELETE_LOCK_REASON);
@@ -788,7 +790,9 @@ describe('volet officiels à valider (DF-010)', () => {
       },
     );
     await openDialogMenu(locked.fixture);
-    expect(dialogMenuItem('edit-requirement')?.disabled).toBe(true);
+    expect(
+      dialogMenuItem('edit-requirement')?.getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('erreurs mappées : OFFICIALS_NOT_VALIDATED sur le verrou, MATCH_LOCKED sur la validation', () => {

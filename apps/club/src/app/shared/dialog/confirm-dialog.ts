@@ -8,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { map, type Observable } from 'rxjs';
 import { ChoiceCards, type ChoiceCard } from './choice-cards';
-import type { DialogAction } from './dialog-action';
+import type { DialogAction, DialogTone } from './dialog-action';
 import { DialogFrame } from './dialog-frame';
 
 /** Bulleted consequence; `kept` marks what the action leaves in place. */
@@ -37,7 +37,7 @@ export interface ConfirmDialogData {
   readonly title: string;
   /** Capitals line above the title; red with a red rule in the `danger` tone. */
   readonly kicker?: string;
-  readonly tone?: 'neutral' | 'danger';
+  readonly tone?: DialogTone;
   readonly paragraphs?: readonly string[];
   readonly items?: readonly ConfirmDialogItem[];
   readonly detail?: ConfirmDialogDetail;

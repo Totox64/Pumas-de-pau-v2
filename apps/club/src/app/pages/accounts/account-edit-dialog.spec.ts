@@ -132,7 +132,9 @@ describe('AccountEditDialog', () => {
         .disabled,
     ).toBe(true);
     await openDialogMenu(fixture);
-    expect(dialogMenuItem('delete')?.disabled).toBe(true);
+    expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(
       TestBed.inject(OverlayContainer)
         .getContainerElement()

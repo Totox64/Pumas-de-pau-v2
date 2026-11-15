@@ -1,3 +1,6 @@
+/** Tone of a dialog: `danger` adds the red rule and a red kicker. */
+export type DialogTone = 'neutral' | 'danger';
+
 /**
  * An action of a {@link DialogFrame}: the exit or primary button of the bar,
  * or a line of the "Autres actions" menu. Described as data so the frame

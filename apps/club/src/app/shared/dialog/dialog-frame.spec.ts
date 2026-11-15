@@ -5,7 +5,7 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
-import type { DialogAction } from './dialog-action';
+import type { DialogAction, DialogTone } from './dialog-action';
 import { DialogFrame, DialogNote } from './dialog-frame';
 import {
   clickDialogMenuAction,
@@ -38,7 +38,7 @@ class Host {
   readonly title = signal('Dimanche 15 novembre 2026');
   readonly kicker = signal<string | undefined>('Nouvel événement');
   readonly meta = signal<string | undefined>(undefined);
-  readonly tone = signal<'neutral' | 'danger'>('neutral');
+  readonly tone = signal<DialogTone>('neutral');
   readonly closeDisabled = signal(false);
   readonly exit = signal<DialogAction | undefined>(undefined);
   readonly primary = signal<DialogAction | undefined>(undefined);
@@ -377,7 +377,7 @@ describe('DialogFrame', () => {
       expect(a.run).toHaveBeenCalledTimes(1);
     });
 
-    it('item with disabledReason is disabled and shows the reason', async () => {
+    it('item with disabledReason is aria-disabled, not natively disabled, and shows the reason', async () => {
       const { fixture, host, render } = setup();
       const a = action({
         label: 'Supprimer',
@@ -388,7 +388,8 @@ describe('DialogFrame', () => {
       render();
       await openDialogMenu(fixture);
       const item = dialogMenuItem('del');
-      expect(item?.disabled).toBe(true);
+      expect(item?.hasAttribute('disabled')).toBe(false);
+      expect(item?.getAttribute('aria-disabled')).toBe('true');
       // Style hook cancelling Material's dimming (jsdom cannot compute it).
       expect(item?.classList.contains('app-dialog__menu-item--blocked')).toBe(
         true,
@@ -396,9 +397,70 @@ describe('DialogFrame', () => {
       expect(
         item?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
       ).toBe('Des membres sont inscrits.');
-      item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await fixture.whenStable();
+    });
+
+    it('item with disabledReason is reached by the keyboard, so its reason is read', async () => {
+      const { fixture, host, render } = setup();
+      host.menu.set([
+        action({ label: 'Copier', testId: 'copy' }),
+        action({
+          label: 'Supprimer',
+          testId: 'del',
+          danger: true,
+          disabledReason: 'Des membres sont inscrits.',
+        }),
+      ]);
+      render();
+      await openDialogMenu(fixture);
+      dialogMenuItem('copy')?.focus();
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'ArrowDown',
+          keyCode: 40,
+          bubbles: true,
+        }),
+      );
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(dialogMenuItem('del'));
+    });
+
+    it('clicking an item with disabledReason never runs it and keeps the menu open', async () => {
+      const { fixture, host, render } = setup();
+      const a = action({
+        label: 'Supprimer',
+        testId: 'del',
+        disabledReason: 'Des membres sont inscrits.',
+      });
+      host.menu.set([a]);
+      render();
+      await clickDialogMenuAction(fixture, 'del');
+      fixture.detectChanges();
       expect(a.run).not.toHaveBeenCalled();
+      expect(
+        TestBed.inject(OverlayContainer)
+          .getContainerElement()
+          .querySelector('.mat-mdc-menu-panel'),
+      ).not.toBeNull();
+    });
+
+    it('an item whose reason goes away is no longer aria-disabled and runs', async () => {
+      const { fixture, host, render } = setup();
+      const blocked = action({
+        label: 'Supprimer',
+        testId: 'del',
+        disabledReason: 'Des membres sont inscrits.',
+      });
+      host.menu.set([blocked]);
+      render();
+      const free = action({ label: 'Supprimer', testId: 'del' });
+      host.menu.set([free]);
+      render();
+      await openDialogMenu(fixture);
+      expect(dialogMenuItem('del')?.getAttribute('aria-disabled')).toBe(
+        'false',
+      );
+      dialogMenuItem('del')?.click();
+      expect(free.run).toHaveBeenCalledTimes(1);
     });
 
     it('item disabled without reason shows no reason line and does not run', async () => {

@@ -941,7 +941,7 @@ describe('EventDialog — officiels', () => {
     expect(c['form'].controls.type.disabled).toBe(true);
     await openDialogMenu(fixture);
     const remove = dialogMenuItem('delete');
-    expect(remove?.disabled).toBe(true);
+    expect(remove?.getAttribute('aria-disabled')).toBe('true');
     expect(
       remove?.querySelector('.app-dialog__menu-reason')?.textContent?.trim(),
     ).toBe(LOCK_REASON);
@@ -1162,6 +1162,20 @@ describe('EventDialog — cadre de modale', () => {
     expect(bar(el)?.querySelector('[appDialogNote]')).toBeNull();
     expect(bar(el)?.textContent).not.toContain('champs obligatoires');
   });
+
+  it.each([
+    ['en création', {}],
+    ['en édition', { mode: 'edit' as const, event: EVENT }],
+  ])(
+    'le bouton principal est actif dès l’ouverture %s, sans saisie',
+    (_label, data) => {
+      const { c, el } = setup(data);
+      expect(c['formStatus']()).toBe('VALID');
+      expect(
+        el.querySelector<HTMLButtonElement>('[data-testid="save"]')?.disabled,
+      ).toBe(false);
+    },
+  );
 
   it('le bouton principal suit la validité du formulaire', () => {
     const { fixture, c, el } = setup();

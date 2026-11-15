@@ -515,6 +515,9 @@ export class EventDialog {
         // Without the figures, both scopes stay usable.
         error: () => undefined,
       });
+    // The values above were set silently: re-emits the status so `formStatus`
+    // starts from the form's actual validity.
+    this.form.updateValueAndValidity();
   }
 
   /** The following sessions keep their team, type and date: time fields replace the dates. */
