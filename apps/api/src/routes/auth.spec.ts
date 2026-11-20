@@ -285,6 +285,26 @@ describe('GET /auth/me (protégé)', () => {
   });
 });
 
+describe('GET /auth/me — compte sans accès', () => {
+  it('/auth/me répond 401 quand le compte de la session n’a plus d’accès', async () => {
+    const h = harness();
+    await register(h, 'me@example.com');
+    await login(h, 'me@example.com');
+    const row = (h.env.DB as unknown as FakeD1Database).users[0];
+    row.email = null;
+    row.password_hash = null;
+    row.password_salt = null;
+    row.password_iterations = null;
+
+    const res = await h.request('/api/auth/me');
+
+    expect(res.status).toBe(401);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'UNAUTHENTICATED', message: expect.any(String) },
+    });
+  });
+});
+
 describe('POST /auth/logout', () => {
   it('détruit la session et empêche l’accès ultérieur (401)', async () => {
     const h = harness();

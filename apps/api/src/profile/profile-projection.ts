@@ -13,15 +13,15 @@ import type {
   ValidityYears,
 } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import { UserRepository } from '../auth/users';
-import type { UserRecord } from '../auth/users';
+import { UserRepository, hasAccess } from '../auth/users';
+import type { AccessUserRecord } from '../auth/users';
 import { DiplomaRepository } from '../officials/diplomas';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 import { ProfileRepository } from './profile-repository';
 
 export interface ProfileProjectionInput {
-  readonly user: UserRecord;
+  readonly user: AccessUserRecord;
   readonly guardians: readonly GuardianDto[];
   readonly validityYears: ValidityYears;
   readonly category: NamedRefDto | null;
@@ -66,14 +66,14 @@ export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
   };
 }
 
-/** Reads everything the profile needs; `null` when the account is gone. */
+/** Reads everything the profile needs; `null` when the account is gone or has no access. */
 export async function loadProfile(
   env: Bindings,
   userId: string,
   now: Date = new Date(),
 ): Promise<ProfileDto | null> {
   const user = await new UserRepository(env.DB).findById(userId);
-  if (!user) return null;
+  if (!user || !hasAccess(user)) return null;
   const categories = new CategoryRepository(env.DB);
   const teamRepo = new TeamRepository(env.DB);
   const [guardians, validityYears, category, teams] = await Promise.all([

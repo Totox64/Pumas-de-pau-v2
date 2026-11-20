@@ -2,6 +2,7 @@ import { FakeD1Database } from '../testing/fake-bindings';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  hasAccess,
   isUniqueViolation,
   toAccountDto,
 } from './users';
@@ -187,10 +188,10 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       teamIds: [],
       roles: ['bureau-admin'],
     });
-    expect(await repo.countAdmins()).toBe(1);
+    expect(await repo.countAdminsWithAccess()).toBe(1);
     expect(await repo.delete(a.id)).toBe(true);
     expect(await repo.delete(a.id)).toBe(false);
-    expect(await repo.countAdmins()).toBe(0);
+    expect(await repo.countAdminsWithAccess()).toBe(0);
   });
 
   it('toAccountDto calcule l’âge et ne fuit jamais le secret', async () => {
@@ -322,5 +323,51 @@ describe('isUniqueViolation', () => {
 
   it('ignore ce qui n’est pas une Error', () => {
     expect(isUniqueViolation('users.email', 'users.email')).toBe(false);
+  });
+});
+
+describe('comptes sans accès', () => {
+  async function seedWithoutAccess(
+    db: FakeD1Database,
+    repo: UserRepository,
+    email: string,
+  ) {
+    const user = await seedAccount(repo, email);
+    const row = db.users.find((r) => r.id === user.id);
+    if (!row) throw new Error('row not found');
+    row.email = null;
+    row.password_hash = null;
+    row.password_salt = null;
+    row.password_iterations = null;
+    return user.id;
+  }
+
+  it('hasAccess est faux pour un compte sans email', async () => {
+    const { db, repo } = makeRepo();
+    const id = await seedWithoutAccess(db, repo, 'a@x.fr');
+    const record = await repo.findById(id);
+    expect(record?.email).toBeNull();
+    expect(record?.password).toBeNull();
+    expect(record && hasAccess(record)).toBe(false);
+    const withAccess = await seedAccount(repo, 'b@x.fr');
+    expect(hasAccess(withAccess)).toBe(true);
+  });
+
+  it('countAdminsWithAccess ignore un bureau-admin sans accès', async () => {
+    const { db, repo } = makeRepo();
+    const input = {
+      firstName: 'Sophie',
+      lastName: 'Bidegain',
+      birthDate: '1987-07-02',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      roles: ['bureau-admin' as const],
+    };
+    const withAccess = await seedAccount(repo, 'a@x.fr');
+    await repo.updateAccount(withAccess.id, input);
+    const without = await seedWithoutAccess(db, repo, 'b@x.fr');
+    await repo.updateAccount(without, input);
+    expect(await repo.countAdminsWithAccess()).toBe(1);
   });
 });

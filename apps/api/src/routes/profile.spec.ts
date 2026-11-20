@@ -2,7 +2,7 @@ import type { ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
-import { UserRepository } from '../auth/users';
+import { UserRepository, hasAccess } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { createSession } from '../auth/session';
@@ -189,6 +189,21 @@ describe('GET /profil', () => {
     expect(res.headers.get('set-cookie')).toMatch(
       /pumas_session=;.*Max-Age=0/i,
     );
+  });
+});
+
+describe('GET /profil — compte sans accès', () => {
+  it('GET /profil répond 401 pour un compte sans accès', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+    const row = h.db.users[0];
+    row.email = null;
+    row.password_hash = null;
+    row.password_salt = null;
+    row.password_iterations = null;
+    const res = await cli('/api/profil');
+    expect(res.status).toBe(401);
   });
 });
 
@@ -488,7 +503,8 @@ describe('PUT /profil/mot-de-passe', () => {
     const h = harness();
     const id = await seed(h);
     const staleRecord = await h.repo.findById(id);
-    if (!staleRecord) throw new Error('missing user');
+    if (!staleRecord || !hasAccess(staleRecord))
+      throw new Error('missing user');
     const a = await login(h);
     const res = await put(a, {
       currentPassword: 'password123',

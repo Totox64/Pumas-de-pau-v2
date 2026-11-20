@@ -14,8 +14,9 @@ import type { StoredPassword } from '../auth/password';
 import {
   EmailAlreadyUsedError,
   UserRepository,
+  hasAccess,
   toUserDto,
-  type UserRecord,
+  type AccessUserRecord,
 } from '../auth/users';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
@@ -30,7 +31,7 @@ import { requireAuth } from '../middleware/auth';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 
 /** Dummy hash used to equalise the response time when the email is unknown
- * (limits the timing oracle for account enumeration). */
+ * or the account has no access (limits the timing oracle for account enumeration). */
 const DUMMY_PASSWORD: StoredPassword = {
   hash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
@@ -111,7 +112,7 @@ export const authRoute = new Hono<AppEnv>()
     }
 
     const users = new UserRepository(c.env.DB);
-    let user: UserRecord;
+    let user: AccessUserRecord;
     try {
       user = await users.create({
         email: input.email,
@@ -159,7 +160,7 @@ export const authRoute = new Hono<AppEnv>()
       creds.password,
       user?.password ?? DUMMY_PASSWORD,
     );
-    if (!user || !valid) {
+    if (!user || !hasAccess(user) || !valid) {
       return error(
         c,
         401,
@@ -190,7 +191,7 @@ export const authRoute = new Hono<AppEnv>()
     const session = c.get('session');
     const users = new UserRepository(c.env.DB);
     const user = await users.findById(session.userId);
-    if (!user) return rejectOrphanedSession(c);
+    if (!user || !hasAccess(user)) return rejectOrphanedSession(c);
     // The exposed roles are the ones **in force** (frozen in the session), not
     // necessarily the current roles in the DB, consistent with "reflected at
     // the next session" (US-001 criterion).

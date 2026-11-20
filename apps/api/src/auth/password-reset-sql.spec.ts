@@ -137,6 +137,14 @@ describe('migration 0017 et PasswordResetRepository — SQL réel sur les migrat
       expect(await repo.createLink(link('nope', 'hash-1'))).toBe(false);
       expect(links()).toEqual([]);
     });
+
+    it('createLink refuse un compte sans accès', async () => {
+      db.exec(
+        "INSERT INTO users (id, first_name, last_name, birth_date) VALUES ('c', 'Hugo', 'Sallaberry', '2013-03-14')",
+      );
+      expect(await repo.createLink(link('c', 'hash-1'))).toBe(false);
+      expect(links()).toEqual([]);
+    });
   });
 
   describe('findValidLink', () => {

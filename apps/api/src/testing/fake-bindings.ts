@@ -25,10 +25,11 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
 
 export interface UserRow {
   id: string;
-  email: string;
-  password_hash: string;
-  password_salt: string;
-  password_iterations: number;
+  /** `null` = account without access (DF-021). */
+  email: string | null;
+  password_hash: string | null;
+  password_salt: string | null;
+  password_iterations: number | null;
   first_name: string;
   last_name: string;
   birth_date: string;
@@ -304,8 +305,17 @@ export class FakeStatement {
       );
       return (row ? { id: row.id } : null) as T | null;
     }
-    if (sql.startsWith('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')) {
-      return { n: db.userRoles.filter((r) => r.role === a[0]).length } as T;
+    if (
+      sql.startsWith(
+        'SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id WHERE r.role = ? AND u.email IS NOT NULL',
+      )
+    ) {
+      const n = db.userRoles.filter(
+        (r) =>
+          r.role === a[0] &&
+          db.users.some((u) => u.id === r.user_id && u.email !== null),
+      ).length;
+      return { n } as T;
     }
     if (
       sql.startsWith('SELECT COUNT(*) AS n FROM user_teams WHERE team_id = ?')
@@ -378,7 +388,8 @@ export class FakeStatement {
 
     if (sql.startsWith('SELECT * FROM users ORDER BY last_name, first_name')) {
       const rows = [...db.users].sort(
-        (x, y) => byLastThenFirst(x, y) || x.email.localeCompare(y.email),
+        (x, y) =>
+          byLastThenFirst(x, y) || (x.email ?? '').localeCompare(y.email ?? ''),
       );
       return { results: rows as T[] };
     }
@@ -705,8 +716,17 @@ export class FakeStatement {
         firstName,
         lastName,
         birthDate,
-      ] = a as [string, string, string, string, number, string, string, string];
-      if (db.users.some((r) => r.email === email)) {
+      ] = a as [
+        string,
+        string | null,
+        string | null,
+        string | null,
+        number | null,
+        string,
+        string,
+        string,
+      ];
+      if (email !== null && db.users.some((r) => r.email === email)) {
         throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
       }
       db.users.push({
@@ -879,7 +899,7 @@ export class FakeStatement {
         string,
         string,
       ];
-      if (!db.users.some((r) => r.id === userId)) {
+      if (!db.users.some((r) => r.id === userId && r.email !== null)) {
         return { success: true, meta: { changes: 0 } };
       }
       const existing = db.passwordResetLinks.find((r) => r.user_id === userId);

@@ -47,6 +47,11 @@ describe('account-filters', () => {
     expect(matchesSearch(base, 'lucas')).toBe(false);
     expect(matchesSearch(base, '')).toBe(true);
   });
+  it('la recherche ignore l’email absent', () => {
+    const noAccess = { ...base, id: '4', firstName: 'Hugo', email: null };
+    expect(matchesSearch(noAccess, 'hugo')).toBe(true);
+    expect(matchesSearch(noAccess, 'gmail')).toBe(false);
+  });
   it('filtre par rôle et sans rôle', () => {
     expect(matchesFilter(base, 'tous')).toBe(true);
     expect(matchesFilter(base, 'coach')).toBe(true);

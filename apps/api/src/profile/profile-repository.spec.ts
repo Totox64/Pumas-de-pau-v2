@@ -94,7 +94,7 @@ describe('ProfileRepository', () => {
     const user = await seed(users, 'lea@example.com');
     await repo.setPassword(user.id, await hashPassword('new-password-1'));
     const saved = await users.findById(user.id);
-    if (!saved) throw new Error('missing user');
+    if (!saved?.password) throw new Error('missing user');
     expect(await verifyPassword('new-password-1', saved.password)).toBe(true);
     expect(await verifyPassword('other-password', saved.password)).toBe(false);
   });

@@ -38,7 +38,7 @@ export class PasswordResetRepository {
     return result.meta.changes > 0;
   }
 
-  /** Replaces the account's link, clears its request, purges expired links. False: unknown account. */
+  /** Replaces the account's link, clears its request, purges expired links. False: unknown account or account without access. */
   async createLink(input: {
     userId: string;
     tokenHash: string;
@@ -51,7 +51,7 @@ export class PasswordResetRepository {
         .bind(input.now),
       this.db
         .prepare(
-          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at',
+          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? AND email IS NOT NULL ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at',
         )
         .bind(input.tokenHash, input.expiresAt, input.now, input.userId),
       this.db

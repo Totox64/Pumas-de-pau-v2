@@ -66,6 +66,8 @@ export const AUTH_ERROR_CODES = {
   MINOR_TO_ADULT_FORBIDDEN: 'MINOR_TO_ADULT_FORBIDDEN',
   /** Password reset link unknown, expired, used or superseded (DF-020). */
   RESET_LINK_INVALID: 'RESET_LINK_INVALID',
+  /** Reset link, email change or access removal on an account without access (DF-021). */
+  ACCOUNT_WITHOUT_ACCESS: 'ACCOUNT_WITHOUT_ACCESS',
 } as const;
 
 /** Minimum password length, enforced at registration and password change. */
@@ -120,7 +122,8 @@ export interface AuthResponse {
 /** Account as listed on the accounts page (`bureau-admin` only). */
 export interface AccountDto {
   readonly id: string;
-  readonly email: string;
+  /** `null` = account without access (DF-021). */
+  readonly email: string | null;
   readonly firstName: string;
   readonly lastName: string;
   readonly birthDate: string;

@@ -14,7 +14,9 @@ function fold(s: string): string {
 export function matchesSearch(a: AccountDto, query: string): boolean {
   const q = fold(query.trim());
   if (!q) return true;
-  return [a.lastName, a.firstName, a.email].some((v) => fold(v).includes(q));
+  return [a.lastName, a.firstName, a.email].some(
+    (v) => v !== null && fold(v).includes(q),
+  );
 }
 
 export function matchesFilter(a: AccountDto, filter: AccountFilter): boolean {

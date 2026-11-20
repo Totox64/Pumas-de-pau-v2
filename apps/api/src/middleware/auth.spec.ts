@@ -8,14 +8,14 @@ import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { createApp } from '../app';
-import type { UserRecord } from '../auth/users';
+import { hasAccess, type AccessUserRecord } from '../auth/users';
 import type { Role } from '@pumas/shared-contracts';
 
 /** Inserts a real account (the middleware reads its generation in D1). */
 async function seedUser(
   db: FakeD1Database,
   roles: Role[],
-): Promise<UserRecord> {
+): Promise<AccessUserRecord> {
   const repo = new UserRepository(db as unknown as D1Database);
   const u = await repo.create({
     email: `${roles.join('+') || 'none'}@example.com`,
@@ -33,7 +33,7 @@ async function seedUser(
     teamIds: [],
     roles,
   });
-  if (!updated) throw new Error('seed failed');
+  if (!updated || !hasAccess(updated)) throw new Error('seed failed');
   return updated;
 }
 

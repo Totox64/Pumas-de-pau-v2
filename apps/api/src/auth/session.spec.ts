@@ -1,8 +1,8 @@
 import { FakeKVNamespace } from '../testing/fake-bindings';
 import { createSession, destroySession, getSession } from './session';
-import type { UserRecord } from './users';
+import type { AccessUserRecord } from './users';
 
-const USER: UserRecord = {
+const USER: AccessUserRecord = {
   id: 'u1',
   email: 'a@x.fr',
   firstName: 'A',

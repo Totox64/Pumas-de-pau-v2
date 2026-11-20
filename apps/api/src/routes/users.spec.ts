@@ -4,7 +4,7 @@ import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
-import { UserRepository } from '../auth/users';
+import { UserRepository, hasAccess } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { ProfileRepository } from '../profile/profile-repository';
@@ -334,7 +334,8 @@ describe('PUT /users/:id', () => {
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', ['coach']);
     const staleRecord = await h.repo.findById(target);
-    if (!staleRecord) throw new Error('missing user');
+    if (!staleRecord || !hasAccess(staleRecord))
+      throw new Error('missing user');
     const admin = await loginAs(h, 'admin@x.fr');
 
     expect(
@@ -605,6 +606,80 @@ describe('/users — périmètre officiel-admin', () => {
     };
     expect(body.account.roles).toEqual(['officiel', 'officiel-admin']);
     expect(body.account.diplomas).toEqual([]);
+  });
+});
+
+async function seedWithoutAccess(
+  h: ReturnType<typeof harness>,
+  roles: Role[],
+): Promise<string> {
+  const id = await seed(h.repo, 'noaccess@x.fr', roles);
+  const row = h.db.users.find((r) => r.id === id);
+  if (!row) throw new Error('row not found');
+  row.email = null;
+  row.password_hash = null;
+  row.password_salt = null;
+  row.password_iterations = null;
+  return id;
+}
+
+describe('comptes sans accès (DF-021)', () => {
+  it('GET /users sert email null pour un compte sans accès', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin('/api/users');
+    const body = (await res.json()) as {
+      accounts: { id: string; email: string | null }[];
+    };
+    expect(body.accounts.find((a) => a.id === id)?.email).toBeNull();
+  });
+
+  it('un bureau-admin sans accès ne protège pas le dernier admin', async () => {
+    const h = harness();
+    const caller = await seed(h.repo, 'caller@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 'target@x.fr', ['bureau-admin']);
+    await seedWithoutAccess(h, ['bureau-admin']);
+    const cli = await loginAs(h, 'caller@x.fr');
+    // the caller's session still carries the role, the database no longer does
+    await h.repo.updateAccount(caller, { ...BASE, roles: [] });
+
+    const demote = await cli(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: [] }),
+    );
+    expect(demote.status).toBe(409);
+    await expect(demote.json()).resolves.toEqual({
+      error: { code: 'LAST_ADMIN_FORBIDDEN', message: expect.any(String) },
+    });
+    const del = await cli(`/api/users/${target}`, { method: 'DELETE' });
+    expect(del.status).toBe(409);
+  });
+
+  it('supprimer un bureau-admin sans accès reste permis', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+    expect((await admin(`/api/users/${id}`, { method: 'DELETE' })).status).toBe(
+      204,
+    );
+  });
+
+  it('POST password-reset-link sur un compte sans accès', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(`/api/users/${id}/password-reset-link`, {
+      method: 'POST',
+    });
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'ACCOUNT_WITHOUT_ACCESS', message: expect.any(String) },
+    });
+    expect(h.db.passwordResetLinks).toHaveLength(0);
   });
 });
 

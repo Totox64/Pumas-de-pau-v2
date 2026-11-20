@@ -21,6 +21,7 @@ import { readJson } from '../http/request';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  hasAccess,
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
@@ -136,7 +137,12 @@ export const usersRoute = new Hono<AppEnv>()
         'Vous ne pouvez pas retirer votre propre rôle bureau-admin.',
       );
     }
-    if (wasAdmin && !keepsAdmin && (await users.countAdmins()) <= 1) {
+    if (
+      wasAdmin &&
+      !keepsAdmin &&
+      hasAccess(existing) &&
+      (await users.countAdminsWithAccess()) <= 1
+    ) {
       return error(
         c,
         409,
@@ -213,11 +219,27 @@ export const usersRoute = new Hono<AppEnv>()
     '/users/:id/password-reset-link',
     requireRole('bureau-admin'),
     async (c) => {
+      const id = c.req.param('id');
+      const target = await new UserRepository(c.env.DB).findById(id);
+      if (!target)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      if (!hasAccess(target))
+        return error(
+          c,
+          409,
+          AUTH_ERROR_CODES.ACCOUNT_WITHOUT_ACCESS,
+          'Ce compte n’a pas d’accès.',
+        );
       const token = generateResetToken();
       const now = new Date();
       const expiresAt = new Date(now.getTime() + PASSWORD_RESET_LINK_TTL_MS);
       const created = await new PasswordResetRepository(c.env.DB).createLink({
-        userId: c.req.param('id'),
+        userId: id,
         tokenHash: await hashResetToken(token),
         now: now.toISOString(),
         expiresAt: expiresAt.toISOString(),
@@ -320,7 +342,8 @@ export const usersRoute = new Hono<AppEnv>()
       );
     if (
       hasRole(existing.roles, 'bureau-admin') &&
-      (await users.countAdmins()) <= 1
+      hasAccess(existing) &&
+      (await users.countAdminsWithAccess()) <= 1
     ) {
       return error(
         c,

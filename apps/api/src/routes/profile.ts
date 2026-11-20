@@ -13,7 +13,11 @@ import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { readSessionCookie, setSessionCookie } from '../auth/cookies';
 import { createSession, destroySession } from '../auth/session';
-import { EmailAlreadyUsedError, UserRepository } from '../auth/users';
+import {
+  EmailAlreadyUsedError,
+  UserRepository,
+  hasAccess,
+} from '../auth/users';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
@@ -58,7 +62,7 @@ export const profileRoute = new Hono<AppEnv>()
 
     const userId = c.get('session').userId;
     const existing = await new UserRepository(c.env.DB).findById(userId);
-    if (!existing) return rejectOrphanedSession(c);
+    if (!existing || !hasAccess(existing)) return rejectOrphanedSession(c);
 
     const now = new Date();
     const minorAfter = isMinorAt(input.birthDate, now);
@@ -123,7 +127,7 @@ export const profileRoute = new Hono<AppEnv>()
 
     const userId = c.get('session').userId;
     const existing = await new UserRepository(c.env.DB).findById(userId);
-    if (!existing) return rejectOrphanedSession(c);
+    if (!existing || !hasAccess(existing)) return rejectOrphanedSession(c);
     if (!(await verifyPassword(input.currentPassword, existing.password)))
       return error(
         c,
@@ -141,7 +145,7 @@ export const profileRoute = new Hono<AppEnv>()
     // (new generation) replaces the current one.
     const users = new UserRepository(c.env.DB);
     const fresh = await users.findById(userId);
-    if (!fresh) return rejectOrphanedSession(c);
+    if (!fresh || !hasAccess(fresh)) return rejectOrphanedSession(c);
     // `requireAuth` guarantees a valid cookie, hence a session id.
     const oldSessionId = await readSessionCookie(c);
     await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));

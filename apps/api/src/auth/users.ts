@@ -16,7 +16,8 @@ import type { StoredPassword } from './password';
  */
 export interface UserRecord {
   readonly id: string;
-  readonly email: string;
+  /** `null` = account without access (DF-021): no email, no password. */
+  readonly email: string | null;
   readonly firstName: string;
   readonly lastName: string;
   readonly birthDate: string;
@@ -26,11 +27,22 @@ export interface UserRecord {
   readonly teamIds: string[];
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
-  readonly password: StoredPassword;
+  /** `null` exactly when {@link email} is `null`. */
+  readonly password: StoredPassword | null;
   /** Bumped to invalidate every session issued before (DT-005). */
   readonly sessionGeneration: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** An account that can sign in: it holds an email and a password. */
+export type AccessUserRecord = UserRecord & {
+  readonly email: string;
+  readonly password: StoredPassword;
+};
+
+export function hasAccess(user: UserRecord): user is AccessUserRecord {
+  return user.email !== null && user.password !== null;
 }
 
 export interface CreateUserInput {
@@ -45,10 +57,10 @@ export type UpdateAccountInput = UpdateAccountRequest;
 
 interface UserRow {
   id: string;
-  email: string;
-  password_hash: string;
-  password_salt: string;
-  password_iterations: number;
+  email: string | null;
+  password_hash: string | null;
+  password_salt: string | null;
+  password_iterations: number | null;
   first_name: string;
   last_name: string;
   birth_date: string;
@@ -93,11 +105,16 @@ function toRecord(
     diplomas,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    password: {
-      hash: row.password_hash,
-      salt: row.password_salt,
-      iterations: row.password_iterations,
-    },
+    password:
+      row.password_hash !== null &&
+      row.password_salt !== null &&
+      row.password_iterations !== null
+        ? {
+            hash: row.password_hash,
+            salt: row.password_salt,
+            iterations: row.password_iterations,
+          }
+        : null,
   };
 }
 
@@ -107,7 +124,7 @@ function toRecord(
  * (`/auth/me`).
  */
 export function toUserDto(
-  user: UserRecord,
+  user: AccessUserRecord,
   effectiveDiplomas: readonly DiplomaCode[],
   rolesOverride?: readonly Role[],
 ): UserDto {
@@ -197,7 +214,7 @@ export class UserRepository {
   constructor(private readonly db: D1Database) {}
 
   /** Creates an account **without a role** (DT-005 revised). Email normalised. */
-  async create(input: CreateUserInput): Promise<UserRecord> {
+  async create(input: CreateUserInput): Promise<AccessUserRecord> {
     const id = crypto.randomUUID();
     const email = input.email.trim().toLowerCase();
     try {
@@ -223,7 +240,7 @@ export class UserRepository {
       throw err;
     }
     const created = await this.findById(id);
-    if (!created)
+    if (!created || !hasAccess(created))
       throw new Error('User creation failed: row not found after insert');
     return created;
   }
@@ -312,10 +329,13 @@ export class UserRepository {
     return row?.id ?? null;
   }
 
-  /** Number of accounts holding `bureau-admin` (last-admin safeguard). */
-  async countAdmins(): Promise<number> {
+  /** Number of accounts with access holding `bureau-admin` (last-admin
+   * safeguard: an account without access cannot administer). */
+  async countAdminsWithAccess(): Promise<number> {
     const row = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')
+      .prepare(
+        'SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id WHERE r.role = ? AND u.email IS NOT NULL',
+      )
       .bind('bureau-admin')
       .first<{ n: number }>();
     return row?.n ?? 0;
