@@ -6,22 +6,14 @@ import { FamilyRepository } from './family-repository';
 import type { ParentLink } from './family-repository';
 import { isEffectiveLink } from './family-rules';
 
-async function loadAll(
-  users: UserRepository,
-  ids: readonly string[],
-): Promise<UserRecord[]> {
-  const found = await Promise.all(ids.map((id) => users.findById(id)));
-  return found.filter((u): u is UserRecord => u !== null);
-}
-
-/** Children of `parentId` whose link is effective, most recent first. */
+/** Children of `parentId` whose link is effective, most recent first (5 queries). */
 export async function effectiveChildrenOf(
   db: D1Database,
   parentId: string,
   now: Date = new Date(),
 ): Promise<UserRecord[]> {
   const ids = await new FamilyRepository(db).childIdsOf(parentId);
-  const children = await loadAll(new UserRepository(db), ids);
+  const children = await new UserRepository(db).findByIds(ids);
   return children.filter((c) => isEffectiveLink(c, now));
 }
 
@@ -33,7 +25,7 @@ export async function effectiveParentsOf(
 ): Promise<UserRecord[]> {
   if (!isEffectiveLink(child, now)) return [];
   const ids = await new FamilyRepository(db).parentIdsOf(child.id);
-  return loadAll(new UserRepository(db), ids);
+  return new UserRepository(db).findByIds(ids);
 }
 
 /**
@@ -54,19 +46,20 @@ export async function findLinkedChild(
   return child && isEffectiveLink(child, now) ? child : null;
 }
 
-/** Children without access of which `parentId` is the only parent. */
+/** Children without access of which `parentId` is the only parent (6 queries). */
 export async function soleParentChildren(
   db: D1Database,
   parentId: string,
   now: Date = new Date(),
 ): Promise<UserRecord[]> {
-  const family = new FamilyRepository(db);
   const children = await effectiveChildrenOf(db, parentId, now);
   const withoutAccess = children.filter((c) => !hasAccess(c));
-  const parentCounts = await Promise.all(
-    withoutAccess.map((c) => family.parentIdsOf(c.id)),
+  const links = await new FamilyRepository(db).linksOf(
+    withoutAccess.map((c) => c.id),
   );
-  return withoutAccess.filter((_, i) => parentCounts[i].length === 1);
+  return withoutAccess.filter(
+    (c) => links.filter((l) => l.childId === c.id).length === 1,
+  );
 }
 
 /**

@@ -165,25 +165,72 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
     expect(rows()).toHaveLength(10);
   });
 
+  const linkRow = (child: string, parent: string) =>
+    db
+      .prepare('INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)')
+      .run(child, parent);
+  const kidLink = { childId: 'kid', parentId: 'p1' };
+  const identity = (id: string) =>
+    db
+      .prepare(
+        'SELECT first_name, last_name, birth_date FROM users WHERE id = ?',
+      )
+      .get(id);
+
+  it('linksOf lit les liens des seuls enfants demandés, du plus ancien au plus récent', async () => {
+    addUser('other', yearsAgo(10));
+    linkRow('kid', 'p2');
+    linkRow('kid', 'p1');
+    linkRow('other', 'p1');
+
+    expect(await repo.linksOf(['kid'])).toEqual([
+      { childId: 'kid', parentId: 'p2' },
+      { childId: 'kid', parentId: 'p1' },
+    ]);
+    expect(await repo.linksOf([])).toEqual([]);
+  });
+
   it('updateChildIdentity remplace prénom, nom et date', async () => {
-    await repo.updateChildIdentity('kid', {
-      firstName: 'Nora',
-      lastName: 'Iribarne',
-      birthDate: yearsAgo(9),
-    });
+    linkRow('kid', 'p1');
 
     expect(
-      db
-        .prepare(
-          'SELECT first_name, last_name, birth_date FROM users WHERE id = ?',
-        )
-        .get('kid'),
-    ).toEqual({
+      await repo.updateChildIdentity(kidLink, {
+        firstName: 'Nora',
+        lastName: 'Iribarne',
+        birthDate: yearsAgo(9),
+      }),
+    ).toBe(true);
+
+    expect(identity('kid')).toEqual({
       first_name: 'Nora',
       last_name: 'Iribarne',
       birth_date: yearsAgo(9),
     });
   });
+
+  it('updateChildIdentity n’écrit rien sans le lien', async () => {
+    const before = identity('kid');
+
+    expect(
+      await repo.updateChildIdentity(kidLink, {
+        firstName: 'Nora',
+        lastName: 'Iribarne',
+        birthDate: yearsAgo(9),
+      }),
+    ).toBe(false);
+    expect(identity('kid')).toEqual(before);
+  });
+
+  it('deleteChild supprime le compte, seulement par son lien', async () => {
+    expect(await repo.deleteChild(kidLink)).toBe(false);
+    expect(identity('kid')).toBeDefined();
+
+    linkRow('kid', 'p1');
+    expect(await repo.deleteChild(kidLink)).toBe(true);
+    expect(identity('kid')).toBeUndefined();
+    expect(rows()).toEqual([]);
+  });
+
   describe('accès de l’enfant', () => {
     const password = { hash: 'h2', salt: 's2', iterations: 200 };
     const access = (id: string) =>
@@ -217,15 +264,14 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
         "INSERT INTO push_outbox (endpoint, user_id, payload) VALUES (?, ?, '{}')",
       ).run(`https://push/${id}`, id);
     }
+    const freeLink = { childId: 'free', parentId: 'p1' };
 
     it('giveAccess écrit email et mot de passe et efface les liens sur demande', async () => {
       addUser('free', yearsAgo(10), false);
-      db.prepare(
-        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
-      ).run('free', 'p1');
+      linkRow('free', 'p1');
 
       expect(
-        await repo.giveAccess('free', 'free@x.fr', password, {
+        await repo.giveAccess(freeLink, 'free@x.fr', password, {
           dropLinks: false,
         }),
       ).toBe(true);
@@ -239,23 +285,22 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       expect(rows()).toHaveLength(1);
 
       addUser('grown', yearsAgo(18), false);
-      db.prepare(
-        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
-      ).run('grown', 'p1');
-      await repo.giveAccess('grown', 'grown@x.fr', password, {
-        dropLinks: true,
-      });
+      linkRow('grown', 'p1');
+      await repo.giveAccess(
+        { childId: 'grown', parentId: 'p1' },
+        'grown@x.fr',
+        password,
+        { dropLinks: true },
+      );
       expect(rows().map((r) => r['user_id'])).toEqual(['free']);
     });
 
     it('giveAccess ne touche pas un compte qui a déjà un accès, ni ses liens', async () => {
-      db.prepare(
-        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
-      ).run('kid', 'p1');
+      linkRow('kid', 'p1');
       const before = access('kid');
 
       expect(
-        await repo.giveAccess('kid', 'other@x.fr', password, {
+        await repo.giveAccess(kidLink, 'other@x.fr', password, {
           dropLinks: true,
         }),
       ).toBe(false);
@@ -264,19 +309,35 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       expect(rows()).toEqual([{ user_id: 'kid', parent_id: 'p1' }]);
     });
 
+    it('giveAccess n’écrit rien sans le lien, ni ne touche les autres liens', async () => {
+      addUser('free', yearsAgo(18), false);
+      linkRow('free', 'p2');
+
+      expect(
+        await repo.giveAccess(freeLink, 'free@x.fr', password, {
+          dropLinks: true,
+        }),
+      ).toBe(false);
+
+      expect(access('free')).toMatchObject({ email: null });
+      expect(rows()).toEqual([{ user_id: 'free', parent_id: 'p2' }]);
+    });
+
     it('giveAccess lève EmailAlreadyUsedError sur un doublon', async () => {
       addUser('free', yearsAgo(10), false);
+      linkRow('free', 'p1');
 
       await expect(
-        repo.giveAccess('free', 'p1@x.fr', password, { dropLinks: false }),
+        repo.giveAccess(freeLink, 'p1@x.fr', password, { dropLinks: false }),
       ).rejects.toBeInstanceOf(EmailAlreadyUsedError);
       expect(access('free')).toMatchObject({ email: null });
     });
 
     it('changeEmail remplace l’email et annule la réinitialisation', async () => {
+      linkRow('kid', 'p1');
       seedResetAndPush('kid');
 
-      await repo.changeEmail('kid', 'new@x.fr');
+      expect(await repo.changeEmail(kidLink, 'new@x.fr')).toBe(true);
 
       expect(access('kid')).toMatchObject({
         email: 'new@x.fr',
@@ -290,8 +351,9 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
 
     it('changeEmail ne donne pas d’accès à un compte qui n’en a pas', async () => {
       addUser('free', yearsAgo(10), false);
+      linkRow('free', 'p1');
 
-      await repo.changeEmail('free', 'free@x.fr');
+      expect(await repo.changeEmail(freeLink, 'free@x.fr')).toBe(false);
 
       expect(access('free')).toMatchObject({
         email: null,
@@ -299,8 +361,23 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       });
     });
 
+    it('changeEmail ne touche ni l’email ni la réinitialisation sans le lien', async () => {
+      seedResetAndPush('kid');
+
+      expect(await repo.changeEmail(kidLink, 'new@x.fr')).toBe(false);
+
+      expect(access('kid')).toMatchObject({
+        email: 'kid@x.fr',
+        session_generation: 0,
+      });
+      expect(count('password_reset_requests', 'kid')).toBe(1);
+      expect(count('password_reset_links', 'kid')).toBe(1);
+    });
+
     it('changeEmail lève EmailAlreadyUsedError sur un doublon', async () => {
-      await expect(repo.changeEmail('kid', 'p1@x.fr')).rejects.toBeInstanceOf(
+      linkRow('kid', 'p1');
+
+      await expect(repo.changeEmail(kidLink, 'p1@x.fr')).rejects.toBeInstanceOf(
         EmailAlreadyUsedError,
       );
       expect(access('kid')).toMatchObject({ email: 'kid@x.fr' });
@@ -311,11 +388,9 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       db.prepare(
         "INSERT INTO user_roles (user_id, role) VALUES ('kid', 'coach')",
       ).run();
-      db.prepare(
-        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
-      ).run('kid', 'p1');
+      linkRow('kid', 'p1');
 
-      await repo.removeAccess('kid');
+      expect(await repo.removeAccess(kidLink)).toBe(true);
 
       expect(access('kid')).toEqual({
         email: null,
@@ -330,6 +405,18 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       expect(count('push_outbox', 'kid')).toBe(0);
       expect(count('user_roles', 'kid')).toBe(1);
       expect(rows()).toEqual([{ user_id: 'kid', parent_id: 'p1' }]);
+    });
+
+    it('removeAccess ne touche à rien sans le lien', async () => {
+      seedResetAndPush('kid');
+      const before = access('kid');
+
+      expect(await repo.removeAccess(kidLink)).toBe(false);
+
+      expect(access('kid')).toEqual(before);
+      expect(count('password_reset_requests', 'kid')).toBe(1);
+      expect(count('password_reset_links', 'kid')).toBe(1);
+      expect(count('push_subscriptions', 'kid')).toBe(1);
     });
   });
 });

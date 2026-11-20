@@ -29,8 +29,10 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   d'un compte sans rôle.
 - Mise en page (`width="wide"`, maquette `pages-mon-profil`) : deux colonnes
   sur desktop (carte du formulaire | colonne de droite : « Mes parents » (mineur
-  relié) ou « Mes enfants » (majeur), « Informations du club » puis « Mot de
-  passe »), une seule colonne en compact (< 960 px), dans le même ordre. Le chargement affiche une carte squelette ; son échec, un
+  relié), « Informations du club » puis « Mot de passe »), puis, pour un majeur,
+  la carte « Mes enfants » sur toute la largeur sous les deux colonnes ; une
+  seule colonne en compact (< 960 px), dans le même ordre, « Mes enfants » en
+  dernier. Le chargement affiche une carte squelette ; son échec, un
   bandeau « Impossible de charger votre profil. » avec « Réessayer ».
 - **Formulaire** : une seule carte, enregistrée par un seul `PUT /profil`
   (remplacement complet), avec les sections **Identité** (prénom, nom, date de
@@ -110,8 +112,15 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
   du club et suppression ne sont plus accessibles au parent). Donner l'accès
   efface tous les liens du compte, qui devient un compte majeur ordinaire. Un
   enfant devenu majeur **avec** accès n'apparaît plus.
-- Si l'enfant n'est plus relié au parent (lien délié par le bureau, compte
-  supprimé), l'action échoue en `USER_NOT_FOUND` et le dialogue se ferme.
+- Un état périmé ferme le dialogue sur un message d'erreur et recharge la
+  liste : enfant plus relié (lien délié par le bureau, compte supprimé,
+  `USER_NOT_FOUND`) : « Ce compte n'est plus relié au vôtre. » ; accès changé
+  entre-temps par l'autre parent (`ACCESS_ALREADY_GIVEN`,
+  `ACCOUNT_WITHOUT_ACCESS`) : « L'accès de X a changé entre-temps. » ; enfant
+  devenu majeur sans accès (`CHILD_IS_ADULT`) : « X a atteint la majorité. ».
+- Le dialogue se ferme par « Annuler » (ou « Fermer »), la croix, Échap ou un
+  clic à côté ; tant qu'une requête tourne, aucun ne le ferme. Quel que soit le
+  moyen, la liste se recharge dès qu'une action a changé quelque chose.
 - Carte **Informations du club** (`profile-club-info`), en lecture seule :
   icône de cadenas et phrase « Ces informations sont tenues par le bureau du
   club et ne se modifient pas depuis cette page. » ; rôles en pastilles,
@@ -154,7 +163,11 @@ Les endpoints `/profil` agissent toujours sur le compte de la session
 Les routes `/profil/enfants` sont en `cache-control: no-store`. Le parent est
 toujours le compte de la session et doit être majeur ; chaque enfant passe par
 `findLinkedChild` avant toute lecture ou écriture : un compte inconnu, non relié
-ou majeur avec accès répond le même `404 USER_NOT_FOUND`. Les trois routes
+ou majeur avec accès répond le même `404 USER_NOT_FOUND`. Chaque écriture
+revérifie aussi le lien dans ses propres instructions : un lien supprimé entre le
+contrôle et l'écriture ne laisse rien écrire et répond `404`. Un changement
+d'email qui ne trouve plus d'accès (retiré entre-temps par l'autre parent) répond
+`409 ACCOUNT_WITHOUT_ACCESS`. Les trois routes
 d'accès contrôlent dans cet ordre : corps (400), enfant relié (404), mot de passe
 actuel du parent (403), état de l'accès (409), puis l'écriture (409
 `EMAIL_ALREADY_USED`) ; le mot de passe est donc vérifié **avant** l'unicité de
@@ -195,7 +208,11 @@ reçu sur une route publique, il efface seulement la session locale.
   tenues par une insertion conditionnelle en une seule instruction.
 - Accès via `ProfileRepository` (identité, email, mot de passe) et
   `FamilyRepository` (création d'un enfant, liens, purge) ; lecture assemblée
-  par `loadProfile` et `loadChild`, règles de lien effectif dans `family-access`.
+  par `loadProfile` et `loadChildren`, règles de lien effectif dans
+  `family-access`. Les enfants, leurs liens et leurs autres parents sont lus en
+  lot (`UserRepository.findByIds`, `FamilyRepository.linksOf`) : le nombre de
+  requêtes D1 ne dépend pas du nombre d'enfants (plafond de 50 par invocation en
+  free tier, DT-002).
 - Contrat dans `libs/shared-contracts` : `ProfileDto` (`parents`, `children`),
   `ChildDto`, `PersonNameDto`, requêtes d'identité et d'accès d'un enfant
   (`family.ts`), `MAX_PARENTS` (2), `MAX_CHILDREN` (10), `UpdateProfileRequest`,
@@ -212,7 +229,9 @@ reçu sur une route publique, il efface seulement la session locale.
 - **Passage majeur → mineur** : permis, mais irréversible côté titulaire ; la
   page demande une confirmation avant l'envoi (garde purement front, l'API
   accepte la requête). Refusé s'il a des enfants effectifs
-  (`409 HAS_CHILDREN_FORBIDDEN`).
+  (`409 HAS_CHILDREN_FORBIDDEN`) : la page marque alors la date (« Vous avez des
+  enfants reliés : votre compte ne peut pas devenir mineur. ») sans ouvrir la
+  confirmation.
 - **Lien parent ↔ enfant** : deux parents au plus par enfant, dix enfants au plus
   par parent, mêmes pouvoirs pour les deux parents. Un parent est toujours un
   compte majeur avec accès. Le lien naît de la création de l'enfant par le
@@ -247,6 +266,7 @@ reçu sur une route publique, il efface seulement la session locale.
 | `UNAUTHENTICATED` | 401 | Pas de session, ou compte supprimé |
 | `INVALID_CURRENT_PASSWORD` | 403 | Mot de passe actuel absent ou faux (changement d'email ou de mot de passe, accès d'un enfant) |
 | `MINOR_TO_ADULT_FORBIDDEN` | 403 | Mineur tentant de se rendre majeur, ou parent tentant de rendre son enfant majeur |
+| `CHILD_IS_ADULT` | 403 | Corriger ou supprimer un enfant devenu majeur (sans accès) |
 | `USER_NOT_FOUND` | 404 | Enfant inconnu, non relié, ou majeur avec accès |
 | `EMAIL_ALREADY_USED` | 409 | Email déjà pris |
 | `HAS_CHILDREN_FORBIDDEN` | 409 | Compte qui a des enfants et deviendrait mineur |

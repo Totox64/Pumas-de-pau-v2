@@ -14,7 +14,7 @@ import type {
   ValidityYears,
 } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
-import { loadChild } from '../family/child-projection';
+import { loadChildren } from '../family/child-projection';
 import {
   effectiveChildrenOf,
   effectiveParentsOf,
@@ -72,7 +72,10 @@ export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
   };
 }
 
-/** Reads everything the profile needs; `null` when the account is gone or has no access. */
+/**
+ * Reads everything the profile needs; `null` when the account is gone or has
+ * no access. The query count does not depend on the number of children.
+ */
 export async function loadProfile(
   env: Bindings,
   userId: string,
@@ -92,9 +95,7 @@ export async function loadProfile(
       minor
         ? []
         : effectiveChildrenOf(env.DB, user.id, now).then((list) =>
-            Promise.all(
-              list.map((child) => loadChild(env, user.id, child, now)),
-            ),
+            loadChildren(env, user.id, list, now),
           ),
     ],
   );

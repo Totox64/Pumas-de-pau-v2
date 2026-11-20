@@ -358,6 +358,37 @@ describe('Profile (page /profil)', () => {
       expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
+    it('un parent voit le refus au champ date, sans confirmation ni envoi', () => {
+      const child: ChildDto = {
+        id: 'k1',
+        firstName: 'Hugo',
+        lastName: 'Aguirre',
+        birthDate: '2017-09-02',
+        age: 9,
+        minor: true,
+        email: null,
+        category: null,
+        teams: [],
+        licenceNumber: null,
+        otherParent: null,
+        lastBureauAdmin: false,
+      };
+      const { fixture, compiled, dialog, profileService } = setup({
+        ...ADULT,
+        children: [child],
+      });
+      makeMinor(compiled);
+      fixture.detectChanges();
+      saveButton(compiled).click();
+      fixture.detectChanges();
+
+      expect(dialog.open).not.toHaveBeenCalled();
+      expect(profileService.update).not.toHaveBeenCalled();
+      expect(fieldError(compiled, 'birthDate')).toBe(
+        'Vous avez des enfants reliés : votre compte ne peut pas devenir mineur.',
+      );
+    });
+
     it('ne demande rien si le compte reste majeur', () => {
       const { fixture, compiled, dialog, profileService } = setup();
       setInput(compiled, '[formControlName="birthDate"]', '1999-01-01');

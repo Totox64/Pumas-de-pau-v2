@@ -10,7 +10,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AUTH_ERROR_CODES, type ChildDto } from '@pumas/shared-contracts';
-import { EMPTY, of, throwError, type Observable } from 'rxjs';
+import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import { ChildrenService } from '../../core/profile/children.service';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
@@ -67,6 +67,8 @@ function httpError(code: string, status = 400): unknown {
 
 function setup(child: ChildDto) {
   const close = vi.fn();
+  const backdrop = new Subject<MouseEvent>();
+  const keydown = new Subject<KeyboardEvent>();
   const children = {
     update: vi.fn(),
     remove: vi.fn().mockReturnValue(of(undefined)),
@@ -81,7 +83,14 @@ function setup(child: ChildDto) {
     providers: [
       provideNoopAnimations(),
       { provide: MAT_DIALOG_DATA, useValue: { child, parent: PARENT } },
-      { provide: MatDialogRef, useValue: { close, disableClose: false } },
+      {
+        provide: MatDialogRef,
+        useValue: {
+          close,
+          backdropClick: () => backdrop,
+          keydownEvents: () => keydown,
+        },
+      },
       { provide: ChildrenService, useValue: children },
       { provide: SnackService, useValue: snack },
       {
@@ -96,7 +105,10 @@ function setup(child: ChildDto) {
   const fixture = TestBed.createComponent(ChildDialog);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { fixture, el, close, children, snack, dialog };
+  const escape = () =>
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+  const clickBackdrop = () => backdrop.next(new MouseEvent('click'));
+  return { fixture, el, close, children, snack, dialog, escape, clickBackdrop };
 }
 
 function setInput(el: HTMLElement, name: string, value: string): void {
@@ -371,6 +383,48 @@ describe('ChildDialog', () => {
     );
   });
 
+  it('un enfant devenu majeur entre-temps ferme le dialogue et recharge la liste', () => {
+    const { fixture, el, children, close, snack } = setup(HUGO);
+    children.update.mockReturnValue(
+      throwError(() => httpError(AUTH_ERROR_CODES.CHILD_IS_ADULT, 403)),
+    );
+    setInput(el, 'firstName', 'Hugues');
+    fixture.detectChanges();
+    button(el, 'save')?.click();
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: 'Hugo a atteint la majorité.',
+      }),
+    );
+  });
+
+  it('un enfant devenu majeur pendant la suppression ferme le dialogue sans la confirmer', async () => {
+    const { fixture, dialog, children, close, snack } = setup(HUGO);
+    children.remove.mockReturnValue(
+      throwError(() => httpError(AUTH_ERROR_CODES.CHILD_IS_ADULT, 403)),
+    );
+    dialog.open.mockImplementation(
+      (_component: unknown, config: { data: ConfirmDialogData }) => ({
+        afterClosed: (): Observable<boolean> => {
+          config.data.action?.('').subscribe({ error: () => undefined });
+          return of(true);
+        },
+      }),
+    );
+    await clickDialogMenuAction(fixture, 'delete-child');
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: 'Hugo a atteint la majorité.',
+      }),
+    );
+  });
+
   it('un compte délié pendant le retrait d’accès ferme le dialogue et recharge la liste', () => {
     const { el, dialog, children, close, snack } = setup(LEA);
     children.removeAccess.mockReturnValue(
@@ -441,5 +495,36 @@ describe('ChildDialog', () => {
     button(el, 'cancel')?.click();
 
     expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it('Échap ou un clic à côté sans changement rendent faux', () => {
+    const { close, escape, clickBackdrop } = setup(HUGO);
+    escape();
+    clickBackdrop();
+
+    expect(close.mock.calls).toEqual([[false], [false]]);
+  });
+
+  it('Échap après un accès donné rend vrai : la liste se recharge', () => {
+    const { el, dialog, close, escape } = setup(HUGO);
+    dialog.open.mockReturnValue({
+      afterClosed: () => of({ child: { ...HUGO, email: 'hugo@exemple.fr' } }),
+    });
+    button(el, 'give-access')?.click();
+    escape();
+
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('un clic à côté pendant l’enregistrement ne ferme pas le dialogue', () => {
+    const { fixture, el, children, close, escape, clickBackdrop } = setup(HUGO);
+    children.update.mockReturnValue(new Subject<ChildDto>());
+    setInput(el, 'firstName', 'Hugues');
+    fixture.detectChanges();
+    button(el, 'save')?.click();
+    escape();
+    clickBackdrop();
+
+    expect(close).not.toHaveBeenCalled();
   });
 });

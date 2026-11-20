@@ -60,8 +60,7 @@ import {
 
 export interface AccountEditDialogData {
   readonly account: AccountDto;
-  /** The page's list: names of parents and children, parent candidates, and
-   * the accounts whose only parent this one is (deletion refusal). */
+  /** The page's list: names of parents and children, parent candidates. */
   readonly accounts: readonly AccountDto[];
   readonly categories: readonly CategoryDto[];
   readonly teams: readonly TeamDto[];
@@ -459,20 +458,9 @@ export class AccountEditDialog {
 
   protected askDelete(): void {
     if (this.data.isSelf) return;
-    const id = this.data.account.id;
-    // Accounts without access whose only parent is this one: the server
-    // refuses the deletion (`SOLE_PARENT_FORBIDDEN`), the refusal names them.
-    const soleParentOf = this.data.accounts.filter(
-      (a) =>
-        a.email === null && a.parentIds.length === 1 && a.parentIds[0] === id,
-    );
     openConfirmDialog(
       this.dialog,
-      accountDeleteConfirmation(
-        this.data.account,
-        this.accountsService,
-        soleParentOf,
-      ),
+      accountDeleteConfirmation(this.data.account, this.accountsService),
     ).subscribe((deleted) => {
       if (deleted) this.ref.close({ kind: 'deleted' });
     });

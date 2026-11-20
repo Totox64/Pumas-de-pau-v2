@@ -91,6 +91,22 @@ async function rejectWrongParentPassword(
   );
 }
 
+/**
+ * Response to a write that changed nothing: the link was deleted after the
+ * check (404), otherwise `ifLinked` (the access changed meanwhile).
+ */
+async function unwritten(
+  c: ChildContext,
+  childId: string,
+  ifLinked: (c: ChildContext) => Response,
+): Promise<Response> {
+  const linked = await new FamilyRepository(c.env.DB).isLinked(
+    childId,
+    c.get('session').userId,
+  );
+  return linked ? ifLinked(c) : notFound(c);
+}
+
 /** `200 ChildResponse` with the child as stored now. */
 async function childResponse(
   c: ChildContext,
@@ -124,6 +140,9 @@ async function childResponse(
  * (404), the parent's current password (403), the access state (409), then
  * the write (409 `EMAIL_ALREADY_USED`). Each write bumps the child's session
  * generation, so its open sessions end.
+ *
+ * Every write checks the link again in its own statements: a link deleted
+ * after the check leaves the account untouched and gets the 404.
  * - `PUT /:id/acces`: no access yet (409 `ACCESS_ALREADY_GIVEN`, also when
  *   the other parent gave it meanwhile); 200, or 204 for an adult child,
  *   whose links are deleted.
@@ -200,7 +219,7 @@ export const childrenRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        AUTH_ERROR_CODES.FORBIDDEN,
+        AUTH_ERROR_CODES.CHILD_IS_ADULT,
         'Vous ne pouvez plus modifier ce compte.',
       );
     if (!isMinorAt(input.birthDate, now))
@@ -211,7 +230,11 @@ export const childrenRoute = new Hono<AppEnv>()
         'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
       );
 
-    await new FamilyRepository(c.env.DB).updateChildIdentity(child.id, input);
+    const updated = await new FamilyRepository(c.env.DB).updateChildIdentity(
+      { childId: child.id, parentId },
+      input,
+    );
+    if (!updated) return notFound(c);
     return childResponse(c, child.id, now);
   })
   .delete('/profil/enfants/:id', async (c) => {
@@ -229,12 +252,16 @@ export const childrenRoute = new Hono<AppEnv>()
       return error(
         c,
         403,
-        AUTH_ERROR_CODES.FORBIDDEN,
+        AUTH_ERROR_CODES.CHILD_IS_ADULT,
         'Vous ne pouvez plus supprimer ce compte.',
       );
     if (await isLastAdmin(users, child)) return lastAdminForbidden(c);
 
-    await users.delete(child.id);
+    const deleted = await new FamilyRepository(c.env.DB).deleteChild({
+      childId: child.id,
+      parentId,
+    });
+    if (!deleted) return notFound(c);
     return c.body(null, 204);
   })
   .put('/profil/enfants/:id/acces', async (c) => {
@@ -249,10 +276,11 @@ export const childrenRoute = new Hono<AppEnv>()
         `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`,
       );
 
+    const parentId = c.get('session').userId;
     const now = new Date();
     const child = await findLinkedChild(
       c.env.DB,
-      c.get('session').userId,
+      parentId,
       c.req.param('id'),
       now,
     );
@@ -266,7 +294,7 @@ export const childrenRoute = new Hono<AppEnv>()
     let given: boolean;
     try {
       given = await new FamilyRepository(c.env.DB).giveAccess(
-        child.id,
+        { childId: child.id, parentId },
         input.email,
         await hashPassword(input.password),
         { dropLinks: adult },
@@ -276,7 +304,7 @@ export const childrenRoute = new Hono<AppEnv>()
       throw err;
     }
     // The other parent gave access meanwhile: nothing was written.
-    if (!given) return accessAlreadyGiven(c);
+    if (!given) return unwritten(c, child.id, accessAlreadyGiven);
     if (adult) return c.body(null, 204);
     return childResponse(c, child.id, now);
   })
@@ -285,10 +313,11 @@ export const childrenRoute = new Hono<AppEnv>()
     if (!input)
       return error(c, 400, AUTH_ERROR_CODES.VALIDATION_ERROR, INVALID_FIELDS);
 
+    const parentId = c.get('session').userId;
     const now = new Date();
     const child = await findLinkedChild(
       c.env.DB,
-      c.get('session').userId,
+      parentId,
       c.req.param('id'),
       now,
     );
@@ -297,12 +326,18 @@ export const childrenRoute = new Hono<AppEnv>()
     if (denied) return denied;
     if (!hasAccess(child)) return withoutAccess(c);
 
+    let changed: boolean;
     try {
-      await new FamilyRepository(c.env.DB).changeEmail(child.id, input.email);
+      changed = await new FamilyRepository(c.env.DB).changeEmail(
+        { childId: child.id, parentId },
+        input.email,
+      );
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError) return emailAlreadyUsed(c);
       throw err;
     }
+    // The other parent removed access meanwhile: the email is unchanged.
+    if (!changed) return unwritten(c, child.id, withoutAccess);
     return childResponse(c, child.id, now);
   })
   .delete('/profil/enfants/:id/acces', async (c) => {
@@ -310,10 +345,11 @@ export const childrenRoute = new Hono<AppEnv>()
     if (!input)
       return error(c, 400, AUTH_ERROR_CODES.VALIDATION_ERROR, INVALID_FIELDS);
 
+    const parentId = c.get('session').userId;
     const now = new Date();
     const child = await findLinkedChild(
       c.env.DB,
-      c.get('session').userId,
+      parentId,
       c.req.param('id'),
       now,
     );
@@ -324,6 +360,10 @@ export const childrenRoute = new Hono<AppEnv>()
     if (await isLastAdmin(new UserRepository(c.env.DB), child))
       return lastAdminForbidden(c);
 
-    await new FamilyRepository(c.env.DB).removeAccess(child.id);
+    const removed = await new FamilyRepository(c.env.DB).removeAccess({
+      childId: child.id,
+      parentId,
+    });
+    if (!removed) return notFound(c);
     return childResponse(c, child.id, now);
   });

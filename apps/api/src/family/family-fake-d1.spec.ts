@@ -77,6 +77,7 @@ describe('FamilyRepository.giveAccess sur le faux D1', () => {
   let fake: FakeD1Database;
   let repo: FamilyRepository;
   const password = { hash: 'h2', salt: 's2', iterations: 200 };
+  const grownLink = { childId: 'grown', parentId: 'p1' };
 
   beforeEach(async () => {
     fake = new FakeD1Database();
@@ -93,7 +94,7 @@ describe('FamilyRepository.giveAccess sur le faux D1', () => {
     seedLink(fake, 'grown', 'p1');
 
     expect(
-      await repo.giveAccess('grown', 'grown@x.fr', password, {
+      await repo.giveAccess(grownLink, 'grown@x.fr', password, {
         dropLinks: true,
       }),
     ).toBe(true);
@@ -107,7 +108,7 @@ describe('FamilyRepository.giveAccess sur le faux D1', () => {
     seedLink(fake, 'grown', 'p1');
 
     expect(
-      await repo.giveAccess('grown', 'other@x.fr', password, {
+      await repo.giveAccess(grownLink, 'other@x.fr', password, {
         dropLinks: true,
       }),
     ).toBe(false);

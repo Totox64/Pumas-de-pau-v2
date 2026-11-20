@@ -72,6 +72,8 @@ export const AUTH_ERROR_CODES = {
   ACCESS_ALREADY_GIVEN: 'ACCESS_ALREADY_GIVEN',
   /** Adult birth date at child creation, or linking a parent to an adult. */
   CHILD_MUST_BE_MINOR: 'CHILD_MUST_BE_MINOR',
+  /** Editing or deleting a child that is now an adult (without access). */
+  CHILD_IS_ADULT: 'CHILD_IS_ADULT',
   /** An eleventh child (`MAX_CHILDREN`). */
   CHILDREN_LIMIT_REACHED: 'CHILDREN_LIMIT_REACHED',
   /** A third parent (`MAX_PARENTS`). */

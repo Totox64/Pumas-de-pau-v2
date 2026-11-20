@@ -203,9 +203,12 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   `accountDeleteConfirmation`, sur-titre « Suppression définitive » au ton
   danger, liste des effets), qui exige de **saisir le mot `SUPPRIMER`** pour
   activer le bouton de confirmation. Un refus (dernier bureau admin, son
-  propre compte, compte déjà supprimé, seul parent d'un compte sans accès, ce
-  dernier message nommant les enfants concernés) s'affiche dans le dialogue, qui reste
-  ouvert. Dans la barre du dialogue d'édition (cadre `DialogFrame`, DT-061),
+  propre compte, compte déjà supprimé, seul parent d'un compte sans accès)
+  s'affiche dans le dialogue, qui reste ouvert. Le refus « seul parent » reprend
+  le message du serveur, qui nomme les enfants tels qu'ils sont au moment du
+  refus : « Seul parent de X (sans accès). Supprimez X ou reliez-lui un autre
+  parent d'abord. » (plusieurs : « Supprimez ces comptes ou reliez-leur un autre
+  parent d'abord. »). Dans la barre du dialogue d'édition (cadre `DialogFrame`, DT-061),
   « Supprimer ce compte » est dans le menu « Autres actions » (⋮), en rouge ;
   sur son propre compte, la ligne est grisée avec la raison « La suppression
   est désactivée sur votre propre compte. ». La liste affiche les diplômes de chaque
@@ -304,7 +307,8 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
   signaler un mot de passe oublié, ni recevoir un lien de réinitialisation.
 - **Zone Parents / Enfants du dialogue** (`account-family`, sous le
   formulaire) :
-  - **Parents**, pour un mineur relié ou un majeur sans accès : prénom, nom et
+  - **Parents**, pour tout mineur (relié ou non : « Aucun parent relié. ») et
+    pour un majeur qui a encore des parents (sans accès) : prénom, nom et
     email (ou « Sans accès ») de chaque parent, et un bouton « Délier » (avec
     confirmation « Délier X de Y ? »). Il est grisé avec la raison « Dernier
     parent d'un compte sans accès » quand le compte est sans accès et n'a qu'un

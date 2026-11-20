@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
@@ -137,6 +138,86 @@ describe('GET /profil : famille', () => {
       )('/api/profil')
     ).json()) as ProfileResponse;
     expect(profile.parents).toEqual([]);
+  });
+});
+
+/**
+ * D1 caps the queries of one invocation (50 on the free tier, DT-002): the
+ * family must cost the same whatever the number of children.
+ */
+describe('/profil : requêtes D1 bornées', () => {
+  const D1_QUERY_LIMIT = 50;
+
+  /** A parent with ten minors, each with a category, a team and a second parent. */
+  async function tenChildren(h: ReturnType<typeof harness>): Promise<string> {
+    const id = await seed(h, seedYearsAgo(40));
+    h.db.categories.push({
+      id: 'c1',
+      name: 'U12',
+      created_at: '',
+      updated_at: '',
+    });
+    h.db.teams.push({
+      id: 't1',
+      category_id: 'c1',
+      name: 'U12 mixte',
+      created_at: '',
+      updated_at: '',
+    });
+    for (let i = 0; i < 10; i++) {
+      await seedAccount(h.db, { id: `kid${i}`, birthDate: seedYearsAgo(10) });
+      await seedAccount(h.db, {
+        id: `other${i}`,
+        firstName: `Autre${i}`,
+        birthDate: seedYearsAgo(40),
+      });
+      const kid = h.db.users.find((u) => u.id === `kid${i}`);
+      if (kid) kid.category_id = 'c1';
+      h.db.userTeams.push({ user_id: `kid${i}`, team_id: 't1' });
+      seedLink(h.db, `kid${i}`, `other${i}`);
+      seedLink(h.db, `kid${i}`, id);
+    }
+    return id;
+  }
+
+  it('GET /profil d’un parent de dix enfants à deux parents', async () => {
+    const h = harness();
+    await tenChildren(h);
+    const cli = await login(h);
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/profil');
+
+    expect(res.status).toBe(200);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    const { profile } = (await res.json()) as ProfileResponse;
+    expect(profile.children).toHaveLength(10);
+    expect(profile.children[0]).toMatchObject({
+      category: { id: 'c1', name: 'U12' },
+      teams: [{ id: 't1', name: 'U12 mixte' }],
+      otherParent: { firstName: 'Autre9', lastName: 'Nom' },
+    });
+  });
+
+  it('PUT /profil d’un parent de dix enfants à deux parents', async () => {
+    const h = harness();
+    await tenChildren(h);
+    const cli = await login(h);
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: seedYearsAgo(41),
+        email: 'sophie@x.fr',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(D1_QUERY_LIMIT);
   });
 });
 

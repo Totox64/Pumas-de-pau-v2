@@ -332,9 +332,9 @@ describe('PUT /profil/enfants/:id', () => {
     const del = await h.request('/api/profil/enfants/kid', send('DELETE'));
 
     expect(put.status).toBe(403);
-    expect(await errorCode(put)).toBe('FORBIDDEN');
+    expect(await errorCode(put)).toBe('CHILD_IS_ADULT');
     expect(del.status).toBe(403);
-    expect(await errorCode(del)).toBe('FORBIDDEN');
+    expect(await errorCode(del)).toBe('CHILD_IS_ADULT');
     expect(h.db.users.find((u) => u.id === 'kid')).toEqual(before);
   });
 });
@@ -781,6 +781,113 @@ describe('accès de l’enfant', () => {
     expect(change.status).toBe(200);
     expect(h.db.users.find((u) => u.id === 'kid')?.password_hash).toBe(before);
     expect((await h.login('kid@x.fr', 'hijacked-pass')).status).toBe(401);
+  });
+});
+
+describe('écritures concurrentes', () => {
+  /**
+   * The next batch or statement run sees `change` applied first: another
+   * write lands between the route's checks and its own.
+   */
+  function meanwhile(h: H, change: () => void) {
+    const batch = h.db.batch.bind(h.db);
+    const prepare = h.db.prepare.bind(h.db);
+    let done = false;
+    const once = () => {
+      if (!done) change();
+      done = true;
+    };
+    vi.spyOn(h.db, 'batch').mockImplementation(async (statements) => {
+      once();
+      return batch(statements);
+    });
+    vi.spyOn(h.db, 'prepare').mockImplementation((sql) => {
+      const statement = prepare(sql);
+      if (!/^\s*(UPDATE|DELETE)/.test(sql)) return statement;
+      const run = statement.run.bind(statement);
+      statement.run = async () => {
+        once();
+        return run();
+      };
+      return statement;
+    });
+  }
+  const unlink = (h: H) => () => {
+    h.db.userParents.splice(0, h.db.userParents.length);
+  };
+
+  it.each([
+    ['corriger l’identité', send('PUT', identity(yearsAgo(9)))],
+    ['supprimer le compte', send('DELETE')],
+  ] as const)(
+    '%s : 404 sans rien écrire si le lien a été supprimé entre-temps',
+    async (_label, init) => {
+      const h = await withLinkedChild({ email: null });
+      meanwhile(h, unlink(h));
+      const before = h.db.users.find((u) => u.id === 'kid');
+      const snapshot = { ...before };
+
+      const res = await h.request('/api/profil/enfants/kid', init);
+
+      expect(res.status).toBe(404);
+      expect(await errorCode(res)).toBe('USER_NOT_FOUND');
+      expect(h.db.users.find((u) => u.id === 'kid')).toEqual(snapshot);
+    },
+  );
+
+  it.each([
+    ['donner l’accès', '/api/profil/enfants/kid/acces', giveAccess(), null],
+    [
+      'changer l’email',
+      '/api/profil/enfants/kid/email',
+      changeEmail('new@x.fr'),
+      'kid@x.fr',
+    ],
+    [
+      'retirer l’accès',
+      '/api/profil/enfants/kid/acces',
+      removeAccess(),
+      'kid@x.fr',
+    ],
+  ] as const)(
+    '%s : 404 sans rien écrire si le lien a été supprimé entre-temps',
+    async (_label, path, init, email) => {
+      const h = await withLinkedChild({ email });
+      meanwhile(h, unlink(h));
+
+      const res = await h.request(path, init);
+
+      expect(res.status).toBe(404);
+      expect(await errorCode(res)).toBe('USER_NOT_FOUND');
+      expect(h.db.users.find((u) => u.id === 'kid')).toMatchObject({
+        email,
+        session_generation: 0,
+      });
+    },
+  );
+
+  it('changer l’email : 409 si l’autre parent a retiré l’accès entre-temps', async () => {
+    const h = await withLinkedChild();
+    meanwhile(h, () => {
+      const kid = h.db.users.find((u) => u.id === 'kid');
+      if (kid) {
+        Object.assign(kid, {
+          email: null,
+          password_hash: null,
+          password_salt: null,
+          password_iterations: null,
+        });
+      }
+    });
+
+    const res = await h.request(
+      '/api/profil/enfants/kid/email',
+      changeEmail('new@x.fr'),
+    );
+
+    expect(res.status).toBe(409);
+    expect(await errorCode(res)).toBe('ACCOUNT_WITHOUT_ACCESS');
+    expect(h.db.users.find((u) => u.id === 'kid')?.email).toBeNull();
   });
 });
 

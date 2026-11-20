@@ -6,9 +6,9 @@ import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 import { lastBureauAdminReason, staleChildOf } from './child-feedback';
 
 /**
- * Refusal message of a confirmation; `null` on a stale state (the child is
- * no longer linked, or its access changed meanwhile): the confirmation
- * closes and the child dialog, which watches the request, closes in turn.
+ * Refusal message of a confirmation; `null` on a stale state (see
+ * `StaleChild`): the confirmation closes and the child dialog, which watches
+ * the request, closes in turn.
  */
 function refusal(
   child: ChildDto,

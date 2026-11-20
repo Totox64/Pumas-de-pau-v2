@@ -319,40 +319,6 @@ describe('AccountEditDialog', () => {
     expect(el.textContent).toContain('Pierre Bidegain');
   });
 
-  it('la suppression nomme les comptes sans accès dont il est le seul parent', async () => {
-    const deleteOpen = vi
-      .fn()
-      .mockReturnValue({ afterClosed: () => of(false) });
-    const kid = (id: string, firstName: string, parentIds: string[]) => ({
-      ...ACCOUNT,
-      id,
-      firstName,
-      email: null,
-      age: 9,
-      parentIds,
-    });
-    const { fixture } = setup(
-      false,
-      deleteOpen,
-      { childIds: ['h', 'l', 'n'] },
-      [
-        kid('h', 'Hugo', ['a']),
-        // Has another parent, or an access: not named.
-        kid('l', 'Léa', ['a', 'z']),
-        { ...kid('n', 'Nina', ['a']), email: 'nina@exemple.fr' },
-      ],
-    );
-    await clickDialogMenuAction(fixture, 'delete');
-    const data = deleteOpen.mock.calls[0][1].data;
-    expect(
-      data.failureMessage({
-        error: { error: { code: 'SOLE_PARENT_FORBIDDEN', message: 'x' } },
-      }),
-    ).toBe(
-      'Seul parent de Hugo Bidegain (sans accès). Supprimez Hugo ou reliez-lui un autre parent d’abord.',
-    );
-  });
-
   it('délègue la suppression au dialogue dédié et ferme sur succès', async () => {
     const deleteOpen = vi.fn().mockReturnValue({ afterClosed: () => of(true) });
     const { fixture, close } = setup(false, deleteOpen);

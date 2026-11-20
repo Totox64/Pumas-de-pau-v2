@@ -1128,9 +1128,59 @@ describe('liens familiaux côté bureau', () => {
     const body = (await res.json()) as {
       error: { code: string; message: string };
     };
-    expect(body.error.code).toBe('SOLE_PARENT_FORBIDDEN');
-    expect(body.error.message).toContain('Lola Martin');
-    expect(body.error.message).not.toContain('Zoe');
+    expect(body.error).toEqual({
+      code: 'SOLE_PARENT_FORBIDDEN',
+      message:
+        'Seul parent de Lola Martin (sans accès). Supprimez Lola ou reliez-lui un autre parent d’abord.',
+    });
+  });
+
+  it('le refus du seul parent de plusieurs comptes les nomme tous', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    for (const [id, firstName] of [
+      ['hugo', 'Hugo'],
+      ['lea', 'Léa'],
+      ['nina', 'Nina'],
+    ]) {
+      await seedAccount(h.db, {
+        id,
+        firstName,
+        lastName: 'Etcheverry',
+        birthDate: yearsAgo(10),
+        email: null,
+      });
+      seedLink(h.db, id, 'parent');
+    }
+
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toBe(
+      'Seul parent de Nina Etcheverry, Léa Etcheverry et Hugo Etcheverry (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.',
+    );
+  });
+
+  it('le contrôle du seul parent tient sous le plafond D1 avec dix enfants sans accès', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    for (let i = 0; i < 10; i++) {
+      await seedAccount(h.db, {
+        id: `kid${i}`,
+        birthDate: yearsAgo(10),
+        email: null,
+      });
+      seedLink(h.db, `kid${i}`, 'parent');
+    }
+    // D1 caps the queries of one invocation (50 on the free tier, DT-002).
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+
+    expect(res.status).toBe(409);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(50);
   });
 
   it('supprimer un parent d’enfants avec accès retire seulement ses liens', async () => {

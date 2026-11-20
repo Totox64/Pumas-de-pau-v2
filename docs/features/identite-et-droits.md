@@ -156,7 +156,8 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   l'accès, ce qui efface ses liens).
 - **Autorisation du parent** (DT-006) : les actions d'un parent sur un enfant
   passent par `/profil/enfants`, jamais par les routes du bureau ; le lien est
-  revérifié à chaque appel et un compte non relié répond comme inexistant
+  revérifié à chaque appel, puis dans l'écriture elle-même, et un compte non
+  relié répond comme inexistant
   (`404 USER_NOT_FOUND`). Les pouvoirs du parent ne dépendent pas des rôles de
   l'enfant.
 - **Garde-fou admin** : « jamais zéro `bureau-admin` » compte uniquement les
@@ -452,8 +453,9 @@ compte au plus, supprimées avec le compte).
   ressource tierce, donc pas de fuite par `Referer`).
 - Le changement de mot de passe d'un utilisateur connecté se fait depuis
   `/profil`.
-- Les actions d'un parent exigent son mot de passe actuel, sans limitation des
-  essais (comme sur `/profil`, DT-046).
+- Les trois actions d'accès d'un parent (donner l'accès, changer l'email,
+  retirer l'accès) exigent son mot de passe actuel, sans limitation des essais
+  (comme sur `/profil`, DT-046).
 
 ## Références
 

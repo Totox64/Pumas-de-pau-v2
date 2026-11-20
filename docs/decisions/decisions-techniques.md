@@ -87,17 +87,15 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-005] Authentification maison sur Hono/D1
 - 2026-08-09 · actée (révisée 2026-11-14) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062
-- **Décision** : auth implémentée dans le Worker. L'email et le mot de passe d'un compte sont
-  facultatifs, tout ou rien (DT-062) : un compte sans accès ne se connecte pas.
-  **Auto-inscription avec identité obligatoire** (prénom, nom, date de naissance), compte créé
-  **sans rôle** ; le `bureau-admin` attribue ensuite les rôles depuis la page comptes, effectifs à la
-  prochaine connexion (révocation immédiate des sessions au changement, cf. DT-032). Sessions = cookie signé + KV ; la validité se vérifie à
-  chaque requête authentifiée contre `users.session_generation` (D1, copiée dans la session au
-  login, 0 pour une session sans génération) : génération périmée ⇒ clé KV supprimée et 401, sans
-  effacer le cookie ; compte absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil`
-  (DT-046) ou par un lien de réinitialisation (DT-059), les deux incrémentant
-  `users.session_generation`. Volumétrie ~10 connexions/jour (une lecture D1 par requête portant
-  une session).
+- **Décision** : auth implémentée dans le Worker. Email et mot de passe sont facultatifs, tout ou
+  rien (DT-062) : un compte sans accès ne se connecte pas. **Auto-inscription avec identité
+  obligatoire** (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin`
+  attribue les rôles depuis la page comptes (sessions révoquées au changement, DT-032). Sessions =
+  cookie signé + KV ; chaque requête authentifiée compare la session à `users.session_generation`
+  (copiée au login, 0 sans génération) : périmée ⇒ clé KV supprimée et 401, cookie gardé ; compte
+  absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil` (DT-046) ou par un lien de
+  réinitialisation (DT-059), les deux incrémentant `users.session_generation`. Volumétrie ~10
+  connexions/jour (une lecture D1 par requête portant une session).
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du gating interne ; un
   provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -529,23 +527,23 @@ courant**, pas l'historique du raisonnement.
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
 - 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`coach`, `officiel`,
-  `officiel-admin`, `bureau-admin`) en table de liaison `user_roles` (CHECK aligné sur le contrat,
-  migration 0013) ; `hasRole` = appartenance, sans hiérarchie ; `requireRole`/`roleGuard`. Équipes d'un
-  compte en `user_teams` (sans capacité). Identité obligatoire sur `users` (migration 0004). API :
-  `GET/PUT/DELETE /users`, remplacement complet par `PUT`. `/comptes` et `GET /users` réservés au
+  `officiel-admin`, `bureau-admin`) en table `user_roles` (CHECK aligné sur le contrat) ; `hasRole`
+  = appartenance, sans hiérarchie. Équipes en `user_teams`, identité obligatoire sur `users`. API
+  `GET/PUT/DELETE /users` (`PUT` = remplacement complet) et page `/comptes` réservées au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
-  `coach` ou diplômés), depuis `/officiels` (DF-011). Garde-fous serveur : pas d'auto-retrait de
-  `bureau-admin` ni d'auto-suppression ; jamais zéro `bureau-admin` avec accès (un compte sans accès ne compte pas). Un `PUT` qui change les rôles
-  incrémente `users.session_generation` dans le batch de `updateAccount` ; la suppression invalide
-  par la ligne absente (DT-005), la (dés)escalade est donc **immédiate**.
+  `coach` ou diplômés, DF-011). Garde-fous serveur : ni auto-retrait de `bureau-admin` ni
+  auto-suppression ; jamais zéro `bureau-admin` avec accès. Changer les rôles incrémente
+  `users.session_generation` dans le batch de `updateAccount`, la suppression invalide par la ligne
+  absente (DT-005) : la (dés)escalade est **immédiate**.
 - **Pourquoi** : une personne cumule coach et officiel ; le cercle unique hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
-- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée, volumétrie
-  DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`, chemin d'écriture unique
-  `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à chaque requête) ; `coach` est le
-  seul seuil du nominatif (DF-006). Rôles figés au login (DT-005), d'où l'invalidation au changement.
+- **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée,
+  volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`,
+  écrits par le seul `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à
+  chaque requête) ; `coach` est le seul seuil du nominatif (DF-006). Rôles figés au login (DT-005),
+  d'où l'invalidation au changement.
 
 ---
 
@@ -818,17 +816,18 @@ courant**, pas l'historique du raisonnement.
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
-  Le profil porte les parents d'un mineur relié et les enfants d'un majeur (DT-062). Le changement de mot de passe incrémente
-  `users.session_generation` puis fait tourner la session courante (nouveau cookie dans le 204,
-  ancienne clé KV supprimée) : les autres sessions sont rejetées ; le même lot efface la demande
-  et le lien de réinitialisation du compte (DT-059). Les liens d'un enfant avec accès devenu
-  majeur sont filtrés à la lecture et purgés chaque heure (minute 0 UTC) par le Cron existant (DT-043). `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
+  Le profil porte les parents d'un mineur relié et les enfants d'un majeur (DT-062). Changer le
+  mot de passe incrémente `users.session_generation` puis fait tourner la session courante
+  (nouveau cookie dans le 204, ancienne clé KV supprimée) : les autres sessions sont rejetées ; le
+  même lot efface la demande et le lien de réinitialisation (DT-059). Les liens d'un enfant avec
+  accès devenu majeur sont filtrés à la lecture et purgés chaque heure (minute 0 UTC) par le Cron
+  existant (DT-043) ; `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
 - **Pourquoi** : une écriture self-service ne doit jamais toucher rôles, licence ou équipes ; le
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; purge
   seule (fenêtre d'exposition jusqu'à l'heure).
-- **Impact** : aucune limitation des essais sur le mot de passe actuel ; liens d'un enfant
-  devenu majeur invisibles dès la lecture, supprimés au plus tard à l'heure suivante ; un login
+- **Impact** : aucune limitation des essais sur le mot de passe actuel ; liens d'un enfant avec
+  accès devenu majeur invisibles dès la lecture, supprimés au plus tard à l'heure suivante ; un login
   concurrent d'un changement de mot de passe crée une session déjà périmée, rejetée.
 
 ---
@@ -1139,12 +1138,12 @@ courant**, pas l'historique du raisonnement.
   (`user_id` = enfant, `parent_id`, PK des deux, `CHECK` pas son propre parent, cascade des deux
   côtés). Le lien effectif (enfant mineur, ou majeur sans accès) est lu à chaque requête, jamais
   stocké. Les actions du parent passent par `/profil/enfants` (liste blanche de champs, lien
-  revérifié à chaque appel, compte non relié = `USER_NOT_FOUND`), celles du bureau par
-  `PUT`/`DELETE /users/:id/parents/:parentId`. Les limites de deux parents et de dix enfants
-  s'appliquent par insertion conditionnelle en une seule instruction. L'invariant « jamais de compte
-  sans accès sans parent » est tenu par les refus serveur (dernier parent, seul parent, majorité).
-  Donner l'accès, changer l'email ou le retirer exige le mot de passe actuel du parent, vérifié
-  avant l'unicité de l'email.
+  revérifié à chaque appel, existence du lien revérifiée dans l'écriture, compte non relié =
+  `USER_NOT_FOUND`), celles du bureau par `PUT`/`DELETE /users/:id/parents/:parentId`. Les limites de deux parents et de dix
+  enfants s'appliquent par insertion conditionnelle en une seule instruction. L'invariant « jamais
+  de compte sans accès sans parent » est tenu par les refus serveur (dernier parent, seul parent,
+  majorité). Donner l'accès, changer l'email ou le retirer exige le mot de passe actuel du parent,
+  vérifié avant l'unicité de l'email.
 - **Pourquoi** : l'identifiant d'un compte ne doit pas changer quand l'accès s'ouvre, et la règle
   « qui répond » (DF-021) se lit sur le compte lui-même.
 - **Écarté** : table d'enfants séparée (identifiant qui change à l'ouverture de l'accès) ; triggers

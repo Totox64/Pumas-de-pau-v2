@@ -1,6 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -22,7 +22,13 @@ import {
   type ChildDto,
   type PersonNameDto,
 } from '@pumas/shared-contracts';
-import { map, tap, type MonoTypeOperatorFunction, type Observable } from 'rxjs';
+import {
+  filter,
+  map,
+  tap,
+  type MonoTypeOperatorFunction,
+  type Observable,
+} from 'rxjs';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { ChildrenService } from '../../core/profile/children.service';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -91,6 +97,23 @@ export class ChildDialog {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
   private readonly fb = inject(NonNullableFormBuilder);
+
+  constructor() {
+    // Opened with `disableClose`: Escape and backdrop clicks go through
+    // `cancel()`, so every close path reports `changed` and none hides a
+    // running request's outcome.
+    this.ref
+      .backdropClick()
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.cancel());
+    this.ref
+      .keydownEvents()
+      .pipe(
+        filter((e) => e.key === 'Escape'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.cancel());
+  }
 
   /** Below 960 px: sub-dialogs open full screen as well. */
   private readonly compact = toSignal(
@@ -248,7 +271,7 @@ export class ChildDialog {
   protected save(): void {
     if (this.saving() || !this.edited() || this.form.invalid) return;
     const raw = this.form.getRawValue();
-    this.setSaving(true);
+    this.saving.set(true);
     this.error.set(null);
     this.children
       .update(this.child().id, {
@@ -258,7 +281,7 @@ export class ChildDialog {
       })
       .subscribe({
         next: (child) => {
-          this.setSaving(false);
+          this.saving.set(false);
           this.child.set(child);
           this.snack.show({
             kind: 'success',
@@ -268,7 +291,7 @@ export class ChildDialog {
           this.ref.close(child);
         },
         error: (err: unknown) => {
-          this.setSaving(false);
+          this.saving.set(false);
           if (!isUnauthorized(err)) this.showRefusal(err);
         },
       });
@@ -323,12 +346,6 @@ export class ChildDialog {
       },
     });
   }
-
-  /** While the request runs Escape and the backdrop cannot hide its outcome. */
-  private setSaving(saving: boolean): void {
-    this.saving.set(saving);
-    this.ref.disableClose = saving;
-  }
 }
 
 /** Opens {@link ChildDialog}; emits its result, `false` if dismissed. */
@@ -341,6 +358,8 @@ export function openChildDialog(
     ...frameDialogConfig(compact, '680px'),
     data,
     autoFocus: 'first-tabbable',
+    // Escape / backdrop are handled by the dialog itself (they report `changed`).
+    disableClose: true,
   };
   return dialog
     .open<ChildDialog, ChildDialogData, ChildDialogResult>(ChildDialog, config)

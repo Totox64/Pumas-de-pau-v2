@@ -2,8 +2,10 @@ import { MAX_CHILDREN, MAX_PARENTS } from '@pumas/shared-contracts';
 import type { ChildIdentityRequest } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
+import type { SqlCondition } from '../auth/password-reset-repository';
 import {
   EmailAlreadyUsedError,
+  JSON_IDS,
   UPDATED_AT,
   isUniqueViolation,
 } from '../auth/users';
@@ -15,8 +17,17 @@ export interface ParentLink {
 }
 
 /**
+ * Condition appended to each statement of a parent's write on a child: the
+ * link is checked again inside the write itself, so a link deleted after the
+ * route's check leaves the account untouched. Binds `childId, parentId`.
+ */
+export const LINKED =
+  'EXISTS (SELECT 1 FROM user_parents WHERE user_id = ? AND parent_id = ?)';
+
+/**
  * Access to the `user_parents` table (D1), `user_id` being the child, and to
- * the child-account writes a parent makes (identity, access). Pure
+ * the child-account writes a parent makes (identity, access, deletion), each
+ * guarded by the link it is made through. Pure
  * storage: which links are effective is decided by `isEffectiveLink` (reads)
  * and by its SQL mirror `EFFECTIVE_CHILDREN_COUNT_SQL` (limits).
  */
@@ -43,6 +54,18 @@ export class FamilyRepository {
       .bind(parentId)
       .all<{ user_id: string }>();
     return results.map((r) => r.user_id);
+  }
+
+  /** Links of the given children, oldest first (one query). */
+  async linksOf(childIds: readonly string[]): Promise<ParentLink[]> {
+    if (childIds.length === 0) return [];
+    const { results } = await this.db
+      .prepare(
+        `SELECT user_id, parent_id FROM user_parents WHERE user_id IN ${JSON_IDS} ORDER BY created_at, rowid`,
+      )
+      .bind(JSON.stringify(childIds))
+      .all<{ user_id: string; parent_id: string }>();
+    return results.map((r) => ({ childId: r.user_id, parentId: r.parent_id }));
   }
 
   /** Every link, oldest first. */
@@ -139,17 +162,36 @@ export class FamilyRepository {
     return created.meta.changes > 0 ? id : null;
   }
 
-  /** Replaces the identity of a child account (full replacement, DT-032). */
+  /**
+   * Replaces the identity of a child account (full replacement, DT-032).
+   * `false`: the link no longer exists and nothing was written.
+   */
   async updateChildIdentity(
-    childId: string,
+    link: ParentLink,
     identity: ChildIdentityRequest,
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
-      )
-      .bind(identity.firstName, identity.lastName, identity.birthDate, childId)
-      .run();
+  ): Promise<boolean> {
+    const result = await this.guarded(
+      link,
+      `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
+      identity.firstName,
+      identity.lastName,
+      identity.birthDate,
+      link.childId,
+    ).run();
+    return result.meta.changes > 0;
+  }
+
+  /**
+   * Deletes a child account (its links, roles and teams by cascade).
+   * `false`: the link no longer exists and nothing was deleted.
+   */
+  async deleteChild(link: ParentLink): Promise<boolean> {
+    const result = await this.guarded(
+      link,
+      'DELETE FROM users WHERE id = ?',
+      link.childId,
+    ).run();
+    return result.meta.changes > 0;
   }
 
   /**
@@ -157,28 +199,28 @@ export class FamilyRepository {
    * and the password, bumps `session_generation` (DT-005) and, with
    * `dropLinks`, deletes the child's links (an adult with access is no longer
    * anyone's child). `false`: the account already had access (given
-   * meanwhile by another parent) and nothing was written, its links included:
-   * the deletion only runs once this write's own password salt is stored.
+   * meanwhile by another parent) or the link no longer exists, and nothing
+   * was written, its links included: the deletion only runs once this
+   * write's own password salt is stored.
    * @throws EmailAlreadyUsedError when the email belongs to another account.
    */
   async giveAccess(
-    childId: string,
+    link: ParentLink,
     email: string,
     password: StoredPassword,
     options: { dropLinks: boolean },
   ): Promise<boolean> {
+    const { childId } = link;
     const [written] = await this.writeEmail([
-      this.db
-        .prepare(
-          `UPDATE users SET email = ?, password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NULL`,
-        )
-        .bind(
-          email,
-          password.hash,
-          password.salt,
-          password.iterations,
-          childId,
-        ),
+      this.guarded(
+        link,
+        `UPDATE users SET email = ?, password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NULL`,
+        email,
+        password.hash,
+        password.salt,
+        password.iterations,
+        childId,
+      ),
       ...(options.dropLinks
         ? [
             this.db
@@ -196,18 +238,25 @@ export class FamilyRepository {
    * Replaces the email of an account that has access, in one batch: bumps
    * `session_generation` (every session of the child is revoked) and deletes
    * the pending reset request and link (DF-020), which were meant for the old
-   * address. An account without access is left untouched.
+   * address. `false`: the account has no access (removed meanwhile by the
+   * other parent) or the link no longer exists, and the email is unchanged.
    * @throws EmailAlreadyUsedError when the email belongs to another account.
    */
-  async changeEmail(childId: string, email: string): Promise<void> {
-    await this.writeEmail([
-      this.db
-        .prepare(
-          `UPDATE users SET email = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NOT NULL`,
-        )
-        .bind(email, childId),
-      ...passwordResetCleanupStatements(this.db, childId),
+  async changeEmail(link: ParentLink, email: string): Promise<boolean> {
+    const [written] = await this.writeEmail([
+      this.guarded(
+        link,
+        `UPDATE users SET email = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NOT NULL`,
+        email,
+        link.childId,
+      ),
+      ...passwordResetCleanupStatements(
+        this.db,
+        link.childId,
+        this.linkCondition(link),
+      ),
     ]);
+    return written.meta.changes > 0;
   }
 
   /**
@@ -215,20 +264,45 @@ export class FamilyRepository {
    * password columns become `NULL` together (the all-or-nothing `CHECK`),
    * `session_generation` is bumped, and the reset request, the reset link
    * and the push subscriptions (with their queued notifications, by cascade)
-   * are deleted. Roles, teams and links are kept.
+   * are deleted. Roles, teams and links are kept. `false`: the link no
+   * longer exists and nothing was written.
    */
-  async removeAccess(childId: string): Promise<void> {
-    await this.db.batch([
-      this.db
-        .prepare(
-          `UPDATE users SET email = NULL, password_hash = NULL, password_salt = NULL, password_iterations = NULL, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
-        )
-        .bind(childId),
-      ...passwordResetCleanupStatements(this.db, childId),
-      this.db
-        .prepare('DELETE FROM push_subscriptions WHERE user_id = ?')
-        .bind(childId),
+  async removeAccess(link: ParentLink): Promise<boolean> {
+    const { childId } = link;
+    const [written] = await this.db.batch([
+      this.guarded(
+        link,
+        `UPDATE users SET email = NULL, password_hash = NULL, password_salt = NULL, password_iterations = NULL, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
+        childId,
+      ),
+      ...passwordResetCleanupStatements(
+        this.db,
+        childId,
+        this.linkCondition(link),
+      ),
+      this.guarded(
+        link,
+        'DELETE FROM push_subscriptions WHERE user_id = ?',
+        childId,
+      ),
     ]);
+    return written.meta.changes > 0;
+  }
+
+  /** `sql` (ending with its `WHERE` clause) restricted to a live link. */
+  private guarded(
+    link: ParentLink,
+    sql: string,
+    ...args: unknown[]
+  ): D1PreparedStatement {
+    const condition = this.linkCondition(link);
+    return this.db
+      .prepare(`${sql} AND ${condition.sql}`)
+      .bind(...args, ...condition.args);
+  }
+
+  private linkCondition({ childId, parentId }: ParentLink): SqlCondition {
+    return { sql: LINKED, args: [childId, parentId] };
   }
 
   /** Runs a batch whose first statement writes `users.email`. */

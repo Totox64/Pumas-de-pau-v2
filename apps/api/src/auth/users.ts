@@ -216,6 +216,47 @@ export function isUniqueViolation(err: unknown, column: string): boolean {
   );
 }
 
+/** `IN` operand over the ids of one JSON array parameter (D1 limits). */
+export const JSON_IDS = '(SELECT value FROM json_each(?))';
+
+interface UserRoleRow {
+  user_id: string;
+  role: string;
+}
+
+interface UserTeamRow {
+  user_id: string;
+  team_id: string;
+}
+
+/** Records of `rows`, in their order, with their roles, teams and diplomas. */
+function aggregate(
+  rows: readonly UserRow[],
+  roleRows: readonly UserRoleRow[],
+  teamRows: readonly UserTeamRow[],
+  diplomaRows: readonly (UserDiplomaRow & { user_id: string })[],
+): UserRecord[] {
+  const rolesBy = new Map<string, Role[]>();
+  for (const r of roleRows) {
+    if (isRole(r.role))
+      rolesBy.set(r.user_id, [...(rolesBy.get(r.user_id) ?? []), r.role]);
+  }
+  const teamsBy = new Map<string, string[]>();
+  for (const t of teamRows)
+    teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
+  const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
+  for (const d of diplomaRows)
+    diplomaRowsBy.set(d.user_id, [...(diplomaRowsBy.get(d.user_id) ?? []), d]);
+  return rows.map((row) =>
+    toRecord(
+      row,
+      rolesBy.get(row.id) ?? [],
+      teamsBy.get(row.id) ?? [],
+      toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
+    ),
+  );
+}
+
 export class UserRepository {
   constructor(private readonly db: D1Database) {}
 
@@ -278,49 +319,56 @@ export class UserRepository {
 
   /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */
   async list(): Promise<UserRecord[]> {
-    const [
-      { results: rows },
-      { results: roleRows },
-      { results: teamRows },
-      { results: diplomaRows },
-    ] = await Promise.all([
-      this.db
-        .prepare('SELECT * FROM users ORDER BY last_name, first_name, email')
-        .all<UserRow>(),
-      this.db
-        .prepare('SELECT user_id, role FROM user_roles ORDER BY role')
-        .all<{ user_id: string; role: string }>(),
-      this.db
-        .prepare('SELECT user_id, team_id FROM user_teams')
-        .all<{ user_id: string; team_id: string }>(),
-      this.db
-        .prepare(
-          'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
-        )
-        .all<UserDiplomaRow & { user_id: string }>(),
-    ]);
-    const rolesBy = new Map<string, Role[]>();
-    for (const r of roleRows) {
-      if (isRole(r.role))
-        rolesBy.set(r.user_id, [...(rolesBy.get(r.user_id) ?? []), r.role]);
-    }
-    const teamsBy = new Map<string, string[]>();
-    for (const t of teamRows)
-      teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
-    const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
-    for (const d of diplomaRows)
-      diplomaRowsBy.set(d.user_id, [
-        ...(diplomaRowsBy.get(d.user_id) ?? []),
-        d,
-      ]);
-    return rows.map((row) =>
-      toRecord(
-        row,
-        rolesBy.get(row.id) ?? [],
-        teamsBy.get(row.id) ?? [],
-        toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
+    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
+      this.all<UserRow>(
+        'SELECT * FROM users ORDER BY last_name, first_name, email',
       ),
+      this.all<UserRoleRow>(
+        'SELECT user_id, role FROM user_roles ORDER BY role',
+      ),
+      this.all<UserTeamRow>('SELECT user_id, team_id FROM user_teams'),
+      this.all<UserDiplomaRow & { user_id: string }>(
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
+      ),
+    ]);
+    return aggregate(rows, roleRows, teamRows, diplomaRows);
+  }
+
+  /**
+   * The accounts among `ids` that exist, in the order of `ids`, aggregated
+   * like {@link list}: 4 queries whatever the number of ids (one JSON
+   * parameter, D1 limits), none for an empty list.
+   */
+  async findByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    if (ids.length === 0) return [];
+    const json = JSON.stringify(ids);
+    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
+      this.all<UserRow>(`SELECT * FROM users WHERE id IN ${JSON_IDS}`, json),
+      this.all<UserRoleRow>(
+        `SELECT user_id, role FROM user_roles WHERE user_id IN ${JSON_IDS} ORDER BY role`,
+        json,
+      ),
+      this.all<UserTeamRow>(
+        `SELECT user_id, team_id FROM user_teams WHERE user_id IN ${JSON_IDS}`,
+        json,
+      ),
+      this.all<UserDiplomaRow & { user_id: string }>(
+        `SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN ${JSON_IDS} ORDER BY diploma`,
+        json,
+      ),
+    ]);
+    const byId = new Map(
+      aggregate(rows, roleRows, teamRows, diplomaRows).map((u) => [u.id, u]),
     );
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  private async all<T>(sql: string, ...args: unknown[]): Promise<T[]> {
+    const { results } = await this.db
+      .prepare(sql)
+      .bind(...args)
+      .all<T>();
+    return results;
   }
 
   /** Id of the account holding `licence`, excluding `excludeId`, or `null`. */

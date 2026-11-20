@@ -85,6 +85,26 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
   };
 }
 
+/** "A", "A et B", "A, B et C". */
+function frenchList(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+}
+
+/**
+ * `SOLE_PARENT_FORBIDDEN` refusal shown as is by the board's dialog (design
+ * screen 08), naming the children as they are at the refusal.
+ */
+function soleParentMessage(
+  children: readonly { firstName: string; lastName: string }[],
+): string {
+  const names = frenchList(children.map((c) => `${c.firstName} ${c.lastName}`));
+  return children.length === 1
+    ? `Seul parent de ${names} (sans accès). Supprimez ${children[0].firstName} ou reliez-lui un autre parent d’abord.`
+    : `Seul parent de ${names} (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.`;
+}
+
 /**
  * Accounts page, `bureau-admin` only: list, full replacement of the editable
  * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
@@ -357,9 +377,7 @@ export const usersRoute = new Hono<AppEnv>()
         c,
         409,
         AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN,
-        `Seul parent d’un compte sans accès : ${orphans
-          .map((o) => `${o.firstName} ${o.lastName}`)
-          .join(', ')}.`,
+        soleParentMessage(orphans),
       );
     }
     // Deleting the row invalidates every session (the middleware rejects it

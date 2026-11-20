@@ -1,21 +1,31 @@
 import type { StoredPassword } from './password';
 import { UPDATED_AT, type PasswordResetState } from './users';
 
+/** An extra `WHERE` condition and its bound values. */
+export interface SqlCondition {
+  readonly sql: string;
+  readonly args: readonly unknown[];
+}
+
 /**
  * The two DELETE statements of `PasswordResetRepository.clearForUser`, for
- * callers that batch them with their own write (e.g. a password change).
+ * callers that batch them with their own write (e.g. a password change),
+ * restricted by `condition` when given.
  */
 export function passwordResetCleanupStatements(
   db: D1Database,
   userId: string,
+  condition?: SqlCondition,
 ): D1PreparedStatement[] {
+  const extra = condition ? ` AND ${condition.sql}` : '';
+  const args = condition?.args ?? [];
   return [
     db
-      .prepare('DELETE FROM password_reset_requests WHERE user_id = ?')
-      .bind(userId),
+      .prepare(`DELETE FROM password_reset_requests WHERE user_id = ?${extra}`)
+      .bind(userId, ...args),
     db
-      .prepare('DELETE FROM password_reset_links WHERE user_id = ?')
-      .bind(userId),
+      .prepare(`DELETE FROM password_reset_links WHERE user_id = ?${extra}`)
+      .bind(userId, ...args),
   ];
 }
 

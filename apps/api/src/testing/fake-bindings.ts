@@ -4,6 +4,7 @@ import {
   addDays,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
+import { LINKED } from '../family/family-repository';
 
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
@@ -161,6 +162,14 @@ export interface PushOutboxFakeRow {
   next_attempt_at: string;
   claimed_at: string | null;
   created_at: string;
+}
+
+/** Trailing condition of a parent's write guarded by its link. */
+const LINK_GUARD = ` AND ${LINKED}`;
+
+/** Ids bound as one JSON array (`IN (SELECT value FROM json_each(?))`). */
+function jsonIds(arg: unknown): Set<string> {
+  return new Set(JSON.parse(arg as string) as string[]);
 }
 
 /** `ORDER BY created_at, rowid`: stable sort over the insertion order. */
@@ -414,6 +423,63 @@ export class FakeStatement {
   async all<T = unknown>(): Promise<{ results: T[] }> {
     const { sql, db } = this;
     const a = this.args;
+
+    // Reads by ids (UserRepository.findByIds, FamilyRepository.linksOf):
+    // before the unfiltered reads below, which share their prefixes.
+    if (
+      sql.startsWith(
+        'SELECT * FROM users WHERE id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return { results: db.users.filter((r) => ids.has(r.id)) as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, role FROM user_roles WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY role',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = db.userRoles
+        .filter((r) => ids.has(r.user_id))
+        .sort((x, y) => x.role.localeCompare(y.role));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, team_id FROM user_teams WHERE user_id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return {
+        results: db.userTeams.filter((r) => ids.has(r.user_id)) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY diploma',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = db.userDiplomas
+        .filter((r) => ids.has(r.user_id))
+        .sort((x, y) => x.diploma.localeCompare(y.diploma));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, parent_id FROM user_parents WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, rowid',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = byCreation(db.userParents.filter((r) => ids.has(r.user_id)));
+      return {
+        results: rows.map((r) => ({
+          user_id: r.user_id,
+          parent_id: r.parent_id,
+        })) as T[],
+      };
+    }
 
     if (
       sql.startsWith('SELECT parent_id FROM user_parents WHERE user_id = ?')
@@ -741,6 +807,19 @@ export class FakeStatement {
     const a = this.args;
     const ts = now();
 
+    // A parent's write guarded by its link (FamilyRepository): runs the
+    // statement without its trailing condition only while the link exists.
+    if (sql.endsWith(LINK_GUARD)) {
+      const [childId, parentId] = a.slice(-2);
+      const linked = db.userParents.some(
+        (r) => r.user_id === childId && r.parent_id === parentId,
+      );
+      if (!linked) return { success: true, meta: { changes: 0 } };
+      return new FakeStatement(db, sql.slice(0, -LINK_GUARD.length))
+        .bind(...a.slice(0, -2))
+        .run();
+    }
+
     // ── users ──────────────────────────────────────────────────────────────
     // Child creation (FamilyRepository.createChild): must be tested before the
     // registration insert below, which shares its prefix.
@@ -1001,6 +1080,7 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM users WHERE id = ?')) {
       const [id] = a as [string];
+      const existed = db.users.some((r) => r.id === id);
       removeAll(db.users, (r) => r.id === id);
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
@@ -1022,7 +1102,7 @@ export class FakeStatement {
         db.pushOutbox,
         (r) => r.user_id === id || endpoints.has(r.endpoint),
       );
-      return { success: true };
+      return { success: true, meta: { changes: existed ? 1 : 0 } };
     }
     // ── password reset (DT-059) ─────────────────────────────────────────────
     if (sql.startsWith('INSERT INTO password_reset_requests')) {

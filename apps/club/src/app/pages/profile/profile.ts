@@ -186,6 +186,12 @@ export class Profile {
       this.submit();
       return;
     }
+    // The server refuses it (`HAS_CHILDREN_FORBIDDEN`): no confirmation of an
+    // irreversible change that cannot happen.
+    if (this.profile()?.children.length) {
+      flagField(this.form.controls.birthDate, 'hasChildren');
+      return;
+    }
     // A second click cannot stack a confirmation; « Enregistrer » stays
     // enabled so the dialog gives the focus back to it.
     this.confirming = true;

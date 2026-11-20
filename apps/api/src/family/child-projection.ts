@@ -60,29 +60,59 @@ export function toChildDto(input: ChildProjectionInput): ChildDto {
   };
 }
 
-/** Reads what the projection needs around `child`, a child of `parentId`. */
+/**
+ * Reads what the projection needs around `children`, children of
+ * `parentId`, and projects them in their order. The query count does not
+ * depend on the number of children (D1 limits, DT-002).
+ */
+export async function loadChildren(
+  env: Bindings,
+  parentId: string,
+  children: readonly UserRecord[],
+  now: Date = new Date(),
+): Promise<ChildDto[]> {
+  if (children.length === 0) return [];
+  const users = new UserRepository(env.DB);
+  const [categories, teams, links, adminCount] = await Promise.all([
+    new CategoryRepository(env.DB).list(),
+    new TeamRepository(env.DB).list(),
+    new FamilyRepository(env.DB).linksOf(children.map((c) => c.id)),
+    users.countAdminsWithAccess(),
+  ]);
+  const otherIdOf = new Map<string, string>();
+  for (const { childId, parentId: id } of links) {
+    if (id !== parentId && !otherIdOf.has(childId)) otherIdOf.set(childId, id);
+  }
+  const others = new Map(
+    (await users.findByIds([...new Set(otherIdOf.values())])).map((u) => [
+      u.id,
+      u,
+    ]),
+  );
+  const refOf = (list: readonly NamedRefDto[], id: string) => {
+    const found = list.find((item) => item.id === id);
+    return found ? { id: found.id, name: found.name } : null;
+  };
+  return children.map((child) => {
+    const otherId = otherIdOf.get(child.id);
+    return toChildDto({
+      child,
+      category: child.categoryId ? refOf(categories, child.categoryId) : null,
+      teams: child.teamIds.flatMap((id) => refOf(teams, id) ?? []),
+      otherParent: (otherId && others.get(otherId)) || null,
+      lastBureauAdmin: isLastAdminWithAccess(child, adminCount),
+      now,
+    });
+  });
+}
+
+/** {@link loadChildren} for one child. */
 export async function loadChild(
   env: Bindings,
   parentId: string,
   child: UserRecord,
   now: Date = new Date(),
 ): Promise<ChildDto> {
-  const users = new UserRepository(env.DB);
-  const categories = new CategoryRepository(env.DB);
-  const teamRepo = new TeamRepository(env.DB);
-  const [category, teams, parentIds, adminCount] = await Promise.all([
-    child.categoryId ? categories.findById(child.categoryId) : null,
-    Promise.all(child.teamIds.map((id) => teamRepo.findById(id))),
-    new FamilyRepository(env.DB).parentIdsOf(child.id),
-    users.countAdminsWithAccess(),
-  ]);
-  const otherId = parentIds.find((id) => id !== parentId);
-  return toChildDto({
-    child,
-    category: category ? { id: category.id, name: category.name } : null,
-    teams: teams.flatMap((t) => (t ? [{ id: t.id, name: t.name }] : [])),
-    otherParent: otherId ? await users.findById(otherId) : null,
-    lastBureauAdmin: isLastAdminWithAccess(child, adminCount),
-    now,
-  });
+  const [dto] = await loadChildren(env, parentId, [child], now);
+  return dto;
 }
