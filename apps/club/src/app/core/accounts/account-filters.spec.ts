@@ -17,6 +17,8 @@ const base: AccountDto = {
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  parentIds: [],
+  childIds: [],
 };
 const accented: AccountDto = {
   ...base,

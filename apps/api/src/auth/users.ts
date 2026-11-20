@@ -151,6 +151,10 @@ export function toAccountDto(
   user: UserRecord,
   now: Date = new Date(),
   reset: PasswordResetState = { requestedAt: null, linkExpiresAt: null },
+  family: {
+    parentIds: readonly string[];
+    childIds: readonly string[];
+  } = { parentIds: [], childIds: [] },
 ): AccountDto {
   return {
     id: user.id,
@@ -168,6 +172,8 @@ export function toAccountDto(
     updatedAt: user.updatedAt,
     passwordResetRequestedAt: reset.requestedAt,
     passwordResetLinkExpiresAt: reset.linkExpiresAt,
+    parentIds: [...family.parentIds],
+    childIds: [...family.childIds],
   };
 }
 

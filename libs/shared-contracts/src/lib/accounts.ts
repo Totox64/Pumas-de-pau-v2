@@ -1,4 +1,5 @@
-import { ROLES, type Role } from './auth';
+import { ROLES, type AccountDto, type Role } from './auth';
+import { MINOR_AGE_THRESHOLD } from './birth-date';
 
 /**
  * Accounts list filter: "tous" (all), a role, "sans-role" (no role), or
@@ -47,4 +48,14 @@ export function accountsUrl(filter: AccountFilter): string {
   return filter === 'tous'
     ? '/comptes'
     : `/comptes?${ACCOUNT_FILTER_QUERY_PARAM}=${filter}`;
+}
+
+/**
+ * A minor with no parent: the accounts page flags it (DF-021). Adults and
+ * linked minors are not.
+ */
+export function isUnlinkedMinor(
+  account: Pick<AccountDto, 'age' | 'parentIds'>,
+): boolean {
+  return account.age < MINOR_AGE_THRESHOLD && account.parentIds.length === 0;
 }

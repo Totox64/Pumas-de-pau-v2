@@ -7,7 +7,12 @@ import type { AppEnv } from '../bindings';
 import { UserRepository, hasAccess } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
-import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
+import type {
+  AccountDto,
+  Role,
+  UpdateAccountRequest,
+} from '@pumas/shared-contracts';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 
 function harness() {
   const app = createApp();
@@ -1050,5 +1055,110 @@ describe('état de réinitialisation dans la liste des comptes (DF-020)', () => 
       states.mockRestore();
       stateFor.mockRestore();
     }
+  });
+});
+
+describe('liens familiaux côté bureau', () => {
+  async function admin(h: ReturnType<typeof harness>) {
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    return loginAs(h, 'admin@x.fr');
+  }
+
+  it('GET /users porte les liens effectifs des deux côtés', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    await seedAccount(h.db, { id: 'adult', birthDate: yearsAgo(30) });
+    seedLink(h.db, 'kid', 'parent');
+    seedLink(h.db, 'adult', 'parent');
+    const res = await cli('/api/users');
+    const { accounts } = (await res.json()) as { accounts: AccountDto[] };
+    const by = (id: string) => accounts.find((a) => a.id === id);
+    expect(by('kid')?.parentIds).toEqual(['parent']);
+    expect(by('parent')?.childIds).toEqual(['kid']);
+    expect(by('adult')?.parentIds).toEqual([]);
+  });
+
+  it('refuse de rendre mineur un compte qui a des enfants', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    seedLink(h.db, 'kid', 'parent');
+    const res = await cli(
+      '/api/users/parent',
+      json('PUT', { ...BASE, birthDate: yearsAgo(15) }),
+    );
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'HAS_CHILDREN_FORBIDDEN', message: expect.any(String) },
+    });
+  });
+
+  it('refuse de supprimer le seul parent d’un compte sans accès, en le nommant', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'noacc',
+      firstName: 'Lola',
+      lastName: 'Martin',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    await seedAccount(h.db, {
+      id: 'withacc',
+      firstName: 'Zoe',
+      lastName: 'Durand',
+      birthDate: yearsAgo(16),
+    });
+    seedLink(h.db, 'noacc', 'parent');
+    seedLink(h.db, 'withacc', 'parent');
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(body.error.code).toBe('SOLE_PARENT_FORBIDDEN');
+    expect(body.error.message).toContain('Lola Martin');
+    expect(body.error.message).not.toContain('Zoe');
+  });
+
+  it('supprimer un parent d’enfants avec accès retire seulement ses liens', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, { id: 'withacc', birthDate: yearsAgo(16) });
+    seedLink(h.db, 'withacc', 'parent');
+    expect((await cli('/api/users/parent', { method: 'DELETE' })).status).toBe(
+      204,
+    );
+    const { accounts } = (await (await cli('/api/users')).json()) as {
+      accounts: AccountDto[];
+    };
+    const kid = accounts.find((a) => a.id === 'withacc');
+    expect(kid?.parentIds).toEqual([]);
+  });
+
+  it('le bureau supprime un compte sans accès', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    expect((await cli('/api/users/kid', { method: 'DELETE' })).status).toBe(
+      204,
+    );
   });
 });

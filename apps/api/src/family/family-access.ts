@@ -92,3 +92,21 @@ export function effectiveLinkIndex(
   }
   return index;
 }
+
+/** Effective parent and child ids of one account (response DTO of the board). */
+export async function effectiveFamilyOf(
+  db: D1Database,
+  userId: string,
+  now: Date = new Date(),
+): Promise<{ parentIds: string[]; childIds: string[] }> {
+  const [users, links] = await Promise.all([
+    new UserRepository(db).list(),
+    new FamilyRepository(db).allLinks(),
+  ]);
+  return (
+    effectiveLinkIndex(users, links, now).get(userId) ?? {
+      parentIds: [],
+      childIds: [],
+    }
+  );
+}

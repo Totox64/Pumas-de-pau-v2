@@ -41,6 +41,8 @@ const ACCOUNT: AccountDto = {
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  parentIds: [],
+  childIds: [],
 };
 
 function setup(

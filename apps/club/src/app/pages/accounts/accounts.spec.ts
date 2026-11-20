@@ -49,6 +49,8 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  parentIds: [],
+  childIds: [],
   ...p,
 });
 const ACCOUNTS = [

@@ -3,6 +3,7 @@ import {
   AUTH_ERROR_CODES,
   clubToday,
   hasRole,
+  isMinorAt,
   isRole,
   parseHeldDiplomas,
   validBirthDate,
@@ -25,6 +26,13 @@ import {
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
+import { FamilyRepository } from '../family/family-repository';
+import {
+  effectiveChildrenOf,
+  effectiveFamilyOf,
+  effectiveLinkIndex,
+  soleParentChildren,
+} from '../family/family-access';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import {
   PASSWORD_RESET_LINK_TTL_MS,
@@ -90,12 +98,16 @@ export const usersRoute = new Hono<AppEnv>()
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
     const now = new Date();
-    const [list, states] = await Promise.all([
+    const [list, states, links] = await Promise.all([
       users.list(),
       new PasswordResetRepository(c.env.DB).states(now.toISOString()),
+      new FamilyRepository(c.env.DB).allLinks(),
     ]);
+    const family = effectiveLinkIndex(list, links, now);
     const body: UsersListResponse = {
-      accounts: list.map((u) => toAccountDto(u, now, states.get(u.id))),
+      accounts: list.map((u) =>
+        toAccountDto(u, now, states.get(u.id), family.get(u.id)),
+      ),
     };
     return c.json(body, 200);
   })
@@ -142,6 +154,17 @@ export const usersRoute = new Hono<AppEnv>()
         409,
         AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
         'Le club doit conserver au moins un bureau-admin.',
+      );
+    }
+    if (
+      isMinorAt(input.birthDate) &&
+      (await effectiveChildrenOf(c.env.DB, id)).length > 0
+    ) {
+      return error(
+        c,
+        409,
+        AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN,
+        'Ce compte a des enfants : il ne peut pas devenir mineur.',
       );
     }
     if (
@@ -192,7 +215,11 @@ export const usersRoute = new Hono<AppEnv>()
         id,
         now.toISOString(),
       );
-      return c.json({ account: toAccountDto(updated, now, reset) }, 200);
+      const family = await effectiveFamilyOf(c.env.DB, id, now);
+      return c.json(
+        { account: toAccountDto(updated, now, reset, family) },
+        200,
+      );
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
         return error(
@@ -341,6 +368,17 @@ export const usersRoute = new Hono<AppEnv>()
         409,
         AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
         'Le club doit conserver au moins un bureau-admin.',
+      );
+    }
+    const orphans = await soleParentChildren(c.env.DB, id);
+    if (orphans.length > 0) {
+      return error(
+        c,
+        409,
+        AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN,
+        `Seul parent d’un compte sans accès : ${orphans
+          .map((o) => `${o.firstName} ${o.lastName}`)
+          .join(', ')}.`,
       );
     }
     // Deleting the row invalidates every session (the middleware rejects it

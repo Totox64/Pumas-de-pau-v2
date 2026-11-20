@@ -156,6 +156,10 @@ export interface AccountDto {
   readonly passwordResetRequestedAt: string | null;
   /** Expiry (ISO) of the still valid reset link, `null` when none. */
   readonly passwordResetLinkExpiresAt: string | null;
+  /** Parents by effective link, oldest first (empty for an adult with access). */
+  readonly parentIds: readonly string[];
+  /** Children by effective link (empty when the account is nobody's parent). */
+  readonly childIds: readonly string[];
 }
 
 /** `PUT /users/:id`: full replacement of the editable fields. */
