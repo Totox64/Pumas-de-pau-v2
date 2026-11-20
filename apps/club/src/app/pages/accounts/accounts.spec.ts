@@ -49,6 +49,8 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  parentIds: [],
+  childIds: [],
   ...p,
 });
 const ACCOUNTS = [
@@ -98,16 +100,21 @@ const TEAMS: TeamDto[] = [
 ];
 
 /** What `MatDialog.open` returns for the edit dialog: its closing result and
- * the `resetLinkCreated` / `resetRequestDismissed` outputs the page subscribes
- * to. */
+ * the `resetLinkCreated` / `resetRequestDismissed` / `familyChanged` outputs
+ * the page subscribes to. */
 function editDialogRef(
   result: Observable<unknown> = NEVER,
   resetLinkCreated = new Subject<string>(),
   resetRequestDismissed = new Subject<void>(),
+  familyChanged = new Subject<void>(),
 ) {
   return {
     afterClosed: () => result,
-    componentInstance: { resetLinkCreated, resetRequestDismissed },
+    componentInstance: {
+      resetLinkCreated,
+      resetRequestDismissed,
+      familyChanged,
+    },
   };
 }
 
@@ -419,6 +426,31 @@ describe('Comptes (page bureau-admin)', () => {
       closable: true,
       duration: 5000,
     });
+  });
+
+  it('un lien modifié recharge la liste', () => {
+    const familyChanged = new Subject<void>();
+    const open = vi
+      .fn()
+      .mockReturnValue(
+        editDialogRef(NEVER, new Subject(), new Subject(), familyChanged),
+      );
+    const { fixture, http, el } = setup(open);
+    fixture.componentInstance['openEdit'](ACCOUNTS[0]);
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ accounts: ACCOUNTS }),
+      }),
+    );
+    familyChanged.next();
+    http.expectOne('/api/users').flush({
+      accounts: ACCOUNTS.map((a) =>
+        a.id === 'n' ? { ...a, firstName: 'Paulo' } : a,
+      ),
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Paulo');
   });
 
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {
@@ -740,5 +772,122 @@ describe('Comptes — mot de passe oublié', () => {
     );
     expect(paul?.passwordResetRequestedAt).toBeNull();
     expect(paul?.passwordResetLinkExpiresAt).toBe(EXPIRES);
+  });
+});
+
+describe('Comptes — mineurs non reliés et comptes sans accès', () => {
+  const ALERT = '[data-testid="unlinked-minor"]';
+  const MINORS = [
+    A({
+      id: 'u',
+      email: 'ines@x.fr',
+      firstName: 'Inès',
+      lastName: 'Lacoste',
+      age: 14,
+      roles: [],
+      parentIds: [],
+    }),
+    A({
+      id: 'l',
+      email: 'lea@x.fr',
+      firstName: 'Léa',
+      lastName: 'Etcheverry',
+      age: 13,
+      roles: [],
+      parentIds: ['p'],
+    }),
+    A({
+      id: 'p',
+      email: 'julien@x.fr',
+      firstName: 'Julien',
+      lastName: 'Etcheverry',
+      age: 42,
+      childIds: ['l'],
+    }),
+    A({
+      id: 'h',
+      email: null,
+      firstName: 'Hugo',
+      lastName: 'Etcheverry',
+      age: 20,
+      roles: [],
+      parentIds: ['p'],
+    }),
+    A({
+      id: 'o',
+      email: null,
+      firstName: 'Oscar',
+      lastName: 'Orphelin',
+      age: 30,
+      roles: [],
+    }),
+  ];
+  const alertedRows = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('[data-testid="account-row"]'))
+      .filter((r) => r.querySelector(ALERT))
+      .map((r) =>
+        r
+          .querySelector('.accounts__name')
+          ?.textContent?.replace('link_off', '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      );
+
+  it('un mineur sans parent porte l’alerte, dans le tableau et dans les cartes', () => {
+    const table = setup(vi.fn(), {}, { accounts: MINORS });
+    expect(alertedRows(table.el)).toEqual(['Lacoste']);
+    TestBed.resetTestingModule();
+    const cards = setup(vi.fn(), {}, { cards: true, accounts: MINORS });
+    expect(cards.el.querySelector('table')).toBeNull();
+    expect(alertedRows(cards.el)).toEqual(['Lacoste Inès']);
+  });
+
+  it('un mineur relié, un majeur et un majeur sans accès ne la portent pas', () => {
+    const { el } = setup(vi.fn(), {}, { accounts: MINORS });
+    expect(el.querySelectorAll(ALERT)).toHaveLength(1);
+  });
+
+  it('l’alerte est lisible au clavier et par un lecteur d’écran', () => {
+    const { fixture, el } = setup(vi.fn(), {}, { accounts: MINORS });
+    const alert = el.querySelector<HTMLButtonElement>(ALERT)!;
+    expect(alert.tagName).toBe('BUTTON');
+    expect(alert.tabIndex).toBe(0);
+    expect(alert.getAttribute('aria-label')).toBe('Mineur sans parent relié');
+    const tooltip = fixture.debugElement
+      .query(By.css(ALERT))
+      .injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Mineur sans parent relié');
+    const icon = alert.querySelector('mat-icon')!;
+    expect(icon.textContent?.trim()).toBe('link_off');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('un compte sans accès affiche Sans accès à la place de l’email', () => {
+    const { el } = setup(vi.fn(), {}, { accounts: MINORS });
+    const noAccess = Array.from(
+      el.querySelectorAll('[data-testid="no-access"]'),
+    );
+    expect(noAccess).toHaveLength(2);
+    expect(noAccess[0].textContent).toContain('Sans accès');
+    expect(noAccess[0].querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'no_accounts',
+    );
+    expect(el.textContent).not.toContain('null');
+    expect(el.querySelectorAll('.accounts__email')).toHaveLength(3);
+  });
+
+  it('un compte sans accès affiche Sans accès aussi dans les cartes', () => {
+    const { el } = setup(vi.fn(), {}, { cards: true, accounts: MINORS });
+    expect(el.querySelectorAll('[data-testid="no-access"]')).toHaveLength(2);
+  });
+
+  it('le filtre Sans rôle montre le mineur inscrit seul avec son alerte', () => {
+    const { el } = setup(
+      vi.fn(),
+      { filtre: 'sans-role' },
+      { accounts: MINORS },
+    );
+    expect(el.textContent).toContain('Lacoste');
+    expect(alertedRows(el)).toEqual(['Lacoste']);
   });
 });

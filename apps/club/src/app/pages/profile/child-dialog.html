@@ -1,0 +1,176 @@
+<app-dialog-frame
+  kicker="Compte de mon enfant"
+  [title]="child().firstName + ' ' + child().lastName"
+  [meta]="meta()"
+  [closeDisabled]="saving()"
+  [exitAction]="exitAction()"
+  [primaryAction]="primaryAction()"
+  [menuActions]="menuActions()"
+  (closeRequested)="cancel()"
+>
+  @if (child().minor) {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="child__form">
+    <h3 class="child__title">Identité</h3>
+    @if (error(); as message) {
+    <div class="child__error" role="alert" data-testid="error">
+      {{ message }}
+    </div>
+    }
+    <div class="child__row">
+      <mat-form-field appearance="outline">
+        <mat-label>Prénom</mat-label>
+        <input matInput formControlName="firstName" autocomplete="off" />
+        @if (form.controls.firstName.hasError('required')) {
+        <mat-error>Le prénom est obligatoire.</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Nom</mat-label>
+        <input matInput formControlName="lastName" autocomplete="off" />
+        @if (form.controls.lastName.hasError('required')) {
+        <mat-error>Le nom est obligatoire.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline">
+      <mat-label>Date de naissance</mat-label>
+      <input
+        matInput
+        type="date"
+        formControlName="birthDate"
+        autocomplete="off"
+      />
+      @if (form.controls.birthDate.hasError('required')) {
+      <mat-error>La date de naissance est obligatoire.</mat-error>
+      } @else if (form.controls.birthDate.hasError('birthDate')) {
+      <mat-error>Date invalide : date réelle, non future.</mat-error>
+      } @else if (form.controls.birthDate.hasError('adult')) {
+      <mat-error
+        >Seul le bureau du club peut rendre votre enfant majeur.</mat-error
+      >
+      }
+    </mat-form-field>
+  </form>
+
+  <section class="child__zone" data-testid="access-zone">
+    <h3 class="child__title">
+      <mat-icon aria-hidden="true">key</mat-icon>Accès à l’application
+    </h3>
+    @if (child().email; as email) {
+    <p class="child__state child__state--on" data-testid="access-state">
+      <mat-icon aria-hidden="true">check_circle</mat-icon
+      ><span class="child__email">{{ email }}</span>
+    </p>
+    <div class="child__actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="change-email"
+        (click)="openAccess('email')"
+      >
+        <mat-icon>alternate_email</mat-icon>
+        Changer l’email
+      </button>
+      <button
+        mat-button
+        type="button"
+        class="child__danger"
+        data-testid="remove-access"
+        #removeTooltip="matTooltip"
+        [disabled]="!!blockedReason()"
+        [disabledInteractive]="!!blockedReason()"
+        [matTooltip]="blockedReason() ?? ''"
+        matTooltipTouchGestures="off"
+        (click)="askRemoveAccess(removeTooltip)"
+      >
+        <mat-icon>block</mat-icon>
+        Retirer l’accès @if (blockedReason()) {
+        <mat-icon iconPositionEnd>info</mat-icon>
+        }
+      </button>
+    </div>
+    } @else {
+    <p class="child__state" data-testid="access-state">
+      <mat-icon aria-hidden="true">no_accounts</mat-icon><span>Sans accès</span>
+    </p>
+    <div class="child__actions">
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="give-access"
+        (click)="openAccess('give')"
+      >
+        <mat-icon>key</mat-icon>
+        Donner l’accès
+      </button>
+    </div>
+    }
+  </section>
+
+  <section class="child__zone" data-testid="club-zone">
+    <h3 class="child__title">
+      <mat-icon aria-hidden="true">lock</mat-icon>Informations du club
+    </h3>
+    <dl class="child__facts">
+      <div class="child__fact">
+        <dt>Catégorie</dt>
+        <dd>
+          @if (child().category; as category) { {{ category.name }} } @else {
+          <span class="child__none">Non renseignée</span>
+          }
+        </dd>
+      </div>
+      <div class="child__fact">
+        <dt>Équipes</dt>
+        <dd>
+          @if (teams(); as teams) { {{ teams }} } @else {
+          <span class="child__none">Aucune équipe</span>
+          }
+        </dd>
+      </div>
+      <div class="child__fact">
+        <dt>Numéro de licence</dt>
+        <dd>
+          @if (child().licenceNumber; as licence) { {{ licence }} } @else {
+          <span class="child__none">Non renseigné</span>
+          }
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="child__zone" data-testid="parents-zone">
+    <h3 class="child__title">
+      <mat-icon aria-hidden="true">family_restroom</mat-icon>Parents
+    </h3>
+    <ul class="child__people">
+      <li class="child__person" data-testid="parent">
+        <mat-icon aria-hidden="true">person</mat-icon>
+        <span class="child__person-name"
+          >{{ data.parent.firstName }} {{ data.parent.lastName }}
+          <em>· vous</em></span
+        >
+      </li>
+      @if (child().otherParent; as other) {
+      <li class="child__person" data-testid="parent">
+        <mat-icon aria-hidden="true">person</mat-icon>
+        <span class="child__person-name"
+          >{{ other.firstName }} {{ other.lastName }}</span
+        >
+      </li>
+      }
+    </ul>
+  </section>
+  } @else {
+  <dl class="child__facts" data-testid="adult-facts">
+    <div class="child__fact">
+      <dt>Prénom et nom</dt>
+      <dd>{{ child().firstName }} {{ child().lastName }}</dd>
+    </div>
+    <div class="child__fact">
+      <dt>Naissance</dt>
+      <dd>{{ birthDate() }}</dd>
+    </div>
+  </dl>
+  }
+</app-dialog-frame>

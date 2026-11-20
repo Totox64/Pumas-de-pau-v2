@@ -3,6 +3,7 @@ import {
   ACCOUNT_FILTER_QUERY_PARAM,
   accountsUrl,
   isAccountFilter,
+  isUnlinkedMinor,
 } from './accounts';
 
 describe('filtre mot-de-passe-oublie', () => {
@@ -62,5 +63,13 @@ describe('accountsUrl', () => {
     expect(accountsUrl('sans-role')).toContain(
       `${ACCOUNT_FILTER_QUERY_PARAM}=sans-role`,
     );
+  });
+});
+
+describe('isUnlinkedMinor', () => {
+  it('un mineur sans parent est « non relié », pas un mineur relié ni un majeur', () => {
+    expect(isUnlinkedMinor({ age: 17, parentIds: [] })).toBe(true);
+    expect(isUnlinkedMinor({ age: 17, parentIds: ['p'] })).toBe(false);
+    expect(isUnlinkedMinor({ age: 18, parentIds: [] })).toBe(false);
   });
 });

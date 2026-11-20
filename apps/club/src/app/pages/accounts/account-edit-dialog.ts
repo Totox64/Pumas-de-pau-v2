@@ -52,6 +52,7 @@ import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { DESKTOP_DIALOG_CONFIG } from '../../shared/dialog/dialog-config';
 import { accountDeleteConfirmation } from './account-delete-confirmation';
+import { AccountFamily } from './account-family';
 import {
   PasswordResetLinkDialog,
   type PasswordResetLinkDialogData,
@@ -59,6 +60,8 @@ import {
 
 export interface AccountEditDialogData {
   readonly account: AccountDto;
+  /** The page's list: names of parents and children, parent candidates. */
+  readonly accounts: readonly AccountDto[];
   readonly categories: readonly CategoryDto[];
   readonly teams: readonly TeamDto[];
   readonly isSelf: boolean;
@@ -95,13 +98,19 @@ function integerOrNull(
 /**
  * Account edit dialog (design screen 03): 560 px panel on desktop, full
  * screen on mobile. A single `PUT /users/:id` (full replacement). Server
- * errors mapped by code: on the field (`VALIDATION_ERROR`,
- * `LICENCE_ALREADY_USED`, `NOT_FOUND`) or in a banner (`LAST_ADMIN_FORBIDDEN`,
- * `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input is never lost.
+ * errors mapped by code: on the field (`LICENCE_ALREADY_USED`, `NOT_FOUND`,
+ * `HAS_CHILDREN_FORBIDDEN`) or in a banner (`VALIDATION_ERROR`,
+ * `LAST_ADMIN_FORBIDDEN`, `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input
+ * is never lost.
+ *
+ * "Parents" / "Enfants" zones (design screen 08, DF-021), between the form
+ * and the password zone: each link or unlink applies at once, independently
+ * of the form, and `familyChanged` tells the page to reload its list.
  *
  * "Mot de passe" zone (design screen 06, DF-020), independent of the form:
  * creates a reset link without saving, then opens the link dialog over this
- * one; or dismisses a pending request without creating a link.
+ * one; or dismisses a pending request without creating a link. An account
+ * without access has neither link nor request: "Sans accès", button disabled.
  *
  * `encapsulation: None`: the charter corner styles the Material dialog
  * surface (`panelClass: 'account-edit-dialog'`), which lies outside this
@@ -114,6 +123,7 @@ function integerOrNull(
     ReactiveFormsModule,
     MatButtonModule,
     MatCheckboxModule,
+    AccountFamily,
     DialogFrame,
     MatFormFieldModule,
     MatIconModule,
@@ -147,6 +157,8 @@ export class AccountEditDialog {
   readonly resetLinkCreated = output<string>();
   /** Emits as soon as the pending request is dismissed. */
   readonly resetRequestDismissed = output<void>();
+  /** Emits after each parent link or unlink: the page's list is stale. */
+  readonly familyChanged = output<void>();
 
   // `read: ElementRef`: on a Material button the template reference would
   // otherwise resolve to the `MatButton` component, not the element.
@@ -166,6 +178,16 @@ export class AccountEditDialog {
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
   };
   protected readonly saving = signal(false);
+  /** The account as the server last rendered it: follows the parent links
+   * made in this dialog. */
+  protected readonly account = signal(this.data.account);
+  /** `null` email: the account cannot log in (DF-021). */
+  protected readonly noAccess = this.data.account.email === null;
+  protected readonly meta = this.data.isSelf
+    ? 'Votre compte'
+    : this.noAccess
+      ? 'Sans accès'
+      : `${this.data.account.email} · email non modifiable`;
   private readonly resetRequestedAt = signal(
     this.data.account.passwordResetRequestedAt,
   );
@@ -175,7 +197,7 @@ export class AccountEditDialog {
   protected readonly creatingResetLink = signal(false);
   protected readonly resetLinkFailed = signal(false);
   protected readonly hasResetRequest = computed(
-    () => this.resetRequestedAt() !== null,
+    () => !this.noAccess && this.resetRequestedAt() !== null,
   );
   protected readonly dismissingResetRequest = signal(false);
   protected readonly dismissResetRequestFailed = signal(false);
@@ -184,9 +206,13 @@ export class AccountEditDialog {
   protected readonly resetActionPending = computed(
     () => this.creatingResetLink() || this.dismissingResetRequest(),
   );
-  /** State line of the "Mot de passe" zone: a pending request wins over a
-   * still valid link (it is necessarily more recent); neither → no line. */
+  /** State line of the "Mot de passe" zone: "Sans accès" for an account
+   * without access; else a pending request wins over a still valid link (it
+   * is necessarily more recent); neither → no line. */
   protected readonly passwordState = computed(() => {
+    if (this.noAccess) {
+      return { kind: 'no-access', icon: 'no_accounts', text: 'Sans accès' };
+    }
     const requestedAt = this.resetRequestedAt();
     if (requestedAt) {
       return {
@@ -258,14 +284,15 @@ export class AccountEditDialog {
   }
 
   protected save(): void {
-    // Clear the `server` errors (LICENCE_ALREADY_USED, NOT_FOUND) from a
-    // previous attempt: they are not field validators, only a new server
-    // submission may reconfirm them, otherwise the form would stay stuck
-    // invalid despite unchanged input.
+    // Clear the `server` errors (LICENCE_ALREADY_USED, NOT_FOUND,
+    // HAS_CHILDREN_FORBIDDEN) from a previous attempt: they are not field
+    // validators, only a new server submission may reconfirm them, otherwise
+    // the form would stay stuck invalid despite unchanged input.
     this.form.controls.licenceNumber.updateValueAndValidity({
       emitEvent: false,
     });
     this.form.controls.categoryId.updateValueAndValidity({ emitEvent: false });
+    this.form.controls.birthDate.updateValueAndValidity({ emitEvent: false });
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -311,7 +338,7 @@ export class AccountEditDialog {
   /** `POST /users/:id/password-reset-link`, without confirmation (creating a
    * link does not change the password) and without saving the form. */
   protected createResetLink(): void {
-    if (this.resetActionPending()) return;
+    if (this.noAccess || this.resetActionPending()) return;
     this.creatingResetLink.set(true);
     this.resetLinkFailed.set(false);
     this.accountsService
@@ -424,6 +451,11 @@ export class AccountEditDialog {
     },
   ];
 
+  protected onFamilyChanged(account: AccountDto): void {
+    this.account.set(account);
+    this.familyChanged.emit();
+  }
+
   protected askDelete(): void {
     if (this.data.isSelf) return;
     openConfirmDialog(
@@ -452,6 +484,12 @@ export class AccountEditDialog {
           server: 'Ce numéro de licence est déjà porté par un autre compte.',
         });
         this.form.controls.licenceNumber.markAsTouched();
+        break;
+      case AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN:
+        this.form.controls.birthDate.setErrors({
+          server: 'Ce compte a des enfants : il ne peut pas devenir mineur.',
+        });
+        this.form.controls.birthDate.markAsTouched();
         break;
       case AUTH_ERROR_CODES.NOT_FOUND:
         this.form.controls.categoryId.setErrors({

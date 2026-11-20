@@ -1,21 +1,31 @@
 import type { StoredPassword } from './password';
 import { UPDATED_AT, type PasswordResetState } from './users';
 
+/** An extra `WHERE` condition and its bound values. */
+export interface SqlCondition {
+  readonly sql: string;
+  readonly args: readonly unknown[];
+}
+
 /**
  * The two DELETE statements of `PasswordResetRepository.clearForUser`, for
- * callers that batch them with their own write (e.g. a password change).
+ * callers that batch them with their own write (e.g. a password change),
+ * restricted by `condition` when given.
  */
 export function passwordResetCleanupStatements(
   db: D1Database,
   userId: string,
+  condition?: SqlCondition,
 ): D1PreparedStatement[] {
+  const extra = condition ? ` AND ${condition.sql}` : '';
+  const args = condition?.args ?? [];
   return [
     db
-      .prepare('DELETE FROM password_reset_requests WHERE user_id = ?')
-      .bind(userId),
+      .prepare(`DELETE FROM password_reset_requests WHERE user_id = ?${extra}`)
+      .bind(userId, ...args),
     db
-      .prepare('DELETE FROM password_reset_links WHERE user_id = ?')
-      .bind(userId),
+      .prepare(`DELETE FROM password_reset_links WHERE user_id = ?${extra}`)
+      .bind(userId, ...args),
   ];
 }
 
@@ -38,7 +48,7 @@ export class PasswordResetRepository {
     return result.meta.changes > 0;
   }
 
-  /** Replaces the account's link, clears its request, purges expired links. False: unknown account. */
+  /** Replaces the account's link, clears its request, purges expired links. False: unknown account or account without access. */
   async createLink(input: {
     userId: string;
     tokenHash: string;
@@ -51,7 +61,7 @@ export class PasswordResetRepository {
         .bind(input.now),
       this.db
         .prepare(
-          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at',
+          'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) SELECT id, ?, ?, ? FROM users WHERE id = ? AND email IS NOT NULL ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at, created_at = excluded.created_at',
         )
         .bind(input.tokenHash, input.expiresAt, input.now, input.userId),
       this.db

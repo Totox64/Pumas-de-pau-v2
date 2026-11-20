@@ -16,7 +16,8 @@ import type { StoredPassword } from './password';
  */
 export interface UserRecord {
   readonly id: string;
-  readonly email: string;
+  /** `null` = account without access (DF-021): no email, no password. */
+  readonly email: string | null;
   readonly firstName: string;
   readonly lastName: string;
   readonly birthDate: string;
@@ -26,11 +27,22 @@ export interface UserRecord {
   readonly teamIds: string[];
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
-  readonly password: StoredPassword;
+  /** `null` exactly when {@link email} is `null`. */
+  readonly password: StoredPassword | null;
   /** Bumped to invalidate every session issued before (DT-005). */
   readonly sessionGeneration: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** An account that can sign in: it holds an email and a password. */
+export type AccessUserRecord = UserRecord & {
+  readonly email: string;
+  readonly password: StoredPassword;
+};
+
+export function hasAccess(user: UserRecord): user is AccessUserRecord {
+  return user.email !== null && user.password !== null;
 }
 
 export interface CreateUserInput {
@@ -45,10 +57,10 @@ export type UpdateAccountInput = UpdateAccountRequest;
 
 interface UserRow {
   id: string;
-  email: string;
-  password_hash: string;
-  password_salt: string;
-  password_iterations: number;
+  email: string | null;
+  password_hash: string | null;
+  password_salt: string | null;
+  password_iterations: number | null;
   first_name: string;
   last_name: string;
   birth_date: string;
@@ -93,11 +105,16 @@ function toRecord(
     diplomas,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    password: {
-      hash: row.password_hash,
-      salt: row.password_salt,
-      iterations: row.password_iterations,
-    },
+    password:
+      row.password_hash !== null &&
+      row.password_salt !== null &&
+      row.password_iterations !== null
+        ? {
+            hash: row.password_hash,
+            salt: row.password_salt,
+            iterations: row.password_iterations,
+          }
+        : null,
   };
 }
 
@@ -107,7 +124,7 @@ function toRecord(
  * (`/auth/me`).
  */
 export function toUserDto(
-  user: UserRecord,
+  user: AccessUserRecord,
   effectiveDiplomas: readonly DiplomaCode[],
   rolesOverride?: readonly Role[],
 ): UserDto {
@@ -134,6 +151,10 @@ export function toAccountDto(
   user: UserRecord,
   now: Date = new Date(),
   reset: PasswordResetState = { requestedAt: null, linkExpiresAt: null },
+  family: {
+    parentIds: readonly string[];
+    childIds: readonly string[];
+  } = { parentIds: [], childIds: [] },
 ): AccountDto {
   return {
     id: user.id,
@@ -151,6 +172,8 @@ export function toAccountDto(
     updatedAt: user.updatedAt,
     passwordResetRequestedAt: reset.requestedAt,
     passwordResetLinkExpiresAt: reset.linkExpiresAt,
+    parentIds: [...family.parentIds],
+    childIds: [...family.childIds],
   };
 }
 
@@ -193,11 +216,52 @@ export function isUniqueViolation(err: unknown, column: string): boolean {
   );
 }
 
+/** `IN` operand over the ids of one JSON array parameter (D1 limits). */
+export const JSON_IDS = '(SELECT value FROM json_each(?))';
+
+interface UserRoleRow {
+  user_id: string;
+  role: string;
+}
+
+interface UserTeamRow {
+  user_id: string;
+  team_id: string;
+}
+
+/** Records of `rows`, in their order, with their roles, teams and diplomas. */
+function aggregate(
+  rows: readonly UserRow[],
+  roleRows: readonly UserRoleRow[],
+  teamRows: readonly UserTeamRow[],
+  diplomaRows: readonly (UserDiplomaRow & { user_id: string })[],
+): UserRecord[] {
+  const rolesBy = new Map<string, Role[]>();
+  for (const r of roleRows) {
+    if (isRole(r.role))
+      rolesBy.set(r.user_id, [...(rolesBy.get(r.user_id) ?? []), r.role]);
+  }
+  const teamsBy = new Map<string, string[]>();
+  for (const t of teamRows)
+    teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
+  const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
+  for (const d of diplomaRows)
+    diplomaRowsBy.set(d.user_id, [...(diplomaRowsBy.get(d.user_id) ?? []), d]);
+  return rows.map((row) =>
+    toRecord(
+      row,
+      rolesBy.get(row.id) ?? [],
+      teamsBy.get(row.id) ?? [],
+      toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
+    ),
+  );
+}
+
 export class UserRepository {
   constructor(private readonly db: D1Database) {}
 
   /** Creates an account **without a role** (DT-005 revised). Email normalised. */
-  async create(input: CreateUserInput): Promise<UserRecord> {
+  async create(input: CreateUserInput): Promise<AccessUserRecord> {
     const id = crypto.randomUUID();
     const email = input.email.trim().toLowerCase();
     try {
@@ -223,7 +287,7 @@ export class UserRepository {
       throw err;
     }
     const created = await this.findById(id);
-    if (!created)
+    if (!created || !hasAccess(created))
       throw new Error('User creation failed: row not found after insert');
     return created;
   }
@@ -255,49 +319,56 @@ export class UserRepository {
 
   /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */
   async list(): Promise<UserRecord[]> {
-    const [
-      { results: rows },
-      { results: roleRows },
-      { results: teamRows },
-      { results: diplomaRows },
-    ] = await Promise.all([
-      this.db
-        .prepare('SELECT * FROM users ORDER BY last_name, first_name, email')
-        .all<UserRow>(),
-      this.db
-        .prepare('SELECT user_id, role FROM user_roles ORDER BY role')
-        .all<{ user_id: string; role: string }>(),
-      this.db
-        .prepare('SELECT user_id, team_id FROM user_teams')
-        .all<{ user_id: string; team_id: string }>(),
-      this.db
-        .prepare(
-          'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
-        )
-        .all<UserDiplomaRow & { user_id: string }>(),
-    ]);
-    const rolesBy = new Map<string, Role[]>();
-    for (const r of roleRows) {
-      if (isRole(r.role))
-        rolesBy.set(r.user_id, [...(rolesBy.get(r.user_id) ?? []), r.role]);
-    }
-    const teamsBy = new Map<string, string[]>();
-    for (const t of teamRows)
-      teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
-    const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
-    for (const d of diplomaRows)
-      diplomaRowsBy.set(d.user_id, [
-        ...(diplomaRowsBy.get(d.user_id) ?? []),
-        d,
-      ]);
-    return rows.map((row) =>
-      toRecord(
-        row,
-        rolesBy.get(row.id) ?? [],
-        teamsBy.get(row.id) ?? [],
-        toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
+    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
+      this.all<UserRow>(
+        'SELECT * FROM users ORDER BY last_name, first_name, email',
       ),
+      this.all<UserRoleRow>(
+        'SELECT user_id, role FROM user_roles ORDER BY role',
+      ),
+      this.all<UserTeamRow>('SELECT user_id, team_id FROM user_teams'),
+      this.all<UserDiplomaRow & { user_id: string }>(
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
+      ),
+    ]);
+    return aggregate(rows, roleRows, teamRows, diplomaRows);
+  }
+
+  /**
+   * The accounts among `ids` that exist, in the order of `ids`, aggregated
+   * like {@link list}: 4 queries whatever the number of ids (one JSON
+   * parameter, D1 limits), none for an empty list.
+   */
+  async findByIds(ids: readonly string[]): Promise<UserRecord[]> {
+    if (ids.length === 0) return [];
+    const json = JSON.stringify(ids);
+    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
+      this.all<UserRow>(`SELECT * FROM users WHERE id IN ${JSON_IDS}`, json),
+      this.all<UserRoleRow>(
+        `SELECT user_id, role FROM user_roles WHERE user_id IN ${JSON_IDS} ORDER BY role`,
+        json,
+      ),
+      this.all<UserTeamRow>(
+        `SELECT user_id, team_id FROM user_teams WHERE user_id IN ${JSON_IDS}`,
+        json,
+      ),
+      this.all<UserDiplomaRow & { user_id: string }>(
+        `SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN ${JSON_IDS} ORDER BY diploma`,
+        json,
+      ),
+    ]);
+    const byId = new Map(
+      aggregate(rows, roleRows, teamRows, diplomaRows).map((u) => [u.id, u]),
     );
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
+  private async all<T>(sql: string, ...args: unknown[]): Promise<T[]> {
+    const { results } = await this.db
+      .prepare(sql)
+      .bind(...args)
+      .all<T>();
+    return results;
   }
 
   /** Id of the account holding `licence`, excluding `excludeId`, or `null`. */
@@ -312,10 +383,13 @@ export class UserRepository {
     return row?.id ?? null;
   }
 
-  /** Number of accounts holding `bureau-admin` (last-admin safeguard). */
-  async countAdmins(): Promise<number> {
+  /** Number of accounts with access holding `bureau-admin` (last-admin
+   * safeguard: an account without access cannot administer). */
+  async countAdminsWithAccess(): Promise<number> {
     const row = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')
+      .prepare(
+        'SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id WHERE r.role = ? AND u.email IS NOT NULL',
+      )
       .bind('bureau-admin')
       .first<{ n: number }>();
     return row?.n ?? 0;
@@ -333,22 +407,14 @@ export class UserRepository {
 
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
-   * `users` row, then a full resync of `user_roles` and `user_teams`, and,
-   * with `dropGuardians` (the account is now an adult), the deletion of its
-   * guardian contacts. With `revokeSessions`, the account's session
-   * generation is bumped in the same `UPDATE`, invalidating every session
-   * issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
+   * `users` row, then a full resync of `user_roles` and `user_teams`. With
+   * `revokeSessions`, the account's session generation is bumped in the same
+   * `UPDATE`, invalidating every session issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
-    {
-      dropGuardians = false,
-      revokeSessions = false,
-    }: {
-      readonly dropGuardians?: boolean;
-      readonly revokeSessions?: boolean;
-    } = {},
+    { revokeSessions = false }: { readonly revokeSessions?: boolean } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -380,13 +446,6 @@ export class UserRepository {
           .prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)')
           .bind(id, teamId),
       ),
-      ...(dropGuardians
-        ? [
-            this.db
-              .prepare('DELETE FROM user_guardians WHERE user_id = ?')
-              .bind(id),
-          ]
-        : []),
     ];
     try {
       await this.db.batch(statements);

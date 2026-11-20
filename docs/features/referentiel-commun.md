@@ -187,10 +187,13 @@ la partie de US-010 traitée ici.
 En revanche, conformément à la décision
 [DF-004](../decisions/decisions-fonctionnelles.md#df-004-droits-rgpd-au-mvp--exercice-des-droits-par-process-manuel),
 l'**exercice des droits RGPD** (accès / suppression, à la demande d'un
-représentant légal) reste au MVP un **process manuel du bureau, documenté** —
-**aucun écran self-service** n'est livré ni prévu dans le périmètre de cette
-feature. C'est une dette fonctionnelle assumée, à résorber dans un
-incrément ultérieur si le besoin le justifie.
+représentant légal) reste au MVP un **process manuel du bureau, documenté**,
+sauf pour un parent relié à un compte enfant mineur
+([DF-021](../decisions/decisions-fonctionnelles.md)) : il corrige et supprime
+lui-même ce compte depuis son profil. Aucun autre écran self-service n'est
+livré ni prévu dans le périmètre de cette feature. C'est une dette
+fonctionnelle assumée, à résorber dans un incrément ultérieur si le besoin le
+justifie.
 
 ## Périmètre & limites connues
 - Pas d'écran public consommant `GET /public/teams` /
@@ -207,7 +210,8 @@ incrément ultérieur si le besoin le justifie.
   `ErrorResponse<Code>` relogée dans `shared-contracts/src/lib/errors.ts` ;
   l'ancien clone local `fail(...)` a été **supprimé** (dette F2 résorbée, **DT-027**).
 - Exercice des droits RGPD (accès/suppression) = process manuel bureau
-  (DF-004), pas d'outillage applicatif — voir « Volet US-010 » ci-dessus.
+  (DF-004), sauf parent relié à un compte enfant (DF-021), pas d'outillage
+  applicatif pour les autres cas — voir « Volet US-010 » ci-dessus.
 - Tokens de thème (`--space-*`/`--pumas-*`, DT-031) pas encore émis en CSS au
   moment de la livraison des écrans (THEME-T02 pas encore passé) : les
   écrans du référentiel suivent la même convention provisoire que les écrans

@@ -1,58 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import { PasswordResetRepository } from './password-reset-repository';
-
-/**
- * Runs the real repository statements against a real SQLite database built
- * from the real `migrations/` files (same approach as
- * `partners/partners-sql.spec.ts`): the fake D1 re-implements them, so it
- * cannot detect a change to migration 0017, to an upsert, to the strict
- * expiry boundary or to the cascades (DT-059).
- */
-const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
-
-function migratedDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    db.exec(readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8'));
-  }
-  return db;
-}
-
-/**
- * The part of the D1 API that the repository uses, over real statements: like
- * D1, `run()` reports `meta.changes` and a batch runs in one transaction and
- * returns one result per statement.
- */
-function asD1(db: DatabaseSync): D1Database {
-  const statement = (sql: string, args: SQLInputValue[] = []) => ({
-    bind: (...values: SQLInputValue[]) => statement(sql, values),
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    run: async () => {
-      const { changes } = db.prepare(sql).run(...args);
-      return { success: true, meta: { changes: Number(changes) } };
-    },
-  });
-  return {
-    prepare: (sql: string) => statement(sql),
-    batch: async (statements: ReturnType<typeof statement>[]) => {
-      db.exec('BEGIN');
-      try {
-        const results = [];
-        for (const s of statements) results.push(await s.run());
-        db.exec('COMMIT');
-        return results;
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  } as unknown as D1Database;
-}
 
 const T0 = '2026-11-14T09:00:00.000Z';
 const T24 = '2026-11-15T09:00:00.000Z';
@@ -65,6 +13,13 @@ interface UserState {
   session_generation: number;
 }
 
+/**
+ * Runs the real repository statements against a real SQLite database built
+ * from the real `migrations/` files (same approach as
+ * `partners/partners-sql.spec.ts`): the fake D1 re-implements them, so it
+ * cannot detect a change to migration 0017, to an upsert, to the strict
+ * expiry boundary or to the cascades (DT-059).
+ */
 describe('migration 0017 et PasswordResetRepository — SQL réel sur les migrations réelles', () => {
   let db: DatabaseSync;
   let repo: PasswordResetRepository;
@@ -180,6 +135,14 @@ describe('migration 0017 et PasswordResetRepository — SQL réel sur les migrat
 
     it('compte inconnu : false, aucune ligne écrite', async () => {
       expect(await repo.createLink(link('nope', 'hash-1'))).toBe(false);
+      expect(links()).toEqual([]);
+    });
+
+    it('createLink refuse un compte sans accès', async () => {
+      db.exec(
+        "INSERT INTO users (id, first_name, last_name, birth_date) VALUES ('c', 'Hugo', 'Sallaberry', '2013-03-14')",
+      );
+      expect(await repo.createLink(link('c', 'hash-1'))).toBe(false);
       expect(links()).toEqual([]);
     });
   });

@@ -3,22 +3,26 @@ import {
   AUTH_ERROR_CODES,
   MIN_PASSWORD_LENGTH,
   validBirthDate,
+  isMinorAt,
   validEmail,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
+import { nonEmpty } from '../http/fields';
 import { runInBackground } from '../http/background-task';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
 import {
   EmailAlreadyUsedError,
   UserRepository,
+  hasAccess,
   toUserDto,
-  type UserRecord,
+  type AccessUserRecord,
 } from '../auth/users';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
+import { notifyBoardOfUnlinkedMinor } from '../auth/unlinked-minor-notification';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { createSession, destroySession } from '../auth/session';
 import {
@@ -30,7 +34,7 @@ import { requireAuth } from '../middleware/auth';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 
 /** Dummy hash used to equalise the response time when the email is unknown
- * (limits the timing oracle for account enumeration). */
+ * or the account has no access (limits the timing oracle for account enumeration). */
 const DUMMY_PASSWORD: StoredPassword = {
   hash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
@@ -56,13 +60,6 @@ function parseCredentials(body: unknown): Credentials | null {
   const normalised = validEmail(email);
   if (normalised === null) return null;
   return { email: normalised, password };
-}
-
-/** Returns a non-empty (trimmed) string or `null`. */
-function nonEmpty(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const t = value.trim();
-  return t.length > 0 ? t : null;
 }
 
 /** Validates `{ email, password, firstName, lastName, birthDate }`. */
@@ -111,7 +108,7 @@ export const authRoute = new Hono<AppEnv>()
     }
 
     const users = new UserRepository(c.env.DB);
-    let user: UserRecord;
+    let user: AccessUserRecord;
     try {
       user = await users.create({
         email: input.email,
@@ -135,6 +132,11 @@ export const authRoute = new Hono<AppEnv>()
     // path and outside the creation `try` (only creation is interpreted
     // there), never affects the 201 (the emitter never rejects).
     runInBackground(c, notifyBoardOfNewAccount(c.env));
+    // A minor registering alone has no parent link yet: dedicated second
+    // notification, with its own window.
+    if (isMinorAt(input.birthDate)) {
+      runInBackground(c, notifyBoardOfUnlinkedMinor(c.env));
+    }
     // A new account holds no diploma: nothing to filter, no extra read that
     // could fail after the account was created.
     return c.json({ user: toUserDto(user, []) }, 201);
@@ -159,7 +161,7 @@ export const authRoute = new Hono<AppEnv>()
       creds.password,
       user?.password ?? DUMMY_PASSWORD,
     );
-    if (!user || !valid) {
+    if (!user || !hasAccess(user) || !valid) {
       return error(
         c,
         401,
@@ -190,7 +192,7 @@ export const authRoute = new Hono<AppEnv>()
     const session = c.get('session');
     const users = new UserRepository(c.env.DB);
     const user = await users.findById(session.userId);
-    if (!user) return rejectOrphanedSession(c);
+    if (!user || !hasAccess(user)) return rejectOrphanedSession(c);
     // The exposed roles are the ones **in force** (frozen in the session), not
     // necessarily the current roles in the DB, consistent with "reflected at
     // the next session" (US-001 criterion).

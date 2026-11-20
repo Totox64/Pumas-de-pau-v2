@@ -41,16 +41,21 @@ const ACCOUNT: AccountDto = {
   updatedAt: '',
   passwordResetRequestedAt: null,
   passwordResetLinkExpiresAt: null,
+  parentIds: [],
+  childIds: [],
 };
 
 function setup(
   isSelf = false,
   deleteOpen = vi.fn(),
   accountOverride: Partial<AccountDto> = {},
+  accounts: readonly AccountDto[] = [],
 ) {
   const close = vi.fn();
+  const account = { ...ACCOUNT, ...accountOverride };
   const data: AccountEditDialogData = {
-    account: { ...ACCOUNT, ...accountOverride },
+    account,
+    accounts: [account, ...accounts],
     isSelf,
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
     teams: [
@@ -236,6 +241,82 @@ describe('AccountEditDialog', () => {
       kind: 'updated',
       account: { ...ACCOUNT, licenceNumber: null },
     });
+  });
+
+  it('un compte sans accès : en-tête et zone mot de passe', () => {
+    const { el } = setup(false, vi.fn(), {
+      email: null,
+      passwordResetRequestedAt: '2026-11-14T09:32:00.000Z',
+    });
+    expect(el.querySelector('.app-dialog__meta')?.textContent?.trim()).toBe(
+      'Sans accès',
+    );
+    const zone = el.querySelector('[data-testid="password-zone"]');
+    const state = zone?.querySelector('[data-testid="password-state"]');
+    expect(state?.textContent?.trim()).toBe('no_accountsSans accès');
+    expect(state?.querySelector('mat-icon')?.textContent).toBe('no_accounts');
+    const create = zone?.querySelector('button') as HTMLButtonElement;
+    expect(create.textContent?.trim()).toBe(
+      'Créer un lien de réinitialisation',
+    );
+    expect(create.disabled).toBe(true);
+    expect(zone?.querySelector('[data-testid="dismiss-request"]')).toBeNull();
+  });
+
+  it('un compte avec accès garde son email en en-tête', () => {
+    const { el } = setup();
+    expect(el.querySelector('.app-dialog__meta')?.textContent?.trim()).toBe(
+      's.bidegain@gmail.com · email non modifiable',
+    );
+  });
+
+  it('la date refusée pour un parent s’affiche au champ', () => {
+    const { fixture, http, el } = setup(false, vi.fn(), { childIds: ['k'] });
+    const c = fixture.componentInstance;
+    c['form'].controls.birthDate.setValue('2012-02-08');
+    c['save']();
+    http
+      .expectOne('/api/users/a')
+      .flush(
+        { error: { code: 'HAS_CHILDREN_FORBIDDEN', message: 'x' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('mat-error')?.textContent?.trim()).toBe(
+      'Ce compte a des enfants : il ne peut pas devenir mineur.',
+    );
+    expect(el.querySelector('[data-testid="banner"]')).toBeNull();
+    expect(c['form'].controls.birthDate.value).toBe('2012-02-08');
+  });
+
+  it('place les zones famille entre le formulaire et le mot de passe et prévient la page d’un lien modifié', () => {
+    const parent: AccountDto = {
+      ...ACCOUNT,
+      id: 'p',
+      email: 'p@exemple.fr',
+      firstName: 'Pierre',
+      lastName: 'Bidegain',
+    };
+    const { fixture, el } = setup(
+      false,
+      vi.fn(),
+      { age: 14, birthDate: '2012-06-21', roles: [] },
+      [parent],
+    );
+    const family = el.querySelector('app-account-family');
+    expect(family?.previousElementSibling?.tagName).toBe('FORM');
+    expect(family?.nextElementSibling?.getAttribute('data-testid')).toBe(
+      'password-zone',
+    );
+    let changed = 0;
+    fixture.componentInstance.familyChanged.subscribe(() => changed++);
+    const linked = { ...ACCOUNT, age: 14, parentIds: ['p'] };
+    fixture.debugElement
+      .query((d) => d.name === 'app-account-family')
+      .triggerEventHandler('changed', linked);
+    fixture.detectChanges();
+    expect(changed).toBe(1);
+    expect(el.textContent).toContain('Pierre Bidegain');
   });
 
   it('délègue la suppression au dialogue dédié et ferme sur succès', async () => {

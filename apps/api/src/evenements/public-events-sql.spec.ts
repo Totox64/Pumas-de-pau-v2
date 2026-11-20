@@ -1,25 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { publicEventsWindow } from '@pumas/shared-contracts';
 import { EventRepository } from './events';
-
-/**
- * Runs the real public listing query against a real SQLite database built from
- * the real `migrations/` files: the fake D1 re-implements that query, so it
- * cannot detect a change to its filter, window or sort (DT-051, DF-014).
- */
-const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
-
-function migratedDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    db.exec(readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8'));
-  }
-  return db;
-}
+import { migratedDatabase } from '../testing/sqlite-d1';
 
 /** The only part of the D1 API that `listPublic` uses, over a real statement. */
 function asD1(db: DatabaseSync): D1Database {
@@ -34,6 +16,11 @@ function asD1(db: DatabaseSync): D1Database {
 
 const NOW = '2026-10-31T14:05';
 
+/**
+ * Runs the real public listing query against a real SQLite database built from
+ * the real `migrations/` files: the fake D1 re-implements that query, so it
+ * cannot detect a change to its filter, window or sort (DT-051, DF-014).
+ */
 describe('EventRepository.listPublic — requête réelle sur les migrations réelles', () => {
   let db: DatabaseSync;
 

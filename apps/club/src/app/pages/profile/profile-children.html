@@ -1,0 +1,80 @@
+<mat-card class="kids" data-testid="children">
+  <div class="kids__head">
+    <h2 class="kids__title">Mes enfants</h2>
+    @if (!compact() && children().length > 0) {
+    <ng-container *ngTemplateOutlet="addButton" />
+    }
+  </div>
+
+  @if (children().length > 0) {
+  <ul class="kids__list">
+    @for (row of rows(); track row.child.id) {
+    <li class="kid" data-testid="child">
+      <div class="kid__id">
+        <div class="kid__name">
+          {{ row.child.firstName }} {{ row.child.lastName }}
+          <span class="badge" [class.badge--adult]="!row.child.minor"
+            >{{ row.child.minor ? 'Mineur' : 'Majeur' }}</span
+          >
+        </div>
+        <div class="kid__meta">{{ row.meta }}</div>
+      </div>
+      @if (!compact()) {
+      <div class="kid__club">{{ row.club }}</div>
+      }
+      <div class="kid__acc">
+        @if (row.child.email; as email) {
+        <span class="kid__access kid__access--on">
+          <mat-icon aria-hidden="true">key</mat-icon>
+          <span class="kid__addr">{{ email }}</span>
+        </span>
+        } @else {
+        <span class="kid__access" [class.kid__access--adult]="!row.child.minor">
+          <mat-icon aria-hidden="true">no_accounts</mat-icon>
+          Sans accès
+        </span>
+        }
+      </div>
+      <div class="kid__act">
+        <button
+          mat-stroked-button
+          type="button"
+          data-testid="manage-child"
+          (click)="manage(row.child)"
+          [attr.aria-label]="
+            'Gérer ' + row.child.firstName + ' ' + row.child.lastName
+          "
+        >
+          Gérer
+        </button>
+      </div>
+    </li>
+    }
+  </ul>
+  @if (compact()) {
+  <div class="kids__foot">
+    <ng-container *ngTemplateOutlet="addButton" />
+  </div>
+  } } @else {
+  <div class="kids__empty">
+    <strong>Aucun enfant</strong>
+    <ng-container *ngTemplateOutlet="addButton" />
+  </div>
+  }
+</mat-card>
+
+<ng-template #addButton>
+  <button
+    mat-stroked-button
+    type="button"
+    class="kids__add"
+    data-testid="add-child"
+    [disabled]="full()"
+    [disabledInteractive]="true"
+    [matTooltip]="full() ? 'Dix enfants au plus par compte.' : ''"
+    (click)="add()"
+  >
+    <mat-icon>person_add</mat-icon>
+    Ajouter un enfant
+  </button>
+</ng-template>

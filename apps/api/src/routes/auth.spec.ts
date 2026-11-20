@@ -8,6 +8,7 @@ import {
 } from '../auth/password-reset-token';
 import { createApp } from '../app';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
+import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
 
@@ -285,6 +286,26 @@ describe('GET /auth/me (protégé)', () => {
   });
 });
 
+describe('GET /auth/me — compte sans accès', () => {
+  it('/auth/me répond 401 quand le compte de la session n’a plus d’accès', async () => {
+    const h = harness();
+    await register(h, 'me@example.com');
+    await login(h, 'me@example.com');
+    const row = (h.env.DB as unknown as FakeD1Database).users[0];
+    row.email = null;
+    row.password_hash = null;
+    row.password_salt = null;
+    row.password_iterations = null;
+
+    const res = await h.request('/api/auth/me');
+
+    expect(res.status).toBe(401);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'UNAUTHENTICATED', message: expect.any(String) },
+    });
+  });
+});
+
 describe('POST /auth/logout', () => {
   it('détruit la session et empêche l’accès ultérieur (401)', async () => {
     const h = harness();
@@ -300,6 +321,11 @@ describe('POST /auth/logout', () => {
 });
 
 describe('POST /auth/register — notification du bureau (DF-009)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('programme la notification hors du chemin de réponse, 201 inchangé', async () => {
     const h = harness();
 
@@ -311,6 +337,92 @@ describe('POST /auth/register — notification du bureau (DF-009)', () => {
     await expect(h.awaitDeferred()).resolves.toEqual([
       { status: 'fulfilled', value: undefined },
     ]);
+  });
+
+  async function registerWithBirthDate(
+    h: ReturnType<typeof harness>,
+    birthDate: string,
+  ) {
+    const db = h.env.DB as unknown as FakeD1Database;
+    const admin = await new UserRepository(h.env.DB).create({
+      email: 'admin@example.com',
+      password: { hash: 'h', salt: 's', iterations: 100 },
+      firstName: 'Marie',
+      lastName: 'Laborde',
+      birthDate: '1979-05-19',
+    });
+    db.userRoles.push({ user_id: admin.id, role: 'bureau-admin' });
+    // The push service is down: deliveries stay queued in the outbox (DT-043),
+    // which is what these tests observe.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(null, { status: 503 })),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const vapid = await genererClesVapid();
+    Object.assign(h.env, {
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
+      VAPID_SUBJECT: 'mailto:test@example.com',
+    });
+    db.pushSubscriptions.push({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+      user_id: admin.id,
+      ...(await genererClesAbonnement()),
+      created_at: '2026-01-01T00:00:00.000Z',
+    });
+    const body = {
+      email: 'minor@example.com',
+      password: 'password123',
+      firstName: 'Zoé',
+      lastName: 'Etcheverry',
+      birthDate,
+    };
+    const res = await h.request('/api/auth/register', json(body));
+    await h.awaitDeferred();
+    return { res, body, db };
+  }
+  const outboxTypes = (db: FakeD1Database) =>
+    db.pushOutbox.map((r) => (JSON.parse(r.payload) as { type: string }).type);
+  const minorBirthDate = () => `${new Date().getFullYear() - 12}-03-14`;
+
+  it('l’inscription d’un mineur envoie les deux notifications', async () => {
+    const h = harness();
+    const { res, db } = await registerWithBirthDate(h, minorBirthDate());
+
+    expect(res.status).toBe(201);
+    expect(h.deferred()).toHaveLength(2);
+    expect(outboxTypes(db).sort()).toEqual([
+      'mineur-sans-parent',
+      'nouveau-compte',
+    ]);
+  });
+
+  it('l’inscription d’un majeur n’envoie que la première', async () => {
+    const h = harness();
+    const { res, db } = await registerWithBirthDate(h, '1987-07-02');
+
+    expect(res.status).toBe(201);
+    expect(h.deferred()).toHaveLength(1);
+    expect(outboxTypes(db)).toEqual(['nouveau-compte']);
+  });
+
+  it('la charge utile ne porte ni prénom, ni nom, ni email, ni âge', async () => {
+    const h = harness();
+    const { body, db } = await registerWithBirthDate(h, minorBirthDate());
+
+    expect(db.pushOutbox).toHaveLength(2);
+    for (const row of db.pushOutbox) {
+      for (const value of [
+        body.firstName,
+        body.lastName,
+        body.email,
+        body.birthDate,
+        '12',
+      ]) {
+        expect(row.payload).not.toContain(value);
+      }
+    }
   });
 
   it('ne programme rien quand l’inscription est refusée (409 email déjà pris, 400 corps invalide)', async () => {

@@ -2,9 +2,7 @@
 <app-dialog-frame
   kicker="Modifier le compte"
   [title]="data.account.firstName + ' ' + data.account.lastName"
-  [meta]="
-    data.isSelf ? 'Votre compte' : data.account.email + ' · email non modifiable'
-  "
+  [meta]="meta"
   [exitAction]="exitAction"
   [primaryAction]="primaryAction()"
   [menuActions]="menuActions"
@@ -53,6 +51,8 @@
         <mat-error>La date de naissance est obligatoire.</mat-error> } @else if
         (form.controls.birthDate.hasError('birthDate')) {
         <mat-error>Date invalide. Date réelle et non future.</mat-error>
+        } @else if (form.controls.birthDate.hasError('server')) {
+        <mat-error>{{ form.controls.birthDate.getError('server') }}</mat-error>
         }</mat-form-field
       >
       <mat-form-field appearance="outline"
@@ -124,6 +124,11 @@
       }
     </div>
   </form>
+  <app-account-family
+    [account]="account()"
+    [accounts]="data.accounts"
+    (changed)="onFamilyChanged($event)"
+  />
   <section
     class="account-edit__password"
     aria-labelledby="account-edit-password-title"
@@ -155,7 +160,7 @@
         #createResetLinkButton
         mat-stroked-button
         type="button"
-        [disabled]="resetActionPending()"
+        [disabled]="noAccess || resetActionPending()"
         (click)="createResetLink()"
       >
         Créer un lien de réinitialisation

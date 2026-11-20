@@ -1,6 +1,6 @@
 import { AUTH_ERROR_CODES, type AccountDto } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import { apiErrorCode } from '../../core/http/api-error';
+import { apiErrorCode, apiErrorMessage } from '../../core/http/api-error';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 
 const FAILURES: Readonly<Record<string, string>> = {
@@ -14,7 +14,9 @@ const FAILURES: Readonly<Record<string, string>> = {
 /**
  * Permanent deletion of an account, confirmed by typing a word (design
  * screen 04, shared dialog DT-047). The dialog runs the `DELETE` itself and
- * keeps any refusal inline.
+ * keeps any refusal inline. A `SOLE_PARENT_FORBIDDEN` refusal shows the
+ * server's message (design screen 08): it names the children as they are
+ * at the refusal, which the page list may no longer be.
  */
 export function accountDeleteConfirmation(
   account: Pick<AccountDto, 'id' | 'firstName' | 'lastName'>,
@@ -37,8 +39,13 @@ export function accountDeleteConfirmation(
     confirmWord: 'SUPPRIMER',
     confirmLabel: 'Supprimer',
     action: () => accounts.remove(account.id),
-    failureMessage: (err) =>
-      FAILURES[apiErrorCode(err) ?? ''] ??
-      'La suppression a échoué. Réessayez.',
+    failureMessage: (err) => {
+      const code = apiErrorCode(err) ?? '';
+      return (
+        (code === AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN
+          ? apiErrorMessage(err)
+          : FAILURES[code]) ?? 'La suppression a échoué. Réessayez.'
+      );
+    },
   };
 }

@@ -18,12 +18,22 @@ import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
+import { nonEmpty } from '../http/fields';
+import { isLastAdmin, lastAdminForbidden } from '../auth/last-admin';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  hasAccess,
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
+import { FamilyRepository } from '../family/family-repository';
+import {
+  effectiveChildrenOf,
+  effectiveLinkIndex,
+  loadAccountDto,
+  soleParentChildren,
+} from '../family/family-access';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import {
   PASSWORD_RESET_LINK_TTL_MS,
@@ -33,22 +43,6 @@ import {
 import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
-
-/**
- * Accounts page, `bureau-admin` only: list, full replacement of the editable
- * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
- * (accounts with the `officiel` or `coach` role or at least one diploma),
- * from the officials page. **Server-side** safeguards: (a) the caller can
- * neither drop their own `bureau-admin` nor delete themselves; (b) never zero
- * `bureau-admin`.
- * Check (b) runs before the write (DT-005 volumes: a race between two
- * simultaneous admins is accepted).
- */
-function nonEmpty(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const t = value.trim();
-  return t.length > 0 ? t : null;
-}
 
 function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
@@ -91,16 +85,50 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
   };
 }
 
+/** "A", "A et B", "A, B et C". */
+function frenchList(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+}
+
+/**
+ * `SOLE_PARENT_FORBIDDEN` refusal shown as is by the board's dialog (design
+ * screen 08), naming the children as they are at the refusal.
+ */
+function soleParentMessage(
+  children: readonly { firstName: string; lastName: string }[],
+): string {
+  const names = frenchList(children.map((c) => `${c.firstName} ${c.lastName}`));
+  return children.length === 1
+    ? `Seul parent de ${names} (sans accès). Supprimez ${children[0].firstName} ou reliez-lui un autre parent d’abord.`
+    : `Seul parent de ${names} (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.`;
+}
+
+/**
+ * Accounts page, `bureau-admin` only: list, full replacement of the editable
+ * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
+ * (accounts with the `officiel` or `coach` role or at least one diploma),
+ * from the officials page. **Server-side** safeguards: (a) the caller can
+ * neither drop their own `bureau-admin` nor delete themselves; (b) never zero
+ * `bureau-admin`.
+ * Check (b) runs before the write (DT-005 volumes: a race between two
+ * simultaneous admins is accepted).
+ */
 export const usersRoute = new Hono<AppEnv>()
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
     const now = new Date();
-    const [list, states] = await Promise.all([
+    const [list, states, links] = await Promise.all([
       users.list(),
       new PasswordResetRepository(c.env.DB).states(now.toISOString()),
+      new FamilyRepository(c.env.DB).allLinks(),
     ]);
+    const family = effectiveLinkIndex(list, links, now);
     const body: UsersListResponse = {
-      accounts: list.map((u) => toAccountDto(u, now, states.get(u.id))),
+      accounts: list.map((u) =>
+        toAccountDto(u, now, states.get(u.id), family.get(u.id)),
+      ),
     };
     return c.json(body, 200);
   })
@@ -136,12 +164,18 @@ export const usersRoute = new Hono<AppEnv>()
         'Vous ne pouvez pas retirer votre propre rôle bureau-admin.',
       );
     }
-    if (wasAdmin && !keepsAdmin && (await users.countAdmins()) <= 1) {
+    if (!keepsAdmin && (await isLastAdmin(users, existing))) {
+      return lastAdminForbidden(c);
+    }
+    if (
+      isMinorAt(input.birthDate) &&
+      (await effectiveChildrenOf(c.env.DB, id)).length > 0
+    ) {
       return error(
         c,
         409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
+        AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN,
+        'Ce compte a des enfants : il ne peut pas devenir mineur.',
       );
     }
     if (
@@ -173,14 +207,11 @@ export const usersRoute = new Hono<AppEnv>()
     }
 
     try {
-      // Guardians are only kept while the account is a minor: the bureau
-      // correcting a birth date to an adult one erases them in the same batch.
       // Roles are frozen at login (DT-005): a role change would only take
       // effect on the next login, so it bumps the session generation in the
       // same batch to make the (de)escalation immediate (symmetric with
       // deletion, DT-032).
       const updated = await users.updateAccount(id, input, {
-        dropGuardians: !isMinorAt(input.birthDate),
         revokeSessions: !sameRoles(existing.roles, [...new Set(input.roles)]),
       });
       if (!updated)
@@ -190,12 +221,15 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      const now = new Date();
-      const reset = await new PasswordResetRepository(c.env.DB).stateFor(
-        id,
-        now.toISOString(),
-      );
-      return c.json({ account: toAccountDto(updated, now, reset) }, 200);
+      const account = await loadAccountDto(c.env.DB, id);
+      if (!account)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      return c.json({ account }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
         return error(
@@ -213,11 +247,27 @@ export const usersRoute = new Hono<AppEnv>()
     '/users/:id/password-reset-link',
     requireRole('bureau-admin'),
     async (c) => {
+      const id = c.req.param('id');
+      const target = await new UserRepository(c.env.DB).findById(id);
+      if (!target)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      if (!hasAccess(target))
+        return error(
+          c,
+          409,
+          AUTH_ERROR_CODES.ACCOUNT_WITHOUT_ACCESS,
+          'Ce compte n’a pas d’accès.',
+        );
       const token = generateResetToken();
       const now = new Date();
       const expiresAt = new Date(now.getTime() + PASSWORD_RESET_LINK_TTL_MS);
       const created = await new PasswordResetRepository(c.env.DB).createLink({
-        userId: c.req.param('id'),
+        userId: id,
         tokenHash: await hashResetToken(token),
         now: now.toISOString(),
         expiresAt: expiresAt.toISOString(),
@@ -318,15 +368,16 @@ export const usersRoute = new Hono<AppEnv>()
         AUTH_ERROR_CODES.USER_NOT_FOUND,
         'Compte introuvable.',
       );
-    if (
-      hasRole(existing.roles, 'bureau-admin') &&
-      (await users.countAdmins()) <= 1
-    ) {
+    if (await isLastAdmin(users, existing)) {
+      return lastAdminForbidden(c);
+    }
+    const orphans = await soleParentChildren(c.env.DB, id);
+    if (orphans.length > 0) {
       return error(
         c,
         409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
+        AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN,
+        soleParentMessage(orphans),
       );
     }
     // Deleting the row invalidates every session (the middleware rejects it

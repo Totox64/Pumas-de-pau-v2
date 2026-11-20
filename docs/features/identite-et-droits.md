@@ -2,13 +2,16 @@
 
 ## Résumé
 Chaque personne qui utilise le site (visiteur, coach, officiel,
-membre du bureau) dispose d'un compte optionnel et d'un **jeu de rôles
+membre du bureau, enfant d'un adhérent) dispose d'un compte optionnel et d'un **jeu de rôles
 indépendants et cumulables** (`coach` / `officiel` /
 `officiel-admin` / `bureau-admin`, liste vide autorisée) ; toute page ou
 action interne n'est accessible qu'aux comptes portant l'un des rôles
 requis, la décision d'accès étant **toujours vérifiée par le serveur**. Un
 membre qui a perdu son mot de passe le signale depuis la connexion et le
 bureau lui remet un lien de réinitialisation (voir « Mot de passe oublié »).
+Un compte peut ne pas avoir d'identifiants (« compte sans accès ») et être relié
+à un ou deux comptes parents (voir « Comptes sans accès et liens parent ↔
+enfant »).
 
 ## Pourquoi
 Prérequis à toute fonction interne du site et à la conformité RGPD : sans
@@ -46,10 +49,10 @@ DT-013 : `web` et `api` ne partagent que via cette lib) et implémenté dans
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
 | `POST /auth/register` | public | Crée un compte (email + mot de passe ≥ `MIN_PASSWORD_LENGTH` (8, constante de `shared-contracts`) + identité **obligatoire** : `firstName`, `lastName`, `birthDate`), **sans rôle**. **Ne pose pas de cookie** : pas de connexion automatique. Réponse `201 {user}` (jamais de hash/sel exposé). Erreurs : `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_USED`. |
-| `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés »). |
+| `POST /auth/login` | public | Vérifie les identifiants, ouvre une session, pose le cookie de session. `200 {user}`. Erreur : `401 INVALID_CREDENTIALS` (message générique, pas d'énumération de comptes possible même par le temps de réponse — cf. « comportements clés ») ; un compte sans accès reçoit la même réponse qu'un email inconnu. |
 | `POST /auth/logout` | — | Détruit la session (KV) et efface le cookie. `204` sans corps. |
 | `GET /auth/me` | authentifié (`requireAuth`) | Retourne le profil courant, avec les **rôles figés dans la session** (voir plus bas). `401 UNAUTHENTICATED` si non connecté/session invalide. |
-| `POST /auth/password-reset/request` | public | Corps `{ email }`. Enregistre une demande si un compte porte cet e-mail et prévient le bureau ; **réponse `202` sans corps identique que le compte existe ou non**. `400 VALIDATION_ERROR` si l'e-mail est absent ou invalide. |
+| `POST /auth/password-reset/request` | public | Corps `{ email }`. Enregistre une demande si un compte avec accès porte cet e-mail et prévient le bureau ; **réponse `202` sans corps identique que le compte existe ou non**. `400 VALIDATION_ERROR` si l'e-mail est absent ou invalide. |
 | `POST /auth/password-reset/check` | public | Corps `{ token }`. `200 { email }` si le lien est valable ; sinon `400 RESET_LINK_INVALID`. |
 | `POST /auth/password-reset` | public | Corps `{ token, newPassword }` (≥ `MIN_PASSWORD_LENGTH`). Consomme le lien et change le mot de passe ; `204`. `400 RESET_LINK_INVALID` ou `400 VALIDATION_ERROR`. |
 
@@ -79,7 +82,9 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   envoyée hors du chemin de réponse via `runInBackground` : `201`/`400`/`409`
   inchangés — DF-009, détail dans [`notifications-push.md`](notifications-push.md)). Il n'y a pas
   d'auto-élévation de privilège : un nouveau compte démarre toujours
-  **sans rôle**.
+  **sans rôle**. Un mineur qui s'inscrit seul déclenche en plus une
+  notification dédiée (« mineur sans parent »), voir « Comptes sans accès et
+  liens parent ↔ enfant ».
 - **`register` ne connecte pas automatiquement** : l'API ne pose pas de cookie
   sur cet endpoint ; l'utilisateur doit se connecter ensuite via `/login`.
 - **Les rôles sont figés dans la session au login**, pas relus en base à
@@ -122,6 +127,48 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
 - **Session orpheline** : si `GET /auth/me` référence un compte qui n'existe
   plus en base, la session est détruite et `401 UNAUTHENTICATED` est renvoyé.
 
+## Comptes sans accès et liens parent ↔ enfant (DF-021, DT-062)
+
+- **Identifiants facultatifs** : `users.email` et les colonnes du mot de passe
+  sont tout ou rien (contrainte de base). Un compte **avec accès** a un email et
+  un mot de passe ; un compte **sans accès** n'a aucun des deux. L'email reste
+  unique parmi les comptes qui en ont. Un enfant créé par un parent est un vrai
+  compte dès sa création (identifiant stable) ; lui donner l'accès revient à
+  remplir ces champs.
+- **Un compte sans accès ne s'authentifie pas** : `POST /auth/login` répond comme
+  pour un email inconnu (avec la dérivation factice qui homogénéise le temps de
+  réponse), `POST /auth/password-reset/request` répond `202` sans enregistrer de
+  demande, et une session qui désignerait un compte sans accès est rejetée comme
+  orpheline (`GET /auth/me`, `/profil`). Le bureau ne peut pas lui créer de lien
+  de réinitialisation (`409 ACCOUNT_WITHOUT_ACCESS`).
+- **Lien parent ↔ enfant** : table `user_parents`. Un enfant a deux parents au
+  plus, un parent dix enfants au plus ; un parent est un compte majeur avec
+  accès ; un compte n'est jamais son propre parent. Le lien naît quand un parent
+  crée son enfant (depuis `/profil`, voir [`profil.md`](profil.md)) ou quand le
+  bureau relie un mineur (voir [`comptes.md`](comptes.md)) ; seul le bureau le
+  défait. Un compte sans accès a toujours au moins un parent.
+- **Lien effectif** : un lien ne compte que si l'enfant est mineur, ou majeur
+  sans accès. Il est calculé à chaque lecture à partir de la date de naissance
+  (le statut mineur n'est jamais stocké) et décide de tout : listes, limites,
+  refus. Le lien d'un enfant majeur avec accès n'a plus aucun effet dès la
+  lecture et est effacé chaque heure par la tâche planifiée existante ; un enfant
+  majeur sans accès garde son lien (son parent ne peut plus que lui donner
+  l'accès, ce qui efface ses liens).
+- **Autorisation du parent** (DT-006) : les actions d'un parent sur un enfant
+  passent par `/profil/enfants`, jamais par les routes du bureau ; le lien est
+  revérifié à chaque appel, puis dans l'écriture elle-même, et un compte non
+  relié répond comme inexistant
+  (`404 USER_NOT_FOUND`). Les pouvoirs du parent ne dépendent pas des rôles de
+  l'enfant.
+- **Garde-fou admin** : « jamais zéro `bureau-admin` » compte uniquement les
+  comptes avec accès.
+- **Règle « qui répond »** (actée, **non construite**) : quand une future feature
+  demandera une réponse à un compte, un compte avec accès répond lui-même, même
+  s'il est mineur et relié ; pour un compte sans accès, ses parents répondent,
+  l'un ou l'autre. Aucun écran ni endpoint ne l'applique encore.
+- **Risque accepté** : le parent connaît le mot de passe qu'il a fixé tant que
+  l'enfant ne l'a pas changé, y compris après ses 18 ans.
+
 ## Mot de passe oublié (DF-020, DT-059)
 
 Aucun e-mail n'est envoyé : le bureau remet lui-même le lien.
@@ -151,9 +198,12 @@ Aucun e-mail n'est envoyé : le bureau remet lui-même le lien.
    DT-005/DT-048) et supprime lien et demande. Pas de connexion automatique : la
    page propose « Se connecter ». Si le compte connecté dans ce navigateur est
    celui du lien, la session locale est effacée (`clearLocalSession`).
-5. **Annulation** : une connexion réussie (`POST /auth/login`) et un changement
-   de mot de passe dans `/profil` ([`profil.md`](profil.md), DT-046) effacent
-   la demande et le lien du compte (il n'en a plus besoin). Un `bureau-admin`
+5. **Annulation** : une connexion réussie (`POST /auth/login`), un changement
+   de mot de passe dans `/profil` ([`profil.md`](profil.md), DT-046), et, pour
+   un enfant, un changement d'email ou un retrait d'accès par son parent
+   effacent la demande et le lien du compte (il n'en a plus besoin). Le mot de
+   passe d'un enfant avec accès se réinitialise par ce parcours, pas par son
+   parent. Un `bureau-admin`
    peut aussi ignorer la demande sans créer de lien
    (`DELETE /users/:id/password-reset-request`) : seule la demande
    disparaît, un lien encore valable le reste.
@@ -403,9 +453,15 @@ compte au plus, supprimées avec le compte).
   ressource tierce, donc pas de fuite par `Referer`).
 - Le changement de mot de passe d'un utilisateur connecté se fait depuis
   `/profil`.
+- Les trois actions d'accès d'un parent (donner l'accès, changer l'email,
+  retirer l'accès) exigent son mot de passe actuel, sans limitation des essais
+  (comme sur `/profil`, DT-046).
 
 ## Références
 
+- Décisions : [DF-021](../decisions/decisions-fonctionnelles.md) et
+  [DT-062](../decisions/decisions-techniques.md) (comptes sans identifiants,
+  liens parent ↔ enfant).
 - Décisions techniques : [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1)
   (auth maison, identité obligatoire, parcours en deux temps),
   [DT-006](../decisions/decisions-techniques.md#dt-006-rgpd-et-localisation--tout-en-ue-autorisation-côté-serveur)
@@ -451,4 +507,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-11-14
+2026-11-20

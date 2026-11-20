@@ -1,7 +1,7 @@
 <!-- "Mon profil" page (/profil, design pages-mon-profil): on the left, the
-     editable identity, email and guardian contacts (one save, status bar at
-     the bottom); on the right, the club information and the password block.
-     One column in compact, in the same order. -->
+     editable identity and email (one save, status bar at the bottom); on the
+     right, the club information and the password block. One column in
+     compact, in the same order. -->
 <app-page width="wide" kicker="Mon compte" heading="Mon profil">
   @if (loadFailed()) {
   <div
@@ -75,6 +75,11 @@
               <mat-error>La date de naissance est obligatoire.</mat-error>
               } @else if (form.controls.birthDate.hasError('birthDate')) {
               <mat-error>Date invalide : date réelle, non future.</mat-error>
+              } @else if (form.controls.birthDate.hasError('hasChildren')) {
+              <mat-error
+                >Vous avez des enfants reliés : votre compte ne peut pas devenir
+                mineur.</mat-error
+              >
               }
             </mat-form-field>
           </div>
@@ -127,137 +132,6 @@
           }
         </section>
 
-        @if (p.minor) {
-        <section
-          class="profile__section"
-          data-testid="guardians"
-          formArrayName="guardians"
-        >
-          <div class="profile__section-head">
-            <h2 class="profile__title">Contacts parents</h2>
-            <span class="profile__optional">Facultatif · 2 au maximum</span>
-          </div>
-          <p class="profile__notice">
-            Ces coordonnées permettent au club de joindre un parent ou un
-            responsable légal en cas de besoin. Pour l'instant, elles ne sont
-            visibles que par vous sur cette page. Elles sont effacées
-            automatiquement à vos 18 ans. Pour toute question sur ces données,
-            adressez-vous au bureau du club.
-          </p>
-          @for (guardian of form.controls.guardians.controls; track guardian;
-          let i = $index) {
-          <div
-            class="profile__guardian"
-            role="group"
-            [attr.aria-labelledby]="'guardian-title-' + i"
-            [formGroupName]="i"
-            data-testid="guardian"
-          >
-            <div class="profile__guardian-head">
-              <h3 class="profile__guardian-title" [id]="'guardian-title-' + i">
-                Contact {{ i + 1 }}
-              </h3>
-              <button
-                mat-button
-                type="button"
-                class="profile__remove"
-                data-testid="remove-guardian"
-                [attr.aria-label]="'Retirer le contact ' + (i + 1)"
-                (click)="removeGuardian(i)"
-              >
-                <mat-icon>delete</mat-icon>
-                Retirer
-              </button>
-            </div>
-            @if (isCollapsed(guardian)) { @let line = summary(guardian);
-            <button
-              type="button"
-              class="profile__summary"
-              [attr.aria-label]="'Modifier le contact ' + (i + 1) + ' : ' + line.name"
-              data-testid="guardian-summary"
-              (click)="expand(guardian)"
-            >
-              <span class="profile__summary-name">{{ line.name }}</span>
-              <span class="profile__summary-contact">{{ line.contact }}</span>
-            </button>
-            } @else {
-            <div class="profile__row profile__row--guardian">
-              <mat-form-field appearance="outline">
-                <mat-label>Prénom</mat-label>
-                <input
-                  matInput
-                  formControlName="firstName"
-                  [attr.autocomplete]="'section-guardian' + i + ' given-name'"
-                />
-                @if (guardian.controls.firstName.hasError('required')) {
-                <mat-error>Le prénom est obligatoire.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Nom</mat-label>
-                <input
-                  matInput
-                  formControlName="lastName"
-                  [attr.autocomplete]="'section-guardian' + i + ' family-name'"
-                />
-                @if (guardian.controls.lastName.hasError('required')) {
-                <mat-error>Le nom est obligatoire.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Téléphone</mat-label>
-                <input
-                  matInput
-                  type="tel"
-                  formControlName="phone"
-                  [attr.autocomplete]="'section-guardian' + i + ' tel'"
-                  placeholder="06 12 34 56 78"
-                />
-                @if (guardian.controls.phone.hasError('phone')) {
-                <mat-error>Numéro de téléphone invalide.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Email</mat-label>
-                <input
-                  matInput
-                  type="email"
-                  formControlName="email"
-                  [attr.autocomplete]="'section-guardian' + i + ' email'"
-                />
-                @if (guardian.controls.email.hasError('email')) {
-                <mat-error>Format d'email invalide.</mat-error>
-                }
-              </mat-form-field>
-            </div>
-            @let unreachable = guardian.hasError('phoneOrEmail') &&
-            (guardian.dirty || guardian.touched);
-            <p
-              class="profile__guardian-hint"
-              [class.profile__guardian-hint--error]="unreachable"
-              [attr.role]="unreachable ? 'alert' : null"
-              data-testid="guardian-hint"
-            >
-              @if (unreachable) { Indiquez un téléphone ou un email. } @else {
-              Téléphone ou email : au moins l'un des deux. }
-            </p>
-            }
-          </div>
-          } @if (form.controls.guardians.length < maxGuardians) {
-          <button
-            mat-button
-            type="button"
-            class="profile__add"
-            data-testid="add-guardian"
-            (click)="addGuardian()"
-          >
-            <mat-icon>add</mat-icon>
-            Ajouter un contact
-          </button>
-          }
-        </section>
-        }
-
         <div
           class="profile__footer"
           [class.profile__footer--dirty]="!form.pristine"
@@ -280,11 +154,22 @@
     </mat-card>
 
     <div class="profile__side">
+      @if (p.parents.length > 0) {
+      <app-profile-parents [parents]="p.parents" />
+      }
       <app-profile-club-info [profile]="p" />
       <app-password-change />
     </div>
   </div>
-  } @else {
+  @if (!p.minor) {
+  <app-profile-children
+    class="profile__children"
+    [children]="p.children"
+    [parent]="{ firstName: p.firstName, lastName: p.lastName }"
+    (saved)="upsertChild($event)"
+    (changed)="refreshChildren()"
+  />
+  } } @else {
   <div class="profile__skeleton" role="status" aria-busy="true">
     <span class="profile__sr-only">Chargement du profil…</span>
     <span class="profile__bone profile__bone--title"></span>

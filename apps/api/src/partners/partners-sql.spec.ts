@@ -1,25 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { PartnerRepository } from './partners';
-
-/**
- * Runs the real repository queries against a real SQLite database built from
- * the real `migrations/` files: the fake D1 re-implements them, so it cannot
- * detect a change to migration 0016, to the display order or to the position
- * arithmetic (DT-058).
- */
-const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
-
-function migratedDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    db.exec(readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8'));
-  }
-  return db;
-}
+import { migratedDatabase } from '../testing/sqlite-d1';
 
 /** Concurrent writes played between the repository's statements. */
 interface ConcurrentWrites {
@@ -71,6 +52,12 @@ interface Row {
   position: number;
 }
 
+/**
+ * Runs the real repository queries against a real SQLite database built from
+ * the real `migrations/` files: the fake D1 re-implements them, so it cannot
+ * detect a change to migration 0016, to the display order or to the position
+ * arithmetic (DT-058).
+ */
 describe('migration 0016 et PartnerRepository — SQL réel sur les migrations réelles', () => {
   let db: DatabaseSync;
 

@@ -1,25 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { seriesOccurrences } from '@pumas/shared-contracts';
 import { EventRepository } from './events';
-
-/**
- * Runs the real series statements against a real SQLite database built from
- * the real `migrations/` files: the fake D1 re-implements them, so it cannot
- * detect an error in their `json_each` or date arithmetic (DT-053).
- */
-const MIGRATIONS_DIR = new URL('../../../../migrations/', import.meta.url);
-
-function migratedDatabase(): DatabaseSync {
-  const db = new DatabaseSync(':memory:');
-  const files = readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-  for (const file of files) {
-    db.exec(readFileSync(new URL(file, MIGRATIONS_DIR), 'utf8'));
-  }
-  return db;
-}
+import { migratedDatabase } from '../testing/sqlite-d1';
 
 /** The part of the D1 API that the series writes use, over real statements. */
 function asD1(db: DatabaseSync): D1Database {
@@ -65,6 +47,11 @@ const TRAINING = {
   isPrivate: true,
 } as const;
 
+/**
+ * Runs the real series statements against a real SQLite database built from
+ * the real `migrations/` files: the fake D1 re-implements them, so it cannot
+ * detect an error in their `json_each` or date arithmetic (DT-053).
+ */
 describe('séries d’entraînements — requêtes réelles sur les migrations réelles', () => {
   let db: DatabaseSync;
   let events: EventRepository;

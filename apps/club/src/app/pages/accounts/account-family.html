@@ -1,0 +1,107 @@
+<!-- account-family.html -->
+@if (showParents()) {
+<section
+  class="account-family__zone"
+  aria-labelledby="account-family-parents"
+  data-testid="parents"
+>
+  <h3 id="account-family-parents" class="account-family__title">
+    <mat-icon aria-hidden="true">family_restroom</mat-icon>Parents
+  </h3>
+  <ul class="account-family__people">
+    @for (parent of parents(); track parent.id) {
+    <li class="account-family__person" data-testid="parent">
+      <mat-icon aria-hidden="true">person</mat-icon>
+      <div class="account-family__main">
+        <span class="account-family__name"
+          >{{ parent.firstName }} {{ parent.lastName }}</span
+        >
+        <span class="account-family__sub"
+          >{{ parent.email ?? 'Sans accès' }}</span
+        >
+      </div>
+      <button
+        mat-button
+        type="button"
+        class="account-family__unlink"
+        data-testid="unlink-parent"
+        [disabled]="lastParentLocked()"
+        [disabledInteractive]="true"
+        [matTooltip]="
+          lastParentLocked() ? 'Dernier parent d’un compte sans accès' : ''
+        "
+        (click)="unlink(parent)"
+      >
+        <mat-icon>link_off</mat-icon>Délier @if (lastParentLocked()) {
+        <mat-icon iconPositionEnd aria-hidden="true">info</mat-icon>
+        }
+      </button>
+    </li>
+    } @empty {
+    <li class="account-family__empty">Aucun parent relié.</li>
+    }
+  </ul>
+  @if (canLink()) {
+  <mat-form-field appearance="outline" class="account-family__search">
+    <mat-label>Relier un parent</mat-label>
+    <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+    <input
+      matInput
+      data-testid="parent-search"
+      autocomplete="off"
+      placeholder="Nom, prénom ou email d’un majeur"
+      [matAutocomplete]="parentOptions"
+      [value]="query()"
+      [disabled]="linking()"
+      (input)="query.set($any($event.target).value)"
+    />
+    <mat-autocomplete
+      #parentOptions="matAutocomplete"
+      [displayWith]="clearInput"
+      (optionSelected)="link($event.option.value)"
+    >
+      @for (candidate of candidates(); track candidate.id) {
+      <mat-option [value]="candidate">
+        <span class="account-family__option"
+          ><span
+            ><strong>{{ candidate.lastName }}</strong> {{ candidate.firstName
+            }}</span
+          ><small>{{ candidate.email }} · {{ candidate.age }} ans</small></span
+        >
+      </mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+  @if (linkError(); as message) {
+  <p class="account-family__error" role="alert" data-testid="link-error">
+    {{ message }}
+  </p>
+  } }
+</section>
+} @if (children().length > 0) {
+<section
+  class="account-family__zone"
+  aria-labelledby="account-family-children"
+  data-testid="children"
+>
+  <h3 id="account-family-children" class="account-family__title">
+    <mat-icon aria-hidden="true">escalator_warning</mat-icon>Enfants
+  </h3>
+  <ul class="account-family__people">
+    @for (child of children(); track child.id) {
+    <li class="account-family__person" data-testid="child">
+      <mat-icon aria-hidden="true">person</mat-icon>
+      <div class="account-family__main">
+        <span class="account-family__name"
+          >{{ child.firstName }} {{ child.lastName }}
+          <em>· {{ child.age }} ans</em></span
+        >
+        <span class="account-family__sub"
+          >{{ child.email ?? 'Sans accès' }}</span
+        >
+      </div>
+    </li>
+    }
+  </ul>
+</section>
+}

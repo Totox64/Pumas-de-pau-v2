@@ -13,7 +13,12 @@ import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { readSessionCookie, setSessionCookie } from '../auth/cookies';
 import { createSession, destroySession } from '../auth/session';
-import { EmailAlreadyUsedError, UserRepository } from '../auth/users';
+import {
+  EmailAlreadyUsedError,
+  UserRepository,
+  hasAccess,
+} from '../auth/users';
+import { effectiveChildrenOf } from '../family/family-access';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
@@ -35,7 +40,8 @@ function parseChangePassword(body: unknown): ChangePasswordRequest | null {
  * (`session.userId`), never an id parameter (DT-006).
  *
  * `PUT /profil` checks, in this order: body validation (400), account still
- * present (401), no minor → adult birth date (403), current password when the
+ * present (401), no minor → adult birth date (403), no adult with children
+ * turned minor (409), current password when the
  * email changes (403), then email uniqueness on save (409). The password is
  * checked before uniqueness so the endpoint never reveals whether an email
  * is registered without the account's password.
@@ -58,7 +64,7 @@ export const profileRoute = new Hono<AppEnv>()
 
     const userId = c.get('session').userId;
     const existing = await new UserRepository(c.env.DB).findById(userId);
-    if (!existing) return rejectOrphanedSession(c);
+    if (!existing || !hasAccess(existing)) return rejectOrphanedSession(c);
 
     const now = new Date();
     const minorAfter = isMinorAt(input.birthDate, now);
@@ -68,6 +74,18 @@ export const profileRoute = new Hono<AppEnv>()
         403,
         AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN,
         'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
+      );
+
+    if (
+      minorAfter &&
+      !isMinorAt(existing.birthDate, now) &&
+      (await effectiveChildrenOf(c.env.DB, userId, now)).length > 0
+    )
+      return error(
+        c,
+        409,
+        AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN,
+        'Vous avez des enfants reliés : votre compte ne peut pas devenir mineur.',
       );
 
     if (
@@ -84,11 +102,12 @@ export const profileRoute = new Hono<AppEnv>()
 
     const { firstName, lastName, birthDate, email } = input;
     try {
-      await new ProfileRepository(c.env.DB).saveProfile(
-        userId,
-        { firstName, lastName, birthDate, email },
-        minorAfter ? input.guardians : [],
-      );
+      await new ProfileRepository(c.env.DB).saveProfile(userId, {
+        firstName,
+        lastName,
+        birthDate,
+        email,
+      });
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError)
         return error(
@@ -123,7 +142,7 @@ export const profileRoute = new Hono<AppEnv>()
 
     const userId = c.get('session').userId;
     const existing = await new UserRepository(c.env.DB).findById(userId);
-    if (!existing) return rejectOrphanedSession(c);
+    if (!existing || !hasAccess(existing)) return rejectOrphanedSession(c);
     if (!(await verifyPassword(input.currentPassword, existing.password)))
       return error(
         c,
@@ -141,7 +160,7 @@ export const profileRoute = new Hono<AppEnv>()
     // (new generation) replaces the current one.
     const users = new UserRepository(c.env.DB);
     const fresh = await users.findById(userId);
-    if (!fresh) return rejectOrphanedSession(c);
+    if (!fresh || !hasAccess(fresh)) return rejectOrphanedSession(c);
     // `requireAuth` guarantees a valid cookie, hence a session id.
     const oldSessionId = await readSessionCookie(c);
     await setSessionCookie(c, await createSession(c.env.SESSIONS, fresh));

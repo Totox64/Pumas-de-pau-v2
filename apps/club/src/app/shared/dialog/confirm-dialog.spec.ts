@@ -304,6 +304,84 @@ describe('ConfirmDialog', () => {
   });
 });
 
+describe('ConfirmDialog — mot de passe', () => {
+  const type = (
+    fixture: { detectChanges(): void },
+    el: HTMLElement,
+    value: string,
+  ) => {
+    const input = el.querySelector(
+      '[data-testid="confirm-password"]',
+    ) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  it('avec passwordLabel, le bouton attend une saisie', () => {
+    const { fixture, el, button } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      passwordLabel: 'Votre mot de passe',
+    });
+    const input = el.querySelector(
+      '[data-testid="confirm-password"]',
+    ) as HTMLInputElement;
+
+    expect(input.type).toBe('password');
+    expect(input.getAttribute('autocomplete')).toBe('current-password');
+    expect(input.hasAttribute('cdkfocusinitial')).toBe(true);
+    expect(el.textContent).toContain('Votre mot de passe');
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(false);
+    expect(button('confirm').disabled).toBe(true);
+    type(fixture, el, 'secret');
+    expect(button('confirm').disabled).toBe(false);
+  });
+
+  it('l’action reçoit le mot de passe saisi', () => {
+    const action = vi.fn((_password: string) => of(null));
+    const { fixture, el, button, close } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      passwordLabel: 'Votre mot de passe',
+      action,
+    });
+    type(fixture, el, 'secret');
+
+    button('confirm').click();
+    expect(action).toHaveBeenCalledWith('secret');
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('un refus garde le dialogue ouvert et la saisie', () => {
+    const { fixture, el, button, close } = setup({
+      title: 'T',
+      confirmLabel: 'OK',
+      passwordLabel: 'Votre mot de passe',
+      action: () => throwError(() => new Error('403')),
+    });
+    type(fixture, el, 'secret');
+
+    button('confirm').click();
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    const input = el.querySelector(
+      '[data-testid="confirm-password"]',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('secret');
+    expect(button('confirm').disabled).toBe(false);
+  });
+
+  it('sans passwordLabel, rien ne change', () => {
+    const { el, button } = setup({ title: 'T', confirmLabel: 'OK' });
+
+    expect(el.querySelector('[data-testid="confirm-password"]')).toBeNull();
+    expect(button('confirm').disabled).toBe(false);
+    expect(button('cancel').hasAttribute('cdkfocusinitial')).toBe(true);
+  });
+});
+
 describe('ConfirmDialog — cadre', () => {
   const closeButton = (el: HTMLElement) =>
     el.querySelector('[data-testid="dialog-close"]') as HTMLButtonElement;

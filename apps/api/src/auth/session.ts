@@ -1,5 +1,5 @@
 import { isRole, type Role } from '@pumas/shared-contracts';
-import type { UserRecord } from './users';
+import type { AccessUserRecord } from './users';
 
 /**
  * Sessions in **KV** (DT-004/005). A session **freezes the roles at login**:
@@ -35,7 +35,7 @@ function base64Url(bytes: Uint8Array): string {
 /** Creates a session (frozen roles and generation). */
 export async function createSession(
   kv: KVNamespace,
-  user: UserRecord,
+  user: AccessUserRecord,
 ): Promise<string> {
   const sessionId = base64Url(
     crypto.getRandomValues(new Uint8Array(SESSION_ID_BYTES)),

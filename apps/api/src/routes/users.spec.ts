@@ -4,11 +4,15 @@ import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
-import { UserRepository } from '../auth/users';
+import { UserRepository, hasAccess } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
-import { ProfileRepository } from '../profile/profile-repository';
-import type { Role, UpdateAccountRequest } from '@pumas/shared-contracts';
+import type {
+  AccountDto,
+  Role,
+  UpdateAccountRequest,
+} from '@pumas/shared-contracts';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 
 function harness() {
   const app = createApp();
@@ -108,48 +112,6 @@ describe('/users — accès', () => {
 });
 
 describe('PUT /users/:id', () => {
-  async function seedMinorWithGuardian(h: ReturnType<typeof harness>) {
-    const minor = await seed(h.repo, 'minor@x.fr', []);
-    const profile = new ProfileRepository(h.db as unknown as D1Database);
-    await profile.saveProfile(
-      minor,
-      {
-        firstName: 'Sophie',
-        lastName: 'Bidegain',
-        birthDate: '2015-01-01',
-        email: 'minor@x.fr',
-      },
-      [{ firstName: 'Anne', lastName: 'B', phone: '0600000000', email: null }],
-    );
-    return { minor, profile };
-  }
-
-  it('efface les contacts quand le bureau rend le compte majeur', async () => {
-    const h = harness();
-    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
-    const { minor, profile } = await seedMinorWithGuardian(h);
-    const admin = await loginAs(h, 'admin@x.fr');
-    const res = await admin(
-      `/api/users/${minor}`,
-      json('PUT', { ...BASE, birthDate: '1990-01-01' }),
-    );
-    expect(res.status).toBe(200);
-    expect(await profile.guardiansOf(minor)).toEqual([]);
-  });
-
-  it('garde les contacts quand le compte reste mineur', async () => {
-    const h = harness();
-    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
-    const { minor, profile } = await seedMinorWithGuardian(h);
-    const admin = await loginAs(h, 'admin@x.fr');
-    const res = await admin(
-      `/api/users/${minor}`,
-      json('PUT', { ...BASE, birthDate: '2015-06-01' }),
-    );
-    expect(res.status).toBe(200);
-    expect(await profile.guardiansOf(minor)).toHaveLength(1);
-  });
-
   it('remplace tous les champs éditables (200)', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
@@ -334,7 +296,8 @@ describe('PUT /users/:id', () => {
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', ['coach']);
     const staleRecord = await h.repo.findById(target);
-    if (!staleRecord) throw new Error('missing user');
+    if (!staleRecord || !hasAccess(staleRecord))
+      throw new Error('missing user');
     const admin = await loginAs(h, 'admin@x.fr');
 
     expect(
@@ -605,6 +568,80 @@ describe('/users — périmètre officiel-admin', () => {
     };
     expect(body.account.roles).toEqual(['officiel', 'officiel-admin']);
     expect(body.account.diplomas).toEqual([]);
+  });
+});
+
+async function seedWithoutAccess(
+  h: ReturnType<typeof harness>,
+  roles: Role[],
+): Promise<string> {
+  const id = await seed(h.repo, 'noaccess@x.fr', roles);
+  const row = h.db.users.find((r) => r.id === id);
+  if (!row) throw new Error('row not found');
+  row.email = null;
+  row.password_hash = null;
+  row.password_salt = null;
+  row.password_iterations = null;
+  return id;
+}
+
+describe('comptes sans accès (DF-021)', () => {
+  it('GET /users sert email null pour un compte sans accès', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin('/api/users');
+    const body = (await res.json()) as {
+      accounts: { id: string; email: string | null }[];
+    };
+    expect(body.accounts.find((a) => a.id === id)?.email).toBeNull();
+  });
+
+  it('un bureau-admin sans accès ne protège pas le dernier admin', async () => {
+    const h = harness();
+    const caller = await seed(h.repo, 'caller@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 'target@x.fr', ['bureau-admin']);
+    await seedWithoutAccess(h, ['bureau-admin']);
+    const cli = await loginAs(h, 'caller@x.fr');
+    // the caller's session still carries the role, the database no longer does
+    await h.repo.updateAccount(caller, { ...BASE, roles: [] });
+
+    const demote = await cli(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: [] }),
+    );
+    expect(demote.status).toBe(409);
+    await expect(demote.json()).resolves.toEqual({
+      error: { code: 'LAST_ADMIN_FORBIDDEN', message: expect.any(String) },
+    });
+    const del = await cli(`/api/users/${target}`, { method: 'DELETE' });
+    expect(del.status).toBe(409);
+  });
+
+  it('supprimer un bureau-admin sans accès reste permis', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, ['bureau-admin']);
+    const admin = await loginAs(h, 'admin@x.fr');
+    expect((await admin(`/api/users/${id}`, { method: 'DELETE' })).status).toBe(
+      204,
+    );
+  });
+
+  it('POST password-reset-link sur un compte sans accès', async () => {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const id = await seedWithoutAccess(h, []);
+    const admin = await loginAs(h, 'admin@x.fr');
+    const res = await admin(`/api/users/${id}/password-reset-link`, {
+      method: 'POST',
+    });
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'ACCOUNT_WITHOUT_ACCESS', message: expect.any(String) },
+    });
+    expect(h.db.passwordResetLinks).toHaveLength(0);
   });
 });
 
@@ -1018,5 +1055,160 @@ describe('état de réinitialisation dans la liste des comptes (DF-020)', () => 
       states.mockRestore();
       stateFor.mockRestore();
     }
+  });
+});
+
+describe('liens familiaux côté bureau', () => {
+  async function admin(h: ReturnType<typeof harness>) {
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    return loginAs(h, 'admin@x.fr');
+  }
+
+  it('GET /users porte les liens effectifs des deux côtés', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    await seedAccount(h.db, { id: 'adult', birthDate: yearsAgo(30) });
+    seedLink(h.db, 'kid', 'parent');
+    seedLink(h.db, 'adult', 'parent');
+    const res = await cli('/api/users');
+    const { accounts } = (await res.json()) as { accounts: AccountDto[] };
+    const by = (id: string) => accounts.find((a) => a.id === id);
+    expect(by('kid')?.parentIds).toEqual(['parent']);
+    expect(by('parent')?.childIds).toEqual(['kid']);
+    expect(by('adult')?.parentIds).toEqual([]);
+  });
+
+  it('refuse de rendre mineur un compte qui a des enfants', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    seedLink(h.db, 'kid', 'parent');
+    const res = await cli(
+      '/api/users/parent',
+      json('PUT', { ...BASE, birthDate: yearsAgo(15) }),
+    );
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      error: { code: 'HAS_CHILDREN_FORBIDDEN', message: expect.any(String) },
+    });
+  });
+
+  it('refuse de supprimer le seul parent d’un compte sans accès, en le nommant', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, {
+      id: 'noacc',
+      firstName: 'Lola',
+      lastName: 'Martin',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    await seedAccount(h.db, {
+      id: 'withacc',
+      firstName: 'Zoe',
+      lastName: 'Durand',
+      birthDate: yearsAgo(16),
+    });
+    seedLink(h.db, 'noacc', 'parent');
+    seedLink(h.db, 'withacc', 'parent');
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(body.error).toEqual({
+      code: 'SOLE_PARENT_FORBIDDEN',
+      message:
+        'Seul parent de Lola Martin (sans accès). Supprimez Lola ou reliez-lui un autre parent d’abord.',
+    });
+  });
+
+  it('le refus du seul parent de plusieurs comptes les nomme tous', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    for (const [id, firstName] of [
+      ['hugo', 'Hugo'],
+      ['lea', 'Léa'],
+      ['nina', 'Nina'],
+    ]) {
+      await seedAccount(h.db, {
+        id,
+        firstName,
+        lastName: 'Etcheverry',
+        birthDate: yearsAgo(10),
+        email: null,
+      });
+      seedLink(h.db, id, 'parent');
+    }
+
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toBe(
+      'Seul parent de Nina Etcheverry, Léa Etcheverry et Hugo Etcheverry (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.',
+    );
+  });
+
+  it('le contrôle du seul parent tient sous le plafond D1 avec dix enfants sans accès', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    for (let i = 0; i < 10; i++) {
+      await seedAccount(h.db, {
+        id: `kid${i}`,
+        birthDate: yearsAgo(10),
+        email: null,
+      });
+      seedLink(h.db, `kid${i}`, 'parent');
+    }
+    // D1 caps the queries of one invocation (50 on the free tier, DT-002).
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/users/parent', { method: 'DELETE' });
+
+    expect(res.status).toBe(409);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(50);
+  });
+
+  it('supprimer un parent d’enfants avec accès retire seulement ses liens', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(h.db, { id: 'withacc', birthDate: yearsAgo(16) });
+    seedLink(h.db, 'withacc', 'parent');
+    expect((await cli('/api/users/parent', { method: 'DELETE' })).status).toBe(
+      204,
+    );
+    const { accounts } = (await (await cli('/api/users')).json()) as {
+      accounts: AccountDto[];
+    };
+    const kid = accounts.find((a) => a.id === 'withacc');
+    expect(kid?.parentIds).toEqual([]);
+  });
+
+  it('le bureau supprime un compte sans accès', async () => {
+    const h = harness();
+    const cli = await admin(h);
+    await seedAccount(h.db, {
+      id: 'kid',
+      birthDate: yearsAgo(10),
+      email: null,
+    });
+    expect((await cli('/api/users/kid', { method: 'DELETE' })).status).toBe(
+      204,
+    );
   });
 });

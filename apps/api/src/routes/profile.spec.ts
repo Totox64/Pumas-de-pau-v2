@@ -1,12 +1,15 @@
+import { vi } from 'vitest';
 import type { ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
-import { UserRepository } from '../auth/users';
+import { UserRepository, hasAccess } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
+import { seedAccount, seedLink } from '../testing/family-seed';
+import { yearsAgo as seedYearsAgo } from '../testing/family-seed';
 
 function harness() {
   const app = createApp();
@@ -65,13 +68,186 @@ function yearsAgo(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-const guardianRow = (userId: string) => ({
-  user_id: userId,
-  position: 0,
-  first_name: 'Paul',
-  last_name: 'Bidegain',
-  phone: '0612345678',
-  email: null,
+describe('GET /profil : famille', () => {
+  it('GET /profil d’un majeur liste ses enfants, le plus récent d’abord', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(40));
+    await seedAccount(h.db, {
+      id: 'older',
+      firstName: 'Ana',
+      birthDate: seedYearsAgo(10),
+    });
+    await seedAccount(h.db, {
+      id: 'younger',
+      firstName: 'Bea',
+      birthDate: seedYearsAgo(5),
+    });
+    seedLink(h.db, 'older', id);
+    seedLink(h.db, 'younger', id);
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.children.map((c) => c.id)).toEqual(['younger', 'older']);
+    expect(profile.parents).toEqual([]);
+  });
+
+  it('GET /profil ne liste pas l’enfant majeur avec accès', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(50));
+    await seedAccount(h.db, { id: 'grown', birthDate: seedYearsAgo(25) });
+    seedLink(h.db, 'grown', id);
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.children).toEqual([]);
+  });
+
+  it('GET /profil d’un mineur relié nomme ses parents', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(14));
+    await seedAccount(h.db, {
+      id: 'mum',
+      firstName: 'Marie',
+      lastName: 'Bidegain',
+      birthDate: seedYearsAgo(44),
+    });
+    seedLink(h.db, id, 'mum');
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.parents).toEqual([
+      { firstName: 'Marie', lastName: 'Bidegain' },
+    ]);
+    expect(profile.children).toEqual([]);
+  });
+
+  it('GET /profil d’un majeur ne nomme plus ses parents', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(30));
+    await seedAccount(h.db, { id: 'mum', birthDate: seedYearsAgo(60) });
+    seedLink(h.db, id, 'mum');
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.parents).toEqual([]);
+  });
+});
+
+/**
+ * D1 caps the queries of one invocation (50 on the free tier, DT-002): the
+ * family must cost the same whatever the number of children.
+ */
+describe('/profil : requêtes D1 bornées', () => {
+  const D1_QUERY_LIMIT = 50;
+
+  /** A parent with ten minors, each with a category, a team and a second parent. */
+  async function tenChildren(h: ReturnType<typeof harness>): Promise<string> {
+    const id = await seed(h, seedYearsAgo(40));
+    h.db.categories.push({
+      id: 'c1',
+      name: 'U12',
+      created_at: '',
+      updated_at: '',
+    });
+    h.db.teams.push({
+      id: 't1',
+      category_id: 'c1',
+      name: 'U12 mixte',
+      created_at: '',
+      updated_at: '',
+    });
+    for (let i = 0; i < 10; i++) {
+      await seedAccount(h.db, { id: `kid${i}`, birthDate: seedYearsAgo(10) });
+      await seedAccount(h.db, {
+        id: `other${i}`,
+        firstName: `Autre${i}`,
+        birthDate: seedYearsAgo(40),
+      });
+      const kid = h.db.users.find((u) => u.id === `kid${i}`);
+      if (kid) kid.category_id = 'c1';
+      h.db.userTeams.push({ user_id: `kid${i}`, team_id: 't1' });
+      seedLink(h.db, `kid${i}`, `other${i}`);
+      seedLink(h.db, `kid${i}`, id);
+    }
+    return id;
+  }
+
+  it('GET /profil d’un parent de dix enfants à deux parents', async () => {
+    const h = harness();
+    await tenChildren(h);
+    const cli = await login(h);
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/profil');
+
+    expect(res.status).toBe(200);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    const { profile } = (await res.json()) as ProfileResponse;
+    expect(profile.children).toHaveLength(10);
+    expect(profile.children[0]).toMatchObject({
+      category: { id: 'c1', name: 'U12' },
+      teams: [{ id: 't1', name: 'U12 mixte' }],
+      otherParent: { firstName: 'Autre9', lastName: 'Nom' },
+    });
+  });
+
+  it('PUT /profil d’un parent de dix enfants à deux parents', async () => {
+    const h = harness();
+    await tenChildren(h);
+    const cli = await login(h);
+    const prepare = vi.spyOn(h.db, 'prepare');
+
+    const res = await cli('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: seedYearsAgo(41),
+        email: 'sophie@x.fr',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(prepare.mock.calls.length).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+  });
+});
+
+describe('PUT /profil : enfants', () => {
+  it('PUT /profil refuse de rendre mineur un compte qui a des enfants', async () => {
+    const h = harness();
+    const adultBirthDate = seedYearsAgo(40);
+    const id = await seed(h, adultBirthDate);
+    await seedAccount(h.db, { id: 'kid', birthDate: seedYearsAgo(8) });
+    seedLink(h.db, 'kid', id);
+    const res = await (
+      await login(h)
+    )('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: seedYearsAgo(15),
+        email: 'sophie@x.fr',
+      }),
+    });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'HAS_CHILDREN_FORBIDDEN',
+    );
+    expect(h.db.users.find((u) => u.id === id)?.birth_date).toBe(
+      adultBirthDate,
+    );
+  });
 });
 
 describe('GET /profil', () => {
@@ -95,7 +271,6 @@ describe('GET /profil', () => {
       category: null,
       teams: [],
       diplomas: [],
-      guardians: [],
       minor: false,
     });
   });
@@ -147,36 +322,6 @@ describe('GET /profil', () => {
     expect(byCode['AJ'].validity).toBe('missing-date');
   });
 
-  it('masque les contacts d’un majeur, renvoie ceux d’un mineur', async () => {
-    const adult = harness();
-    const adultId = await seed(adult);
-    adult.db.userGuardians.push(guardianRow(adultId));
-    const a = (await (
-      await (
-        await login(adult)
-      )('/api/profil')
-    ).json()) as ProfileResponse;
-    expect(a.profile.guardians).toEqual([]);
-
-    const minor = harness();
-    const minorId = await seed(minor, yearsAgo(12));
-    minor.db.userGuardians.push(guardianRow(minorId));
-    const m = (await (
-      await (
-        await login(minor)
-      )('/api/profil')
-    ).json()) as ProfileResponse;
-    expect(m.profile.minor).toBe(true);
-    expect(m.profile.guardians).toEqual([
-      {
-        firstName: 'Paul',
-        lastName: 'Bidegain',
-        phone: '0612345678',
-        email: null,
-      },
-    ]);
-  });
-
   it('401 si le compte a été supprimé après la connexion', async () => {
     const h = harness();
     await seed(h);
@@ -192,6 +337,21 @@ describe('GET /profil', () => {
   });
 });
 
+describe('GET /profil — compte sans accès', () => {
+  it('GET /profil répond 401 pour un compte sans accès', async () => {
+    const h = harness();
+    await seed(h);
+    const cli = await login(h);
+    const row = h.db.users[0];
+    row.email = null;
+    row.password_hash = null;
+    row.password_salt = null;
+    row.password_iterations = null;
+    const res = await cli('/api/profil');
+    expect(res.status).toBe(401);
+  });
+});
+
 describe('PUT /profil', () => {
   const adultBirthDate = '1987-07-02';
   const body = (overrides: Record<string, unknown> = {}) => ({
@@ -199,15 +359,8 @@ describe('PUT /profil', () => {
     lastName: 'Bidegain',
     birthDate: adultBirthDate,
     email: 'sophie@x.fr',
-    guardians: [],
     ...overrides,
   });
-  const contact = {
-    firstName: 'Paul',
-    lastName: 'Bidegain',
-    phone: '0612345678',
-    email: null,
-  };
 
   function put(
     cli: ReturnType<ReturnType<typeof harness>['client']>,
@@ -368,47 +521,7 @@ describe('PUT /profil', () => {
     expect(h.db.users[0].birth_date).toBe(minorBirthDate);
   });
 
-  it('majeur qui se déclare mineur avec un contact : 200, contact enregistré', async () => {
-    const h = harness();
-    const id = await seed(h);
-    const res = await put(
-      await login(h),
-      body({ birthDate: yearsAgo(14), guardians: [contact] }),
-    );
-    expect(res.status).toBe(200);
-    const { profile } = (await res.json()) as ProfileResponse;
-    expect(profile.minor).toBe(true);
-    expect(profile.guardians).toEqual([contact]);
-    expect(h.db.userGuardians).toEqual([
-      {
-        user_id: id,
-        position: 1,
-        first_name: 'Paul',
-        last_name: 'Bidegain',
-        phone: '0612345678',
-        email: null,
-      },
-    ]);
-  });
-
-  it('majeur qui envoie des contacts : 200, aucun contact enregistré', async () => {
-    const h = harness();
-    const id = await seed(h);
-    h.db.userGuardians.push(guardianRow(id));
-    const res = await put(await login(h), body({ guardians: [contact] }));
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as ProfileResponse).profile.guardians).toEqual(
-      [],
-    );
-    expect(h.db.userGuardians).toEqual([]);
-  });
-
   it.each([
-    ['3 contacts', { guardians: [contact, contact, contact] }],
-    [
-      'contact sans téléphone ni email',
-      { guardians: [{ ...contact, phone: null }] },
-    ],
     ['prénom vide', { firstName: ' ' }],
     ['currentPassword non-chaîne', { currentPassword: 42 }],
   ])('400 VALIDATION_ERROR : %s', async (_label, overrides) => {
@@ -488,7 +601,8 @@ describe('PUT /profil/mot-de-passe', () => {
     const h = harness();
     const id = await seed(h);
     const staleRecord = await h.repo.findById(id);
-    if (!staleRecord) throw new Error('missing user');
+    if (!staleRecord || !hasAccess(staleRecord))
+      throw new Error('missing user');
     const a = await login(h);
     const res = await put(a, {
       currentPassword: 'password123',

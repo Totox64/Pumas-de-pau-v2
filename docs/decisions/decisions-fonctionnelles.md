@@ -79,13 +79,15 @@ pas l'historique du raisonnement.
   match, réponse, verrouillage — DF-007) ; les champs adversaire / score restent à venir.
 
 ### [DF-004] Droits RGPD au MVP : exercice des droits par process manuel
-- 2026-08-16 · actée · liens : DF-001, DT-006
+- 2026-08-16 · actée · liens : DF-001, DF-021, DT-006
 - **Décision** : le **cloisonnement d'accès** aux données de mineurs reste codé
   (rôles, jamais exposé en `public`). L'**exercice des droits** (accès /
   suppression) par un représentant légal est couvert au MVP par une **procédure
   manuelle du bureau, documentée**, pas par des écrans self-service (incrément
-  ultérieur). L'exigence « le club peut répondre à la demande d'un représentant
-  légal » est satisfaite par cette procédure.
+  ultérieur), sauf pour un parent relié à un compte enfant (DF-021), qui en
+  corrige et supprime lui-même le compte. L'exigence « le club peut répondre à la
+  demande d'un représentant légal » est satisfaite par cette procédure pour les
+  autres cas.
 - **Pourquoi** : socle initial saturé par le montage technique, besoin à faible
   volume, contrainte budget/effort de DF-001.
 - **Écarté** : écrans self-service au MVP (valeur/effort) ; repousser toute la
@@ -150,8 +152,8 @@ pas l'historique du raisonnement.
 ### [DF-008] Notifications push activées à la connexion
 - 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
-  notification du bureau à l'inscription (DF-009), les deux notifications du volet
-  officiels des matchs (DF-010) et la notification du bureau « mot de passe oublié » (DF-020).
+  notification du bureau à l'inscription (DF-009), celle du mineur inscrit sans parent relié
+  (DF-009), les deux notifications du volet officiels des matchs (DF-010) et la notification du bureau « mot de passe oublié » (DF-020).
   À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans message si la
   permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
   navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
@@ -169,24 +171,24 @@ pas l'historique du raisonnement.
   granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
-- 2026-10-07 · actée · liens : DF-008, DT-032, DT-038, DT-043 · arbitrage humain
-- **Décision** : chaque inscription (`POST /auth/register`) notifie en push tous les
-  comptes `bureau-admin`, hors du chemin de réponse, par la file d'envoi push (DT-043). Contenu fixe et
-  anonyme (aucun prénom, nom, email ni âge) ; le clic ouvre `/comptes` filtrée sur
-  « Sans rôle ». Environ une notification par fenêtre de 10 min, consommée seulement
-  s'il existe au moins un destinataire ; KV en échec = pas d'envoi. L'inscrit lit
-  « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
-  de la page `/en-attente`).
+- 2026-10-07 · actée · liens : DF-008, DF-021, DT-032, DT-038, DT-043 · arbitrage humain
+- **Décision** : chaque inscription (`POST /auth/register`) et chaque création d'un compte
+  enfant par un parent (DF-021) notifie en push tous les comptes `bureau-admin`, hors du chemin de
+  réponse, par la file d'envoi push (DT-043). Contenu fixe et anonyme (aucun prénom, nom, email ni
+  âge) ; le clic ouvre `/comptes` filtrée sur « Sans rôle ». Environ une notification par fenêtre de
+  10 min, consommée seulement s'il existe au moins un destinataire ; KV en échec = pas d'envoi.
+  L'inscrit lit « Le bureau est informé de votre inscription » (confirmation d'inscription, bandeau
+  de la page `/en-attente`). L'inscription d'un mineur seul ajoute une notification dédiée, fixe et
+  anonyme, avec sa propre fenêtre de 10 min et la même file ; son clic ouvre aussi `/comptes`.
 - **Pourquoi** : un compte sans rôle est invisible du bureau tant que personne n'ouvre
   la page comptes ; l'inscription étant publique, la fenêtre limite l'exposition à
   environ six pushs par heure (best effort).
 - **Écarté** : nominatif si majeur (deux variantes, calcul d'âge à l'envoi) ; ouvrir
   directement le compte concerné (dialogue vide s'il est déjà traité) ; aucune fenêtre
-  (rafale d'inscriptions = rafale de pushs) ; « a été prévenu » (réception non
-  garantie).
+  (rafale d'inscriptions = rafale de pushs) ; « a été prévenu » (réception non garantie).
 - **Impact** : un compte arrivé dans la fenêtre d'un précédent déjà traité n'est vu
   qu'au prochain passage sur `/comptes` ; `officiel-admin` n'est pas notifié (ne peut
-  pas attribuer de rôle) ; destinataires résolus au dépôt ; pas de rappel (échecs d'envoi transitoires
+  pas attribuer de rôle) ; destinataires résolus au dépôt ; pas de rappel (échecs d'envoi
   rejoués par la file, DT-043).
 
 ### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
@@ -231,23 +233,22 @@ pas l'historique du raisonnement.
   celle du match ; l'`officiel-admin` voit nom, prénom et diplômes de tous les coachs, mineurs
   compris (projection minimale, sans email ni date de naissance).
 
-### [DF-012] Profil en self-service : « Mon profil », contacts parents des mineurs
-- 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011 · arbitrage humain
+### [DF-012] Profil en self-service : « Mon profil », enfants et parents
+- 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011, DF-021 · arbitrage humain
 - **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
   menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
   Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
   Lecture seule : rôles, catégorie, équipes, licence, diplômes (périmés affichés avec leur statut).
-  Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Contacts parents, mineurs
-  seulement : 0 à 2, prénom + nom + (téléphone ou email), visibles du seul titulaire, mention
-  d'information affichée, effacés à la majorité.
-- **Pourquoi** : rendre chaque membre autonome sur ses données ; la minimisation RGPD impose de ne
-  pas garder les contacts parents d'un majeur.
+  Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Un majeur y lit la liste de ses
+  enfants reliés et peut en créer (DF-021) ; un mineur relié y lit le prénom et le nom de ses
+  parents, en lecture seule.
+- **Pourquoi** : rendre chaque membre autonome sur ses données ; le lien entre comptes
+  relie parents et enfants.
 - **Écarté** : profil d'autrui ouvert aux admins ; licence modifiable ; demande de correction ;
-  vérification d'email par lien (aucun envoi d'email dans l'appli) ; contacts visibles du bureau ou
-  des coachs ; contacts masqués mais conservés à la majorité ; édition par section.
-- **Impact** : visibilité des contacts par le bureau/coachs = spec ultérieure ; droits RGPD en
-  self-service hors périmètre (DF-004 inchangée) ; pas de téléphone ni photo du membre ; un
+  vérification d'email par lien (aucun envoi d'email dans l'appli) ; édition par section.
+- **Impact** : droits RGPD en self-service hors périmètre sauf pour le parent relié (DF-004,
+  DF-021) ; pas de téléphone ni photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
 ### [DF-013] Pas d'accueil dans l'espace club : atterrissage selon la session, rôle `joueur` retiré
@@ -365,16 +366,39 @@ pas l'historique du raisonnement.
   minutes ; le bureau nomme le dossier comme il doit se lire (DT-056).
 
 ### [DF-020] Mot de passe oublié : lien de réinitialisation remis par le bureau
-- 2026-11-14 · actée · liens : DF-008, DF-009, DT-005, DT-006, DT-059 · arbitrage humain
+- 2026-11-14 · actée · liens : DF-008, DF-009, DF-021, DT-005, DT-006, DT-059 · arbitrage humain
 - **Décision** : aucun e-mail n'est envoyé. Le membre signale son oubli depuis la connexion
   (réponse identique que le compte existe ou non). Les `bureau-admin` sont notifiés en push
   (contenu fixe et anonyme, fenêtre de 10 min) et voient le compte étiqueté dans `/comptes`. Un
-  `bureau-admin` crée pour tout compte un lien à usage unique valable 24 h, affiché une seule fois,
+  `bureau-admin` crée pour tout compte avec accès un lien à usage unique valable 24 h, affiché une seule fois,
   qu'il transmet lui-même ; il peut aussi ignorer une demande sans créer de lien. Le membre choisit
   son mot de passe puis se connecte (pas de connexion automatique, toutes ses sessions fermées).
+  Un compte sans accès n'a ni demande ni lien ; le mot de passe d'un enfant avec accès se
+  réinitialise par ce parcours, pas par son parent (DF-021). Un changement d'email ou un retrait
+  d'accès par le parent annule la demande et le lien en attente.
 - **Pourquoi** : un membre sans accès n'a aucun recours tant qu'il n'est pas connecté ; le free
   tier ne permet pas l'envoi d'e-mail.
 - **Écarté** : Brevo (service en plus) ; Cloudflare Email Sending (Workers Paid, DT-002) ; API
   Gmail (hors UE, DT-006) ; simple consigne ; connexion automatique ; trace des créations.
 - **Impact** : le bureau s'assure de l'identité du demandeur ; un `bureau-admin` peut reprendre
   n'importe quel compte, sans trace (risque accepté, pas d'élévation : DT-032).
+
+### [DF-021] Comptes enfant reliés à un compte parent
+- 2026-11-20 · actée · liens : DF-004, DF-008, DF-009, DF-012, DF-020, DT-062 · arbitrage humain
+- **Décision** : un majeur crée depuis son profil des comptes enfant mineurs, sans accès (ni email ni
+  mot de passe), sans rôle, reliés à lui ; le bureau est notifié comme pour une inscription. Un enfant
+  a deux parents au plus, un parent dix enfants au plus ; les deux parents ont les mêmes pouvoirs.
+  Le parent corrige l'identité de l'enfant mineur, lit ses informations club, donne l'accès (email +
+  mot de passe, le sien exigé), change l'email, retire l'accès, ou supprime le compte (confirmation
+  explicite) ; il ne change pas le mot de passe d'un enfant avec accès. Seul le bureau relie un compte
+  mineur existant (deux parents au plus, effet immédiat) ou délie : jamais de compte sans accès sans
+  parent, ni mineur rendu avec enfants. Un lien ne compte que si l'enfant est mineur, ou majeur sans
+  accès (qui ne peut plus qu'être doté d'un accès, ce qui efface ses liens) ; il est effacé à la
+  majorité d'un enfant avec accès. Le bureau voit une alerte sur chaque mineur non relié et reçoit une
+  notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (actée, non construite) :
+  un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent.
+- **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux.
+- **Écarté** : rôle `joueur` ou écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
+  rattachement d'un compte existant par le parent ; création d'un enfant par le bureau ; lien avec une fiche joueur.
+- **Impact** : risque accepté : le parent connaît le mot de passe qu'il a fixé tant que l'enfant ne l'a
+  pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.

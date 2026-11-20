@@ -27,6 +27,7 @@ import {
   ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
   isAccountFilter,
+  isUnlinkedMinor,
   type AccountDto,
   type AccountFilter,
   type CategoryDto,
@@ -96,6 +97,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
   styleUrl: './accounts.scss',
 })
 export class Accounts implements OnInit {
+  protected readonly isUnlinkedMinor = isUnlinkedMinor;
   protected readonly bureauBreadcrumb: readonly Crumb[] = [
     { label: 'Bureau admin', link: '/bureau-admin' },
   ];
@@ -232,7 +234,7 @@ export class Accounts implements OnInit {
 
   /** `GET /users`: initial load (`ngOnInit`) and forced reload when a dialog
    * reports that the local list is stale (account deleted in the meantime by
-   * another member — `USER_NOT_FOUND`). */
+   * another member — `USER_NOT_FOUND` — or a parent linked or unlinked). */
   private loadAccounts(): void {
     this.accountsService.list().subscribe({
       next: (res) => {
@@ -311,6 +313,7 @@ export class Accounts implements OnInit {
   protected openEdit(account: AccountDto): void {
     const data: AccountEditDialogData = {
       account,
+      accounts: this.accounts(),
       categories: this.categories(),
       teams: this.teams(),
       isSelf: this.isSelf(account),
@@ -345,6 +348,9 @@ export class Accounts implements OnInit {
     ref.componentInstance.resetRequestDismissed.subscribe(() =>
       patchRow({ passwordResetRequestedAt: null }),
     );
+    // A parent link or unlink changes two accounts (the child's parents, the
+    // parent's children) and possibly the unlinked-minor alert: reload.
+    ref.componentInstance.familyChanged.subscribe(() => this.loadAccounts());
     ref.afterClosed().subscribe((result) => {
       if (!result) return;
       if (result.kind === 'updated') {

@@ -1,21 +1,11 @@
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
   type AbstractControl,
-  type FormGroup,
   type ValidationErrors,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,15 +16,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import {
   AUTH_ERROR_CODES,
-  MAX_GUARDIANS,
   ageAt,
   isMinorAt,
-  isValidPhone,
   validBirthDate,
+  type ChildDto,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
@@ -43,7 +31,10 @@ import { Page } from '../../shared/page/page';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { minorConfirmation } from './minor-confirmation';
 import { PasswordChange } from './password-change';
+import { ProfileChildren } from './profile-children';
 import { ProfileClubInfo } from './profile-club-info';
+import { ProfileParents } from './profile-parents';
+import { notBlank } from './child-validators';
 import { flagField } from './server-refusal';
 
 /** UX validator aligned with the contract's `validBirthDate` (the server is authoritative). */
@@ -55,67 +46,16 @@ function birthDateValidator(
     : null;
 }
 
-/** `required` that also rejects whitespace-only input (the server trims). */
-function notBlank(control: AbstractControl<string>): ValidationErrors | null {
-  return control.value.trim() === '' ? { required: true } : null;
-}
-
-/** Optional phone: blank passes, otherwise the contract's `isValidPhone`. */
-function phoneValidator(
-  control: AbstractControl<string>,
-): ValidationErrors | null {
-  return control.value.trim() !== '' && !isValidPhone(control.value)
-    ? { phone: true }
-    : null;
-}
-
-/** A guardian needs a phone or an email (either one may be blank). */
-function phoneOrEmail(group: AbstractControl): ValidationErrors | null {
-  const { phone, email } = (group as FormGroup).getRawValue() as {
-    phone: string;
-    email: string;
-  };
-  return phone.trim() === '' && email.trim() === ''
-    ? { phoneOrEmail: true }
-    : null;
-}
-
-function guardianGroup(fb: NonNullableFormBuilder) {
-  return fb.group(
-    {
-      firstName: ['', [Validators.required, notBlank]],
-      lastName: ['', [Validators.required, notBlank]],
-      phone: ['', [phoneValidator]],
-      email: ['', [Validators.email]],
-    },
-    { validators: phoneOrEmail },
-  );
-}
-
-type GuardianGroup = ReturnType<typeof guardianGroup>;
-
 /** Same normalisation as the server's `validEmail`, for change detection only. */
 function normalizedEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function blankToNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
-/** Collapsed contact line (compact layout): "Marie Aguirre", "06 … · marie@…". */
-interface GuardianSummary {
-  readonly name: string;
-  readonly contact: string;
-}
-
 /**
  * "Mon profil" page (/profil, spec §3.2, §3.3, §3.5, design
- * `pages-mon-profil`): the signed-in account edits its identity, email and
- * (minors only) guardian contacts in a single `PUT /profil` (full
- * replacement, DT-032), and reads the club-managed data and changes its
- * password in the right-hand column (one column in compact). Age and
+ * `pages-mon-profil`): the signed-in account edits its identity and email in a
+ * single `PUT /profil` (full replacement, DT-032), and reads the
+ * club-managed data and changes its password in the right-hand column (one column in compact). Age and
  * "Mineur" come from the saved profile, not from the input in progress.
  * Server refusals land on their field when they have one, otherwise in a
  * banner at the top of the form; success is a non-blocking snack bar.
@@ -131,7 +71,9 @@ interface GuardianSummary {
     MatInputModule,
     Page,
     PasswordChange,
+    ProfileChildren,
     ProfileClubInfo,
+    ProfileParents,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
@@ -142,12 +84,9 @@ export class Profile {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snack = inject(SnackService);
   private readonly dialog = inject(MatDialog);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   /** Absent until the profile is loaded (the form lives under `@if`). */
   private readonly formDirective = viewChild(FormGroupDirective);
 
-  protected readonly maxGuardians = MAX_GUARDIANS;
   protected readonly profile = signal<ProfileDto | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);
@@ -167,20 +106,7 @@ export class Profile {
       { value: '', disabled: true },
       Validators.required,
     ),
-    guardians: this.fb.array<GuardianGroup>([]),
   });
-
-  /** Below 960 px (shell compact format): saved contacts start collapsed. */
-  protected readonly isCompact = toSignal(
-    inject(BreakpointObserver)
-      .observe([Breakpoints.XSmall, Breakpoints.Small])
-      .pipe(map((result) => result.matches)),
-    { initialValue: false },
-  );
-  /** Contacts opened in compact: added ones, and saved ones the user tapped. */
-  private readonly expandedGuardians = signal<ReadonlySet<GuardianGroup>>(
-    new Set(),
-  );
 
   constructor() {
     this.form.controls.email.valueChanges
@@ -202,40 +128,6 @@ export class Profile {
       : 'Modifications non enregistrées';
   }
 
-  /** Only an untouched, valid contact collapses: an edited one keeps its fields and errors. */
-  protected isCollapsed(guardian: GuardianGroup): boolean {
-    return (
-      this.isCompact() &&
-      guardian.pristine &&
-      guardian.valid &&
-      !this.expandedGuardians().has(guardian)
-    );
-  }
-
-  /** Opens a contact and moves the focus to its first field (the summary button is gone). */
-  protected expand(guardian: GuardianGroup): void {
-    this.expandedGuardians.update((open) => new Set(open).add(guardian));
-    const index = this.form.controls.guardians.controls.indexOf(guardian);
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelectorAll('[data-testid="guardian"]')
-          [index]?.querySelector('input')
-          ?.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  protected summary(guardian: GuardianGroup): GuardianSummary {
-    const { firstName, lastName, phone, email } = guardian.getRawValue();
-    return {
-      name: `${firstName} ${lastName}`.trim(),
-      contact: [phone, email]
-        .filter((value) => value.trim() !== '')
-        .join(' · '),
-    };
-  }
-
   protected load(): void {
     this.loadFailed.set(false);
     this.profileService.get().subscribe({
@@ -246,17 +138,44 @@ export class Profile {
     });
   }
 
-  protected addGuardian(): void {
-    if (this.form.controls.guardians.length >= MAX_GUARDIANS) return;
-    const guardian = guardianGroup(this.fb);
-    this.form.controls.guardians.push(guardian);
-    this.expand(guardian);
-    this.form.markAsDirty();
+  /**
+   * A child was created or saved: puts it in the list as the server rendered
+   * it, a new one first (most recent link). The profile form is left alone,
+   * so an identity edit in progress is not reset.
+   */
+  protected upsertChild(child: ChildDto): void {
+    this.profile.update((current) => {
+      if (!current) return current;
+      const known = current.children.some((c) => c.id === child.id);
+      return {
+        ...current,
+        children: known
+          ? current.children.map((c) => (c.id === child.id ? child : c))
+          : [child, ...current.children],
+      };
+    });
   }
 
-  protected removeGuardian(index: number): void {
-    this.form.controls.guardians.removeAt(index);
-    this.form.markAsDirty();
+  /**
+   * The children changed otherwise on the server: reloads the list only,
+   * leaving the profile form alone as {@link upsertChild} does.
+   */
+  protected refreshChildren(): void {
+    this.profileService.get().subscribe({
+      next: ({ children }) =>
+        this.profile.update((current) =>
+          current ? { ...current, children } : current,
+        ),
+      error: (err: unknown) => {
+        if (isUnauthorized(err)) return;
+        this.snack.show({
+          kind: 'error',
+          message: 'Actualisation de la liste impossible, réessayez plus tard.',
+          closable: true,
+          duration: 8000,
+        });
+      },
+    });
   }
 
   protected save(): void {
@@ -265,6 +184,12 @@ export class Profile {
     const { birthDate } = this.form.getRawValue();
     if (this.profile()?.minor || !isMinorAt(birthDate)) {
       this.submit();
+      return;
+    }
+    // The server refuses it (`HAS_CHILDREN_FORBIDDEN`): no confirmation of an
+    // irreversible change that cannot happen.
+    if (this.profile()?.children.length) {
+      flagField(this.form.controls.birthDate, 'hasChildren');
       return;
     }
     // A second click cannot stack a confirmation; « Enregistrer » stays
@@ -303,32 +228,16 @@ export class Profile {
   }
 
   /**
-   * Displays a (re)loaded or saved profile and resets the form onto it. The
-   * guardian groups are resized rather than rebuilt, so the rendered contacts
-   * keep their DOM; every saved contact collapses again in compact.
+   * Displays a (re)loaded or saved profile and resets the form onto it.
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);
-    this.expandedGuardians.set(new Set());
-    const guardians = this.form.controls.guardians;
-    while (guardians.length > profile.guardians.length) {
-      guardians.removeAt(guardians.length - 1, { emitEvent: false });
-    }
-    while (guardians.length < profile.guardians.length) {
-      guardians.push(guardianGroup(this.fb), { emitEvent: false });
-    }
     const value = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       birthDate: profile.birthDate,
       email: profile.email,
       currentPassword: '',
-      guardians: profile.guardians.map((guardian) => ({
-        firstName: guardian.firstName,
-        lastName: guardian.lastName,
-        phone: guardian.phone ?? '',
-        email: guardian.email ?? '',
-      })),
     };
     // `resetForm` also clears the directive's `submitted` flag, which would
     // otherwise show every required error right after a save.
@@ -360,12 +269,6 @@ export class Profile {
       birthDate: raw.birthDate,
       email: raw.email.trim(),
       ...(this.emailChanged() ? { currentPassword: raw.currentPassword } : {}),
-      guardians: raw.guardians.map((guardian) => ({
-        firstName: guardian.firstName.trim(),
-        lastName: guardian.lastName.trim(),
-        phone: blankToNull(guardian.phone),
-        email: blankToNull(guardian.email),
-      })),
     };
   }
 
@@ -388,6 +291,9 @@ export class Profile {
         this.saveError.set(
           'Cette date de naissance vous rendrait majeur. Seul le bureau du club peut faire ce changement : contactez-le.',
         );
+        break;
+      case AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN:
+        flagField(birthDate, 'hasChildren');
         break;
       default:
         this.saveError.set('Enregistrement impossible, réessayez plus tard.');

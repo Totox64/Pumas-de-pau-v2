@@ -55,4 +55,18 @@ describe('accountDeleteConfirmation', () => {
 
     expect(data.failureMessage?.(httpError(code))).toBe(message);
   });
+
+  it('le refus seul parent reprend le message du serveur, qui nomme les enfants', () => {
+    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() });
+    const message =
+      'Seul parent de Hugo Etcheverry (sans accès). Supprimez Hugo ou reliez-lui un autre parent d’abord.';
+
+    expect(
+      data.failureMessage?.({
+        error: {
+          error: { code: AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN, message },
+        },
+      }),
+    ).toBe(message);
+  });
 });

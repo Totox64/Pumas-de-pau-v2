@@ -66,6 +66,26 @@ export const AUTH_ERROR_CODES = {
   MINOR_TO_ADULT_FORBIDDEN: 'MINOR_TO_ADULT_FORBIDDEN',
   /** Password reset link unknown, expired, used or superseded (DF-020). */
   RESET_LINK_INVALID: 'RESET_LINK_INVALID',
+  /** Reset link, email change or access removal on an account without access (DF-021). */
+  ACCOUNT_WITHOUT_ACCESS: 'ACCOUNT_WITHOUT_ACCESS',
+  /** Giving access to a child that already has one (DF-021). */
+  ACCESS_ALREADY_GIVEN: 'ACCESS_ALREADY_GIVEN',
+  /** Adult birth date at child creation, or linking a parent to an adult. */
+  CHILD_MUST_BE_MINOR: 'CHILD_MUST_BE_MINOR',
+  /** Editing or deleting a child that is now an adult (without access). */
+  CHILD_IS_ADULT: 'CHILD_IS_ADULT',
+  /** An eleventh child (`MAX_CHILDREN`). */
+  CHILDREN_LIMIT_REACHED: 'CHILDREN_LIMIT_REACHED',
+  /** A third parent (`MAX_PARENTS`). */
+  PARENTS_LIMIT_REACHED: 'PARENTS_LIMIT_REACHED',
+  /** Parent unknown, minor, without access, or the account itself. */
+  PARENT_NOT_ELIGIBLE: 'PARENT_NOT_ELIGIBLE',
+  /** Unlinking the last parent of an account without access. */
+  LAST_PARENT_FORBIDDEN: 'LAST_PARENT_FORBIDDEN',
+  /** Deleting the sole parent of an account without access. */
+  SOLE_PARENT_FORBIDDEN: 'SOLE_PARENT_FORBIDDEN',
+  /** Making an account that has children a minor. */
+  HAS_CHILDREN_FORBIDDEN: 'HAS_CHILDREN_FORBIDDEN',
 } as const;
 
 /** Minimum password length, enforced at registration and password change. */
@@ -120,7 +140,8 @@ export interface AuthResponse {
 /** Account as listed on the accounts page (`bureau-admin` only). */
 export interface AccountDto {
   readonly id: string;
-  readonly email: string;
+  /** `null` = account without access (DF-021). */
+  readonly email: string | null;
   readonly firstName: string;
   readonly lastName: string;
   readonly birthDate: string;
@@ -137,6 +158,10 @@ export interface AccountDto {
   readonly passwordResetRequestedAt: string | null;
   /** Expiry (ISO) of the still valid reset link, `null` when none. */
   readonly passwordResetLinkExpiresAt: string | null;
+  /** Parents by effective link, oldest first (empty for an adult with access). */
+  readonly parentIds: readonly string[];
+  /** Children by effective link (empty when the account is nobody's parent). */
+  readonly childIds: readonly string[];
 }
 
 /** `PUT /users/:id`: full replacement of the editable fields. */

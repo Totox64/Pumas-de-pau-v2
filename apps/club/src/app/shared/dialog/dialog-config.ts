@@ -14,3 +14,19 @@ export const DESKTOP_DIALOG_CONFIG = {
   position: { top: '6vh' },
   maxHeight: '88vh',
 } as const satisfies Pick<MatDialogConfig, 'position' | 'maxHeight'>;
+
+/**
+ * Open config of a {@link DialogFrame} dialog: full screen in compact,
+ * otherwise `width` pinned near the top ({@link DESKTOP_DIALOG_CONFIG}).
+ */
+export function frameDialogConfig(
+  compact: boolean,
+  width: string,
+): Pick<
+  MatDialogConfig,
+  'width' | 'maxWidth' | 'height' | 'position' | 'maxHeight'
+> {
+  return compact
+    ? { width: '100vw', maxWidth: '100vw', height: '100dvh' }
+    : { width, maxWidth: '100vw', ...DESKTOP_DIALOG_CONFIG };
+}

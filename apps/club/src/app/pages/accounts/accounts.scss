@@ -84,9 +84,43 @@
 .accounts__name {
   font-weight: 600;
 }
+// In the table the alert stays right after the last name, on its line.
+.accounts__table .accounts__name {
+  white-space: nowrap;
+}
 .accounts__email {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
+}
+.accounts__no-access {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--mat-sys-body-small);
+  color: var(--grey-700);
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+// Alert after the name: a focusable button without action, 44 px target.
+.accounts__alert {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px 0;
+  vertical-align: middle;
+  cursor: help;
+  color: var(--pending);
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -4px;
+  }
 }
 .accounts__tag {
   display: inline-block;

@@ -13,7 +13,6 @@ const PROFILE = {
   firstName: 'A',
   lastName: 'B',
   birthDate: '1990-01-01',
-  guardians: [],
 } as unknown as ProfileDto;
 
 function setup(): { service: ProfileService; httpMock: HttpTestingController } {
@@ -46,7 +45,6 @@ describe('ProfileService', () => {
       firstName: 'A',
       lastName: 'B',
       birthDate: '1990-01-01',
-      guardians: [],
     } as UpdateProfileRequest;
     let result: ProfileDto | undefined;
     service.update(body).subscribe((p) => (result = p));

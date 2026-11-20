@@ -74,7 +74,8 @@ export const PRIVACY_POLICY: LegalDocument = {
           items: [
             'Compte : identité, date de naissance, adresse e-mail et mot de passe, stocké haché.',
             'Rôles au sein du club et équipes.',
-            'Joueurs, y compris mineurs, et leurs responsables légaux.',
+            'Fiches joueurs, y compris mineurs : nom, prénom, date de naissance et équipe.',
+            "Comptes des enfants mineurs, créés par leur parent, et lien entre le compte d'un enfant et celui de ses parents.",
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
           ],
@@ -150,6 +151,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "L'accès est cloisonné selon le rôle de chaque membre. Les données des mineurs ne sont jamais publiques.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Un parent gère le compte de son enfant mineur depuis son propre profil : il corrige son identité, lui ouvre ou lui retire l'accès à l'application et peut supprimer son compte.",
           ],
         },
       ],

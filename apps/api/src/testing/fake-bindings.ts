@@ -4,18 +4,19 @@ import {
   addDays,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
+import { LINKED } from '../family/family-repository';
 
 /**
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
- * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `user_parents` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * `users.session_generation` starts at 0 and is read alone by the auth
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
- * PRIMARY KEY(user_guardians.user_id, position),
- * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
+ * PRIMARY KEY(user_parents.user_id, parent_id) and CHECK(user_id <> parent_id),
+ * cascade users → user_roles / user_teams / user_diplomas / user_parents (both sides) /
  * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
@@ -25,10 +26,11 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
 
 export interface UserRow {
   id: string;
-  email: string;
-  password_hash: string;
-  password_salt: string;
-  password_iterations: number;
+  /** `null` = account without access (DF-021). */
+  email: string | null;
+  password_hash: string | null;
+  password_salt: string | null;
+  password_iterations: number | null;
   first_name: string;
   last_name: string;
   birth_date: string;
@@ -47,6 +49,11 @@ interface PasswordResetLinkRow {
   user_id: string;
   token_hash: string;
   expires_at: string;
+  created_at: string;
+}
+export interface UserParentRow {
+  user_id: string;
+  parent_id: string;
   created_at: string;
 }
 interface UserRoleRow {
@@ -109,14 +116,6 @@ interface UserDiplomaRow {
   diploma: string;
   obtained_at: string | null;
 }
-interface UserGuardianRow {
-  user_id: string;
-  position: number;
-  first_name: string;
-  last_name: string;
-  phone: string | null;
-  email: string | null;
-}
 interface DiplomaRow {
   code: string;
   validity_years: number | null;
@@ -165,14 +164,43 @@ export interface PushOutboxFakeRow {
   created_at: string;
 }
 
+/** Trailing condition of a parent's write guarded by its link. */
+const LINK_GUARD = ` AND ${LINKED}`;
+
+/** Ids bound as one JSON array (`IN (SELECT value FROM json_each(?))`). */
+function jsonIds(arg: unknown): Set<string> {
+  return new Set(JSON.parse(arg as string) as string[]);
+}
+
+/** `ORDER BY created_at, rowid`: stable sort over the insertion order. */
+function byCreation(rows: readonly UserParentRow[]): UserParentRow[] {
+  return [...rows].sort((x, y) => x.created_at.localeCompare(y.created_at));
+}
+
 function now(): string {
   return new Date().toISOString();
+}
+
+/** Mirror of `EFFECTIVE_CHILDREN_COUNT_SQL` (family-rules). */
+function effectiveChildCount(
+  db: FakeD1Database,
+  parentId: string,
+  cutoff: string,
+): number {
+  return db.userParents.filter(
+    (r) =>
+      r.parent_id === parentId &&
+      db.users.some(
+        (u) =>
+          u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
+      ),
+  ).length;
 }
 
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
  * callers read it (match_officials validation, push outbox enqueue,
- * guardians purge, password reset);
+ * password reset);
  * elsewhere it is omitted.
  */
 interface FakeRunResult {
@@ -197,7 +225,8 @@ export class FakeD1Database {
     validity_years: DEFAULT_VALIDITY_YEARS[d.code],
   }));
   readonly userDiplomas: UserDiplomaRow[] = [];
-  readonly userGuardians: UserGuardianRow[] = [];
+  /** Insertion order stands for `rowid`. */
+  readonly userParents: UserParentRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
   readonly officialResponses: OfficialResponseRow[] = [];
@@ -249,6 +278,16 @@ export class FakeStatement {
     const { sql, db } = this;
     const a = this.args;
 
+    if (
+      sql.startsWith(
+        'SELECT 1 AS found FROM user_parents WHERE user_id = ? AND parent_id = ?',
+      )
+    ) {
+      const found = db.userParents.some(
+        (r) => r.user_id === a[0] && r.parent_id === a[1],
+      );
+      return (found ? { found: 1 } : null) as T | null;
+    }
     if (sql.startsWith('SELECT * FROM users WHERE email = ?')) {
       return (db.users.find((r) => r.email === a[0]) ?? null) as T | null;
     }
@@ -304,8 +343,17 @@ export class FakeStatement {
       );
       return (row ? { id: row.id } : null) as T | null;
     }
-    if (sql.startsWith('SELECT COUNT(*) AS n FROM user_roles WHERE role = ?')) {
-      return { n: db.userRoles.filter((r) => r.role === a[0]).length } as T;
+    if (
+      sql.startsWith(
+        'SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id WHERE r.role = ? AND u.email IS NOT NULL',
+      )
+    ) {
+      const n = db.userRoles.filter(
+        (r) =>
+          r.role === a[0] &&
+          db.users.some((u) => u.id === r.user_id && u.email !== null),
+      ).length;
+      return { n } as T;
     }
     if (
       sql.startsWith('SELECT COUNT(*) AS n FROM user_teams WHERE team_id = ?')
@@ -376,9 +424,90 @@ export class FakeStatement {
     const { sql, db } = this;
     const a = this.args;
 
+    // Reads by ids (UserRepository.findByIds, FamilyRepository.linksOf):
+    // before the unfiltered reads below, which share their prefixes.
+    if (
+      sql.startsWith(
+        'SELECT * FROM users WHERE id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return { results: db.users.filter((r) => ids.has(r.id)) as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, role FROM user_roles WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY role',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = db.userRoles
+        .filter((r) => ids.has(r.user_id))
+        .sort((x, y) => x.role.localeCompare(y.role));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, team_id FROM user_teams WHERE user_id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return {
+        results: db.userTeams.filter((r) => ids.has(r.user_id)) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY diploma',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = db.userDiplomas
+        .filter((r) => ids.has(r.user_id))
+        .sort((x, y) => x.diploma.localeCompare(y.diploma));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, parent_id FROM user_parents WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY created_at, rowid',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      const rows = byCreation(db.userParents.filter((r) => ids.has(r.user_id)));
+      return {
+        results: rows.map((r) => ({
+          user_id: r.user_id,
+          parent_id: r.parent_id,
+        })) as T[],
+      };
+    }
+
+    if (
+      sql.startsWith('SELECT parent_id FROM user_parents WHERE user_id = ?')
+    ) {
+      const rows = byCreation(db.userParents.filter((r) => r.user_id === a[0]));
+      return { results: rows.map((r) => ({ parent_id: r.parent_id })) as T[] };
+    }
+    if (
+      sql.startsWith('SELECT user_id FROM user_parents WHERE parent_id = ?')
+    ) {
+      const rows = byCreation(
+        db.userParents.filter((r) => r.parent_id === a[0]),
+      ).reverse();
+      return { results: rows.map((r) => ({ user_id: r.user_id })) as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, parent_id FROM user_parents')) {
+      const rows = byCreation(db.userParents);
+      return {
+        results: rows.map((r) => ({
+          user_id: r.user_id,
+          parent_id: r.parent_id,
+        })) as T[],
+      };
+    }
     if (sql.startsWith('SELECT * FROM users ORDER BY last_name, first_name')) {
       const rows = [...db.users].sort(
-        (x, y) => byLastThenFirst(x, y) || x.email.localeCompare(y.email),
+        (x, y) =>
+          byLastThenFirst(x, y) || (x.email ?? '').localeCompare(y.email ?? ''),
       );
       return { results: rows as T[] };
     }
@@ -502,22 +631,6 @@ export class FakeStatement {
             x.team_name.localeCompare(y.team_name) ||
             x.id.localeCompare(y.id),
         );
-      return { results: rows as T[] };
-    }
-    if (
-      sql.startsWith(
-        'SELECT first_name, last_name, phone, email FROM user_guardians WHERE user_id = ? ORDER BY position',
-      )
-    ) {
-      const rows = db.userGuardians
-        .filter((r) => r.user_id === a[0])
-        .sort((x, y) => x.position - y.position)
-        .map((r) => ({
-          first_name: r.first_name,
-          last_name: r.last_name,
-          phone: r.phone,
-          email: r.email,
-        }));
       return { results: rows as T[] };
     }
     if (
@@ -694,7 +807,57 @@ export class FakeStatement {
     const a = this.args;
     const ts = now();
 
+    // A parent's write guarded by its link (FamilyRepository): runs the
+    // statement without its trailing condition only while the link exists.
+    if (sql.endsWith(LINK_GUARD)) {
+      const [childId, parentId] = a.slice(-2);
+      const linked = db.userParents.some(
+        (r) => r.user_id === childId && r.parent_id === parentId,
+      );
+      if (!linked) return { success: true, meta: { changes: 0 } };
+      return new FakeStatement(db, sql.slice(0, -LINK_GUARD.length))
+        .bind(...a.slice(0, -2))
+        .run();
+    }
+
     // ── users ──────────────────────────────────────────────────────────────
+    // Child creation (FamilyRepository.createChild): must be tested before the
+    // registration insert below, which shares its prefix.
+    if (
+      sql.startsWith(
+        'INSERT INTO users (id, first_name, last_name, birth_date)',
+      )
+    ) {
+      const [
+        id,
+        firstName,
+        lastName,
+        birthDate,
+        parentId,
+        cutoff,
+        maxChildren,
+      ] = a as [string, string, string, string, string, string, number];
+      if (effectiveChildCount(db, parentId, cutoff) >= maxChildren) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      db.users.push({
+        id,
+        email: null,
+        password_hash: null,
+        password_salt: null,
+        password_iterations: null,
+        first_name: firstName,
+        last_name: lastName,
+        birth_date: birthDate,
+        licence_number: null,
+        category_id: null,
+        player_id: null,
+        session_generation: 0,
+        created_at: ts,
+        updated_at: ts,
+      });
+      return { success: true, meta: { changes: 1 } };
+    }
     if (sql.startsWith('INSERT INTO users')) {
       const [
         id,
@@ -705,8 +868,17 @@ export class FakeStatement {
         firstName,
         lastName,
         birthDate,
-      ] = a as [string, string, string, string, number, string, string, string];
-      if (db.users.some((r) => r.email === email)) {
+      ] = a as [
+        string,
+        string | null,
+        string | null,
+        string | null,
+        number | null,
+        string,
+        string,
+        string,
+      ];
+      if (email !== null && db.users.some((r) => r.email === email)) {
         throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
       }
       db.users.push({
@@ -726,6 +898,59 @@ export class FakeStatement {
         updated_at: ts,
       });
       return { success: true };
+    }
+    // Child access given by a parent (FamilyRepository.giveAccess): before the
+    // profile save below, which shares the `email = ?` prefix.
+    if (sql.startsWith('UPDATE users SET email = ?, password_hash = ?')) {
+      const [email, hash, salt, iterations, id] = a as [
+        string,
+        string,
+        string,
+        number,
+        string,
+      ];
+      if (db.users.some((r) => r.id !== id && r.email === email)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
+      }
+      const row = db.users.find((r) => r.id === id && r.email === null);
+      if (row) {
+        row.email = email;
+        row.password_hash = hash;
+        row.password_salt = salt;
+        row.password_iterations = iterations;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    // Child email changed by a parent (FamilyRepository.changeEmail): before
+    // the profile save below, which shares the `email = ?` prefix.
+    if (sql.startsWith('UPDATE users SET email = ?, session_generation')) {
+      const [email, id] = a as [string, string];
+      if (db.users.some((r) => r.id !== id && r.email === email)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
+      }
+      const row = db.users.find((r) => r.id === id && r.email !== null);
+      if (row) {
+        row.email = email;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    // Child access removed by a parent (FamilyRepository.removeAccess).
+    if (sql.startsWith('UPDATE users SET email = NULL')) {
+      const [id] = a as [string];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.email = null;
+        row.password_hash = null;
+        row.password_salt = null;
+        row.password_iterations = null;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
     }
     // Profile save (ProfileRepository); `first_name = ?` below is updateAccount.
     if (sql.startsWith('UPDATE users SET email = ?')) {
@@ -793,6 +1018,28 @@ export class FakeStatement {
       }
       return { success: true };
     }
+    // Child identity correction (FamilyRepository.updateChildIdentity): before
+    // `first_name = ?` below (updateAccount), which shares its prefix.
+    if (
+      sql.startsWith(
+        'UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, updated_at',
+      )
+    ) {
+      const [firstName, lastName, birthDate, id] = a as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.first_name = firstName;
+        row.last_name = lastName;
+        row.birth_date = birthDate;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
       const [
         firstName,
@@ -833,11 +1080,12 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM users WHERE id = ?')) {
       const [id] = a as [string];
+      const existed = db.users.some((r) => r.id === id);
       removeAll(db.users, (r) => r.id === id);
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
-      removeAll(db.userGuardians, (r) => r.user_id === id);
+      removeAll(db.userParents, (r) => r.user_id === id || r.parent_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
       removeAll(db.passwordResetLinks, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
@@ -854,7 +1102,7 @@ export class FakeStatement {
         db.pushOutbox,
         (r) => r.user_id === id || endpoints.has(r.endpoint),
       );
-      return { success: true };
+      return { success: true, meta: { changes: existed ? 1 : 0 } };
     }
     // ── password reset (DT-059) ─────────────────────────────────────────────
     if (sql.startsWith('INSERT INTO password_reset_requests')) {
@@ -879,7 +1127,7 @@ export class FakeStatement {
         string,
         string,
       ];
-      if (!db.users.some((r) => r.id === userId)) {
+      if (!db.users.some((r) => r.id === userId && r.email !== null)) {
         return { success: true, meta: { changes: 0 } };
       }
       const existing = db.passwordResetLinks.find((r) => r.user_id === userId);
@@ -940,55 +1188,116 @@ export class FakeStatement {
         meta: { changes: before - db.passwordResetRequests.length },
       };
     }
-    // ── user_guardians ──────────────────────────────────────────────────────
-    if (sql.startsWith('DELETE FROM user_guardians WHERE user_id = ?')) {
-      removeAll(db.userGuardians, (r) => r.user_id === a[0]);
-      return { success: true };
-    }
+    // ── user_parents ────────────────────────────────────────────────────────
+    // Link of a freshly created child (createChild): before the limited link
+    // insert below, which shares its prefix.
     if (
       sql.startsWith(
-        'DELETE FROM user_guardians WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ?)',
+        'INSERT INTO user_parents (user_id, parent_id) SELECT id, ? FROM users WHERE id = ?',
       )
     ) {
-      const adultIds = new Set(
-        db.users
-          .filter((u) => u.birth_date <= (a[0] as string))
-          .map((u) => u.id),
-      );
-      const before = db.userGuardians.length;
-      removeAll(db.userGuardians, (r) => adultIds.has(r.user_id));
-      return {
-        success: true,
-        meta: { changes: before - db.userGuardians.length },
-      };
+      const [parentId, childId] = a as [string, string];
+      if (!db.users.some((u) => u.id === childId)) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      db.userParents.push({
+        user_id: childId,
+        parent_id: parentId,
+        created_at: now(),
+      });
+      return { success: true, meta: { changes: 1 } };
     }
-    if (sql.startsWith('INSERT INTO user_guardians')) {
-      const [userId, position, firstName, lastName, phone, email] = a as [
+    if (
+      sql.startsWith('INSERT INTO user_parents (user_id, parent_id) SELECT')
+    ) {
+      const [childId, parentId, , maxParents, , cutoff, maxChildren] = a as [
+        string,
+        string,
         string,
         number,
         string,
         string,
-        string | null,
-        string | null,
+        number,
       ];
+      const parentCount = db.userParents.filter(
+        (r) => r.user_id === childId,
+      ).length;
       if (
-        db.userGuardians.some(
-          (r) => r.user_id === userId && r.position === position,
+        parentCount >= maxParents ||
+        effectiveChildCount(db, parentId, cutoff) >= maxChildren
+      ) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      if (childId === parentId) {
+        throw new Error(
+          'D1_ERROR: CHECK constraint failed: user_id <> parent_id',
+        );
+      }
+      if (
+        db.userParents.some(
+          (r) => r.user_id === childId && r.parent_id === parentId,
         )
       ) {
         throw new Error(
-          'D1_ERROR: UNIQUE constraint failed: user_guardians.user_id, user_guardians.position',
+          'D1_ERROR: UNIQUE constraint failed: user_parents.user_id, user_parents.parent_id',
         );
       }
-      db.userGuardians.push({
-        user_id: userId,
-        position,
-        first_name: firstName,
-        last_name: lastName,
-        phone,
-        email,
+      db.userParents.push({
+        user_id: childId,
+        parent_id: parentId,
+        created_at: now(),
       });
-      return { success: true };
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM user_parents WHERE user_id = ? AND parent_id = ?',
+      )
+    ) {
+      const before = db.userParents.length;
+      removeAll(
+        db.userParents,
+        (r) => r.user_id === a[0] && r.parent_id === a[1],
+      );
+      return {
+        success: true,
+        meta: { changes: before - db.userParents.length },
+      };
+    }
+    // Every link of a child once its access is written by this very batch
+    // (FamilyRepository.giveAccess, matched on the password salt).
+    if (
+      sql.startsWith(
+        'DELETE FROM user_parents WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ?)',
+      )
+    ) {
+      const [childId, , salt] = a as [string, string, string];
+      if (!db.users.some((u) => u.id === childId && u.password_salt === salt)) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      const before = db.userParents.length;
+      removeAll(db.userParents, (r) => r.user_id === childId);
+      return {
+        success: true,
+        meta: { changes: before - db.userParents.length },
+      };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM user_parents WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ? AND email IS NOT NULL)',
+      )
+    ) {
+      const adultIds = new Set(
+        db.users
+          .filter((u) => u.birth_date <= (a[0] as string) && u.email !== null)
+          .map((u) => u.id),
+      );
+      const before = db.userParents.length;
+      removeAll(db.userParents, (r) => adultIds.has(r.user_id));
+      return {
+        success: true,
+        meta: { changes: before - db.userParents.length },
+      };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────
     if (sql.startsWith('DELETE FROM user_roles WHERE user_id = ?')) {
@@ -1615,6 +1924,18 @@ export class FakeStatement {
       );
       if (!db.pushSubscriptions.some((s) => s.endpoint === a[0]))
         removeAll(db.pushOutbox, (r) => r.endpoint === a[0]);
+      return { success: true };
+    }
+    // Subscriptions of an account (FamilyRepository.removeAccess); the outbox
+    // rows of their endpoints go by cascade.
+    if (sql.startsWith('DELETE FROM push_subscriptions WHERE user_id = ?')) {
+      const endpoints = new Set(
+        db.pushSubscriptions
+          .filter((r) => r.user_id === a[0])
+          .map((r) => r.endpoint),
+      );
+      removeAll(db.pushSubscriptions, (r) => r.user_id === a[0]);
+      removeAll(db.pushOutbox, (r) => endpoints.has(r.endpoint));
       return { success: true };
     }
     if (sql.startsWith('DELETE FROM push_subscriptions WHERE endpoint = ?')) {
