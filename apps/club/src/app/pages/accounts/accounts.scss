@@ -132,6 +132,22 @@
   color: var(--grey-700);
   font-size: 12.5px;
 }
+// One line per team: a long name is cut, its tooltip gives it in full.
+// 170 px padding and border included: the table still fits at 1200 px.
+.accounts__chip--team {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-width: 170px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  // A cut chip is keyboard focusable (tabindex), to show its tooltip.
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
 .accounts__role {
   padding: 4px 10px;
   border-radius: 999px;

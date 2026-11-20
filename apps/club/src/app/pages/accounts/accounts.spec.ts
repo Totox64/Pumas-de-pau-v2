@@ -17,8 +17,8 @@ import {
 } from '@angular/router';
 import { accountsUrl } from '@pumas/shared-contracts';
 import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
-import { vi } from 'vitest';
-import type { AccountDto, UserDto } from '@pumas/shared-contracts';
+import { onTestFinished, vi } from 'vitest';
+import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
@@ -80,6 +80,22 @@ const ACCOUNTS = [
 ];
 
 const CARDS_QUERY = '(max-width: 1199.98px)';
+const LONG_TEAM_NAME = 'Séniors Mixtes Régionale Nouvelle-Aquitaine';
+/** Real team ids are UUIDs: shown raw until `/api/teams` answers. */
+const UUID_TEAM_ID = '6f1c2a9e-0d4b-4c7e-9a3f-2b8d5e7c1a04';
+const TEAM = (id: string, name: string): TeamDto => ({
+  id,
+  categoryId: 'c1',
+  name,
+  officialDefaults: null,
+  createdAt: '',
+  updatedAt: '',
+});
+const TEAMS: TeamDto[] = [
+  TEAM('t1', 'Séniors M'),
+  TEAM('t2', LONG_TEAM_NAME),
+  TEAM(UUID_TEAM_ID, 'Séniors F'),
+];
 
 /** What `MatDialog.open` returns for the edit dialog: its closing result and
  * the `resetLinkCreated` / `resetRequestDismissed` outputs the page subscribes
@@ -95,10 +111,45 @@ function editDialogRef(
   };
 }
 
+/** jsdom does not lay out: a chip is "cut" when its text width (one unit per
+ * char, times `charWidth`) exceeds 20. */
+function mockChipLayout() {
+  onTestFinished(() => vi.restoreAllMocks());
+  const layout = { charWidth: 1 };
+  const width = (el: Element) =>
+    (el.textContent ?? '').trim().length * layout.charWidth;
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(
+    function (this: Element) {
+      return width(this);
+    },
+  );
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(
+    function (this: Element) {
+      return Math.min(width(this), 20);
+    },
+  );
+  return layout;
+}
+
+/** Stands in for `document.fonts` (absent from jsdom): the returned function
+ * settles `ready`, as when the web font arrives. */
+function mockFontLoading(): () => void {
+  let loaded!: () => void;
+  const ready = new Promise<void>((resolve) => (loaded = resolve));
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { ready },
+  });
+  onTestFinished(() => {
+    delete (document as { fonts?: unknown }).fonts;
+  });
+  return loaded;
+}
+
 function setup(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
-  { cards = false, accounts = ACCOUNTS } = {},
+  { cards = false, accounts = ACCOUNTS, deferTeams = false } = {},
 ) {
   const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
@@ -145,20 +196,18 @@ function setup(
   http.expectOne('/api/categories').flush({
     categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
   });
-  http.expectOne('/api/teams').flush({
-    teams: [
-      {
-        id: 't1',
-        categoryId: 'c1',
-        name: 'Séniors M',
-        officialDefaults: null,
-        createdAt: '',
-        updatedAt: '',
-      },
-    ],
-  });
-  fixture.detectChanges();
-  return { fixture, http, snack, el: fixture.nativeElement as HTMLElement };
+  const flushTeams = () => {
+    http.expectOne('/api/teams').flush({ teams: TEAMS });
+    fixture.detectChanges();
+  };
+  if (!deferTeams) flushTeams();
+  return {
+    fixture,
+    http,
+    snack,
+    flushTeams,
+    el: fixture.nativeElement as HTMLElement,
+  };
 }
 
 describe('Comptes (page bureau-admin)', () => {
@@ -435,6 +484,110 @@ describe('Comptes (page bureau-admin)', () => {
         !r.textContent?.includes('Modifié'),
     );
     expect(aguirre?.textContent).toContain('Aucun diplôme');
+  });
+
+  it("pastille d'équipe sur une ligne : infobulle du nom complet seulement quand il est coupé", async () => {
+    mockChipLayout();
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      {
+        accounts: [A({ teamIds: ['t1', 't2'] })],
+      },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chips = fixture.debugElement.queryAll(
+      By.css('[data-testid="account-row"] .accounts__chip--team'),
+    );
+    expect(chips.map((c) => c.nativeElement.textContent.trim())).toEqual([
+      'Séniors M',
+      LONG_TEAM_NAME,
+    ]);
+    const [short, long] = chips.map((c) => c.injector.get(MatTooltip));
+    expect(short.disabled).toBe(true);
+    expect(long.disabled).toBe(false);
+    expect(long.message).toBe(LONG_TEAM_NAME);
+    // Keyboard: only the cut chip is focusable, to show its tooltip. Its
+    // aria-label equals the tooltip, so no aria-describedby repeats the name.
+    const [shortEl, longEl] = chips.map((c) => c.nativeElement as HTMLElement);
+    expect(shortEl.hasAttribute('tabindex')).toBe(false);
+    expect(shortEl.hasAttribute('aria-label')).toBe(false);
+    expect(longEl.getAttribute('tabindex')).toBe('0');
+    expect(longEl.getAttribute('aria-label')).toBe(LONG_TEAM_NAME);
+    expect(longEl.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it("infobulle d'équipe : mesure refaite sur les lignes réaffichées après une recherche", async () => {
+    mockChipLayout();
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ teamIds: ['t2'] })] },
+    );
+    const el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c['search'].set('introuvable');
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(0);
+    c['search'].set('');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chip = fixture.debugElement.query(
+      By.css('[data-testid="account-row"] .accounts__chip--team'),
+    );
+    expect(chip.injector.get(MatTooltip).disabled).toBe(false);
+  });
+
+  it("infobulle d'équipe : mesure refaite quand la police web arrive", async () => {
+    const layout = mockChipLayout();
+    const fontLoaded = mockFontLoading();
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ teamIds: ['t2'] })] },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const tooltip = () =>
+      fixture.debugElement
+        .query(By.css('[data-testid="account-row"] .accounts__chip--team'))
+        .injector.get(MatTooltip);
+    // Fallback font: the long name is cut.
+    expect(tooltip().disabled).toBe(false);
+
+    // The narrower web font swaps in: the same name now fits.
+    layout.charWidth = 0.4;
+    fontLoaded();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(tooltip().disabled).toBe(true);
+  });
+
+  it("infobulle d'équipe : mesure refaite quand les noms arrivent après les comptes", async () => {
+    mockChipLayout();
+    const { fixture, flushTeams } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ teamIds: [UUID_TEAM_ID] })], deferTeams: true },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chip = () =>
+      fixture.debugElement.query(
+        By.css('[data-testid="account-row"] .accounts__chip--team'),
+      );
+    // Raw id shown while the teams are loading: cut.
+    expect(chip().nativeElement.textContent.trim()).toBe(UUID_TEAM_ID);
+    expect(chip().injector.get(MatTooltip).disabled).toBe(false);
+
+    flushTeams();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(chip().nativeElement.textContent.trim()).toBe('Séniors F');
+    expect(chip().injector.get(MatTooltip).disabled).toBe(true);
   });
 });
 

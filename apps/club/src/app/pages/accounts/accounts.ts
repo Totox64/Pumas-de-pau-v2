@@ -1,6 +1,15 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,7 +32,7 @@ import {
   type CategoryDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
+import { EMPTY, from, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
 import { SnackService } from '../../shared/snack-bar/snack.service';
@@ -108,6 +117,49 @@ export class Accounts implements OnInit {
   protected readonly filter = signal<AccountFilter>('tous');
   protected readonly sortKey = signal<SortKey>('lastName');
   protected readonly sortDir = signal<SortDir>('asc');
+
+  private readonly teamChips =
+    viewChildren<ElementRef<HTMLElement>>('teamChip');
+
+  /** True once the web fonts are loaded (stays false in jsdom, which has no
+   * `document.fonts`). */
+  private readonly fontsLoaded = toSignal(
+    from(inject(DOCUMENT).fonts?.ready ?? EMPTY).pipe(map(() => true)),
+    { initialValue: false },
+  );
+
+  /**
+   * Table team chips whose name is cut by the ellipsis: only they get the
+   * full-name tooltip, and a tab stop so the keyboard can show it. A tooltip
+   * repeating a visible name would be noise. A cut chip's aria-label equals
+   * its tooltip, so the CDK adds no `aria-describedby` repeating the name;
+   * screen readers read the full name either way. The chip never shrinks
+   * below its own width (`flex-shrink: 0`), so the cut depends on its
+   * `max-width`, its text and the font: re-measured when the chip list or
+   * the team names change (raw ids are shown until the teams are loaded) and
+   * when the web font replaces the fallback one (`font-display: swap`).
+   */
+  protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
+    new Set(),
+    { equal: sameElements },
+  );
+
+  constructor() {
+    afterRenderEffect({
+      earlyRead: () => {
+        // Tracked: the chip texts change when the team names arrive, their
+        // widths when the web font arrives.
+        this.teamName();
+        this.fontsLoaded();
+        return new Set(
+          this.teamChips()
+            .map((chip) => chip.nativeElement)
+            .filter((chip) => chip.scrollWidth > chip.clientWidth),
+        );
+      },
+      write: (cut) => this.cutTeamChips.set(cut()),
+    });
+  }
 
   protected readonly filters: readonly {
     value: AccountFilter;
@@ -372,4 +424,11 @@ export class Accounts implements OnInit {
     if (this.sortKey() !== key) return null;
     return this.sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
+}
+
+function sameElements(
+  a: ReadonlySet<HTMLElement>,
+  b: ReadonlySet<HTMLElement>,
+): boolean {
+  return a.size === b.size && [...a].every((element) => b.has(element));
 }

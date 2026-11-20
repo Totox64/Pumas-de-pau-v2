@@ -231,8 +231,17 @@
             <td>
               @if (a.teamIds.length === 0) { — } @else {
               <span class="accounts__chips"
-                >@for (t of a.teamIds; track t) {
-                <span class="accounts__chip">{{ resolveTeamName(t) }}</span>
+                >@for (t of a.teamIds; track t) { @let name =
+                resolveTeamName(t);
+                <span
+                  #teamChip
+                  class="accounts__chip accounts__chip--team"
+                  [matTooltip]="name"
+                  [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
+                  [attr.tabindex]="cutTeamChips().has(teamChip) ? 0 : null"
+                  [attr.aria-label]="cutTeamChips().has(teamChip) ? name : null"
+                  >{{ name }}</span
+                >
                 }</span
               >
               }
