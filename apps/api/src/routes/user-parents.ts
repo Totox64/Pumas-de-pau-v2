@@ -1,37 +1,59 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import {
   AUTH_ERROR_CODES,
+  MAX_CHILDREN,
+  MAX_PARENTS,
   adultBirthDateCutoff,
   isMinorAt,
 } from '@pumas/shared-contracts';
-import type { AccountDto } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { noStore } from '../http/no-store';
-import { PasswordResetRepository } from '../auth/password-reset-repository';
-import { UserRepository, hasAccess, toAccountDto } from '../auth/users';
-import { effectiveFamilyOf } from '../family/family-access';
+import { UserRepository, hasAccess, isUniqueViolation } from '../auth/users';
+import { loadAccountDto } from '../family/family-access';
 import { FamilyRepository } from '../family/family-repository';
 import { requireRole } from '../middleware/auth';
+
+function notFound(c: Context<AppEnv>): Response {
+  return error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+}
+
+/** `200 { account }`: the child account with its effective links. */
+async function accountResponse(
+  c: Context<AppEnv>,
+  childId: string,
+): Promise<Response> {
+  const account = await loadAccountDto(c.env.DB, childId);
+  return account ? c.json({ account }, 200) : notFound(c);
+}
+
+/**
+ * Links `parentId` to `childId`; `false` when a limit is reached. A link
+ * inserted meanwhile by an identical request counts as done, whether it
+ * makes the insert collide or fills the last parent slot.
+ */
+async function linkOnce(
+  family: FamilyRepository,
+  childId: string,
+  parentId: string,
+  now: Date,
+): Promise<boolean> {
+  try {
+    if (await family.link(childId, parentId, adultBirthDateCutoff(now))) {
+      return true;
+    }
+  } catch (err) {
+    if (isUniqueViolation(err, 'user_parents.user_id')) return true;
+    throw err;
+  }
+  return family.isLinked(childId, parentId);
+}
 
 /**
  * Parent links of an account, `bureau-admin` only. Both routes are
  * idempotent and answer the child account with its effective links (DF-021).
  */
-async function accountBody(
-  db: D1Database,
-  childId: string,
-): Promise<{ account: AccountDto } | null> {
-  const child = await new UserRepository(db).findById(childId);
-  if (!child) return null;
-  const now = new Date();
-  const [reset, family] = await Promise.all([
-    new PasswordResetRepository(db).stateFor(childId, now.toISOString()),
-    effectiveFamilyOf(db, childId, now),
-  ]);
-  return { account: toAccountDto(child, now, reset, family) };
-}
-
 export const userParentsRoute = new Hono<AppEnv>()
   .use('/users/:id/parents/:parentId', noStore)
   .put(
@@ -43,13 +65,7 @@ export const userParentsRoute = new Hono<AppEnv>()
       const users = new UserRepository(c.env.DB);
       const family = new FamilyRepository(c.env.DB);
       const child = await users.findById(id);
-      if (!child)
-        return error(
-          c,
-          404,
-          AUTH_ERROR_CODES.USER_NOT_FOUND,
-          'Compte introuvable.',
-        );
+      if (!child) return notFound(c);
       const now = new Date();
       if (!isMinorAt(child.birthDate, now))
         return error(
@@ -66,32 +82,25 @@ export const userParentsRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.PARENT_NOT_ELIGIBLE,
           'Un parent doit être un compte majeur avec accès.',
         );
-      if (!(await family.isLinked(id, parentId))) {
-        const linked = await family.link(
-          id,
-          parentId,
-          adultBirthDateCutoff(now),
-        );
-        if (!linked) {
-          return (await family.parentIdsOf(id)).length >= 2
-            ? error(
-                c,
-                409,
-                AUTH_ERROR_CODES.PARENTS_LIMIT_REACHED,
-                'Un compte a au plus deux parents.',
-              )
-            : error(
-                c,
-                409,
-                AUTH_ERROR_CODES.CHILDREN_LIMIT_REACHED,
-                'Ce parent a déjà dix enfants.',
-              );
-        }
+      if (
+        !(await family.isLinked(id, parentId)) &&
+        !(await linkOnce(family, id, parentId, now))
+      ) {
+        return (await family.parentIdsOf(id)).length >= MAX_PARENTS
+          ? error(
+              c,
+              409,
+              AUTH_ERROR_CODES.PARENTS_LIMIT_REACHED,
+              `Un compte a au plus ${MAX_PARENTS} parents.`,
+            )
+          : error(
+              c,
+              409,
+              AUTH_ERROR_CODES.CHILDREN_LIMIT_REACHED,
+              `Ce parent a déjà ${MAX_CHILDREN} enfants.`,
+            );
       }
-      const body = await accountBody(c.env.DB, id);
-      return body
-        ? c.json(body, 200)
-        : error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+      return accountResponse(c, id);
     },
   )
   .delete(
@@ -101,13 +110,7 @@ export const userParentsRoute = new Hono<AppEnv>()
       const id = c.req.param('id');
       const parentId = c.req.param('parentId');
       const child = await new UserRepository(c.env.DB).findById(id);
-      if (!child)
-        return error(
-          c,
-          404,
-          AUTH_ERROR_CODES.USER_NOT_FOUND,
-          'Compte introuvable.',
-        );
+      if (!child) return notFound(c);
       const family = new FamilyRepository(c.env.DB);
       if (await family.isLinked(id, parentId)) {
         if (!hasAccess(child) && (await family.parentIdsOf(id)).length === 1)
@@ -119,9 +122,6 @@ export const userParentsRoute = new Hono<AppEnv>()
           );
         await family.unlink(id, parentId);
       }
-      const body = await accountBody(c.env.DB, id);
-      return body
-        ? c.json(body, 200)
-        : error(c, 404, AUTH_ERROR_CODES.USER_NOT_FOUND, 'Compte introuvable.');
+      return accountResponse(c, id);
     },
   );

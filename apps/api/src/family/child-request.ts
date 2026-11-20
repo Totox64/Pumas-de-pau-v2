@@ -7,11 +7,6 @@ import type {
 } from '@pumas/shared-contracts';
 import { nonEmpty } from '../http/fields';
 
-/**
- * Parses a child identity body: trimmed non-empty names and a plausible
- * birth date. Any other field is ignored (a parent never sets an email,
- * roles or a licence). `null` when anything is invalid.
- */
 function fieldsOf(body: unknown): Record<string, unknown> | null {
   return typeof body === 'object' && body !== null
     ? (body as Record<string, unknown>)
@@ -22,6 +17,11 @@ function text(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
 }
 
+/**
+ * Parses a child identity body: trimmed non-empty names and a plausible
+ * birth date. Any other field is ignored (a parent never sets an email,
+ * roles or a licence). `null` when anything is invalid.
+ */
 export function parseChildIdentity(body: unknown): ChildIdentityRequest | null {
   const b = fieldsOf(body);
   if (!b) return null;

@@ -172,6 +172,22 @@ function now(): string {
   return new Date().toISOString();
 }
 
+/** Mirror of `EFFECTIVE_CHILDREN_COUNT_SQL` (family-rules). */
+function effectiveChildCount(
+  db: FakeD1Database,
+  parentId: string,
+  cutoff: string,
+): number {
+  return db.userParents.filter(
+    (r) =>
+      r.parent_id === parentId &&
+      db.users.some(
+        (u) =>
+          u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
+      ),
+  ).length;
+}
+
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
  * callers read it (match_officials validation, push outbox enqueue,
@@ -733,23 +749,16 @@ export class FakeStatement {
         'INSERT INTO users (id, first_name, last_name, birth_date)',
       )
     ) {
-      const [id, firstName, lastName, birthDate, parentId, cutoff] = a as [
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-      ];
-      const childCount = db.userParents.filter(
-        (r) =>
-          r.parent_id === parentId &&
-          db.users.some(
-            (u) =>
-              u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
-          ),
-      ).length;
-      if (childCount >= 10) {
+      const [
+        id,
+        firstName,
+        lastName,
+        birthDate,
+        parentId,
+        cutoff,
+        maxChildren,
+      ] = a as [string, string, string, string, string, string, number];
+      if (effectiveChildCount(db, parentId, cutoff) >= maxChildren) {
         return { success: true, meta: { changes: 0 } };
       }
       db.users.push({
@@ -1121,25 +1130,22 @@ export class FakeStatement {
     if (
       sql.startsWith('INSERT INTO user_parents (user_id, parent_id) SELECT')
     ) {
-      const [childId, parentId, , , cutoff] = a as [
+      const [childId, parentId, , maxParents, , cutoff, maxChildren] = a as [
         string,
         string,
         string,
+        number,
         string,
         string,
+        number,
       ];
       const parentCount = db.userParents.filter(
         (r) => r.user_id === childId,
       ).length;
-      const childCount = db.userParents.filter(
-        (r) =>
-          r.parent_id === parentId &&
-          db.users.some(
-            (u) =>
-              u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
-          ),
-      ).length;
-      if (parentCount >= 2 || childCount >= 10) {
+      if (
+        parentCount >= maxParents ||
+        effectiveChildCount(db, parentId, cutoff) >= maxChildren
+      ) {
         return { success: true, meta: { changes: 0 } };
       }
       if (childId === parentId) {
@@ -1178,11 +1184,19 @@ export class FakeStatement {
         meta: { changes: before - db.userParents.length },
       };
     }
-    // Every link of a child (FamilyRepository.giveAccess): after the unlink
-    // above, whose `user_id = ? AND parent_id = ?` starts with this prefix.
-    if (sql.startsWith('DELETE FROM user_parents WHERE user_id = ?')) {
+    // Every link of a child once its access is written by this very batch
+    // (FamilyRepository.giveAccess, matched on the password salt).
+    if (
+      sql.startsWith(
+        'DELETE FROM user_parents WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ?)',
+      )
+    ) {
+      const [childId, , salt] = a as [string, string, string];
+      if (!db.users.some((u) => u.id === childId && u.password_salt === salt)) {
+        return { success: true, meta: { changes: 0 } };
+      }
       const before = db.userParents.length;
-      removeAll(db.userParents, (r) => r.user_id === a[0]);
+      removeAll(db.userParents, (r) => r.user_id === childId);
       return {
         success: true,
         meta: { changes: before - db.userParents.length },

@@ -1,4 +1,6 @@
-import { UserRepository, hasAccess } from '../auth/users';
+import type { AccountDto } from '@pumas/shared-contracts';
+import { PasswordResetRepository } from '../auth/password-reset-repository';
+import { UserRepository, hasAccess, toAccountDto } from '../auth/users';
 import type { UserRecord } from '../auth/users';
 import { FamilyRepository } from './family-repository';
 import type { ParentLink } from './family-repository';
@@ -109,4 +111,22 @@ export async function effectiveFamilyOf(
       childIds: [],
     }
   );
+}
+
+/**
+ * An account as the board sees it now (accounts page row): reset state and
+ * effective family included. `null` when the account does not exist.
+ */
+export async function loadAccountDto(
+  db: D1Database,
+  id: string,
+  now: Date = new Date(),
+): Promise<AccountDto | null> {
+  const user = await new UserRepository(db).findById(id);
+  if (!user) return null;
+  const [reset, family] = await Promise.all([
+    new PasswordResetRepository(db).stateFor(id, now.toISOString()),
+    effectiveFamilyOf(db, id, now),
+  ]);
+  return toAccountDto(user, now, reset, family);
 }

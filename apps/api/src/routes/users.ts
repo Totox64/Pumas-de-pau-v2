@@ -19,6 +19,7 @@ import { error } from '../http/responses';
 import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
 import { nonEmpty } from '../http/fields';
+import { isLastAdmin, lastAdminForbidden } from '../auth/last-admin';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
@@ -29,8 +30,8 @@ import {
 import { FamilyRepository } from '../family/family-repository';
 import {
   effectiveChildrenOf,
-  effectiveFamilyOf,
   effectiveLinkIndex,
+  loadAccountDto,
   soleParentChildren,
 } from '../family/family-access';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
@@ -43,16 +44,6 @@ import { requireAnyRole, requireRole } from '../middleware/auth';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
 
-/**
- * Accounts page, `bureau-admin` only: list, full replacement of the editable
- * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
- * (accounts with the `officiel` or `coach` role or at least one diploma),
- * from the officials page. **Server-side** safeguards: (a) the caller can
- * neither drop their own `bureau-admin` nor delete themselves; (b) never zero
- * `bureau-admin`.
- * Check (b) runs before the write (DT-005 volumes: a race between two
- * simultaneous admins is accepted).
- */
 function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
   const set = new Set(a);
@@ -94,6 +85,16 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
   };
 }
 
+/**
+ * Accounts page, `bureau-admin` only: list, full replacement of the editable
+ * fields, deletion. The `officiel-admin` only writes `PUT /users/:id/diplomas`
+ * (accounts with the `officiel` or `coach` role or at least one diploma),
+ * from the officials page. **Server-side** safeguards: (a) the caller can
+ * neither drop their own `bureau-admin` nor delete themselves; (b) never zero
+ * `bureau-admin`.
+ * Check (b) runs before the write (DT-005 volumes: a race between two
+ * simultaneous admins is accepted).
+ */
 export const usersRoute = new Hono<AppEnv>()
   .get('/users', requireRole('bureau-admin'), async (c) => {
     const users = new UserRepository(c.env.DB);
@@ -143,18 +144,8 @@ export const usersRoute = new Hono<AppEnv>()
         'Vous ne pouvez pas retirer votre propre rôle bureau-admin.',
       );
     }
-    if (
-      wasAdmin &&
-      !keepsAdmin &&
-      hasAccess(existing) &&
-      (await users.countAdminsWithAccess()) <= 1
-    ) {
-      return error(
-        c,
-        409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
-      );
+    if (!keepsAdmin && (await isLastAdmin(users, existing))) {
+      return lastAdminForbidden(c);
     }
     if (
       isMinorAt(input.birthDate) &&
@@ -210,16 +201,15 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
-      const now = new Date();
-      const reset = await new PasswordResetRepository(c.env.DB).stateFor(
-        id,
-        now.toISOString(),
-      );
-      const family = await effectiveFamilyOf(c.env.DB, id, now);
-      return c.json(
-        { account: toAccountDto(updated, now, reset, family) },
-        200,
-      );
+      const account = await loadAccountDto(c.env.DB, id);
+      if (!account)
+        return error(
+          c,
+          404,
+          AUTH_ERROR_CODES.USER_NOT_FOUND,
+          'Compte introuvable.',
+        );
+      return c.json({ account }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {
         return error(
@@ -358,17 +348,8 @@ export const usersRoute = new Hono<AppEnv>()
         AUTH_ERROR_CODES.USER_NOT_FOUND,
         'Compte introuvable.',
       );
-    if (
-      hasRole(existing.roles, 'bureau-admin') &&
-      hasAccess(existing) &&
-      (await users.countAdminsWithAccess()) <= 1
-    ) {
-      return error(
-        c,
-        409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
-      );
+    if (await isLastAdmin(users, existing)) {
+      return lastAdminForbidden(c);
     }
     const orphans = await soleParentChildren(c.env.DB, id);
     if (orphans.length > 0) {

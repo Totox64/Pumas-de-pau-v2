@@ -224,9 +224,11 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
         'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
       ).run('free', 'p1');
 
-      await repo.giveAccess('free', 'free@x.fr', password, {
-        dropLinks: false,
-      });
+      expect(
+        await repo.giveAccess('free', 'free@x.fr', password, {
+          dropLinks: false,
+        }),
+      ).toBe(true);
       expect(access('free')).toEqual({
         email: 'free@x.fr',
         password_hash: 'h2',
@@ -246,14 +248,20 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       expect(rows().map((r) => r['user_id'])).toEqual(['free']);
     });
 
-    it('giveAccess ne touche pas un compte qui a déjà un accès', async () => {
+    it('giveAccess ne touche pas un compte qui a déjà un accès, ni ses liens', async () => {
+      db.prepare(
+        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
+      ).run('kid', 'p1');
       const before = access('kid');
 
-      await repo.giveAccess('kid', 'other@x.fr', password, {
-        dropLinks: false,
-      });
+      expect(
+        await repo.giveAccess('kid', 'other@x.fr', password, {
+          dropLinks: true,
+        }),
+      ).toBe(false);
 
       expect(access('kid')).toEqual(before);
+      expect(rows()).toEqual([{ user_id: 'kid', parent_id: 'p1' }]);
     });
 
     it('giveAccess lève EmailAlreadyUsedError sur un doublon', async () => {

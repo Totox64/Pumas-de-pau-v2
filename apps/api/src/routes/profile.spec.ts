@@ -440,22 +440,6 @@ describe('PUT /profil', () => {
     expect(h.db.users[0].birth_date).toBe(minorBirthDate);
   });
 
-  it('ignore un champ guardians reçu', async () => {
-    const h = harness();
-    await seed(h);
-    const res = await put(
-      await login(h),
-      body({
-        guardians: [
-          { firstName: 'Paul', lastName: 'Bidegain', phone: '0612345678' },
-        ],
-      }),
-    );
-    expect(res.status).toBe(200);
-    const { profile } = (await res.json()) as ProfileResponse;
-    expect(profile).not.toHaveProperty('guardians');
-  });
-
   it.each([
     ['prénom vide', { firstName: ' ' }],
     ['currentPassword non-chaîne', { currentPassword: 42 }],

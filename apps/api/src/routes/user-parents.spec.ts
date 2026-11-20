@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AccountDto, ProfileResponse } from '@pumas/shared-contracts';
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
+import { FamilyRepository } from '../family/family-repository';
 import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function harness() {
   const app = createApp();
@@ -75,6 +80,38 @@ describe('PUT /users/:id/parents/:parentId', () => {
     expect((await put(h, 'kid', 'p1')).status).toBe(200);
     expect((await put(h, 'kid', 'p1')).status).toBe(200);
     expect(h.db.userParents).toHaveLength(1);
+  });
+
+  it('un lien identique créé entre-temps répond 200', async () => {
+    const h = harness();
+    await setup(h);
+    seedLink(h.db, 'kid', 'p1');
+    // A concurrent identical request inserted the link after this one's check.
+    vi.spyOn(FamilyRepository.prototype, 'isLinked').mockResolvedValueOnce(
+      false,
+    );
+
+    const res = await put(h, 'kid', 'p1');
+
+    expect(res.status).toBe(200);
+    const { account } = (await res.json()) as { account: AccountDto };
+    expect(account.parentIds).toEqual(['p1']);
+    expect(h.db.userParents).toHaveLength(1);
+  });
+
+  it('un lien identique créé entre-temps n’est pas pris pour la limite', async () => {
+    const h = harness();
+    await setup(h);
+    seedLink(h.db, 'kid', 'p2');
+    seedLink(h.db, 'kid', 'p1');
+    vi.spyOn(FamilyRepository.prototype, 'isLinked').mockResolvedValueOnce(
+      false,
+    );
+
+    const res = await put(h, 'kid', 'p1');
+
+    expect(res.status).toBe(200);
+    expect(h.db.userParents).toHaveLength(2);
   });
 
   it('refuse un troisième parent', async () => {

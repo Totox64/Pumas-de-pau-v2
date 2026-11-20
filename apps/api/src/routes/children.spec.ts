@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   ChildResponse,
   ProfileResponse,
@@ -323,6 +323,7 @@ describe('PUT /profil/enfants/:id', () => {
   it('ne laisse ni corriger ni supprimer un enfant majeur sans accès', async () => {
     const h = await parentHarness();
     await withChild(h, yearsAgo(18));
+    const before = { ...h.db.users.find((u) => u.id === 'kid') };
 
     const put = await h.request(
       '/api/profil/enfants/kid',
@@ -331,8 +332,10 @@ describe('PUT /profil/enfants/:id', () => {
     const del = await h.request('/api/profil/enfants/kid', send('DELETE'));
 
     expect(put.status).toBe(403);
+    expect(await errorCode(put)).toBe('FORBIDDEN');
     expect(del.status).toBe(403);
-    expect(h.db.users.some((u) => u.id === 'kid')).toBe(true);
+    expect(await errorCode(del)).toBe('FORBIDDEN');
+    expect(h.db.users.find((u) => u.id === 'kid')).toEqual(before);
   });
 });
 
@@ -663,6 +666,37 @@ describe('accès de l’enfant', () => {
     expect(next.status).toBe(404);
   });
 
+  it('refuse l’accès donné entre-temps par l’autre parent, liens conservés', async () => {
+    const h = await withLinkedChild({ email: null, birthDate: yearsAgo(18) });
+    await seedAccount(h.db, { id: 'p2', birthDate: yearsAgo(40) });
+    seedLink(h.db, 'kid', 'p2');
+    const batch = h.db.batch.bind(h.db);
+    // The other parent's write lands between the route's check and its own.
+    vi.spyOn(h.db, 'batch').mockImplementationOnce(async (statements) => {
+      const kid = h.db.users.find((u) => u.id === 'kid');
+      if (kid) {
+        Object.assign(kid, {
+          email: 'first@x.fr',
+          password_hash: 'h',
+          password_salt: 's',
+          password_iterations: 1,
+        });
+      }
+      return batch(statements);
+    });
+
+    const res = await h.request('/api/profil/enfants/kid/acces', giveAccess());
+
+    expect(res.status).toBe(409);
+    expect(await errorCode(res)).toBe('ACCESS_ALREADY_GIVEN');
+    expect(h.db.users.find((u) => u.id === 'kid')?.email).toBe('first@x.fr');
+    expect(
+      h.db.userParents
+        .filter((l) => l.user_id === 'kid')
+        .map((l) => l.parent_id),
+    ).toEqual(['p1', 'p2']);
+  });
+
   type Setup = (h: H) => Promise<void>;
   const targets: [string, Setup][] = [
     [
@@ -743,6 +777,7 @@ describe('accès de l’enfant', () => {
     );
 
     expect(give.status).toBe(409);
+    expect(await errorCode(give)).toBe('ACCESS_ALREADY_GIVEN');
     expect(change.status).toBe(200);
     expect(h.db.users.find((u) => u.id === 'kid')?.password_hash).toBe(before);
     expect((await h.login('kid@x.fr', 'hijacked-pass')).status).toBe(401);
@@ -836,5 +871,5 @@ describe('session et cache', () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
-beforeEach(() => undefined);

@@ -1,6 +1,6 @@
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
 import { FakeD1Database } from '../testing/fake-bindings';
-import { seedAccount, yearsAgo } from '../testing/family-seed';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { FamilyRepository } from './family-repository';
 
 /**
@@ -70,5 +70,51 @@ describe('FamilyRepository.link sur le faux D1', () => {
     await expect(repo.link('p1', 'p1', cutoff)).rejects.toThrow(/CHECK/);
     await repo.link('kid', 'p1', cutoff);
     await expect(repo.link('kid', 'p1', cutoff)).rejects.toThrow(/UNIQUE/);
+  });
+});
+
+describe('FamilyRepository.giveAccess sur le faux D1', () => {
+  let fake: FakeD1Database;
+  let repo: FamilyRepository;
+  const password = { hash: 'h2', salt: 's2', iterations: 200 };
+
+  beforeEach(async () => {
+    fake = new FakeD1Database();
+    repo = new FamilyRepository(fake as unknown as D1Database);
+    await seedAccount(fake, { id: 'p1', birthDate: yearsAgo(40) });
+  });
+
+  it('donne l’accès et efface les liens sur demande', async () => {
+    await seedAccount(fake, {
+      id: 'grown',
+      birthDate: yearsAgo(18),
+      email: null,
+    });
+    seedLink(fake, 'grown', 'p1');
+
+    expect(
+      await repo.giveAccess('grown', 'grown@x.fr', password, {
+        dropLinks: true,
+      }),
+    ).toBe(true);
+
+    expect(fake.users.find((u) => u.id === 'grown')?.email).toBe('grown@x.fr');
+    expect(fake.userParents).toEqual([]);
+  });
+
+  it('ne touche ni un compte qui a déjà un accès, ni ses liens', async () => {
+    await seedAccount(fake, { id: 'grown', birthDate: yearsAgo(18) });
+    seedLink(fake, 'grown', 'p1');
+
+    expect(
+      await repo.giveAccess('grown', 'other@x.fr', password, {
+        dropLinks: true,
+      }),
+    ).toBe(false);
+
+    expect(fake.users.find((u) => u.id === 'grown')?.email).toBe('grown@x.fr');
+    expect(fake.userParents).toEqual([
+      expect.objectContaining({ user_id: 'grown', parent_id: 'p1' }),
+    ]);
   });
 });

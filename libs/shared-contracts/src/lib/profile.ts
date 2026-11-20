@@ -1,5 +1,6 @@
 import type { Role } from './auth';
-import type { ChildDto, PersonNameDto } from './family';
+import type { ChildDto } from './family';
+import type { NamedRefDto, PersonNameDto } from './refs';
 import type { DiplomaValidity } from './diploma-validity';
 import type { DiplomaCode } from './officials';
 
@@ -7,12 +8,6 @@ import type { DiplomaCode } from './officials';
  * Self-service profile contract ("Mon profil"): the signed-in account reads
  * and edits its own data. Authorisation is enforced server side (DT-006).
  */
-
-/** Identifier + display name of a referential item (category, team). */
-export interface NamedRefDto {
-  readonly id: string;
-  readonly name: string;
-}
 
 /** Diploma as shown (read-only) on the profile. */
 export interface ProfileDiplomaDto {

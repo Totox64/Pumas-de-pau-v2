@@ -5,12 +5,17 @@ import type { FakeD1Database } from './fake-bindings';
 
 /**
  * A birth date `n` years before today at the club date, shifted by
- * `offsetDays` (positive = born later). `yearsAgo(18)` is exactly 18 today.
+ * `offsetDays` (positive = born later). `yearsAgo(18)` is exactly 18 today;
+ * on February 29 a non-leap target year gets February 28, a real date that
+ * keeps that age.
  */
 export function yearsAgo(n: number, offsetDays = 0): string {
   const today = clubToday();
+  const year = Number(today.slice(0, 4)) - n;
+  const monthDay = today.slice(4);
+  const leap = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
   return addDays(
-    `${Number(today.slice(0, 4)) - n}${today.slice(4)}`,
+    `${year}${monthDay === '-02-29' && !leap ? '-02-28' : monthDay}`,
     offsetDays,
   );
 }

@@ -5,11 +5,11 @@ import {
   MAX_CHILDREN,
   MIN_PASSWORD_LENGTH,
   adultBirthDateCutoff,
-  hasRole,
   isMinorAt,
 } from '@pumas/shared-contracts';
 import type { ChildResponse } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
+import { isLastAdmin, lastAdminForbidden } from '../auth/last-admin';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
 import { hashPassword, verifyPassword } from '../auth/password';
@@ -48,6 +48,15 @@ function emailAlreadyUsed(c: ChildContext): Response {
     409,
     AUTH_ERROR_CODES.EMAIL_ALREADY_USED,
     'Cet email est déjà utilisé.',
+  );
+}
+
+function accessAlreadyGiven(c: ChildContext): Response {
+  return error(
+    c,
+    409,
+    AUTH_ERROR_CODES.ACCESS_ALREADY_GIVEN,
+    'Ce compte a déjà un accès.',
   );
 }
 
@@ -115,8 +124,9 @@ async function childResponse(
  * (404), the parent's current password (403), the access state (409), then
  * the write (409 `EMAIL_ALREADY_USED`). Each write bumps the child's session
  * generation, so its open sessions end.
- * - `PUT /:id/acces`: no access yet (409 `ACCESS_ALREADY_GIVEN`); 200, or 204
- *   for an adult child, whose links are deleted.
+ * - `PUT /:id/acces`: no access yet (409 `ACCESS_ALREADY_GIVEN`, also when
+ *   the other parent gave it meanwhile); 200, or 204 for an adult child,
+ *   whose links are deleted.
  * - `PUT /:id/email`: has access (409 `ACCOUNT_WITHOUT_ACCESS`), 200.
  * - `DELETE /:id/acces`: has access (409), last `bureau-admin` (409), 200.
  */
@@ -222,17 +232,7 @@ export const childrenRoute = new Hono<AppEnv>()
         AUTH_ERROR_CODES.FORBIDDEN,
         'Vous ne pouvez plus supprimer ce compte.',
       );
-    if (
-      hasAccess(child) &&
-      hasRole(child.roles, 'bureau-admin') &&
-      (await users.countAdminsWithAccess()) <= 1
-    )
-      return error(
-        c,
-        409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
-      );
+    if (await isLastAdmin(users, child)) return lastAdminForbidden(c);
 
     await users.delete(child.id);
     return c.body(null, 204);
@@ -259,18 +259,13 @@ export const childrenRoute = new Hono<AppEnv>()
     if (!child) return notFound(c);
     const denied = await rejectWrongParentPassword(c, input.currentPassword);
     if (denied) return denied;
-    if (hasAccess(child))
-      return error(
-        c,
-        409,
-        AUTH_ERROR_CODES.ACCESS_ALREADY_GIVEN,
-        'Ce compte a déjà un accès.',
-      );
+    if (hasAccess(child)) return accessAlreadyGiven(c);
 
     // An adult with access is nobody's child any more (DF-021).
     const adult = !isMinorAt(child.birthDate, now);
+    let given: boolean;
     try {
-      await new FamilyRepository(c.env.DB).giveAccess(
+      given = await new FamilyRepository(c.env.DB).giveAccess(
         child.id,
         input.email,
         await hashPassword(input.password),
@@ -280,6 +275,8 @@ export const childrenRoute = new Hono<AppEnv>()
       if (err instanceof EmailAlreadyUsedError) return emailAlreadyUsed(c);
       throw err;
     }
+    // The other parent gave access meanwhile: nothing was written.
+    if (!given) return accessAlreadyGiven(c);
     if (adult) return c.body(null, 204);
     return childResponse(c, child.id, now);
   })
@@ -324,16 +321,8 @@ export const childrenRoute = new Hono<AppEnv>()
     const denied = await rejectWrongParentPassword(c, input.currentPassword);
     if (denied) return denied;
     if (!hasAccess(child)) return withoutAccess(c);
-    if (
-      hasRole(child.roles, 'bureau-admin') &&
-      (await new UserRepository(c.env.DB).countAdminsWithAccess()) <= 1
-    )
-      return error(
-        c,
-        409,
-        AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN,
-        'Le club doit conserver au moins un bureau-admin.',
-      );
+    if (await isLastAdmin(new UserRepository(c.env.DB), child))
+      return lastAdminForbidden(c);
 
     await new FamilyRepository(c.env.DB).removeAccess(child.id);
     return childResponse(c, child.id, now);

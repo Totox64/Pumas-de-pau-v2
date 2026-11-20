@@ -1,14 +1,9 @@
-import type { NamedRefDto } from './profile';
+import type { NamedRefDto, PersonNameDto } from './refs';
 
 /** Family links between accounts (DF-021): parents and their children. */
 
 export const MAX_PARENTS = 2;
 export const MAX_CHILDREN = 10;
-
-export interface PersonNameDto {
-  readonly firstName: string;
-  readonly lastName: string;
-}
 
 /** A child as seen by its parent. */
 export interface ChildDto {

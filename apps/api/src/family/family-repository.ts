@@ -1,3 +1,4 @@
+import { MAX_CHILDREN, MAX_PARENTS } from '@pumas/shared-contracts';
 import type { ChildIdentityRequest } from '@pumas/shared-contracts';
 import type { StoredPassword } from '../auth/password';
 import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
@@ -6,6 +7,7 @@ import {
   UPDATED_AT,
   isUniqueViolation,
 } from '../auth/users';
+import { EFFECTIVE_CHILDREN_COUNT_SQL } from './family-rules';
 
 export interface ParentLink {
   readonly childId: string;
@@ -16,7 +18,7 @@ export interface ParentLink {
  * Access to the `user_parents` table (D1), `user_id` being the child, and to
  * the child-account writes a parent makes (identity, access). Pure
  * storage: which links are effective is decided by `isEffectiveLink` (reads)
- * and by the SQL mirror in {@link FamilyRepository.link} (limits).
+ * and by its SQL mirror `EFFECTIVE_CHILDREN_COUNT_SQL` (limits).
  */
 export class FamilyRepository {
   constructor(private readonly db: D1Database) {}
@@ -65,9 +67,10 @@ export class FamilyRepository {
 
   /**
    * Links a parent to a child in one statement, so the limits hold under
-   * concurrency: at most 2 parents per child, at most 10 effective children
-   * per parent (minor at `cutoff`, or without access). `false`: a limit is
-   * reached and nothing was inserted. `cutoff` is `adultBirthDateCutoff(now)`.
+   * concurrency: at most `MAX_PARENTS` parents per child, at most
+   * `MAX_CHILDREN` effective children per parent (minor at `cutoff`, or
+   * without access). `false`: a limit is reached and nothing was inserted.
+   * `cutoff` is `adultBirthDateCutoff(now)`.
    */
   async link(
     childId: string,
@@ -78,11 +81,18 @@ export class FamilyRepository {
       .prepare(
         `INSERT INTO user_parents (user_id, parent_id)
          SELECT ?, ?
-         WHERE (SELECT COUNT(*) FROM user_parents WHERE user_id = ?) < 2
-           AND (SELECT COUNT(*) FROM user_parents p JOIN users c ON c.id = p.user_id
-                WHERE p.parent_id = ? AND (c.birth_date > ? OR c.email IS NULL)) < 10`,
+         WHERE (SELECT COUNT(*) FROM user_parents WHERE user_id = ?) < ?
+           AND ${EFFECTIVE_CHILDREN_COUNT_SQL} < ?`,
       )
-      .bind(childId, parentId, childId, parentId, cutoff)
+      .bind(
+        childId,
+        parentId,
+        childId,
+        MAX_PARENTS,
+        parentId,
+        cutoff,
+        MAX_CHILDREN,
+      )
       .run();
     return result.meta.changes > 0;
   }
@@ -90,10 +100,11 @@ export class FamilyRepository {
   /**
    * Creates a child account (no email, no password, no role) and links it to
    * `parentId` in one batch. The account insert carries the same effective
-   * children count as {@link link}, so the limit of 10 holds under
+   * children count as {@link link}, so the `MAX_CHILDREN` limit holds under
    * concurrency; the link insert then follows the account row. Returns the new
-   * account id, or `null` when the parent already has 10 effective children
-   * (nothing was inserted). `cutoff` is `adultBirthDateCutoff(now)`.
+   * account id, or `null` when the parent already has `MAX_CHILDREN`
+   * effective children (nothing was inserted). `cutoff` is
+   * `adultBirthDateCutoff(now)`.
    */
   async createChild(input: {
     parentId: string;
@@ -108,8 +119,7 @@ export class FamilyRepository {
         .prepare(
           `INSERT INTO users (id, first_name, last_name, birth_date)
            SELECT ?, ?, ?, ?
-           WHERE (SELECT COUNT(*) FROM user_parents p JOIN users c ON c.id = p.user_id
-                  WHERE p.parent_id = ? AND (c.birth_date > ? OR c.email IS NULL)) < 10`,
+           WHERE ${EFFECTIVE_CHILDREN_COUNT_SQL} < ?`,
         )
         .bind(
           id,
@@ -118,6 +128,7 @@ export class FamilyRepository {
           input.birthDate,
           input.parentId,
           input.cutoff,
+          MAX_CHILDREN,
         ),
       this.db
         .prepare(
@@ -145,7 +156,9 @@ export class FamilyRepository {
    * Gives access to an account that has none, in one batch: writes the email
    * and the password, bumps `session_generation` (DT-005) and, with
    * `dropLinks`, deletes the child's links (an adult with access is no longer
-   * anyone's child). An account that already has access is left untouched.
+   * anyone's child). `false`: the account already had access (given
+   * meanwhile by another parent) and nothing was written, its links included:
+   * the deletion only runs once this write's own password salt is stored.
    * @throws EmailAlreadyUsedError when the email belongs to another account.
    */
   async giveAccess(
@@ -153,8 +166,8 @@ export class FamilyRepository {
     email: string,
     password: StoredPassword,
     options: { dropLinks: boolean },
-  ): Promise<void> {
-    await this.writeEmail([
+  ): Promise<boolean> {
+    const [written] = await this.writeEmail([
       this.db
         .prepare(
           `UPDATE users SET email = ?, password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NULL`,
@@ -169,11 +182,14 @@ export class FamilyRepository {
       ...(options.dropLinks
         ? [
             this.db
-              .prepare('DELETE FROM user_parents WHERE user_id = ?')
-              .bind(childId),
+              .prepare(
+                'DELETE FROM user_parents WHERE user_id = ? AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ?)',
+              )
+              .bind(childId, childId, password.salt),
           ]
         : []),
     ]);
+    return written.meta.changes > 0;
   }
 
   /**
@@ -216,9 +232,11 @@ export class FamilyRepository {
   }
 
   /** Runs a batch whose first statement writes `users.email`. */
-  private async writeEmail(statements: D1PreparedStatement[]): Promise<void> {
+  private async writeEmail(
+    statements: D1PreparedStatement[],
+  ): Promise<D1Result[]> {
     try {
-      await this.db.batch(statements);
+      return await this.db.batch(statements);
     } catch (err) {
       if (isUniqueViolation(err, 'users.email')) {
         throw new EmailAlreadyUsedError();

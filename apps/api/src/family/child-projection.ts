@@ -5,6 +5,7 @@ import type {
   PersonNameDto,
 } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import { isLastAdminWithAccess } from '../auth/last-admin';
 import { UserRepository, hasAccess } from '../auth/users';
 import type { UserRecord } from '../auth/users';
 import { CategoryRepository } from '../referentiel/categories';
@@ -81,10 +82,7 @@ export async function loadChild(
     category: category ? { id: category.id, name: category.name } : null,
     teams: teams.flatMap((t) => (t ? [{ id: t.id, name: t.name }] : [])),
     otherParent: otherId ? await users.findById(otherId) : null,
-    lastBureauAdmin:
-      hasAccess(child) &&
-      child.roles.includes('bureau-admin') &&
-      adminCount === 1,
+    lastBureauAdmin: isLastAdminWithAccess(child, adminCount),
     now,
   });
 }
