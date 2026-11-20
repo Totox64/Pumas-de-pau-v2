@@ -88,11 +88,12 @@ export const profileRoute = new Hono<AppEnv>()
 
     const { firstName, lastName, birthDate, email } = input;
     try {
-      await new ProfileRepository(c.env.DB).saveProfile(
-        userId,
-        { firstName, lastName, birthDate, email },
-        minorAfter ? input.guardians : [],
-      );
+      await new ProfileRepository(c.env.DB).saveProfile(userId, {
+        firstName,
+        lastName,
+        birthDate,
+        email,
+      });
     } catch (err) {
       if (err instanceof EmailAlreadyUsedError)
         return error(

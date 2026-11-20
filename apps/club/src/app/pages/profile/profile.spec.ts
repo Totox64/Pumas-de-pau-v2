@@ -1,10 +1,9 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
-import { BehaviorSubject, EMPTY, NEVER, map, of, throwError } from 'rxjs';
+import { EMPTY, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile/profile.service';
@@ -34,7 +33,6 @@ const ADULT: ProfileDto = {
       expiresAt: '2025-09-03',
     },
   ],
-  guardians: [],
 };
 
 const MINOR: ProfileDto = {
@@ -47,31 +45,13 @@ const MINOR: ProfileDto = {
   category: null,
   teams: [],
   diplomas: [],
-  guardians: [
-    {
-      firstName: 'Marie',
-      lastName: 'Aguirre',
-      phone: '06 12 34 56 78',
-      email: null,
-    },
-  ],
 };
 
 function httpError(code: string, status = 400): unknown {
   return { status, error: { error: { code, message: 'x' } } };
 }
 
-/** Fake `BreakpointObserver`: compact layout (< 960 px) or not, switchable. */
-function breakpoints(compact: boolean) {
-  const matches$ = new BehaviorSubject(compact);
-  return {
-    observe: () =>
-      matches$.pipe(map((matches) => ({ matches, breakpoints: {} }))),
-    setCompact: (value: boolean) => matches$.next(value),
-  };
-}
-
-function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
+function setup(profile: ProfileDto = ADULT) {
   const profileService = {
     get: vi.fn().mockReturnValue(of(profile)),
     update: vi.fn().mockReturnValue(of(profile)),
@@ -84,7 +64,6 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
   const dialog = {
     open: vi.fn().mockReturnValue({ afterClosed: () => of(true) }),
   };
-  const layout = breakpoints(compact);
 
   TestBed.configureTestingModule({
     imports: [Profile],
@@ -95,7 +74,6 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
       { provide: AuthService, useValue: auth },
       { provide: SnackService, useValue: snack },
       { provide: MatDialog, useValue: dialog },
-      { provide: BreakpointObserver, useValue: layout },
     ],
   });
 
@@ -112,7 +90,6 @@ function setup(profile: ProfileDto = ADULT, { compact = false } = {}) {
     auth,
     snack,
     dialog,
-    layout,
     navigate,
   };
 }
@@ -125,10 +102,6 @@ function setInput(root: ParentNode, selector: string, value: string): void {
 
 function byTestId(root: ParentNode, id: string): HTMLElement | null {
   return root.querySelector(`[data-testid="${id}"]`);
-}
-
-function allByTestId(root: ParentNode, id: string): HTMLElement[] {
-  return Array.from(root.querySelectorAll(`[data-testid="${id}"]`));
 }
 
 function saveButton(compiled: HTMLElement): HTMLButtonElement {
@@ -161,7 +134,6 @@ describe('Profile (page /profil)', () => {
             useValue: { get: () => NEVER, update: vi.fn() },
           },
           { provide: AuthService, useValue: { refresh: vi.fn() } },
-          { provide: BreakpointObserver, useValue: breakpoints(false) },
         ],
       });
       const fixture = TestBed.createComponent(Profile);
@@ -189,7 +161,6 @@ describe('Profile (page /profil)', () => {
           provideNoopAnimations(),
           { provide: ProfileService, useValue: profileService },
           { provide: AuthService, useValue: { refresh: vi.fn() } },
-          { provide: BreakpointObserver, useValue: breakpoints(false) },
         ],
       });
       const fixture = TestBed.createComponent(Profile);
@@ -306,7 +277,7 @@ describe('Profile (page /profil)', () => {
         Array.from(compiled.querySelectorAll('.profile__form h2')).map((h) =>
           h.textContent?.trim(),
         ),
-      ).toEqual(['Identité', 'Connexion', 'Contacts parents']);
+      ).toEqual(['Identité', 'Connexion']);
       expect(byTestId(compiled, 'club-info')).not.toBeNull();
       expect(byTestId(compiled, 'password-change')).not.toBeNull();
     });
@@ -428,177 +399,10 @@ describe('Profile (page /profil)', () => {
   });
 
   describe('contacts parents', () => {
-    it('masque la section pour un compte majeur', () => {
-      const { compiled } = setup();
+    it('le profil d’un mineur n’affiche plus de section Contacts parents', () => {
+      const { compiled } = setup(MINOR);
 
       expect(byTestId(compiled, 'guardians')).toBeNull();
-    });
-
-    it('marque le prénom et le nom du contact comme obligatoires', () => {
-      const { compiled } = setup(MINOR);
-      const section = byTestId(compiled, 'guardians') as HTMLElement;
-
-      for (const name of ['firstName', 'lastName']) {
-        const input = section.querySelector(
-          `[formControlName="${name}"]`,
-        ) as HTMLInputElement;
-        expect(input.required).toBe(true);
-      }
-    });
-
-    it('affiche la section avec la mention pour un compte mineur', () => {
-      const { compiled } = setup(MINOR);
-      const section = byTestId(compiled, 'guardians') as HTMLElement;
-
-      expect(section.textContent).toContain(
-        "Ces coordonnées permettent au club de joindre un parent ou un responsable légal en cas de besoin. Pour l'instant, elles ne sont visibles que par vous sur cette page. Elles sont effacées automatiquement à vos 18 ans. Pour toute question sur ces données, adressez-vous au bureau du club.",
-      );
-      expect(allByTestId(section, 'guardian')).toHaveLength(1);
-      expect(
-        (section.querySelector('[formControlName="phone"]') as HTMLInputElement)
-          .value,
-      ).toBe('06 12 34 56 78');
-    });
-
-    it('rappelle la règle de joignabilité et propose « Retirer »', () => {
-      const { compiled } = setup(MINOR);
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-
-      expect(guardian.textContent).toContain('Contact 1');
-      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
-        "Téléphone ou email : au moins l'un des deux.",
-      );
-      const remove = byTestId(guardian, 'remove-guardian');
-      expect(remove?.textContent).toContain('Retirer');
-      expect(remove?.getAttribute('aria-label')).toBe('Retirer le contact 1');
-      expect(byTestId(compiled, 'guardians')?.textContent).toContain(
-        'Facultatif · 2 au maximum',
-      );
-    });
-
-    it('isole la saisie automatique de chaque contact de celle du titulaire', () => {
-      const { compiled } = setup(MINOR);
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-
-      expect(
-        ['firstName', 'lastName', 'phone', 'email'].map((name) =>
-          guardian
-            .querySelector(`[formControlName="${name}"]`)
-            ?.getAttribute('autocomplete'),
-        ),
-      ).toEqual([
-        'section-guardian0 given-name',
-        'section-guardian0 family-name',
-        'section-guardian0 tel',
-        'section-guardian0 email',
-      ]);
-    });
-
-    it('masque « Ajouter un contact » au deuxième contact', () => {
-      const { fixture, compiled } = setup(MINOR);
-
-      (byTestId(compiled, 'add-guardian') as HTMLButtonElement).click();
-      fixture.detectChanges();
-
-      expect(allByTestId(compiled, 'guardian')).toHaveLength(2);
-      expect(byTestId(compiled, 'add-guardian')).toBeNull();
-    });
-
-    it('retire un contact', () => {
-      const { fixture, compiled } = setup(MINOR);
-
-      (byTestId(compiled, 'remove-guardian') as HTMLButtonElement).click();
-      fixture.detectChanges();
-
-      expect(allByTestId(compiled, 'guardian')).toHaveLength(0);
-      expect(saveButton(compiled).disabled).toBe(false);
-    });
-
-    it('exige un téléphone ou un email pour chaque contact', () => {
-      const { fixture, compiled } = setup(MINOR);
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-
-      setInput(guardian, '[formControlName="phone"]', '');
-      fixture.detectChanges();
-
-      expect(saveButton(compiled).disabled).toBe(true);
-      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
-        'Indiquez un téléphone ou un email.',
-      );
-
-      setInput(guardian, '[formControlName="email"]', 'marie@example.fr');
-      fixture.detectChanges();
-      expect(saveButton(compiled).disabled).toBe(false);
-    });
-  });
-
-  describe('contacts parents en format compact', () => {
-    it('replie un contact enregistré en résumé, rouvert au tap', () => {
-      const { fixture, compiled } = setup(MINOR, { compact: true });
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-      const summary = byTestId(guardian, 'guardian-summary') as HTMLElement;
-
-      expect(summary.textContent).toContain('Marie Aguirre');
-      expect(summary.textContent).toContain('06 12 34 56 78');
-      expect(guardian.querySelector('[formControlName="phone"]')).toBeNull();
-
-      summary.click();
-      fixture.detectChanges();
-
-      expect(byTestId(guardian, 'guardian-summary')).toBeNull();
-      expect(
-        guardian.querySelector('[formControlName="phone"]'),
-      ).not.toBeNull();
-      expect(document.activeElement).toBe(
-        guardian.querySelector('[formControlName="firstName"]'),
-      );
-    });
-
-    it('ne replie pas un contact modifié en passant en compact', () => {
-      const { fixture, compiled, layout } = setup(MINOR);
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-      setInput(guardian, '[formControlName="phone"]', '');
-      fixture.detectChanges();
-
-      layout.setCompact(true);
-      fixture.detectChanges();
-
-      expect(byTestId(guardian, 'guardian-summary')).toBeNull();
-      expect(byTestId(guardian, 'guardian-hint')?.textContent?.trim()).toBe(
-        'Indiquez un téléphone ou un email.',
-      );
-    });
-
-    it('replie de nouveau les contacts après un enregistrement', () => {
-      const { fixture, compiled } = setup(MINOR, { compact: true });
-      (byTestId(compiled, 'guardian-summary') as HTMLElement).click();
-      fixture.detectChanges();
-      setInput(compiled, '[formControlName="firstName"]', 'Léo');
-      fixture.detectChanges();
-
-      saveButton(compiled).click();
-      fixture.detectChanges();
-
-      expect(byTestId(compiled, 'guardian-summary')).not.toBeNull();
-    });
-
-    it('ouvre directement un contact ajouté', () => {
-      const { fixture, compiled } = setup(MINOR, { compact: true });
-
-      (byTestId(compiled, 'add-guardian') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      const added = allByTestId(compiled, 'guardian')[1];
-
-      expect(byTestId(added, 'guardian-summary')).toBeNull();
-      expect(
-        added.querySelector('[formControlName="firstName"]'),
-      ).not.toBeNull();
-    });
-
-    it('ne replie jamais les contacts sur desktop', () => {
-      const { compiled } = setup(MINOR);
-
-      expect(byTestId(compiled, 'guardian-summary')).toBeNull();
     });
   });
 
@@ -628,8 +432,6 @@ describe('Profile (page /profil)', () => {
       profileService.update.mockReturnValue(of(updated));
 
       setInput(compiled, '[formControlName="firstName"]', '  Léo ');
-      const guardian = byTestId(compiled, 'guardian') as HTMLElement;
-      setInput(guardian, '[formControlName="email"]', '  ');
       fixture.detectChanges();
       saveButton(compiled).click();
       fixture.detectChanges();
@@ -639,14 +441,6 @@ describe('Profile (page /profil)', () => {
         lastName: 'Aguirre',
         birthDate: '2011-05-02',
         email: 'julien@pumas.fr',
-        guardians: [
-          {
-            firstName: 'Marie',
-            lastName: 'Aguirre',
-            phone: '06 12 34 56 78',
-            email: null,
-          },
-        ],
       });
       expect(profileService.update.mock.calls[0][0]).not.toHaveProperty(
         'currentPassword',
@@ -666,21 +460,6 @@ describe('Profile (page /profil)', () => {
         ).value,
       ).toBe('Léo');
       expect(saveButton(compiled).disabled).toBe(true);
-    });
-
-    it('n’affiche aucune erreur sur un contact ajouté après un enregistrement', () => {
-      const { fixture, compiled, profileService } = setup(MINOR);
-      profileService.update.mockReturnValue(of({ ...MINOR, guardians: [] }));
-
-      (byTestId(compiled, 'remove-guardian') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      saveButton(compiled).click();
-      fixture.detectChanges();
-      (byTestId(compiled, 'add-guardian') as HTMLButtonElement).click();
-      fixture.detectChanges();
-
-      expect(allByTestId(compiled, 'guardian')).toHaveLength(1);
-      expect(compiled.querySelectorAll('mat-error')).toHaveLength(0);
     });
 
     it('n’affiche pas d’erreur sur le mot de passe actuel rouvert après un enregistrement', () => {

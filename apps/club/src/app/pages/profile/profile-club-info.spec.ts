@@ -43,7 +43,6 @@ const PROFILE: ProfileDto = {
       expiresAt: null,
     },
   ],
-  guardians: [],
 };
 
 const EMPTY: ProfileDto = {

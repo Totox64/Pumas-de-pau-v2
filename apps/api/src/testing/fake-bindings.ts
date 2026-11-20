@@ -9,14 +9,13 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
- * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `user_parents` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `user_parents` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * `users.session_generation` starts at 0 and is read alone by the auth
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
- * PRIMARY KEY(user_guardians.user_id, position), PRIMARY KEY(user_parents.user_id,
- * parent_id) and CHECK(user_id <> parent_id),
- * cascade users → user_roles / user_teams / user_diplomas / user_guardians / user_parents (both sides) /
+ * PRIMARY KEY(user_parents.user_id, parent_id) and CHECK(user_id <> parent_id),
+ * cascade users → user_roles / user_teams / user_diplomas / user_parents (both sides) /
  * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
@@ -116,14 +115,6 @@ interface UserDiplomaRow {
   diploma: string;
   obtained_at: string | null;
 }
-interface UserGuardianRow {
-  user_id: string;
-  position: number;
-  first_name: string;
-  last_name: string;
-  phone: string | null;
-  email: string | null;
-}
 interface DiplomaRow {
   code: string;
   validity_years: number | null;
@@ -184,7 +175,7 @@ function now(): string {
 /**
  * Result of `run()`. `meta.changes` is only reported by the statements whose
  * callers read it (match_officials validation, push outbox enqueue,
- * guardians purge, password reset);
+ * password reset);
  * elsewhere it is omitted.
  */
 interface FakeRunResult {
@@ -209,7 +200,6 @@ export class FakeD1Database {
     validity_years: DEFAULT_VALIDITY_YEARS[d.code],
   }));
   readonly userDiplomas: UserDiplomaRow[] = [];
-  readonly userGuardians: UserGuardianRow[] = [];
   /** Insertion order stands for `rowid`. */
   readonly userParents: UserParentRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
@@ -563,22 +553,6 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'SELECT first_name, last_name, phone, email FROM user_guardians WHERE user_id = ? ORDER BY position',
-      )
-    ) {
-      const rows = db.userGuardians
-        .filter((r) => r.user_id === a[0])
-        .sort((x, y) => x.position - y.position)
-        .map((r) => ({
-          first_name: r.first_name,
-          last_name: r.last_name,
-          phone: r.phone,
-          email: r.email,
-        }));
-      return { results: rows as T[] };
-    }
-    if (
-      sql.startsWith(
         'SELECT diploma, obtained_at FROM user_diplomas WHERE user_id = ? ORDER BY diploma',
       )
     ) {
@@ -903,7 +877,6 @@ export class FakeStatement {
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
-      removeAll(db.userGuardians, (r) => r.user_id === id);
       removeAll(db.userParents, (r) => r.user_id === id || r.parent_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
       removeAll(db.passwordResetLinks, (r) => r.user_id === id);
@@ -1007,11 +980,6 @@ export class FakeStatement {
         meta: { changes: before - db.passwordResetRequests.length },
       };
     }
-    // ── user_guardians ──────────────────────────────────────────────────────
-    if (sql.startsWith('DELETE FROM user_guardians WHERE user_id = ?')) {
-      removeAll(db.userGuardians, (r) => r.user_id === a[0]);
-      return { success: true };
-    }
     // ── user_parents ────────────────────────────────────────────────────────
     if (
       sql.startsWith('INSERT INTO user_parents (user_id, parent_id) SELECT')
@@ -1089,34 +1057,6 @@ export class FakeStatement {
         success: true,
         meta: { changes: before - db.userParents.length },
       };
-    }
-    if (sql.startsWith('INSERT INTO user_guardians')) {
-      const [userId, position, firstName, lastName, phone, email] = a as [
-        string,
-        number,
-        string,
-        string,
-        string | null,
-        string | null,
-      ];
-      if (
-        db.userGuardians.some(
-          (r) => r.user_id === userId && r.position === position,
-        )
-      ) {
-        throw new Error(
-          'D1_ERROR: UNIQUE constraint failed: user_guardians.user_id, user_guardians.position',
-        );
-      }
-      db.userGuardians.push({
-        user_id: userId,
-        position,
-        first_name: firstName,
-        last_name: lastName,
-        phone,
-        email,
-      });
-      return { success: true };
     }
     // ── user_roles / user_teams ─────────────────────────────────────────────
     if (sql.startsWith('DELETE FROM user_roles WHERE user_id = ?')) {

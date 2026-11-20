@@ -1,8 +1,4 @@
-import {
-  parseGuardians,
-  validBirthDate,
-  validEmail,
-} from '@pumas/shared-contracts';
+import { validBirthDate, validEmail } from '@pumas/shared-contracts';
 import type { UpdateProfileRequest } from '@pumas/shared-contracts';
 
 function nonEmpty(value: unknown): string | null {
@@ -13,9 +9,8 @@ function nonEmpty(value: unknown): string | null {
 
 /**
  * Parses a `PUT /profil` body: trimmed names, plausible birth date, normalised
- * (trimmed, lower-cased) email, 0 to 2 valid guardians, optional string
- * `currentPassword`. Fields outside that list (roles, licence, teams…) are
- * ignored. Returns `null` when anything is invalid.
+ * (trimmed, lower-cased) email, optional string `currentPassword`. Fields
+ * outside that list (roles, licence, teams…) are ignored. Returns `null` when anything is invalid.
  */
 export function parseUpdateProfile(body: unknown): UpdateProfileRequest | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -24,8 +19,7 @@ export function parseUpdateProfile(body: unknown): UpdateProfileRequest | null {
   const lastName = nonEmpty(b['lastName']);
   const birthDate = validBirthDate(b['birthDate']);
   const email = validEmail(b['email']);
-  const guardians = parseGuardians(b['guardians']);
-  if (!firstName || !lastName || !birthDate || !email || !guardians) {
+  if (!firstName || !lastName || !birthDate || !email) {
     return null;
   }
   const currentPassword = b['currentPassword'];
@@ -37,7 +31,6 @@ export function parseUpdateProfile(body: unknown): UpdateProfileRequest | null {
     lastName,
     birthDate,
     email,
-    guardians,
     ...(currentPassword === undefined ? {} : { currentPassword }),
   };
 }

@@ -1,18 +1,10 @@
 import { parseUpdateProfile } from './profile-request';
 
-const guardian = {
-  firstName: 'Paul',
-  lastName: 'Bidegain',
-  phone: '0612345678',
-  email: null,
-};
-
 const valid = {
   firstName: ' Sophie ',
   lastName: 'Bidegain',
   birthDate: '1987-07-02',
   email: ' Sophie@X.fr ',
-  guardians: [],
 };
 
 describe('parseUpdateProfile', () => {
@@ -20,7 +12,6 @@ describe('parseUpdateProfile', () => {
     expect(
       parseUpdateProfile({
         ...valid,
-        guardians: [guardian],
         roles: ['bureau-admin'],
         licenceNumber: 1,
         teamIds: ['t1'],
@@ -30,7 +21,6 @@ describe('parseUpdateProfile', () => {
       lastName: 'Bidegain',
       birthDate: '1987-07-02',
       email: 'sophie@x.fr',
-      guardians: [guardian],
     });
   });
 
@@ -47,13 +37,6 @@ describe('parseUpdateProfile', () => {
     ['nom absent', { ...valid, lastName: undefined }],
     ['date invalide', { ...valid, birthDate: '2015-02-30' }],
     ['email invalide', { ...valid, email: 'pas-un-email' }],
-    ['contacts non-tableau', { ...valid, guardians: 'x' }],
-    ['contacts absents', { ...valid, guardians: undefined }],
-    ['3 contacts', { ...valid, guardians: [guardian, guardian, guardian] }],
-    [
-      'contact sans téléphone ni email',
-      { ...valid, guardians: [{ ...guardian, phone: null }] },
-    ],
     ['currentPassword non-chaîne', { ...valid, currentPassword: 42 }],
     ['currentPassword null', { ...valid, currentPassword: null }],
   ])('refuse : %s', (_label, body) => {

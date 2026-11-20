@@ -353,22 +353,14 @@ export class UserRepository {
 
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
-   * `users` row, then a full resync of `user_roles` and `user_teams`, and,
-   * with `dropGuardians` (the account is now an adult), the deletion of its
-   * guardian contacts. With `revokeSessions`, the account's session
+   * `users` row, then a full resync of `user_roles` and `user_teams`. With `revokeSessions`, the account's session
    * generation is bumped in the same `UPDATE`, invalidating every session
    * issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(
     id: string,
     input: UpdateAccountInput,
-    {
-      dropGuardians = false,
-      revokeSessions = false,
-    }: {
-      readonly dropGuardians?: boolean;
-      readonly revokeSessions?: boolean;
-    } = {},
+    { revokeSessions = false }: { readonly revokeSessions?: boolean } = {},
   ): Promise<UserRecord | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -400,13 +392,6 @@ export class UserRepository {
           .prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)')
           .bind(id, teamId),
       ),
-      ...(dropGuardians
-        ? [
-            this.db
-              .prepare('DELETE FROM user_guardians WHERE user_id = ?')
-              .bind(id),
-          ]
-        : []),
     ];
     try {
       await this.db.batch(statements);

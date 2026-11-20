@@ -1,21 +1,11 @@
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormGroupDirective,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
   type AbstractControl,
-  type FormGroup,
   type ValidationErrors,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,15 +16,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import {
   AUTH_ERROR_CODES,
-  MAX_GUARDIANS,
   ageAt,
   isMinorAt,
-  isValidPhone,
   validBirthDate,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode, isUnauthorized } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
@@ -60,60 +47,15 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
   return control.value.trim() === '' ? { required: true } : null;
 }
 
-/** Optional phone: blank passes, otherwise the contract's `isValidPhone`. */
-function phoneValidator(
-  control: AbstractControl<string>,
-): ValidationErrors | null {
-  return control.value.trim() !== '' && !isValidPhone(control.value)
-    ? { phone: true }
-    : null;
-}
-
-/** A guardian needs a phone or an email (either one may be blank). */
-function phoneOrEmail(group: AbstractControl): ValidationErrors | null {
-  const { phone, email } = (group as FormGroup).getRawValue() as {
-    phone: string;
-    email: string;
-  };
-  return phone.trim() === '' && email.trim() === ''
-    ? { phoneOrEmail: true }
-    : null;
-}
-
-function guardianGroup(fb: NonNullableFormBuilder) {
-  return fb.group(
-    {
-      firstName: ['', [Validators.required, notBlank]],
-      lastName: ['', [Validators.required, notBlank]],
-      phone: ['', [phoneValidator]],
-      email: ['', [Validators.email]],
-    },
-    { validators: phoneOrEmail },
-  );
-}
-
-type GuardianGroup = ReturnType<typeof guardianGroup>;
-
 /** Same normalisation as the server's `validEmail`, for change detection only. */
 function normalizedEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function blankToNull(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed === '' ? null : trimmed;
-}
-
-/** Collapsed contact line (compact layout): "Marie Aguirre", "06 … · marie@…". */
-interface GuardianSummary {
-  readonly name: string;
-  readonly contact: string;
-}
-
 /**
  * "Mon profil" page (/profil, spec §3.2, §3.3, §3.5, design
- * `pages-mon-profil`): the signed-in account edits its identity, email and
- * (minors only) guardian contacts in a single `PUT /profil` (full
+ * `pages-mon-profil`): the signed-in account edits its identity, and email in a
+ * single `PUT /profil` (full
  * replacement, DT-032), and reads the club-managed data and changes its
  * password in the right-hand column (one column in compact). Age and
  * "Mineur" come from the saved profile, not from the input in progress.
@@ -142,12 +84,9 @@ export class Profile {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly snack = inject(SnackService);
   private readonly dialog = inject(MatDialog);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   /** Absent until the profile is loaded (the form lives under `@if`). */
   private readonly formDirective = viewChild(FormGroupDirective);
 
-  protected readonly maxGuardians = MAX_GUARDIANS;
   protected readonly profile = signal<ProfileDto | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);
@@ -167,20 +106,7 @@ export class Profile {
       { value: '', disabled: true },
       Validators.required,
     ),
-    guardians: this.fb.array<GuardianGroup>([]),
   });
-
-  /** Below 960 px (shell compact format): saved contacts start collapsed. */
-  protected readonly isCompact = toSignal(
-    inject(BreakpointObserver)
-      .observe([Breakpoints.XSmall, Breakpoints.Small])
-      .pipe(map((result) => result.matches)),
-    { initialValue: false },
-  );
-  /** Contacts opened in compact: added ones, and saved ones the user tapped. */
-  private readonly expandedGuardians = signal<ReadonlySet<GuardianGroup>>(
-    new Set(),
-  );
 
   constructor() {
     this.form.controls.email.valueChanges
@@ -202,40 +128,6 @@ export class Profile {
       : 'Modifications non enregistrées';
   }
 
-  /** Only an untouched, valid contact collapses: an edited one keeps its fields and errors. */
-  protected isCollapsed(guardian: GuardianGroup): boolean {
-    return (
-      this.isCompact() &&
-      guardian.pristine &&
-      guardian.valid &&
-      !this.expandedGuardians().has(guardian)
-    );
-  }
-
-  /** Opens a contact and moves the focus to its first field (the summary button is gone). */
-  protected expand(guardian: GuardianGroup): void {
-    this.expandedGuardians.update((open) => new Set(open).add(guardian));
-    const index = this.form.controls.guardians.controls.indexOf(guardian);
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelectorAll('[data-testid="guardian"]')
-          [index]?.querySelector('input')
-          ?.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  protected summary(guardian: GuardianGroup): GuardianSummary {
-    const { firstName, lastName, phone, email } = guardian.getRawValue();
-    return {
-      name: `${firstName} ${lastName}`.trim(),
-      contact: [phone, email]
-        .filter((value) => value.trim() !== '')
-        .join(' · '),
-    };
-  }
-
   protected load(): void {
     this.loadFailed.set(false);
     this.profileService.get().subscribe({
@@ -244,19 +136,6 @@ export class Profile {
         if (!isUnauthorized(err)) this.loadFailed.set(true);
       },
     });
-  }
-
-  protected addGuardian(): void {
-    if (this.form.controls.guardians.length >= MAX_GUARDIANS) return;
-    const guardian = guardianGroup(this.fb);
-    this.form.controls.guardians.push(guardian);
-    this.expand(guardian);
-    this.form.markAsDirty();
-  }
-
-  protected removeGuardian(index: number): void {
-    this.form.controls.guardians.removeAt(index);
-    this.form.markAsDirty();
   }
 
   protected save(): void {
@@ -304,31 +183,15 @@ export class Profile {
 
   /**
    * Displays a (re)loaded or saved profile and resets the form onto it. The
-   * guardian groups are resized rather than rebuilt, so the rendered contacts
-   * keep their DOM; every saved contact collapses again in compact.
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);
-    this.expandedGuardians.set(new Set());
-    const guardians = this.form.controls.guardians;
-    while (guardians.length > profile.guardians.length) {
-      guardians.removeAt(guardians.length - 1, { emitEvent: false });
-    }
-    while (guardians.length < profile.guardians.length) {
-      guardians.push(guardianGroup(this.fb), { emitEvent: false });
-    }
     const value = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       birthDate: profile.birthDate,
       email: profile.email,
       currentPassword: '',
-      guardians: profile.guardians.map((guardian) => ({
-        firstName: guardian.firstName,
-        lastName: guardian.lastName,
-        phone: guardian.phone ?? '',
-        email: guardian.email ?? '',
-      })),
     };
     // `resetForm` also clears the directive's `submitted` flag, which would
     // otherwise show every required error right after a save.
@@ -360,12 +223,6 @@ export class Profile {
       birthDate: raw.birthDate,
       email: raw.email.trim(),
       ...(this.emailChanged() ? { currentPassword: raw.currentPassword } : {}),
-      guardians: raw.guardians.map((guardian) => ({
-        firstName: guardian.firstName.trim(),
-        lastName: guardian.lastName.trim(),
-        phone: blankToNull(guardian.phone),
-        email: blankToNull(guardian.email),
-      })),
     };
   }
 

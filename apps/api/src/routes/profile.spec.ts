@@ -65,15 +65,6 @@ function yearsAgo(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-const guardianRow = (userId: string) => ({
-  user_id: userId,
-  position: 0,
-  first_name: 'Paul',
-  last_name: 'Bidegain',
-  phone: '0612345678',
-  email: null,
-});
-
 describe('GET /profil', () => {
   it('401 sans session', async () => {
     const h = harness();
@@ -95,7 +86,6 @@ describe('GET /profil', () => {
       category: null,
       teams: [],
       diplomas: [],
-      guardians: [],
       minor: false,
     });
   });
@@ -147,36 +137,6 @@ describe('GET /profil', () => {
     expect(byCode['AJ'].validity).toBe('missing-date');
   });
 
-  it('masque les contacts d’un majeur, renvoie ceux d’un mineur', async () => {
-    const adult = harness();
-    const adultId = await seed(adult);
-    adult.db.userGuardians.push(guardianRow(adultId));
-    const a = (await (
-      await (
-        await login(adult)
-      )('/api/profil')
-    ).json()) as ProfileResponse;
-    expect(a.profile.guardians).toEqual([]);
-
-    const minor = harness();
-    const minorId = await seed(minor, yearsAgo(12));
-    minor.db.userGuardians.push(guardianRow(minorId));
-    const m = (await (
-      await (
-        await login(minor)
-      )('/api/profil')
-    ).json()) as ProfileResponse;
-    expect(m.profile.minor).toBe(true);
-    expect(m.profile.guardians).toEqual([
-      {
-        firstName: 'Paul',
-        lastName: 'Bidegain',
-        phone: '0612345678',
-        email: null,
-      },
-    ]);
-  });
-
   it('401 si le compte a été supprimé après la connexion', async () => {
     const h = harness();
     await seed(h);
@@ -214,15 +174,8 @@ describe('PUT /profil', () => {
     lastName: 'Bidegain',
     birthDate: adultBirthDate,
     email: 'sophie@x.fr',
-    guardians: [],
     ...overrides,
   });
-  const contact = {
-    firstName: 'Paul',
-    lastName: 'Bidegain',
-    phone: '0612345678',
-    email: null,
-  };
 
   function put(
     cli: ReturnType<ReturnType<typeof harness>['client']>,
@@ -383,47 +336,23 @@ describe('PUT /profil', () => {
     expect(h.db.users[0].birth_date).toBe(minorBirthDate);
   });
 
-  it('majeur qui se déclare mineur avec un contact : 200, contact enregistré', async () => {
+  it('ignore un champ guardians reçu', async () => {
     const h = harness();
-    const id = await seed(h);
+    await seed(h);
     const res = await put(
       await login(h),
-      body({ birthDate: yearsAgo(14), guardians: [contact] }),
+      body({
+        guardians: [
+          { firstName: 'Paul', lastName: 'Bidegain', phone: '0612345678' },
+        ],
+      }),
     );
     expect(res.status).toBe(200);
     const { profile } = (await res.json()) as ProfileResponse;
-    expect(profile.minor).toBe(true);
-    expect(profile.guardians).toEqual([contact]);
-    expect(h.db.userGuardians).toEqual([
-      {
-        user_id: id,
-        position: 1,
-        first_name: 'Paul',
-        last_name: 'Bidegain',
-        phone: '0612345678',
-        email: null,
-      },
-    ]);
-  });
-
-  it('majeur qui envoie des contacts : 200, aucun contact enregistré', async () => {
-    const h = harness();
-    const id = await seed(h);
-    h.db.userGuardians.push(guardianRow(id));
-    const res = await put(await login(h), body({ guardians: [contact] }));
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as ProfileResponse).profile.guardians).toEqual(
-      [],
-    );
-    expect(h.db.userGuardians).toEqual([]);
+    expect(profile).not.toHaveProperty('guardians');
   });
 
   it.each([
-    ['3 contacts', { guardians: [contact, contact, contact] }],
-    [
-      'contact sans téléphone ni email',
-      { guardians: [{ ...contact, phone: null }] },
-    ],
     ['prénom vide', { firstName: ' ' }],
     ['currentPassword non-chaîne', { currentPassword: 42 }],
   ])('400 VALIDATION_ERROR : %s', async (_label, overrides) => {

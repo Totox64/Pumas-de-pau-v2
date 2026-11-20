@@ -3,7 +3,6 @@ import {
   AUTH_ERROR_CODES,
   clubToday,
   hasRole,
-  isMinorAt,
   isRole,
   parseHeldDiplomas,
   validBirthDate,
@@ -179,14 +178,11 @@ export const usersRoute = new Hono<AppEnv>()
     }
 
     try {
-      // Guardians are only kept while the account is a minor: the bureau
-      // correcting a birth date to an adult one erases them in the same batch.
       // Roles are frozen at login (DT-005): a role change would only take
       // effect on the next login, so it bumps the session generation in the
       // same batch to make the (de)escalation immediate (symmetric with
       // deletion, DT-032).
       const updated = await users.updateAccount(id, input, {
-        dropGuardians: !isMinorAt(input.birthDate),
         revokeSessions: !sameRoles(existing.roles, [...new Set(input.roles)]),
       });
       if (!updated)

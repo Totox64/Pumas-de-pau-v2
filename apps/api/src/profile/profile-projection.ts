@@ -6,7 +6,6 @@ import {
   isMinorAt,
 } from '@pumas/shared-contracts';
 import type {
-  GuardianDto,
   NamedRefDto,
   ProfileDiplomaDto,
   ProfileDto,
@@ -18,11 +17,9 @@ import type { AccessUserRecord } from '../auth/users';
 import { DiplomaRepository } from '../officials/diplomas';
 import { CategoryRepository } from '../referentiel/categories';
 import { TeamRepository } from '../referentiel/teams';
-import { ProfileRepository } from './profile-repository';
 
 export interface ProfileProjectionInput {
   readonly user: AccessUserRecord;
-  readonly guardians: readonly GuardianDto[];
   readonly validityYears: ValidityYears;
   readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
@@ -30,8 +27,7 @@ export interface ProfileProjectionInput {
 }
 
 /**
- * Pure projection of an account onto its own profile. Guardians are only
- * exposed for a minor (club date); diplomas keep the contract order, expired
+ * Pure projection of an account onto its own profile. Diplomas keep the contract order, expired
  * ones included; roles are the ones stored in the database.
  */
 export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
@@ -62,7 +58,6 @@ export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
     category: input.category,
     teams: input.teams,
     diplomas,
-    guardians: minor ? input.guardians : [],
   };
 }
 
@@ -76,15 +71,13 @@ export async function loadProfile(
   if (!user || !hasAccess(user)) return null;
   const categories = new CategoryRepository(env.DB);
   const teamRepo = new TeamRepository(env.DB);
-  const [guardians, validityYears, category, teams] = await Promise.all([
-    new ProfileRepository(env.DB).guardiansOf(userId),
+  const [validityYears, category, teams] = await Promise.all([
     new DiplomaRepository(env.DB).validityYears(),
     user.categoryId ? categories.findById(user.categoryId) : null,
     Promise.all(user.teamIds.map((id) => teamRepo.findById(id))),
   ]);
   return toProfileDto({
     user,
-    guardians,
     validityYears,
     category: category ? { id: category.id, name: category.name } : null,
     teams: teams.flatMap((t) => (t ? [{ id: t.id, name: t.name }] : [])),
