@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -32,7 +32,7 @@ import {
   type CategoryDto,
   type TeamDto,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
+import { EMPTY, from, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
 import { SnackService } from '../../shared/snack-bar/snack.service';
@@ -121,14 +121,23 @@ export class Accounts implements OnInit {
   private readonly teamChips =
     viewChildren<ElementRef<HTMLElement>>('teamChip');
 
+  /** True once the web fonts are loaded (stays false in jsdom, which has no
+   * `document.fonts`). */
+  private readonly fontsLoaded = toSignal(
+    from(inject(DOCUMENT).fonts?.ready ?? EMPTY).pipe(map(() => true)),
+    { initialValue: false },
+  );
+
   /**
    * Table team chips whose name is cut by the ellipsis: only they get the
-   * full-name tooltip. A tooltip repeating a visible name would be noise (and
-   * a duplicate `aria-describedby` for screen readers, which already read the
-   * full name from the DOM). The chip never shrinks below its own width
-   * (`flex-shrink: 0`), so the cut only depends on its `max-width` and its
-   * text: re-measured when the chip list or the team names change (raw ids
-   * are shown until the teams are loaded).
+   * full-name tooltip, and a tab stop so the keyboard can show it. A tooltip
+   * repeating a visible name would be noise. A cut chip's aria-label equals
+   * its tooltip, so the CDK adds no `aria-describedby` repeating the name;
+   * screen readers read the full name either way. The chip never shrinks
+   * below its own width (`flex-shrink: 0`), so the cut depends on its
+   * `max-width`, its text and the font: re-measured when the chip list or
+   * the team names change (raw ids are shown until the teams are loaded) and
+   * when the web font replaces the fallback one (`font-display: swap`).
    */
   protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
     new Set(),
@@ -138,8 +147,10 @@ export class Accounts implements OnInit {
   constructor() {
     afterRenderEffect({
       earlyRead: () => {
-        // Tracked: the chip texts change when the team names arrive.
+        // Tracked: the chip texts change when the team names arrive, their
+        // widths when the web font arrives.
         this.teamName();
+        this.fontsLoaded();
         return new Set(
           this.teamChips()
             .map((chip) => chip.nativeElement)

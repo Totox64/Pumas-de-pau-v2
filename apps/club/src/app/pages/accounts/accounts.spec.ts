@@ -111,10 +111,13 @@ function editDialogRef(
   };
 }
 
-/** jsdom does not lay out: a chip is "cut" when its text exceeds 20 chars. */
+/** jsdom does not lay out: a chip is "cut" when its text width (one unit per
+ * char, times `charWidth`) exceeds 20. */
 function mockChipLayout() {
   onTestFinished(() => vi.restoreAllMocks());
-  const width = (el: Element) => (el.textContent ?? '').trim().length;
+  const layout = { charWidth: 1 };
+  const width = (el: Element) =>
+    (el.textContent ?? '').trim().length * layout.charWidth;
   vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(
     function (this: Element) {
       return width(this);
@@ -125,6 +128,22 @@ function mockChipLayout() {
       return Math.min(width(this), 20);
     },
   );
+  return layout;
+}
+
+/** Stands in for `document.fonts` (absent from jsdom): the returned function
+ * settles `ready`, as when the web font arrives. */
+function mockFontLoading(): () => void {
+  let loaded!: () => void;
+  const ready = new Promise<void>((resolve) => (loaded = resolve));
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { ready },
+  });
+  onTestFinished(() => {
+    delete (document as { fonts?: unknown }).fonts;
+  });
+  return loaded;
 }
 
 function setup(
@@ -489,6 +508,62 @@ describe('Comptes (page bureau-admin)', () => {
     expect(short.disabled).toBe(true);
     expect(long.disabled).toBe(false);
     expect(long.message).toBe(LONG_TEAM_NAME);
+    // Keyboard: only the cut chip is focusable, to show its tooltip. Its
+    // aria-label equals the tooltip, so no aria-describedby repeats the name.
+    const [shortEl, longEl] = chips.map((c) => c.nativeElement as HTMLElement);
+    expect(shortEl.hasAttribute('tabindex')).toBe(false);
+    expect(shortEl.hasAttribute('aria-label')).toBe(false);
+    expect(longEl.getAttribute('tabindex')).toBe('0');
+    expect(longEl.getAttribute('aria-label')).toBe(LONG_TEAM_NAME);
+    expect(longEl.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it("infobulle d'équipe : mesure refaite sur les lignes réaffichées après une recherche", async () => {
+    mockChipLayout();
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ teamIds: ['t2'] })] },
+    );
+    const el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c['search'].set('introuvable');
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="account-row"]')).toHaveLength(0);
+    c['search'].set('');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chip = fixture.debugElement.query(
+      By.css('[data-testid="account-row"] .accounts__chip--team'),
+    );
+    expect(chip.injector.get(MatTooltip).disabled).toBe(false);
+  });
+
+  it("infobulle d'équipe : mesure refaite quand la police web arrive", async () => {
+    const layout = mockChipLayout();
+    const fontLoaded = mockFontLoading();
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ teamIds: ['t2'] })] },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const tooltip = () =>
+      fixture.debugElement
+        .query(By.css('[data-testid="account-row"] .accounts__chip--team'))
+        .injector.get(MatTooltip);
+    // Fallback font: the long name is cut.
+    expect(tooltip().disabled).toBe(false);
+
+    // The narrower web font swaps in: the same name now fits.
+    layout.charWidth = 0.4;
+    fontLoaded();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(tooltip().disabled).toBe(true);
   });
 
   it("infobulle d'équipe : mesure refaite quand les noms arrivent après les comptes", async () => {
