@@ -811,6 +811,59 @@ export class FakeStatement {
       });
       return { success: true };
     }
+    // Child access given by a parent (FamilyRepository.giveAccess): before the
+    // profile save below, which shares the `email = ?` prefix.
+    if (sql.startsWith('UPDATE users SET email = ?, password_hash = ?')) {
+      const [email, hash, salt, iterations, id] = a as [
+        string,
+        string,
+        string,
+        number,
+        string,
+      ];
+      if (db.users.some((r) => r.id !== id && r.email === email)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
+      }
+      const row = db.users.find((r) => r.id === id && r.email === null);
+      if (row) {
+        row.email = email;
+        row.password_hash = hash;
+        row.password_salt = salt;
+        row.password_iterations = iterations;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    // Child email changed by a parent (FamilyRepository.changeEmail): before
+    // the profile save below, which shares the `email = ?` prefix.
+    if (sql.startsWith('UPDATE users SET email = ?, session_generation')) {
+      const [email, id] = a as [string, string];
+      if (db.users.some((r) => r.id !== id && r.email === email)) {
+        throw new Error('D1_ERROR: UNIQUE constraint failed: users.email');
+      }
+      const row = db.users.find((r) => r.id === id && r.email !== null);
+      if (row) {
+        row.email = email;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
+    // Child access removed by a parent (FamilyRepository.removeAccess).
+    if (sql.startsWith('UPDATE users SET email = NULL')) {
+      const [id] = a as [string];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.email = null;
+        row.password_hash = null;
+        row.password_salt = null;
+        row.password_iterations = null;
+        row.session_generation += 1;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
+    }
     // Profile save (ProfileRepository); `first_name = ?` below is updateAccount.
     if (sql.startsWith('UPDATE users SET email = ?')) {
       const [email, firstName, lastName, birthDate, id] = a as [
@@ -1120,6 +1173,16 @@ export class FakeStatement {
         db.userParents,
         (r) => r.user_id === a[0] && r.parent_id === a[1],
       );
+      return {
+        success: true,
+        meta: { changes: before - db.userParents.length },
+      };
+    }
+    // Every link of a child (FamilyRepository.giveAccess): after the unlink
+    // above, whose `user_id = ? AND parent_id = ?` starts with this prefix.
+    if (sql.startsWith('DELETE FROM user_parents WHERE user_id = ?')) {
+      const before = db.userParents.length;
+      removeAll(db.userParents, (r) => r.user_id === a[0]);
       return {
         success: true,
         meta: { changes: before - db.userParents.length },
@@ -1767,6 +1830,18 @@ export class FakeStatement {
       );
       if (!db.pushSubscriptions.some((s) => s.endpoint === a[0]))
         removeAll(db.pushOutbox, (r) => r.endpoint === a[0]);
+      return { success: true };
+    }
+    // Subscriptions of an account (FamilyRepository.removeAccess); the outbox
+    // rows of their endpoints go by cascade.
+    if (sql.startsWith('DELETE FROM push_subscriptions WHERE user_id = ?')) {
+      const endpoints = new Set(
+        db.pushSubscriptions
+          .filter((r) => r.user_id === a[0])
+          .map((r) => r.endpoint),
+      );
+      removeAll(db.pushSubscriptions, (r) => r.user_id === a[0]);
+      removeAll(db.pushOutbox, (r) => endpoints.has(r.endpoint));
       return { success: true };
     }
     if (sql.startsWith('DELETE FROM push_subscriptions WHERE endpoint = ?')) {

@@ -1,5 +1,11 @@
 import type { ChildIdentityRequest } from '@pumas/shared-contracts';
-import { UPDATED_AT } from '../auth/users';
+import type { StoredPassword } from '../auth/password';
+import { passwordResetCleanupStatements } from '../auth/password-reset-repository';
+import {
+  EmailAlreadyUsedError,
+  UPDATED_AT,
+  isUniqueViolation,
+} from '../auth/users';
 
 export interface ParentLink {
   readonly childId: string;
@@ -7,7 +13,8 @@ export interface ParentLink {
 }
 
 /**
- * Access to the `user_parents` table (D1): `user_id` is the child. Pure
+ * Access to the `user_parents` table (D1), `user_id` being the child, and to
+ * the child-account writes a parent makes (identity, access). Pure
  * storage: which links are effective is decided by `isEffectiveLink` (reads)
  * and by the SQL mirror in {@link FamilyRepository.link} (limits).
  */
@@ -132,6 +139,92 @@ export class FamilyRepository {
       )
       .bind(identity.firstName, identity.lastName, identity.birthDate, childId)
       .run();
+  }
+
+  /**
+   * Gives access to an account that has none, in one batch: writes the email
+   * and the password, bumps `session_generation` (DT-005) and, with
+   * `dropLinks`, deletes the child's links (an adult with access is no longer
+   * anyone's child). An account that already has access is left untouched.
+   * @throws EmailAlreadyUsedError when the email belongs to another account.
+   */
+  async giveAccess(
+    childId: string,
+    email: string,
+    password: StoredPassword,
+    options: { dropLinks: boolean },
+  ): Promise<void> {
+    await this.writeEmail([
+      this.db
+        .prepare(
+          `UPDATE users SET email = ?, password_hash = ?, password_salt = ?, password_iterations = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NULL`,
+        )
+        .bind(
+          email,
+          password.hash,
+          password.salt,
+          password.iterations,
+          childId,
+        ),
+      ...(options.dropLinks
+        ? [
+            this.db
+              .prepare('DELETE FROM user_parents WHERE user_id = ?')
+              .bind(childId),
+          ]
+        : []),
+    ]);
+  }
+
+  /**
+   * Replaces the email of an account that has access, in one batch: bumps
+   * `session_generation` (every session of the child is revoked) and deletes
+   * the pending reset request and link (DF-020), which were meant for the old
+   * address. An account without access is left untouched.
+   * @throws EmailAlreadyUsedError when the email belongs to another account.
+   */
+  async changeEmail(childId: string, email: string): Promise<void> {
+    await this.writeEmail([
+      this.db
+        .prepare(
+          `UPDATE users SET email = ?, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ? AND email IS NOT NULL`,
+        )
+        .bind(email, childId),
+      ...passwordResetCleanupStatements(this.db, childId),
+    ]);
+  }
+
+  /**
+   * Removes the access of an account, in one batch: email and the three
+   * password columns become `NULL` together (the all-or-nothing `CHECK`),
+   * `session_generation` is bumped, and the reset request, the reset link
+   * and the push subscriptions (with their queued notifications, by cascade)
+   * are deleted. Roles, teams and links are kept.
+   */
+  async removeAccess(childId: string): Promise<void> {
+    await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE users SET email = NULL, password_hash = NULL, password_salt = NULL, password_iterations = NULL, session_generation = session_generation + 1, ${UPDATED_AT} WHERE id = ?`,
+        )
+        .bind(childId),
+      ...passwordResetCleanupStatements(this.db, childId),
+      this.db
+        .prepare('DELETE FROM push_subscriptions WHERE user_id = ?')
+        .bind(childId),
+    ]);
+  }
+
+  /** Runs a batch whose first statement writes `users.email`. */
+  private async writeEmail(statements: D1PreparedStatement[]): Promise<void> {
+    try {
+      await this.db.batch(statements);
+    } catch (err) {
+      if (isUniqueViolation(err, 'users.email')) {
+        throw new EmailAlreadyUsedError();
+      }
+      throw err;
+    }
   }
 
   /** `false` when the link did not exist. */

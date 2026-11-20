@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
+import { EmailAlreadyUsedError } from '../auth/users';
 import { asD1, migratedDatabase } from '../testing/sqlite-d1';
 import { yearsAgo } from '../testing/family-seed';
 import { FamilyRepository } from './family-repository';
@@ -181,6 +182,146 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
       first_name: 'Nora',
       last_name: 'Iribarne',
       birth_date: yearsAgo(9),
+    });
+  });
+  describe('accès de l’enfant', () => {
+    const password = { hash: 'h2', salt: 's2', iterations: 200 };
+    const access = (id: string) =>
+      db
+        .prepare(
+          'SELECT email, password_hash, password_salt, password_iterations, session_generation FROM users WHERE id = ?',
+        )
+        .get(id);
+    const count = (table: string, id: string) =>
+      (
+        db
+          .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`)
+          .get(id) as { n: number }
+      ).n;
+    function seedResetAndPush(id: string) {
+      db.prepare(
+        'INSERT INTO password_reset_requests (user_id, requested_at) VALUES (?, ?)',
+      ).run(id, '2026-01-01T00:00:00.000Z');
+      db.prepare(
+        'INSERT INTO password_reset_links (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)',
+      ).run(
+        id,
+        `t-${id}`,
+        '2999-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z',
+      );
+      db.prepare(
+        "INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth) VALUES (?, ?, 'k', 'a')",
+      ).run(`https://push/${id}`, id);
+      db.prepare(
+        "INSERT INTO push_outbox (endpoint, user_id, payload) VALUES (?, ?, '{}')",
+      ).run(`https://push/${id}`, id);
+    }
+
+    it('giveAccess écrit email et mot de passe et efface les liens sur demande', async () => {
+      addUser('free', yearsAgo(10), false);
+      db.prepare(
+        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
+      ).run('free', 'p1');
+
+      await repo.giveAccess('free', 'free@x.fr', password, {
+        dropLinks: false,
+      });
+      expect(access('free')).toEqual({
+        email: 'free@x.fr',
+        password_hash: 'h2',
+        password_salt: 's2',
+        password_iterations: 200,
+        session_generation: 1,
+      });
+      expect(rows()).toHaveLength(1);
+
+      addUser('grown', yearsAgo(18), false);
+      db.prepare(
+        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
+      ).run('grown', 'p1');
+      await repo.giveAccess('grown', 'grown@x.fr', password, {
+        dropLinks: true,
+      });
+      expect(rows().map((r) => r['user_id'])).toEqual(['free']);
+    });
+
+    it('giveAccess ne touche pas un compte qui a déjà un accès', async () => {
+      const before = access('kid');
+
+      await repo.giveAccess('kid', 'other@x.fr', password, {
+        dropLinks: false,
+      });
+
+      expect(access('kid')).toEqual(before);
+    });
+
+    it('giveAccess lève EmailAlreadyUsedError sur un doublon', async () => {
+      addUser('free', yearsAgo(10), false);
+
+      await expect(
+        repo.giveAccess('free', 'p1@x.fr', password, { dropLinks: false }),
+      ).rejects.toBeInstanceOf(EmailAlreadyUsedError);
+      expect(access('free')).toMatchObject({ email: null });
+    });
+
+    it('changeEmail remplace l’email et annule la réinitialisation', async () => {
+      seedResetAndPush('kid');
+
+      await repo.changeEmail('kid', 'new@x.fr');
+
+      expect(access('kid')).toMatchObject({
+        email: 'new@x.fr',
+        password_hash: 'h',
+        session_generation: 1,
+      });
+      expect(count('password_reset_requests', 'kid')).toBe(0);
+      expect(count('password_reset_links', 'kid')).toBe(0);
+      expect(count('push_subscriptions', 'kid')).toBe(1);
+    });
+
+    it('changeEmail ne donne pas d’accès à un compte qui n’en a pas', async () => {
+      addUser('free', yearsAgo(10), false);
+
+      await repo.changeEmail('free', 'free@x.fr');
+
+      expect(access('free')).toMatchObject({
+        email: null,
+        session_generation: 0,
+      });
+    });
+
+    it('changeEmail lève EmailAlreadyUsedError sur un doublon', async () => {
+      await expect(repo.changeEmail('kid', 'p1@x.fr')).rejects.toBeInstanceOf(
+        EmailAlreadyUsedError,
+      );
+      expect(access('kid')).toMatchObject({ email: 'kid@x.fr' });
+    });
+
+    it('removeAccess respecte le CHECK tout ou rien', async () => {
+      seedResetAndPush('kid');
+      db.prepare(
+        "INSERT INTO user_roles (user_id, role) VALUES ('kid', 'coach')",
+      ).run();
+      db.prepare(
+        'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
+      ).run('kid', 'p1');
+
+      await repo.removeAccess('kid');
+
+      expect(access('kid')).toEqual({
+        email: null,
+        password_hash: null,
+        password_salt: null,
+        password_iterations: null,
+        session_generation: 1,
+      });
+      expect(count('password_reset_requests', 'kid')).toBe(0);
+      expect(count('password_reset_links', 'kid')).toBe(0);
+      expect(count('push_subscriptions', 'kid')).toBe(0);
+      expect(count('push_outbox', 'kid')).toBe(0);
+      expect(count('user_roles', 'kid')).toBe(1);
+      expect(rows()).toEqual([{ user_id: 'kid', parent_id: 'p1' }]);
     });
   });
 });
