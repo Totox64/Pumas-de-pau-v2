@@ -9,13 +9,14 @@ import type { DiplomaCode } from '@pumas/shared-contracts';
  * **In-memory** test doubles for the Cloudflare bindings (D1 / KV), DT-016.
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
- * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `team_official_defaults` / `match_officials` /
+ * `events` + `diplomas` / `user_diplomas` / `user_guardians` / `user_parents` / `team_official_defaults` / `match_officials` /
  * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * `users.session_generation` starts at 0 and is read alone by the auth
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
- * PRIMARY KEY(user_guardians.user_id, position),
- * cascade users → user_roles / user_teams / user_diplomas / user_guardians /
+ * PRIMARY KEY(user_guardians.user_id, position), PRIMARY KEY(user_parents.user_id,
+ * parent_id) and CHECK(user_id <> parent_id),
+ * cascade users → user_roles / user_teams / user_diplomas / user_guardians / user_parents (both sides) /
  * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
@@ -48,6 +49,11 @@ interface PasswordResetLinkRow {
   user_id: string;
   token_hash: string;
   expires_at: string;
+  created_at: string;
+}
+export interface UserParentRow {
+  user_id: string;
+  parent_id: string;
   created_at: string;
 }
 interface UserRoleRow {
@@ -166,6 +172,11 @@ export interface PushOutboxFakeRow {
   created_at: string;
 }
 
+/** `ORDER BY created_at, rowid`: stable sort over the insertion order. */
+function byCreation(rows: readonly UserParentRow[]): UserParentRow[] {
+  return [...rows].sort((x, y) => x.created_at.localeCompare(y.created_at));
+}
+
 function now(): string {
   return new Date().toISOString();
 }
@@ -199,6 +210,8 @@ export class FakeD1Database {
   }));
   readonly userDiplomas: UserDiplomaRow[] = [];
   readonly userGuardians: UserGuardianRow[] = [];
+  /** Insertion order stands for `rowid`. */
+  readonly userParents: UserParentRow[] = [];
   readonly teamOfficialDefaults: OfficialDefaultsRow[] = [];
   readonly matchOfficials: MatchOfficialsRow[] = [];
   readonly officialResponses: OfficialResponseRow[] = [];
@@ -250,6 +263,16 @@ export class FakeStatement {
     const { sql, db } = this;
     const a = this.args;
 
+    if (
+      sql.startsWith(
+        'SELECT 1 AS found FROM user_parents WHERE user_id = ? AND parent_id = ?',
+      )
+    ) {
+      const found = db.userParents.some(
+        (r) => r.user_id === a[0] && r.parent_id === a[1],
+      );
+      return (found ? { found: 1 } : null) as T | null;
+    }
     if (sql.startsWith('SELECT * FROM users WHERE email = ?')) {
       return (db.users.find((r) => r.email === a[0]) ?? null) as T | null;
     }
@@ -386,6 +409,29 @@ export class FakeStatement {
     const { sql, db } = this;
     const a = this.args;
 
+    if (
+      sql.startsWith('SELECT parent_id FROM user_parents WHERE user_id = ?')
+    ) {
+      const rows = byCreation(db.userParents.filter((r) => r.user_id === a[0]));
+      return { results: rows.map((r) => ({ parent_id: r.parent_id })) as T[] };
+    }
+    if (
+      sql.startsWith('SELECT user_id FROM user_parents WHERE parent_id = ?')
+    ) {
+      const rows = byCreation(
+        db.userParents.filter((r) => r.parent_id === a[0]),
+      ).reverse();
+      return { results: rows.map((r) => ({ user_id: r.user_id })) as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, parent_id FROM user_parents')) {
+      const rows = byCreation(db.userParents);
+      return {
+        results: rows.map((r) => ({
+          user_id: r.user_id,
+          parent_id: r.parent_id,
+        })) as T[],
+      };
+    }
     if (sql.startsWith('SELECT * FROM users ORDER BY last_name, first_name')) {
       const rows = [...db.users].sort(
         (x, y) =>
@@ -858,6 +904,7 @@ export class FakeStatement {
       removeAll(db.userTeams, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.userGuardians, (r) => r.user_id === id);
+      removeAll(db.userParents, (r) => r.user_id === id || r.parent_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
       removeAll(db.passwordResetLinks, (r) => r.user_id === id);
       removeAll(db.officialResponses, (r) => r.user_id === id);
@@ -965,21 +1012,82 @@ export class FakeStatement {
       removeAll(db.userGuardians, (r) => r.user_id === a[0]);
       return { success: true };
     }
+    // ── user_parents ────────────────────────────────────────────────────────
+    if (
+      sql.startsWith('INSERT INTO user_parents (user_id, parent_id) SELECT')
+    ) {
+      const [childId, parentId, , , cutoff] = a as [
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      const parentCount = db.userParents.filter(
+        (r) => r.user_id === childId,
+      ).length;
+      const childCount = db.userParents.filter(
+        (r) =>
+          r.parent_id === parentId &&
+          db.users.some(
+            (u) =>
+              u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
+          ),
+      ).length;
+      if (parentCount >= 2 || childCount >= 10) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      if (childId === parentId) {
+        throw new Error(
+          'D1_ERROR: CHECK constraint failed: user_id <> parent_id',
+        );
+      }
+      if (
+        db.userParents.some(
+          (r) => r.user_id === childId && r.parent_id === parentId,
+        )
+      ) {
+        throw new Error(
+          'D1_ERROR: UNIQUE constraint failed: user_parents.user_id, user_parents.parent_id',
+        );
+      }
+      db.userParents.push({
+        user_id: childId,
+        parent_id: parentId,
+        created_at: now(),
+      });
+      return { success: true, meta: { changes: 1 } };
+    }
     if (
       sql.startsWith(
-        'DELETE FROM user_guardians WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ?)',
+        'DELETE FROM user_parents WHERE user_id = ? AND parent_id = ?',
+      )
+    ) {
+      const before = db.userParents.length;
+      removeAll(
+        db.userParents,
+        (r) => r.user_id === a[0] && r.parent_id === a[1],
+      );
+      return {
+        success: true,
+        meta: { changes: before - db.userParents.length },
+      };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM user_parents WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ? AND email IS NOT NULL)',
       )
     ) {
       const adultIds = new Set(
         db.users
-          .filter((u) => u.birth_date <= (a[0] as string))
+          .filter((u) => u.birth_date <= (a[0] as string) && u.email !== null)
           .map((u) => u.id),
       );
-      const before = db.userGuardians.length;
-      removeAll(db.userGuardians, (r) => adultIds.has(r.user_id));
+      const before = db.userParents.length;
+      removeAll(db.userParents, (r) => adultIds.has(r.user_id));
       return {
         success: true,
-        meta: { changes: before - db.userGuardians.length },
+        meta: { changes: before - db.userParents.length },
       };
     }
     if (sql.startsWith('INSERT INTO user_guardians')) {

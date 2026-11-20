@@ -103,18 +103,4 @@ export class ProfileRepository {
       ...passwordResetCleanupStatements(this.db, userId),
     ]);
   }
-
-  /**
-   * Deletes the guardians of every account born on or before `cutoff`
-   * (see `adultBirthDateCutoff`). Returns the number of deleted rows.
-   */
-  async purgeAdultGuardians(cutoff: string): Promise<number> {
-    const result = await this.db
-      .prepare(
-        'DELETE FROM user_guardians WHERE user_id IN (SELECT id FROM users WHERE birth_date <= ?)',
-      )
-      .bind(cutoff)
-      .run();
-    return result.meta.changes;
-  }
 }

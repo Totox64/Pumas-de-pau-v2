@@ -1,13 +1,14 @@
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
 import type { Bindings } from './bindings';
-import { ProfileRepository } from './profile/profile-repository';
+import { FamilyRepository } from './family/family-repository';
 import { drainOutbox } from './push/send';
 
 /**
  * Cron Trigger handler (`[triggers]` in wrangler.toml, every minute): drains
  * one batch of the push outbox and purges rows past the horizon. Once an hour
- * (minute 0 of `scheduledTime`) it also deletes the guardians of accounts that
- * came of age, so they never outlive their 18th birthday by more than an hour.
+ * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that
+ * came of age with access, so they never outlive the 18th birthday by more
+ * than an hour.
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
  * Never rejects: `drainOutbox` never does, and the purge is caught here so
  * that neither task prevents the other. Same handler for every env; the only
@@ -19,16 +20,18 @@ export async function scheduled(
 ): Promise<void> {
   const at = new Date(controller.scheduledTime);
   const purge =
-    at.getUTCMinutes() === 0 ? purgeAdultGuardians(env, at) : Promise.resolve();
+    at.getUTCMinutes() === 0
+      ? purgeIneffectiveLinks(env, at)
+      : Promise.resolve();
   await Promise.all([
     drainOutbox(env, { purge: true }).catch(logFailure),
     purge,
   ]);
 }
 
-async function purgeAdultGuardians(env: Bindings, at: Date): Promise<void> {
+async function purgeIneffectiveLinks(env: Bindings, at: Date): Promise<void> {
   try {
-    await new ProfileRepository(env.DB).purgeAdultGuardians(
+    await new FamilyRepository(env.DB).purgeIneffectiveLinks(
       adultBirthDateCutoff(at),
     );
   } catch (err) {

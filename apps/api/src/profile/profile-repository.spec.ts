@@ -124,25 +124,6 @@ describe('ProfileRepository', () => {
     expect(db.passwordResetLinks.map((r) => r.user_id)).toEqual([other.id]);
   });
 
-  it('purgeAdultGuardians supprime les contacts nés au plus tard à la date limite', async () => {
-    const { repo, users } = setup();
-    const adult = await seed(users, 'adult@example.com', '2008-10-19');
-    const minor = await seed(users, 'minor@example.com', '2008-10-20');
-    await repo.saveProfile(
-      adult.id,
-      identity('adult@example.com', '2008-10-19'),
-      [PARENT],
-    );
-    await repo.saveProfile(
-      minor.id,
-      identity('minor@example.com', '2008-10-20'),
-      [PARENT],
-    );
-    expect(await repo.purgeAdultGuardians('2008-10-19')).toBe(1);
-    expect(await repo.guardiansOf(adult.id)).toEqual([]);
-    expect(await repo.guardiansOf(minor.id)).toEqual([PARENT]);
-  });
-
   it('supprimer le compte supprime ses contacts', async () => {
     const { repo, users, db } = setup();
     const user = await seed(users, 'lea@example.com');
