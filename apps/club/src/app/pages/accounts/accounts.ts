@@ -1,6 +1,15 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -108,6 +117,38 @@ export class Accounts implements OnInit {
   protected readonly filter = signal<AccountFilter>('tous');
   protected readonly sortKey = signal<SortKey>('lastName');
   protected readonly sortDir = signal<SortDir>('asc');
+
+  private readonly teamChips =
+    viewChildren<ElementRef<HTMLElement>>('teamChip');
+
+  /**
+   * Table team chips whose name is cut by the ellipsis: only they get the
+   * full-name tooltip. A tooltip repeating a visible name would be noise (and
+   * a duplicate `aria-describedby` for screen readers, which already read the
+   * full name from the DOM). The chip never shrinks below its own width
+   * (`flex-shrink: 0`), so the cut only depends on its `max-width` and its
+   * text: re-measured when the chip list or the team names change (raw ids
+   * are shown until the teams are loaded).
+   */
+  protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
+    new Set(),
+    { equal: sameElements },
+  );
+
+  constructor() {
+    afterRenderEffect({
+      earlyRead: () => {
+        // Tracked: the chip texts change when the team names arrive.
+        this.teamName();
+        return new Set(
+          this.teamChips()
+            .map((chip) => chip.nativeElement)
+            .filter((chip) => chip.scrollWidth > chip.clientWidth),
+        );
+      },
+      write: (cut) => this.cutTeamChips.set(cut()),
+    });
+  }
 
   protected readonly filters: readonly {
     value: AccountFilter;
@@ -372,4 +413,11 @@ export class Accounts implements OnInit {
     if (this.sortKey() !== key) return null;
     return this.sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
+}
+
+function sameElements(
+  a: ReadonlySet<HTMLElement>,
+  b: ReadonlySet<HTMLElement>,
+): boolean {
+  return a.size === b.size && [...a].every((element) => b.has(element));
 }

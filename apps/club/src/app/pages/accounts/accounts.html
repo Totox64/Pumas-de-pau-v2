@@ -232,7 +232,13 @@
               @if (a.teamIds.length === 0) { — } @else {
               <span class="accounts__chips"
                 >@for (t of a.teamIds; track t) {
-                <span class="accounts__chip">{{ resolveTeamName(t) }}</span>
+                <span
+                  #teamChip
+                  class="accounts__chip accounts__chip--team"
+                  [matTooltip]="resolveTeamName(t)"
+                  [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
+                  >{{ resolveTeamName(t) }}</span
+                >
                 }</span
               >
               }
