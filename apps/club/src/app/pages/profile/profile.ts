@@ -54,10 +54,9 @@ function normalizedEmail(email: string): string {
 
 /**
  * "Mon profil" page (/profil, spec §3.2, §3.3, §3.5, design
- * `pages-mon-profil`): the signed-in account edits its identity, and email in a
- * single `PUT /profil` (full
- * replacement, DT-032), and reads the club-managed data and changes its
- * password in the right-hand column (one column in compact). Age and
+ * `pages-mon-profil`): the signed-in account edits its identity and email in a
+ * single `PUT /profil` (full replacement, DT-032), and reads the
+ * club-managed data and changes its password in the right-hand column (one column in compact). Age and
  * "Mineur" come from the saved profile, not from the input in progress.
  * Server refusals land on their field when they have one, otherwise in a
  * banner at the top of the form; success is a non-blocking snack bar.
@@ -182,7 +181,7 @@ export class Profile {
   }
 
   /**
-   * Displays a (re)loaded or saved profile and resets the form onto it. The
+   * Displays a (re)loaded or saved profile and resets the form onto it.
    */
   private show(profile: ProfileDto): void {
     this.profile.set(profile);

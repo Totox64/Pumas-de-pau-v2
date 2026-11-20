@@ -353,8 +353,8 @@ export class UserRepository {
 
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
-   * `users` row, then a full resync of `user_roles` and `user_teams`. With `revokeSessions`, the account's session
-   * generation is bumped in the same `UPDATE`, invalidating every session
+   * `users` row, then a full resync of `user_roles` and `user_teams`. With
+   * `revokeSessions`, the account's session generation is bumped in the same `UPDATE`, invalidating every session
    * issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
   async updateAccount(

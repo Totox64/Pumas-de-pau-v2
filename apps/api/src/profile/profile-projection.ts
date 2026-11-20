@@ -27,8 +27,8 @@ export interface ProfileProjectionInput {
 }
 
 /**
- * Pure projection of an account onto its own profile. Diplomas keep the contract order, expired
- * ones included; roles are the ones stored in the database.
+ * Pure projection of an account onto its own profile. Diplomas keep the contract
+ * order, expired ones included; roles are the ones stored in the database.
  */
 export function toProfileDto(input: ProfileProjectionInput): ProfileDto {
   const { user, validityYears, now } = input;
