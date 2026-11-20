@@ -44,8 +44,17 @@ export interface ConfirmDialogData {
   readonly confirmLabel: string;
   /** Word to type before confirming (irreversible actions of high stakes). */
   readonly confirmWord?: string;
-  /** Run on confirm: the dialog stays open until it succeeds, then closes with `true`. */
-  readonly action?: () => Observable<unknown>;
+  /**
+   * Label of a password field (`type="password"`, current password): confirm
+   * stays disabled while it is empty and `action` receives its value.
+   */
+  readonly passwordLabel?: string;
+  /**
+   * Run on confirm (with the typed password when `passwordLabel` is set): the
+   * dialog stays open, keeping the typed password, until it succeeds, then
+   * closes with `true`.
+   */
+  readonly action?: (password: string) => Observable<unknown>;
   /**
    * Several ways to confirm: cards after the detail card; the text, the button
    * label and the action follow the chosen option and replace `paragraphs`,
@@ -143,6 +152,21 @@ const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
             />
           </mat-form-field>
         }
+        @if (data.passwordLabel; as label) {
+          <mat-form-field appearance="outline" class="confirm__field">
+            <mat-label>{{ label }}</mat-label>
+            <input
+              matInput
+              type="password"
+              data-testid="confirm-password"
+              cdkFocusInitial
+              autocomplete="current-password"
+              [disabled]="running()"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)"
+            />
+          </mat-form-field>
+        }
         @if (error(); as message) {
           <p class="confirm__error" role="alert">{{ message }}</p>
         }
@@ -222,7 +246,8 @@ export class ConfirmDialog {
   protected readonly typed = signal('');
   protected readonly running = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** Initial focus: the confirm word, else the scope choice, else Cancel. */
+  protected readonly password = signal('');
+  /** Initial focus: the password or confirm word, else the scope choice, else Cancel. */
   protected readonly initialFocus: 'word' | 'choice' | 'cancel' = this.data
     .confirmWord
     ? 'word'
@@ -234,14 +259,16 @@ export class ConfirmDialog {
     this.data.choice?.options.find((o) => o.key === this.chosen()),
   );
   protected readonly canConfirm = computed(
-    () => !this.data.confirmWord || this.typed() === this.data.confirmWord,
+    () =>
+      (!this.data.confirmWord || this.typed() === this.data.confirmWord) &&
+      (!this.data.passwordLabel || this.password() !== ''),
   );
 
   protected readonly exitAction = computed<DialogAction>(() => ({
     label: 'Annuler',
     testId: 'cancel',
     disabled: this.running(),
-    initialFocus: this.initialFocus === 'cancel',
+    initialFocus: this.initialFocus === 'cancel' && !this.data.passwordLabel,
     run: () => this.close(false),
   }));
   protected readonly primaryAction = computed<DialogAction>(() => ({
@@ -261,7 +288,7 @@ export class ConfirmDialog {
     }
     this.setRunning(true);
     this.error.set(null);
-    action().subscribe({
+    action(this.password()).subscribe({
       complete: () => this.close(true),
       error: (err: unknown) => {
         const failureMessage =
