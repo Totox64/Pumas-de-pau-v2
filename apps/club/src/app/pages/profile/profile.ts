@@ -245,6 +245,9 @@ export class Profile {
           'Cette date de naissance vous rendrait majeur. Seul le bureau du club peut faire ce changement : contactez-le.',
         );
         break;
+      case AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN:
+        flagField(birthDate, 'hasChildren');
+        break;
       default:
         this.saveError.set('Enregistrement impossible, réessayez plus tard.');
     }

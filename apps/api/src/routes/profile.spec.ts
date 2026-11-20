@@ -7,6 +7,8 @@ import { hashPassword } from '../auth/password';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { createSession } from '../auth/session';
 import { signedCookieFor } from '../testing/signed-cookie';
+import { seedAccount, seedLink } from '../testing/family-seed';
+import { yearsAgo as seedYearsAgo } from '../testing/family-seed';
 
 function harness() {
   const app = createApp();
@@ -64,6 +66,108 @@ function yearsAgo(n: number): string {
   d.setFullYear(d.getFullYear() - n);
   return d.toISOString().slice(0, 10);
 }
+
+describe('GET /profil : famille', () => {
+  it('GET /profil d’un majeur liste ses enfants, le plus récent d’abord', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(40));
+    await seedAccount(h.db, {
+      id: 'older',
+      firstName: 'Ana',
+      birthDate: seedYearsAgo(10),
+    });
+    await seedAccount(h.db, {
+      id: 'younger',
+      firstName: 'Bea',
+      birthDate: seedYearsAgo(5),
+    });
+    seedLink(h.db, 'older', id);
+    seedLink(h.db, 'younger', id);
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.children.map((c) => c.id)).toEqual(['younger', 'older']);
+    expect(profile.parents).toEqual([]);
+  });
+
+  it('GET /profil ne liste pas l’enfant majeur avec accès', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(50));
+    await seedAccount(h.db, { id: 'grown', birthDate: seedYearsAgo(25) });
+    seedLink(h.db, 'grown', id);
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.children).toEqual([]);
+  });
+
+  it('GET /profil d’un mineur relié nomme ses parents', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(14));
+    await seedAccount(h.db, {
+      id: 'mum',
+      firstName: 'Marie',
+      lastName: 'Bidegain',
+      birthDate: seedYearsAgo(44),
+    });
+    seedLink(h.db, id, 'mum');
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.parents).toEqual([
+      { firstName: 'Marie', lastName: 'Bidegain' },
+    ]);
+    expect(profile.children).toEqual([]);
+  });
+
+  it('GET /profil d’un majeur ne nomme plus ses parents', async () => {
+    const h = harness();
+    const id = await seed(h, seedYearsAgo(30));
+    await seedAccount(h.db, { id: 'mum', birthDate: seedYearsAgo(60) });
+    seedLink(h.db, id, 'mum');
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.parents).toEqual([]);
+  });
+});
+
+describe('PUT /profil : enfants', () => {
+  it('PUT /profil refuse de rendre mineur un compte qui a des enfants', async () => {
+    const h = harness();
+    const adultBirthDate = seedYearsAgo(40);
+    const id = await seed(h, adultBirthDate);
+    await seedAccount(h.db, { id: 'kid', birthDate: seedYearsAgo(8) });
+    seedLink(h.db, 'kid', id);
+    const res = await (
+      await login(h)
+    )('/api/profil', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        firstName: 'Sophie',
+        lastName: 'Bidegain',
+        birthDate: seedYearsAgo(15),
+        email: 'sophie@x.fr',
+      }),
+    });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'HAS_CHILDREN_FORBIDDEN',
+    );
+    expect(h.db.users.find((u) => u.id === id)?.birth_date).toBe(
+      adultBirthDate,
+    );
+  });
+});
 
 describe('GET /profil', () => {
   it('401 sans session', async () => {

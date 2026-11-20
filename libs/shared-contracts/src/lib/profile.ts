@@ -1,4 +1,5 @@
 import type { Role } from './auth';
+import type { ChildDto, PersonNameDto } from './family';
 import type { DiplomaValidity } from './diploma-validity';
 import type { DiplomaCode } from './officials';
 
@@ -36,6 +37,10 @@ export interface ProfileDto {
   readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
   readonly diplomas: readonly ProfileDiplomaDto[];
+  /** Names of the parents; non-empty only for a linked minor. */
+  readonly parents: readonly PersonNameDto[];
+  /** Effective children, most recent first. */
+  readonly children: readonly ChildDto[];
 }
 
 /** `GET /profil` and `PUT /profil` response. */

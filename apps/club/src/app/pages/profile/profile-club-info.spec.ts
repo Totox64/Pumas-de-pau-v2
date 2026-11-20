@@ -17,6 +17,8 @@ const PROFILE: ProfileDto = {
     { id: 't1', name: 'Pumas 1' },
     { id: 't2', name: 'Pumas Softball' },
   ],
+  parents: [],
+  children: [],
   diplomas: [
     {
       code: 'UC_REGLE',
@@ -51,6 +53,8 @@ const EMPTY: ProfileDto = {
   licenceNumber: null,
   category: null,
   teams: [],
+  parents: [],
+  children: [],
   diplomas: [],
 };
 

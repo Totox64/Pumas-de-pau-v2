@@ -75,6 +75,11 @@
               <mat-error>La date de naissance est obligatoire.</mat-error>
               } @else if (form.controls.birthDate.hasError('birthDate')) {
               <mat-error>Date invalide : date réelle, non future.</mat-error>
+              } @else if (form.controls.birthDate.hasError('hasChildren')) {
+              <mat-error
+                >Vous avez des enfants reliés : votre compte ne peut pas devenir
+                mineur.</mat-error
+              >
               }
             </mat-form-field>
           </div>

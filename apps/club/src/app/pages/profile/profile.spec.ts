@@ -25,6 +25,8 @@ const ADULT: ProfileDto = {
     { id: 't1', name: 'Pumas 1' },
     { id: 't2', name: 'Pumas Softball' },
   ],
+  parents: [],
+  children: [],
   diplomas: [
     {
       code: 'UC_REGLE',
@@ -572,6 +574,14 @@ describe('Profile (page /profil)', () => {
       fixture.detectChanges();
       expect(birthField?.classList).not.toContain('mat-form-field-invalid');
       expect(saveButton(compiled).disabled).toBe(false);
+    });
+
+    it('la date refusée pour un parent s’affiche au champ', () => {
+      const { compiled } = failSave(AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN);
+
+      expect(fieldError(compiled, 'birthDate')).toBe(
+        'Vous avez des enfants reliés : votre compte ne peut pas devenir mineur.',
+      );
     });
 
     it('efface le bandeau à la première modification', () => {

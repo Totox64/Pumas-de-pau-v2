@@ -18,6 +18,7 @@ import {
   UserRepository,
   hasAccess,
 } from '../auth/users';
+import { effectiveChildrenOf } from '../family/family-access';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
 import { requireAuth } from '../middleware/auth';
@@ -39,7 +40,8 @@ function parseChangePassword(body: unknown): ChangePasswordRequest | null {
  * (`session.userId`), never an id parameter (DT-006).
  *
  * `PUT /profil` checks, in this order: body validation (400), account still
- * present (401), no minor → adult birth date (403), current password when the
+ * present (401), no minor → adult birth date (403), no adult with children
+ * turned minor (409), current password when the
  * email changes (403), then email uniqueness on save (409). The password is
  * checked before uniqueness so the endpoint never reveals whether an email
  * is registered without the account's password.
@@ -72,6 +74,18 @@ export const profileRoute = new Hono<AppEnv>()
         403,
         AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN,
         'Seul le bureau peut modifier cette date de naissance. Contactez le bureau du club.',
+      );
+
+    if (
+      minorAfter &&
+      !isMinorAt(existing.birthDate, now) &&
+      (await effectiveChildrenOf(c.env.DB, userId, now)).length > 0
+    )
+      return error(
+        c,
+        409,
+        AUTH_ERROR_CODES.HAS_CHILDREN_FORBIDDEN,
+        'Vous avez des enfants reliés : votre compte ne peut pas devenir mineur.',
       );
 
     if (
