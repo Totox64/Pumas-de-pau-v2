@@ -6,5 +6,9 @@
     "types": ["@cloudflare/workers-types", "node"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/*.test.ts",
+    "src/testing/sqlite-d1.ts"
+  ]
 }
