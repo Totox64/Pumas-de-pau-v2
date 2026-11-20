@@ -4,9 +4,9 @@
 Un socle Web Push par appareil : l'application tente d'activer les
 notifications de l'appareil à chaque connexion réussie, le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
-contenu via une file d'envoi D1 vidée par un Cron Trigger ; quatre émetteurs
-métier l'utilisent : « nouveau compte » et « mot de passe oublié » (vers les
-`bureau-admin`),
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; cinq émetteurs
+métier l'utilisent : « nouveau compte », « mineur sans parent » et « mot de
+passe oublié » (vers les `bureau-admin`),
 « Officiels à valider » (vers les `officiel-admin`) et « Match à pourvoir »
 (vers les officiels éligibles).
 
@@ -16,7 +16,10 @@ métier héritent des règles plutôt que de les improviser
 ([DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)).
 Le premier émetteur métier répond au besoin du bureau d'être alerté qu'un compte
 attend ses rôles
-([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)) ;
+([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)),
+qu'il soit créé par une inscription ou par un parent pour son enfant
+([DF-021](../decisions/decisions-fonctionnelles.md)), et d'être prévenu qu'un
+mineur s'est inscrit sans parent relié ;
 les deux suivants servent le volet officiels des matchs
 ([DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)) : prévenir l'`officiel-admin` qu'un
 besoin attend sa validation, puis les officiels éligibles qu'un match est
@@ -455,7 +458,9 @@ D1 (réclamation, purge).
 
 ### Premier émetteur : nouveau compte (`apps/api/src/auth/new-account-notification.ts`)
 `notifyBoardOfNewAccount(env)` prévient les `bureau-admin` qu'un compte
-vient de s'inscrire (DF-009). `POST /auth/register` l'appelle via
+vient de s'inscrire (DF-009), ou qu'un parent vient de créer le compte de son
+enfant (`POST /profil/enfants`, DF-021 : même contenu, même fenêtre).
+`POST /auth/register` l'appelle via
 `runInBackground` (`apps/api/src/http/background-task.ts`) après la création
 du compte ; la réponse (`201`/`400`/`409`) ne dépend jamais de l'envoi.
 `runInBackground` passe par `waitUntil` quand un `ExecutionContext` existe,
@@ -483,6 +488,26 @@ aussi.
 - **Dégradation** : KV en échec ou valeur lue illisible → pas d'envoi,
   loggé sans donnée personnelle. L'émetteur ne rejette jamais (même contrat
   que `sendPush`).
+
+### Émetteur « mineur sans parent » (`apps/api/src/auth/unlinked-minor-notification.ts`)
+`notifyBoardOfUnlinkedMinor(env)` prévient les `bureau-admin` qu'un mineur s'est
+inscrit seul, donc sans parent relié (DF-009, DF-021). `POST /auth/register`
+l'appelle via `runInBackground` **en plus** de « nouveau compte », uniquement
+quand la date de naissance fait de l'inscrit un mineur ; la réponse `201` n'en
+dépend jamais. Il partage la logique commune `notifyBoard`
+(`apps/api/src/auth/board-notification.ts`) et la même file d'envoi.
+- **Payload fixe et anonyme** : type `mineur-sans-parent`, titre « Mineur
+  inscrit sans parent », corps « Un mineur vient de s'inscrire seul. Reliez-le à
+  un parent depuis la page Comptes. », `url` `accountsUrl('sans-role')`
+  (`/comptes?filtre=sans-role` : le clic ouvre la page Comptes sur le chip « Sans
+  rôle », où le compte apparaît avec son icône d'alerte, voir
+  [`comptes.md`](comptes.md)). Ni prénom, ni nom, ni email, ni âge chiffré
+  (DF-008).
+- **Fenêtre de 10 min propre à ce type** : clé KV
+  `push-mineur-sans-parent:dernier-envoi` (`UNLINKED_MINOR_MIN_INTERVAL_MS`),
+  distincte de celles de « nouveau compte » et de « mot de passe oublié », de
+  sorte que ces notifications ne consomment jamais la fenêtre l'une de l'autre ;
+  même dégradation.
 
 ### Émetteur « mot de passe oublié » (`apps/api/src/auth/password-reset-notification.ts`)
 `notifyBoardOfPasswordResetRequest(env)` prévient les `bureau-admin` qu'un
@@ -617,8 +642,9 @@ DT-003, au même titre que `SESSION_SECRET`).
 - **Sur iPhone/iPad** : installer l'app d'abord (`/installation?os=ios`,
   lien direct proposé par l'état `ios-not-installed`), l'ouvrir depuis son
   icône, puis revenir sur `/notifications`.
-- **Recevoir l'alerte « nouveau compte »** : être `bureau-admin` et avoir
-  activé les notifications sur au moins un appareil ; aucune autre action.
+- **Recevoir l'alerte « nouveau compte »** (ou « mineur sans parent ») : être
+  `bureau-admin` et avoir activé les notifications sur au moins un appareil ;
+  aucune autre action.
   Même principe pour « Officiels à valider » (`officiel-admin`) et « Match à
   pourvoir » (`officiel` éligible).
 - **Émettre depuis un module métier** : résoudre les `userId`
@@ -627,8 +653,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
-- **Quatre émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009),
-  « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
+- **Cinq émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
+  compris pour l'enfant créé par un parent, DF-021), « mineur sans parent »
+  (`bureau-admin`, DF-009), « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
   derniers étant ceux de DF-010 ; tous passent
   par la file. L'auto-test `POST /push/test` n'utilise pas la file
@@ -740,7 +767,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `apps/api/src/evenements/match-open-notification.ts`,
   `apps/api/src/routes/events.ts` (déclenchement).
 - Back : `apps/api/src/auth/new-account-notification.ts` (premier
-  émetteur), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
+  émetteur), `apps/api/src/auth/unlinked-minor-notification.ts` (« mineur sans
+  parent »), `apps/api/src/routes/children.ts` (création d'un enfant), `apps/api/src/push/kv-window.ts` (`reserveKvSlot`, fenêtre
   anti-rafale KV), `apps/api/src/http/background-task.ts`
   (`runInBackground`), `apps/api/src/routes/auth.ts` (appel via
   `runInBackground`), `apps/api/src/auth/users.ts` (`idsWithRole`),
@@ -789,4 +817,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-11-14
+2026-11-20
