@@ -1,0 +1,185 @@
+// "Mes enfants" card (design screens 01 and 10): header with the add button,
+// then one grid row per child (identity, club, access, « Gérer »). In compact
+// the club column goes (the category joins the meta line), « Gérer » moves
+// next to the name and the access chip drops below.
+.kids__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 22px var(--space-6) var(--space-4);
+
+  @media (max-width: 959.98px) {
+    padding: 18px var(--space-4) var(--space-3);
+  }
+}
+
+.kids__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kids__add {
+  min-height: 44px;
+}
+
+.kids__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--grey-200);
+}
+
+.kid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.1fr)
+    auto;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--grey-50);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  @media (max-width: 959.98px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+    padding: 14px var(--space-4);
+  }
+}
+
+.kid__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.kid__meta {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--grey-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.kid__club {
+  font-size: 14px;
+}
+
+.badge {
+  padding: 3px 7px;
+  border-radius: var(--radius-card);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.badge--adult {
+  background: var(--grey-50);
+  border-color: var(--grey-200);
+  color: var(--grey-700);
+}
+
+.kid__access {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--grey-200);
+  background: var(--grey-50);
+  font-size: 13px;
+  color: var(--grey-700);
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.kid__access--on {
+  background: var(--white);
+  border-color: var(--grey-400);
+  color: var(--ink);
+
+  mat-icon {
+    color: var(--win);
+  }
+}
+
+.kid__access--adult {
+  background: var(--pumas-gold-pale);
+  border-color: var(--pumas-gold-light);
+  color: var(--ink);
+
+  mat-icon {
+    color: var(--pumas-gold-text);
+  }
+}
+
+.kid__addr {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kid__act button {
+  min-height: 44px;
+}
+
+@media (max-width: 959.98px) {
+  .kid__acc {
+    grid-column: 1 / -1;
+  }
+
+  .kid__act {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+.kids__foot {
+  padding: 14px var(--space-4) 18px;
+
+  .kids__add {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+.kids__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: 0 var(--space-6) var(--space-6);
+
+  strong {
+    font-size: 15px;
+  }
+
+  @media (max-width: 959.98px) {
+    padding: 0 var(--space-4) 18px;
+
+    .kids__add {
+      width: 100%;
+      min-height: 48px;
+    }
+  }
+}

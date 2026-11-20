@@ -30,7 +30,9 @@ import { Page } from '../../shared/page/page';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
 import { minorConfirmation } from './minor-confirmation';
 import { PasswordChange } from './password-change';
+import { ProfileChildren } from './profile-children';
 import { ProfileClubInfo } from './profile-club-info';
+import { ProfileParents } from './profile-parents';
 import { flagField } from './server-refusal';
 
 /** UX validator aligned with the contract's `validBirthDate` (the server is authoritative). */
@@ -72,7 +74,9 @@ function normalizedEmail(email: string): string {
     MatInputModule,
     Page,
     PasswordChange,
+    ProfileChildren,
     ProfileClubInfo,
+    ProfileParents,
   ],
   templateUrl: './profile.html',
   styleUrl: './profile.scss',
@@ -134,6 +138,21 @@ export class Profile {
       error: (err: unknown) => {
         if (!isUnauthorized(err)) this.loadFailed.set(true);
       },
+    });
+  }
+
+  /**
+   * A child was added or changed: reloads the list only. The profile form is
+   * left alone, so an identity edit in progress is not reset.
+   */
+  protected refreshChildren(): void {
+    this.profileService.get().subscribe({
+      next: ({ children }) =>
+        this.profile.update((current) =>
+          current ? { ...current, children } : current,
+        ),
+      // The list stays as it was; the next load shows the change.
+      error: () => undefined,
     });
   }
 

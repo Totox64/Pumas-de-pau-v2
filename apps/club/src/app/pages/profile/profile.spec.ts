@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
-import { AUTH_ERROR_CODES, type ProfileDto } from '@pumas/shared-contracts';
+import {
+  AUTH_ERROR_CODES,
+  type ChildDto,
+  type ProfileDto,
+} from '@pumas/shared-contracts';
 import { EMPTY, NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '../../core/auth/auth.service';
@@ -397,6 +401,73 @@ describe('Profile (page /profil)', () => {
       setInput(compiled, '[formControlName="currentPassword"]', 'secret123');
       fixture.detectChanges();
       expect(saveButton(compiled).disabled).toBe(false);
+    });
+  });
+
+  describe('parents et enfants', () => {
+    const CHILD: ChildDto = {
+      id: 'k1',
+      firstName: 'Hugo',
+      lastName: 'Aguirre',
+      birthDate: '2017-09-02',
+      age: 9,
+      minor: true,
+      email: null,
+      category: null,
+      teams: [],
+      licenceNumber: null,
+      otherParent: null,
+      lastBureauAdmin: false,
+    };
+
+    it('un majeur voit la carte Mes enfants, pas un mineur', () => {
+      expect(byTestId(setup(ADULT).compiled, 'children')).not.toBeNull();
+      TestBed.resetTestingModule();
+      expect(byTestId(setup(MINOR).compiled, 'children')).toBeNull();
+    });
+
+    it('un mineur relié lit ses parents, un mineur non relié ne voit pas la carte', () => {
+      const { compiled } = setup({
+        ...MINOR,
+        parents: [
+          { firstName: 'Julien', lastName: 'Etcheverry' },
+          { firstName: 'Marie', lastName: 'Etcheverry' },
+        ],
+      });
+      const card = byTestId(compiled, 'parents');
+
+      expect(
+        Array.from(card?.querySelectorAll('dt') ?? []).map(
+          (dt) => dt.textContent,
+        ),
+      ).toEqual(['Parent', 'Parent']);
+      TestBed.resetTestingModule();
+      expect(byTestId(setup(MINOR).compiled, 'parents')).toBeNull();
+    });
+
+    it('un changement d’enfant recharge la liste sans toucher au formulaire en cours', () => {
+      const { fixture, compiled, profileService, dialog } = setup(ADULT);
+      dialog.open.mockReturnValue({ afterClosed: () => of(CHILD) });
+      profileService.get.mockReturnValue(
+        of({ ...ADULT, firstName: 'Autre', children: [CHILD] }),
+      );
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      (byTestId(compiled, 'add-child') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(profileService.get).toHaveBeenCalledTimes(2);
+      expect(compiled.querySelectorAll('[data-testid="child"]')).toHaveLength(
+        1,
+      );
+      expect(
+        (
+          compiled.querySelector(
+            '[formControlName="firstName"]',
+          ) as HTMLInputElement
+        ).value,
+      ).toBe('Jules');
+      expect(saveStatus(compiled)).not.toBe('Aucune modification');
     });
   });
 

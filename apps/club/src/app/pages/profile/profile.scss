@@ -87,3 +87,9 @@ mat-form-field {
   border: 1px solid var(--pumas-gold-light);
   border-radius: var(--radius-card);
 }
+
+// "Mes enfants" card, under the grid on the full width.
+.profile__children {
+  display: block;
+  margin-top: var(--space-6);
+}

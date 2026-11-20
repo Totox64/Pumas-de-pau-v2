@@ -154,11 +154,21 @@
     </mat-card>
 
     <div class="profile__side">
+      @if (p.parents.length > 0) {
+      <app-profile-parents [parents]="p.parents" />
+      }
       <app-profile-club-info [profile]="p" />
       <app-password-change />
     </div>
   </div>
-  } @else {
+  @if (!p.minor) {
+  <app-profile-children
+    class="profile__children"
+    [children]="p.children"
+    [parent]="{ firstName: p.firstName, lastName: p.lastName }"
+    (changed)="refreshChildren()"
+  />
+  } } @else {
   <div class="profile__skeleton" role="status" aria-busy="true">
     <span class="profile__sr-only">Chargement du profil…</span>
     <span class="profile__bone profile__bone--title"></span>
