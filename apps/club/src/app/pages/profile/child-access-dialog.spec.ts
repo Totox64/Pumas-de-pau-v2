@@ -270,4 +270,47 @@ describe('ChildAccessDialog', () => {
       }),
     );
   });
+
+  it.each([
+    ['give', HUGO, AUTH_ERROR_CODES.ACCESS_ALREADY_GIVEN, 'Hugo'],
+    ['email', LEA, AUTH_ERROR_CODES.ACCOUNT_WITHOUT_ACCESS, 'Léa'],
+  ] as const)(
+    'un accès changé entre-temps ferme le dialogue sans enfant (%s)',
+    (mode, child, code, firstName) => {
+      const { fixture, el, children, close, snack } = setup({ mode, child });
+      const failure = throwError(() => httpError(code, 409));
+      children.giveAccess.mockReturnValue(failure);
+      children.changeEmail.mockReturnValue(failure);
+      setInput(el, 'email', 'nouvel@exemple.fr');
+      if (mode === 'give') setInput(el, 'password', 'child-pass-1');
+      setInput(el, 'currentPassword', 'parent-secret');
+      fixture.detectChanges();
+      submitButton(el).click();
+
+      expect(close).toHaveBeenCalledWith({ child: null });
+      expect(snack.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          message: `L’accès de ${firstName} a changé entre-temps.`,
+        }),
+      );
+    },
+  );
+
+  it('les champs vides disent qu’ils sont requis', () => {
+    const { fixture, el } = setup({ mode: 'give', child: HUGO });
+    for (const name of ['email', 'password', 'currentPassword']) {
+      const input = el.querySelector(
+        `[formControlName="${name}"]`,
+      ) as HTMLInputElement;
+      input.dispatchEvent(new Event('blur'));
+    }
+    fixture.detectChanges();
+
+    expect(fieldError(el, 'email')).toBe('L’email est requis.');
+    expect(fieldError(el, 'password')).toBe('Le mot de passe est requis.');
+    expect(fieldError(el, 'currentPassword')).toBe(
+      'Le mot de passe actuel est requis.',
+    );
+  });
 });

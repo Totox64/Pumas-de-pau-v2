@@ -2,7 +2,10 @@ import { AUTH_ERROR_CODES, type AccountDto } from '@pumas/shared-contracts';
 import { tap } from 'rxjs';
 import type { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
+import {
+  GENERIC_FAILURE,
+  type ConfirmDialogData,
+} from '../../shared/dialog/confirm-dialog';
 
 /**
  * Unlinking a parent from a child account (design screen 08, shared dialog
@@ -24,6 +27,6 @@ export function parentUnlinkConfirmation(
     failureMessage: (err) =>
       apiErrorCode(err) === AUTH_ERROR_CODES.LAST_PARENT_FORBIDDEN
         ? 'Dernier parent d’un compte sans accès.'
-        : 'L’opération a échoué. Réessayez.',
+        : GENERIC_FAILURE,
   };
 }

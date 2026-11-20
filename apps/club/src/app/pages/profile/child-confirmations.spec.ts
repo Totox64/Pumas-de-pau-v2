@@ -117,6 +117,11 @@ describe('childAccessRemovalConfirmation', () => {
     ).toBeNull();
     expect(
       data.failureMessage?.(
+        httpError(AUTH_ERROR_CODES.ACCOUNT_WITHOUT_ACCESS, 409),
+      ),
+    ).toBeNull();
+    expect(
+      data.failureMessage?.(
         httpError(AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN, 409),
       ),
     ).toBe('Léa est le dernier bureau admin du club.');

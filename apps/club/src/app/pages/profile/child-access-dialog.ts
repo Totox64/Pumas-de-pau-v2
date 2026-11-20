@@ -27,6 +27,7 @@ import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { SnackService } from '../../shared/snack-bar/snack.service';
+import { showStaleChild, staleChildOf } from './child-feedback';
 import { flagField } from './server-refusal';
 
 export interface ChildAccessDialogData {
@@ -36,8 +37,8 @@ export interface ChildAccessDialogData {
 }
 
 /**
- * Close value: the updated child, or `null` once the child is no longer
- * linked to the parent (an adult given access, or unlinked meanwhile).
+ * Close value: the updated child, or `null` once the child dialog is stale
+ * (an adult given access, unlinked or its access changed meanwhile).
  */
 export interface ChildAccessResult {
   readonly child: ChildDto | null;
@@ -92,7 +93,7 @@ export interface ChildAccessResult {
           @if (form.controls.email.hasError('taken')) {
             <mat-error>Cet email est déjà utilisé.</mat-error>
           } @else if (form.controls.email.hasError('required')) {
-            <mat-error>L’email est obligatoire.</mat-error>
+            <mat-error>L’email est requis.</mat-error>
           } @else if (form.controls.email.hasError('email')) {
             <mat-error>Format d’email invalide.</mat-error>
           }
@@ -126,7 +127,7 @@ export interface ChildAccessResult {
             </button>
             <mat-hint>Au moins {{ minPasswordLength }} caractères.</mat-hint>
             @if (form.controls.password.hasError('required')) {
-              <mat-error>Le mot de passe est obligatoire.</mat-error>
+              <mat-error>Le mot de passe est requis.</mat-error>
             } @else if (form.controls.password.hasError('minlength')) {
               <mat-error
                 >Au moins {{ minPasswordLength }} caractères.</mat-error
@@ -147,7 +148,7 @@ export interface ChildAccessResult {
             @if (form.controls.currentPassword.hasError('incorrect')) {
               <mat-error>Mot de passe actuel incorrect.</mat-error>
             } @else if (form.controls.currentPassword.hasError('required')) {
-              <mat-error>Le mot de passe actuel est obligatoire.</mat-error>
+              <mat-error>Le mot de passe actuel est requis.</mat-error>
             }
           </mat-form-field>
         </div>
@@ -275,23 +276,24 @@ export class ChildAccessDialog {
     });
   }
 
-  /** The parent's password is checked first: an email refusal implies a right one. */
+  /**
+   * The parent's password is checked first: an email refusal implies a right
+   * one. A stale child closes the dialog without a child, so the child dialog
+   * closes and the list reloads.
+   */
   private showRefusal(err: unknown): void {
+    const stale = staleChildOf(err);
+    if (stale) {
+      showStaleChild(this.snack, this.data.child, stale);
+      this.ref.close({ child: null });
+      return;
+    }
     switch (apiErrorCode(err)) {
       case AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD:
         flagField(this.form.controls.currentPassword, 'incorrect');
         break;
       case AUTH_ERROR_CODES.EMAIL_ALREADY_USED:
         flagField(this.form.controls.email, 'taken');
-        break;
-      case AUTH_ERROR_CODES.USER_NOT_FOUND:
-        this.snack.show({
-          kind: 'error',
-          message: 'Ce compte n’est plus relié au vôtre.',
-          closable: true,
-          duration: 8000,
-        });
-        this.ref.close({ child: null });
         break;
       default:
         this.error.set('Enregistrement impossible, réessayez plus tard.');

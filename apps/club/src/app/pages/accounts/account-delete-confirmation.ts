@@ -1,6 +1,6 @@
 import { AUTH_ERROR_CODES, type AccountDto } from '@pumas/shared-contracts';
 import type { Observable } from 'rxjs';
-import { apiErrorCode } from '../../core/http/api-error';
+import { apiErrorCode, apiErrorMessage } from '../../core/http/api-error';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 
 const FAILURES: Readonly<Record<string, string>> = {
@@ -34,7 +34,8 @@ function soleParentMessage(children: readonly PersonName[]): string | null {
  * Permanent deletion of an account, confirmed by typing a word (design
  * screen 04, shared dialog DT-047). The dialog runs the `DELETE` itself and
  * keeps any refusal inline. `soleParentOf`: the accounts without access whose
- * only parent is this account, named when the server refuses the deletion.
+ * only parent is this account, named when the server refuses the deletion
+ * (the server's message when the list knows none).
  */
 export function accountDeleteConfirmation(
   account: Pick<AccountDto, 'id' | 'firstName' | 'lastName'>,
@@ -60,9 +61,10 @@ export function accountDeleteConfirmation(
     action: () => accounts.remove(account.id),
     failureMessage: (err) => {
       const code = apiErrorCode(err) ?? '';
+      // A stale page list names no child: the server's message does.
       return (
         (code === AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN
-          ? soleParentMessage(soleParentOf)
+          ? (soleParentMessage(soleParentOf) ?? apiErrorMessage(err))
           : FAILURES[code]) ?? 'La suppression a échoué. Réessayez.'
       );
     },

@@ -9,9 +9,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, type Observable } from 'rxjs';
 import { vi } from 'vitest';
 import type { AccountDto } from '@pumas/shared-contracts';
+import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
 import { AccountFamily } from './account-family';
 
 const A = (p: Partial<AccountDto>): AccountDto => ({
@@ -177,6 +178,61 @@ describe('AccountFamily', () => {
       .flush({ account: linked });
     expect(changed).toEqual([linked]);
     http.verify();
+  });
+
+  /** Links Sandrine to Inès (one parent already) and refuses it. */
+  async function failedLink(h: ReturnType<typeof setup>) {
+    const options = await type(
+      h.fixture,
+      h.search() as HTMLInputElement,
+      'sandrine',
+    );
+    options[0].click();
+    h.fixture.detectChanges();
+    h.http
+      .expectOne({ method: 'PUT', url: '/api/users/c/parents/p2' })
+      .flush(
+        { error: { code: 'SOMETHING_ELSE', message: 'x' } },
+        { status: 500, statusText: 'Error' },
+      );
+    h.fixture.detectChanges();
+    expect(
+      h.el.querySelector('[data-testid="link-error"]')?.textContent?.trim(),
+    ).toBe('L’opération a échoué. Réessayez.');
+  }
+
+  it('un parent délié efface le refus d’un lien précédent', async () => {
+    const h = setup({ ...INES, parentIds: ['p1'] });
+    await failedLink(h);
+    h.open.mockImplementation(
+      (_component: unknown, config: { data: ConfirmDialogData }) => ({
+        afterClosed: (): Observable<boolean> => {
+          config.data.action?.('').subscribe();
+          return of(true);
+        },
+      }),
+    );
+    h.el
+      .querySelector<HTMLButtonElement>('[data-testid="unlink-parent"]')
+      ?.click();
+    h.http
+      .expectOne({ method: 'DELETE', url: '/api/users/c/parents/p1' })
+      .flush({ account: { ...INES, parentIds: [] } });
+    h.fixture.detectChanges();
+
+    expect(h.el.querySelector('[data-testid="link-error"]')).toBeNull();
+  });
+
+  it('un autre compte efface le refus d’un lien précédent', async () => {
+    const h = setup({ ...INES, parentIds: ['p1'] });
+    await failedLink(h);
+    h.fixture.componentRef.setInput('account', {
+      ...MINOR_WITH_ACCESS,
+      parentIds: [],
+    });
+    h.fixture.detectChanges();
+
+    expect(h.el.querySelector('[data-testid="link-error"]')).toBeNull();
   });
 
   it('à deux parents le champ disparaît', () => {

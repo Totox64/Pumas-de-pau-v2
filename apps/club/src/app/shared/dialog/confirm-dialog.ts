@@ -74,7 +74,8 @@ export interface ConfirmDialogData {
   readonly failureMessage?: (err: unknown) => string | null;
 }
 
-const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
+/** Default refusal message of an action, also used outside the dialog. */
+export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
 
 /**
  * The app's single confirmation dialog (DT-047): every action that needs a

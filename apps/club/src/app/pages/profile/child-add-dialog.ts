@@ -4,8 +4,6 @@ import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
-  type AbstractControl,
-  type ValidationErrors,
 } from '@angular/forms';
 import {
   MatDialog,
@@ -17,7 +15,6 @@ import { MatInputModule } from '@angular/material/input';
 import {
   AUTH_ERROR_CODES,
   ageAt,
-  isMinorAt,
   validBirthDate,
   type ChildDto,
 } from '@pumas/shared-contracts';
@@ -27,26 +24,8 @@ import { ChildrenService } from '../../core/profile/children.service';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
+import { childBirthDateValidator, notBlank } from './child-validators';
 import { flagField } from './server-refusal';
-
-/**
- * A minor child's birth date. UX validator; the server stays authoritative
- * (`CHILD_MUST_BE_MINOR` at creation, `MINOR_TO_ADULT_FORBIDDEN` on update).
- */
-export function childBirthDateValidator(
-  control: AbstractControl<string>,
-): ValidationErrors | null {
-  if (!control.value) return null;
-  if (validBirthDate(control.value) === null) return { birthDate: true };
-  return isMinorAt(control.value) ? null : { adult: true };
-}
-
-/** `required` that also rejects whitespace-only input (the server trims). */
-export function notBlank(
-  control: AbstractControl<string>,
-): ValidationErrors | null {
-  return control.value.trim() === '' ? { required: true } : null;
-}
 
 const LIMIT_MESSAGE = 'Dix enfants au plus par compte.';
 

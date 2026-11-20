@@ -3,24 +3,24 @@ import { tap } from 'rxjs';
 import { apiErrorCode } from '../../core/http/api-error';
 import type { ChildrenService } from '../../core/profile/children.service';
 import type { ConfirmDialogData } from '../../shared/dialog/confirm-dialog';
+import { lastBureauAdminReason, staleChildOf } from './child-feedback';
 
 /**
- * Refusal message of a confirmation; `null` for `USER_NOT_FOUND`: the child
- * is no longer linked to the parent, the confirmation closes and the child
- * dialog, which watches the request, closes in turn.
+ * Refusal message of a confirmation; `null` on a stale state (the child is
+ * no longer linked, or its access changed meanwhile): the confirmation
+ * closes and the child dialog, which watches the request, closes in turn.
  */
 function refusal(
   child: ChildDto,
   fallback: string,
 ): (err: unknown) => string | null {
   return (err) => {
+    if (staleChildOf(err)) return null;
     switch (apiErrorCode(err)) {
-      case AUTH_ERROR_CODES.USER_NOT_FOUND:
-        return null;
       case AUTH_ERROR_CODES.INVALID_CURRENT_PASSWORD:
         return 'Mot de passe actuel incorrect.';
       case AUTH_ERROR_CODES.LAST_ADMIN_FORBIDDEN:
-        return `${child.firstName} est le dernier bureau admin du club.`;
+        return lastBureauAdminReason(child);
       default:
         return fallback;
     }

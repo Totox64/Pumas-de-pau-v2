@@ -80,4 +80,19 @@ describe('accountDeleteConfirmation', () => {
       'Seul parent de Hugo Etcheverry, Léa Etcheverry et Nina Etcheverry (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.',
     );
   });
+
+  it('sans enfant connu, le refus seul parent reprend le message du serveur', () => {
+    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, []);
+
+    expect(
+      data.failureMessage?.({
+        error: {
+          error: {
+            code: AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN,
+            message: 'Seul parent d’un compte sans accès : Hugo Etcheverry.',
+          },
+        },
+      }),
+    ).toBe('Seul parent d’un compte sans accès : Hugo Etcheverry.');
+  });
 });

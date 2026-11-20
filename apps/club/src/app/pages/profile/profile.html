@@ -166,6 +166,7 @@
     class="profile__children"
     [children]="p.children"
     [parent]="{ firstName: p.firstName, lastName: p.lastName }"
+    (saved)="upsertChild($event)"
     (changed)="refreshChildren()"
   />
   } } @else {

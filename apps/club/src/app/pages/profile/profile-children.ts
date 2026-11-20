@@ -35,8 +35,9 @@ interface ChildRow {
 /**
  * "Mes enfants" card of an adult's profile (design screens 01 and 10): one
  * row per effective child, the way in to the add dialog, and « Gérer » per
- * row. Emits `changed` once the list changed on the server, so the page
- * reloads it.
+ * row. Emits `saved` with a child created or saved, as the server rendered
+ * it, and `changed` once the list otherwise changed on the server, so the
+ * page reloads it.
  */
 @Component({
   selector: 'app-profile-children',
@@ -58,6 +59,7 @@ export class ProfileChildren {
   readonly children = input.required<readonly ChildDto[]>();
   /** The signed-in adult, named in the child dialog. */
   readonly parent = input.required<PersonNameDto>();
+  readonly saved = output<ChildDto>();
   readonly changed = output<void>();
 
   /** Below 960 px (shell compact format). */
@@ -93,8 +95,9 @@ export class ProfileChildren {
     openChildDialog(this.dialog, this.compact(), {
       child,
       parent: this.parent(),
-    }).subscribe((changed) => {
-      if (changed) this.changed.emit();
+    }).subscribe((result) => {
+      if (typeof result === 'object') this.saved.emit(result);
+      else if (result) this.changed.emit();
     });
   }
 
@@ -107,7 +110,7 @@ export class ProfileChildren {
         message: `Compte de ${child.firstName} créé.`,
         duration: 4000,
       });
-      this.changed.emit();
+      this.saved.emit(child);
     });
   }
 }

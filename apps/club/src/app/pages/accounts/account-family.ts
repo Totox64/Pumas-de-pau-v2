@@ -3,6 +3,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -25,7 +26,10 @@ import {
 } from '../../core/accounts/account-filters';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
-import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import {
+  GENERIC_FAILURE,
+  openConfirmDialog,
+} from '../../shared/dialog/confirm-dialog';
 import { parentUnlinkConfirmation } from './account-family-confirmations';
 
 const LINK_FAILURES: Readonly<Record<string, string>> = {
@@ -68,7 +72,11 @@ export class AccountFamily {
 
   protected readonly query = signal('');
   protected readonly linking = signal(false);
-  protected readonly linkError = signal<string | null>(null);
+  /** Refusal of the last link; cleared once the account changes. */
+  protected readonly linkError = linkedSignal<AccountDto, string | null>({
+    source: this.account,
+    computation: () => null,
+  });
 
   private readonly byId = computed(
     () => new Map(this.accounts().map((a) => [a.id, a])),
@@ -131,8 +139,7 @@ export class AccountFamily {
       error: (err: unknown) => {
         this.linking.set(false);
         this.linkError.set(
-          LINK_FAILURES[apiErrorCode(err) ?? ''] ??
-            'L’opération a échoué. Réessayez.',
+          LINK_FAILURES[apiErrorCode(err) ?? ''] ?? GENERIC_FAILURE,
         );
       },
     });
@@ -146,7 +153,10 @@ export class AccountFamily {
         parent,
         this.account(),
         this.accountsService,
-        (child) => this.changed.emit(child),
+        (child) => {
+          this.linkError.set(null);
+          this.changed.emit(child);
+        },
       ),
     ).subscribe();
   }

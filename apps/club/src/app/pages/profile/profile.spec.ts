@@ -445,37 +445,95 @@ describe('Profile (page /profil)', () => {
       expect(byTestId(setup(MINOR).compiled, 'parents')).toBeNull();
     });
 
-    it('un changement d’enfant recharge la liste sans toucher au formulaire en cours', () => {
-      const { fixture, compiled, profileService, dialog } = setup(ADULT);
-      dialog.open.mockReturnValue({ afterClosed: () => of(CHILD) });
-      profileService.get.mockReturnValue(
-        of({ ...ADULT, firstName: 'Autre', children: [CHILD] }),
+    const OLDER: ChildDto = { ...CHILD, id: 'k0', firstName: 'Léa' };
+    const childNames = (compiled: HTMLElement) =>
+      Array.from(compiled.querySelectorAll('[data-testid="child"]')).map(
+        (row) =>
+          row.querySelector('.kid__name')?.firstChild?.textContent?.trim(),
       );
+    const firstNameValue = (compiled: HTMLElement) =>
+      (
+        compiled.querySelector(
+          '[formControlName="firstName"]',
+        ) as HTMLInputElement
+      ).value;
+
+    it('un enfant créé s’ajoute en tête sans rechargement ni toucher au formulaire en cours', () => {
+      const { fixture, compiled, profileService, dialog } = setup({
+        ...ADULT,
+        children: [OLDER],
+      });
+      dialog.open.mockReturnValue({ afterClosed: () => of(CHILD) });
       setInput(compiled, '[formControlName="firstName"]', 'Jules');
       fixture.detectChanges();
       (byTestId(compiled, 'add-child') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(profileService.get).toHaveBeenCalledTimes(2);
-      expect(compiled.querySelectorAll('[data-testid="child"]')).toHaveLength(
-        1,
-      );
-      expect(
-        (
-          compiled.querySelector(
-            '[formControlName="firstName"]',
-          ) as HTMLInputElement
-        ).value,
-      ).toBe('Jules');
+      expect(profileService.get).toHaveBeenCalledTimes(1);
+      expect(childNames(compiled)).toEqual(['Hugo Aguirre', 'Léa Aguirre']);
+      expect(firstNameValue(compiled)).toBe('Jules');
       expect(saveStatus(compiled)).not.toBe('Aucune modification');
     });
-  });
 
-  describe('contacts parents', () => {
-    it('le profil d’un mineur n’affiche plus de section Contacts parents', () => {
-      const { compiled } = setup(MINOR);
+    it('un enfant enregistré remplace sa ligne sans rechargement', () => {
+      const { fixture, compiled, profileService, dialog } = setup({
+        ...ADULT,
+        children: [CHILD, OLDER],
+      });
+      dialog.open.mockReturnValue({
+        afterClosed: () => of({ ...CHILD, firstName: 'Hugues' }),
+      });
+      (
+        compiled.querySelector('[data-testid="manage-child"]') as HTMLElement
+      ).click();
+      fixture.detectChanges();
 
-      expect(byTestId(compiled, 'guardians')).toBeNull();
+      expect(profileService.get).toHaveBeenCalledTimes(1);
+      expect(childNames(compiled)).toEqual(['Hugues Aguirre', 'Léa Aguirre']);
+    });
+
+    it('un autre changement recharge la liste sans toucher au formulaire en cours', () => {
+      const { fixture, compiled, profileService, dialog } = setup({
+        ...ADULT,
+        children: [CHILD],
+      });
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      profileService.get.mockReturnValue(
+        of({ ...ADULT, firstName: 'Autre', children: [OLDER] }),
+      );
+      setInput(compiled, '[formControlName="firstName"]', 'Jules');
+      fixture.detectChanges();
+      (
+        compiled.querySelector('[data-testid="manage-child"]') as HTMLElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(profileService.get).toHaveBeenCalledTimes(2);
+      expect(childNames(compiled)).toEqual(['Léa Aguirre']);
+      expect(firstNameValue(compiled)).toBe('Jules');
+    });
+
+    it('un rechargement de la liste en échec est signalé', () => {
+      const { fixture, compiled, profileService, dialog, snack } = setup({
+        ...ADULT,
+        children: [CHILD],
+      });
+      dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+      profileService.get.mockReturnValue(
+        throwError(() => httpError('INTERNAL', 500)),
+      );
+      (
+        compiled.querySelector('[data-testid="manage-child"]') as HTMLElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(snack.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          message: 'Actualisation de la liste impossible, réessayez plus tard.',
+        }),
+      );
+      expect(childNames(compiled)).toEqual(['Hugo Aguirre']);
     });
   });
 

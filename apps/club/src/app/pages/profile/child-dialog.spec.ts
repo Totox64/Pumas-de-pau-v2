@@ -178,7 +178,7 @@ describe('ChildDialog', () => {
       lastName: 'Etcheverry',
       birthDate: '2017-09-02',
     });
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith(updated);
     expect(snack.show).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'success',
@@ -368,6 +368,57 @@ describe('ChildDialog', () => {
         kind: 'error',
         message: 'Ce compte n’est plus relié au vôtre.',
       }),
+    );
+  });
+
+  it('un compte délié pendant le retrait d’accès ferme le dialogue et recharge la liste', () => {
+    const { el, dialog, children, close, snack } = setup(LEA);
+    children.removeAccess.mockReturnValue(
+      throwError(() => httpError(AUTH_ERROR_CODES.USER_NOT_FOUND, 404)),
+    );
+    dialog.open.mockImplementation(
+      (_component: unknown, config: { data: ConfirmDialogData }) => ({
+        afterClosed: (): Observable<boolean> => {
+          config.data.action?.('secret').subscribe({ error: () => undefined });
+          return of(true);
+        },
+      }),
+    );
+    button(el, 'remove-access')?.click();
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: 'Ce compte n’est plus relié au vôtre.',
+      }),
+    );
+  });
+
+  it('un accès déjà retiré par l’autre parent ferme le dialogue et recharge la liste', () => {
+    const { el, dialog, children, close, snack } = setup(LEA);
+    children.removeAccess.mockReturnValue(
+      throwError(() => httpError(AUTH_ERROR_CODES.ACCOUNT_WITHOUT_ACCESS, 409)),
+    );
+    dialog.open.mockImplementation(
+      (_component: unknown, config: { data: ConfirmDialogData }) => ({
+        afterClosed: (): Observable<boolean> => {
+          config.data.action?.('secret').subscribe({ error: () => undefined });
+          return of(true);
+        },
+      }),
+    );
+    button(el, 'remove-access')?.click();
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        message: 'L’accès de Léa a changé entre-temps.',
+      }),
+    );
+    expect(snack.show).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'success' }),
     );
   });
 

@@ -32,11 +32,17 @@ import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { formatIsoDate } from '../../shared/officials/officials-display';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { openChildAccessDialog } from './child-access-dialog';
-import { childBirthDateValidator, notBlank } from './child-add-dialog';
 import {
   childAccessRemovalConfirmation,
   childDeleteConfirmation,
 } from './child-confirmations';
+import {
+  lastBureauAdminReason,
+  showStaleChild,
+  staleChildOf,
+  type StaleChild,
+} from './child-feedback';
+import { childBirthDateValidator, notBlank } from './child-validators';
 import { flagField } from './server-refusal';
 
 export interface ChildDialogData {
@@ -45,7 +51,11 @@ export interface ChildDialogData {
   readonly parent: PersonNameDto;
 }
 
-const UNLINKED_MESSAGE = 'Ce compte n’est plus relié au vôtre.';
+/**
+ * Close value: the child as saved (the list replaces it), `true` when the
+ * list must be reloaded, `false` when nothing changed.
+ */
+export type ChildDialogResult = ChildDto | boolean;
 
 /**
  * "Compte de mon enfant" dialog (design screens 03 and 10). A minor: editable
@@ -53,10 +63,11 @@ const UNLINKED_MESSAGE = 'Ce compte n’est plus relié au vôtre.';
  * read-only club information and parents, deletion in the menu. An adult
  * without access: name and birth date, « Donner l’accès » only.
  *
- * The child lives in a signal updated by each access action; the dialog
- * closes with `true` once anything changed on the server, so the list
- * reloads. A child no longer linked (`USER_NOT_FOUND`, on any action) closes
- * it the same way.
+ * The child lives in a signal updated by each access action. A saved
+ * identity closes the dialog with the child as saved, so the list replaces
+ * it; otherwise it closes with `true` once anything changed on the server,
+ * so the list reloads. A stale child (no longer linked, or its access
+ * changed meanwhile, on any action) closes it the same way.
  */
 @Component({
   selector: 'app-child-dialog',
@@ -75,7 +86,7 @@ const UNLINKED_MESSAGE = 'Ce compte n’est plus relié au vôtre.';
 export class ChildDialog {
   protected readonly data = inject<ChildDialogData>(MAT_DIALOG_DATA);
   private readonly ref =
-    inject<MatDialogRef<ChildDialog, boolean>>(MatDialogRef);
+    inject<MatDialogRef<ChildDialog, ChildDialogResult>>(MatDialogRef);
   private readonly children = inject(ChildrenService);
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(SnackService);
@@ -92,8 +103,8 @@ export class ChildDialog {
   protected readonly child = signal(this.data.child);
   /** Something changed on the server: the close value. */
   private changed = false;
-  /** A confirmation's request was refused with `USER_NOT_FOUND`. */
-  private unlinked = false;
+  /** A confirmation's request was refused on a stale state. */
+  private stale: StaleChild | null = null;
 
   protected readonly saving = signal(false);
   /** Refusal without a field of its own. */
@@ -141,9 +152,7 @@ export class ChildDialog {
   /** Last bureau admin with access: no access removal, no deletion. */
   protected readonly blockedReason = computed(() => {
     const child = this.child();
-    return child.lastBureauAdmin
-      ? `${child.firstName} est le dernier bureau admin du club.`
-      : null;
+    return child.lastBureauAdmin ? lastBureauAdminReason(child) : null;
   });
 
   protected readonly exitAction = computed<DialogAction>(() => ({
@@ -184,14 +193,14 @@ export class ChildDialog {
       : [],
   );
 
-  /** The service, watched for a confirmation's `USER_NOT_FOUND`. */
+  /** The service, watched for a confirmation's stale state. */
   private readonly watchedChildren: Pick<
     ChildrenService,
     'remove' | 'removeAccess'
   > = {
-    remove: (id) => this.children.remove(id).pipe(this.watchUnlinked()),
+    remove: (id) => this.children.remove(id).pipe(this.watchStale()),
     removeAccess: (id, body) =>
-      this.children.removeAccess(id, body).pipe(this.watchUnlinked()),
+      this.children.removeAccess(id, body).pipe(this.watchStale()),
   };
 
   protected cancel(): void {
@@ -224,8 +233,8 @@ export class ChildDialog {
       }),
     ).subscribe((confirmed) => {
       if (!confirmed) return;
-      if (this.unlinked) {
-        this.closeUnlinked();
+      if (this.stale) {
+        this.closeStale(this.stale);
         return;
       }
       this.snack.show({
@@ -256,7 +265,7 @@ export class ChildDialog {
             message: `Compte de ${child.firstName} enregistré.`,
             duration: 4000,
           });
-          this.ref.close(true);
+          this.ref.close(child);
         },
         error: (err: unknown) => {
           this.setSaving(false);
@@ -273,8 +282,8 @@ export class ChildDialog {
       childDeleteConfirmation(child, this.watchedChildren),
     ).subscribe((confirmed) => {
       if (!confirmed) return;
-      if (this.unlinked) {
-        this.closeUnlinked();
+      if (this.stale) {
+        this.closeStale(this.stale);
         return;
       }
       this.snack.show({
@@ -288,10 +297,12 @@ export class ChildDialog {
 
   /** The input is kept. */
   private showRefusal(err: unknown): void {
+    const stale = staleChildOf(err);
+    if (stale) {
+      this.closeStale(stale);
+      return;
+    }
     switch (apiErrorCode(err)) {
-      case AUTH_ERROR_CODES.USER_NOT_FOUND:
-        this.closeUnlinked();
-        break;
       case AUTH_ERROR_CODES.MINOR_TO_ADULT_FORBIDDEN:
         flagField(this.form.controls.birthDate, 'adult');
         break;
@@ -300,22 +311,15 @@ export class ChildDialog {
     }
   }
 
-  private closeUnlinked(): void {
-    this.snack.show({
-      kind: 'error',
-      message: UNLINKED_MESSAGE,
-      closable: true,
-      duration: 8000,
-    });
+  private closeStale(reason: StaleChild): void {
+    showStaleChild(this.snack, this.child(), reason);
     this.ref.close(true);
   }
 
-  private watchUnlinked<T>(): MonoTypeOperatorFunction<T> {
+  private watchStale<T>(): MonoTypeOperatorFunction<T> {
     return tap({
       error: (err: unknown) => {
-        if (apiErrorCode(err) === AUTH_ERROR_CODES.USER_NOT_FOUND) {
-          this.unlinked = true;
-        }
+        this.stale = staleChildOf(err) ?? this.stale;
       },
     });
   }
@@ -327,19 +331,19 @@ export class ChildDialog {
   }
 }
 
-/** Opens {@link ChildDialog}; emits `true` if the list of children changed. */
+/** Opens {@link ChildDialog}; emits its result, `false` if dismissed. */
 export function openChildDialog(
   dialog: MatDialog,
   compact: boolean,
   data: ChildDialogData,
-): Observable<boolean> {
+): Observable<ChildDialogResult> {
   const config: MatDialogConfig<ChildDialogData> = {
     ...frameDialogConfig(compact, '680px'),
     data,
     autoFocus: 'first-tabbable',
   };
   return dialog
-    .open<ChildDialog, ChildDialogData, boolean>(ChildDialog, config)
+    .open<ChildDialog, ChildDialogData, ChildDialogResult>(ChildDialog, config)
     .afterClosed()
-    .pipe(map((changed) => changed === true));
+    .pipe(map((result) => result ?? false));
 }

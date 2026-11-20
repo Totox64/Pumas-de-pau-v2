@@ -150,10 +150,12 @@ describe('ProfileChildren', () => {
     expect(rows(el)).toHaveLength(0);
   });
 
-  it('un enfant créé annonce le compte et demande le rechargement', () => {
+  it('un enfant créé annonce le compte et le remonte tel que créé', () => {
     const { fixture, el, dialog, snack } = setup([LEA]);
     dialog.open.mockReturnValue({ afterClosed: () => of(HUGO) });
+    const saved = vi.fn();
     const changed = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
     fixture.componentInstance.changed.subscribe(changed);
     (el.querySelector('[data-testid="add-child"]') as HTMLElement).click();
 
@@ -163,7 +165,22 @@ describe('ProfileChildren', () => {
         message: 'Compte de Hugo créé.',
       }),
     );
-    expect(changed).toHaveBeenCalledTimes(1);
+    expect(saved).toHaveBeenCalledWith(HUGO);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('Gérer remonte l’enfant enregistré sans demander de rechargement', () => {
+    const { fixture, el, dialog } = setup([LEA]);
+    const renamed = { ...LEA, firstName: 'Léna' };
+    dialog.open.mockReturnValue({ afterClosed: () => of(renamed) });
+    const saved = vi.fn();
+    const changed = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.componentInstance.changed.subscribe(changed);
+    (el.querySelector('[data-testid="manage-child"]') as HTMLElement).click();
+
+    expect(saved).toHaveBeenCalledWith(renamed);
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it('Gérer ouvre le dialogue de l’enfant et propage un changement', () => {

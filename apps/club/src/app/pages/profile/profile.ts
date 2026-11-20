@@ -19,6 +19,7 @@ import {
   ageAt,
   isMinorAt,
   validBirthDate,
+  type ChildDto,
   type ProfileDto,
   type UpdateProfileRequest,
 } from '@pumas/shared-contracts';
@@ -33,6 +34,7 @@ import { PasswordChange } from './password-change';
 import { ProfileChildren } from './profile-children';
 import { ProfileClubInfo } from './profile-club-info';
 import { ProfileParents } from './profile-parents';
+import { notBlank } from './child-validators';
 import { flagField } from './server-refusal';
 
 /** UX validator aligned with the contract's `validBirthDate` (the server is authoritative). */
@@ -42,11 +44,6 @@ function birthDateValidator(
   return control.value && validBirthDate(control.value) === null
     ? { birthDate: true }
     : null;
-}
-
-/** `required` that also rejects whitespace-only input (the server trims). */
-function notBlank(control: AbstractControl<string>): ValidationErrors | null {
-  return control.value.trim() === '' ? { required: true } : null;
 }
 
 /** Same normalisation as the server's `validEmail`, for change detection only. */
@@ -142,8 +139,26 @@ export class Profile {
   }
 
   /**
-   * A child was added or changed: reloads the list only. The profile form is
-   * left alone, so an identity edit in progress is not reset.
+   * A child was created or saved: puts it in the list as the server rendered
+   * it, a new one first (most recent link). The profile form is left alone,
+   * so an identity edit in progress is not reset.
+   */
+  protected upsertChild(child: ChildDto): void {
+    this.profile.update((current) => {
+      if (!current) return current;
+      const known = current.children.some((c) => c.id === child.id);
+      return {
+        ...current,
+        children: known
+          ? current.children.map((c) => (c.id === child.id ? child : c))
+          : [child, ...current.children],
+      };
+    });
+  }
+
+  /**
+   * The children changed otherwise on the server: reloads the list only,
+   * leaving the profile form alone as {@link upsertChild} does.
    */
   protected refreshChildren(): void {
     this.profileService.get().subscribe({
@@ -151,8 +166,15 @@ export class Profile {
         this.profile.update((current) =>
           current ? { ...current, children } : current,
         ),
-      // The list stays as it was; the next load shows the change.
-      error: () => undefined,
+      error: (err: unknown) => {
+        if (isUnauthorized(err)) return;
+        this.snack.show({
+          kind: 'error',
+          message: 'Actualisation de la liste impossible, réessayez plus tard.',
+          closable: true,
+          duration: 8000,
+        });
+      },
     });
   }
 

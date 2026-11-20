@@ -84,6 +84,10 @@
 .accounts__name {
   font-weight: 600;
 }
+// In the table the alert stays right after the last name, on its line.
+.accounts__table .accounts__name {
+  white-space: nowrap;
+}
 .accounts__email {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
