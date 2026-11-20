@@ -1,0 +1,176 @@
+// "Compte de mon enfant" dialog (design screens 03 and 10): identity form,
+// then zones set apart by a rule (access, club information, parents).
+
+.child__form {
+  display: flex;
+  flex-direction: column;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.child__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--space-4);
+
+  @media (max-width: 959.98px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.child__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+}
+
+.child__form .child__title {
+  margin-bottom: var(--space-4);
+}
+
+.child__error {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--loss);
+  border-radius: var(--radius-card);
+  color: var(--loss);
+}
+
+.child__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: 22px;
+  border-top: 1px solid var(--grey-200);
+}
+
+.child__state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+
+  mat-icon {
+    flex: none;
+    color: var(--grey-700);
+  }
+}
+
+.child__state--on mat-icon {
+  color: var(--win);
+}
+
+.child__email {
+  overflow-wrap: anywhere;
+}
+
+.child__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+
+  button {
+    min-height: 44px;
+  }
+
+  // Full screen: the zone's buttons stacked, full width.
+  @media (max-width: 959.98px) {
+    flex-direction: column;
+  }
+}
+
+.child__danger {
+  --mat-button-text-label-text-color: var(--loss);
+  --mat-button-text-state-layer-color: var(--loss);
+}
+
+.child__facts {
+  margin: 0;
+}
+
+.child__fact {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  padding: 11px 0;
+  border-top: 1px solid var(--grey-50);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  dt {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--grey-700);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  @media (max-width: 959.98px) {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+}
+
+.child__none {
+  color: var(--grey-700);
+}
+
+.child__people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+
+.child__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 10px var(--space-2) 10px 14px;
+
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: var(--grey-400);
+  }
+}
+
+.child__person-name {
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+
+  em {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--grey-700);
+  }
+}

@@ -29,8 +29,11 @@ import { frameDialogConfig } from '../../shared/dialog/dialog-config';
 import { DialogFrame } from '../../shared/dialog/dialog-frame';
 import { flagField } from './server-refusal';
 
-/** UX validator; the server stays authoritative (`CHILD_MUST_BE_MINOR`). */
-function childBirthDateValidator(
+/**
+ * A minor child's birth date. UX validator; the server stays authoritative
+ * (`CHILD_MUST_BE_MINOR` at creation, `MINOR_TO_ADULT_FORBIDDEN` on update).
+ */
+export function childBirthDateValidator(
   control: AbstractControl<string>,
 ): ValidationErrors | null {
   if (!control.value) return null;
@@ -39,7 +42,9 @@ function childBirthDateValidator(
 }
 
 /** `required` that also rejects whitespace-only input (the server trims). */
-function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+export function notBlank(
+  control: AbstractControl<string>,
+): ValidationErrors | null {
   return control.value.trim() === '' ? { required: true } : null;
 }
 

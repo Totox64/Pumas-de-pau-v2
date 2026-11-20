@@ -23,6 +23,7 @@ import { map } from 'rxjs';
 import { formatIsoDate } from '../../shared/officials/officials-display';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { openChildAddDialog } from './child-add-dialog';
+import { openChildDialog } from './child-dialog';
 
 /** Row of the list, texts resolved. */
 interface ChildRow {
@@ -87,6 +88,15 @@ export class ProfileChildren {
       return { child, meta, club };
     }),
   );
+
+  protected manage(child: ChildDto): void {
+    openChildDialog(this.dialog, this.compact(), {
+      child,
+      parent: this.parent(),
+    }).subscribe((changed) => {
+      if (changed) this.changed.emit();
+    });
+  }
 
   protected add(): void {
     if (this.full()) return;

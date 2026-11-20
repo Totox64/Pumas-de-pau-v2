@@ -8,6 +8,7 @@ import { MAX_CHILDREN, type ChildDto } from '@pumas/shared-contracts';
 import { EMPTY, of } from 'rxjs';
 import { vi } from 'vitest';
 import { SnackService } from '../../shared/snack-bar/snack.service';
+import { ChildDialog } from './child-dialog';
 import { ProfileChildren } from './profile-children';
 
 const PARENT = { firstName: 'Julien', lastName: 'Etcheverry' };
@@ -163,5 +164,33 @@ describe('ProfileChildren', () => {
       }),
     );
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('Gérer ouvre le dialogue de l’enfant et propage un changement', () => {
+    const { fixture, el, dialog } = setup([LEA, HUGO]);
+    dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    const [, hugo] = rows(el);
+    (hugo.querySelector('[data-testid="manage-child"]') as HTMLElement).click();
+
+    expect(dialog.open).toHaveBeenCalledWith(
+      ChildDialog,
+      expect.objectContaining({
+        data: { child: HUGO, parent: PARENT },
+        width: '680px',
+      }),
+    );
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('Gérer sans changement ne recharge pas la liste', () => {
+    const { fixture, el, dialog } = setup([LEA]);
+    dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    (el.querySelector('[data-testid="manage-child"]') as HTMLElement).click();
+
+    expect(changed).not.toHaveBeenCalled();
   });
 });
