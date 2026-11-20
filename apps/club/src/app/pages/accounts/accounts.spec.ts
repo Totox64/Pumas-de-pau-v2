@@ -100,16 +100,21 @@ const TEAMS: TeamDto[] = [
 ];
 
 /** What `MatDialog.open` returns for the edit dialog: its closing result and
- * the `resetLinkCreated` / `resetRequestDismissed` outputs the page subscribes
- * to. */
+ * the `resetLinkCreated` / `resetRequestDismissed` / `familyChanged` outputs
+ * the page subscribes to. */
 function editDialogRef(
   result: Observable<unknown> = NEVER,
   resetLinkCreated = new Subject<string>(),
   resetRequestDismissed = new Subject<void>(),
+  familyChanged = new Subject<void>(),
 ) {
   return {
     afterClosed: () => result,
-    componentInstance: { resetLinkCreated, resetRequestDismissed },
+    componentInstance: {
+      resetLinkCreated,
+      resetRequestDismissed,
+      familyChanged,
+    },
   };
 }
 
@@ -421,6 +426,31 @@ describe('Comptes (page bureau-admin)', () => {
       closable: true,
       duration: 5000,
     });
+  });
+
+  it('un lien modifié recharge la liste', () => {
+    const familyChanged = new Subject<void>();
+    const open = vi
+      .fn()
+      .mockReturnValue(
+        editDialogRef(NEVER, new Subject(), new Subject(), familyChanged),
+      );
+    const { fixture, http, el } = setup(open);
+    fixture.componentInstance['openEdit'](ACCOUNTS[0]);
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ accounts: ACCOUNTS }),
+      }),
+    );
+    familyChanged.next();
+    http.expectOne('/api/users').flush({
+      accounts: ACCOUNTS.map((a) =>
+        a.id === 'n' ? { ...a, firstName: 'Paulo' } : a,
+      ),
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Paulo');
   });
 
   it('recharge réellement la liste quand le dialogue signale une liste périmée (USER_NOT_FOUND)', () => {

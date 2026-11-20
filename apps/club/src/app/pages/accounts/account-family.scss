@@ -1,0 +1,103 @@
+// "Parents" / "Enfants" zones of the account dialog (design screen 08): set
+// apart by a rule like the "Mot de passe" zone that follows them.
+:host {
+  display: contents;
+}
+
+.account-family__zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--grey-200);
+}
+.account-family__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--pumas-gold-text);
+  }
+}
+
+.account-family__people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.account-family__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 10px var(--space-2) 10px 14px;
+  & + & {
+    border-top: 1px solid var(--grey-50);
+  }
+  > mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: var(--grey-400);
+  }
+}
+.account-family__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.account-family__name {
+  font-size: 14.5px;
+  font-weight: 600;
+  em {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--grey-700);
+  }
+}
+.account-family__sub {
+  font-size: 12.5px;
+  color: var(--grey-700);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-family__empty {
+  padding: 14px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--grey-700);
+}
+.account-family__unlink {
+  flex: none;
+  min-height: 44px;
+}
+
+.account-family__search {
+  width: 100%;
+}
+.account-family__option {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  small {
+    font-size: 12.5px;
+    color: var(--grey-700);
+  }
+}
+.account-family__error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}

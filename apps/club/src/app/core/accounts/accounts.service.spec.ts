@@ -92,4 +92,28 @@ describe('AccountsService', () => {
     expect(done).toBe(true);
     http.verify();
   });
+
+  it('linkParent et unlinkParent', () => {
+    const { svc, http } = setup();
+    const child = { id: 'c', parentIds: ['p'] };
+    let linked: unknown;
+    svc.linkParent('c', 'p').subscribe((a) => (linked = a));
+    const put = http.expectOne({
+      method: 'PUT',
+      url: '/api/users/c/parents/p',
+    });
+    expect(put.request.withCredentials).toBe(true);
+    put.flush({ account: child });
+    expect(linked).toEqual(child);
+    let unlinked: unknown;
+    svc.unlinkParent('c', 'p').subscribe((a) => (unlinked = a));
+    const del = http.expectOne({
+      method: 'DELETE',
+      url: '/api/users/c/parents/p',
+    });
+    expect(del.request.withCredentials).toBe(true);
+    del.flush({ account: { id: 'c', parentIds: [] } });
+    expect(unlinked).toEqual({ id: 'c', parentIds: [] });
+    http.verify();
+  });
 });

@@ -11,7 +11,7 @@ function httpError(code: string): unknown {
 
 describe('accountDeleteConfirmation', () => {
   it('annonce une suppression définitive confirmée par SUPPRIMER', () => {
-    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() });
+    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, []);
 
     expect(data.title).toBe('Supprimer le compte de Sophie Bidegain ?');
     expect(data.kicker).toBe('Suppression définitive');
@@ -32,7 +32,7 @@ describe('accountDeleteConfirmation', () => {
 
   it('supprime le compte par son id', () => {
     const remove = vi.fn().mockReturnValue(of(undefined));
-    const data = accountDeleteConfirmation(ACCOUNT, { remove });
+    const data = accountDeleteConfirmation(ACCOUNT, { remove }, []);
 
     data.action?.().subscribe();
 
@@ -51,8 +51,33 @@ describe('accountDeleteConfirmation', () => {
     [AUTH_ERROR_CODES.USER_NOT_FOUND, 'Ce compte n’existe plus.'],
     ['X', 'La suppression a échoué. Réessayez.'],
   ])('traduit %s', (code, message) => {
-    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() });
+    const data = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, []);
 
     expect(data.failureMessage?.(httpError(code))).toBe(message);
+  });
+
+  it('nomme les enfants dont le compte est le seul parent', () => {
+    const error = httpError(AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN);
+    const one = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, [
+      { firstName: 'Hugo', lastName: 'Etcheverry' },
+    ]);
+    expect(one.failureMessage?.(error)).toBe(
+      'Seul parent de Hugo Etcheverry (sans accès). Supprimez Hugo ou reliez-lui un autre parent d’abord.',
+    );
+    const two = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, [
+      { firstName: 'Hugo', lastName: 'Etcheverry' },
+      { firstName: 'Léa', lastName: 'Etcheverry' },
+    ]);
+    expect(two.failureMessage?.(error)).toBe(
+      'Seul parent de Hugo Etcheverry et Léa Etcheverry (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.',
+    );
+    const three = accountDeleteConfirmation(ACCOUNT, { remove: vi.fn() }, [
+      { firstName: 'Hugo', lastName: 'Etcheverry' },
+      { firstName: 'Léa', lastName: 'Etcheverry' },
+      { firstName: 'Nina', lastName: 'Etcheverry' },
+    ]);
+    expect(three.failureMessage?.(error)).toBe(
+      'Seul parent de Hugo Etcheverry, Léa Etcheverry et Nina Etcheverry (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.',
+    );
   });
 });

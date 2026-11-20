@@ -11,14 +11,35 @@ const FAILURES: Readonly<Record<string, string>> = {
   [AUTH_ERROR_CODES.USER_NOT_FOUND]: 'Ce compte n’existe plus.',
 };
 
+type PersonName = Pick<AccountDto, 'firstName' | 'lastName'>;
+
+/** "A", "A et B", "A, B et C". */
+function frenchList(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`;
+}
+
+/** `SOLE_PARENT_FORBIDDEN` refusal, naming the children without access whose
+ * only parent the account is (design screen 08). */
+function soleParentMessage(children: readonly PersonName[]): string | null {
+  if (children.length === 0) return null;
+  const names = frenchList(children.map((c) => `${c.firstName} ${c.lastName}`));
+  return children.length === 1
+    ? `Seul parent de ${names} (sans accès). Supprimez ${children[0].firstName} ou reliez-lui un autre parent d’abord.`
+    : `Seul parent de ${names} (sans accès). Supprimez ces comptes ou reliez-leur un autre parent d’abord.`;
+}
+
 /**
  * Permanent deletion of an account, confirmed by typing a word (design
  * screen 04, shared dialog DT-047). The dialog runs the `DELETE` itself and
- * keeps any refusal inline.
+ * keeps any refusal inline. `soleParentOf`: the accounts without access whose
+ * only parent is this account, named when the server refuses the deletion.
  */
 export function accountDeleteConfirmation(
   account: Pick<AccountDto, 'id' | 'firstName' | 'lastName'>,
   accounts: { remove(id: string): Observable<void> },
+  soleParentOf: readonly PersonName[],
 ): ConfirmDialogData {
   return {
     kicker: 'Suppression définitive',
@@ -37,8 +58,13 @@ export function accountDeleteConfirmation(
     confirmWord: 'SUPPRIMER',
     confirmLabel: 'Supprimer',
     action: () => accounts.remove(account.id),
-    failureMessage: (err) =>
-      FAILURES[apiErrorCode(err) ?? ''] ??
-      'La suppression a échoué. Réessayez.',
+    failureMessage: (err) => {
+      const code = apiErrorCode(err) ?? '';
+      return (
+        (code === AUTH_ERROR_CODES.SOLE_PARENT_FORBIDDEN
+          ? soleParentMessage(soleParentOf)
+          : FAILURES[code]) ?? 'La suppression a échoué. Réessayez.'
+      );
+    },
   };
 }
