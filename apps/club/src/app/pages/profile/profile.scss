@@ -93,3 +93,99 @@ mat-form-field {
   display: block;
   margin-top: var(--space-6);
 }
+
+.profile__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--grey-200);
+  background: color-mix(in srgb, var(--grey-50) 40%, var(--white));
+
+  // Compact: only while dirty, stuck to the bottom of the screen.
+  @media (max-width: 959.98px) {
+    display: none;
+
+    &--dirty {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      display: flex;
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .profile__status {
+      display: none;
+    }
+
+    .profile__save {
+      flex: 1;
+      min-height: 48px;
+    }
+  }
+}
+
+.profile__save {
+  min-height: 46px;
+}
+
+// Refusal or load error: loss-tinted banner with a loss rule on the left.
+.profile__banner {
+  padding: 14px var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border: 1px solid color-mix(in srgb, var(--loss) 25%, var(--white));
+  border-left: 3px solid var(--loss);
+  border-radius: var(--radius-card);
+  font-size: 14.5px;
+  line-height: 1.5;
+
+  &--form {
+    margin: 20px var(--space-6) 0;
+  }
+
+  &--action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+}
+
+.profile__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 640px;
+  padding: 22px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+
+// Announced by screen readers, not shown.
+.profile__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.profile__bone {
+  height: 44px;
+  border-radius: var(--radius-input);
+  background: var(--grey-50);
+
+  &--title {
+    width: 40%;
+    height: 14px;
+  }
+
+  &--half {
+    width: 50%;
+  }
+}
+
+@include charter.standard-cards;
