@@ -3,6 +3,7 @@ import {
   AUTH_ERROR_CODES,
   MIN_PASSWORD_LENGTH,
   validBirthDate,
+  isMinorAt,
   validEmail,
 } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -21,6 +22,7 @@ import {
 } from '../auth/users';
 import { PasswordResetRepository } from '../auth/password-reset-repository';
 import { notifyBoardOfNewAccount } from '../auth/new-account-notification';
+import { notifyBoardOfUnlinkedMinor } from '../auth/unlinked-minor-notification';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { createSession, destroySession } from '../auth/session';
 import {
@@ -130,6 +132,11 @@ export const authRoute = new Hono<AppEnv>()
     // path and outside the creation `try` (only creation is interpreted
     // there), never affects the 201 (the emitter never rejects).
     runInBackground(c, notifyBoardOfNewAccount(c.env));
+    // A minor registering alone has no parent link yet: dedicated second
+    // notification, with its own window.
+    if (isMinorAt(input.birthDate)) {
+      runInBackground(c, notifyBoardOfUnlinkedMinor(c.env));
+    }
     // A new account holds no diploma: nothing to filter, no extra read that
     // could fail after the account was created.
     return c.json({ user: toUserDto(user, []) }, 201);

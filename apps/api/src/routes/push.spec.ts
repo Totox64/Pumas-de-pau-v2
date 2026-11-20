@@ -511,7 +511,7 @@ describe('routes push (spec §4)', () => {
           password: 'password123',
           firstName: 'Lucas',
           lastName: 'Etchegaray',
-          birthDate: '2011-11-28',
+          birthDate: '1987-11-28',
         }),
       );
 
