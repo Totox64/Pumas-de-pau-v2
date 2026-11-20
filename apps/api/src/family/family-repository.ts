@@ -1,3 +1,6 @@
+import type { ChildIdentityRequest } from '@pumas/shared-contracts';
+import { UPDATED_AT } from '../auth/users';
+
 export interface ParentLink {
   readonly childId: string;
   readonly parentId: string;
@@ -75,6 +78,60 @@ export class FamilyRepository {
       .bind(childId, parentId, childId, parentId, cutoff)
       .run();
     return result.meta.changes > 0;
+  }
+
+  /**
+   * Creates a child account (no email, no password, no role) and links it to
+   * `parentId` in one batch. The account insert carries the same effective
+   * children count as {@link link}, so the limit of 10 holds under
+   * concurrency; the link insert then follows the account row. Returns the new
+   * account id, or `null` when the parent already has 10 effective children
+   * (nothing was inserted). `cutoff` is `adultBirthDateCutoff(now)`.
+   */
+  async createChild(input: {
+    parentId: string;
+    firstName: string;
+    lastName: string;
+    birthDate: string;
+    cutoff: string;
+  }): Promise<string | null> {
+    const id = crypto.randomUUID();
+    const [created] = await this.db.batch([
+      this.db
+        .prepare(
+          `INSERT INTO users (id, first_name, last_name, birth_date)
+           SELECT ?, ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM user_parents p JOIN users c ON c.id = p.user_id
+                  WHERE p.parent_id = ? AND (c.birth_date > ? OR c.email IS NULL)) < 10`,
+        )
+        .bind(
+          id,
+          input.firstName,
+          input.lastName,
+          input.birthDate,
+          input.parentId,
+          input.cutoff,
+        ),
+      this.db
+        .prepare(
+          'INSERT INTO user_parents (user_id, parent_id) SELECT id, ? FROM users WHERE id = ?',
+        )
+        .bind(input.parentId, id),
+    ]);
+    return created.meta.changes > 0 ? id : null;
+  }
+
+  /** Replaces the identity of a child account (full replacement, DT-032). */
+  async updateChildIdentity(
+    childId: string,
+    identity: ChildIdentityRequest,
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, ${UPDATED_AT} WHERE id = ?`,
+      )
+      .bind(identity.firstName, identity.lastName, identity.birthDate, childId)
+      .run();
   }
 
   /** `false` when the link did not exist. */

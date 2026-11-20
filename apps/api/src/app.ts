@@ -9,6 +9,7 @@ import { eventsRoute } from './routes/events';
 import { pushRoute } from './routes/push';
 import { officialsRoute } from './routes/officials';
 import { profileRoute } from './routes/profile';
+import { childrenRoute } from './routes/children';
 import { socialRoute } from './routes/social';
 import { publicEventsRoute } from './routes/public-events';
 import { publicRegistrationRoute } from './routes/public-registration';
@@ -29,7 +30,8 @@ import { publicPartnersRoute } from './routes/public-partners';
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*`, `/api/events/*`,
- * `/api/push/*`, `/api/officiels/*`, `/api/profil/*`, `/api/social/*`,
+ * `/api/push/*`, `/api/officiels/*`, `/api/profil/*` (the parent's children:
+ * `/api/profil/enfants/*`), `/api/social/*`,
  * `/api/public/events`, `/api/public/registration`,
  * `/api/public/registration/documents`, `/api/public/shop`,
  * `/api/public/partnership/documents`, `/api/public/partners`,
@@ -52,6 +54,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', pushRoute);
   app.route('/', officialsRoute);
   app.route('/', profileRoute);
+  app.route('/', childrenRoute);
   app.route('/', socialRoute);
   app.route('/', publicEventsRoute);
   app.route('/', publicRegistrationRoute);

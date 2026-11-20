@@ -726,6 +726,50 @@ export class FakeStatement {
     const ts = now();
 
     // ── users ──────────────────────────────────────────────────────────────
+    // Child creation (FamilyRepository.createChild): must be tested before the
+    // registration insert below, which shares its prefix.
+    if (
+      sql.startsWith(
+        'INSERT INTO users (id, first_name, last_name, birth_date)',
+      )
+    ) {
+      const [id, firstName, lastName, birthDate, parentId, cutoff] = a as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      const childCount = db.userParents.filter(
+        (r) =>
+          r.parent_id === parentId &&
+          db.users.some(
+            (u) =>
+              u.id === r.user_id && (u.birth_date > cutoff || u.email === null),
+          ),
+      ).length;
+      if (childCount >= 10) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      db.users.push({
+        id,
+        email: null,
+        password_hash: null,
+        password_salt: null,
+        password_iterations: null,
+        first_name: firstName,
+        last_name: lastName,
+        birth_date: birthDate,
+        licence_number: null,
+        category_id: null,
+        player_id: null,
+        session_generation: 0,
+        created_at: ts,
+        updated_at: ts,
+      });
+      return { success: true, meta: { changes: 1 } };
+    }
     if (sql.startsWith('INSERT INTO users')) {
       const [
         id,
@@ -832,6 +876,28 @@ export class FakeStatement {
         row.updated_at = ts;
       }
       return { success: true };
+    }
+    // Child identity correction (FamilyRepository.updateChildIdentity): before
+    // `first_name = ?` below (updateAccount), which shares its prefix.
+    if (
+      sql.startsWith(
+        'UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, updated_at',
+      )
+    ) {
+      const [firstName, lastName, birthDate, id] = a as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      const row = db.users.find((r) => r.id === id);
+      if (row) {
+        row.first_name = firstName;
+        row.last_name = lastName;
+        row.birth_date = birthDate;
+        row.updated_at = ts;
+      }
+      return { success: true, meta: { changes: row ? 1 : 0 } };
     }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
       const [
@@ -981,6 +1047,24 @@ export class FakeStatement {
       };
     }
     // ── user_parents ────────────────────────────────────────────────────────
+    // Link of a freshly created child (createChild): before the limited link
+    // insert below, which shares its prefix.
+    if (
+      sql.startsWith(
+        'INSERT INTO user_parents (user_id, parent_id) SELECT id, ? FROM users WHERE id = ?',
+      )
+    ) {
+      const [parentId, childId] = a as [string, string];
+      if (!db.users.some((u) => u.id === childId)) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      db.userParents.push({
+        user_id: childId,
+        parent_id: parentId,
+        created_at: now(),
+      });
+      return { success: true, meta: { changes: 1 } };
+    }
     if (
       sql.startsWith('INSERT INTO user_parents (user_id, parent_id) SELECT')
     ) {

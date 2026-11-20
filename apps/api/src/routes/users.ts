@@ -17,6 +17,7 @@ import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { noStore } from '../http/no-store';
 import { readJson } from '../http/request';
+import { nonEmpty } from '../http/fields';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
@@ -44,12 +45,6 @@ import { TeamRepository } from '../referentiel/teams';
  * Check (b) runs before the write (DT-005 volumes: a race between two
  * simultaneous admins is accepted).
  */
-function nonEmpty(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const t = value.trim();
-  return t.length > 0 ? t : null;
-}
-
 function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   if (a.length !== b.length) return false;
   const set = new Set(a);

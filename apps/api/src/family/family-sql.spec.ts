@@ -126,4 +126,61 @@ describe('FamilyRepository — SQL réel sur les migrations réelles', () => {
     expect(await repo.purgeIneffectiveLinks(cutoff)).toBe(1);
     expect(rows().map((r) => r['user_id'])).toEqual(['kid', 'adultNoAccess']);
   });
+
+  it('createChild crée le compte et son lien en un lot', async () => {
+    const id = await repo.createChild({
+      parentId: 'p1',
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: yearsAgo(8),
+      cutoff,
+    });
+
+    expect(id).not.toBeNull();
+    expect(
+      db
+        .prepare(
+          'SELECT first_name, email, password_hash FROM users WHERE id = ?',
+        )
+        .get(id as string),
+    ).toEqual({ first_name: 'Lola', email: null, password_hash: null });
+    expect(rows()).toEqual([{ user_id: id, parent_id: 'p1' }]);
+  });
+
+  it('createChild ne crée rien au onzième enfant', async () => {
+    await linkMinors(10);
+    const before = db.prepare('SELECT COUNT(*) AS n FROM users').get();
+
+    const id = await repo.createChild({
+      parentId: 'p1',
+      firstName: 'Lola',
+      lastName: 'Etcheverry',
+      birthDate: yearsAgo(8),
+      cutoff,
+    });
+
+    expect(id).toBeNull();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual(before);
+    expect(rows()).toHaveLength(10);
+  });
+
+  it('updateChildIdentity remplace prénom, nom et date', async () => {
+    await repo.updateChildIdentity('kid', {
+      firstName: 'Nora',
+      lastName: 'Iribarne',
+      birthDate: yearsAgo(9),
+    });
+
+    expect(
+      db
+        .prepare(
+          'SELECT first_name, last_name, birth_date FROM users WHERE id = ?',
+        )
+        .get('kid'),
+    ).toEqual({
+      first_name: 'Nora',
+      last_name: 'Iribarne',
+      birth_date: yearsAgo(9),
+    });
+  });
 });

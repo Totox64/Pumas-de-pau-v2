@@ -8,6 +8,7 @@ import {
 import type { AppEnv } from '../bindings';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
+import { nonEmpty } from '../http/fields';
 import { runInBackground } from '../http/background-task';
 import { hashPassword, verifyPassword } from '../auth/password';
 import type { StoredPassword } from '../auth/password';
@@ -57,13 +58,6 @@ function parseCredentials(body: unknown): Credentials | null {
   const normalised = validEmail(email);
   if (normalised === null) return null;
   return { email: normalised, password };
-}
-
-/** Returns a non-empty (trimmed) string or `null`. */
-function nonEmpty(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const t = value.trim();
-  return t.length > 0 ? t : null;
 }
 
 /** Validates `{ email, password, firstName, lastName, birthDate }`. */

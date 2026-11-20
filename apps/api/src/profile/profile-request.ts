@@ -1,11 +1,6 @@
 import { validBirthDate, validEmail } from '@pumas/shared-contracts';
 import type { UpdateProfileRequest } from '@pumas/shared-contracts';
-
-function nonEmpty(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
+import { nonEmpty } from '../http/fields';
 
 /**
  * Parses a `PUT /profil` body: trimmed names, plausible birth date, normalised
