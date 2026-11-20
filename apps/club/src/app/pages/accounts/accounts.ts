@@ -27,6 +27,7 @@ import {
   ACCOUNT_FILTERS,
   ACCOUNT_FILTER_QUERY_PARAM,
   isAccountFilter,
+  isUnlinkedMinor,
   type AccountDto,
   type AccountFilter,
   type CategoryDto,
@@ -96,6 +97,7 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
   styleUrl: './accounts.scss',
 })
 export class Accounts implements OnInit {
+  protected readonly isUnlinkedMinor = isUnlinkedMinor;
   protected readonly bureauBreadcrumb: readonly Crumb[] = [
     { label: 'Bureau admin', link: '/bureau-admin' },
   ];

@@ -74,8 +74,15 @@
       >
         <div class="accounts__card-head">
           <div>
-            <div class="accounts__name">{{ a.lastName }} {{ a.firstName }}</div>
-            <div class="accounts__email">{{ a.email }}</div>
+            <div class="accounts__name">
+              {{ a.lastName }} {{ a.firstName }}
+              <ng-container
+                *ngTemplateOutlet="unlinkedAlert; context: { $implicit: a }"
+              ></ng-container>
+            </div>
+            <ng-container
+              *ngTemplateOutlet="emailLine; context: { $implicit: a }"
+            ></ng-container>
             <ng-container
               *ngTemplateOutlet="resetTag; context: { $implicit: a }"
             ></ng-container>
@@ -214,7 +221,12 @@
             [class.accounts__row--self]="isSelf(a)"
           >
             <td>
-              <div class="accounts__name">{{ a.lastName }}</div>
+              <div class="accounts__name">
+                {{ a.lastName }}
+                <ng-container
+                  *ngTemplateOutlet="unlinkedAlert; context: { $implicit: a }"
+                ></ng-container>
+              </div>
               <ng-container
                 *ngTemplateOutlet="resetTag; context: { $implicit: a }"
               ></ng-container>
@@ -222,7 +234,9 @@
             </td>
             <td>
               <div>{{ a.firstName }}</div>
-              <div class="accounts__email">{{ a.email }}</div>
+              <ng-container
+                *ngTemplateOutlet="emailLine; context: { $implicit: a }"
+              ></ng-container>
             </td>
             <td>{{ a.birthDate | date: 'dd/MM/yyyy' }}</td>
             <td class="accounts__num">{{ a.age }}</td>
@@ -306,5 +320,29 @@
     @for (d of a.diplomas; track d.code) {
     <span class="accounts__chip">{{ diplomaShort(d.code) }}</span> }
   </span>
+  }
+</ng-template>
+
+<ng-template #unlinkedAlert let-a>
+  @if (isUnlinkedMinor(a)) {
+  <button
+    type="button"
+    class="accounts__alert"
+    data-testid="unlinked-minor"
+    aria-label="Mineur sans parent relié"
+    matTooltip="Mineur sans parent relié"
+  >
+    <mat-icon aria-hidden="true">link_off</mat-icon>
+  </button>
+  }
+</ng-template>
+
+<ng-template #emailLine let-a>
+  @if (a.email === null) {
+  <div class="accounts__no-access" data-testid="no-access">
+    <mat-icon aria-hidden="true">no_accounts</mat-icon>Sans accès
+  </div>
+  } @else {
+  <div class="accounts__email">{{ a.email }}</div>
   }
 </ng-template>
