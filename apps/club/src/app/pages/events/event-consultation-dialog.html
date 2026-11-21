@@ -19,11 +19,11 @@
       inline
       >visibility_off</mat-icon
     >
-    } @if (locked()) {
+    } @if (headerLocked()) {
     <span class="cons__state" data-testid="locked"
       ><mat-icon inline>lock</mat-icon> Verrouillé</span
     >
-    } @if (pending()) {
+    } @if (headerPending()) {
     <span class="cons__state" data-testid="header-pending"
       ><mat-icon inline>{{ pendingIcon }}</mat-icon> À valider</span
     >

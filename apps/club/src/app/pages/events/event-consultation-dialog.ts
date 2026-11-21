@@ -66,7 +66,8 @@ let nextId = 0;
 /**
  * **Consultation** dialog of an event (design screen « Consultation »): the
  * same dialog for everyone, projected from what the server returned. A common
- * header (type, team, private, locked, pending, short date and hours), then
+ * header (type, team, private, and for an officials reader locked and
+ * pending, then short date and hours), then
  * up to three tabs: Détail always, Présences when the reader has it
  * (`attendance.tab`), Officiels on a match whose officials the reader sees
  * (`officials !== null`). The officials are loaded when their tab first opens.
@@ -158,18 +159,23 @@ export class EventConsultationDialog {
     );
   });
 
-  protected readonly locked = computed(
+  /** Locked match: Delete carries the reason. */
+  private readonly locked = computed(
     () =>
       this.officials()?.locked ??
       (this.event.type === 'match' && this.event.locked),
   );
+  /**
+   * Officials-state markers of the header, for a reader with officials access
+   * only: a match's officials are not shown to a pure player or parent.
+   */
+  protected readonly headerLocked = computed(
+    () => this.officials()?.locked ?? false,
+  );
   /** Officials facet pending (DF-010). */
-  protected readonly pending = computed(() => {
+  protected readonly headerPending = computed(() => {
     const s = this.officials();
-    if (s) return !s.validated;
-    return (
-      this.event.type === 'match' && this.event.officialsValidatedAt === null
-    );
+    return !!s && !s.validated;
   });
 
   private readonly officialsTab = viewChild(EventOfficialsTab);

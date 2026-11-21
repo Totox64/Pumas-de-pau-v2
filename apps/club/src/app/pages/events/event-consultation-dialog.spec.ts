@@ -558,6 +558,27 @@ describe('EventConsultationDialog — onglets', () => {
     fixture.detectChanges();
     expect(header()).toBe(before);
   });
+  it('un lecteur sans accès aux officiels ne voit ni « À valider » ni « Verrouillé »', () => {
+    const { el } = setup(
+      {
+        item: {
+          ...LOCKED_MATCH,
+          event: { ...LOCKED_MATCH.event, officialsValidatedAt: null } as never,
+          officials: null,
+          attendance: TO_ANSWER,
+        },
+      },
+      null,
+      ['joueur'],
+    );
+    expect(el.querySelector('[data-testid="locked"]')).toBeNull();
+    expect(el.querySelector('[data-testid="header-pending"]')).toBeNull();
+    const kicker = el.querySelector('[appDialogKicker]')?.textContent ?? '';
+    expect(kicker).toContain('Match');
+    expect(kicker).toContain('U15');
+    expect(kicker).not.toContain('Verrouillé');
+    expect(kicker).not.toContain('À valider');
+  });
 });
 
 describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
@@ -636,12 +657,16 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
   });
 
   it('pendant une opération, « Verrouiller la liste » et « Modifier le besoin » sont grisés sans raison', async () => {
-    const { el, c, fixture } = setup(
+    const { el, fixture, http } = setup(
       { item: { ...MATCH, editable: true } },
       ADMIN,
     );
-    c['officialsTab']()!['busy'].set(true);
+    await openDialogMenu(fixture);
+    dialogMenuItem('lock')?.click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    // The lock request stays pending: the officials actions are busy.
+    http.expectOne('/api/events/e1/officiels/verrou');
     await openDialogMenu(fixture);
     for (const id of ['lock', 'edit-requirement']) {
       const item = dialogMenuItem(id);
