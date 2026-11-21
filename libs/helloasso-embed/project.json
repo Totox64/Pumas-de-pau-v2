@@ -1,0 +1,9 @@
+{
+  "name": "helloasso-embed",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/helloasso-embed/src",
+  "projectType": "library",
+  "prefix": "pumas",
+  "tags": ["scope:shared", "type:lib", "platform:angular"],
+  "targets": {}
+}

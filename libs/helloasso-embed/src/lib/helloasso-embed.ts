@@ -16,16 +16,26 @@ import {
   HELLOASSO_EMBED_DEFAULT_HEIGHT,
   isPageChange,
 } from './widget-message';
-import { isEmbeddableHelloAssoUrl } from './helloasso-url';
+import { injectHelloAssoUrlCheck } from './helloasso-url';
 
 /**
- * Iframe of a HelloAsso widget, the only iframe of the app (DT-006, DT-055):
- * its surrounding frame and fallback link belong to the page.
+ * Iframe of a HelloAsso widget, the only iframe of the repository (DT-006,
+ * DT-055, DT-063): its surrounding frame and fallback link belong to the page.
  */
 @Component({
-  selector: 'app-helloasso-embed',
+  selector: 'pumas-helloasso-embed',
   templateUrl: './helloasso-embed.html',
-  styleUrl: './helloasso-embed.scss',
+  styles: `
+    :host {
+      display: block;
+    }
+
+    iframe {
+      display: block;
+      width: 100%;
+      border: 0;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HelloAssoEmbed {
@@ -35,11 +45,12 @@ export class HelloAssoEmbed {
   private readonly iframe = viewChild<ElementRef<HTMLIFrameElement>>('frame');
 
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly isEmbeddable = injectHelloAssoUrlCheck();
 
   // The URL is trusted only after the HelloAsso host check.
   protected readonly safeUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.widgetUrl();
-    return isEmbeddableHelloAssoUrl(url)
+    return this.isEmbeddable(url)
       ? this.sanitizer.bypassSecurityTrustResourceUrl(url)
       : null;
   });

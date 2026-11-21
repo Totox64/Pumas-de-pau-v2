@@ -21,6 +21,7 @@
     "forceConsistentCasingInFileNames": true,
     "paths": {
       "@pumas/event-calendar": ["./libs/event-calendar/src/index.ts"],
+      "@pumas/helloasso-embed": ["./libs/helloasso-embed/src/index.ts"],
       "@pumas/shared-contracts": ["./libs/shared-contracts/src/index.ts"]
     }
   },

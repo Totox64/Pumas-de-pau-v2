@@ -5,8 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { PublicShop, PublicShopDto } from '@pumas/shared-contracts';
-import { environment } from '../../../environments/environment';
-import { environment as deployedEnvironment } from '../../../environments/environment.prod';
+import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
 import {
   DEFAULT_SITE_DATA,
   SITE_DATA,
@@ -32,12 +31,16 @@ describe('ShopPage', () => {
   let el: HTMLElement;
   let http: HttpTestingController;
 
-  function render(siteData: SiteData = DEFAULT_SITE_DATA): void {
+  function render(
+    siteData: SiteData = DEFAULT_SITE_DATA,
+    sandbox = false,
+  ): void {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SITE_DATA, useValue: siteData },
+        { provide: HELLOASSO_SANDBOX, useValue: sandbox },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -187,14 +190,8 @@ describe('ShopPage', () => {
       url: SANDBOX_URL,
       widgetUrl: `${SANDBOX_URL}/widget`,
     };
-    const devFlag = environment.helloAssoSandbox;
-
-    afterEach(() => {
-      environment.helloAssoSandbox = devFlag;
-    });
-
     it('ng serve l’accepte : iframe et lien de secours', () => {
-      render();
+      render(DEFAULT_SITE_DATA, true);
       respondOpen(SANDBOX_SHOP);
       expect(el.querySelector('iframe')?.getAttribute('src')).toBe(
         SANDBOX_SHOP.widgetUrl,
@@ -203,8 +200,6 @@ describe('ShopPage', () => {
     });
 
     it('le build déployé le refuse : indisponible, ni iframe ni lien', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
-      expect(environment.helloAssoSandbox).toBe(false);
       render();
       respondOpen(SANDBOX_SHOP);
       expect(text()).toContain(ERROR_TEXT);
@@ -213,7 +208,6 @@ describe('ShopPage', () => {
     });
 
     it('le build déployé refuse un lien sandbox sous un widget de production', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
       render();
       respondOpen({ ...SHOP, url: SANDBOX_URL });
       expect(el.querySelector('iframe')).not.toBeNull();
@@ -294,7 +288,7 @@ describe('ShopPage', () => {
         expect(text()).toContain(CONTACT_TEXT);
         expect(icons()).toEqual(['error_outline']);
         expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
-        expect(el.querySelector('app-helloasso-embed')).toBeNull();
+        expect(el.querySelector('pumas-helloasso-embed')).toBeNull();
         expect(el.querySelector('iframe')).toBeNull();
         expect(fallbackLink()).toBeNull();
       },

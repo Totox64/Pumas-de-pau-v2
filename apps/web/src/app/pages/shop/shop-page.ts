@@ -5,10 +5,12 @@ import {
   signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
+import {
+  HelloAssoEmbed,
+  injectHelloAssoUrlCheck,
+} from '@pumas/helloasso-embed';
 import type { PublicShop } from '@pumas/shared-contracts';
 import { ShopApi } from '../../core/api/shop-api';
-import { HelloAssoEmbed } from '../../shared/helloasso-embed/helloasso-embed';
-import { isEmbeddableHelloAssoUrl } from '../../shared/helloasso-embed/helloasso-url';
 import { SITE_DATA } from '../../shared/site-data';
 import { salesEndLabel } from './sales-end';
 
@@ -48,6 +50,7 @@ export class ShopPage {
   protected readonly state = signal<ShopState>({ kind: 'loading' });
   protected readonly email = inject(SITE_DATA).email;
   protected readonly notices = NOTICES;
+  private readonly isEmbeddable = injectHelloAssoUrlCheck();
 
   constructor() {
     // One call when the page opens: no refresh, no retry on failure.
@@ -61,7 +64,7 @@ export class ShopPage {
           }
           const { shop } = dto;
           // A refused widget would leave an empty frame under the campaign.
-          if (!isEmbeddableHelloAssoUrl(shop.widgetUrl)) {
+          if (!this.isEmbeddable(shop.widgetUrl)) {
             this.state.set({ kind: 'error' });
             return;
           }
@@ -70,7 +73,7 @@ export class ShopPage {
             shop,
             salesEnd: salesEndLabel(shop.salesEndAt),
             // The iframe checks its own URL again; the link checks this one.
-            linkUrl: isEmbeddableHelloAssoUrl(shop.url) ? shop.url : null,
+            linkUrl: this.isEmbeddable(shop.url) ? shop.url : null,
           });
         },
         error: () => this.state.set({ kind: 'error' }),
