@@ -582,7 +582,8 @@ touche au socle :
   communs, sinon « Plusieurs évènements ».
 - **Destinataires** : un invité sans accès est remplacé par chacun de ses parents
   reliés ; un parent reçoit **une notification par évènement**, quel que soit le
-  nombre d'enfants ; celui qui a déclenché le geste n'est jamais destinataire.
+  nombre d'enfants ; celui qui a déclenché le geste n'est pas destinataire des
+  avis des évènements qu'il a écrits.
 - **Dépôt en une instruction** : `enqueuePersonalDeliveries` (`push/outbox.ts`)
   crée une ligne par appareil de chaque destinataire, avec le contenu propre à
   chacun, en un seul `INSERT … SELECT` alimenté par un paramètre JSON (DT-002) ;

@@ -62,8 +62,8 @@ rejouable) est acté par
   effacés) ; sur un évènement commencé, la liste est figée aussitôt sur les
   joueurs de la nouvelle équipe, sans notification.
 - Un évènement figé **jamais lancé** dont la date est corrigée vers le futur
-  est **dégelé** : sa liste suit de nouveau l'équipe et la passe le lance à son
-  échéance. Un évènement **lancé** reste figé : ses invités ont été convoqués.
+  est **dégelé** : sa liste suit de nouveau l'équipe (en mode équipe) et la
+  passe le lance à son échéance. Un évènement **lancé** reste figé : ses invités ont été convoqués.
 - Un joueur de plusieurs équipes est invité par chacune, indépendamment.
 
 ### Lancement, relance et gel : la passe des présences
@@ -187,7 +187,7 @@ instruction** quel que soit le nombre de destinataires et de contenus
 
 **Arrivée dans une équipe** (`attendance/team-joined-convocation.ts`) : quand le
 bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il est
-invité aux évènements déjà lancés et à venir de ces équipes et reçoit **une seule
+invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
 convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
 est remplacé par ses parents). Perdre le rôle ou l'équipe ne notifie personne.
 
