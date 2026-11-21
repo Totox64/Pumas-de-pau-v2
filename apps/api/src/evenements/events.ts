@@ -10,6 +10,7 @@ import type {
   EventDto,
   EventInput,
   EventSeriesDto,
+  EventType,
   EventsQuery,
   FollowingSessionsDto,
   InviteesMode,
@@ -199,6 +200,11 @@ export const UPDATE_FOLLOWING_SESSIONS =
 export const UPDATE_EVENT =
   "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = CASE WHEN launched_at IS NULL THEN ? ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN ? ELSE invite_at END, reminder_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_at END, invitees_mode = ?, invitees_frozen_at = CASE WHEN ? = 1 THEN NULL ELSE invitees_frozen_at END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
 
+/** The type stored in `events.type`. */
+function eventTypeOf(type: string): EventType {
+  return type === 'match' ? 'match' : 'entrainement';
+}
+
 /** SQLite date modifier moving a date by `days`. */
 function daysModifier(days: number): string {
   return `${days >= 0 ? '+' : ''}${days} days`;
@@ -270,7 +276,7 @@ export interface PublicEventRow {
 
 /** Anonymous projection: exactly the seven `PublicEventDto` fields. */
 export function toPublicEventDto(row: PublicEventRow): PublicEventDto {
-  const type = row.type === 'match' ? 'match' : 'entrainement';
+  const type = eventTypeOf(row.type);
   return {
     id: row.id,
     type,
@@ -416,7 +422,7 @@ export class EventRepository {
     ).map((r) => ({
       id: r.id,
       teamId: r.team_id,
-      type: r.type === 'match' ? 'match' : 'entrainement',
+      type: eventTypeOf(r.type),
       startsAt: r.starts_at,
     }));
   }
@@ -449,7 +455,7 @@ export class EventRepository {
       sessions.push({
         id: row.id,
         teamId: row.team_id,
-        type: row.type === 'match' ? 'match' : 'entrainement',
+        type: eventTypeOf(row.type),
         startsAt: next.startsAt,
         launchedAt: row.launched_at,
         reminderSent: row.reminder_sent_at !== null,

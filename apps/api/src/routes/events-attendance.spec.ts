@@ -567,6 +567,111 @@ describe('évènements et présences', () => {
       expect(column('past', 'invitees_frozen_at')).not.toBeNull();
       expect(outbox()).toEqual([]);
     });
+
+    it('sur un évènement commencé, le mode transmis est ignoré', async () => {
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('past', 'p1', 'present');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/past',
+        body({
+          startsAt: '2026-12-01T09:00',
+          location: 'Stade',
+          inviteesMode: 'team',
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('past', 'location')).toBe('Stade');
+      expect(rows('past')).toEqual([['p1', 'present']]);
+      expect(outbox()).toEqual([]);
+    });
+
+    it('ramener dans le passé avant le lancement avec une sélection : sélection ignorée, jamais lancé, figé', async () => {
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({
+          startsAt: '2026-11-30T18:00',
+          inviteesMode: 'selection',
+          inviteeIds: ['p1'],
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('e2', 'launched_at')).toBeNull();
+      expect(column('e2', 'invitees_frozen_at')).not.toBeNull();
+      expect(column('e2', 'invitees_mode')).toBe('team');
+      // Frozen on the whole team, not on the ignored selection.
+      expect(rows('e2').map(([userId]) => userId)).toEqual([
+        'kid',
+        'p1',
+        'p2',
+        'teen',
+      ]);
+      expect(outbox()).toEqual([]);
+    });
+
+    it('reporter un évènement lancé avec une sélection : seul « modifié » part, la sélection reste', async () => {
+      seedLaunched('e1', { mode: 'selection' });
+      h.seed.invitee('e1', 'p1', 'present');
+      h.seed.invitee('e1', 'p2');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({
+          startsAt: '2026-12-06T18:00',
+          inviteesMode: 'selection',
+          inviteeIds: ['p1'],
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['p1', 'evenement-modifie'],
+        ['p2', 'evenement-modifie'],
+      ]);
+      expect(rows('e1')).toEqual([
+        ['p1', 'present'],
+        ['p2', null],
+      ]);
+    });
+
+    it('sans champ d’invités, un évènement en sélection garde son mode et ses lignes', async () => {
+      h.seed.event({
+        id: 'e2',
+        teamId: 't1',
+        startsAt: '2026-12-20T18:00',
+        mode: 'selection',
+      });
+      h.seed.invitee('e2', 'p1');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({ startsAt: '2026-12-21T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('e2', 'invitees_mode')).toBe('selection');
+      expect(rows('e2')).toEqual([['p1', null]]);
+    });
   });
 
   describe('suppression', () => {

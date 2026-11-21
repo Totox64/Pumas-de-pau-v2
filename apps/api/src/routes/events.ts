@@ -193,21 +193,19 @@ function inviteesRequest(input: EventInput): InviteesRequest | null {
 /**
  * Refusal of the invitees part of a body: only a coach of the team chooses
  * the mode (a `bureau-admin` edits every team without coaching it), and a
- * selection names players of the team, or `alsoAllowed` (current invitees of
- * a frozen list). `null` when accepted.
+ * selection names players of the team. `null` when accepted.
  */
 async function refuseInvitees(
   c: Context<AppEnv>,
   access: CallerAccess,
   teamId: string,
   request: InviteesRequest | null,
-  alsoAllowed: readonly string[] = [],
 ): Promise<Response | null> {
   if (request === null) return null;
   if (!isTeamCoach(access, teamId)) return notTeamCoach(c);
   if (request.inviteeIds.length === 0) return null;
   const players = await new AttendanceRepository(c.env.DB).teamPlayers(teamId);
-  const allowed = new Set([...players.map((p) => p.userId), ...alsoAllowed]);
+  const allowed = new Set(players.map((p) => p.userId));
   return request.inviteeIds.every((id) => allowed.has(id))
     ? null
     : invalidInvitees(c);
@@ -1029,28 +1027,24 @@ export const eventsRoute = new Hono<AppEnv>()
     const proposal =
       becomesMatch || pendingTeamChange ? teamProposal(team) : null;
 
-    const invitees = inviteesRequest(input);
-    if (invitees && !isTeamCoach(access, input.teamId)) return notTeamCoach(c);
     const nowLocal = clubNow();
     const teamChanged = existing.teamId !== input.teamId;
+    // The invitee fields only apply to an event that, once written, is
+    // neither launched nor started; otherwise they are ignored: after the
+    // launch the coach edits the invitees through `…/presences/invites`.
+    const invitees =
+      existing.invitation.launchedAt === null && input.startsAt > nowLocal
+        ? inviteesRequest(input)
+        : null;
+    const refused = await refuseInvitees(c, access, input.teamId, invitees);
+    if (refused) return refused;
     // Launched and upcoming before AND after the write (the launch itself is
     // never undone by an update).
     const notifiable =
       isNotifiable(existing, nowLocal) && input.startsAt > nowLocal;
-    const keepsCurrentList =
-      !teamChanged && (invitees?.inviteeIds.length ?? 0) > 0;
-    const before =
-      notifiable || keepsCurrentList
-        ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
-        : [];
-    const refused = await refuseInvitees(
-      c,
-      access,
-      input.teamId,
-      invitees,
-      keepsCurrentList ? before : [],
-    );
-    if (refused) return refused;
+    const before = notifiable
+      ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
+      : [];
     const scheduleMoved = scheduleChanged(existing, input);
 
     const event = await events.update(id, input, proposal, {
@@ -1091,19 +1085,20 @@ export const eventsRoute = new Hono<AppEnv>()
         scheduleMoved,
       );
     }
-    const outcome = invitees
-      ? await setInvitees(
-          c.env,
-          event,
-          team.name,
-          invitees,
-          access.userId,
-          nowLocal,
-        )
-      : 'ok';
+    // Not launched: `setInvitees` notifies nobody. The ids were checked
+    // above; a player leaving the team in between only drops the selection
+    // (the response shows the mode as written).
+    if (invitees)
+      await setInvitees(
+        c.env,
+        event,
+        team.name,
+        invitees,
+        access.userId,
+        nowLocal,
+      );
     // Also freezes at once a started event that changed team.
     runInBackground(c, settleAttendance(c.env, access.userId, deliveries));
-    if (outcome === 'invalid') return invalidInvitees(c);
     if (becomesMatch && event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     const written = invitees ? await events.findById(id) : event;
