@@ -1,4 +1,4 @@
-import { lastOpenDayPhrase } from './sales-end-day';
+import { lastOpenDayPhrase } from './sales-end';
 
 describe('lastOpenDayPhrase', () => {
   it('donne le jour du club, en toutes lettres', () => {
@@ -23,5 +23,11 @@ describe('lastOpenDayPhrase', () => {
     expect(lastOpenDayPhrase('2027-02-01T12:00:00+01:00')).toBe(
       'lundi 1er février 2027',
     );
+  });
+});
+
+describe('lastOpenDayPhrase — date illisible', () => {
+  it('lève une RangeError', () => {
+    expect(() => lastOpenDayPhrase('bientôt')).toThrow(RangeError);
   });
 });
