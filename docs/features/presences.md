@@ -56,8 +56,9 @@ rejouable) est acté par
 - **Au début de l'évènement, la liste est figée** (`invitees_frozen_at`) : les
   lignes `event_invitees` sont écrites, celles des comptes qui ne jouent plus
   l'équipe sont supprimées. Un départ ou une arrivée ultérieurs ne changent plus
-  l'historique (un départ purge encore un évènement figé reporté à venir). Le coach peut encore ajouter ou retirer un invité à la main.
-  Retirer un invité efface son état.
+  l'historique (un départ purge encore un évènement figé reporté à venir). Le
+  coach peut encore ajouter ou retirer un invité à la main. Retirer un invité
+  efface son état.
 - Un évènement qui **change d'équipe** repart de zéro (mode équipe, états
   effacés) ; sur un évènement commencé, la liste est figée aussitôt sur les
   joueurs de la nouvelle équipe, sans notification.

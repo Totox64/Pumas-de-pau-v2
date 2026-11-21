@@ -432,8 +432,8 @@ export class UserRepository {
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
    * `users` row, then a full resync of `user_roles`, `user_teams` and
-   * `user_played_teams`, then the purge of the answers of the unfrozen events
-   * of a team no longer played. With
+   * `user_played_teams`, then the purge of the answers of the unfrozen or
+   * upcoming events of a team no longer played. With
    * `revokeSessions`, the account's session generation is bumped in the same
    * `UPDATE`, invalidating every session issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
