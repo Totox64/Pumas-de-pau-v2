@@ -523,16 +523,18 @@ export class Events {
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
-        if (result.kind === 'edit') this.openEdit(item.event);
+        if (result.kind === 'edit')
+          this.openEdit(item.event, item.attendance?.hasStatuses ?? false);
         else if (result.kind === 'deleted') this.afterDelete(item.event);
         else this.load();
       });
   }
 
-  protected openEdit(event: EventDto): void {
+  protected openEdit(event: EventDto, hasStatuses = false): void {
     this.open({
       mode: 'edit',
       event,
+      hasStatuses,
       teams: this.teams(),
       teamName: this.teamName,
     });

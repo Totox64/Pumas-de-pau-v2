@@ -214,9 +214,96 @@
       {{ followingRecap() }} Les modifications faites séance par séance seront
       remplacées. Les séances antérieures ne changent pas.
     </p>
-    } @if (showOfficials()) {
+    }
     <mat-expansion-panel
-      class="dlg__span dlg__officials"
+      class="dlg__span dlg__panel"
+      data-testid="attendance-panel"
+    >
+      <mat-expansion-panel-header>
+        <mat-panel-title>Présences</mat-panel-title>
+        <mat-panel-description data-testid="attendance-summary"
+          >{{ attendanceSummary() }}</mat-panel-description
+        >
+      </mat-expansion-panel-header>
+      <div class="dlg__attendance">
+        @if (inviteSent(); as sent) {
+        <p class="dlg__sent" data-testid="invite-sent">
+          <mat-icon>send</mat-icon>{{ sent }}
+        </p>
+        } @else {
+        <div class="dlg__section">
+          <span class="dlg__sub-label">Inviter</span>
+          <div class="dlg__stepper">
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Un jour de moins"
+              [disabled]="!canStepLeadDays(-1)"
+              (click)="stepLeadDays(-1)"
+            >
+              <mat-icon>remove</mat-icon>
+            </button>
+            <mat-form-field
+              appearance="outline"
+              subscriptSizing="dynamic"
+              class="dlg__days"
+              ><mat-label>Jours</mat-label
+              ><input
+                matInput
+                type="number"
+                formControlName="inviteLeadDays"
+                data-testid="lead-days"
+                aria-label="Jours avant le début"
+                step="1"
+                [min]="leadDaysBounds.min"
+                [max]="leadDaysBounds.max"
+            /></mat-form-field>
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Un jour de plus"
+              [disabled]="!canStepLeadDays(1)"
+              (click)="stepLeadDays(1)"
+            >
+              <mat-icon>add</mat-icon>
+            </button>
+            <span class="dlg__unit">jours avant le début</span>
+          </div>
+          @if (inviteHintText(); as text) {
+          <span class="dlg__hint dlg__hint--flush" data-testid="invite-hint"
+            >{{ text }}</span
+          >
+          }
+        </div>
+        } @if (showInvitees()) {
+        <div class="dlg__section">
+          <span class="dlg__sub-label" id="invitees-label">Invités</span>
+          <mat-button-toggle-group
+            formControlName="inviteesMode"
+            aria-labelledby="invitees-label"
+            data-testid="invitees-mode"
+            class="dlg__mode"
+            hideSingleSelectionIndicator
+          >
+            <mat-button-toggle value="team">Toute l’équipe</mat-button-toggle>
+            <mat-button-toggle value="selection">Sélection</mat-button-toggle>
+          </mat-button-toggle-group>
+          @if (inviteesMode() === 'selection') { @if (teamPlayers(); as players)
+          {
+          <app-invitees-picker
+            [players]="players"
+            [teamName]="data.teamName(teamId())"
+            [selected]="inviteeIds()"
+            (selectedChange)="setInvitees($event)"
+          />
+          } }
+        </div>
+        }
+      </div>
+    </mat-expansion-panel>
+    @if (showOfficials()) {
+    <mat-expansion-panel
+      class="dlg__span dlg__panel"
       data-testid="officials-panel"
       [expanded]="expanded()"
       (opened)="expanded.set(true); markOfficialsTouched()"

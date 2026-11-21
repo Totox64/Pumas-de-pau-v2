@@ -13,7 +13,7 @@ import {
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import {
   EMPTY_REQUIREMENT,
@@ -787,6 +787,8 @@ describe('EventDialog — création', () => {
       location: 'Stade',
       notes: null,
       isPrivate: false,
+      inviteLeadDays: 7,
+      inviteesMode: 'team',
     });
     req.flush({ event: { ...EVENT, id: 'new' } });
     expect(close).toHaveBeenCalledWith({
@@ -1214,4 +1216,379 @@ describe('EventDialog — cadre de modale', () => {
       expect(el.querySelector('[cdkfocusinitial]')).toBeNull();
     },
   );
+});
+
+describe('EventDialog — présences', () => {
+  const PLAYERS = [
+    { userId: 'u1', firstName: 'Léa', lastName: 'Abadie' },
+    { userId: 'u2', firstName: 'Hugo', lastName: 'Berges' },
+  ];
+  const LAUNCHED: EventDto = {
+    ...EVENT,
+    invitation: {
+      ...plannedInvitation(EVENT.startsAt),
+      launchedAt: '2026-09-19T13:00',
+    },
+  };
+  const panel = (el: HTMLElement) =>
+    el.querySelector('[data-testid="attendance-panel"]');
+  const summary = (el: HTMLElement) =>
+    el.querySelector('[data-testid="attendance-summary"]')?.textContent?.trim();
+  const leadDays = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>('[data-testid="lead-days"]');
+  const stepButton = (el: HTMLElement, label: string) =>
+    el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const hint = (el: HTMLElement) =>
+    el.querySelector('[data-testid="invite-hint"]')?.textContent?.trim();
+  const modeToggle = (el: HTMLElement) =>
+    el.querySelector('[data-testid="invitees-mode"]');
+  const pickSelection = (el: HTMLElement) =>
+    Array.from(
+      el.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="invitees-mode"] button',
+      ),
+    )
+      .find((b) => b.textContent?.trim() === 'Sélection')
+      ?.click();
+  const playerBoxes = (el: HTMLElement) =>
+    el.querySelectorAll<HTMLInputElement>(
+      'app-invitees-picker input[type="checkbox"]',
+    );
+  const playersUrl = (teamId: string) => `/api/events/teams/${teamId}/joueurs`;
+
+  /** Runs `fn` at a fixed club time (Paris, UTC+2 in September). */
+  function at<T>(utc: string, fn: () => T): T {
+    vi.useFakeTimers({ now: new Date(utc), toFake: ['Date'] });
+    try {
+      return fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('le panneau propose 7 jours et Toute l’équipe par défaut', () => {
+    const { c, el } = setup();
+    expect(panel(el)?.textContent).toContain('Présences');
+    expect(leadDays(el)?.value).toBe('7');
+    expect(c['form'].controls.inviteesMode.value).toBe('team');
+    expect(summary(el)).toBe('Toute l’équipe · 7 jours avant');
+    expect(panel(el)?.textContent).toContain('Inviter');
+    expect(panel(el)?.textContent).toContain('jours avant le début');
+    expect(panel(el)?.textContent).toContain('Invités');
+  });
+
+  it('le délai se borne de 0 à 30', () => {
+    const { c, fixture, el } = setup();
+    stepButton(el, 'Un jour de plus')?.click();
+    fixture.detectChanges();
+    expect(c['form'].controls.inviteLeadDays.value).toBe(8);
+    expect(summary(el)).toBe('Toute l’équipe · 8 jours avant');
+    c['form'].controls.inviteLeadDays.setValue(0);
+    fixture.detectChanges();
+    expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(true);
+    expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(false);
+    expect(summary(el)).toBe('Toute l’équipe · tout de suite');
+    c['form'].controls.inviteLeadDays.setValue(30);
+    fixture.detectChanges();
+    expect(stepButton(el, 'Un jour de plus')?.disabled).toBe(true);
+    expect(stepButton(el, 'Un jour de moins')?.disabled).toBe(false);
+    expect(c['form'].valid).toBe(true);
+    c['form'].controls.inviteLeadDays.setValue(31);
+    fixture.detectChanges();
+    expect(c['form'].valid).toBe(false);
+    expect(
+      el.querySelector<HTMLButtonElement>('[data-testid="save"]')?.disabled,
+    ).toBe(true);
+  });
+
+  it('la ligne d’aide donne la date réelle d’envoi', () => {
+    at('2026-09-01T10:00:00Z', () => {
+      const { c, fixture, el } = setup();
+      expect(hint(el)).toBe('Invitation le sam. 19 sept. à 18:00');
+      c['form'].controls.inviteLeadDays.setValue(0);
+      fixture.detectChanges();
+      expect(hint(el)).toBe('Invitation dès l’enregistrement');
+      c['form'].controls.inviteLeadDays.setValue(30);
+      fixture.detectChanges();
+      expect(hint(el)).toBe('Invitation dès l’enregistrement');
+    });
+  });
+
+  it('un bureau admin non coach ne voit que le délai', () => {
+    const { c, http, el } = setup(
+      { teams: TEAMS.map((t) => ({ ...t, coached: false })) },
+      ['bureau-admin'],
+    );
+    expect(leadDays(el)?.value).toBe('7');
+    expect(modeToggle(el)).toBeNull();
+    expect(panel(el)?.textContent).not.toContain('Invités');
+    expect(summary(el)).toBe('7 jours avant');
+    c['save']();
+    const body = http.expectOne('/api/events').request.body;
+    expect(body.inviteLeadDays).toBe(7);
+    expect('inviteesMode' in body).toBe(false);
+    expect('inviteeIds' in body).toBe(false);
+  });
+
+  it('la sélection se coche parmi les joueurs de l’équipe, changer d’équipe la vide', () => {
+    const { c, fixture, http, el } = setup();
+    pickSelection(el);
+    fixture.detectChanges();
+    http.expectOne(playersUrl('t1')).flush({ players: PLAYERS });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Joueurs de l’équipe U13 · 0 / 2');
+    expect(playerBoxes(el)).toHaveLength(2);
+    playerBoxes(el)[0].click();
+    fixture.detectChanges();
+    expect(c['form'].controls.inviteeIds.value).toEqual(['u1']);
+    expect(summary(el)).toBe('Sélection de 1 · 7 jours avant');
+
+    c['form'].controls.teamId.setValue('t2');
+    fixture.detectChanges();
+    http.expectOne(playersUrl('t2')).flush({ players: [PLAYERS[1]] });
+    fixture.detectChanges();
+    expect(c['form'].controls.inviteeIds.value).toEqual([]);
+    expect(el.textContent).toContain('Joueurs de l’équipe U15 · 0 / 1');
+    expect(summary(el)).toBe('Sélection de 0 · 7 jours avant');
+    c['save']();
+    expect(http.expectOne('/api/events').request.body).toMatchObject({
+      teamId: 't2',
+      inviteesMode: 'selection',
+      inviteeIds: [],
+    });
+  });
+
+  it('une série envoie délai, mode et sélection', () => {
+    const { c, fixture, http, el } = setup({ initialDate: '2026-09-02' });
+    el.querySelector<HTMLInputElement>(
+      '[data-testid="repeat-fields"] input[type="checkbox"]',
+    )?.click();
+    fixture.detectChanges();
+    c['weekdays'].set([1, 3]);
+    c['until'].set('2027-06-30');
+    c['form'].controls.inviteLeadDays.setValue(3);
+    pickSelection(el);
+    fixture.detectChanges();
+    http.expectOne(playersUrl('t1')).flush({ players: PLAYERS });
+    fixture.detectChanges();
+    playerBoxes(el)[1].click();
+    fixture.detectChanges();
+    c['save']();
+    expect(http.expectOne('/api/events/series').request.body).toMatchObject({
+      inviteLeadDays: 3,
+      inviteesMode: 'selection',
+      inviteeIds: ['u2'],
+    });
+  });
+
+  it('en modification avant lancement, le coach retrouve mode et sélection', () => {
+    const event: EventDto = {
+      ...EVENT,
+      invitation: {
+        ...plannedInvitation(EVENT.startsAt, 5, 'selection'),
+      },
+    };
+    const { c, fixture, http, el } = setup({ mode: 'edit', event });
+    http.expectOne('/api/events/e1/presences').flush({
+      attendance: {
+        invitation: event.invitation,
+        invitees: [{ ...PLAYERS[1], status: null }],
+        answers: [],
+        coach: { teamPlayers: PLAYERS },
+      },
+      summary: null,
+    });
+    fixture.detectChanges();
+    expect(leadDays(el)?.value).toBe('5');
+    expect(c['form'].controls.inviteesMode.value).toBe('selection');
+    expect(c['form'].controls.inviteeIds.value).toEqual(['u2']);
+    expect(summary(el)).toBe('Sélection de 1 · 5 jours avant');
+    expect(playerBoxes(el)[1].checked).toBe(true);
+  });
+
+  it('une fois lancée, le délai s’affiche en lecture', () => {
+    const { c, http, el } = setup({ mode: 'edit', event: LAUNCHED });
+    http.expectNone('/api/events/e1/presences');
+    expect(panel(el)?.textContent).toContain(
+      'Invitation envoyée le sam. 19 sept. à 13:00',
+    );
+    expect(leadDays(el)).toBeNull();
+    expect(modeToggle(el)).toBeNull();
+    c['save']();
+    const body = http.expectOne('/api/events/e1').request.body;
+    expect('inviteLeadDays' in body).toBe(false);
+    expect('inviteesMode' in body).toBe(false);
+  });
+
+  it('reporter un évènement lancé qui a des réponses propose le choix', () => {
+    at('2026-09-20T08:00:00Z', () => {
+      const closed = new Subject<boolean>();
+      const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => closed });
+      const { c, http, close } = setup(
+        { mode: 'edit', event: LAUNCHED, hasStatuses: true },
+        ['coach'],
+        dialogOpen,
+      );
+      c['form'].patchValue({
+        startsAt: '2026-09-27T10:00',
+        endsAt: '2026-09-27T12:00',
+        meetingAt: '',
+      });
+      c['save']();
+      http.expectNone('/api/events/e1');
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
+      const data = dialogOpen.mock.calls[0][1].data;
+      expect(data.title).toBe('Réponses déjà données');
+      expect(data.meta).toBe(
+        'Match U15 · désormais dimanche 27 septembre, 10:00',
+      );
+      const reset = data.choice.options.find(
+        (o: { key: string }) => o.key === 'reset',
+      );
+      reset.action().subscribe();
+      const req = http.expectOne('/api/events/e1');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body.responses).toBe('reset');
+      const updated = { ...LAUNCHED, startsAt: '2026-09-27T10:00' };
+      req.flush({ event: updated });
+      closed.next(true);
+      closed.complete();
+      expect(close).toHaveBeenCalledWith({ kind: 'updated', event: updated });
+    });
+  });
+
+  it.each([
+    [
+      'sans réponse',
+      '2026-09-20T08:00:00Z',
+      LAUNCHED,
+      false,
+      { startsAt: '2026-09-26T14:00' },
+    ],
+    [
+      'sans lancement',
+      '2026-09-20T08:00:00Z',
+      EVENT,
+      true,
+      { startsAt: '2026-09-26T14:00' },
+    ],
+    [
+      'évènement passé',
+      '2026-09-30T08:00:00Z',
+      LAUNCHED,
+      true,
+      { location: 'Gymnase' },
+    ],
+    [
+      'titre seul',
+      '2026-09-20T08:00:00Z',
+      LAUNCHED,
+      true,
+      { title: 'Autre titre', notes: 'Note', isPrivate: true },
+    ],
+  ])(
+    'sans réponse, sans lancement, évènement passé ou titre seul : pas de choix (%s)',
+    (_label, now, event, hasStatuses, patch) => {
+      at(now, () => {
+        const dialogOpen = vi.fn();
+        const { c, http, close } = setup(
+          { mode: 'edit', event, hasStatuses },
+          ['coach'],
+          dialogOpen,
+        );
+        c['form'].patchValue(patch);
+        c['save']();
+        expect(dialogOpen).not.toHaveBeenCalled();
+        const req = http.expectOne('/api/events/e1');
+        expect(req.request.method).toBe('PUT');
+        expect('responses' in req.request.body).toBe(false);
+        req.flush({ event });
+        expect(close).toHaveBeenCalledWith({ kind: 'updated', event });
+      });
+    },
+  );
+
+  it('annuler le choix n’enregistre rien et garde le dialogue ouvert', () => {
+    at('2026-09-20T08:00:00Z', () => {
+      const dialogOpen = vi
+        .fn()
+        .mockReturnValue({ afterClosed: () => of(false) });
+      const { c, http, close } = setup(
+        { mode: 'edit', event: LAUNCHED, hasStatuses: true },
+        ['coach'],
+        dialogOpen,
+      );
+      c['form'].patchValue({ location: 'Gymnase' });
+      c['save']();
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
+      http.expectNone('/api/events/e1');
+      expect(close).not.toHaveBeenCalled();
+      expect(c['saving']()).toBe(false);
+    });
+  });
+
+  it('cette séance et les suivantes : un seul choix', () => {
+    const session: EventDto = {
+      id: 'e9',
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt: '2027-01-13T18:00',
+      endsAt: '2027-01-13T19:30',
+      meetingAt: null,
+      location: 'Stade',
+      notes: null,
+      isPrivate: false,
+      seriesId: 's1',
+      invitation: {
+        ...plannedInvitation('2027-01-13T18:00'),
+        launchedAt: '2027-01-06T18:00',
+      },
+      createdAt: '',
+      updatedAt: '',
+    };
+    at('2027-01-08T08:00:00Z', () => {
+      const closed = new Subject<boolean>();
+      const dialogOpen = vi.fn().mockReturnValue({ afterClosed: () => closed });
+      const { c, fixture, http, el, close } = setup(
+        { mode: 'edit', event: session, hasStatuses: false },
+        ['coach'],
+        dialogOpen,
+      );
+      http.expectOne('/api/events/e9/suivantes').flush({
+        count: 3,
+        firstStartsAt: '2027-01-13T18:00',
+        lastStartsAt: '2027-01-27T18:00',
+        hasStatuses: true,
+      });
+      fixture.detectChanges();
+      el.querySelectorAll<HTMLInputElement>(
+        '[data-testid="scope"] input[type="radio"]',
+      )[1].click();
+      fixture.detectChanges();
+      // Launched, yet the following sessions still offer delay and invitees.
+      expect(leadDays(el)).not.toBeNull();
+      expect(modeToggle(el)).not.toBeNull();
+      c['form'].controls.followingTimes.controls.startTime.setValue('18:30');
+      c['save']();
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
+      http.expectNone('/api/events/e9/suivantes');
+      const data = dialogOpen.mock.calls[0][1].data;
+      data.choice.options
+        .find((o: { key: string }) => o.key === 'keep')
+        .action()
+        .subscribe();
+      const req = http.expectOne('/api/events/e9/suivantes');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toMatchObject({
+        startsAt: '2027-01-13T18:30',
+        responses: 'keep',
+        inviteLeadDays: 7,
+        inviteesMode: 'team',
+      });
+      req.flush({ event: session });
+      closed.next(true);
+      expect(close).toHaveBeenCalledWith({ kind: 'updated', event: session });
+    });
+  });
 });

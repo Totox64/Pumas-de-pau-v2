@@ -20,12 +20,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { tap, type Observable, type Subscription } from 'rxjs';
 import {
   EMPTY_REQUIREMENT,
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_TYPES,
+  INVITE_LEAD_DAYS,
   checkEventTimes,
+  clubNow,
   clubToday,
   dayOffset,
   eventLabel,
@@ -34,24 +37,36 @@ import {
   seriesDates,
   seriesUntilMax,
   typeLabel,
+  validLeadDays,
   validLocalDate,
   validLocalDateTime,
+  type AttendancePersonDto,
   type EventDto,
   type EventInput,
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
   type FollowingSessionsDto,
+  type InviteesMode,
   type OfficialsRequirement,
+  type ResponsesChoice,
   dateOf,
   formatDayFull,
+  formatDayLong,
   formatDayMonth,
   formatDayRange,
   timeOf,
 } from '@pumas/shared-contracts';
+import { AttendanceService } from '../../core/attendance/attendance.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
 import { apiErrorCode } from '../../core/http/api-error';
+import {
+  inviteHint,
+  leadDaysLabel,
+  shortClubDateTime,
+} from '../../shared/attendance/attendance-display';
+import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
 import {
   PENDING_ICON,
@@ -61,6 +76,8 @@ import { addMinutes } from './calendar';
 import { ChoiceCards, type ChoiceCard } from '../../shared/dialog/choice-cards';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
 import { DialogFrame, DialogNote } from '../../shared/dialog/dialog-frame';
+import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
+import { attendanceResetChoice } from './attendance-reset-choice';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventRepeatFields } from './event-repeat-fields';
 
@@ -71,6 +88,8 @@ export interface EventDialogData {
   /** Create mode: pre-filled day (`YYYY-MM-DD`). */
   readonly initialDate?: string;
   readonly teamName: (id: string) => string;
+  /** Edit mode: the event holds answers (`EventListItemDto.attendance.hasStatuses`). */
+  readonly hasStatuses?: boolean;
 }
 
 export type EventDialogResult =
@@ -139,6 +158,34 @@ function meetingBeforeStart(
   return control.value > start ? { meetingAfterStart: true } : null;
 }
 
+function leadDaysValidator(
+  control: AbstractControl<number>,
+): ValidationErrors | null {
+  return validLeadDays(control.value) === null ? { leadDays: true } : null;
+}
+
+type Schedule = Pick<
+  EventDto,
+  'startsAt' | 'endsAt' | 'meetingAt' | 'location'
+>;
+
+/** Start, end, meeting or location changed: what the invitees are told about. */
+function scheduleChanged(before: Schedule, after: Schedule): boolean {
+  return (
+    before.startsAt !== after.startsAt ||
+    before.endsAt !== after.endsAt ||
+    before.meetingAt !== after.meetingAt ||
+    before.location !== after.location
+  );
+}
+
+/** « Match U15 · désormais dimanche 29 novembre, 10:00 ». */
+function changeMeta(input: EventInput, teamName: string): string {
+  const day = formatDayLong(dateOf(input.startsAt));
+  const lowered = day.charAt(0).toLowerCase() + day.slice(1);
+  return `${typeLabel(input.type)} ${teamName} · désormais ${lowered}, ${timeOf(input.startsAt)}`;
+}
+
 interface SessionTimes {
   readonly startTime: string;
   readonly endTime: string;
@@ -201,7 +248,8 @@ function meetingDayGapLabel(event: EventDto): string | null {
  * `datetime-local`: the value already matches the contract format
  * (`YYYY-MM-DDTHH:mm`), with no timezone conversion. The officials requirement
  * is only editable by an `officiel-admin`, at creation; otherwise the server
- * applies the team default as a pending proposal (DF-010).
+ * applies the team default as a pending proposal (DF-010). The Presences
+ * panel sets the invitation delay and, for a coach of the team, the invitees.
  */
 @Component({
   selector: 'app-event-dialog',
@@ -209,6 +257,7 @@ function meetingDayGapLabel(event: EventDto): string | null {
     ReactiveFormsModule,
     ChoiceCards,
     EventRepeatFields,
+    InviteesPicker,
     MatButtonModule,
     MatButtonToggleModule,
     MatCheckboxModule,
@@ -230,6 +279,7 @@ export class EventDialog {
     inject<MatDialogRef<EventDialog, EventDialogResult>>(MatDialogRef);
   private readonly dialog = inject(MatDialog);
   private readonly eventsApi = inject(EventsService);
+  private readonly attendanceApi = inject(AttendanceService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly auth = inject(AuthService);
 
@@ -308,6 +358,14 @@ export class EventDialog {
       [maxLengthTrimmed(EVENT_TEXT_MAX.notes)],
     ],
     isPrivate: this.fb.control<boolean>(this.data.event?.isPrivate ?? false),
+    inviteLeadDays: this.fb.control<number>(
+      this.data.event?.invitation.leadDays ?? INVITE_LEAD_DAYS.default,
+      [leadDaysValidator],
+    ),
+    inviteesMode: this.fb.control<InviteesMode>(
+      this.data.event?.invitation.mode ?? 'team',
+    ),
+    inviteeIds: this.fb.control<string[]>([]),
     officials: this.fb.control<OfficialsRequirement>(
       this.data.event?.type === 'match'
         ? this.data.event.officials
@@ -434,6 +492,80 @@ export class EventDialog {
     return count > 1 ? `Créer ${count} entraînements` : 'Créer 1 entraînement';
   });
 
+  /** Presences panel (design screen « Création »). */
+  protected readonly leadDaysBounds = INVITE_LEAD_DAYS;
+  private readonly launchedAt = this.data.event?.invitation.launchedAt ?? null;
+  protected readonly leadDays = toSignal(
+    this.form.controls.inviteLeadDays.valueChanges,
+    { initialValue: this.form.controls.inviteLeadDays.value },
+  );
+  protected readonly inviteesMode = toSignal(
+    this.form.controls.inviteesMode.valueChanges,
+    { initialValue: this.form.controls.inviteesMode.value },
+  );
+  protected readonly inviteeIds = toSignal(
+    this.form.controls.inviteeIds.valueChanges,
+    { initialValue: this.form.controls.inviteeIds.value },
+  );
+  private readonly followingStartTime = toSignal(
+    this.form.controls.followingTimes.controls.startTime.valueChanges,
+    {
+      initialValue: this.form.controls.followingTimes.controls.startTime.value,
+    },
+  );
+  /**
+   * Once launched, the delay is read-only; "this session and the following
+   * ones" still offers it, for the sessions not launched yet.
+   */
+  protected readonly leadDaysEditable = computed(
+    () => this.launchedAt === null || this.following(),
+  );
+  /** Only a coach of the chosen team picks the invitees (a `bureau-admin` sets the delay only). */
+  protected readonly showInvitees = computed(
+    () => this.coaches(this.teamId()) && this.leadDaysEditable(),
+  );
+  /** Players of the chosen team, `null` until loaded. */
+  protected readonly teamPlayers = signal<
+    readonly AttendancePersonDto[] | null
+  >(null);
+  private playersTeamId: string | null = null;
+  private playersRequest: Subscription | null = null;
+  protected readonly inviteSent = computed(() =>
+    this.leadDaysEditable() || this.launchedAt === null
+      ? null
+      : `Invitation envoyée le ${shortClubDateTime(this.launchedAt)}`,
+  );
+  /** Start the delay counts from: the typed start, or the session's for the following ones. */
+  private readonly inviteStart = computed((): string | null => {
+    const event = this.data.event;
+    if (this.following() && event) {
+      const time = this.followingStartTime();
+      return time ? `${dateOf(event.startsAt)}T${time}` : null;
+    }
+    return validLocalDateTime(this.startsAt());
+  });
+  protected readonly inviteHintText = computed((): string | null => {
+    const days = validLeadDays(this.leadDays());
+    const start = this.inviteStart();
+    return days === null || start === null
+      ? null
+      : inviteHint(start, days, clubNow());
+  });
+  protected readonly attendanceSummary = computed(() => {
+    const days = this.leadDaysEditable()
+      ? validLeadDays(this.leadDays())
+      : (this.data.event?.invitation.leadDays ?? null);
+    const parts: string[] = [];
+    if (this.showInvitees())
+      parts.push(
+        this.inviteesMode() === 'selection'
+          ? `Sélection de ${this.inviteeIds().length}`
+          : 'Toute l’équipe',
+      );
+    if (days !== null) parts.push(leadDaysLabel(days));
+    return parts.join(' · ');
+  });
+
   /** "2 AF1 · 1 SF1 — défaut U15" if the value is still the team default, otherwise the summary alone. */
   protected readonly officialsSummary = computed(() => {
     const team = this.data.teams.find((t) => t.id === this.teamId());
@@ -502,6 +634,7 @@ export class EventDialog {
       teamId.valueChanges.subscribe((id) => this.applyTeamDefault(id));
     }
     if (this.locked) type.disable();
+    this.watchInvitees();
     const { followingTimes } = this.form.controls;
     followingTimes.disable();
     followingTimes.controls.startTime.valueChanges.subscribe(() => {
@@ -552,6 +685,94 @@ export class EventDialog {
       if (this.typedForOneSession)
         this.form.patchValue(this.typedForOneSession);
     }
+    this.syncLeadDaysState();
+  }
+
+  private coaches(teamId: string): boolean {
+    return this.data.teams.find((t) => t.id === teamId)?.coached ?? false;
+  }
+
+  /**
+   * Changing team empties the selection and reloads the players; the players
+   * load when the selection mode is first picked. In edit mode, a coach finds
+   * back the selection of the event (`GET …/presences`).
+   */
+  private watchInvitees(): void {
+    const { teamId, inviteesMode, inviteeIds } = this.form.controls;
+    let currentTeam = teamId.value;
+    teamId.valueChanges.subscribe((id) => {
+      if (id === currentTeam) return;
+      currentTeam = id;
+      inviteeIds.setValue([]);
+      this.playersRequest?.unsubscribe();
+      this.playersTeamId = null;
+      this.teamPlayers.set(null);
+      this.loadPlayersIfNeeded();
+    });
+    inviteesMode.valueChanges.subscribe(() => this.loadPlayersIfNeeded());
+    this.syncLeadDaysState();
+    const event = this.data.event;
+    if (
+      event &&
+      event.invitation.mode === 'selection' &&
+      this.coaches(event.teamId) &&
+      (this.launchedAt === null || this.inSeries)
+    ) {
+      this.playersTeamId = event.teamId;
+      this.playersRequest = this.attendanceApi.get(event.id).subscribe({
+        next: ({ attendance }) => {
+          inviteeIds.setValue(attendance.invitees.map((i) => i.userId));
+          this.teamPlayers.set(attendance.coach?.teamPlayers ?? []);
+        },
+        // Retried by the next pick of the selection mode.
+        error: () => (this.playersTeamId = null),
+      });
+    }
+  }
+
+  private loadPlayersIfNeeded(): void {
+    const teamId = this.form.controls.teamId.value;
+    if (
+      this.form.controls.inviteesMode.value !== 'selection' ||
+      !this.coaches(teamId) ||
+      this.playersTeamId === teamId
+    )
+      return;
+    this.playersTeamId = teamId;
+    this.playersRequest = this.attendanceApi.teamPlayers(teamId).subscribe({
+      next: (players) => this.teamPlayers.set(players),
+      error: () => (this.playersTeamId = null),
+    });
+  }
+
+  /** The delay control only counts (validity, body) while it is editable. */
+  private syncLeadDaysState(): void {
+    const control = this.form.controls.inviteLeadDays;
+    if (this.leadDaysEditable()) control.enable();
+    else control.disable();
+  }
+
+  protected canStepLeadDays(delta: -1 | 1): boolean {
+    const days = Number(this.leadDays());
+    return delta < 0
+      ? days > INVITE_LEAD_DAYS.min
+      : days < INVITE_LEAD_DAYS.max;
+  }
+
+  protected stepLeadDays(delta: -1 | 1): void {
+    const control = this.form.controls.inviteLeadDays;
+    const days = Math.round(Number(control.value)) || 0;
+    control.setValue(
+      Math.min(
+        INVITE_LEAD_DAYS.max,
+        Math.max(INVITE_LEAD_DAYS.min, days + delta),
+      ),
+    );
+    control.markAsDirty();
+  }
+
+  protected setInvitees(ids: readonly string[]): void {
+    this.form.controls.inviteeIds.setValue([...ids]);
   }
 
   private applyTeamDefault(teamId: string): void {
@@ -607,6 +828,14 @@ export class EventDialog {
       location: text(raw.location),
       notes: text(raw.notes),
       isPrivate: raw.isPrivate,
+      ...(this.leadDaysEditable()
+        ? { inviteLeadDays: raw.inviteLeadDays }
+        : {}),
+      ...(!this.showInvitees()
+        ? {}
+        : raw.inviteesMode === 'selection'
+          ? { inviteesMode: raw.inviteesMode, inviteeIds: raw.inviteeIds }
+          : { inviteesMode: raw.inviteesMode }),
     };
     if (raw.type === 'match') {
       return this.showOfficials()
@@ -648,13 +877,11 @@ export class EventDialog {
         });
       return;
     }
-    const call =
-      this.data.mode === 'edit' && this.data.event
-        ? this.following()
-          ? this.eventsApi.updateFollowing(this.data.event.id, input)
-          : this.eventsApi.update(this.data.event.id, input)
-        : this.eventsApi.create(input);
-    call.subscribe({
+    if (this.asksResponses(input)) {
+      this.askResponses(input);
+      return;
+    }
+    this.write(input).subscribe({
       next: (event) => {
         this.saving.set(false);
         this.ref.close({
@@ -666,6 +893,57 @@ export class EventDialog {
         this.saving.set(false);
         this.banner.set(this.bannerFor(apiErrorCode(err)));
       },
+    });
+  }
+
+  private write(input: EventInput): Observable<EventDto> {
+    const event = this.data.mode === 'edit' ? this.data.event : undefined;
+    if (!event) return this.eventsApi.create(input);
+    return this.following()
+      ? this.eventsApi.updateFollowing(event.id, input)
+      : this.eventsApi.update(event.id, input);
+  }
+
+  /**
+   * Keep or reset the answers: only when the schedule or the place of an
+   * upcoming, launched event holding answers changes (a team change resets
+   * them anyway). "This session and the following ones" asks once for every
+   * session concerned.
+   */
+  private asksResponses(input: EventInput): boolean {
+    const event = this.data.mode === 'edit' ? this.data.event : undefined;
+    if (!event || !scheduleChanged(event, input)) return false;
+    if (this.following()) return this.followingSessions()?.hasStatuses ?? false;
+    const now = clubNow();
+    return (
+      this.data.hasStatuses === true &&
+      this.launchedAt !== null &&
+      event.startsAt > now &&
+      input.startsAt > now &&
+      input.teamId === event.teamId
+    );
+  }
+
+  /** The save runs inside the choice dialog; a refusal also shows here, input kept. */
+  private askResponses(input: EventInput): void {
+    let saved: EventDto | null = null;
+    const save = (responses: ResponsesChoice) =>
+      this.write({ ...input, responses }).pipe(
+        tap({
+          next: (event) => (saved = event),
+          error: (err: unknown) =>
+            this.banner.set(this.bannerFor(apiErrorCode(err))),
+        }),
+      );
+    openConfirmDialog(this.dialog, {
+      ...attendanceResetChoice(
+        changeMeta(input, this.data.teamName(input.teamId)),
+        save,
+      ),
+      failureMessage: (err) => this.bannerFor(apiErrorCode(err)).text,
+    }).subscribe((confirmed) => {
+      this.saving.set(false);
+      if (confirmed && saved) this.ref.close({ kind: 'updated', event: saved });
     });
   }
 

@@ -1100,6 +1100,25 @@ describe('Events — officiels', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
   });
+
+  it('le dialogue d’édition reçoit hasStatuses de la ligne', () => {
+    const { c, http, dialogOpen } = setup({ roles: ['coach'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    const row = item(
+      { id: 'a' },
+      { attendance: { tab: true, answers: [], hasStatuses: true } },
+    );
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'edit' }) });
+    c['openConsult'](row);
+    expect(dialogOpen).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        data: expect.objectContaining({ mode: 'edit', hasStatuses: true }),
+      }),
+    );
+  });
 });
 
 describe('officiel-admin — « À valider »', () => {
