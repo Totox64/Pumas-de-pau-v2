@@ -167,10 +167,11 @@ Aucun credential n'est committé. Avant tout `apply` réel :
    Sans lui, `GET /api/social/posts` répond 503 ; le reste de l'API n'en
    dépend pas.
    **Idem pour `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET`** (relais
-   HelloAsso des pages Inscription et Boutique, DT-055 et DT-057) : poser les
+   HelloAsso de la page Inscription de la vitrine et de la page Boutique de
+   l'espace club, DT-055 et DT-057) : poser les
    deux via `wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>` et
    `wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>`. Sans
-   eux, `GET /api/public/registration` et `GET /api/public/shop` répondent
+   eux, `GET /api/public/registration` et `GET /api/shop` répondent
    503 ; le reste de l'API n'en dépend pas.
 
 Copier le gabarit : `cp terraform.tfvars.example terraform.tfvars` puis

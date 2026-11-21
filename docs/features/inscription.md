@@ -13,7 +13,7 @@ page y mène sans recopier ses données ni stocker de donnée personnelle (mineu
 seul : le bureau publie ou ferme un formulaire dans HelloAsso et dépose les
 documents, sans développeur (DF-001). Décisions de fond :
 [DT-055](../decisions/decisions-techniques.md) (endpoint public, cache KV,
-client HelloAsso et iframe partagés avec la [Boutique](boutique.md)) et
+client HelloAsso partagé avec la [Boutique](boutique.md) de l'espace club, iframe de la lib `helloasso-embed`, DT-063) et
 [DT-056](../decisions/decisions-techniques.md) (documents en R2). L'iframe est
 une exception encadrée de
 [DT-006](../decisions/decisions-techniques.md) : HelloAsso (hébergé en France)
@@ -32,7 +32,7 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
    503 `REGISTRATION_NOT_CONFIGURED`.
 3. Sinon lecture du KV (clé `registration:v1`). Un résultat présent est servi
    tel quel, succès comme échec. KV en panne : 502 sans appeler HelloAsso.
-4. Sinon, client HelloAsso partagé avec la Boutique (`apps/api/src/helloasso/`,
+4. Sinon, client HelloAsso partagé avec la Boutique de l'espace club (`apps/api/src/helloasso/`,
    `client.ts`) : jeton OAuth `client_credentials` (sans refresh token), liste
    des formulaires `Membership` publics (une page de 20 ; chacun doit porter son
    slug, son titre et ses deux URL, sinon échec persistant), puis détail des
@@ -51,8 +51,9 @@ description publique des formulaires. Voir aussi DT-002 (quota KV), DT-004
 6. `url` et `widgetUrl` ne sont servies que si leur hôte est HelloAsso en
    `https` (contrôle `isHelloAssoUrl`, hôte sandbox admis seulement si l'API
    configurée est la sandbox) ; sinon 502 pour toute la réponse. La page refait
-   ce contrôle et n'admet l'hôte sandbox qu'en `ng serve` (`helloAssoSandbox`
-   de `environment.ts`), jamais dans le build déployé.
+   ce contrôle (`injectHelloAssoUrlCheck`, lib `helloasso-embed`) et n'admet
+   l'hôte sandbox qu'en `ng serve` (`helloAssoSandbox` de `environment.ts`,
+   fourni par le jeton `HELLOASSO_SANDBOX`), jamais dans le build déployé.
 7. Écriture du résultat en KV (succès : 1 h au plus, ramenée au temps restant
    avant la fin des ventes ou de validité la plus proche des formulaires
    ouverts, plancher 60 s), puis réponse 200 avec
@@ -152,9 +153,9 @@ Worker et vitrine, et avec la Boutique.
 - `HelloAssoFrame` (`helloasso-frame.*`) place le formulaire choisi dans son
   encart (aucun encart si l'URL du widget est refusée) et offre un lien
   « Ouvrir le formulaire sur HelloAsso ». L'iframe est celle du composant
-  partagé `HelloAssoEmbed` (`shared/helloasso-embed/`) : contrôle d'hôte,
-  hauteur, changement de page du widget et garde-fou sont décrits une seule
-  fois dans [Boutique](boutique.md#comment-ça-marche). Chaque changement de
+  partagé `<pumas-helloasso-embed>` (lib `libs/helloasso-embed`, DT-063) : contrôle
+  d'hôte, hauteur, changement de page du widget et garde-fous sont décrits une
+  seule fois dans [Boutique](boutique.md#comment-ça-marche). Chaque changement de
   formulaire crée une iframe neuve : un message tardif du formulaire
   précédent est ignoré.
 - **Texte du club** : `registration.content.ts` (`REGISTRATION_SECTIONS` : « Avant
@@ -172,8 +173,7 @@ Worker et vitrine, et avec la Boutique.
 
 ### Confidentialité
 La politique de confidentialité (`privacy-policy.content.ts`, mise à jour du
-11 novembre 2026) déclare l'iframe, dans les mêmes paragraphes que la
-Boutique : HelloAsso responsable de traitement pour l'adhésion, la commande et
+11 novembre 2026) déclare l'iframe, avec la Boutique de l'espace club, dans les mêmes paragraphes : HelloAsso responsable de traitement pour l'adhésion, la commande et
 le paiement, cookies éventuels de HelloAsso dans ses formulaires, traitement
 dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
 
@@ -279,8 +279,8 @@ curl http://localhost:8787/api/public/registration/documents
   `registration.content.ts`), `apps/web/src/app/core/api/registration-api.ts`,
   `apps/web/src/app/shared/content/` (`content-blocks.*`, `content-model.ts`),
   `apps/web/src/app/shared/document-links/` (`document-links.*`), `apps/web/src/app/shared/styles/_content-section.scss`,
-  `apps/web/src/app/shared/helloasso-embed/` (`helloasso-embed.*`,
-  `widget-message.ts`), `apps/web/src/app/third-party-embed.spec.ts`, route dans
+  `libs/helloasso-embed/` (composant, contrôle d'hôte, messages du widget),
+  `apps/web/src/app/third-party-embed.spec.ts`, route dans
   `app.routes.ts`, entrée dans
   `core/navigation/nav-entries.ts`, politique dans
   `pages/legal/privacy-policy.content.ts`.
@@ -289,4 +289,4 @@ curl http://localhost:8787/api/public/registration/documents
   [vitrine.md](vitrine.md) ; Boutique : [boutique.md](boutique.md).
 
 ## Dernière mise à jour
-2026-11-12
+2026-11-21
