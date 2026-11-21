@@ -1,3 +1,4 @@
+import { plannedInvitation } from './attendance';
 import {
   EVENT_ERROR_CODES,
   EVENTS_QUERY_PARAMS,
@@ -134,6 +135,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   officials: {
     arbitre: { count: 1, minLevel: 1 },
     scoreur: { count: 0, minLevel: null },

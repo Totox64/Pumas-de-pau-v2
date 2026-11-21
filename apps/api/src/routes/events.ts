@@ -5,6 +5,7 @@ import {
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
+  INVITE_LEAD_DAYS,
   OFFICIAL_POSTS,
   ROLES,
   checkEventTimes,
@@ -47,6 +48,7 @@ import {
   isEligiblePresent,
   type OfficialsIndex,
 } from '../evenements/access';
+import { parseInvitationInput } from '../attendance/event-attendance';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import { OfficialResponseRepository } from '../evenements/official-responses';
@@ -218,6 +220,8 @@ function parseInput(
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
   const isPrivate = b['isPrivate'];
   if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null;
+  const invitation = parseInvitationInput(body);
+  if (!invitation) return null;
   const base = {
     teamId,
     title,
@@ -227,6 +231,10 @@ function parseInput(
     location,
     notes,
     isPrivate,
+    inviteLeadDays: invitation.leadDays,
+    inviteesMode: invitation.mode,
+    inviteeIds: invitation.inviteeIds,
+    responses: invitation.responses,
   };
   if (type === 'match') {
     if (b['officials'] === undefined) return { ...base, type: 'match' };
@@ -302,7 +310,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
 function parseFollowingInput(
   body: unknown,
   session: EventDto,
-): Required<TrainingEventInput> | null {
+): (TrainingEventInput & { readonly isPrivate: boolean }) | null {
   const input = parseInput(body, { allowOfficials: false });
   if (
     !input ||
@@ -582,7 +590,12 @@ export const eventsRoute = new Hono<AppEnv>()
         seed = { requirement: input.officials, validatedBy: access.userId };
       } else seed = { requirement: teamProposal(team), validatedBy: null };
     }
-    const event = await new EventRepository(c.env.DB).create(input, seed);
+    // Mode `team`, no selection: the invitees' selection is not wired yet.
+    const event = await new EventRepository(c.env.DB).create(input, seed, {
+      leadDays: input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+      mode: 'team',
+      inviteeIds: [],
+    });
     if (event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     return c.json({ event }, 201);
@@ -612,6 +625,11 @@ export const eventsRoute = new Hono<AppEnv>()
     const series = await new EventRepository(c.env.DB).createSeries(
       parsed.input,
       parsed.occurrences,
+      {
+        leadDays: parsed.input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+        mode: 'team',
+        inviteeIds: [],
+      },
     );
     return c.json({ series }, 201);
   })
@@ -641,6 +659,7 @@ export const eventsRoute = new Hono<AppEnv>()
       target.seriesId,
       target.session.startsAt,
       input,
+      input.inviteLeadDays,
     );
     const event = await target.events.findById(target.session.id);
     if (!event)
@@ -716,7 +735,10 @@ export const eventsRoute = new Hono<AppEnv>()
       existing.teamId !== input.teamId;
     const proposal =
       becomesMatch || pendingTeamChange ? teamProposal(team) : null;
-    const event = await events.update(id, input, proposal);
+    const event = await events.update(id, input, proposal, {
+      leadDays: input.inviteLeadDays,
+      resetResponses: false,
+    });
     if (!event)
       return error(
         c,

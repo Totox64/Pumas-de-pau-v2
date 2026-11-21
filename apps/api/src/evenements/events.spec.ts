@@ -14,6 +14,9 @@ const INPUT: EventInput = {
   notes: null,
 };
 
+const TEAM_INVITATION = { leadDays: 7, mode: 'team', inviteeIds: [] } as const;
+const KEEP = { leadDays: undefined, resetResponses: false } as const;
+
 const EMPTY_SEED = { requirement: EMPTY_REQUIREMENT, validatedBy: 'u-admin' };
 
 /** The `match_officials` row of an event (fails the test when missing). */
@@ -40,6 +43,7 @@ describe('EventRepository', () => {
         notes: 'Covoiturage',
       },
       EMPTY_SEED,
+      TEAM_INVITATION,
     );
     expect(created.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(created).toMatchObject({
@@ -66,6 +70,7 @@ describe('EventRepository', () => {
         endsAt: '2026-09-05T17:00',
       },
       EMPTY_SEED,
+      TEAM_INVITATION,
     );
     const b = await r.create(
       {
@@ -76,6 +81,7 @@ describe('EventRepository', () => {
         endsAt: '2026-09-09T19:30',
       },
       null,
+      TEAM_INVITATION,
     );
     await r.create(
       {
@@ -85,6 +91,7 @@ describe('EventRepository', () => {
         endsAt: '2026-10-03T17:00',
       },
       EMPTY_SEED,
+      TEAM_INVITATION,
     );
     const window = { from: '2026-09-01', to: '2026-09-30' };
     expect((await r.list(window)).map((e) => e.id)).toEqual([a.id, b.id]);
@@ -98,7 +105,7 @@ describe('EventRepository', () => {
 
   it('update remplace tous les champs, delete supprime ; null si inexistant', async () => {
     const { repo: r } = make();
-    const created = await r.create(INPUT, EMPTY_SEED);
+    const created = await r.create(INPUT, EMPTY_SEED, TEAM_INVITATION);
     const updated = await r.update(
       created.id,
       {
@@ -112,6 +119,7 @@ describe('EventRepository', () => {
         notes: null,
       },
       null,
+      KEEP,
     );
     expect(updated).toMatchObject({
       id: created.id,
@@ -119,7 +127,7 @@ describe('EventRepository', () => {
       title: 'T',
       location: 'L',
     });
-    expect(await r.update('ghost', INPUT, null)).toBeNull();
+    expect(await r.update('ghost', INPUT, null, KEEP)).toBeNull();
     expect(await r.delete(created.id)).toBe(true);
     expect(await r.delete(created.id)).toBe(false);
     expect(await r.findById(created.id)).toBeNull();
@@ -154,10 +162,14 @@ describe('EventRepository — besoin en officiels (match_officials)', () => {
 
   it('crée un match avec son satellite, le relit et le liste avec officials/locked', async () => {
     const { repo, db } = make();
-    const created = await repo.create(MATCH, {
-      requirement: REQ,
-      validatedBy: 'u-admin',
-    });
+    const created = await repo.create(
+      MATCH,
+      {
+        requirement: REQ,
+        validatedBy: 'u-admin',
+      },
+      TEAM_INVITATION,
+    );
     expect(created).toMatchObject({
       type: 'match',
       officials: REQ,
@@ -171,10 +183,10 @@ describe('EventRepository — besoin en officiels (match_officials)', () => {
 
   it('un entraînement n’a pas de satellite ; match → entraînement supprime satellite et réponses ; entraînement → match crée le satellite', async () => {
     const { repo, db } = make();
-    const training = await repo.create(TRAINING, null);
+    const training = await repo.create(TRAINING, null, TEAM_INVITATION);
     expect(db.matchOfficials).toHaveLength(0);
     expect(training.type).toBe('entrainement');
-    const asMatch = await repo.update(training.id, MATCH, REQ);
+    const asMatch = await repo.update(training.id, MATCH, REQ, KEEP);
     expect(asMatch).toMatchObject({ type: 'match', officials: REQ });
     db.officialResponses.push({
       event_id: training.id,
@@ -184,7 +196,7 @@ describe('EventRepository — besoin en officiels (match_officials)', () => {
       retained: 0,
       updated_at: '',
     });
-    const back = await repo.update(training.id, TRAINING, null);
+    const back = await repo.update(training.id, TRAINING, null, KEEP);
     expect(back?.type).toBe('entrainement');
     expect(db.matchOfficials).toHaveLength(0);
     expect(db.officialResponses).toHaveLength(0);
@@ -236,19 +248,27 @@ describe('EventRepository — officials facet validation', () => {
   it('seed non validé → officialsValidatedAt null ; seed validé → horodaté', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const pending = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: null,
-    });
+    const pending = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: null,
+      },
+      TEAM_INVITATION,
+    );
     expect(pending).toMatchObject({
       type: 'match',
       officials: REQ,
       officialsValidatedAt: null,
     });
-    const validated = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: 'u1',
-    });
+    const validated = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: 'u1',
+      },
+      TEAM_INVITATION,
+    );
     expect(
       validated.type === 'match' && validated.officialsValidatedAt,
     ).toBeTruthy();
@@ -261,10 +281,13 @@ describe('EventRepository — officials facet validation', () => {
     const repo = new EventRepository(
       new FakeD1Database() as unknown as D1Database,
     );
-    await expect(repo.create(MATCH_INPUT, null)).rejects.toThrow();
+    await expect(
+      repo.create(MATCH_INPUT, null, TEAM_INVITATION),
+    ).rejects.toThrow();
     const training = await repo.create(
       { ...MATCH_INPUT, type: 'entrainement' },
       { requirement: REQ, validatedBy: 'u1' },
+      TEAM_INVITATION,
     );
     expect(training.type).toBe('entrainement');
   });
@@ -272,10 +295,14 @@ describe('EventRepository — officials facet validation', () => {
   it('validateOfficials pose la validation une seule fois et remplace le besoin', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const e = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: null,
-    });
+    const e = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: null,
+      },
+      TEAM_INVITATION,
+    );
     expect(await repo.validateOfficials(e.id, REQ, 'admin-1')).toBe('first');
     const first = officialsRow(db, e.id);
     expect(first.validated_at).not.toBeNull();
@@ -293,16 +320,20 @@ describe('EventRepository — officials facet validation', () => {
   it('update avec proposition : réécrit le besoin d’un volet à valider ; sans proposition ne touche pas le satellite', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const e = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: null,
-    });
+    const e = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: null,
+      },
+      TEAM_INVITATION,
+    );
     const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
-    await repo.update(e.id, { ...MATCH_INPUT, teamId: 't2' }, next);
+    await repo.update(e.id, { ...MATCH_INPUT, teamId: 't2' }, next, KEEP);
     const row = officialsRow(db, e.id);
     expect(row.scoreurs_count).toBe(1);
     expect(row.validated_at).toBeNull();
-    await repo.update(e.id, { ...MATCH_INPUT, title: 'X' }, null);
+    await repo.update(e.id, { ...MATCH_INPUT, title: 'X' }, null, KEEP);
     expect(
       db.matchOfficials.find((r) => r.event_id === e.id)?.scoreurs_count,
     ).toBe(1);
@@ -311,16 +342,21 @@ describe('EventRepository — officials facet validation', () => {
   it('une proposition ne remplace jamais un besoin déjà validé (course avec la validation)', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const e = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: 'u1',
-    });
+    const e = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: 'u1',
+      },
+      TEAM_INVITATION,
+    );
     const before = { ...officialsRow(db, e.id) };
     const proposal = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
     const updated = await repo.update(
       e.id,
       { ...MATCH_INPUT, teamId: 't2' },
       proposal,
+      KEEP,
     );
     expect(db.matchOfficials.find((r) => r.event_id === e.id)).toEqual(before);
     expect(updated).toMatchObject({ teamId: 't2', officials: REQ });
@@ -329,10 +365,14 @@ describe('EventRepository — officials facet validation', () => {
   it('validateOfficials : verrouillé → locked sans écriture ; sans ligne → missing', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const e = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: 'u1',
-    });
+    const e = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: 'u1',
+      },
+      TEAM_INVITATION,
+    );
     const row = officialsRow(db, e.id);
     row.locked_at = '2026-09-20T10:00:00.000Z';
     const before = { ...row };
@@ -347,10 +387,14 @@ describe('EventRepository — officials facet validation', () => {
   it('validateOfficials : la trace du premier validateur n’est pas réécrite après suppression de son compte', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const e = await repo.create(MATCH_INPUT, {
-      requirement: REQ,
-      validatedBy: null,
-    });
+    const e = await repo.create(
+      MATCH_INPUT,
+      {
+        requirement: REQ,
+        validatedBy: null,
+      },
+      TEAM_INVITATION,
+    );
     await repo.validateOfficials(e.id, REQ, 'admin-1');
     const row = officialsRow(db, e.id);
     // ON DELETE SET NULL on the validator's account.
@@ -364,8 +408,12 @@ describe('EventRepository — officials facet validation', () => {
   it('entraînement → match avec proposition : satellite créé à valider ; match → entraînement : satellite et réponses supprimés', async () => {
     const db = new FakeD1Database();
     const repo = new EventRepository(db as unknown as D1Database);
-    const t = await repo.create({ ...MATCH_INPUT, type: 'entrainement' }, null);
-    const m = await repo.update(t.id, MATCH_INPUT, REQ);
+    const t = await repo.create(
+      { ...MATCH_INPUT, type: 'entrainement' },
+      null,
+      TEAM_INVITATION,
+    );
+    const m = await repo.update(t.id, MATCH_INPUT, REQ, KEEP);
     expect(m).toMatchObject({
       type: 'match',
       officialsValidatedAt: null,
@@ -375,6 +423,7 @@ describe('EventRepository — officials facet validation', () => {
       t.id,
       { ...MATCH_INPUT, type: 'entrainement' },
       null,
+      KEEP,
     );
     expect(back?.type).toBe('entrainement');
     expect(db.matchOfficials.some((r) => r.event_id === t.id)).toBe(false);

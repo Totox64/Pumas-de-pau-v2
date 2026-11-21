@@ -5,6 +5,7 @@ import {
   type MatchOfficialsSummaryDto,
   type OverviewDiplomaDto,
   type OverviewPersonDto,
+  plannedInvitation,
 } from '@pumas/shared-contracts';
 import {
   MY_STATUS_ICONS,
@@ -272,6 +273,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
     notes: null,
     isPrivate: false,
     seriesId: null,
+    invitation: plannedInvitation('2026-09-26T13:00'),
     createdAt: '',
     updatedAt: '',
     officials: REQ,
@@ -328,6 +330,7 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
       notes: null,
       isPrivate: false,
       seriesId: null,
+      invitation: plannedInvitation('2026-09-26T18:00'),
       createdAt: '',
       updatedAt: '',
     };

@@ -118,7 +118,7 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
 
 describe('FakeD1Database — events', () => {
   const INSERT_EVENT =
-    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private, invite_lead_days, invite_at, invitees_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
   it('insère, lit par id, met à jour et supprime un événement', async () => {
     const db = new FakeD1Database();
@@ -135,6 +135,9 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         0,
+        7,
+        '2026-09-19T13:00',
+        'team',
       )
       .run();
     const row = await db
@@ -145,7 +148,7 @@ describe('FakeD1Database — events', () => {
     expect(row?.created_at).toMatch(/Z$/);
     await db
       .prepare(
-        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = ?, invite_at = ?, reminder_at = ?, invitees_mode = ?, invitees_frozen_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
       )
       .bind(
         't1',
@@ -157,6 +160,11 @@ describe('FakeD1Database — events', () => {
         'Nay',
         'notes',
         1,
+        null,
+        3,
+        '2026-09-23T13:00',
+        null,
+        'team',
         null,
         'e1',
       )

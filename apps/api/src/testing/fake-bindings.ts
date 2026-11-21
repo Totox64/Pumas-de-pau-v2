@@ -2,6 +2,7 @@ import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
   addDays,
+  inviteAt,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
 import { LINKED } from '../family/family-repository';
@@ -117,6 +118,20 @@ export interface EventRow {
   reminder_sent_at?: string | null;
   invitees_mode?: string;
   invitees_frozen_at?: string | null;
+}
+/** An event row as D1 returns it: the invitation columns always present. */
+function withInvitation(row: EventRow): Required<EventRow> {
+  const leadDays = row.invite_lead_days ?? 7;
+  return {
+    ...row,
+    invite_lead_days: leadDays,
+    invite_at: row.invite_at ?? inviteAt(row.starts_at, leadDays),
+    launched_at: row.launched_at ?? null,
+    reminder_at: row.reminder_at ?? null,
+    reminder_sent_at: row.reminder_sent_at ?? null,
+    invitees_mode: row.invitees_mode ?? 'team',
+    invitees_frozen_at: row.invitees_frozen_at ?? null,
+  };
 }
 export interface UserPlayedTeamRow {
   user_id: string;
@@ -416,7 +431,8 @@ export class FakeStatement {
       return (db.players.find((r) => r.id === a[0]) ?? null) as T | null;
     }
     if (sql.startsWith('SELECT * FROM events WHERE id = ?')) {
-      return (db.events.find((r) => r.id === a[0]) ?? null) as T | null;
+      const row = db.events.find((r) => r.id === a[0]);
+      return (row ? withInvitation(row) : null) as T | null;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n, MIN(starts_at)')) {
       const starts = db.events
@@ -681,7 +697,8 @@ export class FakeStatement {
         .sort(
           (x, y) =>
             x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
-        );
+        )
+        .map(withInvitation);
       return { results: rows as T[] };
     }
     if (sql.startsWith('SELECT e.id, e.type, e.title')) {
@@ -1599,18 +1616,30 @@ export class FakeStatement {
     }
     // ── events ────────────────────────────────────────────────────────────
     if (sql.startsWith('INSERT INTO events (id, series_id')) {
-      const [seriesId, teamId, title, location, notes, isPrivate, sessions] =
-        a as [
-          string,
-          string,
-          string | null,
-          string | null,
-          string | null,
-          number,
-          string,
-        ];
+      const [
+        seriesId,
+        teamId,
+        title,
+        location,
+        notes,
+        isPrivate,
+        leadDays,
+        mode,
+        sessions,
+      ] = a as [
+        string,
+        string,
+        string | null,
+        string | null,
+        string | null,
+        number,
+        number,
+        string,
+        string,
+      ];
       const occurrences = JSON.parse(sessions) as {
         id: string;
+        inviteAt: string;
         startsAt: string;
         endsAt: string;
         meetingAt: string | null;
@@ -1630,6 +1659,9 @@ export class FakeStatement {
           series_id: seriesId,
           created_at: ts,
           updated_at: ts,
+          invite_lead_days: leadDays,
+          invite_at: occurrence.inviteAt,
+          invitees_mode: mode,
         });
       return { success: true };
     }
@@ -1645,6 +1677,9 @@ export class FakeStatement {
         location,
         notes,
         isPrivate,
+        leadDays,
+        invitedAt,
+        mode,
       ] = a as [
         string,
         string,
@@ -1656,6 +1691,9 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        number,
+        string,
+        string,
       ];
       db.events.push({
         id,
@@ -1671,6 +1709,9 @@ export class FakeStatement {
         series_id: null,
         created_at: ts,
         updated_at: ts,
+        invite_lead_days: leadDays,
+        invite_at: invitedAt,
+        invitees_mode: mode,
       });
       return { success: true };
     }
@@ -1686,6 +1727,11 @@ export class FakeStatement {
         notes,
         isPrivate,
         seriesId,
+        leadDays,
+        invitedAt,
+        reminderAt,
+        mode,
+        frozenAt,
         id,
       ] = a as [
         string,
@@ -1697,6 +1743,11 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        string | null,
+        number,
+        string,
+        string | null,
+        string,
         string | null,
         string,
       ];
@@ -1712,6 +1763,11 @@ export class FakeStatement {
         row.notes = notes;
         row.is_private = isPrivate;
         row.series_id = seriesId;
+        row.invite_lead_days = leadDays;
+        row.invite_at = invitedAt;
+        row.reminder_at = reminderAt;
+        row.invitees_mode = mode;
+        row.invitees_frozen_at = frozenAt;
         row.updated_at = ts;
       }
       return { success: true };
@@ -1727,6 +1783,9 @@ export class FakeStatement {
         location,
         notes,
         isPrivate,
+        leadDays,
+        leadDaysAgain,
+        inviteTime,
         seriesId,
         from,
       ] = a as [
@@ -1739,6 +1798,9 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        number | null,
+        number | null,
+        string,
         string,
         string,
       ];
@@ -1758,8 +1820,25 @@ export class FakeStatement {
         row.notes = notes;
         row.is_private = isPrivate;
         row.updated_at = ts;
+        if (row.launched_at == null) {
+          row.invite_lead_days = leadDays ?? row.invite_lead_days ?? 7;
+          const lead = leadDaysAgain ?? row.invite_lead_days;
+          row.invite_at = `${addDays(date, -lead)}T${inviteTime}`;
+        }
       }
       return { success: true, meta: { changes: rows.length } };
+    }
+    if (sql.startsWith('DELETE FROM event_invitees WHERE event_id = ?')) {
+      removeAll(db.eventInvitees, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE event_invitees SET status = NULL')) {
+      for (const row of db.eventInvitees)
+        if (row.event_id === a[0]) {
+          row.status = null;
+          row.set_by_coach = 0;
+        }
+      return { success: true };
     }
     if (sql.startsWith('DELETE FROM events WHERE series_id = ?')) {
       const before = db.events.length;

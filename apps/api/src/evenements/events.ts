@@ -2,6 +2,7 @@ import {
   EMPTY_REQUIREMENT,
   dayOffset,
   eventLabel,
+  inviteAt,
 } from '@pumas/shared-contracts';
 import type {
   PublicEventDto,
@@ -10,6 +11,7 @@ import type {
   EventSeriesDto,
   EventsQuery,
   FollowingSessionsDto,
+  InviteesMode,
   MatchEventDto,
   OfficialsRequirement,
   SeriesOccurrence,
@@ -21,6 +23,7 @@ import {
   toRequirement,
   type RequirementColumns,
 } from '../officials/requirement-rows';
+import { nextInvitation } from '../attendance/event-attendance';
 
 /**
  * D1 access to the `events` table (events spec 2026-09-21) and to its 1:1
@@ -47,6 +50,26 @@ interface EventRow {
   series_id: string | null;
   created_at: string;
   updated_at: string;
+  invite_lead_days: number;
+  invite_at: string | null;
+  launched_at: string | null;
+  reminder_at: string | null;
+  reminder_sent_at: string | null;
+  invitees_mode: string;
+  invitees_frozen_at: string | null;
+}
+
+/** Who is invited to the event(s) being written, and how far ahead. */
+export interface InvitationSeed {
+  readonly leadDays: number;
+  readonly mode: InviteesMode;
+  readonly inviteeIds: readonly string[];
+}
+
+/** Invitation part of an update: `leadDays` absent keeps the current one. */
+export interface AttendanceUpdate {
+  readonly leadDays: number | undefined;
+  readonly resetResponses: boolean;
 }
 
 export interface MatchOfficialsRow extends RequirementColumns {
@@ -98,6 +121,8 @@ export function toEventDto(
   row: EventRow,
   officials: MatchOfficialsRow | null,
 ): EventDto {
+  const mode: InviteesMode =
+    row.invitees_mode === 'selection' ? 'selection' : 'team';
   const base = {
     id: row.id,
     teamId: row.team_id,
@@ -109,6 +134,15 @@ export function toEventDto(
     notes: row.notes,
     isPrivate: row.is_private === 1,
     seriesId: row.series_id,
+    invitation: {
+      leadDays: row.invite_lead_days,
+      inviteAt: row.invite_at ?? inviteAt(row.starts_at, row.invite_lead_days),
+      launchedAt: row.launched_at,
+      reminderAt: row.reminder_at,
+      reminderSentAt: row.reminder_sent_at,
+      mode,
+      frozenAt: row.invitees_frozen_at,
+    },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -132,15 +166,23 @@ export function toEventDto(
  * one JSON parameter instead of one query or one set of parameters per session.
  */
 export const INSERT_EVENT_SERIES =
-  "INSERT INTO events (id, series_id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) SELECT json_extract(value, '$.id'), ?, ?, 'entrainement', ?, json_extract(value, '$.startsAt'), json_extract(value, '$.endsAt'), json_extract(value, '$.meetingAt'), ?, ?, ? FROM json_each(?)";
+  "INSERT INTO events (id, series_id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private, invite_lead_days, invite_at, invitees_mode) SELECT json_extract(value, '$.id'), ?, ?, 'entrainement', ?, json_extract(value, '$.startsAt'), json_extract(value, '$.endsAt'), json_extract(value, '$.meetingAt'), ?, ?, ?, ?, json_extract(value, '$.inviteAt'), ? FROM json_each(?)";
+
+/** The selected players of every session of a series, in one statement. */
+export const INSERT_SERIES_INVITEES =
+  "INSERT INTO event_invitees (event_id, user_id) SELECT json_extract(sessions.value, '$.id'), invitees.value FROM json_each(?) sessions, json_each(?) invitees";
+
+const INSERT_EVENT_INVITEES =
+  'INSERT INTO event_invitees (event_id, user_id) SELECT ?, value FROM json_each(?)';
 
 /**
  * A session and the following ones, in one statement. Each one keeps its date;
  * end and meeting are rebuilt from a date modifier: a NULL modifier or time gives
- * a NULL meeting.
+ * a NULL meeting. A session whose invitation has not launched gets the new lead
+ * days (its own when NULL) and the matching `invite_at`; a launched one keeps both.
  */
 export const UPDATE_FOLLOWING_SESSIONS =
-  "UPDATE events SET title = ?, starts_at = substr(starts_at, 1, 10) || 'T' || ?, ends_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, meeting_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE series_id = ? AND starts_at >= ?";
+  "UPDATE events SET title = ?, starts_at = substr(starts_at, 1, 10) || 'T' || ?, ends_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, meeting_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), invite_lead_days = CASE WHEN launched_at IS NULL THEN COALESCE(?, invite_lead_days) ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN date(substr(starts_at, 1, 10), '-' || COALESCE(?, invite_lead_days) || ' days') || 'T' || ? ELSE invite_at END WHERE series_id = ? AND starts_at >= ?";
 
 /** SQLite date modifier moving a date by `days`. */
 function daysModifier(days: number): string {
@@ -191,6 +233,7 @@ export class EventRepository {
   async create(
     input: EventInput,
     seed: MatchOfficialsSeed | null,
+    invitation: InvitationSeed,
   ): Promise<EventDto> {
     if (input.type === 'match' && !seed)
       throw new Error('A match needs an officials seed');
@@ -198,7 +241,7 @@ export class EventRepository {
     const statements = [
       this.db
         .prepare(
-          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private, invite_lead_days, invite_at, invitees_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .bind(
           id,
@@ -211,8 +254,17 @@ export class EventRepository {
           input.location,
           input.notes,
           (input.isPrivate ?? false) ? 1 : 0,
+          invitation.leadDays,
+          inviteAt(input.startsAt, invitation.leadDays),
+          invitation.mode,
         ),
     ];
+    if (invitation.mode === 'selection' && invitation.inviteeIds.length > 0)
+      statements.push(
+        this.db
+          .prepare(INSERT_EVENT_INVITEES)
+          .bind(id, JSON.stringify(invitation.inviteeIds)),
+      );
     if (input.type === 'match' && seed)
       statements.push(this.officialsStatement(id, seed));
     await this.db.batch(statements);
@@ -225,25 +277,38 @@ export class EventRepository {
   async createSeries(
     input: TrainingEventInput,
     occurrences: readonly SeriesOccurrence[],
+    invitation: InvitationSeed,
   ): Promise<EventSeriesDto> {
     const seriesId = crypto.randomUUID();
-    await this.db
-      .prepare(INSERT_EVENT_SERIES)
-      .bind(
-        seriesId,
-        input.teamId,
-        input.title,
-        input.location,
-        input.notes,
-        (input.isPrivate ?? false) ? 1 : 0,
-        JSON.stringify(
-          occurrences.map((occurrence) => ({
-            id: crypto.randomUUID(),
-            ...occurrence,
-          })),
+    const sessions = JSON.stringify(
+      occurrences.map((occurrence) => ({
+        id: crypto.randomUUID(),
+        inviteAt: inviteAt(occurrence.startsAt, invitation.leadDays),
+        ...occurrence,
+      })),
+    );
+    const statements = [
+      this.db
+        .prepare(INSERT_EVENT_SERIES)
+        .bind(
+          seriesId,
+          input.teamId,
+          input.title,
+          input.location,
+          input.notes,
+          (input.isPrivate ?? false) ? 1 : 0,
+          invitation.leadDays,
+          invitation.mode,
+          sessions,
         ),
-      )
-      .run();
+    ];
+    if (invitation.mode === 'selection' && invitation.inviteeIds.length > 0)
+      statements.push(
+        this.db
+          .prepare(INSERT_SERIES_INVITEES)
+          .bind(sessions, JSON.stringify(invitation.inviteeIds)),
+      );
+    await this.db.batch(statements);
     return {
       seriesId,
       count: occurrences.length,
@@ -282,7 +347,8 @@ export class EventRepository {
   async updateFollowing(
     seriesId: string,
     fromStartsAt: string,
-    input: Required<TrainingEventInput>,
+    input: TrainingEventInput & { readonly isPrivate: boolean },
+    leadDays: number | undefined,
   ): Promise<number> {
     const startDate = input.startsAt.slice(0, 10);
     const gap = (moment: string) =>
@@ -299,6 +365,9 @@ export class EventRepository {
         input.location,
         input.notes,
         input.isPrivate ? 1 : 0,
+        leadDays ?? null,
+        leadDays ?? null,
+        input.startsAt.slice(11),
         seriesId,
         fromStartsAt,
       )
@@ -371,6 +440,7 @@ export class EventRepository {
     id: string,
     input: EventInput,
     proposal: OfficialsRequirement | null,
+    attendance: AttendanceUpdate,
   ): Promise<EventDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -379,10 +449,17 @@ export class EventRepository {
       existing.teamId === input.teamId && existing.type === input.type
         ? existing.seriesId
         : null;
+    const teamChanged = existing.teamId !== input.teamId;
+    const next = nextInvitation(
+      existing.invitation,
+      input.startsAt,
+      attendance.leadDays,
+      teamChanged,
+    );
     const statements = [
       this.db
         .prepare(
-          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = ?, invite_at = ?, reminder_at = ?, invitees_mode = ?, invitees_frozen_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
         )
         .bind(
           input.teamId,
@@ -395,9 +472,28 @@ export class EventRepository {
           input.notes,
           (input.isPrivate ?? existing.isPrivate) ? 1 : 0,
           seriesId,
+          next.leadDays,
+          next.inviteAt,
+          next.reminderAt,
+          next.mode,
+          next.frozenAt,
           id,
         ),
     ];
+    if (teamChanged)
+      statements.push(
+        this.db
+          .prepare('DELETE FROM event_invitees WHERE event_id = ?')
+          .bind(id),
+      );
+    else if (attendance.resetResponses)
+      statements.push(
+        this.db
+          .prepare(
+            'UPDATE event_invitees SET status = NULL, set_by_coach = 0 WHERE event_id = ?',
+          )
+          .bind(id),
+      );
     if (input.type === 'match') {
       if (proposal)
         statements.push(

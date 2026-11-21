@@ -1,3 +1,4 @@
+import { plannedInvitation } from '@pumas/shared-contracts';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   HttpTestingController,
@@ -187,6 +188,7 @@ describe('Events — séance de série supprimée', () => {
       notes: null,
       isPrivate: false,
       seriesId,
+      invitation: plannedInvitation('2026-09-23T18:00'),
       createdAt: '',
       updatedAt: '',
     }) as const;

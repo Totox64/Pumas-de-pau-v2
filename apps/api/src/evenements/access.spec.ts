@@ -1,3 +1,4 @@
+import { plannedInvitation } from '@pumas/shared-contracts';
 import type { MatchEventDto, TrainingEventDto } from '@pumas/shared-contracts';
 import {
   buildDetail,
@@ -27,6 +28,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   officials: REQ,
   locked: false,
   lockedAt: null,

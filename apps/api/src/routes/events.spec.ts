@@ -10,6 +10,7 @@ import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-not
 import {
   EMPTY_REQUIREMENT,
   EVENT_TEXT_MAX,
+  plannedInvitation,
   seriesUntilMax,
 } from '@pumas/shared-contracts';
 import type {
@@ -28,6 +29,8 @@ vi.mock('../evenements/pending-match-notification', () => ({
 vi.mock('../evenements/match-open-notification', () => ({
   notifyEligibleOfficialsOfOpenMatch: vi.fn().mockResolvedValue(undefined),
 }));
+const TEAM_INVITATION = { leadDays: 7, mode: 'team', inviteeIds: [] } as const;
+
 const pendingMock = vi.mocked(notifyOfficialsAdminsOfPendingMatch);
 const openMock = vi.mocked(notifyEligibleOfficialsOfOpenMatch);
 beforeEach(() => {
@@ -302,6 +305,7 @@ describe('GET /events', () => {
         type: 'match',
       },
       validated(EMPTY_REQUIREMENT),
+      TEAM_INVITATION,
     );
     const b = await h.events.create(
       {
@@ -311,6 +315,7 @@ describe('GET /events', () => {
         endsAt: '2026-09-09T19:30',
       },
       null,
+      TEAM_INVITATION,
     );
     const c = await h.events.create(
       {
@@ -320,6 +325,7 @@ describe('GET /events', () => {
         endsAt: '2026-10-03T17:00',
       },
       null,
+      TEAM_INVITATION,
     );
     return { a, b, c };
   }
@@ -425,6 +431,43 @@ describe('POST /events', () => {
     expect(await h.events.findById(event.id)).not.toBeNull();
   });
 
+  it('un évènement créé sans délai invite 7 jours avant', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin('/api/events', json('POST', INPUT));
+    expect(res.status).toBe(201);
+    const { event } = await body<{
+      event: { startsAt: string; invitation: unknown };
+    }>(res);
+    expect(event.invitation).toEqual(plannedInvitation(event.startsAt));
+  });
+
+  it('un délai fourni à la création est repris', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 3 }),
+    );
+    const { event } = await body<{
+      event: { startsAt: string; invitation: unknown };
+    }>(res);
+    expect(event.invitation).toEqual(plannedInvitation(event.startsAt, 3));
+  });
+
+  it('un délai de 31 jours est refusé', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(
+      '/api/events',
+      json('POST', { ...INPUT, inviteLeadDays: 31 }),
+    );
+    expect(res.status).toBe(400);
+    expect((await body<{ error: { code: string } }>(res)).error.code).toBe(
+      'VALIDATION_ERROR',
+    );
+  });
+
   it('400 VALIDATION_ERROR : type inconnu, date mal formée, fin ≤ début, rdv > début, teamId vide, corps absent', async () => {
     const h = harness();
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
@@ -490,7 +533,7 @@ describe('POST /events', () => {
 describe('PUT /events/:id', () => {
   it('200 remplace tous les champs ; 404 EVENT_NOT_FOUND', async () => {
     const h = harness();
-    const created = await h.events.create(INPUT, null);
+    const created = await h.events.create(INPUT, null, TEAM_INVITATION);
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     const res = await admin(
       `/api/events/${created.id}`,
@@ -525,10 +568,36 @@ describe('PUT /events/:id', () => {
     );
   });
 
+  it('modifier sans champ d’invitation garde le délai', async () => {
+    const h = harness();
+    const created = await h.events.create(INPUT, null, {
+      ...TEAM_INVITATION,
+      leadDays: 3,
+    });
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const res = await admin(
+      `/api/events/${created.id}`,
+      json('PUT', { ...INPUT, title: 'Autre' }),
+    );
+    expect(res.status).toBe(200);
+    const { event } = await body<{
+      event: { invitation: { leadDays: number } };
+    }>(res);
+    expect(event.invitation.leadDays).toBe(3);
+  });
+
   it('coach : 404 (comme inexistant) si l’événement est hors périmètre, 403 si l’équipe cible l’est, 200 sinon', async () => {
     const h = harness();
-    const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
-    const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
+    const mine = await h.events.create(
+      { ...INPUT, teamId: 't2' },
+      null,
+      TEAM_INVITATION,
+    );
+    const other = await h.events.create(
+      { ...INPUT, teamId: 't1' },
+      null,
+      TEAM_INVITATION,
+    );
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2', 't3']);
     // Out-of-scope event: 404 EVENT_NOT_FOUND, identical to a nonexistent id
     // (no existence oracle). Holds even with an invalid body (before parsing).
@@ -579,7 +648,7 @@ describe('PUT /events/:id', () => {
 
   it('400 sur règle temporelle violée, la ligne reste inchangée', async () => {
     const h = harness();
-    const created = await h.events.create(INPUT, null);
+    const created = await h.events.create(INPUT, null, TEAM_INVITATION);
     const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
     expect(
       (
@@ -596,8 +665,16 @@ describe('PUT /events/:id', () => {
 describe('DELETE /events/:id', () => {
   it('204 dans le périmètre, 404 hors périmètre (comme inexistant), 404 inexistant', async () => {
     const h = harness();
-    const mine = await h.events.create({ ...INPUT, teamId: 't2' }, null);
-    const other = await h.events.create({ ...INPUT, teamId: 't1' }, null);
+    const mine = await h.events.create(
+      { ...INPUT, teamId: 't2' },
+      null,
+      TEAM_INVITATION,
+    );
+    const other = await h.events.create(
+      { ...INPUT, teamId: 't1' },
+      null,
+      TEAM_INVITATION,
+    );
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
     // Out of scope: 404 EVENT_NOT_FOUND, indistinguishable from a nonexistent id,
     // and the other team's event is not deleted.
@@ -769,6 +846,7 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const res = await both(
       `/api/events/${m.id}`,
@@ -790,10 +868,12 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
     const ok = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const pending = await h.events.create(
       { ...INPUT, type: 'match' },
       { requirement: REQ, validatedBy: null },
+      TEAM_INVITATION,
     );
     const r1 = await admin(
       `/api/events/${ok.id}`,
@@ -821,7 +901,7 @@ describe('PUT /events/:id — volet officiels (DF-010)', () => {
   it('entraînement → match : proposition, à valider, admins notifiés ; match → entraînement : volet supprimé', async () => {
     const h = harness();
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
-    const t = await h.events.create(INPUT, null);
+    const t = await h.events.create(INPUT, null, TEAM_INVITATION);
     const past = await coach(
       `/api/events/${t.id}`,
       json('PUT', { ...INPUT, type: 'match' }),
@@ -862,6 +942,7 @@ describe('GET /events/:id', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     const res = await coach(`/api/events/${m.id}`);
@@ -877,6 +958,7 @@ describe('GET /events/:id', () => {
     const pending = await h.events.create(
       { ...INPUT, type: 'match' },
       { requirement: REQ, validatedBy: null },
+      TEAM_INVITATION,
     );
     const { cli: official } = await loginOfficial(h, 'af1@x.fr', ['AF1']);
     const bodies: unknown[] = [];
@@ -941,6 +1023,7 @@ describe('GET /events — union des périmètres', () => {
         endsAt: '2026-09-26T15:00',
       },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const m2 = await h.events.create(
       {
@@ -951,6 +1034,7 @@ describe('GET /events — union des périmètres', () => {
         endsAt: '2026-09-27T15:00',
       },
       validated(EMPTY_REQUIREMENT),
+      TEAM_INVITATION,
     );
     const tr = await h.events.create(
       {
@@ -960,6 +1044,7 @@ describe('GET /events — union des périmètres', () => {
         endsAt: '2026-09-23T19:30',
       },
       null,
+      TEAM_INVITATION,
     );
     return { m1, m2, tr };
   }
@@ -1073,6 +1158,7 @@ describe('GET /events — union des périmètres', () => {
         endsAt: '2026-09-23T17:00',
       },
       { requirement: REQ, validatedBy: null },
+      TEAM_INVITATION,
     );
     const q = '/api/events?from=2026-09-01&to=2026-09-30';
     const { cli: official } = await loginOfficial(h, 'af1@x.fr', ['AF1']);
@@ -1114,8 +1200,13 @@ describe('GET /events/:id/officiels', () => {
         endsAt: '2026-09-26T15:00',
       },
       validated(REQ),
+      TEAM_INVITATION,
     );
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
+    const tr = await h.events.create(
+      { ...INPUT, teamId: 't1' },
+      null,
+      TEAM_INVITATION,
+    );
     const { cli: off, id } = await loginOfficial(h, 'o@x.fr', ['AF1']);
     const { cli: other } = await loginOfficial(h, 'p@x.fr', ['SF1']);
     h.db.officialResponses.push({
@@ -1169,6 +1260,7 @@ describe('PUT / DELETE /events — match verrouillé', () => {
         endsAt: '2026-09-26T15:00',
       },
       validated(REQ),
+      TEAM_INVITATION,
     );
     h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at =
       '2026-09-22T16:42:00.000Z';
@@ -1230,6 +1322,7 @@ describe('PUT / DELETE /events — match verrouillé', () => {
         endsAt: '2026-09-26T15:00',
       },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const { cli: off } = await loginOfficial(h, 'o@x.fr', ['AF1']);
     expect(
@@ -1267,6 +1360,7 @@ describe('PUT /events/:id/officiels/reponse', () => {
         endsAt: `${startsAt.slice(0, 10)}T15:00`,
       },
       validated(REQ),
+      TEAM_INVITATION,
     );
   }
   const respond = (
@@ -1320,7 +1414,11 @@ describe('PUT /events/:id/officiels/reponse', () => {
   it('403 sans rôle officiel, 404 match invisible, 400 sur un entraînement, 409 verrouillé, 409 commencé', async () => {
     const h = harness();
     const m = await match(h);
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
+    const tr = await h.events.create(
+      { ...INPUT, teamId: 't1' },
+      null,
+      TEAM_INVITATION,
+    );
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     expect((await respond(coach, m.id, { response: 'absent' })).status).toBe(
       403,
@@ -1357,7 +1455,11 @@ describe('PUT /events/:id/officiels/reponse', () => {
 describe('PUT / DELETE /events/:id/officiels/verrou', () => {
   it('officiel-admin sur un entraînement (invisible pour lui) : 404 comme un id inexistant, pas d’oracle', async () => {
     const h = harness();
-    const tr = await h.events.create({ ...INPUT, teamId: 't1' }, null);
+    const tr = await h.events.create(
+      { ...INPUT, teamId: 't1' },
+      null,
+      TEAM_INVITATION,
+    );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     for (const init of [
       json('PUT', { retained: { arbitre: [], scoreur: [] } }),
@@ -1404,6 +1506,7 @@ describe('PUT / DELETE /events/:id/officiels/verrou', () => {
         arbitre: { count: 1, minLevel: 1 },
         scoreur: { count: 1, minLevel: 2 },
       }),
+      TEAM_INVITATION,
     );
     const a = await loginOfficial(h, 'a@x.fr', ['AF2_B']);
     const b = await loginOfficial(h, 'b@x.fr', ['AF1']);
@@ -1507,6 +1610,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     const pending = await h.events.create(
       { ...INPUT, type: 'match' },
       { requirement: EMPTY_REQUIREMENT, validatedBy: null },
+      TEAM_INVITATION,
     );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     const res = await oa(
@@ -1534,6 +1638,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     const next = { ...REQ, scoreur: { count: 1, minLevel: 1 } };
@@ -1553,8 +1658,9 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
-    const t = await h.events.create(INPUT, null);
+    const t = await h.events.create(INPUT, null, TEAM_INVITATION);
     const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
     const forbidden = await coach(
       `/api/events/${m.id}/officiels/besoin`,
@@ -1591,6 +1697,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     const pending = await h.events.create(
       { ...INPUT, type: 'match' },
       { requirement: EMPTY_REQUIREMENT, validatedBy: null },
+      TEAM_INVITATION,
     );
     const oa1 = await loginAs(h, 'oa1@x.fr', ['officiel-admin']);
     const oa2 = await loginAs(h, 'oa2@x.fr', ['officiel-admin']);
@@ -1630,6 +1737,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match' },
       validated(REQ),
+      TEAM_INVITATION,
     );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     const original = EventRepository.prototype.validateOfficials;
@@ -1659,6 +1767,7 @@ describe('PUT /events/:id/officiels/besoin (DF-010)', () => {
       const gone = await h.events.create(
         { ...INPUT, type: 'match' },
         validated(REQ),
+        TEAM_INVITATION,
       );
       spy.mockImplementationOnce(async function (
         this: EventRepository,
@@ -1698,6 +1807,7 @@ describe('volet à valider — verrou et réponse refusés', () => {
         endsAt: '2027-01-10T17:00',
       },
       { requirement: REQ, validatedBy: null },
+      TEAM_INVITATION,
     );
     const oa = await loginAs(h, 'oa@x.fr', ['officiel-admin']);
     const lock = await oa(
@@ -1747,6 +1857,7 @@ describe('diplômes périmés', () => {
     const m = await h.events.create(
       { ...INPUT, type: 'match', ...FUTURE },
       validated(ONE_UMPIRE),
+      TEAM_INVITATION,
     );
     const a = await loginOfficial(h, 'a@x.fr', []);
     await h.users.replaceDiplomas(a.id, [
@@ -1895,7 +2006,7 @@ describe('marqueur privé — POST / PUT /events (DF-014, DT-051)', () => {
       startsAt: '2026-09-26T13:00',
       endsAt: '2026-09-26T15:00',
     };
-    const m = await h.events.create(match, validated(REQ));
+    const m = await h.events.create(match, validated(REQ), TEAM_INVITATION);
     h.db.matchOfficials.find((r) => r.event_id === m.id)!.locked_at =
       '2026-09-22T16:42:00.000Z';
     const res = await admin(

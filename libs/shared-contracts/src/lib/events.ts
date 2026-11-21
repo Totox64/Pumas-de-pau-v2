@@ -12,6 +12,11 @@
  * - the domain error codes (DT-027).
  */
 
+import type {
+  EventInvitationDto,
+  InviteesMode,
+  ResponsesChoice,
+} from './attendance';
 import {
   parseRequirement,
   type MatchOfficialsSummaryDto,
@@ -56,6 +61,8 @@ interface EventBase {
   readonly isPrivate: boolean;
   /** Series of a training session (DF-016); `null` outside a series, always on a match. */
   readonly seriesId: string | null;
+  /** When the invitees are convoked, and the state of that cycle. */
+  readonly invitation: EventInvitationDto;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -136,6 +143,14 @@ interface EventInputBase {
    * existing value on update (DT-051).
    */
   readonly isPrivate?: boolean;
+  /** Days before the start the invitation goes out; absent -> 7 on creation, unchanged on update. */
+  readonly inviteLeadDays?: number;
+  /** Who is invited; absent -> unchanged (`team` on creation). */
+  readonly inviteesMode?: InviteesMode;
+  /** Invited players in `selection` mode. */
+  readonly inviteeIds?: readonly string[];
+  /** On update: keep or reset the answers; absent -> keep. */
+  readonly responses?: ResponsesChoice;
 }
 
 /**

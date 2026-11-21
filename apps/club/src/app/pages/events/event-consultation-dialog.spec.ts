@@ -18,6 +18,7 @@ import {
   type EventListItemDto,
   type MatchOfficialsDetailDto,
   type OfficialCandidateDto,
+  plannedInvitation,
 } from '@pumas/shared-contracts';
 import {
   clickDialogMenuAction,
@@ -70,6 +71,7 @@ const MATCH: EventListItemDto = {
     notes: null,
     isPrivate: false,
     seriesId: null,
+    invitation: plannedInvitation('2026-09-26T14:00'),
     officials: REQ,
     locked: false,
     lockedAt: null,

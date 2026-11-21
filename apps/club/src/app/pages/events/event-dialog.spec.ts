@@ -20,6 +20,7 @@ import {
   EVENT_TEXT_MAX,
   type EventDto,
   type EventTeamDto,
+  plannedInvitation,
 } from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -78,6 +79,7 @@ const EVENT: EventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -253,6 +255,7 @@ describe('EventDialog — série à la création', () => {
     });
     const series = {
       seriesId: 's1',
+      invitation: plannedInvitation('2026-09-02T18:00'),
       count: 87,
       firstStartsAt: '2026-09-02T18:00',
       lastStartsAt: '2027-06-30T18:00',
@@ -335,6 +338,7 @@ describe('EventDialog — modifier une séance de série', () => {
     notes: null,
     isPrivate: false,
     seriesId: 's1',
+    invitation: plannedInvitation('2027-01-13T18:00'),
     createdAt: '',
     updatedAt: '',
   };
@@ -1060,6 +1064,7 @@ describe('EventDialog — volet officiels (DF-010)', () => {
       notes: null,
       isPrivate: false,
       seriesId: null,
+      invitation: plannedInvitation('2026-09-26T13:00'),
       createdAt: '',
       updatedAt: '',
     };

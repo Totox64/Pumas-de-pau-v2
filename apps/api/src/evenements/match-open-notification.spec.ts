@@ -1,3 +1,4 @@
+import { plannedInvitation } from '@pumas/shared-contracts';
 import {
   afterEach,
   beforeEach,
@@ -33,6 +34,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T14:00'),
   officials: {
     arbitre: { count: 1, minLevel: 2 },
     scoreur: { count: 0, minLevel: null },

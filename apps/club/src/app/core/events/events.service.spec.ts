@@ -8,6 +8,7 @@ import {
   EMPTY_REQUIREMENT,
   type EventDto,
   type EventInput,
+  plannedInvitation,
 } from '@pumas/shared-contracts';
 import { EventsService } from './events.service';
 
@@ -23,6 +24,7 @@ const EVENT: EventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -247,6 +249,7 @@ describe('EventsService', () => {
     const input = { ...SESSION, weekdays: [1, 3], until: '2027-06-30' };
     const series = {
       seriesId: 's1',
+      invitation: plannedInvitation('2026-09-02T18:00'),
       count: 87,
       firstStartsAt: '2026-09-02T18:00',
       lastStartsAt: '2027-06-30T18:00',
