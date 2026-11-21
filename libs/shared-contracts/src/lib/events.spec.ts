@@ -190,8 +190,19 @@ describe('eventsUrl', () => {
     );
     expect(EVENTS_QUERY_PARAMS).toEqual({
       event: 'evenement',
+      tab: 'onglet',
       staffing: 'effectif',
+      answer: 'reponse',
     });
+  });
+  it('lien vers un onglet et vers les réponses attendues', () => {
+    expect(eventsUrl({ eventId: 'e1', tab: 'presences' })).toBe(
+      '/evenements?evenement=e1&onglet=presences',
+    );
+    expect(eventsUrl({ eventId: 'e1' })).toBe('/evenements?evenement=e1');
+    expect(eventsUrl({ toAnswer: true })).toBe(
+      '/evenements?reponse=a-repondre',
+    );
   });
   it('encode un id contenant des caractères réservés', () => {
     expect(eventsUrl({ eventId: 'a b&c' })).toBe(
