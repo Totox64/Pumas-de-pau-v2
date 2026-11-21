@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { HOSTNAME, LOCAL_CLUB_URL } from '../../club-url';
+import { LOCAL_CLUB_URL } from '@pumas/shared-contracts';
+import { HOSTNAME } from '../../club-url';
 import {
   DEFAULT_NAV_ENTRIES,
   NAV_ENTRIES,
@@ -107,14 +108,13 @@ describe('SiteHeader (en-tête)', () => {
     expect(active[0].textContent?.trim()).toBe('Calendrier');
   });
 
-  it('avec les entrées par défaut, le menu est visible : Accueil, Calendrier, Inscription, Boutique puis Partenaires', () => {
+  it('avec les entrées par défaut, le menu est visible : Accueil, Calendrier, Inscription puis Partenaires', () => {
     const { el } = render({ entries: [...DEFAULT_NAV_ENTRIES] });
     const links = el.querySelectorAll('nav[aria-label="Menu principal"] a');
     expect(Array.from(links).map((a) => a.textContent?.trim())).toEqual([
       'Accueil',
       'Calendrier',
       'Inscription',
-      'Boutique',
       'Partenaires',
     ]);
     expect(el.querySelector('button[data-testid="nav-toggle"]')).toBeTruthy();

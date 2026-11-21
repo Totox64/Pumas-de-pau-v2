@@ -1,7 +1,7 @@
+import { reflectComponentType } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { environment } from '../../../environments/environment';
-import { environment as deployedEnvironment } from '../../../environments/environment.prod';
 import { HelloAssoEmbed } from './helloasso-embed';
+import { HELLOASSO_SANDBOX } from './sandbox';
 
 const WIDGET =
   'https://www.helloasso.com/associations/pumas-de-pau/boutiques/automne/widget';
@@ -13,7 +13,16 @@ const SANDBOX_WIDGET =
 describe('HelloAssoEmbed', () => {
   let fixture: ComponentFixture<HelloAssoEmbed>;
 
-  function render(widgetUrl: string, frameTitle = 'Boutique HelloAsso'): void {
+  function render(
+    widgetUrl: string,
+    frameTitle = 'Boutique HelloAsso',
+    sandbox?: boolean,
+  ): void {
+    if (sandbox !== undefined) {
+      TestBed.configureTestingModule({
+        providers: [{ provide: HELLOASSO_SANDBOX, useValue: sandbox }],
+      });
+    }
     fixture = TestBed.createComponent(HelloAssoEmbed);
     fixture.componentRef.setInput('widgetUrl', widgetUrl);
     fixture.componentRef.setInput('frameTitle', frameTitle);
@@ -62,23 +71,21 @@ describe('HelloAssoEmbed', () => {
   });
 
   describe('hôte sandbox', () => {
-    const devFlag = environment.helloAssoSandbox;
-
-    afterEach(() => {
-      environment.helloAssoSandbox = devFlag;
-    });
-
-    it('ng serve l’accepte', () => {
-      render(SANDBOX_WIDGET);
+    it('sandbox acceptée (ng serve) : iframe', () => {
+      render(SANDBOX_WIDGET, 'Boutique HelloAsso', true);
       expect(frames()[0]?.getAttribute('src')).toBe(SANDBOX_WIDGET);
     });
 
-    it('le build déployé le refuse (aucune iframe)', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
-      expect(environment.helloAssoSandbox).toBe(false);
+    it('par défaut (build déployé) : aucune iframe', () => {
       render(SANDBOX_WIDGET);
       expect(frames()).toHaveLength(0);
     });
+  });
+
+  it('se déclare sous le sélecteur pumas-helloasso-embed', () => {
+    expect(reflectComponentType(HelloAssoEmbed)?.selector).toBe(
+      'pumas-helloasso-embed',
+    );
   });
 
   it.each([

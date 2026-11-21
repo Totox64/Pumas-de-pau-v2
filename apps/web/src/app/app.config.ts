@@ -11,6 +11,8 @@ import {
   provideRouter,
   withInMemoryScrolling,
 } from '@angular/router';
+import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
+import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { COMPACT_MEDIA_QUERY } from './shared/compact-query';
@@ -44,5 +46,7 @@ export const appConfig: ApplicationConfig = {
     }),
     provideBrandIcons(),
     provideHttpClient(withFetch()),
+    // Sandbox HelloAsso host framed under `ng serve` only (DT-055, DT-063).
+    { provide: HELLOASSO_SANDBOX, useValue: environment.helloAssoSandbox },
   ],
 };

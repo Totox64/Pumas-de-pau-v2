@@ -91,10 +91,11 @@ export class App {
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /** Events screen: any role. Such an account lands on it from `/` (DF-013). */
-  protected readonly canSeeEvents = computed(
-    () => this.auth.roles().length > 0,
-  );
+  /**
+   * Events and shop screens: any role. Such an account lands on the events
+   * from `/` (DF-013).
+   */
+  protected readonly hasAnyRole = computed(() => this.auth.roles().length > 0);
 
   /**
    * At least one navigation entry is visible: otherwise the navigation block
@@ -102,7 +103,7 @@ export class App {
    * without a role).
    */
   protected readonly hasNavigation = computed(
-    () => this.canSeeEvents() || this.isBureauAdmin() || this.isOfficialAdmin(),
+    () => this.hasAnyRole() || this.isBureauAdmin() || this.isOfficialAdmin(),
   );
 
   /** URL of the current page, updated after every navigation. */

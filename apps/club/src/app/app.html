@@ -21,7 +21,7 @@
 
     @if (hasNavigation()) {
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-      @if (canSeeEvents()) {
+      @if (hasAnyRole()) {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -31,6 +31,16 @@
         (click)="closeDrawer()"
       >
         Événements
+      </a>
+      <a
+        mat-list-item
+        routerLink="/boutique"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-shop"
+        (click)="closeDrawer()"
+      >
+        Boutique
       </a>
       } @if (isBureauAdmin()) {
       <a
@@ -147,7 +157,7 @@
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
-          @if (canSeeEvents()) {
+          @if (hasAnyRole()) {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
@@ -156,6 +166,15 @@
             data-testid="nav-events"
           >
             Événements
+          </a>
+          <a
+            routerLink="/boutique"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-shop"
+          >
+            Boutique
           </a>
           } @if (isBureauAdmin()) {
           <a

@@ -1,3 +1,4 @@
+import { environment as devEnvironment } from './environment';
 import { environment } from './environment.prod';
 
 /**
@@ -14,5 +15,12 @@ describe('environment.prod', () => {
 
   it("pointe l'API sous `/api` (same-origin, DT-024)", () => {
     expect(environment.apiBaseUrl).toBe('/api');
+  });
+});
+
+describe('sandbox HelloAsso (DT-055, DT-063)', () => {
+  it('refusée par le build déployé, acceptée par ng serve', () => {
+    expect(environment.helloAssoSandbox).toBe(false);
+    expect(devEnvironment.helloAssoSandbox).toBe(true);
   });
 });

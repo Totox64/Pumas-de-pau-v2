@@ -1,5 +1,5 @@
-import { clubToday } from '@pumas/shared-contracts';
-import { dayPhrase } from './event-format';
+import { formatDayPhrase } from './calendar';
+import { clubToday } from './club-time';
 
 /**
  * Last club day still open before a sales end, for use inside a sentence:
@@ -7,6 +7,7 @@ import { dayPhrase } from './event-format';
  * sharp (club time) gives the day before. `RangeError` on an unreadable date.
  */
 export function lastOpenDayPhrase(salesEndAt: string): string {
-  const lastOpenInstant = new Date(Date.parse(salesEndAt) - 1);
-  return dayPhrase(clubToday(lastOpenInstant));
+  const end = Date.parse(salesEndAt);
+  if (Number.isNaN(end)) throw new RangeError('unreadable sales end');
+  return formatDayPhrase(clubToday(new Date(end - 1)));
 }

@@ -21,8 +21,9 @@ import { roleGuard } from './core/auth/role.guard';
  *   setting): logged-in users (`authGuard`, no role required).
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
  *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
- *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
- *   any role (a list, aligned with `requireAnyRole` on the API),
+ *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` and
+ *   `/boutique` need any role (a list, aligned with `requireAnyRole` on the
+ *   API),
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
@@ -116,6 +117,14 @@ export const appRoutes: Route[] = [
     title: 'Événements',
     canActivate: [roleGuard(ROLES)],
     loadComponent: () => import('./pages/events/events').then((m) => m.Events),
+  },
+  {
+    // The club's HelloAsso shop (DF-018), open to any role like the events,
+    // aligned with `requireAnyRole` on the API.
+    path: 'boutique',
+    title: 'Boutique',
+    canActivate: [roleGuard(ROLES)],
+    loadComponent: () => import('./pages/shop/shop').then((m) => m.Shop),
   },
   {
     path: 'bureau-admin',

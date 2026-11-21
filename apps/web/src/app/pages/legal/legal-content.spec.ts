@@ -97,21 +97,22 @@ describe('contenus légaux', () => {
     expect(list?.items[1]).toContain('navigateur');
   });
 
-  it('la date de mise à jour de la politique est le 11 novembre 2026', () => {
-    expect(PRIVACY_POLICY.updatedOn).toBe('11 novembre 2026');
+  it('la date de mise à jour de la politique est le 21 novembre 2026', () => {
+    expect(PRIVACY_POLICY.updatedOn).toBe('21 novembre 2026');
   });
 
-  it('le site vitrine déclare la boutique HelloAsso : responsable de traitement, politique et cookies', () => {
+  it('le site vitrine déclare les seuls formulaires d’inscription HelloAsso, sans boutique', () => {
     const vitrine = PRIVACY_POLICY.sections.find(
       (s) => s.id === 'site-vitrine',
     );
     const text = flatText({ ...PRIVACY_POLICY, sections: [vitrine!] });
-    expect(text).toContain('Boutique');
+    expect(text).toContain('La page Inscription');
     expect(text).toContain('HelloAsso (France)');
     expect(text).toContain('responsable de traitement');
-    expect(text).toContain('la commande et le paiement');
     expect(text).toContain("le site vitrine n'en reçoit aucune");
     expect(text).toContain('cookies');
+    expect(text).not.toContain('Boutique');
+    expect(text).not.toContain('boutique');
     expect(
       segments({ ...PRIVACY_POLICY, sections: [vitrine!] }),
     ).toContainEqual({
@@ -122,27 +123,48 @@ describe('contenus légaux', () => {
     });
   });
 
-  it('la section cookies mentionne HelloAsso pour les pages Inscription et Boutique', () => {
+  it('l’espace club déclare sa boutique HelloAsso : responsable de traitement, politique, rien reçu', () => {
+    const club = PRIVACY_POLICY.sections.find(
+      (s) => s.id === 'donnees-espace-club',
+    );
+    const text = flatText({ ...PRIVACY_POLICY, sections: [club!] });
+    expect(text).toContain("La page Boutique de l'espace club");
+    expect(text).toContain('HelloAsso (France)');
+    expect(text).toContain('responsable de traitement');
+    expect(text).toContain('la commande et le paiement');
+    expect(text).toContain("l'espace club n'en reçoit aucune");
+    expect(segments({ ...PRIVACY_POLICY, sections: [club!] })).toContainEqual({
+      link: {
+        href: 'https://www.helloasso.com/confidentialite',
+        label: 'politique de confidentialité',
+      },
+    });
+  });
+
+  it('la section cookies mentionne HelloAsso pour Inscription (vitrine) et Boutique (espace club)', () => {
     const cookies = PRIVACY_POLICY.sections.find((s) => s.id === 'cookies');
     const text = flatText({ ...PRIVACY_POLICY, sections: [cookies!] });
     expect(text).toContain('HelloAsso');
-    expect(text).toContain('Inscription et Boutique');
+    expect(text).toContain(
+      "la page Inscription du site vitrine et la page Boutique de l'espace club",
+    );
   });
 
-  it('les mentions HelloAsso ne sont pas dupliquées par page', () => {
-    const vitrine = PRIVACY_POLICY.sections.find(
-      (s) => s.id === 'site-vitrine',
-    );
-    const helloAssoParagraphs =
-      vitrine?.blocks.filter(
-        (b) =>
-          b.kind === 'paragraph' &&
-          b.segments.some(
-            (g) => typeof g === 'string' && g.includes('HelloAsso'),
-          ),
-      ) ?? [];
-    expect(helloAssoParagraphs).toHaveLength(1);
-  });
+  it.each(['site-vitrine', 'donnees-espace-club'])(
+    'les mentions HelloAsso ne sont pas dupliquées dans la section %s',
+    (id) => {
+      const section = PRIVACY_POLICY.sections.find((s) => s.id === id);
+      const helloAssoParagraphs =
+        section?.blocks.filter(
+          (b) =>
+            b.kind === 'paragraph' &&
+            b.segments.some(
+              (g) => typeof g === 'string' && g.includes('HelloAsso'),
+            ),
+        ) ?? [];
+      expect(helloAssoParagraphs).toHaveLength(1);
+    },
+  );
 
   it('la messagerie du club est déclarée à part : Gmail hors UE, transferts sous DPF ou clauses contractuelles types, base légale déclarée', () => {
     const text = flatText(PRIVACY_POLICY);

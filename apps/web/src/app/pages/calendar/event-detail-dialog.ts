@@ -8,10 +8,11 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import {
   dateOf,
+  formatDayPhrase,
   typeLabel,
   type PublicEventDto,
 } from '@pumas/shared-contracts';
-import { dayPhrase, timeRange } from '../../shared/event-format';
+import { timeRange } from '../../shared/event-format';
 
 const TITLE_ID = 'event-detail-title';
 const PANEL_CLASS = 'event-detail-panel';
@@ -57,5 +58,5 @@ export class EventDetailDialog {
   protected readonly event = inject<PublicEventDto>(MAT_DIALOG_DATA);
   protected readonly titleId = TITLE_ID;
   protected readonly typeLabel = typeLabel;
-  protected readonly when = `${dayPhrase(dateOf(this.event.startsAt))} · ${timeRange(this.event.startsAt, this.event.endsAt)}`;
+  protected readonly when = `${formatDayPhrase(dateOf(this.event.startsAt))} · ${timeRange(this.event.startsAt, this.event.endsAt)}`;
 }

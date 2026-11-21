@@ -39,7 +39,7 @@ import type { SessionData } from './auth/session';
  *   DT-057). **Worker secrets per environment** (`wrangler secret put
  *   HELLOASSO_CLIENT_ID --env <dev|staging>`, same for the secret,
  *   `.dev.vars` locally), never in `[env.*.vars]`. Optional: when absent
- *   `GET /api/public/registration` and `GET /api/public/shop` answer 503
+ *   `GET /api/public/registration` and `GET /api/shop` answer 503
  *   "not configured".
  * - `HELLOASSO_ORGANIZATION_SLUG` → public slug of the club on HelloAsso.
  *   Not secret: `[vars]`.

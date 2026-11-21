@@ -2,7 +2,7 @@ import { LegalDocument } from './legal-content';
 
 export const PRIVACY_POLICY: LegalDocument = {
   heading: 'Politique de confidentialité',
-  updatedOn: '11 novembre 2026',
+  updatedOn: '21 novembre 2026',
   sections: [
     {
       id: 'responsable',
@@ -37,7 +37,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            "La page Inscription affiche les formulaires d'adhésion du club et la page Boutique sa boutique en ligne, tous fournis par HelloAsso (France). Les informations que vous y saisissez et votre paiement sont traités par HelloAsso, responsable de traitement pour l'adhésion, la commande et le paiement, selon sa propre ",
+            "La page Inscription affiche les formulaires d'adhésion du club, fournis par HelloAsso (France). Les informations que vous y saisissez et votre paiement sont traités par HelloAsso, responsable de traitement pour l'adhésion et le paiement, selon sa propre ",
             {
               link: {
                 href: 'https://www.helloasso.com/confidentialite',
@@ -80,6 +80,19 @@ export const PRIVACY_POLICY: LegalDocument = {
             'Abonnements aux notifications.',
           ],
         },
+        {
+          kind: 'paragraph',
+          segments: [
+            "La page Boutique de l'espace club affiche la boutique en ligne du club, fournie par HelloAsso (France). Votre commande et votre paiement y sont traités par HelloAsso, responsable de traitement pour la commande et le paiement, selon sa propre ",
+            {
+              link: {
+                href: 'https://www.helloasso.com/confidentialite',
+                label: 'politique de confidentialité',
+              },
+            },
+            " ; l'espace club n'en reçoit aucune.",
+          ],
+        },
       ],
     },
     {
@@ -107,7 +120,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         {
           kind: 'paragraph',
           segments: [
-            'Sur les pages Inscription et Boutique du site vitrine, HelloAsso peut déposer ses propres cookies dans ses formulaires, régis par sa politique de confidentialité.',
+            "Sur la page Inscription du site vitrine et la page Boutique de l'espace club, HelloAsso peut déposer ses propres cookies dans ses formulaires, régis par sa politique de confidentialité.",
           ],
         },
       ],

@@ -1,8 +1,6 @@
-<section class="shop">
-  <h1 class="shop__title">Boutique</h1>
-
+<app-page heading="Boutique">
   @let current = state();
-  <div class="shop__body" [attr.aria-busy]="current.kind === 'loading'">
+  <div class="shop" [attr.aria-busy]="current.kind === 'loading'">
     @switch (current.kind) { @case ('loading') {
     <div
       class="shop__skeleton shop__skeleton--campaign"
@@ -25,36 +23,36 @@
       }
     </div>
 
-    <div class="shop__store">
-      <div class="shop__frame">
-        <app-helloasso-embed
-          [widgetUrl]="current.shop.widgetUrl"
-          frameTitle="Boutique HelloAsso"
-        />
-      </div>
+    <div class="shop__frame">
+      <pumas-helloasso-embed
+        [widgetUrl]="current.shop.widgetUrl"
+        frameTitle="Boutique HelloAsso"
+      />
+    </div>
+
+    <div class="shop__links">
       @if (current.linkUrl; as linkUrl) {
       <a
-        class="shop__fallback"
+        class="shop__link"
         [href]="linkUrl"
         target="_blank"
         rel="noopener noreferrer"
         >Ouvrir la boutique sur HelloAsso<mat-icon>open_in_new</mat-icon></a
       >
       }
+      <a
+        class="shop__link"
+        [href]="privacyUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Politique de confidentialité<mat-icon>open_in_new</mat-icon></a
+      >
     </div>
     } @default { @let notice = notices[current.kind];
     <div class="shop__notice">
       <mat-icon class="shop__notice-icon">{{ notice.icon }}</mat-icon>
-      <div class="shop__notice-text">
-        <p class="shop__message">{{ notice.message }}</p>
-        @if (email) {
-        <p class="shop__contact">
-          Pour toute question, écrivez-nous à
-          <a [href]="'mailto:' + email">{{ email }}</a>
-        </p>
-        }
-      </div>
+      <p class="shop__message">{{ notice.message }}</p>
     </div>
     } }
   </div>
-</section>
+</app-page>

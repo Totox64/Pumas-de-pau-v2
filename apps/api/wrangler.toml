@@ -56,7 +56,7 @@ compatibility_date = "2026-08-16"
 #      wrangler secret put HELLOASSO_CLIENT_ID --env <dev|staging>
 #      wrangler secret put HELLOASSO_CLIENT_SECRET --env <dev|staging>
 #    En local : apps/api/.dev.vars (gitignore). Absents, GET
-#    /api/public/registration et GET /api/public/shop repondent 503 « non
+#    /api/public/registration et GET /api/shop repondent 503 « non
 #    configure ». Le slug de l'organisation et l'origine de l'API sont
 #    publics : ils vont en [vars].
 #    Seule l'origine d'API HelloAsso de production (https://api.helloasso.com)

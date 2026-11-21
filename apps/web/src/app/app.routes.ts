@@ -21,12 +21,6 @@ export const appRoutes: Route[] = [
       ),
   },
   {
-    path: 'boutique',
-    title: 'Boutique',
-    loadComponent: () =>
-      import('./pages/shop/shop-page').then((m) => m.ShopPage),
-  },
-  {
     path: 'partenaires',
     title: 'Partenaires',
     loadComponent: () =>

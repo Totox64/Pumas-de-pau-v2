@@ -1,4 +1,4 @@
-import { lastOpenDayPhrase } from '../../shared/sales-end-day';
+import { lastOpenDayPhrase } from '@pumas/shared-contracts';
 
 /**
  * "Commandes ouvertes jusqu'au dimanche 29 novembre 2026" (last club day

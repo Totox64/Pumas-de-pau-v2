@@ -9,7 +9,6 @@ export const DEFAULT_NAV_ENTRIES: readonly NavEntry[] = [
   { label: 'Accueil', path: '/' },
   { label: 'Calendrier', path: '/calendrier' },
   { label: 'Inscription', path: '/inscription' },
-  { label: 'Boutique', path: '/boutique' },
   { label: 'Partenaires', path: '/partenaires' },
 ];
 

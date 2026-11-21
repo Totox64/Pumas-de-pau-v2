@@ -329,23 +329,24 @@ pas l'historique du raisonnement.
 - **Impact** : le bureau publie un formulaire pour ouvrir les inscriptions et le ferme ou le
   dépublie pour les clore ; un ancien formulaire resté ouvert devient un choix de plus.
 
-### [DF-018] Boutique de la vitrine : relais de la boutique HelloAsso en cours
-- 2026-11-11 · actée · liens : DF-001, DF-017, DT-006, DT-055, DT-057 · arbitrage humain
-- **Décision** : la page `/boutique` de la vitrine affiche, intégrée dans la page, la
-  boutique en ligne HelloAsso publique et ouverte du club, détectée automatiquement ;
-  si plusieurs sont ouvertes, la plus récente seule. Autour : son titre HelloAsso, la
-  date de fin des ventes si elle est saisie, un lien de secours vers HelloAsso. Aucune
-  boutique ouverte : message et contact, la page reste au menu. Accès par l'entrée de
-  menu « Boutique » seule, après « Inscription » (DF-017).
-- **Pourquoi** : le club vend par campagnes sur HelloAsso ; le visiteur commande sans
-  quitter le site et le bureau n'a rien à régler côté site (DF-001).
-- **Écarté** : catalogue, panier ou paiement maison (commandes et paiements à
-  stocker) ; texte du club, guide des tailles, photos du site (rédigés dans
-  HelloAsso) ; choix entre boutiques ; appel à l'action sur l'accueil ; réglage dans
-  l'espace club.
-- **Impact** : le bureau publie sa boutique (état « Public », dates de vente) pour
-  l'ouvrir sur le site, reprise dans l'heure ; une nouvelle boutique publique
-  remplace la précédente sur le site.
+### [DF-018] Boutique de l'espace club : relais de la boutique HelloAsso en cours
+- 2026-11-11 · actée (révisée 2026-11-21) · liens : DF-001, DF-017, DT-006, DT-055, DT-057, DT-063 · arbitrage humain
+- **Décision** : la page `/boutique` de l'espace club, ouverte à tout compte portant au
+  moins un rôle (comme Événements), affiche intégrée dès l'ouverture la boutique en ligne
+  HelloAsso publique et ouverte du club, détectée automatiquement ; si plusieurs sont
+  ouvertes, la plus récente seule. Autour : son titre HelloAsso, la date de fin des ventes
+  si elle est saisie, un lien de secours vers HelloAsso et un lien vers la politique de
+  confidentialité de la vitrine. Fermée ou indisponible : le message seul. Entrée
+  « Boutique » de la navigation, juste après « Événements ». La vitrine n'a pas de boutique.
+- **Pourquoi** : le matériel se remet en main propre au club ; la vente se limite aux
+  comptes validés par le bureau, qui commandent sans quitter l'application (DF-001).
+- **Écarté** : boutique sur la vitrine (commandes du monde entier, sans adresse de
+  remise) ; bouton vers HelloAsso sans iframe (le bénévole quitte l'application) ;
+  boutique HelloAsso « Privé » ; rôle dédié ; catalogue, panier ou paiement maison ;
+  réglage dans l'espace club.
+- **Impact** : la boutique reste commandable par qui trouve sa page sur helloasso.com
+  (risque accepté) ; le bureau publie sa boutique (état « Public », dates de vente),
+  reprise dans l'heure ; une nouvelle boutique publique remplace la précédente.
 
 ### [DF-019] Partenaires de la vitrine : logos en deux groupes et appel à devenir partenaire
 - 2026-11-12 · actée · liens : DF-001, DF-017, DT-006, DT-007, DT-056, DT-058 · arbitrage humain

@@ -5,9 +5,11 @@ import {
   formatDayLong,
   formatDayMonth,
   formatDayMonthYear,
+  formatDayPhrase,
   formatDayRange,
   formatDayShort,
   formatDayShortYear,
+  formatDayTitle,
   formatMonthTitle,
   monthBounds,
   monthCells,
@@ -82,5 +84,22 @@ describe('calendrier — libellés', () => {
       name: 'Septembre',
       year: '2026',
     });
+  });
+});
+
+describe('formatDayTitle / formatDayPhrase', () => {
+  it('formatDayTitle : jour capitalisé, sans année', () => {
+    expect(formatDayTitle('2026-11-12')).toBe('Jeudi 12 novembre');
+  });
+
+  it('formatDayTitle : le 1er du mois prend son ordinal, pas les 11 et 21', () => {
+    expect(formatDayTitle('2026-12-01')).toBe('Mardi 1er décembre');
+    expect(formatDayTitle('2026-12-11')).toBe('Vendredi 11 décembre');
+    expect(formatDayTitle('2026-12-21')).toBe('Lundi 21 décembre');
+  });
+
+  it('formatDayPhrase : en minuscule, avec l’année', () => {
+    expect(formatDayPhrase('2026-11-08')).toBe('dimanche 8 novembre 2026');
+    expect(formatDayPhrase('2026-12-01')).toBe('mardi 1er décembre 2026');
   });
 });
