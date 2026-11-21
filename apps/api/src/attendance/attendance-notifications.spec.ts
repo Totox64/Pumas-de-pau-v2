@@ -296,7 +296,7 @@ describe('envoi', () => {
     person('p1');
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(h.env.DB, 'prepare').mockImplementation(() => {
-      throw new Error('boom p1');
+      throw new Error(`boom p1 ${REF.id}`);
     });
     await expect(
       sendAttendanceNotifications(h.env, [
@@ -304,7 +304,13 @@ describe('envoi', () => {
       ]),
     ).resolves.toBeUndefined();
     expect(err).toHaveBeenCalled();
-    expect(JSON.stringify(err.mock.calls.map((c) => c[0]))).not.toContain('p1');
+    const logged = JSON.stringify(
+      err.mock.calls.map((c) =>
+        c.map((a) => (a instanceof Error ? a.message : a)),
+      ),
+    );
+    expect(logged).not.toContain('p1');
+    expect(logged).not.toContain(REF.id);
     err.mockRestore();
   });
 

@@ -237,9 +237,13 @@ export async function sendAttendanceNotifications(
     );
     if (enqueued > 0 && options.drain) await drainOutbox(env);
   } catch (cause) {
-    console.error('push-presences: envoi en échec', cause);
+    console.error('push-presences: envoi en échec', errorKind(cause));
   }
 }
+
+/** Error class only: a raw cause may quote account or event ids (RGPD). */
+const errorKind = (cause: unknown): string =>
+  cause instanceof Error ? cause.name : typeof cause;
 
 /**
  * A guest turned absent: the coaches of the team (role coach and team among
@@ -275,6 +279,6 @@ export async function notifyWithdrawal(
     );
     if (enqueued > 0) await drainOutbox(env);
   } catch (cause) {
-    console.error('push-desistement: envoi en échec', cause);
+    console.error('push-desistement: envoi en échec', errorKind(cause));
   }
 }

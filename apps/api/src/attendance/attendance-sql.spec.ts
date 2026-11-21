@@ -324,6 +324,55 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
     expect(rowsOfEvent('old')).toHaveLength(1);
   });
 
+  it('replaceSeriesInvitees en mode équipe garde les états, retire les lignes vides, épargne lancées et figées', async () => {
+    account('a');
+    account('b');
+    event('next', {
+      series: 's',
+      startsAt: '2030-05-15T18:00',
+      mode: 'selection',
+    });
+    invitee('next', 'a', 'present');
+    invitee('next', 'b', null);
+    event('launched', {
+      series: 's',
+      startsAt: '2030-05-22T18:00',
+      mode: 'selection',
+      launched: '2030-05-01T10:00',
+    });
+    invitee('launched', 'b', null);
+    event('frozen', {
+      series: 's',
+      startsAt: '2030-05-29T18:00',
+      mode: 'selection',
+      frozen: '2030-05-01T10:00',
+    });
+    invitee('frozen', 'b', null);
+
+    await repo.replaceSeriesInvitees(
+      's',
+      '2030-05-08T00:00',
+      'team',
+      [],
+      '2030-05-08T10:00',
+    );
+
+    expect(rowsOfEvent('next')).toEqual([
+      { user_id: 'a', status: 'present', set_by_coach: 0 },
+    ]);
+    expect(rowsOfEvent('launched')).toHaveLength(1);
+    expect(rowsOfEvent('frozen')).toHaveLength(1);
+    expect(
+      db
+        .prepare('SELECT id, invitees_mode AS mode FROM events ORDER BY id')
+        .all(),
+    ).toEqual([
+      { id: 'frozen', mode: 'selection' },
+      { id: 'launched', mode: 'selection' },
+      { id: 'next', mode: 'team' },
+    ]);
+  });
+
   it('resetStatuses efface les réponses des évènements donnés', async () => {
     account('a');
     event('e1');

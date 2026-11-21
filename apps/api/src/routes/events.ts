@@ -300,7 +300,7 @@ function notifyAfterMatchWrite(
 }
 
 /** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
-function windowDays(from: string, to: string): number {
+export function windowDays(from: string, to: string): number {
   const utcMs = (d: string) =>
     Date.UTC(
       Number(d.slice(0, 4)),

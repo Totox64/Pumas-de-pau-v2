@@ -11,19 +11,11 @@ import { error } from '../http/responses';
 import { requireAuth } from '../middleware/auth';
 import { loadRates, rateScopes } from '../attendance/rates';
 import { resolveAccess } from '../evenements/scope';
+import { windowDays } from './events';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /** Attendance rates (DF-022): open to any role, the scope decides what is read. */
 export const attendanceRatesRoute = new Hono<AppEnv>();
-
-const DAY_MS = 86_400_000;
-
-function windowDays(from: string, to: string): number {
-  return (
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS +
-    1
-  );
-}
 
 attendanceRatesRoute.get('/presences/taux', requireAuth, async (c) => {
   const from = validLocalDate(c.req.query('from'));

@@ -136,7 +136,6 @@ describe('convocation regroupée à l’arrivée dans une équipe', () => {
   });
 
   it('le bureau qui s’attribue une équipe ne se notifie pas', async () => {
-    h.db.exec(`UPDATE user_roles SET role = 'bureau-admin' WHERE 0`);
     h.db.exec(
       `INSERT INTO user_roles (user_id, role) VALUES ('admin', 'joueur')`,
     );
@@ -146,5 +145,15 @@ describe('convocation regroupée à l’arrivée dans une équipe', () => {
       playedTeamIds: ['t1'],
     });
     expect(outbox()).toEqual([]);
+  });
+
+  it('un compte qui reçoit le rôle joueur avec une équipe déjà portée est convoqué', async () => {
+    h.seed.account({ id: 'p2', roles: [], played: ['t1'] });
+    h.seed.subscription('p2');
+    launched('e1', '2026-12-05T18:00');
+    await update('admin', 'p2', { roles: ['joueur'], playedTeamIds: ['t1'] });
+    expect(outbox()).toEqual([
+      ['p2', 'Convocation', expect.stringContaining('e1')],
+    ]);
   });
 });
