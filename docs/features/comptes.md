@@ -32,7 +32,7 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)), stockés en table de liaison `user_roles`, **sans
+Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |

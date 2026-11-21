@@ -102,7 +102,7 @@ formulaire).
 Défini dans `libs/shared-contracts/src/lib/events.ts`, implémenté dans
 `apps/api/src/routes/events.ts`, monté sous `basePath('/api')`. Toutes les
 routes exigent **au moins un rôle** (`requireAnyRole(...ROLES)`,
-[DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)) — DT-006 (autorisation côté
+[DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)) — DT-006 (autorisation côté
 serveur), DT-032 (rôles indépendants) ; les routes propres aux officiels
 (besoin, réponse, verrou) sont documentées dans [`officiels.md`](officiels.md).
 
@@ -506,7 +506,7 @@ de menu « Événements » affichée dès que le compte porte un rôle. Consomme
   (entité Matchs = événements de type `match`), [DF-007](../decisions/decisions-fonctionnelles.md#df-007-officiels--éligibilité-par-diplôme-réponse-sur-un-poste-verrouillage-par-ladmin)
   (officiels, détail dans [`officiels.md`](officiels.md)), [DF-010](../decisions/decisions-fonctionnelles.md#df-010-évènements--volets-validés-par-leur-rôle-propriétaire-volet-officiels)
   (volets validés par leur rôle propriétaire), [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
-  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)
+  (push, contenu sans titre libre), [DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)
   (événements ouverts à tout rôle, atterrissage sur `/evenements`),
   [DF-014](../decisions/decisions-fonctionnelles.md#df-014-accueil-de-la-vitrine--quatre-zones-agenda-public-sur-sept-jours)
   (agenda public, événements publics par défaut),

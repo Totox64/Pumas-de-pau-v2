@@ -525,25 +525,25 @@ courant**, pas l'historique du raisonnement.
   contraste dans `libs/theme/src/theme.spec.ts`. À confirmer : densité, accent M3.
 
 ### [DT-032] Rôles cumulables indépendants, page comptes et garde-fous admin
-- 2026-09-06 · actée (révisée 2026-10-23) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
+- 2026-09-06 · actée (révisée 2026-11-21) · liens : DF-001, DF-005, DF-006, DF-011, DF-013, DF-022, DT-005, DT-006, DT-028, DT-048 · arbitrage humain
 - **Décision** : les droits sont un **jeu de rôles indépendants** (`coach`, `officiel`,
-  `officiel-admin`, `bureau-admin`) en table `user_roles` (CHECK aligné sur le contrat) ; `hasRole`
-  = appartenance, sans hiérarchie. Équipes en `user_teams`, identité obligatoire sur `users`. API
+  `officiel-admin`, `bureau-admin`, `joueur`) en table `user_roles` (CHECK aligné sur le contrat) ;
+  `hasRole` = appartenance, sans hiérarchie. Chaque rôle porte ses équipes : `user_teams` (coachées),
+  `user_played_teams` (jouées) ; identité obligatoire sur `users`. API
   `GET/PUT/DELETE /users` (`PUT` = remplacement complet) et page `/comptes` réservées au
   `bureau-admin` ; `officiel-admin` écrit seulement `PUT /users/:id/diplomas` (comptes `officiel`,
-  `coach` ou diplômés, DF-011). Garde-fous serveur : ni auto-retrait de `bureau-admin` ni
+  `coach` ou diplômés, DF-011). Garde-fous : ni auto-retrait de `bureau-admin` ni
   auto-suppression ; jamais zéro `bureau-admin` avec accès. Changer les rôles incrémente
   `users.session_generation` dans le batch de `updateAccount`, la suppression invalide par la ligne
   absente (DT-005) : la (dés)escalade est **immédiate**.
-- **Pourquoi** : une personne cumule coach et officiel ; le cercle unique hiérarchique ne le
+- **Pourquoi** : une personne cumule coach et officiel ; le cercle hiérarchique ne le
   représentait pas et donnait au bureau des accès coach implicites.
 - **Écarté** : rôles métier + cercle dérivé (gardait la hiérarchie) ; rôle unique ; colonnes JSON
   (garde-fous hors SQL) ; un endpoint par champ.
 - **Impact** : le contrôle « dernier admin » précède l'écriture (course entre deux admins acceptée,
   volumétrie DT-005) ; lien compte ↔ fiche joueur (`player_id`) ; diplômes en `user_diplomas`,
   écrits par le seul `PUT /users/:id/diplomas`, sans invalidation de session (éligibilité lue à
-  chaque requête) ; `coach` est le seul seuil du nominatif (DF-006). Rôles figés au login (DT-005),
-  d'où l'invalidation au changement.
+  chaque requête) ; `coach` est le seul seuil du nominatif (DF-006). Rôles figés au login (DT-005).
 
 ---
 
@@ -571,7 +571,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-034] Événements sportifs : table unique typée, heure locale, périmètre par équipes
-- 2026-09-21 · actée (révisée 2026-11-11) · liens : DF-003, DF-013, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055 · arbitrage humain
+- 2026-09-21 · actée (révisée 2026-11-21) · liens : DF-003, DF-013, DF-022, DT-004, DT-006, DT-013, DT-022, DT-032, DT-042, DT-055 · arbitrage humain
 - **Décision** : table `events` unique (équipe, `type` match/entraînement, début, fin, rendez-vous,
   titre, lieu, notes), contrat `events.ts` en union discriminée sur `type`, champs de match en
   colonnes `NULL`, données d'une autre entité en **satellite 1:1** (`match_officials`). Dates en
@@ -579,10 +579,10 @@ courant**, pas l'historique du raisonnement.
   et « maintenant » = date et heure du club (Europe/Paris) partout, API comme web, via les seuls
   helpers purs du contrat (`club-time.ts`) `clubToday`/`clubNow` et `clubInstant` (heure du club →
   instant, dates HelloAsso : DT-055) ; les instants UTC affichés (verrouillage) passent par eux, en
-  heure de Paris. Accès à tout rôle (atterrissage, DF-013) ; périmètres résolus à chaque requête
-  (`resolveAccess`) et **unis** : équipes éditables (bureau → toutes, coach → `user_teams`), matchs
-  au volet officiels validé visibles par éligibilité ou réponse (officiel), tous les matchs
-  (officiel-admin) ; fenêtre `from`/`to` obligatoire ; équipe avec événements non supprimable
+  heure de Paris. Routes en `requireAuth` (atterrissage, DF-013), les écritures gardées par le
+  périmètre ; périmètres résolus à chaque requête (`resolveAccess`) et **unis** : équipes éditables
+  (bureau → toutes, coach → `user_teams`), matchs au volet officiels validé visibles par éligibilité
+  ou réponse (officiel), tous les matchs (officiel-admin), équipes jouées, équipes des enfants joueurs ; fenêtre `from`/`to` obligatoire ; équipe avec événements non supprimable
   (`409 TEAM_HAS_EVENTS`).
 - **Pourquoi** : un club raisonne en heure locale (18 h reste 18 h au changement d'heure), même sur
   un navigateur hors fuseau ; un rattachement du bureau prend effet sans reconnexion ; DT-022.
@@ -747,11 +747,11 @@ courant**, pas l'historique du raisonnement.
   Les émetteurs du volet passent par la file d'envoi push (DT-043).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DF-008, DF-009, DF-010 · arbitrage humain
+- 2026-10-11 · actée (révisée 2026-11-21) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-063, DF-008, DF-009, DF-010 · arbitrage humain
 - **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
   appareil, par `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis
   vident un premier lot dans leur `waitUntil` ; un Cron Trigger (`* * * * *`,
-  handler `scheduled`) vide le reste. Lot de 40 réclamé par échéance puis id
+  handler `scheduled`) exécute la passe des présences (DT-063) puis vide le reste. Lot de 40 réclamé par échéance puis id
   (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
   (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs
   (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/
@@ -812,7 +812,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil`
-- 2026-10-19 · actée (révisée 2026-11-14) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059, DT-062 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-11-21) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059, DT-062, DT-063 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
@@ -821,7 +821,7 @@ courant**, pas l'historique du raisonnement.
   (nouveau cookie dans le 204, ancienne clé KV supprimée) : les autres sessions sont rejetées ; le
   même lot efface la demande et le lien de réinitialisation (DT-059). Les liens d'un enfant avec
   accès devenu majeur sont filtrés à la lecture et purgés chaque heure (minute 0 UTC) par le Cron
-  existant (DT-043) ; `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
+  existant (DT-043), qui exécute aussi la passe des présences avant le vidage (DT-063) ; `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
 - **Pourquoi** : une écriture self-service ne doit jamais toucher rôles, licence ou équipes ; le
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; purge
@@ -1109,25 +1109,24 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-061] Cadre de modale unique : `DialogFrame`
-- 2026-11-15 · actée · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060 · arbitrage humain
+- 2026-11-15 · actée (révisée 2026-11-21) · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060, DT-063 · arbitrage humain
 - **Décision** : toute modale de `apps/club` est rendue par `DialogFrame`
   (`apps/club/src/app/shared/dialog/`). La barre montre au plus deux boutons
   (sortie et principal) construits depuis `DialogAction` ; les autres actions
-  vont dans le menu « Autres actions », les destructives en dernier. Une raison
+  vont dans le menu « Autres actions », les destructives en dernier. L'emplacement
+  `[appDialogTabs]` (entre en-tête et contenu) porte la barre d'onglets `app-tab-bar`. Une raison
   métier s'affiche en infobulle dans la barre et sur la ligne du menu.
-  `@typescript-eslint/no-restricted-imports` interdit les directives de mise en
-  page des modales Material hors de `shared/dialog/`.
+  `no-restricted-imports` interdit les directives de mise en page des modales Material
+  hors de `shared/dialog/`.
 - **Pourquoi** : les barres et les en-têtes divergeaient d'une modale à
-  l'autre, la barre flottait en plein écran et les barres de 3 à 5 boutons
-  cassaient.
+  l'autre ; la barre flottait en plein écran, celles de 3 à 5 boutons cassaient.
 - **Écarté** : boutons empilés sur mobile (barre jusqu'à ~260 px de haut) ;
   actions secondaires en boutons texte (hiérarchie fragile) ; suppression
   déplacée dans le contenu (ne résout pas la consultation).
 - **Impact** : vitrine (`apps/web`) hors périmètre ; une action secondaire coûte
   un clic de plus ; tests des actions du menu via `shared/dialog/testing.ts` ;
-  toute nouvelle modale passe par le cadre. Dette : le plein écran compact
-  repose sur chaque ouvreur (`height: '100dvh'` sous 960 px, config répétée ;
-  un helper d'ouverture commun est une suite possible).
+  toute nouvelle modale passe par le cadre. Dette : le plein écran compact repose
+  sur chaque ouvreur (`height: '100dvh'` sous 960 px ; un helper commun est possible).
 
 ---
 
@@ -1154,6 +1153,27 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
+### [DT-063] Présences : invitation portée par l'évènement, liste figée au début
+- 2026-11-21 · actée · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
+- **Décision** : l'évènement porte sept colonnes d'invitation (délai, `invite_at`, `launched_at`,
+  `reminder_at`, `reminder_sent_at`, mode `team`/`selection`, `invitees_frozen_at`), toutes en heure
+  locale du club (DT-034), et `event_invitees` (état, saisie par le coach). La liste se lit sur
+  l'équipe (`user_played_teams`) tant qu'elle n'est pas figée, puis sur les lignes. Une passe unique,
+  `runAttendancePass`, lance, relance et fige ; rejouable, elle est appelée par le Cron et par les
+  routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
+  (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Les noms ne
+  sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
+  sur SQLite réel, le faux D1 (DT-028) n'étant pas étendu.
+- **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent
+  produire qu'une convocation par destinataire ; le free tier borne instructions et CPU (DT-043).
+- **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
+  jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
+  annulable si l'évènement change) ; Queues (payant, DT-043).
+- **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
+  les lignes des évènements non figés ; changer le modèle d'invitation touche la passe et le contrat.
+
+---
+
 ## Points ouverts / différés
 
 | Id | Sujet | État |
@@ -1169,4 +1189,4 @@ courant**, pas l'historique du raisonnement.
 | PO-T9 | Centralisation de `MIN_PASSWORD_LENGTH` | Résolu → DT-023 |
 | PO-T10 | Mise à jour du service worker : une PWA ouverte garde l'ancien bundle tant que l'utilisateur ne recharge pas ; un changement de contrat d'API (premier cas : `officials` refusé par `PUT /events/:id`, DF-010) casse ces clients avec un message trompeur | Résolu → DT-014 (snack-bar « Recharger », dette assumée) |
 | PO-T11 | Protection CSRF au-delà de `SameSite=Lax` (DT-021) : `Lax` admet les requêtes de tout le site `totoshomelab.com` (wildcard → Tunnel du homelab compris) ; aucun contrôle d'`Origin`/`Sec-Fetch-Site` sur les méthodes mutantes, `Content-Type` JSON non exigé, cookie de session sans préfixe `__Host-` | À traiter dans un chantier dédié **avant la production** (PO-T3), ou dès que dev/staging héberge des données réelles. Pistes : middleware Worker refusant POST/PUT/PATCH/DELETE dont l'`Origin` ≠ l'hôte servi (sans `Origin` : refus, ou repli sur `Sec-Fetch-Site: same-origin`), `Content-Type: application/json` exigé, cookie `__Host-` (sessions invalidées au déploiement) |
-| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`, `DELETE /players/:id`), et les fiches joueurs (`players`, table distincte) ne sont rattachées à aucun compte (`users.player_id` réservé, jamais renseigné) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; **fiches joueurs `players`** (nom, prénom, date de naissance ; mineurs sans prolongation) : la non-réinscription d'un compte ne les atteint pas, critère de purge propre à arbitrer avec le bureau (ex. fiche hors effectif ou non reconduite pour la saison) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge couvrant comptes **et** fiches joueurs, compte avant fiche si le lien `player_id` est un jour alimenté (sa clé bloquerait sinon la suppression de la fiche) (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
+| PO-T12 | Durées de conservation et purge des données (RGPD) : la politique de confidentialité affiche « [à compléter : durées par catégorie de données] » et aucune purge (ni procédure, ni automatisme) des anciens membres n'existe : seule la suppression unitaire est possible (`DELETE /users/:id`, `DELETE /players/:id`), et les fiches joueurs (`players`, table distincte) ne sont rattachées à aucun compte (`users.player_id` réservé, jamais renseigné) | Dette, à traiter **avant la production** (PO-T3), avec validation du bureau. Proposition (référentiel CNIL, ligne « Associations : gestion des membres » : pas de conservation après le départ sauf consentement) : comptes et données des membres (identité, date de naissance, e-mail, rôles, équipes, responsables légaux, diplômes et disponibilités des officiels, états de présence aux évènements ; comptes mineurs et responsables légaux sans prolongation) pendant l'adhésion, suppression si non réinscrit à la fin de la période d'inscription de la saison suivante (ex. 31 décembre) ; **fiches joueurs `players`** (nom, prénom, date de naissance ; mineurs sans prolongation) : la non-réinscription d'un compte ne les atteint pas, critère de purge propre à arbitrer avec le bureau (ex. fiche hors effectif ou non reconduite pour la saison) ; mot de passe haché et abonnements push supprimés avec le compte (push : aussi au désabonnement) ; cookie de session 7 jours max (`SESSION_TTL_SECONDS`) ; journaux de l'hébergeur selon Cloudflare (CNIL : 6 mois à 1 an) ; e-mails reçus par le club (boîte Gmail) le temps de traiter la demande ; trace d'une demande d'exercice de droits quelques années (opposition : 3 ans min.). Licences (FFBS) et pièces comptables (10 ans) hors application. À livrer : texte de la section « Durées de conservation », droits manquants de la politique (limitation, directives post-mortem), procédure écrite du bureau pour les demandes reçues par e-mail (répondre uniquement à l'adresse du compte, vérifier qu'un demandeur pour un mineur figure parmi ses responsables légaux) + purge couvrant comptes **et** fiches joueurs, compte avant fiche si le lien `player_id` est un jour alimenté (sa clé bloquerait sinon la suppression de la fiche) (procédure manuelle du bureau en fin de saison sur le modèle de DF-004, à étendre lors de l'arbitrage, puis purge automatique) |
