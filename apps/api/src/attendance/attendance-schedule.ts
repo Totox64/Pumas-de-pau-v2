@@ -67,13 +67,15 @@ WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL`;
 /**
  * `invite_at` is at most `INVITE_LEAD_DAYS.max` days before the start: the
  * upper bound on `starts_at` keeps the index scan to that window, whatever
- * the number of future events.
+ * the number of future events. A lead of 0 days means « at once »: its
+ * `invite_at` is the start itself, so it is due as soon as it is upcoming.
  */
 const CLAIM_LAUNCHES = `
 UPDATE events SET launched_at = ?
 WHERE id IN (
   SELECT id FROM events
-  WHERE launched_at IS NULL AND starts_at > ? AND starts_at <= ? AND invite_at <= ?
+  WHERE launched_at IS NULL AND starts_at > ? AND starts_at <= ?
+    AND (invite_at <= ? OR invite_lead_days = 0)
   ORDER BY starts_at, id LIMIT ?)
 RETURNING id, team_id, type, starts_at`;
 

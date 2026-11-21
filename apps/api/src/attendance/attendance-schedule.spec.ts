@@ -92,6 +92,43 @@ describe('passe planifiée des présences', () => {
     });
   });
 
+  it('un délai de 0 jour lance aussitôt l’invitation, relance à mi-intervalle', async () => {
+    h.seed.event({
+      id: 'e1',
+      teamId: 't1',
+      startsAt: '2026-11-28T14:00',
+      leadDays: 0,
+    });
+
+    await pass();
+
+    expect(row('e1')).toMatchObject({
+      launched_at: NOW_LOCAL,
+      reminder_at: '2026-11-25T02:00',
+    });
+    expect(recipients()).toEqual(['p1', 'p2']);
+  });
+
+  it('un délai de 0 jour ne lance pas un évènement commencé ni au-delà de 30 jours', async () => {
+    h.seed.event({
+      id: 'past',
+      teamId: 't1',
+      startsAt: '2026-11-21T13:00',
+      leadDays: 0,
+    });
+    h.seed.event({
+      id: 'far',
+      teamId: 't1',
+      startsAt: '2026-12-21T14:01',
+      leadDays: 0,
+    });
+
+    await pass();
+
+    expect(row('past').launched_at).toBeNull();
+    expect(row('far').launched_at).toBeNull();
+  });
+
   it('un lancement à moins de 24 h du début ne programme pas de relance', async () => {
     h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-22T10:00' });
 

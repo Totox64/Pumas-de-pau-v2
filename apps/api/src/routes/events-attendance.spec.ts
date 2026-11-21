@@ -283,6 +283,24 @@ describe('évènements et présences', () => {
       expect(outbox()).toEqual([]);
     });
 
+    it('créé avec un délai de 0 jour, l’évènement convoque aussitôt', async () => {
+      const res = await as(
+        'coach',
+        'POST',
+        '/events',
+        body({ startsAt: '2026-12-20T18:00', inviteLeadDays: 0 }),
+      );
+      expect(res.status).toBe(201);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['dad', 'convocation'],
+        ['p1', 'convocation'],
+        ['p2', 'convocation'],
+        ['teen', 'convocation'],
+      ]);
+    });
+
     it('le créateur invité ne reçoit pas sa propre convocation', async () => {
       h.seed.account({
         id: 'cp',
