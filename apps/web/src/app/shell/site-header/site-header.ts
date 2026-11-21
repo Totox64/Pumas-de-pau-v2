@@ -12,7 +12,8 @@ import {
   RouterLink,
   RouterLinkActive,
 } from '@angular/router';
-import { clubUrlFor, HOSTNAME } from '../../club-url';
+import { clubUrlFor } from '@pumas/shared-contracts';
+import { HOSTNAME } from '../../club-url';
 import { NAV_ENTRIES } from '../../core/navigation/nav-entries';
 import { SITE_DATA } from '../../shared/site-data';
 

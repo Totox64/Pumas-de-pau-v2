@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { HOSTNAME, LOCAL_CLUB_URL } from '../../club-url';
+import { LOCAL_CLUB_URL } from '@pumas/shared-contracts';
+import { HOSTNAME } from '../../club-url';
 import {
   DEFAULT_NAV_ENTRIES,
   NAV_ENTRIES,
