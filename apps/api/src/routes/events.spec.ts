@@ -42,7 +42,8 @@ vi.mock('../attendance/attendance-schedule', async (importOriginal) => ({
     typeof import('../attendance/attendance-schedule')
   >()),
   runAttendancePass: vi.fn().mockResolvedValue(undefined),
-  setReminders: vi.fn().mockResolvedValue(undefined),
+  // The fake D1 does not mirror the reminders statement.
+  remindersStatement: vi.fn().mockReturnValue(null),
 }));
 const TEAM_INVITATION = { leadDays: 7, mode: 'team', inviteeIds: [] } as const;
 
@@ -2276,13 +2277,13 @@ describe('/events/:id/suivantes', () => {
   it('PUT répond 404 si la séance disparaît pendant l’écriture', async () => {
     const h = harness();
     const { coach, sessions } = await series(h);
-    const updateFollowing = EventRepository.prototype.updateFollowing;
+    const batch = h.db.batch.bind(h.db);
     const spy = vi
-      .spyOn(EventRepository.prototype, 'updateFollowing')
-      .mockImplementation(async function (this: EventRepository, ...args) {
-        const count = await updateFollowing.apply(this, args);
+      .spyOn(h.db, 'batch')
+      .mockImplementation(async (statements) => {
+        const results = await batch(statements);
         h.db.events.splice(1, 1);
-        return count;
+        return results;
       });
     const res = await coach(
       `/api/events/${sessions[1].id}/suivantes`,

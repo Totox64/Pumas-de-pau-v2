@@ -636,6 +636,32 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         });
       });
 
+      it('un évènement figé sans lancement, reporté dans le futur, est dégelé', async () => {
+        const id = await seeded();
+        db.prepare(
+          "UPDATE events SET invitees_frozen_at = '2026-09-02T18:00' WHERE id = ?",
+        ).run(id);
+
+        const updated = await events.update(
+          id,
+          {
+            ...INPUT,
+            startsAt: '2026-09-09T18:00',
+            endsAt: '2026-09-09T19:00',
+          },
+          null,
+          {
+            leadDays: undefined,
+            resetResponses: false,
+            notifiedAt: null,
+            nowLocal: '2026-09-03T10:00',
+          },
+        );
+
+        expect(updated?.invitation.frozenAt).toBeNull();
+        expect(statuses()).toHaveLength(2);
+      });
+
       it('sans remise à zéro, les états sont gardés et le délai change', async () => {
         const id = await seeded();
 

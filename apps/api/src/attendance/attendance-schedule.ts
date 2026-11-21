@@ -195,18 +195,29 @@ export async function claimReminders(
   return toDueEvents(results).filter((e) => e.startsAt > nowLocal);
 }
 
+/** A reminder to write: its instant, and its settled instant when given. */
+export interface ReminderWrite {
+  readonly id: string;
+  readonly reminderAt: string | null;
+  readonly sentAt?: string | null;
+}
+
 /** One statement mapping each id to its reminder, and its settled instant when given (JSON parameter). */
 export async function setReminders(
   db: D1Database,
-  items: readonly {
-    id: string;
-    reminderAt: string | null;
-    sentAt?: string | null;
-  }[],
+  items: readonly ReminderWrite[],
 ): Promise<void> {
-  if (items.length === 0) return;
+  await remindersStatement(db, items)?.run();
+}
+
+/** The statement of `setReminders`; `null` when there is nothing to write. */
+export function remindersStatement(
+  db: D1Database,
+  items: readonly ReminderWrite[],
+): D1PreparedStatement | null {
+  if (items.length === 0) return null;
   const json = JSON.stringify(items);
-  await db.prepare(SET_REMINDERS).bind(json, json, json).run();
+  return db.prepare(SET_REMINDERS).bind(json, json, json);
 }
 
 /** The account whose gesture runs the pass, and the events that gesture wrote. */

@@ -61,6 +61,9 @@ rejouable) est acté par
 - Un évènement qui **change d'équipe** repart de zéro (mode équipe, états
   effacés) ; sur un évènement commencé, la liste est figée aussitôt sur les
   joueurs de la nouvelle équipe, sans notification.
+- Un évènement figé **jamais lancé** dont la date est corrigée vers le futur
+  est **dégelé** : sa liste suit de nouveau l'équipe et la passe le lance à son
+  échéance. Un évènement **lancé** reste figé : ses invités ont été convoqués.
 - Un joueur de plusieurs équipes est invité par chacune, indépendamment.
 
 ### Lancement, relance et gel : la passe des présences
@@ -137,8 +140,9 @@ Seul un coach de l'équipe peut les fournir (`403` sinon : un `bureau-admin` non
 coach règle le délai mais pas la sélection).
 
 ### Modification et suppression d'un évènement
-- Modifier **date, heure (début, fin, rendez-vous) ou lieu** d'un évènement à
-  venir **déjà lancé** notifie les invités (« évènement modifié ») ; si au moins
+- Modifier **date, heure (début, fin, rendez-vous) ou lieu** d'un évènement
+  **déjà lancé** dont le nouveau début est à venir (même s'il avait commencé)
+  notifie les invités (« évènement modifié ») ; si au moins
   un état existe (`hasStatuses`), l'éditeur choisit **garder les réponses** ou
   **les remettre à zéro** (`responses: 'keep' | 'reset'`, `keep` par défaut). Un
   titre, des notes ou « privé » seuls ne notifient pas.

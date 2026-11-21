@@ -1828,7 +1828,7 @@ export class FakeStatement {
         ,
         reminderSentAt,
         mode,
-        teamChanged,
+        unfreeze,
         id,
       ] = a as [
         string,
@@ -1873,7 +1873,7 @@ export class FakeStatement {
           row.reminder_sent_at = reminderSentAt;
         }
         row.invitees_mode = mode;
-        if (teamChanged === 1) row.invitees_frozen_at = null;
+        if (unfreeze === 1) row.invitees_frozen_at = null;
         row.updated_at = ts;
       }
       return { success: true };

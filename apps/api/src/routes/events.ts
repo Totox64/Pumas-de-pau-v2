@@ -66,7 +66,7 @@ import {
 import { AttendanceRepository } from '../attendance/attendance-repository';
 import {
   runAttendancePass,
-  setReminders,
+  remindersStatement,
 } from '../attendance/attendance-schedule';
 import {
   isNotifiable,
@@ -919,40 +919,48 @@ export const eventsRoute = new Hono<AppEnv>()
       c.env.DB,
       changing.map((s) => s.id),
     );
-    const count = await events.updateFollowing(
-      seriesId,
-      session.startsAt,
-      input,
-      input.inviteLeadDays,
-    );
-    // Mode and selection only reach the sessions neither launched, started
-    // nor frozen.
-    if (invitees)
-      await attendance.replaceSeriesInvitees(
+    // One batch: a failure writes nothing, so a retry still sees what
+    // changes (and notifies it).
+    const statements = [
+      events.updateFollowingStatement(
         seriesId,
         session.startsAt,
-        invitees.mode,
-        invitees.inviteeIds,
-        nowLocal,
-      );
-    // One choice for every launched session whose schedule changes.
-    if (input.responses === 'reset')
-      await attendance.resetStatuses(changing.map((s) => s.id));
-    // Every changing session is told « modifié »: a reminder it makes due is
-    // settled by that notice.
-    await setReminders(
-      c.env.DB,
-      changing
-        .filter((s) => !s.reminderSent)
-        .map((s) => {
-          const next = reminderAt(s.launchedAt, s.startsAt);
-          return {
-            id: s.id,
-            reminderAt: next,
-            sentAt: settledReminder(next, nowLocal),
-          };
-        }),
-    );
+        input,
+        input.inviteLeadDays,
+      ),
+      // Mode and selection only reach the sessions neither launched, started
+      // nor frozen.
+      ...(invitees
+        ? attendance.seriesInviteesStatements(
+            seriesId,
+            session.startsAt,
+            invitees.mode,
+            invitees.inviteeIds,
+            nowLocal,
+          )
+        : []),
+      // One choice for every launched session whose schedule changes.
+      input.responses === 'reset'
+        ? attendance.resetStatusesStatement(changing.map((s) => s.id))
+        : null,
+      // Every changing session is told « modifié »: a reminder it makes due
+      // is settled by that notice.
+      remindersStatement(
+        c.env.DB,
+        changing
+          .filter((s) => !s.reminderSent)
+          .map((s) => {
+            const next = reminderAt(s.launchedAt, s.startsAt);
+            return {
+              id: s.id,
+              reminderAt: next,
+              sentAt: settledReminder(next, nowLocal),
+            };
+          }),
+      ),
+    ].filter((s): s is D1PreparedStatement => s !== null);
+    const [written] = await c.env.DB.batch(statements);
+    const count = written?.meta.changes ?? 0;
     const deliveries: AttendanceDelivery[] = (
       await eventRefs(c.env.DB, changing)
     ).map((event) => ({
@@ -1080,10 +1088,10 @@ export const eventsRoute = new Hono<AppEnv>()
         : null;
     const refused = await refuseInvitees(c, access, input.teamId, invitees);
     if (refused) return refused;
-    // Launched and upcoming before AND after the write (the launch itself is
-    // never undone by an update).
+    // Launched and upcoming once written (the launch itself is never undone
+    // by an update): a started event moved ahead is notified too.
     const notifiable =
-      isNotifiable(existing, nowLocal) && input.startsAt > nowLocal;
+      existing.invitation.launchedAt !== null && input.startsAt > nowLocal;
     const before = notifiable
       ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
       : [];
@@ -1097,6 +1105,7 @@ export const eventsRoute = new Hono<AppEnv>()
         scheduleMoved &&
         !teamChanged,
       notifiedAt: notifiable && scheduleMoved ? nowLocal : null,
+      nowLocal,
     });
     if (!event)
       return error(

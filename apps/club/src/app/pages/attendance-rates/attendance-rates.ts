@@ -6,10 +6,12 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import {
+  EVENT_WINDOW_MAX_DAYS,
   attendanceRate,
   clubToday,
   hasRole,
   seasonStart,
+  windowDays,
   type AttendanceCountsDto,
   type AttendanceRateTeamDto,
 } from '@pumas/shared-contracts';
@@ -161,7 +163,13 @@ export class AttendanceRates implements OnInit {
 
   protected setPeriod(bound: 'from' | 'to', input: HTMLInputElement): void {
     const next = { from: this.from(), to: this.to(), [bound]: input.value };
-    if (!next.from || !next.to || next.from > next.to) {
+    // Same bounds as the API: an out-of-bounds period is never requested.
+    if (
+      !next.from ||
+      !next.to ||
+      next.from > next.to ||
+      windowDays(next.from, next.to) > EVENT_WINDOW_MAX_DAYS
+    ) {
       input.value = this[bound]();
       return;
     }

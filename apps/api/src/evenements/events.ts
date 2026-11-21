@@ -81,6 +81,8 @@ export interface AttendanceUpdate {
   readonly leadDays: number | undefined;
   readonly resetResponses: boolean;
   readonly notifiedAt: string | null;
+  /** Club local time of the write: a corrected past date unfreezes the list. */
+  readonly nowLocal?: string;
 }
 
 export interface MatchOfficialsRow extends RequirementColumns {
@@ -505,10 +507,26 @@ export class EventRepository {
     input: FollowingInput,
     leadDays: number | undefined,
   ): Promise<number> {
+    const { meta } = await this.updateFollowingStatement(
+      seriesId,
+      fromStartsAt,
+      input,
+      leadDays,
+    ).run();
+    return meta.changes;
+  }
+
+  /** The statement of `updateFollowing`, for a caller batching it with others. */
+  updateFollowingStatement(
+    seriesId: string,
+    fromStartsAt: string,
+    input: FollowingInput,
+    leadDays: number | undefined,
+  ): D1PreparedStatement {
     const startDate = input.startsAt.slice(0, 10);
     const gap = (moment: string) =>
       daysModifier(dayOffset(startDate, moment.slice(0, 10)));
-    const { meta } = await this.db
+    return this.db
       .prepare(UPDATE_FOLLOWING_SESSIONS)
       .bind(
         input.title,
@@ -525,9 +543,7 @@ export class EventRepository {
         input.startsAt.slice(11),
         seriesId,
         fromStartsAt,
-      )
-      .run();
-    return meta.changes;
+      );
   }
 
   /** Deletes the session of `fromStartsAt` and the following ones; returns how many. */
@@ -609,9 +625,17 @@ export class EventRepository {
       existing.invitation,
       input.startsAt,
       attendance.leadDays,
-      teamChanged,
-      attendance.notifiedAt,
+      {
+        teamChanged,
+        notifiedAt: attendance.notifiedAt,
+        nowLocal: attendance.nowLocal ?? null,
+      },
     );
+    // Only an unfreeze decided on what was read: a pass freezing in between
+    // keeps its freeze.
+    const unfreeze =
+      teamChanged ||
+      (existing.invitation.frozenAt !== null && next.frozenAt === null);
     const statements = [
       this.db
         .prepare(UPDATE_EVENT)
@@ -633,7 +657,7 @@ export class EventRepository {
           existing.invitation.launchedAt,
           next.reminderSentAt,
           next.mode,
-          teamChanged ? 1 : 0,
+          unfreeze ? 1 : 0,
           id,
         ),
     ];

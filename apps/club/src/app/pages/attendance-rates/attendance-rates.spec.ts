@@ -179,6 +179,24 @@ describe('AttendanceRates', () => {
     expect(from.value).toBe('2026-09-01');
   });
 
+  it('une période de plus de 400 jours ne charge pas', () => {
+    const { el, http, flush, fixture } = setup(['coach']);
+    flush([U15]);
+    const from = el.querySelector('[data-testid="from"]') as HTMLInputElement;
+    from.value = '2025-10-17';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.expectNone((r) => r.url.endsWith('/presences/taux'));
+    expect(from.value).toBe('2026-09-01');
+    // 400 days exactly: accepted.
+    from.value = '2025-10-18';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http
+      .expectOne((r) => r.params.get('from') === '2025-10-18')
+      .flush({ teams: [U15] });
+  });
+
   it('un taux se lit avec ses trois nombres', () => {
     const { el, flush } = setup(['coach']);
     flush([U15]);

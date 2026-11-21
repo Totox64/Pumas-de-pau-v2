@@ -643,6 +643,64 @@ describe('évènements et présences', () => {
       expect(outbox()).toEqual([]);
     });
 
+    it('reporter dans le futur un évènement lancé et commencé : la liste figée est prévenue, la remise à zéro s’applique', async () => {
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('past', 'p1', 'present');
+      h.seed.invitee('past', 'p2', 'absent');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/past',
+        body({ startsAt: '2026-12-08T18:00', responses: 'reset' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['p1', 'evenement-modifie'],
+        ['p2', 'evenement-modifie'],
+      ]);
+      expect(rows('past')).toEqual([
+        ['p1', null],
+        ['p2', null],
+      ]);
+      expect(column('past', 'invitees_frozen_at')).toBe('2026-12-01T09:00');
+    });
+
+    it('corriger vers le futur la date passée d’un évènement jamais lancé : dégelé, puis lancé sur l’équipe', async () => {
+      h.seed.event({
+        id: 'e2',
+        teamId: 't1',
+        startsAt: '2026-11-30T18:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('e2', 'p1');
+      h.seed.invitee('e2', 'p2');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({ startsAt: '2026-12-06T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('e2', 'invitees_frozen_at')).toBeNull();
+      expect(column('e2', 'launched_at')).not.toBeNull();
+      expect(outbox()).toEqual([
+        ['dad', 'convocation'],
+        ['p1', 'convocation'],
+        ['p2', 'convocation'],
+        ['teen', 'convocation'],
+      ]);
+    });
+
     it('changer d’équipe un évènement lancé : anciens prévenus, nouveaux convoqués, états effacés, mode équipe', async () => {
       seedLaunched('e1', { mode: 'selection' });
       h.seed.invitee('e1', 'p1', 'present');
@@ -859,6 +917,42 @@ describe('évènements et présences', () => {
       expect(column('s1-1', 'reminder_at')).toBe(
         reminderAt(SERIES_LAUNCHED, '2026-12-03T19:00'),
       );
+    });
+
+    it('cette séance et les suivantes : une écriture qui échoue n’écrit rien, le nouvel essai notifie', async () => {
+      seedSeries('s5', DATES.slice(0, 2), [true, true]);
+      h.seed.invitee('s5-0', 'p1', 'present');
+      h.db.exec(
+        `CREATE TRIGGER fail_reset BEFORE UPDATE ON event_invitees BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+      );
+      const change = body({
+        startsAt: '2026-12-02T19:00',
+        endsAt: '2026-12-02T20:00',
+        isPrivate: false,
+        responses: 'reset',
+      });
+
+      const failed = await as('coach', 'PUT', '/events/s5-0/suivantes', change);
+      expect(failed.status).toBe(500);
+      expect(column('s5-0', 'starts_at')).toBe('2026-12-02T18:00');
+
+      h.db.exec('DROP TRIGGER fail_reset');
+      const retried = await as(
+        'coach',
+        'PUT',
+        '/events/s5-0/suivantes',
+        change,
+      );
+      expect(retried.status).toBe(200);
+      await h.flush();
+
+      expect(rows('s5-0')).toEqual([['p1', null]]);
+      expect(titles()).toEqual([
+        ['dad', '2 évènements modifiés'],
+        ['p1', '2 évènements modifiés'],
+        ['p2', '2 évènements modifiés'],
+        ['teen', '2 évènements modifiés'],
+      ]);
     });
 
     it('cette séance et les suivantes : une relance rendue échue est soldée par « modifié »', async () => {

@@ -11,7 +11,7 @@ describe('délai et échéance d’invitation d’un évènement', () => {
       plannedInvitation('2026-12-12T14:00'),
       '2026-12-19T14:00',
       3,
-      false,
+      { teamChanged: false },
     );
     expect(next).toMatchObject({
       leadDays: 3,
@@ -24,7 +24,7 @@ describe('délai et échéance d’invitation d’un évènement', () => {
       plannedInvitation('2026-12-12T14:00', 4),
       '2026-12-19T14:00',
       undefined,
-      false,
+      { teamChanged: false },
     );
     expect(next).toMatchObject({
       leadDays: 4,
@@ -37,7 +37,9 @@ describe('délai et échéance d’invitation d’un évènement', () => {
       ...plannedInvitation('2026-12-12T14:00'),
       launchedAt: '2026-11-21T14:00',
     };
-    const next = nextInvitation(launched, '2026-12-05T14:00', 2, false);
+    const next = nextInvitation(launched, '2026-12-05T14:00', 2, {
+      teamChanged: false,
+    });
     expect(next.inviteAt).toBe(launched.inviteAt);
     expect(next.leadDays).toBe(launched.leadDays);
     expect(next.reminderAt).toBe('2026-11-28T14:00');
@@ -52,18 +54,24 @@ describe('délai et échéance d’invitation d’un évènement', () => {
     const NOTIFIED = '2026-11-29T10:00';
 
     expect(
-      nextInvitation(launched, '2026-12-05T14:00', undefined, false, NOTIFIED),
+      nextInvitation(launched, '2026-12-05T14:00', undefined, {
+        teamChanged: false,
+        notifiedAt: NOTIFIED,
+      }),
     ).toMatchObject({
       reminderAt: '2026-11-28T14:00',
       reminderSentAt: NOTIFIED,
     });
     expect(
-      nextInvitation(launched, '2026-12-12T14:00', undefined, false, NOTIFIED)
-        .reminderSentAt,
+      nextInvitation(launched, '2026-12-12T14:00', undefined, {
+        teamChanged: false,
+        notifiedAt: NOTIFIED,
+      }).reminderSentAt,
     ).toBeNull();
     expect(
-      nextInvitation(launched, '2026-12-05T14:00', undefined, false)
-        .reminderSentAt,
+      nextInvitation(launched, '2026-12-05T14:00', undefined, {
+        teamChanged: false,
+      }).reminderSentAt,
     ).toBeNull();
   });
 
@@ -75,7 +83,9 @@ describe('délai et échéance d’invitation d’un évènement', () => {
       reminderSentAt: '2026-12-01T02:00',
     };
     expect(
-      nextInvitation(sent, '2026-12-05T14:00', undefined, false).reminderAt,
+      nextInvitation(sent, '2026-12-05T14:00', undefined, {
+        teamChanged: false,
+      }).reminderAt,
     ).toBe('2026-12-01T02:00');
   });
 
@@ -84,11 +94,50 @@ describe('délai et échéance d’invitation d’un évènement', () => {
       ...plannedInvitation('2026-12-12T14:00', 7, 'selection'),
       frozenAt: '2026-12-12T12:00',
     };
-    const next = nextInvitation(selected, '2026-12-12T14:00', undefined, true);
+    const next = nextInvitation(selected, '2026-12-12T14:00', undefined, {
+      teamChanged: true,
+    });
     expect(next).toMatchObject({ mode: 'team', frozenAt: null });
     expect(
-      nextInvitation(selected, '2026-12-12T14:00', undefined, false),
+      nextInvitation(selected, '2026-12-12T14:00', undefined, {
+        teamChanged: false,
+      }),
     ).toMatchObject({ mode: 'selection', frozenAt: '2026-12-12T12:00' });
+  });
+
+  it('un évènement figé sans lancement, reporté dans le futur, est dégelé', () => {
+    const frozen = {
+      ...plannedInvitation('2026-11-20T14:00'),
+      frozenAt: '2026-11-21T10:00',
+    };
+    const NOW = '2026-11-21T10:05';
+    expect(
+      nextInvitation(frozen, '2026-12-05T14:00', undefined, {
+        teamChanged: false,
+        nowLocal: NOW,
+      }).frozenAt,
+    ).toBeNull();
+    // Still in the past: stays frozen.
+    expect(
+      nextInvitation(frozen, '2026-11-20T16:00', undefined, {
+        teamChanged: false,
+        nowLocal: NOW,
+      }).frozenAt,
+    ).toBe('2026-11-21T10:00');
+  });
+
+  it('un évènement lancé et figé, reporté dans le futur, reste figé', () => {
+    const frozen = {
+      ...plannedInvitation('2026-11-21T14:00'),
+      launchedAt: '2026-11-14T14:00',
+      frozenAt: '2026-11-21T14:00',
+    };
+    expect(
+      nextInvitation(frozen, '2026-11-28T14:00', undefined, {
+        teamChanged: false,
+        nowLocal: '2026-11-21T16:00',
+      }).frozenAt,
+    ).toBe('2026-11-21T14:00');
   });
 });
 

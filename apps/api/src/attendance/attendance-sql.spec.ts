@@ -481,9 +481,10 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
     ]);
   });
 
-  it('launchedUpcomingOfTeams rend les évènements lancés, à venir, en mode équipe', async () => {
+  it('launchedUpcomingOfTeams rend les évènements lancés, à venir, en mode équipe, non figés', async () => {
     const launched = '2030-01-01T10:00';
     event('ok', { launched, startsAt: '2030-05-02T18:00' });
+    event('frozen', { launched, frozen: '2030-03-01T18:00' });
     event('ok2', { launched, startsAt: '2030-05-01T18:00' });
     event('past', { launched, startsAt: '2030-03-01T18:00' });
     event('sel', { launched, mode: 'selection' });

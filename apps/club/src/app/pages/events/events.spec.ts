@@ -1092,6 +1092,7 @@ describe('Events — officiels', () => {
     fixture.detectChanges();
     dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'edit' }) });
     (el.querySelector('[data-testid="pill"]') as HTMLElement).click();
+    http.expectOne('/api/events/a').flush(EVENTS[0]);
     expect(dialogOpen).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -1105,23 +1106,66 @@ describe('Events — officiels', () => {
     http.expectOne('/api/events/a').flush(EVENTS[0]);
   });
 
-  it('le dialogue d’édition reçoit hasStatuses de la ligne', () => {
+  it('« Modifier » relit l’évènement : le dialogue d’édition part de l’état modifié dans la consultation', () => {
     const { c, http, dialogOpen } = setup({ roles: ['coach'] });
     http
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: EVENTS });
     const row = item(
       { id: 'a' },
+      { attendance: { tab: true, answers: [], hasStatuses: false } },
+    );
+    // In the Présences tab: a selection saved, then a status entered.
+    const fresh = item(
+      {
+        id: 'a',
+        invitation: {
+          ...plannedInvitation('2026-09-23T18:00'),
+          mode: 'selection',
+        },
+      },
       { attendance: { tab: true, answers: [], hasStatuses: true } },
     );
     dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'edit' }) });
     c['openConsult'](row);
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    http.expectOne('/api/events/a').flush(fresh);
     expect(dialogOpen).toHaveBeenLastCalledWith(
       expect.anything(),
       expect.objectContaining({
-        data: expect.objectContaining({ mode: 'edit', hasStatuses: true }),
+        data: expect.objectContaining({
+          mode: 'edit',
+          hasStatuses: true,
+          event: expect.objectContaining({
+            invitation: expect.objectContaining({ mode: 'selection' }),
+          }),
+        }),
       }),
     );
+    // The row follows too, even if the edit is then cancelled.
+    expect(
+      c['events']().find((i: EventListItemDto) => i.event.id === 'a')?.event
+        .invitation.mode,
+    ).toBe('selection');
+  });
+
+  it('« Modifier » sur un évènement disparu entre-temps : rechargement, pas d’édition', () => {
+    const { c, http, dialogOpen } = setup({ roles: ['coach'] });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: EVENTS });
+    dialogOpen.mockReturnValueOnce({ afterClosed: () => of({ kind: 'edit' }) });
+    c['openConsult'](EVENTS[0]);
+    http
+      .expectOne('/api/events/a')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    http.expectOne('/api/events?from=2026-09-01&to=2026-09-30').flush({
+      events: [],
+    });
   });
 });
 

@@ -74,14 +74,23 @@ export function settledReminder(
  * Columns to write on an update: lead days and `inviteAt` frozen once
  * launched, `reminderAt` recomputed while not sent (and settled when already
  * due at `notifiedAt`, see `settledReminder`), team change = mode `team` and
- * `frozenAt` null.
+ * `frozenAt` null. A frozen event never launched whose new start is ahead of
+ * `nowLocal` (a past date corrected) is unfrozen: its list follows the team
+ * again. A launched one stays frozen: its invitees were convened.
  */
 export function nextInvitation(
   current: EventInvitationDto,
   startsAt: string,
   leadDays: number | undefined,
-  teamChanged: boolean,
-  notifiedAt: string | null = null,
+  {
+    teamChanged,
+    notifiedAt = null,
+    nowLocal = null,
+  }: {
+    readonly teamChanged: boolean;
+    readonly notifiedAt?: string | null;
+    readonly nowLocal?: string | null;
+  },
 ): Pick<
   EventInvitationDto,
   | 'leadDays'
@@ -108,7 +117,10 @@ export function nextInvitation(
     reminderAt: nextReminder,
     reminderSentAt,
     mode: teamChanged ? 'team' : current.mode,
-    frozenAt: teamChanged ? null : current.frozenAt,
+    frozenAt:
+      teamChanged || (!launched && nowLocal !== null && startsAt > nowLocal)
+        ? null
+        : current.frozenAt,
   };
 }
 

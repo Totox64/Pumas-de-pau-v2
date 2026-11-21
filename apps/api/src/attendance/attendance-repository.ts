@@ -143,6 +143,7 @@ const LAUNCHED_UPCOMING = `
 SELECT id, team_id, type, starts_at FROM events
 WHERE team_id IN (SELECT value FROM json_each(?))
   AND launched_at IS NOT NULL AND starts_at > ? AND invitees_mode = 'team'
+  AND invitees_frozen_at IS NULL
 ORDER BY starts_at, id LIMIT ?`;
 
 /**
@@ -292,6 +293,25 @@ export class AttendanceRepository {
     inviteeIds: readonly string[],
     nowLocal: string,
   ): Promise<void> {
+    await this.db.batch(
+      this.seriesInviteesStatements(
+        seriesId,
+        fromStartsAt,
+        mode,
+        inviteeIds,
+        nowLocal,
+      ),
+    );
+  }
+
+  /** The statements of `replaceSeriesInvitees`, for a caller batching them with others. */
+  seriesInviteesStatements(
+    seriesId: string,
+    fromStartsAt: string,
+    mode: InviteesMode,
+    inviteeIds: readonly string[],
+    nowLocal: string,
+  ): D1PreparedStatement[] {
     const ids = JSON.stringify(inviteeIds);
     const tail = [seriesId, fromStartsAt, nowLocal] as const;
     const statements: D1PreparedStatement[] = [
@@ -305,16 +325,23 @@ export class AttendanceRepository {
         this.db.prepare(INSERT_SERIES_MISSING).bind(ids, ...tail),
       );
     }
-    await this.db.batch(statements);
+    return statements;
   }
 
   /** Clears status and coach mark of the rows of these events. */
   async resetStatuses(eventIds: readonly string[]): Promise<void> {
-    if (eventIds.length === 0) return;
-    await this.db.prepare(RESET_STATUSES).bind(JSON.stringify(eventIds)).run();
+    await this.resetStatusesStatement(eventIds)?.run();
   }
 
-  /** Launched, upcoming, `team` mode events of the given teams, at most `limit`. */
+  /** The statement of `resetStatuses`; `null` when there is nothing to clear. */
+  resetStatusesStatement(
+    eventIds: readonly string[],
+  ): D1PreparedStatement | null {
+    if (eventIds.length === 0) return null;
+    return this.db.prepare(RESET_STATUSES).bind(JSON.stringify(eventIds));
+  }
+
+  /** Launched, upcoming, `team` mode, unfrozen events of the given teams, at most `limit`. */
   async launchedUpcomingOfTeams(
     teamIds: readonly string[],
     nowLocal: string,

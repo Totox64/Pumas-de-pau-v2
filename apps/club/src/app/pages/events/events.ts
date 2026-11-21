@@ -553,10 +553,17 @@ export class Events {
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
-        if (result.kind === 'edit')
-          this.openEdit(item.event, item.attendance?.hasStatuses ?? false);
-        else if (result.kind === 'deleted') this.afterDelete(item.event);
-        else this.refreshItem(item.event.id);
+        if (result.kind === 'deleted') this.afterDelete(item.event);
+        else
+          // "Modifier" too: the consultation may have changed the event
+          // (invitees, statuses), the edit starts from the fresh one.
+          this.refreshItem(item.event.id, (fresh) => {
+            if (result.kind === 'edit')
+              this.openEdit(
+                fresh.event,
+                fresh.attendance?.hasStatuses ?? false,
+              );
+          });
       });
   }
 
@@ -564,12 +571,17 @@ export class Events {
    * An answer, lock or requirement change altered one event: re-read that
    * event only, so its row and the counter follow without reloading the window.
    */
-  private refreshItem(id: string): void {
+  private refreshItem(
+    id: string,
+    then?: (fresh: EventListItemDto) => void,
+  ): void {
     this.eventsApi.get(id).subscribe({
-      next: (fresh) =>
+      next: (fresh) => {
         this.events.update((list) =>
           list.map((i) => (i.event.id === id ? fresh : i)),
-        ),
+        );
+        then?.(fresh);
+      },
       error: () => this.load(),
     });
   }
