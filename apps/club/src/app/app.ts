@@ -17,6 +17,10 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { hasRole } from '@pumas/shared-contracts';
 import { filter, map } from 'rxjs';
+import {
+  canSeeAttendanceRates as canSeeAttendanceRatesCheck,
+  canSeeEvents as canSeeEventsCheck,
+} from './core/auth/access';
 import { AuthService } from './core/auth/auth.service';
 import { orderedRoleLabels } from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
@@ -91,9 +95,14 @@ export class App {
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /** Events screen: any role. Such an account lands on it from `/` (DF-013). */
-  protected readonly canSeeEvents = computed(
-    () => this.auth.roles().length > 0,
+  /** Events screen: any role or a player child. Such an account lands on it from `/` (DF-013). */
+  protected readonly canSeeEvents = computed(() =>
+    canSeeEventsCheck(this.auth.currentUser()),
+  );
+
+  /** Attendance rates screen: coach, player or parent of a player child. */
+  protected readonly canSeeAttendanceRates = computed(() =>
+    canSeeAttendanceRatesCheck(this.auth.currentUser()),
   );
 
   /**

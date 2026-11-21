@@ -257,6 +257,37 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
     expect(router.url).toBe('/access-denied');
   });
 
+  it('/presences refuse un officiel seul et accepte un joueur', async () => {
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/presences', {
+      ...COACH,
+      id: 'u20',
+      roles: ['officiel'],
+    });
+    expect(router.url).toBe('/access-denied');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/presences', {
+      ...COACH,
+      id: 'u21',
+      roles: ['joueur'],
+    });
+    expect(router.url).toBe('/presences');
+    expect(harness.routeNativeElement?.textContent).toContain('Présences');
+  });
+
   it('(f) /officiels est ouvert à un officiel-admin, fermé à un bureau-admin seul', async () => {
     let harness = await RouterTestingHarness.create();
     await navigateWithSession(harness, httpMock, authService, '/officiels', {

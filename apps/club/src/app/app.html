@@ -32,6 +32,17 @@
       >
         Événements
       </a>
+      } @if (canSeeAttendanceRates()) {
+      <a
+        mat-list-item
+        routerLink="/presences"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-attendance"
+        (click)="closeDrawer()"
+      >
+        Présences
+      </a>
       } @if (isBureauAdmin()) {
       <a
         mat-list-item
@@ -156,6 +167,16 @@
             data-testid="nav-events"
           >
             Événements
+          </a>
+          } @if (canSeeAttendanceRates()) {
+          <a
+            routerLink="/presences"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-attendance"
+          >
+            Présences
           </a>
           } @if (isBureauAdmin()) {
           <a

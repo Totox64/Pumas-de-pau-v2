@@ -599,6 +599,40 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
+    it('le menu montre Présences au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+      const allowed: UserDto[] = [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ];
+      for (const user of allowed) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        const link = q(fixture, 'a[data-testid="nav-attendance"]');
+        expect(link?.getAttribute('href')).toBe('/presences');
+        expect(link?.textContent?.trim()).toBe('Présences');
+        expect(link?.previousElementSibling).toBe(
+          q(fixture, '[data-testid="nav-events"]'),
+        );
+      }
+      for (const user of [OFFICIAL, ADMIN, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-attendance"]')).toBeFalsy();
+      }
+    });
+
+    it('un parent sans rôle d’un enfant joueur voit Événements', async () => {
+      configureShell({
+        compact,
+        user: { ...NO_ROLE, parentOfPlayer: true },
+      });
+      const fixture = await render();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
+    });
+
     it('n’affiche aucun bloc de navigation vide pour un visiteur ni un compte sans rôle', async () => {
       for (const user of [null, NO_ROLE]) {
         TestBed.resetTestingModule();

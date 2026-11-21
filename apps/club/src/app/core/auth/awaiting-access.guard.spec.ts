@@ -12,10 +12,13 @@ import { requiresSession } from './session-guards';
 
 class FakeAuthService {
   private currentRoles: readonly Role[] = [];
+  private parent = false;
   private authenticated = false;
   private readonly hydration = new Subject<UserDto | null>();
-  roles(): readonly Role[] {
-    return this.currentRoles;
+  currentUser(): Pick<UserDto, 'roles' | 'parentOfPlayer'> | null {
+    return this.authenticated
+      ? { roles: this.currentRoles, parentOfPlayer: this.parent }
+      : null;
   }
   isAuthenticated(): boolean {
     return this.authenticated;
@@ -23,7 +26,8 @@ class FakeAuthService {
   ensureHydrated(): Observable<UserDto | null> {
     return this.hydration;
   }
-  hydrate(session: readonly Role[] | null): void {
+  hydrate(session: readonly Role[] | null, parentOfPlayer = false): void {
+    this.parent = parentOfPlayer;
     this.authenticated = session !== null;
     this.currentRoles = session ?? [];
     this.hydration.next(null);
@@ -31,7 +35,10 @@ class FakeAuthService {
   }
 }
 
-function runGuard(session: readonly Role[] | null): Promise<boolean | UrlTree> {
+function runGuard(
+  session: readonly Role[] | null,
+  parentOfPlayer = false,
+): Promise<boolean | UrlTree> {
   const fake = new FakeAuthService();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -49,7 +56,7 @@ function runGuard(session: readonly Role[] | null): Promise<boolean | UrlTree> {
       { url: '/en-attente' } as RouterStateSnapshot,
     );
     const decision = firstValueFrom(result as Observable<boolean | UrlTree>);
-    fake.hydrate(session);
+    fake.hydrate(session, parentOfPlayer);
     return decision;
   });
 }
@@ -61,6 +68,11 @@ describe('awaitingAccessGuard', () => {
 
   it('renvoie un compte portant un rôle vers /, qui choisit sa page', async () => {
     const result = (await runGuard(['coach'])) as UrlTree;
+    expect(result.toString()).toBe('/');
+  });
+
+  it('un parent d’un enfant joueur ne reste pas sur /en-attente', async () => {
+    const result = (await runGuard([], true)) as UrlTree;
     expect(result.toString()).toBe('/');
   });
 

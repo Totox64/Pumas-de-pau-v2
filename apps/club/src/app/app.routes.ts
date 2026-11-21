@@ -1,5 +1,9 @@
 import { Route } from '@angular/router';
-import { ROLES } from '@pumas/shared-contracts';
+import {
+  accessGuard,
+  canSeeAttendanceRates,
+  canSeeEvents,
+} from './core/auth/access';
 import { authGuard } from './core/auth/auth.guard';
 import { awaitingAccessGuard } from './core/auth/awaiting-access.guard';
 import { guestGuard } from './core/auth/guest.guard';
@@ -9,8 +13,8 @@ import { roleGuard } from './core/auth/role.guard';
 /**
  * App shell routing (independent roles, no hierarchy — DF-001 revised).
  * - `/`: no page (DF-013), `landingRedirect` always redirects: a visitor to
- *   `/login`, an account holding any role to `/evenements`, an account
- *   without a role to `/en-attente`.
+ *   `/login`, an account holding any role (or parent of a player child) to
+ *   `/evenements`, any other account to `/en-attente`.
  * - `/en-attente` ("waiting for access" banner): logged-in accounts without
  *   a role only (`awaitingAccessGuard`).
  * - `/login`, `/register`, `/mot-de-passe-oublie`: visitors only
@@ -22,7 +26,8 @@ import { roleGuard } from './core/auth/role.guard';
  * - `roleGuard(role)` routes: `/bureau-admin` and its site pages
  *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
- *   any role (a list, aligned with `requireAnyRole` on the API),
+ *   any role or a player child (`accessGuard`), `/presences` a coach, a player
+ *   or a parent of a player child,
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
@@ -110,12 +115,22 @@ export const appRoutes: Route[] = [
       ),
   },
   {
-    // Open to any role (independent roles, any one is enough), aligned with
-    // `requireAnyRole` on the API.
+    // Open to any role and to the parent of a player child, aligned with
+    // `requireAuth` plus the scope on the API.
     path: 'evenements',
     title: 'Événements',
-    canActivate: [roleGuard(ROLES)],
+    canActivate: [accessGuard(canSeeEvents)],
     loadComponent: () => import('./pages/events/events').then((m) => m.Events),
+  },
+  {
+    // Coaches, players and parents of a player child.
+    path: 'presences',
+    title: 'Présences',
+    canActivate: [accessGuard(canSeeAttendanceRates)],
+    loadComponent: () =>
+      import('./pages/attendance-rates/attendance-rates').then(
+        (m) => m.AttendanceRates,
+      ),
   },
   {
     path: 'bureau-admin',
