@@ -111,7 +111,6 @@ async function respond(
     : [];
   const hasStatuses =
     event.invitation.launchedAt !== null &&
-    event.startsAt > nowLocal &&
     invitees.some((i) => i.status !== null);
   return c.json<AttendanceResponse>({
     attendance: buildAttendance(access, event, invitees, teamPlayers, nowLocal),

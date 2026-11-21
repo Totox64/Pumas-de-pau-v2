@@ -82,7 +82,7 @@ export interface AttendanceUpdate {
   readonly resetResponses: boolean;
   readonly notifiedAt: string | null;
   /** Club local time of the write: a corrected past date unfreezes the list. */
-  readonly nowLocal?: string;
+  readonly nowLocal: string;
 }
 
 export interface MatchOfficialsRow extends RequirementColumns {
@@ -206,6 +206,19 @@ export const UPDATE_FOLLOWING_SESSIONS =
  */
 export const UPDATE_EVENT =
   "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = CASE WHEN launched_at IS NULL THEN ? ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN ? ELSE invite_at END, reminder_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_at END, reminder_sent_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_sent_at END, invitees_mode = ?, invitees_frozen_at = CASE WHEN ? = 1 THEN NULL ELSE invitees_frozen_at END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
+
+/**
+ * Rows of an event held by accounts that no longer play its team: kept as
+ * history while the event is frozen, dropped once it is upcoming again.
+ */
+const DELETE_FORMER_PLAYER_ROWS = `
+DELETE FROM event_invitees
+WHERE event_id = ?
+  AND NOT EXISTS (
+    SELECT 1 FROM events e
+    JOIN user_played_teams upt ON upt.team_id = e.team_id
+    JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+    WHERE e.id = event_invitees.event_id AND upt.user_id = event_invitees.user_id)`;
 
 /** The type stored in `events.type`. */
 function eventTypeOf(type: string): EventType {
@@ -628,7 +641,7 @@ export class EventRepository {
       {
         teamChanged,
         notifiedAt: attendance.notifiedAt,
-        nowLocal: attendance.nowLocal ?? null,
+        nowLocal: attendance.nowLocal,
       },
     );
     // Only an unfreeze decided on what was read: a pass freezing in between
@@ -675,6 +688,13 @@ export class EventRepository {
           )
           .bind(id),
       );
+    // A frozen event moved ahead: its list designates current players again.
+    if (
+      !teamChanged &&
+      existing.invitation.frozenAt !== null &&
+      input.startsAt > attendance.nowLocal
+    )
+      statements.push(this.db.prepare(DELETE_FORMER_PLAYER_ROWS).bind(id));
     if (input.type === 'match') {
       if (proposal)
         statements.push(

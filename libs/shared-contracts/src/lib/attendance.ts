@@ -101,7 +101,7 @@ export interface EventAttendanceSummaryDto {
     readonly status: AttendanceStatus | null;
     readonly canAnswer: boolean;
   }[];
-  /** Editors only: launched, upcoming, at least one state. */
+  /** Editors only: launched (started included), at least one state. */
   readonly hasStatuses: boolean;
 }
 export interface AttendanceResponse {

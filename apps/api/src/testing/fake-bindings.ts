@@ -781,12 +781,12 @@ export class FakeStatement {
         'SELECT e.id FROM events e WHERE e.launched_at IS NOT NULL',
       )
     ) {
-      const [nowLocal, to] = a as [string, string];
+      const [from, to] = a as [string, string];
       const rows = db.events
         .filter(
           (e) =>
             e.launched_at != null &&
-            e.starts_at > nowLocal &&
+            e.starts_at >= from &&
             e.starts_at <= to &&
             db.eventInvitees.some(
               (i) => i.event_id === e.id && i.status !== null,

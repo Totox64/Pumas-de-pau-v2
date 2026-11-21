@@ -636,11 +636,15 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         });
       });
 
-      it('un évènement figé sans lancement, reporté dans le futur, est dégelé', async () => {
+      it('un évènement figé sans lancement, reporté dans le futur, est dégelé et perd les joueurs partis', async () => {
         const id = await seeded();
         db.prepare(
           "UPDATE events SET invitees_frozen_at = '2026-09-02T18:00' WHERE id = ?",
         ).run(id);
+        // u0 still plays t1; u1 has left it since the freeze.
+        db.exec(
+          "INSERT INTO user_roles (user_id, role) VALUES ('u0', 'joueur'); INSERT INTO user_played_teams (user_id, team_id) VALUES ('u0', 't1')",
+        );
 
         const updated = await events.update(
           id,
@@ -659,7 +663,9 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
         );
 
         expect(updated?.invitation.frozenAt).toBeNull();
-        expect(statuses()).toHaveLength(2);
+        expect(db.prepare('SELECT user_id FROM event_invitees').all()).toEqual([
+          { user_id: 'u0' },
+        ]);
       });
 
       it('sans remise à zéro, les états sont gardés et le délai change', async () => {

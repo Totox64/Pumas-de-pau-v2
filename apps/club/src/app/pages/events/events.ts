@@ -553,17 +553,21 @@ export class Events {
       .afterClosed()
       .subscribe((result) => {
         if (!result) return;
-        if (result.kind === 'deleted') this.afterDelete(item.event);
-        else
-          // "Modifier" too: the consultation may have changed the event
-          // (invitees, statuses), the edit starts from the fresh one.
+        if (result.kind === 'deleted') {
+          this.afterDelete(item.event);
+        } else if (result.kind === 'edit') {
+          // The consultation may have changed the event (invitees, states):
+          // the edit starts from the fresh one, if still editable.
           this.refreshItem(item.event.id, (fresh) => {
-            if (result.kind === 'edit')
+            if (fresh.editable)
               this.openEdit(
                 fresh.event,
                 fresh.attendance?.hasStatuses ?? false,
               );
           });
+        } else {
+          this.refreshItem(item.event.id);
+        }
       });
   }
 

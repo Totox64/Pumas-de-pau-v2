@@ -1536,6 +1536,27 @@ describe('EventDialog — présences', () => {
     });
   });
 
+  it('reporter dans le futur un évènement lancé déjà commencé qui a des réponses propose le choix', () => {
+    at('2026-09-30T08:00:00Z', () => {
+      const dialogOpen = vi
+        .fn()
+        .mockReturnValue({ afterClosed: () => of(false) });
+      const { c, http } = setup(
+        { mode: 'edit', event: LAUNCHED, hasStatuses: true },
+        ['coach'],
+        dialogOpen,
+      );
+      c['form'].patchValue({
+        startsAt: '2026-10-04T10:00',
+        endsAt: '2026-10-04T12:00',
+        meetingAt: '',
+      });
+      c['save']();
+      http.expectNone('/api/events/e1');
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([
     [
       'sans réponse',

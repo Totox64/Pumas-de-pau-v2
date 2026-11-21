@@ -426,15 +426,16 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
     expect(rowsOfEvent('e2')[0]).toMatchObject({ status: 'present' });
   });
 
-  it('eventsWithStatuses ne rend que les évènements lancés à venir', async () => {
+  it('eventsWithStatuses rend les évènements lancés de la fenêtre, commencés compris, ayant un état', async () => {
     account('a');
     const launched = '2030-01-01T10:00';
     event('ok', { startsAt: '2030-05-01T18:00', launched });
+    event('started', { startsAt: '2030-04-01T00:00', launched });
     event('past', { startsAt: '2030-03-01T18:00', launched });
     event('later', { startsAt: '2030-09-01T18:00', launched });
     event('unlaunched', { startsAt: '2030-05-02T18:00' });
     event('empty', { startsAt: '2030-05-03T18:00', launched });
-    for (const id of ['ok', 'past', 'later', 'unlaunched']) {
+    for (const id of ['ok', 'started', 'past', 'later', 'unlaunched']) {
       invitee(id, 'a', 'present');
     }
     invitee('empty', 'a', null);
@@ -444,7 +445,7 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
       '2030-06-01T00:00',
     );
 
-    expect([...ids]).toEqual(['ok']);
+    expect([...ids].sort()).toEqual(['ok', 'started']);
   });
 
   it('rowsOf par fenêtre ne rend que les comptes demandés', async () => {

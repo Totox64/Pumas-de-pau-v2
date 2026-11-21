@@ -259,6 +259,28 @@ describe('évènements et présences', () => {
     });
   });
 
+  it('un évènement lancé déjà commencé signale ses états à l’éditeur', async () => {
+    seedLaunched('past', {
+      startsAt: '2026-12-01T09:00',
+      launchedAt: '2026-11-24T09:00',
+      frozenAt: '2026-12-01T09:00',
+    });
+    h.seed.invitee('past', 'p1', 'present');
+
+    expect((await list('coach')).get('past')?.attendance?.hasStatuses).toBe(
+      true,
+    );
+    const res = await as('coach', 'GET', '/events/past');
+    expect(
+      ((await res.json()) as EventListItemDto).attendance?.hasStatuses,
+    ).toBe(true);
+    const tab = await as('coach', 'GET', '/events/past/presences');
+    expect(
+      ((await tab.json()) as { summary: { hasStatuses: boolean } }).summary
+        .hasStatuses,
+    ).toBe(true);
+  });
+
   describe('création', () => {
     it('créé à moins de N jours, l’évènement convoque aussitôt ; à plus de N jours, personne', async () => {
       const soon = await as('coach', 'POST', '/events', body());
@@ -699,6 +721,53 @@ describe('évènements et présences', () => {
         ['p2', 'convocation'],
         ['teen', 'convocation'],
       ]);
+    });
+
+    it('corriger vers le futur un évènement figé en sélection : un joueur parti de l’équipe sort de la liste, sans convocation', async () => {
+      h.seed.event({
+        id: 'e2',
+        teamId: 't1',
+        startsAt: '2026-11-30T18:00',
+        mode: 'selection',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('e2', 'p1');
+      // p3 was selected, then left U15 after the freeze.
+      h.seed.invitee('e2', 'p3', 'present');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({ startsAt: '2026-12-06T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(rows('e2')).toEqual([['p1', null]]);
+      expect(outbox()).toEqual([['p1', 'convocation']]);
+    });
+
+    it('reporter dans le futur un évènement lancé et figé : un joueur parti de l’équipe sort de la liste, sans avis', async () => {
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('past', 'p1', 'present');
+      h.seed.invitee('past', 'p3', 'absent');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/past',
+        body({ startsAt: '2026-12-08T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(rows('past')).toEqual([['p1', 'present']]);
+      expect(outbox()).toEqual([['p1', 'evenement-modifie']]);
     });
 
     it('changer d’équipe un évènement lancé : anciens prévenus, nouveaux convoqués, états effacés, mode équipe', async () => {

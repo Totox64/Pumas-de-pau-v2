@@ -63,7 +63,11 @@ rejouable) est acté par
   joueurs de la nouvelle équipe, sans notification.
 - Un évènement figé **jamais lancé** dont la date est corrigée vers le futur
   est **dégelé** : sa liste suit de nouveau l'équipe (en mode équipe) et la
-  passe le lance à son échéance. Un évènement **lancé** reste figé : ses invités ont été convoqués.
+  passe le lance à son échéance ; les états déjà saisis restent (un état du
+  coach compte comme une réponse). Un évènement **lancé** reste figé : ses
+  invités ont été convoqués. Dans les deux cas, les lignes des comptes qui ne
+  jouent plus l'équipe sont supprimées : seuls les joueurs actuels sont
+  notifiés.
 - Un joueur de plusieurs équipes est invité par chacune, indépendamment.
 
 ### Lancement, relance et gel : la passe des présences
@@ -254,7 +258,8 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 
 `GET /events` et `GET /events/:id` portent en plus `attendance`
 (`EventAttendanceSummaryDto`) : `tab`, `answers` (ses réponses attendues, `canAnswer`)
-et `hasStatuses`, **`null` pour un non-éditeur sans onglet**. Le front en tire le
+et `hasStatuses` (évènement lancé, commencé compris, ayant au moins un état),
+**`null` pour un non-éditeur sans onglet**. Le front en tire le
 filtre et le compteur « **À répondre · n** » (une réponse de joueur ou d'officiel
 manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
 

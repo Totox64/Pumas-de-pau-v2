@@ -236,6 +236,25 @@ async function inviteeIdsOf(
   );
 }
 
+/**
+ * Invitees of an event read before its write. A frozen list may still hold
+ * accounts that have left the team since (history): only current players
+ * are told of what becomes of the event.
+ */
+async function currentInviteeIds(
+  db: D1Database,
+  event: EventDto,
+): Promise<string[]> {
+  const invitees = (await inviteeIdsOf(db, [event.id])).get(event.id) ?? [];
+  if (event.invitation.frozenAt === null) return invitees;
+  const players = new Set(
+    (await new AttendanceRepository(db).teamPlayers(event.teamId)).map(
+      (p) => p.userId,
+    ),
+  );
+  return invitees.filter((id) => players.has(id));
+}
+
 /** Events a route wrote: these ids, or the sessions of a series from a date on. */
 type WrittenEvents =
   | { readonly eventIds: readonly string[] }
@@ -565,7 +584,7 @@ export const eventsRoute = new Hono<AppEnv>()
           to: until,
         }),
         hasEditableScope(access)
-          ? attendance.eventsWithStatuses(now, until)
+          ? attendance.eventsWithStatuses(`${query.from}T00:00`, until)
           : Promise.resolve(new Set<string>()),
       ]);
     const ids = new Set(events.map((e) => e.id));
@@ -753,8 +772,8 @@ export const eventsRoute = new Hono<AppEnv>()
     const attendance = new AttendanceRepository(c.env.DB);
     const [rows, withStatuses] = await Promise.all([
       attendance.rowsOf(subjectIds(access), { eventId: id }),
-      editable && isNotifiable(event, now)
-        ? attendance.eventsWithStatuses(now, event.startsAt)
+      editable && event.invitation.launchedAt !== null
+        ? attendance.eventsWithStatuses(event.startsAt, event.startsAt)
         : Promise.resolve(new Set<string>()),
     ]);
     const item: EventListItemDto = {
@@ -963,8 +982,9 @@ export const eventsRoute = new Hono<AppEnv>()
           }),
       ),
     ].filter((s): s is D1PreparedStatement => s !== null);
-    const [written] = await c.env.DB.batch(statements);
-    const count = written?.meta.changes ?? 0;
+    // The first statement, always present, writes the sessions.
+    const [sessionsUpdate] = await c.env.DB.batch(statements);
+    const count = sessionsUpdate.meta.changes;
     const deliveries: AttendanceDelivery[] = (
       await eventRefs(c.env.DB, changing)
     ).map((event) => ({
@@ -1094,10 +1114,12 @@ export const eventsRoute = new Hono<AppEnv>()
     if (refused) return refused;
     // Launched and upcoming once written (the launch itself is never undone
     // by an update): a started event moved ahead is notified too.
-    const notifiable =
-      existing.invitation.launchedAt !== null && input.startsAt > nowLocal;
+    const notifiable = isNotifiable(
+      { ...existing, startsAt: input.startsAt },
+      nowLocal,
+    );
     const before = notifiable
-      ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
+      ? await currentInviteeIds(c.env.DB, existing)
       : [];
     const scheduleMoved = scheduleChanged(existing, input);
 

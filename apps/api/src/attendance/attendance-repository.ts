@@ -72,7 +72,7 @@ WHERE e.starts_at >= ? AND e.starts_at <= ?
 
 const EVENTS_WITH_STATUSES = `
 SELECT e.id FROM events e
-WHERE e.launched_at IS NOT NULL AND e.starts_at > ? AND e.starts_at <= ?
+WHERE e.launched_at IS NOT NULL AND e.starts_at >= ? AND e.starts_at <= ?
   AND EXISTS (
     SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.status IS NOT NULL
   )`;
@@ -221,11 +221,14 @@ export class AttendanceRepository {
     return rows;
   }
 
-  /** Launched events starting in `]nowLocal, to]` that hold at least one state. */
-  async eventsWithStatuses(nowLocal: string, to: string): Promise<Set<string>> {
+  /**
+   * Launched events starting in `[from, to]` that hold at least one state,
+   * started ones included (a started event moved ahead asks keep or reset).
+   */
+  async eventsWithStatuses(from: string, to: string): Promise<Set<string>> {
     const { results } = await this.db
       .prepare(EVENTS_WITH_STATUSES)
-      .bind(nowLocal, to)
+      .bind(from, to)
       .all<{ id: string }>();
     return new Set(results.map((r) => r.id));
   }

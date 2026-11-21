@@ -931,8 +931,9 @@ export class EventDialog {
   }
 
   /**
-   * Keep or reset the answers: only when the schedule or the place of an
-   * upcoming, launched event holding answers changes (a team change resets
+   * Keep or reset the answers: only when the schedule or the place of a
+   * launched event holding answers changes and its new start is ahead (even
+   * when it had started; a team change resets
    * them anyway). "This session and the following ones" asks once for every
    * session concerned.
    */
@@ -944,7 +945,6 @@ export class EventDialog {
     return (
       this.data.hasStatuses === true &&
       this.launchedAt !== null &&
-      event.startsAt > now &&
       input.startsAt > now &&
       input.teamId === event.teamId
     );
