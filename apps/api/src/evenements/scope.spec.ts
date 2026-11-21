@@ -4,9 +4,16 @@ import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import {
   inScope,
   loadPlayerChildren,
+  relatedTeamIds,
   resolveAccess,
-  resolveTeamScope,
 } from './scope';
+import type { SessionData } from '../auth/session';
+
+/** Editable scope of a session, through the real `resolveAccess`. */
+async function resolveTeamScope(db: D1Database, session: SessionData) {
+  return (await resolveAccess(db, session, EffectiveDiplomas.lazy(db)))
+    .teamScope;
+}
 
 describe('resolveTeamScope / inScope', () => {
   it("'all' pour un bureau-admin, même sans équipe rattachée", async () => {
@@ -101,6 +108,9 @@ describe('resolveAccess', () => {
     expect(access).toEqual({
       userId: 'u1',
       teamScope: new Set(['t1']),
+      coachedTeamIds: new Set(['t1']),
+      playedTeamIds: new Set(),
+      children: [],
       officialsAdmin: true,
       official: { arbitre: 2, scoreur: null },
     });
@@ -112,6 +122,9 @@ describe('resolveAccess', () => {
     expect(plain).toEqual({
       userId: 'u1',
       teamScope: new Set(),
+      coachedTeamIds: new Set(),
+      playedTeamIds: new Set(),
+      children: [],
       officialsAdmin: false,
       official: null,
     });
@@ -149,6 +162,70 @@ describe('resolveAccess', () => {
     );
     expect(access.official).toBeNull();
     expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveAccess — coach, joueur, parent', () => {
+  const load = vi.fn();
+  it('un coach du bureau n’est coach que de ses équipes', async () => {
+    const db = new FakeD1Database();
+    db.userTeams.push({ user_id: 'u1', team_id: 't1' });
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      {
+        userId: 'u1',
+        email: 'x',
+        roles: ['coach', 'bureau-admin'],
+        generation: 0,
+      },
+      load,
+    );
+    expect(access.teamScope).toBe('all');
+    expect(access.coachedTeamIds).toEqual(new Set(['t1']));
+  });
+
+  it('un bureau-admin sans rôle coach ne coache aucune équipe', async () => {
+    const db = new FakeD1Database();
+    db.userTeams.push({ user_id: 'u1', team_id: 't1' });
+    const access = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'u1', email: 'x', roles: ['bureau-admin'], generation: 0 },
+      load,
+    );
+    expect(access.coachedTeamIds).toEqual(new Set());
+  });
+
+  it('un joueur lit ses équipes jouées, un parent celles de ses enfants', async () => {
+    const db = new FakeD1Database();
+    await seedAccount(db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(db, {
+      id: 'kid',
+      email: null,
+      birthDate: yearsAgo(10),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'kid', 'parent');
+    db.userPlayedTeams.push(
+      { user_id: 'kid', team_id: 't2' },
+      { user_id: 'parent', team_id: 't1' },
+    );
+    const asParent = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'parent', email: 'x', roles: ['joueur'], generation: 0 },
+      load,
+    );
+    expect(asParent.playedTeamIds).toEqual(new Set(['t1']));
+    expect(asParent.children).toEqual([
+      { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t2']) },
+    ]);
+    expect(relatedTeamIds(asParent)).toEqual(new Set(['t1', 't2']));
+    const noRole = await resolveAccess(
+      db as unknown as D1Database,
+      { userId: 'parent', email: 'x', roles: [], generation: 0 },
+      load,
+    );
+    expect(noRole.playedTeamIds).toEqual(new Set());
+    expect(relatedTeamIds(noRole)).toEqual(new Set(['t2']));
   });
 });
 

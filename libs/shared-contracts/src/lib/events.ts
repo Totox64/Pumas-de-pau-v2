@@ -187,8 +187,15 @@ export function parseOfficialsRequirementInput(
   return officials ? { officials } : null;
 }
 
-/** Team as served by `GET /events/teams`: `editable` = within the caller's team scope. */
-export type EventTeamDto = TeamDto & { readonly editable: boolean };
+/**
+ * Team as served by `GET /events/teams`: `editable` = within the caller's
+ * editable team scope, `coached` = the caller coaches it (a `bureau-admin`
+ * edits every team without coaching any).
+ */
+export type EventTeamDto = TeamDto & {
+  readonly editable: boolean;
+  readonly coached: boolean;
+};
 
 /** Row of `GET /events`: the event, what the caller can do with it, and the officials summary (matches only). */
 export interface EventListItemDto {

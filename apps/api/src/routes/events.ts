@@ -7,7 +7,6 @@ import {
   EVENT_WINDOW_MAX_DAYS,
   INVITE_LEAD_DAYS,
   OFFICIAL_POSTS,
-  ROLES,
   checkEventTimes,
   clubNow,
   isEventType,
@@ -36,7 +35,7 @@ import type { AppEnv } from '../bindings';
 import { runInBackground } from '../http/background-task';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
-import { requireAnyRole } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { UserRepository } from '../auth/users';
 import {
   buildDetail,
@@ -46,14 +45,23 @@ import {
   indexOfficials,
   isEditable,
   isEligiblePresent,
+  seesOfficials,
   type OfficialsIndex,
 } from '../evenements/access';
 import { parseInvitationInput } from '../attendance/event-attendance';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
-import { OfficialResponseRepository } from '../evenements/official-responses';
+import {
+  OfficialResponseRepository,
+  type OfficialResponseRow,
+} from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
-import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
+import {
+  inScope,
+  relatedTeamIds,
+  resolveAccess,
+  type CallerAccess,
+} from '../evenements/scope';
 import {
   EffectiveDiplomas,
   type EffectiveDiplomasLoader,
@@ -107,6 +115,22 @@ async function loadOfficials(
 /** An officiel / officiel-admin account sees every club team (names are not personal data). */
 function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
+}
+
+/**
+ * The event may be reached through an officials route: visible, and for a
+ * match, with its officials facet (a pure player or parent gets the same 404
+ * as for a missing event).
+ */
+function reachesOfficials(
+  access: CallerAccess,
+  event: EventDto,
+  myResponse: OfficialResponseRow | undefined,
+): boolean {
+  return (
+    canSee(access, event, myResponse) &&
+    (event.type !== 'match' || seesOfficials(access, event, myResponse))
+  );
 }
 
 /** Proposal for a non-owner creator: the team default, else 0 × 0 (facet pending). */
@@ -323,16 +347,27 @@ function parseFollowingInput(
   return { ...input, isPrivate: input.isPrivate };
 }
 
-// Open to every role (landing page of any account with a role, DF-013): what
-// each one sees and edits is narrowed by `resolveAccess`.
-const anyRole = requireAnyRole(...ROLES);
+// Open to every signed-in account, roles or not (a parent without a role reads
+// the events of their player child): what each one sees and edits is narrowed
+// by `resolveAccess`.
+const anyRole = requireAuth;
 
 export const eventsRoute = new Hono<AppEnv>()
   .get('/events/teams', anyRole, async (c) => {
     const { access } = await resolveRequest(c);
+    const related = relatedTeamIds(access);
     const teams: EventTeamDto[] = (await new TeamRepository(c.env.DB).list())
-      .filter((t) => seesAllTeams(access) || inScope(access.teamScope, t.id))
-      .map((t) => ({ ...t, editable: inScope(access.teamScope, t.id) }));
+      .filter(
+        (t) =>
+          seesAllTeams(access) ||
+          inScope(access.teamScope, t.id) ||
+          related.has(t.id),
+      )
+      .map((t) => ({
+        ...t,
+        editable: inScope(access.teamScope, t.id),
+        coached: access.coachedTeamIds.has(t.id),
+      }));
     return c.json({ teams }, 200);
   })
   .get('/events', anyRole, async (c) => {
@@ -348,7 +383,8 @@ export const eventsRoute = new Hono<AppEnv>()
     if (
       query.teamId &&
       !seesAllTeams(access) &&
-      !inScope(access.teamScope, query.teamId)
+      !inScope(access.teamScope, query.teamId) &&
+      !relatedTeamIds(access).has(query.teamId)
     ) {
       return error(
         c,
@@ -367,19 +403,13 @@ export const eventsRoute = new Hono<AppEnv>()
     const items: EventListItemDto[] = [];
     for (const event of events) {
       const own = responses.filter((r) => r.event_id === event.id);
-      if (
-        !canSee(
-          access,
-          event,
-          own.find((r) => r.user_id === access.userId),
-        )
-      )
-        continue;
+      const mine = own.find((r) => r.user_id === access.userId);
+      if (!canSee(access, event, mine)) continue;
       items.push({
         event,
         editable: isEditable(access, event),
         officials:
-          event.type === 'match'
+          event.type === 'match' && seesOfficials(access, event, mine)
             ? buildSummary(access, event, own, officials, now)
             : null,
       });
@@ -396,7 +426,7 @@ export const eventsRoute = new Hono<AppEnv>()
     // Missing OR invisible → same 404 (no existence oracle).
     if (
       !event ||
-      !canSee(
+      !reachesOfficials(
         access,
         event,
         own.find((r) => r.user_id === access.userId),
@@ -442,7 +472,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404.
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,
@@ -538,11 +568,12 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
+    const mine = own.find((r) => r.user_id === access.userId);
     const item: EventListItemDto = {
       event,
       editable: isEditable(access, event),
       officials:
-        event.type === 'match'
+        event.type === 'match' && seesOfficials(access, event, mine)
           ? buildSummary(
               access,
               event,
@@ -786,7 +817,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const own = event ? await responses.listForEvent(id) : [];
     if (
       !event ||
-      !canSee(
+      !reachesOfficials(
         access,
         event,
         own.find((r) => r.user_id === access.userId),
@@ -876,7 +907,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404,
     // like the read routes (no existence oracle).
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,
@@ -962,7 +993,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404,
     // like the read routes (no existence oracle).
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,

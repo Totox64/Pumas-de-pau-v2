@@ -11,19 +11,27 @@ import type { TeamScope } from './events';
 
 export type { TeamScope } from './events';
 
-/**
- * Scope of **editable** teams: `bureau-admin` → all; `coach` → their
- * `user_teams`, read on every request; any other account → none (a player or
- * an official attached to a team edits nothing there).
- */
-export async function resolveTeamScope(
+/** Teams the account coaches: `user_teams`, only with the `coach` role. */
+async function loadCoachedTeamIds(
   db: D1Database,
   session: SessionData,
-): Promise<TeamScope> {
-  if (hasRole(session.roles, 'bureau-admin')) return 'all';
+): Promise<ReadonlySet<string>> {
   if (!hasRole(session.roles, 'coach')) return new Set();
   const { results } = await db
     .prepare('SELECT team_id FROM user_teams WHERE user_id = ?')
+    .bind(session.userId)
+    .all<{ team_id: string }>();
+  return new Set(results.map((r) => r.team_id));
+}
+
+/** Teams the account plays in: `user_played_teams`, only with the `joueur` role. */
+async function loadPlayedTeamIds(
+  db: D1Database,
+  session: SessionData,
+): Promise<ReadonlySet<string>> {
+  if (!hasRole(session.roles, 'joueur')) return new Set();
+  const { results } = await db
+    .prepare('SELECT team_id FROM user_played_teams WHERE user_id = ?')
     .bind(session.userId)
     .all<{ team_id: string }>();
   return new Set(results.map((r) => r.team_id));
@@ -33,10 +41,20 @@ export function inScope(scope: TeamScope, teamId: string): boolean {
   return scope === 'all' || scope.has(teamId);
 }
 
-/** The caller's three scopes (union, DT-035), resolved on every request. */
+/** The caller's scopes (union, DT-035), resolved on every request. */
 export interface CallerAccess {
   readonly userId: string;
+  /**
+   * **Editable** teams: `bureau-admin` → all; `coach` → their `user_teams`;
+   * any other account → none. Never use it to mean "coach of the team".
+   */
   readonly teamScope: TeamScope;
+  /** Teams actually coached (`user_teams`); empty without the `coach` role. */
+  readonly coachedTeamIds: ReadonlySet<string>;
+  /** Teams played (`user_played_teams`); empty without the `joueur` role. */
+  readonly playedTeamIds: ReadonlySet<string>;
+  /** Effective children holding `joueur`, read on every request. */
+  readonly children: readonly ChildAccess[];
   /** `officiel-admin` role: every match, assignment. */
   readonly officialsAdmin: boolean;
   /** `officiel` role: levels per post of the effective diplomas; `null` without the role. */
@@ -47,8 +65,13 @@ export async function resolveAccess(
   db: D1Database,
   session: SessionData,
   loadEffective: EffectiveDiplomasLoader,
+  now?: Date,
 ): Promise<CallerAccess> {
-  const teamScope = await resolveTeamScope(db, session);
+  const [coachedTeamIds, playedTeamIds, children] = await Promise.all([
+    loadCoachedTeamIds(db, session),
+    loadPlayedTeamIds(db, session),
+    loadPlayerChildren(db, session.userId, now),
+  ]);
   const official = hasRole(session.roles, 'officiel')
     ? heldLevels(
         (await loadEffective()).codes(
@@ -58,7 +81,10 @@ export async function resolveAccess(
     : null;
   return {
     userId: session.userId,
-    teamScope,
+    teamScope: hasRole(session.roles, 'bureau-admin') ? 'all' : coachedTeamIds,
+    coachedTeamIds,
+    playedTeamIds,
+    children,
     officialsAdmin: hasRole(session.roles, 'officiel-admin'),
     official,
   };
@@ -111,4 +137,12 @@ export async function loadPlayerChildren(
     if (row.team_id !== null) child.playedTeamIds.add(row.team_id);
   }
   return [...byId.values()];
+}
+
+/** Teams whose events the caller may read as a player or as a parent of a player. */
+export function relatedTeamIds(access: CallerAccess): ReadonlySet<string> {
+  const ids = new Set(access.playedTeamIds);
+  for (const child of access.children)
+    for (const teamId of child.playedTeamIds) ids.add(teamId);
+  return ids;
 }

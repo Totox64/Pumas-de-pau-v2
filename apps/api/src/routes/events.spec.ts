@@ -1,6 +1,7 @@
 import { createApp } from '../app';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import type { AppEnv } from '../bindings';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import { UserRepository } from '../auth/users';
 import { hashPassword } from '../auth/password';
 import { EventRepository } from '../evenements/events';
@@ -208,12 +209,12 @@ const REQ = {
 const WINDOW = '/api/events?from=2026-09-01&to=2026-09-30';
 
 describe('/events — accès', () => {
-  it('401 anonyme, 403 sans rôle, 200 pour chacun des quatre rôles seul', async () => {
+  it('401 anonyme, 200 sans rôle, 200 pour chacun des quatre rôles seul', async () => {
     const h = harness();
     expect((await h.client()('/api/events/teams')).status).toBe(401);
     expect(
       (await (await loginAs(h, 'n@x.fr', []))('/api/events/teams')).status,
-    ).toBe(403);
+    ).toBe(200);
     expect(
       (await (await loginAs(h, 'c@x.fr', ['coach']))('/api/events/teams'))
         .status,
@@ -2356,5 +2357,188 @@ describe('/events/:id/suivantes', () => {
         sessions[2].id,
       ]);
     });
+  });
+});
+
+describe('évènements ouverts aux joueurs et aux parents (lecture seule)', () => {
+  /** A match (validated officials facet) and a private training of t1, plus a training of t2. */
+  async function seedTeamEvents(h: ReturnType<typeof harness>) {
+    const match = await h.events.create(
+      {
+        ...INPUT,
+        teamId: 't1',
+        type: 'match',
+        startsAt: '2099-09-26T13:00',
+        endsAt: '2099-09-26T15:00',
+      },
+      validated(REQ),
+      TEAM_INVITATION,
+    );
+    const training = await h.events.create(
+      { ...INPUT, teamId: 't1', isPrivate: true, ...FUTURE },
+      undefined,
+      TEAM_INVITATION,
+    );
+    const other = await h.events.create(
+      { ...INPUT, teamId: 't2', ...FUTURE },
+      undefined,
+      TEAM_INVITATION,
+    );
+    return { match, training, other };
+  }
+  const WINDOW_2099 = '/api/events?from=2099-09-01&to=2099-09-30';
+
+  async function loginPlayer(h: ReturnType<typeof harness>, teamId = 't1') {
+    const cli = await loginAs(h, 'j@x.fr', ['joueur']);
+    const id = h.db.users.find((u) => u.email === 'j@x.fr')?.id ?? '';
+    h.db.userPlayedTeams.push({ user_id: id, team_id: teamId });
+    return cli;
+  }
+
+  it('un joueur voit les évènements de son équipe, privés compris, non éditables, sans officiels', async () => {
+    const h = harness();
+    const { match, training } = await seedTeamEvents(h);
+    const player = await loginPlayer(h);
+    const res = await body<{ events: EventListItemDto[] }>(
+      await player(WINDOW_2099),
+    );
+    expect(res.events.map((i) => i.event.id).sort()).toEqual(
+      [match.id, training.id].sort(),
+    );
+    for (const item of res.events) {
+      expect(item.editable).toBe(false);
+      expect(item.officials).toBeNull();
+    }
+  });
+
+  it('un parent sans rôle d’un enfant joueur lit les évènements de l’équipe de l’enfant', async () => {
+    const h = harness();
+    const { match, other } = await seedTeamEvents(h);
+    const parent = await loginAs(h, 'p@x.fr', []);
+    const parentId = h.db.users.find((u) => u.email === 'p@x.fr')?.id ?? '';
+    await seedAccount(h.db, {
+      id: 'kid',
+      email: null,
+      birthDate: yearsAgo(10),
+      roles: ['joueur'],
+    });
+    seedLink(h.db, 'kid', parentId);
+    h.db.userPlayedTeams.push({ user_id: 'kid', team_id: 't1' });
+    const res = await body<{ events: EventListItemDto[] }>(
+      await parent(WINDOW_2099),
+    );
+    const ids = res.events.map((i) => i.event.id);
+    expect(ids).toContain(match.id);
+    expect(ids).not.toContain(other.id);
+    const item = res.events.find((i) => i.event.id === match.id);
+    expect(item?.editable).toBe(false);
+    expect(item?.officials).toBeNull();
+    const one = await body<EventListItemDto>(
+      await parent(`/api/events/${match.id}`),
+    );
+    expect(one.officials).toBeNull();
+    expect((await parent(`/api/events/${other.id}`)).status).toBe(404);
+  });
+
+  it('un compte sans rôle ni enfant joueur ne lit rien', async () => {
+    const h = harness();
+    const { match } = await seedTeamEvents(h);
+    const nobody = await loginAs(h, 'n@x.fr', []);
+    expect(await body(await nobody(WINDOW_2099))).toEqual({ events: [] });
+    const res = await nobody(`/api/events/${match.id}`);
+    expect(res.status).toBe(404);
+    expect(await body(res)).toMatchObject({
+      error: { code: 'EVENT_NOT_FOUND' },
+    });
+  });
+
+  it('un joueur ne crée, ne modifie ni ne supprime', async () => {
+    const h = harness();
+    const { training } = await seedTeamEvents(h);
+    const player = await loginPlayer(h);
+    const created = await player(
+      '/api/events',
+      json('POST', { ...INPUT, ...FUTURE }),
+    );
+    expect(created.status).toBe(403);
+    expect(await body(created)).toMatchObject({
+      error: { code: 'TEAM_FORBIDDEN' },
+    });
+    expect(
+      (
+        await player(
+          `/api/events/${training.id}`,
+          json('PUT', { ...INPUT, ...FUTURE, isPrivate: false }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (await player(`/api/events/${training.id}`, { method: 'DELETE' })).status,
+    ).toBe(404);
+  });
+
+  it('un joueur reçoit 404 sur les officiels d’un match de son équipe', async () => {
+    const h = harness();
+    const { match } = await seedTeamEvents(h);
+    const player = await loginPlayer(h);
+    const res = await player(`/api/events/${match.id}/officiels`);
+    expect(res.status).toBe(404);
+    expect(await body(res)).toMatchObject({
+      error: { code: 'EVENT_NOT_FOUND' },
+    });
+  });
+
+  it('un joueur aussi officiel éligible voit les officiels du match de son équipe', async () => {
+    const h = harness();
+    const { match } = await seedTeamEvents(h);
+    const { cli, id } = await loginOfficial(
+      h,
+      'jo@x.fr',
+      ['AF2_B'],
+      ['joueur'],
+    );
+    h.db.userPlayedTeams.push({ user_id: id, team_id: 't1' });
+    const item = await body<EventListItemDto>(
+      await cli(`/api/events/${match.id}`),
+    );
+    expect(item.officials?.validated).toBe(true);
+    expect((await cli(`/api/events/${match.id}/officiels`)).status).toBe(200);
+  });
+
+  it('un coach non joueur ne voit rien de plus ; le filtre teamId accepte une équipe jouée', async () => {
+    const h = harness();
+    await seedTeamEvents(h);
+    const player = await loginPlayer(h);
+    expect((await player(`${WINDOW_2099}&teamId=t1`)).status).toBe(200);
+    expect((await player(`${WINDOW_2099}&teamId=t2`)).status).toBe(403);
+  });
+
+  it('/events/teams rend les équipes jouées, non éditables', async () => {
+    const h = harness();
+    const player = await loginPlayer(h);
+    const res = await body<{
+      teams: { id: string; editable: boolean; coached: boolean }[];
+    }>(await player('/api/events/teams'));
+    expect(res.teams.map((t) => [t.id, t.editable, t.coached])).toEqual([
+      ['t1', false, false],
+    ]);
+  });
+
+  it('/events/teams : coached = coach de l’équipe, pas bureau-admin', async () => {
+    const h = harness();
+    const admin = await loginAs(h, 'a@x.fr', ['bureau-admin']);
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t2']);
+    const get = async (cli: typeof admin) =>
+      (
+        await body<{ teams: { id: string; coached: boolean }[] }>(
+          await cli('/api/events/teams'),
+        )
+      ).teams.map((t) => [t.id, t.coached]);
+    expect(await get(admin)).toEqual([
+      ['t3', false],
+      ['t1', false],
+      ['t2', false],
+    ]);
+    expect(await get(coach)).toEqual([['t2', true]]);
   });
 });
