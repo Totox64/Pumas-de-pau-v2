@@ -515,6 +515,62 @@ describe('EventAttendanceTab — coach', () => {
     ]);
   });
 
+  it('saisir un état garde les coches non enregistrées de la sélection', () => {
+    const { http, q, button, fixture, el } = setup(
+      COACH,
+      UPCOMING,
+      COACH_SUMMARY,
+    );
+    button('Sélection', q('[data-testid="guests"]')!)!.click();
+    fixture.detectChanges();
+    const boxes = () =>
+      Array.from(
+        el.querySelectorAll<HTMLInputElement>(
+          'app-invitees-picker input[type=checkbox]',
+        ),
+      );
+    boxes()
+      .find((b) => text(b.closest('mat-checkbox')).includes('Inès Carrère'))!
+      .click();
+    fixture.detectChanges();
+    expect(boxes().filter((b) => b.checked).length).toBe(3);
+
+    q(
+      '[aria-label="État de Jules Bordes"] button[aria-label="Absent"]',
+    )!.click();
+    http.expectOne('/api/events/e1/presences/jules').flush({
+      attendance: {
+        ...COACH,
+        invitees: COACH.invitees.map((i) =>
+          i.userId === 'jules' ? { ...i, status: 'absent' } : i,
+        ),
+      },
+      summary: COACH_SUMMARY,
+    });
+    fixture.detectChanges();
+    expect(q('app-invitees-picker')).not.toBeNull();
+    expect(boxes().filter((b) => b.checked).length).toBe(3);
+  });
+
+  it('un refus de validation des invités recharge l’onglet et prévient', () => {
+    const { http, q, button, fixture } = setup(COACH, UPCOMING, COACH_SUMMARY);
+    button('Sélection', q('[data-testid="guests"]')!)!.click();
+    fixture.detectChanges();
+    (q('[data-testid="save-guests"]') as HTMLButtonElement).click();
+    http
+      .expectOne('/api/events/e1/presences/invites')
+      .flush(
+        { error: { code: 'VALIDATION_ERROR', message: '' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', message: GENERIC_FAILURE }),
+    );
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: COACH, summary: COACH_SUMMARY });
+  });
+
   it('après le début : Liste figée et Modifier les invités', () => {
     const frozen: EventAttendanceDto = { ...COACH, invitation: FROZEN };
     const { http, q, button, fixture } = setup(frozen, STARTED, COACH_SUMMARY);

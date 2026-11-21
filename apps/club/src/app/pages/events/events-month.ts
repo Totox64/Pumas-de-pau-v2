@@ -38,7 +38,10 @@ import type {
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
-import { ATTENDANCE_STATUS_ICONS } from '../../shared/attendance/attendance-display';
+import {
+  ATTENDANCE_STATUS_ICONS,
+  type AttendanceStatusIcon,
+} from '../../shared/attendance/attendance-display';
 import { typeLabelShort } from './calendar';
 import { readerStatuses } from './reader-statuses';
 
@@ -166,14 +169,16 @@ export class EventsMonth {
     i.officials ? myStatus(i.officials) : null;
   /** Officials or attendance status of the reader, for the marks' colors. */
   protected readonly markStatusOf = (i: EventListItemDto): MyStatus | null =>
-    readerStatuses(i)[0] ?? null;
+    readerStatuses(i).find((s) => s === 'to-answer') ??
+    readerStatuses(i)[0] ??
+    null;
   protected readonly hasStatus = (i: EventListItemDto): boolean =>
     readerStatuses(i).length > 0;
   protected readonly iconOf = eventStateIcon;
   /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | EventStateIcon | string | null => {
+  ): MyStatusIcon | AttendanceStatusIcon | EventStateIcon | null => {
     const status = this.statusOf(i);
     if (status) return MY_STATUS_ICONS[status];
     const attendance = attendanceStatus(i.attendance);

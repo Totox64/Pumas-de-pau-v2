@@ -12,6 +12,9 @@ export const ATTENDANCE_STATUS_ICONS = {
   absent: 'close',
 } as const;
 
+export type AttendanceStatusIcon =
+  (typeof ATTENDANCE_STATUS_ICONS)[keyof typeof ATTENDANCE_STATUS_ICONS];
+
 const DAY = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
   day: 'numeric',

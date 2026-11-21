@@ -601,6 +601,43 @@ describe('EventsMonth — à valider', () => {
 });
 
 describe('EventsMonth — présences', () => {
+  it('la marque suit « à répondre » même quand le statut officiels vient en premier', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'm',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: { response: 'present', post: 'arbitre' },
+                retained: false,
+                canRespond: true,
+              },
+            },
+            attendance: {
+              tab: false,
+              hasStatuses: false,
+              answers: [{ userId: 'u', status: null, canAnswer: true }],
+            },
+          },
+        ),
+      ],
+      true,
+    );
+    expect(
+      el
+        .querySelector('[data-date="2026-09-26"] [data-testid="dot"]')
+        ?.getAttribute('data-status'),
+    ).toBe('to-answer');
+  });
+
   it('la carte du jour porte la pastille de présence', () => {
     const { fixture, el, host } = setup(true);
     const answers = (status: 'present' | null) => ({

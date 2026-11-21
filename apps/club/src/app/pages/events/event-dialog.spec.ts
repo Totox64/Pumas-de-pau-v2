@@ -1461,6 +1461,16 @@ describe('EventDialog — présences', () => {
       });
     });
 
+    it('un passage explicite à Toute l’équipe est envoyé même sans sélection chargée', () => {
+      const { c, http } = setup({ mode: 'edit', event: SELECTED });
+      failPrefill(http);
+      c['form'].controls.inviteesMode.setValue('team');
+      c['save']();
+      expect(http.expectOne('/api/events/e1').request.body).toMatchObject({
+        inviteesMode: 'team',
+      });
+    });
+
     it('changer d’équipe repart d’une sélection vide, envoyée', () => {
       const { c, http } = setup({ mode: 'edit', event: SELECTED });
       failPrefill(http);

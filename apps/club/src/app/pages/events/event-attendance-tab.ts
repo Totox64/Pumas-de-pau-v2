@@ -248,12 +248,17 @@ export class EventAttendanceTab implements OnInit {
     });
   }
 
-  /** Sets the loaded state, resets the guests' editing, reports the summary. */
-  private apply(r: AttendanceResponse): void {
+  /**
+   * Sets the loaded state and reports the summary; the guests' editing
+   * (mode, picker, selection) restarts only on a load or a guests write.
+   */
+  private apply(r: AttendanceResponse, resetGuests = true): void {
     this.attendance.set(r.attendance);
-    this.mode.set(r.attendance.invitation.mode);
-    this.editingInvitees.set(false);
-    this.selection.set(r.attendance.invitees.map((i) => i.userId));
+    if (resetGuests) {
+      this.mode.set(r.attendance.invitation.mode);
+      this.editingInvitees.set(false);
+      this.selection.set(r.attendance.invitees.map((i) => i.userId));
+    }
     this.summaryChange.emit(r.summary);
   }
 
@@ -294,32 +299,36 @@ export class EventAttendanceTab implements OnInit {
   }
 
   private saveInvitees(request: InviteesRequest): void {
-    this.write(this.api.setInvitees(this.event().id, request));
+    this.write(this.api.setInvitees(this.event().id, request), true);
   }
 
-  private write(call: Observable<AttendanceResponse>): void {
+  private write(call: Observable<AttendanceResponse>, guests = false): void {
     this.busy.set(true);
     this.banner.set(null);
     call.subscribe({
       next: (r) => {
         this.busy.set(false);
         this.changed.emit();
-        this.apply(r);
+        this.apply(r, guests);
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.handleError(apiErrorCode(err));
+        this.handleError(apiErrorCode(err), guests);
       },
     });
   }
 
-  private handleError(code: string | undefined): void {
+  private handleError(code: string | undefined, guests: boolean): void {
     const refusal = code ? STATE_REFUSALS[code] : undefined;
     if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) this.stale.emit();
     else if (refusal) {
       this.banner.set(refusal);
       this.load();
-    } else this.fail();
+    } else {
+      this.fail();
+      // A guests list refused as invalid (e.g. after the start): reload.
+      if (guests && code === EVENT_ERROR_CODES.VALIDATION_ERROR) this.load();
+    }
   }
 
   private fail(): void {

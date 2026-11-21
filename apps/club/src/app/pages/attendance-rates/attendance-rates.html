@@ -13,7 +13,7 @@
         data-testid="from"
         [value]="from()"
         [max]="to()"
-        (change)="setPeriod('from', $any($event.target).value)"
+        (change)="setPeriod('from', $any($event.target))"
       />
     </mat-form-field>
     <mat-form-field appearance="outline">
@@ -24,7 +24,7 @@
         data-testid="to"
         [value]="to()"
         [min]="from()"
-        (change)="setPeriod('to', $any($event.target).value)"
+        (change)="setPeriod('to', $any($event.target))"
       />
     </mat-form-field>
   </div>

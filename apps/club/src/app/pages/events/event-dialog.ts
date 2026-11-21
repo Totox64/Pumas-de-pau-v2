@@ -854,7 +854,10 @@ export class EventDialog {
       ...(this.leadDaysEditable()
         ? { inviteLeadDays: raw.inviteLeadDays }
         : {}),
-      ...(!this.showInvitees() || !this.selectionLoaded
+      // While the planned selection is unknown, only an explicit switch to
+      // the whole team is sent.
+      ...(!this.showInvitees() ||
+      (!this.selectionLoaded && raw.inviteesMode !== 'team')
         ? {}
         : raw.inviteesMode === 'selection'
           ? { inviteesMode: raw.inviteesMode, inviteeIds: raw.inviteeIds }

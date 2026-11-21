@@ -1,6 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,7 +13,7 @@ import {
   type AttendanceCountsDto,
   type AttendanceRateTeamDto,
 } from '@pumas/shared-contracts';
-import { map } from 'rxjs';
+import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import {
   ALL_CHIP,
   fromChip,
@@ -129,22 +129,42 @@ export class AttendanceRates implements OnInit {
     plural(n, 'entraînement', 'entraînements');
   protected readonly matchesLabel = (n: number) => plural(n, 'match', 'matchs');
 
+  /** Each load cancels the previous one: a slow answer never wins. */
+  private readonly loads = new Subject<void>();
+
+  constructor() {
+    this.loads
+      .pipe(
+        switchMap(() => {
+          this.failed.set(false);
+          this.teams.set(null);
+          return this.attendance.rates(this.from(), this.to()).pipe(
+            map((teams) => ({ teams })),
+            catchError(() => of(null)),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((result) => {
+        if (result) this.teams.set(result.teams);
+        else this.failed.set(true);
+      });
+  }
+
   ngOnInit(): void {
     this.load();
   }
 
   protected load(): void {
-    this.failed.set(false);
-    this.teams.set(null);
-    this.attendance.rates(this.from(), this.to()).subscribe({
-      next: (teams) => this.teams.set(teams),
-      error: () => this.failed.set(true),
-    });
+    this.loads.next();
   }
 
-  protected setPeriod(bound: 'from' | 'to', value: string): void {
-    const next = { from: this.from(), to: this.to(), [bound]: value };
-    if (!next.from || !next.to || next.from > next.to) return;
+  protected setPeriod(bound: 'from' | 'to', input: HTMLInputElement): void {
+    const next = { from: this.from(), to: this.to(), [bound]: input.value };
+    if (!next.from || !next.to || next.from > next.to) {
+      input.value = this[bound]();
+      return;
+    }
     this.from.set(next.from);
     this.to.set(next.to);
     this.load();

@@ -150,6 +150,35 @@ describe('AttendanceRates', () => {
     http.expectNone((r) => r.url.endsWith('/presences/taux'));
   });
 
+  it('une réponse lente ne remplace pas une plus récente', () => {
+    const { el, http, flush, fixture } = setup(['coach']);
+    flush([U15]);
+    const from = el.querySelector('[data-testid="from"]') as HTMLInputElement;
+    const change = (value: string) => {
+      from.value = value;
+      from.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    change('2026-10-01');
+    change('2026-10-15');
+    const slow = http.expectOne((r) => r.params.get('from') === '2026-10-01');
+    const recent = http.expectOne((r) => r.params.get('from') === '2026-10-15');
+    expect(slow.cancelled).toBe(true);
+    recent.flush({ teams: [U12] });
+    fixture.detectChanges();
+    expect(text(el.querySelector('.rates-team'))).toContain('U12');
+  });
+
+  it('une date refusée remet l’input à la valeur de la période', () => {
+    const { el, flush, fixture } = setup(['coach']);
+    flush([U15]);
+    const from = el.querySelector('[data-testid="from"]') as HTMLInputElement;
+    from.value = '2026-12-01';
+    from.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(from.value).toBe('2026-09-01');
+  });
+
   it('un taux se lit avec ses trois nombres', () => {
     const { el, flush } = setup(['coach']);
     flush([U15]);
