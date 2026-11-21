@@ -1,0 +1,185 @@
+// « Boutique » page: the shop page of the showcase, inside `app-page`.
+@use '../../shared/styles/components' as charter;
+
+@mixin icon-size($size) {
+  flex: none;
+  width: $size;
+  height: $size;
+  font-size: $size;
+}
+
+.shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.shop__skeleton {
+  background: var(--grey-50);
+  border-radius: var(--radius-card);
+}
+
+.shop__skeleton--campaign {
+  height: 108px;
+
+  @media (max-width: 959.98px) {
+    height: 124px;
+  }
+}
+
+.shop__skeleton--store {
+  height: 320px;
+}
+
+// Tinted card of the charter: title on the left, end of sales on the right.
+.shop__campaign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-6) var(--space-8);
+  background: var(--pumas-gold-pale);
+  border: 1px solid var(--pumas-gold-light);
+  border-radius: var(--radius-card);
+
+  @media (max-width: 959.98px) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+}
+
+.shop__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.shop__kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+
+  &::before {
+    content: '';
+    display: block;
+    width: var(--space-6);
+    height: 2px;
+    background: var(--pumas-gold);
+  }
+}
+
+.shop__name {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+
+  @media (max-width: 959.98px) {
+    font-size: 20px;
+    line-height: 28px;
+    letter-spacing: normal;
+  }
+}
+
+.shop__sales-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: 500;
+
+  mat-icon {
+    @include icon-size(20px);
+    color: var(--pumas-gold-text);
+  }
+
+  // Phone: the icon stays on the first line when the date wraps.
+  @media (max-width: 959.98px) {
+    align-items: flex-start;
+
+    mat-icon {
+      margin-top: 3px;
+    }
+  }
+}
+
+.shop__frame {
+  overflow: hidden;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+
+  // Phone: edge to edge, through the page gutter.
+  @media (max-width: 959.98px) {
+    margin-inline: calc(-1 * var(--space-4));
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
+.shop__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.shop__link {
+  @include charter.text-link;
+  gap: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-3));
+
+  mat-icon {
+    @include icon-size(18px);
+  }
+}
+
+// Standard card: closed or unavailable shop.
+.shop__notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 720px;
+  padding: var(--space-8);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+
+  @media (max-width: 959.98px) {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
+.shop__notice-icon {
+  @include icon-size(32px);
+  color: var(--grey-700);
+}
+
+.shop__message {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+
+  @media (max-width: 959.98px) {
+    font-size: 20px;
+    line-height: 28px;
+    letter-spacing: normal;
+  }
+}

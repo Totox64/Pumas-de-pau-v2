@@ -1,0 +1,58 @@
+<app-page heading="Boutique">
+  @let current = state();
+  <div class="shop" [attr.aria-busy]="current.kind === 'loading'">
+    @switch (current.kind) { @case ('loading') {
+    <div
+      class="shop__skeleton shop__skeleton--campaign"
+      data-testid="shop-skeleton"
+      aria-hidden="true"
+    ></div>
+    <div
+      class="shop__skeleton shop__skeleton--store"
+      data-testid="shop-skeleton"
+      aria-hidden="true"
+    ></div>
+    } @case ('open') {
+    <div class="shop__campaign" data-testid="shop-campaign">
+      <div class="shop__heading">
+        <p class="shop__kicker">Campagne en cours</p>
+        <h2 class="shop__name">{{ current.shop.title }}</h2>
+      </div>
+      @if (current.salesEnd; as salesEnd) {
+      <p class="shop__sales-end"><mat-icon>event</mat-icon>{{ salesEnd }}</p>
+      }
+    </div>
+
+    <div class="shop__frame">
+      <pumas-helloasso-embed
+        [widgetUrl]="current.shop.widgetUrl"
+        frameTitle="Boutique HelloAsso"
+      />
+    </div>
+
+    <div class="shop__links">
+      @if (current.linkUrl; as linkUrl) {
+      <a
+        class="shop__link"
+        [href]="linkUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Ouvrir la boutique sur HelloAsso<mat-icon>open_in_new</mat-icon></a
+      >
+      }
+      <a
+        class="shop__link"
+        [href]="privacyUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Politique de confidentialité<mat-icon>open_in_new</mat-icon></a
+      >
+    </div>
+    } @default { @let notice = notices[current.kind];
+    <div class="shop__notice">
+      <mat-icon class="shop__notice-icon">{{ notice.icon }}</mat-icon>
+      <p class="shop__message">{{ notice.message }}</p>
+    </div>
+    } }
+  </div>
+</app-page>

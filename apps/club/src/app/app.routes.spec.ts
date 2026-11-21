@@ -8,7 +8,11 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
-import { DEFAULT_VALIDITY_YEARS, type UserDto } from '@pumas/shared-contracts';
+import {
+  DEFAULT_VALIDITY_YEARS,
+  ROLES,
+  type UserDto,
+} from '@pumas/shared-contracts';
 import { appRoutes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
 import { authGuard } from './core/auth/auth.guard';
@@ -253,6 +257,49 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       roles: [],
     });
     expect(router.url).toBe('/access-denied');
+  });
+
+  describe('/boutique (DF-018)', () => {
+    it('déclare son titre d’onglet', () => {
+      expect(appRoutes.find((r) => r.path === 'boutique')?.title).toBe(
+        'Boutique',
+      );
+    });
+
+    it.each(ROLES)('est ouverte à un compte %s seul', async (role) => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, '/boutique', {
+        ...COACH,
+        id: `u-${role}`,
+        roles: [role],
+      });
+      expect(router.url).toBe('/boutique');
+      httpMock.expectOne('/api/shop').flush({ status: 'closed' });
+    });
+
+    it('est fermée à un compte sans rôle', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(harness, httpMock, authService, '/boutique', {
+        ...COACH,
+        id: 'u-none',
+        roles: [],
+      });
+      expect(router.url).toBe('/access-denied');
+      httpMock.expectNone('/api/shop');
+    });
+
+    it('renvoie un visiteur vers la connexion, avec retour sur la boutique', async () => {
+      const harness = await RouterTestingHarness.create();
+      await navigateWithSession(
+        harness,
+        httpMock,
+        authService,
+        '/boutique',
+        null,
+      );
+      expect(router.url).toBe('/login?retour=%2Fboutique');
+      httpMock.expectNone('/api/shop');
+    });
   });
 
   it('(f) /officiels est ouvert à un officiel-admin, fermé à un bureau-admin seul', async () => {
