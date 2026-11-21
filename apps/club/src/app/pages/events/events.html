@@ -1,7 +1,8 @@
 <app-page heading="Événements">
   @if (!isBureauAdmin() && teams().length > 0) {
   <p pageSummary class="ev__summary" data-testid="my-teams">
-    Vos équipes : <strong>{{ myTeamsLabel() }}</strong>
+    {{ isRoleless() ? 'Équipes de vos enfants' : 'Vos équipes' }} :
+    <strong>{{ myTeamsLabel() }}</strong>
   </p>
   }
   <div
@@ -28,7 +29,7 @@
     >
       <mat-icon>add</mat-icon>Nouvel événement
     </button>
-    } } @if (showFiltersButton()) { @if (isOfficial()) {
+    } } @if (showFiltersButton()) { @if (canAnswer()) {
     <span class="ev__counter" data-testid="status-counter"
       >À répondre · {{ statusCounter() }}</span
     >

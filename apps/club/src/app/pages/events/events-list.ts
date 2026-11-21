@@ -17,6 +17,8 @@ import {
 } from '../../shared/officials/officials-display';
 import type { MyStatus } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
+import { AttendanceStatus } from '../../shared/attendance/attendance-status';
+import { readerStatuses } from './reader-statuses';
 import { groupByDay, typeLabelShort } from './calendar';
 
 /**
@@ -26,7 +28,7 @@ import { groupByDay, typeLabelShort } from './calendar';
  */
 @Component({
   selector: 'app-events-list',
-  imports: [MatIconModule, OfficialStatus],
+  imports: [MatIconModule, OfficialStatus, AttendanceStatus],
   templateUrl: './events-list.html',
   styleUrl: './events-list.scss',
 })
@@ -70,6 +72,9 @@ export class EventsList {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
+  /** A status badge (officials or attendance) replaces the type badge. */
+  protected readonly hasStatus = (i: EventListItemDto): boolean =>
+    readerStatuses(i).length > 0;
   protected readonly iconOf = eventStateIcon;
   protected readonly officialsLine = (i: EventListItemDto): string =>
     i.officials ? officialsLineOf(i.officials) : '';

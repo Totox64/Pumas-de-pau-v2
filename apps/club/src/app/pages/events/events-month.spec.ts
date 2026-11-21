@@ -599,3 +599,37 @@ describe('EventsMonth — à valider', () => {
     expect(pill?.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 });
+
+describe('EventsMonth — présences', () => {
+  it('la carte du jour porte la pastille de présence', () => {
+    const { fixture, el, host } = setup(true);
+    const answers = (status: 'present' | null) => ({
+      tab: false,
+      hasStatuses: false,
+      answers: [{ userId: 'u', status, canAnswer: true }],
+    });
+    host.events.set([
+      item(
+        { id: 'p', startsAt: '2026-09-26T10:00', endsAt: '2026-09-26T11:00' },
+        { attendance: answers(null) },
+      ),
+      item(
+        { id: 'q', startsAt: '2026-09-26T12:00', endsAt: '2026-09-26T13:00' },
+        { attendance: answers('present') },
+      ),
+      item({
+        id: 'r',
+        startsAt: '2026-09-26T14:00',
+        endsAt: '2026-09-26T15:00',
+      }),
+    ]);
+    fixture.detectChanges();
+    const cards = Array.from(el.querySelectorAll('[data-testid="card"]'));
+    const text = (c: Element) =>
+      c.querySelector('app-attendance-status')?.textContent?.trim();
+    expect(text(cards[0])).toContain('À répondre');
+    expect(text(cards[1])).toContain('Présent');
+    expect(cards[0].querySelector('.month__badge')).toBeNull();
+    expect(cards[2].querySelector('.month__badge')).not.toBeNull();
+  });
+});

@@ -52,7 +52,13 @@
             data-testid="status"
             [officials]="o"
           />
-          } @else {
+          }
+          <app-attendance-status
+            class="list__status"
+            data-testid="attendance-status"
+            [summary]="i.attendance"
+          />
+          @if (!hasStatus(i)) {
           <span
             class="list__badge"
             [class.list__badge--match]="i.event.type === 'match'"
@@ -122,7 +128,13 @@
           data-testid="status"
           [officials]="o"
         />
-        } @else {
+        }
+        <app-attendance-status
+          class="list__status"
+          data-testid="attendance-status"
+          [summary]="i.attendance"
+        />
+        @if (!hasStatus(i)) {
         <span
           class="list__badge"
           [class.list__badge--match]="i.event.type === 'match'"

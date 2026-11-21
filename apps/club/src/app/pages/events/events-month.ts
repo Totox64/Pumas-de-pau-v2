@@ -14,6 +14,7 @@ import {
   visibleInDay,
 } from '@pumas/event-calendar';
 import {
+  attendanceStatus,
   eventLabel,
   type EventDto,
   type EventListItemDto,
@@ -36,7 +37,10 @@ import type {
   MyStatusIcon,
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
+import { AttendanceStatus } from '../../shared/attendance/attendance-status';
+import { ATTENDANCE_STATUS_ICONS } from '../../shared/attendance/attendance-display';
 import { typeLabelShort } from './calendar';
+import { readerStatuses } from './reader-statuses';
 
 /** Dots shown for a day in compact mode and the number of events without a dot. */
 interface DayDots {
@@ -52,7 +56,13 @@ const NO_DOTS: DayDots = { shown: [], more: 0 };
  */
 @Component({
   selector: 'app-events-month',
-  imports: [MatIconButton, MatIconModule, MonthDayCell, OfficialStatus],
+  imports: [
+    MatIconButton,
+    MatIconModule,
+    MonthDayCell,
+    OfficialStatus,
+    AttendanceStatus,
+  ],
   templateUrl: './events-month.html',
   styleUrl: './events-month.scss',
 })
@@ -125,7 +135,7 @@ export class EventsMonth {
 
   /** 0 if the official must respond (priority dot), 1 otherwise. */
   private urgency(i: EventListItemDto): number {
-    return this.statusOf(i) === 'to-answer' ? 0 : 1;
+    return readerStatuses(i).includes('to-answer') ? 0 : 1;
   }
 
   protected label(e: EventDto): string {
@@ -154,12 +164,19 @@ export class EventsMonth {
 
   protected readonly statusOf = (i: EventListItemDto): MyStatus | null =>
     i.officials ? myStatus(i.officials) : null;
+  /** Officials or attendance status of the reader, for the marks' colors. */
+  protected readonly markStatusOf = (i: EventListItemDto): MyStatus | null =>
+    readerStatuses(i)[0] ?? null;
+  protected readonly hasStatus = (i: EventListItemDto): boolean =>
+    readerStatuses(i).length > 0;
   protected readonly iconOf = eventStateIcon;
   /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | EventStateIcon | null => {
+  ): MyStatusIcon | EventStateIcon | string | null => {
     const status = this.statusOf(i);
-    return status ? MY_STATUS_ICONS[status] : this.iconOf(i);
+    if (status) return MY_STATUS_ICONS[status];
+    const attendance = attendanceStatus(i.attendance);
+    return attendance ? ATTENDANCE_STATUS_ICONS[attendance] : this.iconOf(i);
   };
 }

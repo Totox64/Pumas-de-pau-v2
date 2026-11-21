@@ -16,12 +16,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   EVENT_ERROR_CODES,
+  EVENTS_ANSWER_PENDING,
   EVENTS_QUERY_PARAMS,
   EVENTS_STAFFING_PENDING,
   clubToday,
   hasRole,
   type EventDto,
   type EventListItemDto,
+  type EventTab,
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
@@ -36,14 +38,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { EventsService } from '../../core/events/events.service';
-import {
-  matchesStaffing,
-  myStatus,
-} from '../../shared/officials/officials-display';
+import { matchesStaffing } from '../../shared/officials/officials-display';
 import type {
   MyStatus,
   StaffingFilter,
 } from '../../shared/officials/officials-display';
+import { readerStatuses } from './reader-statuses';
 import { groupByDay, pastWindow, upcomingWindow } from './calendar';
 import {
   EventConsultationDialog,
@@ -129,6 +129,8 @@ export class Events {
   protected readonly deepLinkNotice = signal<'missing' | 'failed' | null>(null);
   /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
   private readonly pendingConsult = signal<EventListItemDto | null>(null);
+  /** Tab requested by the deep link for the pending consultation. */
+  private pendingTab: Exclude<EventTab, 'detail'> | undefined;
 
   protected readonly today = clubToday();
   protected readonly isBureauAdmin = computed(() =>
@@ -142,6 +144,20 @@ export class Events {
   );
   protected readonly isOfficialAdmin = computed(() =>
     hasRole(this.auth.roles(), 'officiel-admin'),
+  );
+  /** Player or parent of a player child (answers attendance invitations). */
+  protected readonly isPlayerSide = computed(
+    () =>
+      hasRole(this.auth.roles(), 'joueur') ||
+      (this.auth.currentUser()?.parentOfPlayer ?? false),
+  );
+  /** Whoever has something to answer: an official, a player or a parent of a player child. */
+  protected readonly canAnswer = computed(
+    () => this.isOfficial() || this.isPlayerSide(),
+  );
+  /** No role at all: the account sees the events of its children. */
+  protected readonly isRoleless = computed(
+    () => this.auth.roles().length === 0,
   );
   protected readonly isCompact = toSignal(
     this.breakpoints
@@ -228,7 +244,7 @@ export class Events {
     () =>
       !this.noTeams() &&
       (this.isCompact() ||
-        ((this.isOfficial() || this.isOfficialAdmin()) &&
+        ((this.canAnswer() || this.isOfficialAdmin()) &&
           !(this.withoutDiploma() && this.events().length === 0))),
   );
   /**
@@ -245,12 +261,11 @@ export class Events {
       this.events().length === 0,
   );
 
-  /** Number of matches the official still has to answer: counter next to the ⋮. */
+  /** Number of events the reader still has to answer (presence or officials, counted once): counter next to the ⋮. */
   protected readonly statusCounter = computed(
     () =>
-      this.events().filter(
-        (i) => i.officials && myStatus(i.officials) === 'to-answer',
-      ).length,
+      this.events().filter((i) => readerStatuses(i).includes('to-answer'))
+        .length,
   );
 
   /**
@@ -281,7 +296,7 @@ export class Events {
       (i) =>
         (!team || i.event.teamId === team) &&
         (!type || i.event.type === type) &&
-        (!status || (!!i.officials && myStatus(i.officials) === status)) &&
+        (!status || readerStatuses(i).includes(status)) &&
         (!staffing ||
           (!!i.officials && matchesStaffing(i.officials, staffing))),
     );
@@ -329,7 +344,8 @@ export class Events {
       if (!item || !this.teamsLoaded()) return;
       untracked(() => {
         this.pendingConsult.set(null);
-        this.openConsult(item);
+        this.openConsult(item, this.pendingTab);
+        this.pendingTab = undefined;
       });
     });
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
@@ -353,7 +369,9 @@ export class Events {
     const params = this.route.snapshot.queryParamMap;
     const eventId = params.get(EVENTS_QUERY_PARAMS.event);
     const staffing = params.get(EVENTS_QUERY_PARAMS.staffing);
-    if (!eventId && !staffing) return;
+    const answer = params.get(EVENTS_QUERY_PARAMS.answer);
+    const tab = params.get(EVENTS_QUERY_PARAMS.tab);
+    if (!eventId && !staffing && !answer) return;
     if (staffing === EVENTS_STAFFING_PENDING && this.isOfficialAdmin()) {
       this.filterStaffing.set(EVENTS_STAFFING_PENDING);
       // The pending matches are mostly upcoming: land on the upcoming list
@@ -361,6 +379,13 @@ export class Events {
       this.chosenView.set('liste');
       this.period.set('upcoming');
     }
+    if (answer === EVENTS_ANSWER_PENDING && this.canAnswer()) {
+      this.filterStatus.set('to-answer');
+      this.chosenView.set('liste');
+      this.period.set('upcoming');
+    }
+    this.pendingTab =
+      tab === 'presences' || tab === 'officiels' ? tab : undefined;
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     if (!eventId) return;
     // A value that cannot be an event id is treated as a missing event,
@@ -464,7 +489,8 @@ export class Events {
       onType: (t) => this.setFilterType(t),
       onStatus: (s) => this.setFilterStatus(s),
       onStaffing: (s) => this.setFilterStaffing(s),
-      showStatus: this.isOfficial(),
+      showStatus: this.canAnswer(),
+      officialStatuses: this.isOfficial(),
       showStaffing: this.isOfficialAdmin(),
       showTeam: compact,
       showType: compact && this.showType(),
@@ -499,11 +525,15 @@ export class Events {
   }
 
   /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
-  protected openConsult(item: EventListItemDto): void {
+  protected openConsult(
+    item: EventListItemDto,
+    initialTab?: Exclude<EventTab, 'detail'>,
+  ): void {
     const compact = this.isCompact();
     const data: EventConsultationData = {
       item,
       teamName: this.teamName(item.event.teamId),
+      ...(initialTab ? { initialTab } : {}),
     };
     this.dialog
       .open<
@@ -526,8 +556,22 @@ export class Events {
         if (result.kind === 'edit')
           this.openEdit(item.event, item.attendance?.hasStatuses ?? false);
         else if (result.kind === 'deleted') this.afterDelete(item.event);
-        else this.load();
+        else this.refreshItem(item.event.id);
       });
+  }
+
+  /**
+   * An answer, lock or requirement change altered one event: re-read that
+   * event only, so its row and the counter follow without reloading the window.
+   */
+  private refreshItem(id: string): void {
+    this.eventsApi.get(id).subscribe({
+      next: (fresh) =>
+        this.events.update((list) =>
+          list.map((i) => (i.event.id === id ? fresh : i)),
+        ),
+      error: () => this.load(),
+    });
   }
 
   protected openEdit(event: EventDto, hasStatuses = false): void {

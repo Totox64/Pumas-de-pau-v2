@@ -260,3 +260,42 @@ describe('EventsList — à valider', () => {
     expect(el.textContent).toContain('Officiels : À valider');
   });
 });
+
+describe('EventsList — présences', () => {
+  const summary = (status: 'present' | 'absent' | null) => ({
+    tab: false,
+    hasStatuses: false,
+    answers: [{ userId: 'u', status, canAnswer: true }],
+  });
+
+  it.each([false, true])(
+    'la ligne porte la pastille de présence, ou le badge de type sans invitation lancée (compact %s)',
+    (compact) => {
+      const { el } = setupWith(
+        [
+          item({ id: 'a' }, { attendance: summary(null) }),
+          item({ id: 'b' }, { attendance: summary('present') }),
+          item({ id: 'c' }, { attendance: summary('absent') }),
+          item({ id: 'd', type: 'match' }),
+        ],
+        compact,
+      );
+      const rows = Array.from(
+        el.querySelectorAll(
+          compact ? '[data-testid="card"]' : '[data-testid="row"]',
+        ),
+      );
+      const pill = (r: Element) =>
+        r.querySelector('app-attendance-status')?.textContent?.trim();
+      expect(pill(rows[0])).toContain('À répondre');
+      expect(pill(rows[1])).toContain('Présent');
+      expect(pill(rows[2])).toContain('Absent');
+      expect(
+        (rows[0].querySelector('app-attendance-status') as HTMLElement).style
+          .display,
+      ).not.toBe('none');
+      expect(rows[0].querySelector('.list__badge')).toBeNull();
+      expect(rows[3].querySelector('.list__badge')).not.toBeNull();
+    },
+  );
+});
