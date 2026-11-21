@@ -66,6 +66,19 @@ describe('cadre commun de la vitrine', () => {
     );
   });
 
+  it('/boutique n’existe pas : page introuvable, adresse gardée, aucun appel de boutique', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const { root } = await renderAt('/boutique');
+      expect(root.querySelector('main app-not-found')).not.toBeNull();
+      expect(TestBed.inject(Location).path()).toBe('/boutique');
+      const urls = fetchSpy.mock.calls.map(([input]) => String(input));
+      expect(urls.filter((url) => url.includes('shop'))).toEqual([]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('/mentions-legales et /confidentialite rendent leurs pages dans le cadre', async () => {
     const { root } = await renderAt('/mentions-legales');
     expect(root.querySelector('main app-legal-notice')).not.toBeNull();

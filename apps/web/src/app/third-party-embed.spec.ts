@@ -5,7 +5,7 @@ const srcRoot = join(__dirname, '..'); // apps/web/src
 
 // Pages allowed to embed HelloAsso (DT-006); the iframe itself lives in
 // `@pumas/helloasso-embed` (DT-063).
-const EMBED_PAGES = ['app/pages/shop/', 'app/pages/registration/'];
+const EMBED_PAGES = ['app/pages/registration/'];
 
 const IFRAME = /<iframe\b|createElement\s*\(\s*(['"`])iframe\1\s*\)/i;
 const EMBED_USAGE = /pumas-helloasso-embed|HelloAssoEmbed\b/;
