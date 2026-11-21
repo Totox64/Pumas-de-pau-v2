@@ -399,8 +399,9 @@ compte au plus, supprimées avec le compte).
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
   redirigée par `landingRedirect`, `/en-attente` derrière
   `awaitingAccessGuard` ; `/evenements` derrière `accessGuard(canSeeEvents)` (tout
-  rôle, ou parent d'un joueur) et `/presences` derrière
-  `accessGuard(canSeeAttendanceRates)` (coach, joueur ou parent d'un joueur) ;
+  rôle, ou parent d'un joueur), `/presences` derrière
+  `accessGuard(canSeeAttendanceRates)` (coach, joueur ou parent d'un joueur) et
+  `/boutique` derrière `roleGuard(ROLES)` (tout rôle) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
   (route `**`, toujours en dernier).

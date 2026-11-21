@@ -137,6 +137,21 @@ export function formatDayFull(date: string): string {
   );
 }
 
+/** "1 décembre" -> "1er décembre"; 11 and 21 have no word boundary before 1. */
+const withFirstOrdinal = (label: string): string =>
+  label.replace(/\b1 /, '1er ');
+
+/** "Mardi 1er décembre". */
+export function formatDayTitle(date: string): string {
+  return withFirstOrdinal(formatDayLong(date));
+}
+
+/** "mardi 1er décembre 2026", for use inside a sentence. */
+export function formatDayPhrase(date: string): string {
+  const label = withFirstOrdinal(formatDayFull(date));
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 /** "septembre". */
 export function formatMonthName(month: string): string {
   return fmt(`${month}-01`, { month: 'long' });

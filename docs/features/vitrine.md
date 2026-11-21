@@ -2,7 +2,7 @@
 
 ## Résumé
 Le produit est servi sur deux hôtes par environnement : une **vitrine**
-publique (`apps/web`, page d'accueil, calendrier, inscription, boutique et partenaires du club dans un cadre
+publique (`apps/web`, page d'accueil, calendrier, inscription et partenaires du club dans un cadre
 commun en-tête / pied de page avec un bouton « Espace club ») et l'**espace club**
 (`apps/club`, l'application PWA), chacun avec son projet Pages, le Worker
 `/api/*` étant routé sur les deux.
@@ -15,10 +15,9 @@ liées : DT-009 (PWA de l'espace club), DT-013, DT-021, DT-022, DT-024
 (Terraform), DT-025 (CI), DT-006 (assets auto-hébergés), DT-007 (cadre et pages légales dans le code),
 DT-026, DT-030 (icônes), DT-031 (thème partagé), DT-049 (relais Meta),
 DT-050 (pages dans le cadre), DT-051 (agenda public), DT-052 (calendrier
-partagé), DT-055 et DT-056 (inscription, documents publics), DT-057 (boutique),
-DT-058 (partenaires administrés) ;
-accueil : DF-014 ; calendrier : DF-015 ; inscription : DF-017 ; boutique :
-DF-018 ; partenaires : DF-019.
+partagé), DT-055 et DT-056 (inscription, documents publics), DT-058 (partenaires administrés), DT-063 (intégration HelloAsso partagée) ;
+accueil : DF-014 ; calendrier : DF-015 ; inscription : DF-017 ;
+partenaires : DF-019.
 
 ## Comment ça marche
 - **Hôtes** (par environnement `<env>`) :
@@ -29,7 +28,7 @@ DF-018 ; partenaires : DF-019.
 - **Projets Nx** : `club` (`apps/club`, ex-application unique, PWA) et `web`
   (`apps/web`, sans PWA, donc non installable).
 - **Vitrine** : cadre commun (shell) + pages routées en lazy loading. Routes :
-  `''` (accueil), `/calendrier`, `/inscription`, `/boutique`, `/partenaires`,
+  `''` (accueil), `/calendrier`, `/inscription`, `/partenaires`,
   `/mentions-legales`, `/confidentialite` et `**` (page introuvable). Les anciennes URL ne sont pas
   redirigées.
 - **Cadre commun** (`app.html`) : lien d'évitement « Aller au contenu » (donne
@@ -44,7 +43,7 @@ DF-018 ; partenaires : DF-019.
 - **Menu déclaratif** : les entrées viennent de `DEFAULT_NAV_ENTRIES`
   (`core/navigation/nav-entries.ts`, jeton `NAV_ENTRIES`). Tant qu'il n'y a
   qu'une entrée, le menu (et son bouton burger en mobile) est masqué ; il
-  compte aujourd'hui « Accueil », « Calendrier », « Inscription », « Boutique » et « Partenaires »
+  compte aujourd'hui « Accueil », « Calendrier », « Inscription » et « Partenaires »
   (dernière). Une entrée est active selon
   le chemin exact, sans tenir compte des paramètres de requête, matriciels ni
   du fragment (`/calendrier?equipe=…` garde « Calendrier » actif, DT-050).
@@ -90,11 +89,6 @@ DF-018 ; partenaires : DF-019.
   formulaire d'adhésion HelloAsso ouvert (iframe), texte du club et documents à
   télécharger ; fonctionnement, exploitation et limites dans
   [inscription.md](inscription.md).
-- **Boutique** (`pages/shop/`, DF-018) : `/boutique`, la boutique HelloAsso
-  ouverte la plus récente du club en iframe, avec titre de campagne, fin des
-  ventes et lien de secours ; états chargement, ouverte, fermée, indisponible.
-  Détail, procédure du bureau (clé API, publication) et vérifications à faire
-  dans [boutique.md](boutique.md).
 - **Partenaires** (`pages/partners/`, DF-019) : `/partenaires`, entrée de menu
   « Partenaires » en dernière position.
   - **Structure** : titre `h1` « Partenaires » et phrase de remerciement ; deux
@@ -124,12 +118,13 @@ DF-018 ; partenaires : DF-019.
     (module `apps/api/src/public-documents/`, voir [inscription.md](inscription.md)),
     sur le préfixe R2 `partnership/` ; codes d'erreur `PARTNERSHIP_DOCUMENT_NOT_FOUND`
     et `PARTNERSHIP_STORAGE_UNAVAILABLE`.
-- **Intégration HelloAsso partagée** : Inscription et Boutique affichent
-  HelloAsso par le même composant `shared/helloasso-embed/` (seule iframe de la
-  vitrine, source vérifiée, hauteur suivie depuis le widget), chaque page
+- **Intégration HelloAsso** : la page Inscription affiche HelloAsso par le
+  composant de la lib `libs/helloasso-embed` (`<pumas-helloasso-embed>`, seule
+  iframe du dépôt, source vérifiée, hauteur suivie depuis le widget), la page
   gardant son encart et son lien de secours ; le garde-fou
-  `third-party-embed.spec.ts` réserve ce composant aux deux pages (DT-006,
-  DT-055).
+  `third-party-embed.spec.ts` de la vitrine réserve ce composant à
+  Inscription (DT-006, DT-055, DT-063). La boutique HelloAsso est une page de
+  l'espace club : [boutique.md](boutique.md).
 - **Calendrier** (`pages/calendar/`, DF-015) : `/calendrier`, vue mois des
   événements publics (voir [evenements.md](evenements.md), « Agenda public »),
   qui suit la maquette du stakeholder.
@@ -252,7 +247,8 @@ DF-018 ; partenaires : DF-019.
   `<foreignObject>`, `href`/`url()` absolus), y compris dans les logos
   d'amorçage `apps/api/seed/partner-logos/` (DT-006).
 - **Bouton « Espace club »** : l'URL est calculée au runtime par
-  `clubUrlFor(hostname)` (`apps/web/src/app/club-url.ts`), qui insère `club`
+  `clubUrlFor(hostname)` (`libs/shared-contracts/src/lib/app-hosts.ts`, hôte
+  lu par le jeton `HOSTNAME` de `apps/web/src/app/club-url.ts`), qui insère `club`
   avant le label `pumasdepau` (`dev.pumasdepau.x` -> `dev.club.pumasdepau.x`).
   Sans ce label (localhost, aperçu `pages.dev`), repli sur
   `http://localhost:4200`. Un même build sert donc dev, staging et prod.
@@ -321,12 +317,11 @@ DF-018 ; partenaires : DF-019.
 
 ## Périmètre & limites connues
 - **Ressources tierces côté visiteur** : les photos de « Actualités »,
-  chargées depuis le CDN Meta (hors UE), et l'iframe HelloAsso des seules pages
-  `/inscription` et `/boutique` (voir [inscription.md](inscription.md) et
-  [boutique.md](boutique.md)). Elles arrivent par l'API et non par les sources
+  chargées depuis le CDN Meta (hors UE), et l'iframe HelloAsso de la seule page
+  `/inscription` (voir [inscription.md](inscription.md)). Elles arrivent par l'API et non par les sources
   de la vitrine, donc hors du garde-fou `self-hosted-assets.spec.ts` ; la
-  politique de confidentialité les déclare, cookies HelloAsso compris (mise à
-  jour du 11 novembre 2026, DT-006). Les URL des photos sont signées et
+  politique de confidentialité les déclare, cookies HelloAsso compris, sur la page Inscription de la vitrine et sur la
+  page Boutique de l'espace club (mise à jour du 21 novembre 2026, DT-006). Les URL des photos sont signées et
   périssables côté Meta.
 - **Calendrier** : un seul filtre (équipe, choisie par nom : deux équipes aux
   noms identiques sont fusionnées, des noms distincts pour une même équipe
@@ -354,20 +349,19 @@ DF-018 ; partenaires : DF-019.
 - La dérivation de l'URL club suppose le label `pumasdepau` dans le hostname.
 
 ## Références
-- `apps/web/src/app/club-url.ts`, `apps/web/src/app/app.routes.ts`,
+- `apps/web/src/app/club-url.ts` (`clubUrlFor` de `shared-contracts`), `apps/web/src/app/app.routes.ts`,
   `apps/web/src/app/app.{ts,html,config.ts}`
 - `apps/web/src/app/shell/` (`site-header`, `site-footer`),
   `apps/web/src/app/core/navigation/` (`nav-entries.ts`,
   `page-title.strategy.ts`)
 - `apps/web/src/app/shared/` (`content/` : `content-model.ts`,
-  `content-blocks.*` ; `document-links/` : `document-links.*` ; `styles/_content-section.scss` ; `helloasso-embed/` : `helloasso-embed.*`,
-  `widget-message.ts` ; `site-data.ts`, `brand-icons.ts`,
+  `content-blocks.*` ; `document-links/` : `document-links.*` ; `styles/_content-section.scss` ; `site-data.ts`, `brand-icons.ts`,
   `breakpoints.ts`, `compact-query.ts`, `event-format.ts`)
 - `apps/web/src/app/core/api/` (`social-posts-api.ts`,
-  `public-events-api.ts`, `shop-api.ts`, `partnership-api.ts`, `partners-api.ts`, `api-base-url.ts`)
+  `public-events-api.ts`, `partnership-api.ts`, `partners-api.ts`, `api-base-url.ts`)
 - `apps/web/src/app/pages/` (`home` : `home.*`, `news-section.*`,
   `week-section.*`, `week-days.ts`, `post-date.ts` ; `registration` : voir
-  [inscription.md](inscription.md) ; `shop` : voir [boutique.md](boutique.md) ;
+  [inscription.md](inscription.md) ;
   `partners` : `partners-page.*`, `partner-groups.ts` ; `calendar` :
   `calendar-page.*`, `calendar-grid.*`, `calendar-state.ts`, `day-list.*`,
   `event-detail-dialog.*` ; `legal` ; `not-found`)
@@ -377,13 +371,14 @@ DF-018 ; partenaires : DF-019.
   `apps/api/src/public-documents/`,
   `libs/shared-contracts/src/lib/public-documents.ts`, `partnership.ts`,
   `partners.ts`,
-  `libs/shared-contracts/src/lib/public-events.ts`, `calendar.ts`, `social.ts`
+  `libs/shared-contracts/src/lib/public-events.ts`, `calendar.ts`, `social.ts`,
+  `app-hosts.ts` ; `libs/helloasso-embed/`
 - `apps/web/public/brand/`, `apps/web/src/app/self-hosted-assets.spec.ts`,
   `apps/web/src/app/third-party-embed.spec.ts`
 - `apps/club/`, `libs/theme/`, `libs/event-calendar/src/lib/` (`month-weeks.ts`,
   `day-events.ts`, `month-day-cell.ts`)
 - `infra/terraform/` (`pages.tf`, `worker.tf`, `variables.tf`),
   `scripts/tf-plan-guard.mjs`, `.github/workflows/`
-- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-057, DT-058, DF-014, DF-015, DF-017, DF-018, DF-019
+- Décisions : DT-006, DT-007, DT-009, DT-013, DT-021, DT-022, DT-024, DT-025, DT-026, DT-030, DT-031, DT-049, DT-050, DT-051, DT-052, DT-055, DT-056, DT-058, DT-063, DF-014, DF-015, DF-017, DF-019
 
-Dernière mise à jour : 2026-11-12
+Dernière mise à jour : 2026-11-21

@@ -109,6 +109,9 @@ export class App {
     canSeeAttendanceRatesCheck(this.auth.currentUser()),
   );
 
+  /** Shop screen: any role (DF-018). */
+  protected readonly hasAnyRole = computed(() => this.auth.roles().length > 0);
+
   /**
    * At least one navigation entry is visible: otherwise the navigation block
    * is not rendered at all (no empty landmark for a visitor or an account

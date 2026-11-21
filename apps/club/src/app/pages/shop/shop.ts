@@ -5,18 +5,21 @@ import {
   signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import type { PublicShop } from '@pumas/shared-contracts';
-import { ShopApi } from '../../core/api/shop-api';
-import { HelloAssoEmbed } from '../../shared/helloasso-embed/helloasso-embed';
-import { isEmbeddableHelloAssoUrl } from '../../shared/helloasso-embed/helloasso-url';
-import { SITE_DATA } from '../../shared/site-data';
+import {
+  HelloAssoEmbed,
+  injectHelloAssoUrlCheck,
+} from '@pumas/helloasso-embed';
+import type { OpenShop } from '@pumas/shared-contracts';
+import { SITE_URL } from '../../core/navigation/site-url';
+import { ShopService } from '../../core/shop/shop.service';
+import { Page } from '../../shared/page/page';
 import { salesEndLabel } from './sales-end';
 
 type ShopState =
   | { kind: 'loading' }
   | {
       kind: 'open';
-      shop: PublicShop;
+      shop: OpenShop;
       salesEnd: string | null;
       linkUrl: string | null;
     }
@@ -36,22 +39,26 @@ const NOTICES: Readonly<Record<'closed' | 'error', Notice>> = {
   },
 };
 
-/** `/boutique`: the club's current HelloAsso shop, relayed by the Worker. */
+/**
+ * `/boutique` (DF-018): the club's current HelloAsso shop, relayed by the
+ * Worker to accounts holding any role.
+ */
 @Component({
-  selector: 'app-shop-page',
-  imports: [HelloAssoEmbed, MatIcon],
-  templateUrl: './shop-page.html',
-  styleUrl: './shop-page.scss',
+  selector: 'app-shop',
+  imports: [HelloAssoEmbed, MatIcon, Page],
+  templateUrl: './shop.html',
+  styleUrl: './shop.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ShopPage {
+export class Shop {
   protected readonly state = signal<ShopState>({ kind: 'loading' });
-  protected readonly email = inject(SITE_DATA).email;
   protected readonly notices = NOTICES;
+  protected readonly privacyUrl = `${inject(SITE_URL)}/confidentialite`;
+  private readonly isEmbeddable = injectHelloAssoUrlCheck();
 
   constructor() {
     // One call when the page opens: no refresh, no retry on failure.
-    inject(ShopApi)
+    inject(ShopService)
       .current()
       .subscribe({
         next: (dto) => {
@@ -61,7 +68,7 @@ export class ShopPage {
           }
           const { shop } = dto;
           // A refused widget would leave an empty frame under the campaign.
-          if (!isEmbeddableHelloAssoUrl(shop.widgetUrl)) {
+          if (!this.isEmbeddable(shop.widgetUrl)) {
             this.state.set({ kind: 'error' });
             return;
           }
@@ -70,7 +77,7 @@ export class ShopPage {
             shop,
             salesEnd: salesEndLabel(shop.salesEndAt),
             // The iframe checks its own URL again; the link checks this one.
-            linkUrl: isEmbeddableHelloAssoUrl(shop.url) ? shop.url : null,
+            linkUrl: this.isEmbeddable(shop.url) ? shop.url : null,
           });
         },
         error: () => this.state.set({ kind: 'error' }),

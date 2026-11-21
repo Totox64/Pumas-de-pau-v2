@@ -105,7 +105,7 @@ courant**, pas l'historique du raisonnement.
   au TTL de 7 jours. Un rôle retiré du contrat est écarté à la lecture d'une session (`isRole`).
 
 ### [DT-006] RGPD et localisation : tout en UE, autorisation côté serveur
-- 2026-08-09 · actée (révisée 2026-11-11) · liens : DF-001, DF-004, DF-017, DF-018, DT-038, DT-049, DT-055, DT-057 · arbitrage humain
+- 2026-08-09 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-017, DF-018, DT-038, DT-049, DT-055, DT-057, DT-063 · arbitrage humain
 - **Décision** : toute donnée persistée par l'application l'est en **UE** (D1 = Europe, aucun
   service hors-UE). L'autorisation (`requireAuth`, `requireRole`, contrôle par ressource) est
   appliquée **côté API Worker** ; le front ne fait pas foi. Données de mineurs détenues par
@@ -114,9 +114,9 @@ courant**, pas l'historique du raisonnement.
   **relais Meta (DT-049)**, lecture seule du contenu du club, rien persisté hors UE, aucune donnée
   de l'application envoyée, photos chargées par le navigateur depuis le CDN Meta
   (`referrerpolicy=no-referrer`) ; **HelloAsso (DT-055, DT-057)**, iframe sur les seules pages
-  `/inscription` (un formulaire à la fois) et `/boutique` (dès l'ouverture), HelloAsso (paiement
-  agréé, hébergé en France) responsable des données saisies et payées, le Worker ne lisant que la
-  description publique. Avec l'iframe HelloAsso, **les deux seules ressources tierces côté
+  `/inscription` de la vitrine (un formulaire à la fois) et `/boutique` de l'espace club (dès
+  l'ouverture), HelloAsso (paiement agréé, hébergé en France) responsable des données saisies et
+  payées, le Worker ne lisant que la description publique. Avec l'iframe HelloAsso, **les deux seules ressources tierces côté
   visiteur**, déclarées dans la politique de confidentialité. À part, hors application : la
   **messagerie du club** (Gmail, hors UE, DPF et clauses types), aussi déclarée.
 - **Pourquoi** : conformité RGPD et protection des mineurs dès le MVP.
@@ -202,12 +202,13 @@ courant**, pas l'historique du raisonnement.
   dédié, acceptable vu le modèle de menace ; migration de schéma possible.
 
 ### [DT-013] Structure du monorepo et frontières de modules
-- 2026-08-16 · actée (révisée 2026-11-01) · liens : DT-001, DT-015, DT-023, DT-052
+- 2026-08-16 · actée (révisée 2026-11-21) · liens : DT-001, DT-015, DT-023, DT-052, DT-063
 - **Décision** : `apps/club` (espace club, SPA Angular + Material + PWA),
   `apps/web` (vitrine, SPA Angular + Material), `apps/api` (Worker Hono),
   `libs/shared-contracts` (types/DTO, énum des rôles, codes d'erreur),
   `libs/theme` (couche de thème), `libs/event-calendar` (calendrier des deux
-  fronts, DT-052), `scripts` (projet Nx `scope:tooling` :
+  fronts, DT-052), `libs/helloasso-embed` (intégration HelloAsso des deux
+  fronts, DT-063), `scripts` (projet Nx `scope:tooling` :
   outillage CI testé consommé par les workflows, ex. le garde de plan
   Terraform ; aucune app ne peut l'importer), `infra/terraform`, `migrations/`
   (schéma D1), `.github/workflows/`. **Règle** : les apps ne partagent
@@ -990,7 +991,7 @@ courant**, pas l'historique du raisonnement.
   la chaîne tourne sans humain (dette DT-025).
 
 ### [DT-055] Relais HelloAsso : endpoint public, cache KV, iframe bornée
-- 2026-11-10 · actée (révisée 2026-11-11) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057 · revue humaine
+- 2026-11-10 · actée (révisée 2026-11-21) · liens : DF-017, DT-002, DT-006, DT-027, DT-034, DT-049, DT-057, DT-063 · revue humaine
 - **Décision** : `GET /api/public/registration` sert les formulaires `Membership` publics ouverts,
   triés par titre (`status: closed` sinon). Jeton `client_credentials` à chaque rafraîchissement.
   KV `registration:v1` : succès 1 h au plus, ramenée à la fin de vente ou de validité la plus
@@ -1001,14 +1002,14 @@ courant**, pas l'historique du raisonnement.
   5 s, redirections jamais suivies ; corps HelloAsso ni relayé ni journalisé. Date sans décalage
   lue à l'heure du club (DT-034) ; illisible, elle n'est un échec que si elle décide de
   l'ouverture. Client générique `apps/api/src/helloasso/` (avec le disjoncteur KV) partagé avec
-  DT-057, contrôle d'hôte `isHelloAssoUrl` du contrat ; seule iframe : `shared/helloasso-embed/`.
+  DT-057, contrôle d'hôte `isHelloAssoUrl` du contrat ; seule iframe : `libs/helloasso-embed` (DT-063).
 - **Pourquoi** : un cache global limite les jetons (50 / h) et les écritures KV (DT-002).
 - **Écarté** : Cache API par PoP (un jeton par PoP) ; refresh token persisté ; slug de
   formulaire configuré ; classement par le Worker ; formulaire présélectionné ; un client par page.
 - **Impact** : l'exception d'iframe de DT-006 reste bornée à ses pages (garde-fou
-  `third-party-embed.spec.ts`) ; un `Private` ou un `Draft` n'est jamais servi. Les pages
-  déployées n'encadrent que les hôtes HelloAsso de production : passer un env déployé sur la
-  sandbox demande aussi de changer le build du front.
+  `third-party-embed.spec.ts` dans chaque front et dans la lib) ; un `Private` ou un `Draft`
+  n'est jamais servi. Les builds déployés des deux fronts n'encadrent que les hôtes HelloAsso de
+  production : passer un env déployé sur la sandbox demande aussi de changer leur build.
 
 ### [DT-056] Documents publics : objets R2 par préfixe
 - 2026-11-10 · actée (révisée 2026-11-12) · liens : DF-017, DF-019, DT-004, DT-027, DT-049, DT-055 · revue humaine
@@ -1032,8 +1033,9 @@ courant**, pas l'historique du raisonnement.
   casse ou à l'extension près, les deux coexistent ; des envois simultanés peuvent dépasser la limite.
 
 ### [DT-057] Relais de la boutique HelloAsso : la boutique ouverte la plus récente
-- 2026-11-11 · actée · liens : DF-018, DT-002, DT-006, DT-027, DT-055 · arbitrage humain
-- **Décision** : `GET /api/public/shop`, public, sert la boutique `Shop` publique et ouverte la
+- 2026-11-11 · actée (révisée 2026-11-21) · liens : DF-018, DT-002, DT-006, DT-027, DT-055, DT-063 · arbitrage humain
+- **Décision** : `GET /api/shop`, réservé aux comptes portant un rôle (`requireAnyRole`, `401`
+  ou `403` avant toute lecture), en `no-store`, sert la boutique `Shop` publique et ouverte la
   plus récente par `meta.createdAt` (sans date lisible en dernier, égalité par `formSlug`) : titre,
   URL, URL du widget, fin des ventes (`saleEndDate` seule) ; sinon `status: closed`. Les détails
   sont lus dans cet ordre jusqu'à la première ouverte ; un détail en échec fait échouer la
@@ -1150,6 +1152,22 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : reconstruire `users` impose de sauver puis restaurer ses tables liées
   (`migrations/README.md`) ; contrôles « dernier parent » et « seul parent » avant l'écriture, course
   acceptée comme en DT-032 ; aucune limite d'essais sur le mot de passe du parent.
+
+### [DT-063] Intégration HelloAsso commune aux deux fronts : `libs/helloasso-embed`
+- 2026-11-21 · actée · liens : DF-017, DF-018, DT-006, DT-013, DT-052, DT-055, DT-057 · arbitrage humain
+- **Décision** : `libs/helloasso-embed` (`scope:shared`, `platform:angular`, réservée aux deux
+  fronts) porte le composant d'iframe, seul point de création d'iframe du dépôt, le contrôle
+  d'hôte côté front et la lecture des messages du widget (hauteur, changement de page). Chaque
+  app déclare par le jeton `HELLOASSO_SANDBOX` si le bac à sable est accepté (`false` par
+  défaut, `true` sous `ng serve` seulement). Le cadre autour de l'iframe et le lien de secours
+  restent dans chaque page.
+- **Pourquoi** : la page Inscription de la vitrine et la page Boutique de l'espace club
+  intègrent le même widget, et DT-013 interdit l'import entre apps.
+- **Écarté** : composant recopié dans l'espace club (deux copies du contrôle d'hôte à tenir
+  alignées) ; page sans iframe (le bénévole quitte l'application) ; drapeau lu dans
+  l'`environment` d'une app (la lib n'en a pas).
+- **Impact** : une évolution du widget touche les deux fronts ; un garde-fou
+  `third-party-embed.spec.ts` dans chaque front et dans la lib borne l'iframe et ses pages.
 
 ---
 

@@ -43,6 +43,17 @@
       >
         Présences
       </a>
+      } @if (hasAnyRole()) {
+      <a
+        mat-list-item
+        routerLink="/boutique"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-shop"
+        (click)="closeDrawer()"
+      >
+        Boutique
+      </a>
       } @if (isBureauAdmin()) {
       <a
         mat-list-item
@@ -177,6 +188,16 @@
             data-testid="nav-attendance"
           >
             Présences
+          </a>
+          } @if (hasAnyRole()) {
+          <a
+            routerLink="/boutique"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-shop"
+          >
+            Boutique
           </a>
           } @if (isBureauAdmin()) {
           <a

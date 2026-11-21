@@ -16,7 +16,7 @@ import { childrenRoute } from './routes/children';
 import { socialRoute } from './routes/social';
 import { publicEventsRoute } from './routes/public-events';
 import { publicRegistrationRoute } from './routes/public-registration';
-import { publicShopRoute } from './routes/public-shop';
+import { shopRoute } from './routes/shop';
 import { publicPartnershipRoute } from './routes/public-partnership';
 import { registrationDocumentsRoute } from './routes/registration-documents';
 import { partnershipDocumentsRoute } from './routes/partnership-documents';
@@ -34,9 +34,9 @@ import { publicPartnersRoute } from './routes/public-partners';
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
  * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*` (accounts and their parent links `/api/users/:id/parents/:parentId`), `/api/events/*` (their attendance: `/api/events/:id/presences*`, `/api/events/teams/:id/joueurs`),
  * `/api/push/*`, `/api/officiels/*`, `/api/profil/*` (the parent's children:
- * `/api/profil/enfants/*`), `/api/social/*`,
+ * `/api/profil/enfants/*`), `/api/shop` (any role), `/api/social/*`,
  * `/api/public/events`, `/api/public/registration`,
- * `/api/public/registration/documents`, `/api/public/shop`,
+ * `/api/public/registration/documents`,
  * `/api/public/partnership/documents`, `/api/public/partners`,
  * `/api/public/partners/logos/:fileName`, and the `bureau-admin` management
  * of the documents `/api/registration/documents`,
@@ -64,7 +64,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', socialRoute);
   app.route('/', publicEventsRoute);
   app.route('/', publicRegistrationRoute);
-  app.route('/', publicShopRoute);
+  app.route('/', shopRoute);
   app.route('/', publicPartnershipRoute);
   app.route('/', registrationDocumentsRoute);
   app.route('/', partnershipDocumentsRoute);

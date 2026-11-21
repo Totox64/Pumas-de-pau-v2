@@ -639,6 +639,31 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
+    it('affiche « Boutique » juste après « Présences » (ou « Événements ») pour tout compte portant un rôle, pas pour un visiteur, un compte sans rôle ni un parent sans rôle', async () => {
+      for (const user of [
+        null,
+        NO_ROLE,
+        { ...NO_ROLE, parentOfPlayer: true },
+      ]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-shop"]')).toBeFalsy();
+      }
+      for (const user of [COACH, ADMIN, OFFICIAL, OFFICIAL_ADMIN]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        const link = q(fixture, 'a[data-testid="nav-shop"]');
+        expect(link?.getAttribute('href')).toBe('/boutique');
+        expect(link?.textContent?.trim()).toBe('Boutique');
+        const previous =
+          q(fixture, '[data-testid="nav-attendance"]') ??
+          q(fixture, '[data-testid="nav-events"]');
+        expect(previous?.nextElementSibling).toBe(link);
+      }
+    });
+
     it('n’affiche aucun bloc de navigation vide pour un visiteur ni un compte sans rôle', async () => {
       for (const user of [null, NO_ROLE]) {
         TestBed.resetTestingModule();

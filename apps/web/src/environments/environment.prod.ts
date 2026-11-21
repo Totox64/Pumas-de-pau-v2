@@ -10,8 +10,8 @@
  *
  * `helloAssoSandbox: false`: deployed environments read the production
  * HelloAsso API (`HELLOASSO_API_BASE_URL` of the `[env.*.vars]` in
- * `apps/api/wrangler.toml`), so the page only frames production HelloAsso
- * hosts (DT-055).
+ * `apps/api/wrangler.toml`), so the pages only frame production HelloAsso
+ * hosts (`HELLOASSO_SANDBOX` of `@pumas/helloasso-embed`, DT-055, DT-063).
  */
 export const environment = {
   production: true,

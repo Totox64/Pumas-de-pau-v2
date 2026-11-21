@@ -1,8 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
 import type { PublicRegistrationFormDto } from '@pumas/shared-contracts';
-import { environment } from '../../../environments/environment';
-import { environment as deployedEnvironment } from '../../../environments/environment.prod';
 import { HelloAssoFrame } from './helloasso-frame';
 
 const WIDGET = 'https://www.helloasso.com/associations/pumas/widget';
@@ -67,13 +66,10 @@ describe('HelloAssoFrame', () => {
       url: 'https://www.helloasso-sandbox.com/associations/pumas/adhesions/a',
       widgetUrl: 'https://www.helloasso-sandbox.com/associations/pumas/widget',
     };
-    const devFlag = environment.helloAssoSandbox;
-
-    afterEach(() => {
-      environment.helloAssoSandbox = devFlag;
-    });
-
-    function renderSandbox() {
+    function renderSandbox(sandbox: boolean) {
+      TestBed.configureTestingModule({
+        providers: [{ provide: HELLOASSO_SANDBOX, useValue: sandbox }],
+      });
       const view = render();
       view.fixture.componentInstance.form.set(SANDBOX_FORM);
       view.fixture.detectChanges();
@@ -81,15 +77,13 @@ describe('HelloAssoFrame', () => {
     }
 
     it('ng serve l’accepte', () => {
-      const { iframe, link } = renderSandbox();
+      const { iframe, link } = renderSandbox(true);
       expect(iframe()).not.toBeNull();
       expect(link()).not.toBeNull();
     });
 
     it('le build déployé le refuse (ni iframe ni lien)', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
-      expect(environment.helloAssoSandbox).toBe(false);
-      const { iframe, link } = renderSandbox();
+      const { iframe, link } = renderSandbox(false);
       expect(iframe()).toBeNull();
       expect(link()).toBeNull();
     });

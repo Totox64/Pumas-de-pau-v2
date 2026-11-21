@@ -4,20 +4,16 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { PublicShop, PublicShopDto } from '@pumas/shared-contracts';
-import { environment } from '../../../environments/environment';
-import { environment as deployedEnvironment } from '../../../environments/environment.prod';
-import {
-  DEFAULT_SITE_DATA,
-  SITE_DATA,
-  type SiteData,
-} from '../../shared/site-data';
-import { ShopPage } from './shop-page';
+import { provideRouter } from '@angular/router';
+import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
+import type { OpenShop, ShopDto } from '@pumas/shared-contracts';
+import { SITE_URL } from '../../core/navigation/site-url';
+import { Shop } from './shop';
 
-const URL = '/api/public/shop';
+const URL = '/api/shop';
 const SHOP_URL =
   'https://www.helloasso.com/associations/pumas-de-pau/boutiques/automne';
-const SHOP: PublicShop = {
+const SHOP: OpenShop = {
   title: 'Boutique Pumas de Pau automne 2026',
   url: SHOP_URL,
   widgetUrl: `${SHOP_URL}/widget`,
@@ -25,33 +21,35 @@ const SHOP: PublicShop = {
 };
 const CLOSED_TEXT = 'La boutique est fermée pour le moment.';
 const ERROR_TEXT = 'La boutique est indisponible pour le moment.';
-const CONTACT_TEXT = 'Pour toute question, écrivez-nous à paupumas@gmail.com';
+const PRIVACY_URL = 'https://pumasdepau.com/confidentialite';
 
-describe('ShopPage', () => {
-  let fixture: ComponentFixture<ShopPage>;
+describe('Shop (page Boutique de l’espace club)', () => {
+  let fixture: ComponentFixture<Shop>;
   let el: HTMLElement;
   let http: HttpTestingController;
 
-  function render(siteData: SiteData = DEFAULT_SITE_DATA): void {
+  function render(sandbox = false): void {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: SITE_DATA, useValue: siteData },
+        { provide: SITE_URL, useValue: 'https://pumasdepau.com' },
+        { provide: HELLOASSO_SANDBOX, useValue: sandbox },
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(ShopPage);
+    fixture = TestBed.createComponent(Shop);
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
   }
 
-  function respond(body: PublicShopDto): void {
+  function respond(body: ShopDto): void {
     http.expectOne(URL).flush(body);
     fixture.detectChanges();
   }
 
-  function respondOpen(shop: PublicShop = SHOP): void {
+  function respondOpen(shop: OpenShop = SHOP): void {
     respond({ status: 'open', shop });
   }
 
@@ -77,7 +75,7 @@ describe('ShopPage', () => {
   }
 
   function icons(): string[] {
-    return Array.from(el.querySelectorAll('mat-icon')).map(
+    return Array.from(el.querySelectorAll('.shop mat-icon')).map(
       (icon) => icon.textContent?.trim() ?? '',
     );
   }
@@ -86,14 +84,32 @@ describe('ShopPage', () => {
     return el.querySelector('[aria-busy]');
   }
 
-  function fallbackLink(): HTMLAnchorElement | null {
-    return el.querySelector('a[target="_blank"]');
+  function linkTo(label: string): HTMLAnchorElement | undefined {
+    return Array.from(
+      el.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]'),
+    ).find((a) => visibleText(a) === label);
+  }
+
+  function fallbackLink(): HTMLAnchorElement | undefined {
+    return linkTo('Ouvrir la boutique sur HelloAsso');
+  }
+
+  function privacyLink(): HTMLAnchorElement | undefined {
+    return linkTo('Politique de confidentialité');
   }
 
   function expectSingleH1(): void {
     const titles = el.querySelectorAll('h1');
     expect(titles).toHaveLength(1);
     expect(titles[0].textContent?.trim()).toBe('Boutique');
+  }
+
+  function expectNothingButNotice(): void {
+    expect(el.querySelector('iframe')).toBeNull();
+    expect(el.querySelector('pumas-helloasso-embed')).toBeNull();
+    expect(el.querySelectorAll('a')).toHaveLength(0);
+    expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
+    expect(text()).not.toContain('@');
   }
 
   afterEach(() => {
@@ -111,7 +127,7 @@ describe('ShopPage', () => {
         expect(s.getAttribute('aria-hidden')).toBe('true'),
       );
       expect(el.querySelector('iframe')).toBeNull();
-      expect(fallbackLink()).toBeNull();
+      expect(el.querySelectorAll('a')).toHaveLength(0);
       expect(text()).not.toContain(CLOSED_TEXT);
       expect(text()).not.toContain(ERROR_TEXT);
       respondOpen();
@@ -138,7 +154,7 @@ describe('ShopPage', () => {
       expect(icons()).toContain('event');
     });
 
-    it('intègre la boutique HelloAsso dans une iframe vers widgetUrl', () => {
+    it('intègre la boutique HelloAsso dans une seule iframe vers widgetUrl', () => {
       render();
       respondOpen();
       const frames = el.querySelectorAll('iframe');
@@ -159,10 +175,7 @@ describe('ShopPage', () => {
       render();
       respondOpen();
       const link = fallbackLink();
-      expect(link).not.toBeNull();
-      expect(visibleText(link as HTMLAnchorElement)).toBe(
-        'Ouvrir la boutique sur HelloAsso',
-      );
+      expect(link).toBeDefined();
       expect(link?.getAttribute('href')).toBe(SHOP_URL);
       expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
       expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe(
@@ -170,31 +183,36 @@ describe('ShopPage', () => {
       );
     });
 
+    it('propose la politique de confidentialité de la vitrine, dans un nouvel onglet', () => {
+      render();
+      respondOpen();
+      const link = privacyLink();
+      expect(link).toBeDefined();
+      expect(link?.getAttribute('href')).toBe(PRIVACY_URL);
+      expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+
     it('n’affiche pas de lien de secours pour une url hors HelloAsso', () => {
       render();
       respondOpen({ ...SHOP, url: 'https://evil.example/boutique' });
-      expect(fallbackLink()).toBeNull();
+      expect(fallbackLink()).toBeUndefined();
       expect(el.querySelector('a[href*="evil.example"]')).toBeNull();
       expect(el.querySelector('iframe')).not.toBeNull();
+      expect(privacyLink()).toBeDefined();
     });
   });
 
   describe('hôte sandbox', () => {
     const SANDBOX_URL =
       'https://www.helloasso-sandbox.com/associations/pumas/boutiques/automne';
-    const SANDBOX_SHOP: PublicShop = {
+    const SANDBOX_SHOP: OpenShop = {
       ...SHOP,
       url: SANDBOX_URL,
       widgetUrl: `${SANDBOX_URL}/widget`,
     };
-    const devFlag = environment.helloAssoSandbox;
-
-    afterEach(() => {
-      environment.helloAssoSandbox = devFlag;
-    });
 
     it('ng serve l’accepte : iframe et lien de secours', () => {
-      render();
+      render(true);
       respondOpen(SANDBOX_SHOP);
       expect(el.querySelector('iframe')?.getAttribute('src')).toBe(
         SANDBOX_SHOP.widgetUrl,
@@ -203,64 +221,43 @@ describe('ShopPage', () => {
     });
 
     it('le build déployé le refuse : indisponible, ni iframe ni lien', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
-      expect(environment.helloAssoSandbox).toBe(false);
       render();
       respondOpen(SANDBOX_SHOP);
       expect(text()).toContain(ERROR_TEXT);
-      expect(el.querySelector('iframe')).toBeNull();
-      expect(fallbackLink()).toBeNull();
+      expectNothingButNotice();
     });
 
     it('le build déployé refuse un lien sandbox sous un widget de production', () => {
-      environment.helloAssoSandbox = deployedEnvironment.helloAssoSandbox;
       render();
       respondOpen({ ...SHOP, url: SANDBOX_URL });
       expect(el.querySelector('iframe')).not.toBeNull();
-      expect(fallbackLink()).toBeNull();
+      expect(fallbackLink()).toBeUndefined();
     });
   });
 
   describe('boutique fermée', () => {
-    it('affiche le message et le contact, sans boutique ni lien ni campagne', () => {
+    it('affiche le message seul : ni boutique, ni lien, ni campagne, ni contact', () => {
       render();
       respond({ status: 'closed' });
       expectSingleH1();
       expect(busyZone()?.getAttribute('aria-busy')).toBe('false');
       expect(text()).toContain(CLOSED_TEXT);
-      expect(text()).toContain(CONTACT_TEXT);
-      const mail = el.querySelector('a[href^="mailto:"]');
-      expect(mail?.getAttribute('href')).toBe('mailto:paupumas@gmail.com');
-      expect(mail?.textContent?.trim()).toBe('paupumas@gmail.com');
       expect(icons()).toEqual(['store']);
-      expect(el.querySelector('iframe')).toBeNull();
-      expect(fallbackLink()).toBeNull();
-      expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
-    });
-
-    it('sans e-mail du club : le message seul, sans phrase contact', () => {
-      render({ ...DEFAULT_SITE_DATA, email: undefined });
-      respond({ status: 'closed' });
-      expect(text()).toContain(CLOSED_TEXT);
-      expect(text()).not.toContain('Pour toute question');
-      expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
+      expectNothingButNotice();
     });
   });
 
   describe('boutique indisponible', () => {
-    it.each([503, 502, 500])(
-      'réponse %i : message et contact, sans code ni nouvel essai',
+    it.each([401, 403, 500, 502, 503])(
+      'réponse %i : message seul, sans code ni nouvel essai',
       (status) => {
         render();
         fail(status);
         expectSingleH1();
         expect(text()).toContain(ERROR_TEXT);
-        expect(text()).toContain(CONTACT_TEXT);
         expect(text()).not.toContain(String(status));
         expect(icons()).toEqual(['error_outline']);
-        expect(el.querySelector('iframe')).toBeNull();
-        expect(fallbackLink()).toBeNull();
-        expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
+        expectNothingButNotice();
         http.expectNone(URL);
       },
     );
@@ -270,13 +267,9 @@ describe('ShopPage', () => {
       http.expectOne(URL).error(new ProgressEvent('error'));
       fixture.detectChanges();
       expect(text()).toContain(ERROR_TEXT);
-      expect(text()).toContain(CONTACT_TEXT);
-      expectSingleH1();
       expect(busyZone()?.getAttribute('aria-busy')).toBe('false');
       expect(icons()).toEqual(['error_outline']);
-      expect(el.querySelector('iframe')).toBeNull();
-      expect(fallbackLink()).toBeNull();
-      expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
+      expectNothingButNotice();
       http.expectNone(URL);
     });
 
@@ -289,23 +282,10 @@ describe('ShopPage', () => {
       (_label, widgetUrl) => {
         render();
         respondOpen({ ...SHOP, widgetUrl });
-        expectSingleH1();
         expect(text()).toContain(ERROR_TEXT);
-        expect(text()).toContain(CONTACT_TEXT);
         expect(icons()).toEqual(['error_outline']);
-        expect(el.querySelector('[data-testid="shop-campaign"]')).toBeNull();
-        expect(el.querySelector('app-helloasso-embed')).toBeNull();
-        expect(el.querySelector('iframe')).toBeNull();
-        expect(fallbackLink()).toBeNull();
+        expectNothingButNotice();
       },
     );
-
-    it('sans e-mail du club : le message seul, sans phrase contact', () => {
-      render({ ...DEFAULT_SITE_DATA, email: undefined });
-      fail(502);
-      expect(text()).toContain(ERROR_TEXT);
-      expect(text()).not.toContain('Pour toute question');
-      expect(el.querySelector('a[href^="mailto:"]')).toBeNull();
-    });
   });
 });

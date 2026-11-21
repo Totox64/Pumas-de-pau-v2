@@ -6,6 +6,8 @@ import {
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TitleStrategy, provideRouter } from '@angular/router';
+import { HELLOASSO_SANDBOX } from '@pumas/helloasso-embed';
+import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
 import { sessionExpiryInterceptor } from './core/auth/session-expiry.interceptor';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
@@ -40,5 +42,7 @@ export const appConfig: ApplicationConfig = {
       provide: LOAD_PUSH_AUTO_ENABLE,
       useValue: () => import('./shared/push-prompts/push-auto-enable'),
     },
+    // Sandbox HelloAsso host framed under `ng serve` only (DT-055, DT-063).
+    { provide: HELLOASSO_SANDBOX, useValue: environment.helloAssoSandbox },
   ],
 };

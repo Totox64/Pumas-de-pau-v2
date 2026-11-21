@@ -1,4 +1,5 @@
-@use '../../shared/styles/layout';
+// « Boutique » page of the club, inside `app-page`.
+@use '../../shared/styles/components' as charter;
 
 @mixin icon-size($size) {
   flex: none;
@@ -7,38 +8,7 @@
   font-size: $size;
 }
 
-@mixin text-link {
-  color: var(--pumas-gold-text);
-  text-decoration: underline;
-
-  &:hover {
-    color: var(--ink);
-  }
-
-  &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
-  }
-}
-
 .shop {
-  @include layout.container;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding-block: var(--space-12) var(--space-24);
-
-  @media (max-width: layout.$compact-max) {
-    gap: var(--space-6);
-    padding-block: var(--space-6) var(--space-12);
-  }
-}
-
-.shop__title {
-  @include layout.page-h1;
-}
-
-.shop__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -52,7 +22,7 @@
 .shop__skeleton--campaign {
   height: 108px;
 
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     height: 124px;
   }
 }
@@ -73,7 +43,7 @@
   border: 1px solid var(--pumas-gold-light);
   border-radius: var(--radius-card);
 
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-3);
@@ -118,7 +88,7 @@
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     font-size: 20px;
     line-height: 28px;
     letter-spacing: normal;
@@ -140,7 +110,7 @@
   }
 
   // Phone: the icon stays on the first line when the date wraps.
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     align-items: flex-start;
 
     mat-icon {
@@ -149,40 +119,30 @@
   }
 }
 
-.shop__store {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-
-  @media (max-width: layout.$compact-max) {
-    gap: var(--space-3);
-  }
-}
-
 .shop__frame {
   overflow: hidden;
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
 
-  // Phone: edge to edge, through the container gutter.
-  @media (max-width: layout.$compact-max) {
+  // Phone: edge to edge, through the page gutter.
+  @media (max-width: 959.98px) {
     margin-inline: calc(-1 * var(--space-4));
     border-inline: 0;
     border-radius: 0;
   }
 }
 
-.shop__fallback {
-  @include text-link;
+.shop__links {
   display: flex;
-  align-self: flex-start;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.shop__link {
+  @include charter.text-link;
   gap: var(--space-2);
-  min-height: 44px;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-  text-underline-offset: 3px;
+  margin-inline-start: calc(-1 * var(--space-3));
 
   mat-icon {
     @include icon-size(18px);
@@ -200,7 +160,7 @@
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
 
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     padding: var(--space-6) var(--space-4);
   }
 }
@@ -210,12 +170,6 @@
   color: var(--grey-700);
 }
 
-.shop__notice-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .shop__message {
   margin: 0;
   font-size: 24px;
@@ -223,20 +177,9 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 
-  @media (max-width: layout.$compact-max) {
+  @media (max-width: 959.98px) {
     font-size: 20px;
     line-height: 28px;
     letter-spacing: normal;
-  }
-}
-
-.shop__contact {
-  margin: 0;
-  font-size: 16px;
-  line-height: 26px;
-  color: var(--grey-700);
-
-  a {
-    @include text-link;
   }
 }

@@ -1,4 +1,5 @@
 import { Route } from '@angular/router';
+import { ROLES } from '@pumas/shared-contracts';
 import {
   accessGuard,
   canSeeAttendanceRates,
@@ -27,7 +28,8 @@ import { roleGuard } from './core/auth/role.guard';
  *   (`/bureau-admin/inscription`, `/bureau-admin/partenaires`) need
  *   `bureau-admin`, `/comptes` needs `bureau-admin`, `/evenements` needs
  *   any role or a player child (`accessGuard`), `/presences` a coach, a player
- *   or a parent of a player child,
+ *   or a parent of a player child, `/boutique` needs any role (a list,
+ *   aligned with `requireAnyRole` on the API),
  *   `/officiels` needs `officiel-admin`.
  * - Reference data (US-002, bureau-admin screens) under `/referentiel/*`:
  *   the hub, then the categories / teams / players CRUD screens
@@ -131,6 +133,14 @@ export const appRoutes: Route[] = [
       import('./pages/attendance-rates/attendance-rates').then(
         (m) => m.AttendanceRates,
       ),
+  },
+  {
+    // The club's HelloAsso shop (DF-018), open to any role like the events,
+    // aligned with `requireAnyRole` on the API.
+    path: 'boutique',
+    title: 'Boutique',
+    canActivate: [roleGuard(ROLES)],
+    loadComponent: () => import('./pages/shop/shop').then((m) => m.Shop),
   },
   {
     path: 'bureau-admin',

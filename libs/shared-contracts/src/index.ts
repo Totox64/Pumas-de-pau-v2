@@ -20,6 +20,8 @@ export * from './lib/helloasso';
 export * from './lib/public-documents';
 export * from './lib/registration';
 export * from './lib/shop';
+export * from './lib/sales-end';
+export * from './lib/app-hosts';
 export * from './lib/partnership';
 export * from './lib/partners';
 export * from './lib/password-reset';
