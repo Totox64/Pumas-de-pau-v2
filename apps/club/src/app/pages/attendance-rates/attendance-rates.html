@@ -46,9 +46,15 @@
     <mat-chip-listbox
       aria-label="Filtrer par équipe"
       data-testid="team-filter"
-      [value]="selectedTeam()"
-      (change)="selectTeam($event.value)"
+      [value]="selectedTeam() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, selectedTeam() === null) ||
+          selectTeam($event.value)
+      "
     >
+      <mat-chip-option [value]="allChip" [selected]="selectedTeam() === null"
+        >Toutes</mat-chip-option
+      >
       @for (t of teams(); track t.team.id) {
       <mat-chip-option
         [value]="t.team.id"

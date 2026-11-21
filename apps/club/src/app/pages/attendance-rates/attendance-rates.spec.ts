@@ -199,13 +199,15 @@ describe('AttendanceRates', () => {
     const chips = [
       ...el.querySelectorAll('[data-testid="team-filter"] mat-chip-option'),
     ] as HTMLElement[];
-    expect(chips.map((c) => text(c))).toEqual(['U12', 'U15']);
-    expect(el.querySelectorAll('.rates-team').length).toBe(1);
-    expect(text(el.querySelector('.rates-team__name'))).toBe('U12');
-    (chips[1].querySelector('button') as HTMLElement).click();
+    expect(chips.map((c) => text(c))).toEqual(['Toutes', 'U12', 'U15']);
+    expect(el.querySelectorAll('.rates-team').length).toBe(2);
+    (chips[2].querySelector('button') as HTMLElement).click();
     fixture.detectChanges();
     expect(el.querySelectorAll('.rates-team').length).toBe(1);
     expect(text(el.querySelector('.rates-team__name'))).toBe('U15');
+    (chips[0].querySelector('button') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.rates-team').length).toBe(2);
     expect(text(el.querySelector('[data-testid="summary"]'))).toBe(
       'Vos équipes : U12, U15',
     );

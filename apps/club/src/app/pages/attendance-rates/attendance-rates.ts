@@ -14,6 +14,11 @@ import {
   type AttendanceRateTeamDto,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
+import {
+  ALL_CHIP,
+  fromChip,
+  keepAllChipSelected,
+} from '../../shared/chips/filter-chip';
 import { AttendanceService } from '../../core/attendance/attendance.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Page } from '../../shared/page/page';
@@ -95,18 +100,23 @@ export class AttendanceRates implements OnInit {
   protected readonly showTeamFilter = computed(
     () => (this.teams() ?? []).filter((t) => t.rows.length > 1).length > 1,
   );
+  /** `null` shows every team ("Toutes"). */
   protected readonly selectedTeam = computed(() => {
-    const teams = this.teams() ?? [];
     const chosen = this.chosenTeam();
-    return teams.some((t) => t.team.id === chosen)
+    return (this.teams() ?? []).some((t) => t.team.id === chosen)
       ? chosen
-      : (teams[0]?.team.id ?? null);
+      : null;
   });
   protected readonly shownTeams = computed(() =>
     (this.teams() ?? []).filter(
-      (t) => !this.showTeamFilter() || t.team.id === this.selectedTeam(),
+      (t) =>
+        !this.showTeamFilter() ||
+        this.selectedTeam() === null ||
+        t.team.id === this.selectedTeam(),
     ),
   );
+  protected readonly allChip = ALL_CHIP;
+  protected readonly keepAllChipSelected = keepAllChipSelected;
 
   protected readonly view = view;
   protected readonly countsText = (v: RateView): string =>
@@ -140,7 +150,7 @@ export class AttendanceRates implements OnInit {
     this.load();
   }
 
-  protected selectTeam(id: string | undefined): void {
-    if (id) this.chosenTeam.set(id);
+  protected selectTeam(value: string | undefined): void {
+    this.chosenTeam.set(fromChip(value));
   }
 }
