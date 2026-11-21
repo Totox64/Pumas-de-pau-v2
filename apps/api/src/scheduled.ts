@@ -1,17 +1,21 @@
 import { adultBirthDateCutoff } from '@pumas/shared-contracts';
+import { runAttendancePass } from './attendance/attendance-schedule';
 import type { Bindings } from './bindings';
 import { FamilyRepository } from './family/family-repository';
 import { drainOutbox } from './push/send';
 
 /**
- * Cron Trigger handler (`[triggers]` in wrangler.toml, every minute): drains
- * one batch of the push outbox and purges rows past the horizon. Once an hour
+ * Cron Trigger handler (`[triggers]` in wrangler.toml, every minute): runs
+ * the attendance pass (DT-063), then drains one batch of the push outbox, so
+ * that a convocation leaves within the same minute, and purges rows past the
+ * horizon. Once an hour
  * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that
  * came of age with access, so they never outlive the 18th birthday by more
  * than an hour.
  * Awaited, not `waitUntil`ed: the runtime waits for the returned promise.
- * Never rejects: `drainOutbox` never does, and the purge is caught here so
- * that neither task prevents the other. Same handler for every env; the only
+ * Never rejects: the pass and `drainOutbox` never do, and every task is also
+ * caught here, so that none prevents another (a failed pass still lets the
+ * drain and the hourly purge run). Same handler for every env; the only
  * cron string is `* * * * *`, so `controller.cron` is not inspected.
  */
 export async function scheduled(
@@ -23,10 +27,11 @@ export async function scheduled(
     at.getUTCMinutes() === 0
       ? purgeIneffectiveLinks(env, at)
       : Promise.resolve();
-  await Promise.all([
-    drainOutbox(env, { purge: true }).catch(logFailure),
-    purge,
-  ]);
+  const passThenDrain = runAttendancePass(env, { now: at })
+    .catch(logFailure)
+    .then(() => drainOutbox(env, { purge: true }))
+    .catch(logFailure);
+  await Promise.all([passThenDrain, purge]);
 }
 
 async function purgeIneffectiveLinks(env: Bindings, at: Date): Promise<void> {
