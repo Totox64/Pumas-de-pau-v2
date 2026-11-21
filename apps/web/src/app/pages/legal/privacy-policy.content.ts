@@ -78,6 +78,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "Comptes des enfants mineurs, créés par leur parent, et lien entre le compte d'un enfant et celui de ses parents.",
             'Officiels : diplômes et disponibilités.',
             'Abonnements aux notifications.',
+            'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
           ],
         },
       ],
@@ -157,6 +158,12 @@ export const PRIVACY_POLICY: LegalDocument = {
           kind: 'paragraph',
           segments: [
             "Un parent gère le compte de son enfant mineur depuis son propre profil : il corrige son identité, lui ouvre ou lui retire l'accès à l'application et peut supprimer son compte.",
+          ],
+        },
+        {
+          kind: 'paragraph',
+          segments: [
+            "Les présences d'un évènement sont lues par les coachs de l'équipe, par les joueurs convoqués et par leurs parents. Elles sont supprimées avec le compte du joueur et avec l'évènement.",
           ],
         },
       ],
