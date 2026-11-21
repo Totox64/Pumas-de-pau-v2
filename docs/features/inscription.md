@@ -173,9 +173,11 @@ Worker et vitrine, et avec la Boutique.
 
 ### Confidentialité
 La politique de confidentialité (`privacy-policy.content.ts`, mise à jour du
-11 novembre 2026) déclare l'iframe, avec la Boutique de l'espace club, dans les mêmes paragraphes : HelloAsso responsable de traitement pour l'adhésion, la commande et
-le paiement, cookies éventuels de HelloAsso dans ses formulaires, traitement
-dans l'UE ; la vitrine elle-même ne dépose aucun cookie.
+21 novembre 2026) déclare l'iframe dans la section du site vitrine : HelloAsso
+responsable de traitement pour l'adhésion et le paiement, traitement dans l'UE ;
+la Boutique de l'espace club a son propre paragraphe. Les cookies éventuels de
+HelloAsso sont déclarés pour les deux pages ; la vitrine elle-même ne dépose
+aucun cookie.
 
 ## Comment l'utiliser
 

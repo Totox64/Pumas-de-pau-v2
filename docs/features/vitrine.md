@@ -244,7 +244,8 @@ partenaires : DF-019.
   `<foreignObject>`, `href`/`url()` absolus), y compris dans les logos
   d'amorçage `apps/api/seed/partner-logos/` (DT-006).
 - **Bouton « Espace club »** : l'URL est calculée au runtime par
-  `clubUrlFor(hostname)` (`apps/web/src/app/club-url.ts`), qui insère `club`
+  `clubUrlFor(hostname)` (`libs/shared-contracts/src/lib/app-hosts.ts`, hôte
+  lu par le jeton `HOSTNAME` de `apps/web/src/app/club-url.ts`), qui insère `club`
   avant le label `pumasdepau` (`dev.pumasdepau.x` -> `dev.club.pumasdepau.x`).
   Sans ce label (localhost, aperçu `pages.dev`), repli sur
   `http://localhost:4200`. Un même build sert donc dev, staging et prod.
