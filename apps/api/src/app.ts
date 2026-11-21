@@ -5,7 +5,7 @@ import { authRoute } from './routes/auth';
 import { passwordResetRoute } from './routes/password-reset';
 import { usersRoute } from './routes/users';
 import { userParentsRoute } from './routes/user-parents';
-import { referentielRoute } from './routes/referentiel';
+import { referenceDataRoute } from './routes/referentiel';
 import { eventsRoute } from './routes/events';
 import { attendanceRoute } from './routes/attendance';
 import { attendanceRatesRoute } from './routes/attendance-rates';
@@ -53,7 +53,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', passwordResetRoute);
   app.route('/', usersRoute);
   app.route('/', userParentsRoute);
-  app.route('/', referentielRoute);
+  app.route('/', referenceDataRoute);
   app.route('/', eventsRoute);
   app.route('/', attendanceRoute);
   app.route('/', attendanceRatesRoute);

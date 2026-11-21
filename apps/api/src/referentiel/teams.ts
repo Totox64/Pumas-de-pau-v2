@@ -10,10 +10,10 @@ import {
 } from '../officials/requirement-rows';
 
 /**
- * Accès à la table `teams` de D1 (US002-BACK). Une équipe est rattachée à une
- * catégorie (`category_id`). Cloisonnement RGPD appliqué en amont (DT-006).
- * Porte aussi le **défaut d'officiels** dans le satellite 1:1
- * `team_official_defaults` (migration 0006) : `null` = pas de défaut.
+ * Access to the D1 `teams` table (US002-BACK). A team belongs to a category
+ * (`category_id`). GDPR partitioning is applied upstream (DT-006). Also holds
+ * the **officials default** in the 1:1 satellite `team_official_defaults`
+ * (migration 0006): `null` = no default.
  */
 
 interface TeamRow {
@@ -31,7 +31,7 @@ interface DefaultsRow extends RequirementColumns {
 const UPSERT_DEFAULTS =
   'INSERT INTO team_official_defaults (team_id, arbitres_count, arbitres_min_level, scoreurs_count, scoreurs_min_level) VALUES (?, ?, ?, ?, ?) ON CONFLICT(team_id) DO UPDATE SET arbitres_count = excluded.arbitres_count, arbitres_min_level = excluded.arbitres_min_level, scoreurs_count = excluded.scoreurs_count, scoreurs_min_level = excluded.scoreurs_min_level';
 
-/** Projette une ligne D1 (équipe + défaut d'officiels optionnel) vers le DTO partagé. */
+/** Maps a D1 row (team + optional officials default) to the shared DTO. */
 export function toTeamDto(
   row: TeamRow,
   defaults: DefaultsRow | null = null,
@@ -49,7 +49,7 @@ export function toTeamDto(
 export class TeamRepository {
   constructor(private readonly db: D1Database) {}
 
-  /** Crée une équipe rattachée à `categoryId`, avec un défaut d'officiels optionnel. */
+  /** Creates a team in `categoryId`, with an optional officials default. */
   async create(
     categoryId: string,
     name: string,
@@ -73,7 +73,7 @@ export class TeamRepository {
     return created;
   }
 
-  /** Liste toutes les équipes, triées par nom, avec leur défaut d'officiels. */
+  /** Every team, sorted by name, with its officials default. */
   async list(): Promise<TeamDto[]> {
     const [{ results }, { results: defaults }] = await Promise.all([
       this.db.prepare('SELECT * FROM teams ORDER BY name').all<TeamRow>(),
@@ -86,7 +86,7 @@ export class TeamRepository {
     );
   }
 
-  /** Retrouve une équipe par id (avec son défaut d'officiels), ou `null`. */
+  /** A team by id (with its officials default), or `null`. */
   async findById(id: string): Promise<TeamDto | null> {
     const row = await this.db
       .prepare('SELECT * FROM teams WHERE id = ?')
@@ -101,9 +101,9 @@ export class TeamRepository {
   }
 
   /**
-   * Met à jour une équipe (catégorie, nom et/ou défaut d'officiels). Renvoie
-   * l'enregistrement à jour, ou `null` si l'id n'existe pas. `officialDefaults`
-   * absent = inchangé, `null` = supprime le défaut, objet = remplace.
+   * Updates a team (category, name and/or officials default). Returns the
+   * updated record, or `null` when the id does not exist. `officialDefaults`
+   * absent = unchanged, `null` = removes the default, object = replaces it.
    */
   async update(id: string, input: UpdateTeamInput): Promise<TeamDto | null> {
     const existing = await this.findById(id);
@@ -134,7 +134,7 @@ export class TeamRepository {
     return this.findById(id);
   }
 
-  /** Supprime une équipe. Renvoie `true` si une ligne a été supprimée. */
+  /** Deletes a team. Returns `true` when a row was deleted. */
   async delete(id: string): Promise<boolean> {
     const existing = await this.findById(id);
     if (!existing) return false;
@@ -142,7 +142,7 @@ export class TeamRepository {
     return true;
   }
 
-  /** Nombre de joueurs rattachés (garde-fou de suppression). */
+  /** Number of attached players (deletion guard). */
   async countPlayers(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM players WHERE team_id = ?')
@@ -151,7 +151,7 @@ export class TeamRepository {
     return row?.n ?? 0;
   }
 
-  /** Nombre de comptes rattachés à cette équipe (garde-fou de suppression). */
+  /** Number of accounts attached to this team (deletion guard). */
   async countUsers(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM user_teams WHERE team_id = ?')
@@ -160,7 +160,7 @@ export class TeamRepository {
     return row?.n ?? 0;
   }
 
-  /** Nombre de comptes qui jouent dans cette équipe (garde-fou de suppression). */
+  /** Number of accounts playing in this team (deletion guard). */
   async countPlayedBy(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM user_played_teams WHERE team_id = ?')
@@ -169,7 +169,7 @@ export class TeamRepository {
     return row?.n ?? 0;
   }
 
-  /** Nombre d'événements rattachés (garde-fou de suppression, spec événements). */
+  /** Number of attached events (deletion guard, events spec). */
   async countEvents(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')

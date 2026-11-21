@@ -17,27 +17,27 @@ import { TeamRepository } from '../referentiel/teams';
 import { PlayerRepository } from '../referentiel/players';
 
 /**
- * Endpoints du **référentiel** catégories / équipes / joueurs (US002-BACK).
+ * Endpoints of the **reference data**: categories / teams / players
+ * (US002-BACK).
  *
- * Autorisation par **rôles indépendants côté API** (DT-006, le front ne fait
- * jamais foi ; pas de hiérarchie) :
- * - **écriture + lecture de gestion** réservées au rôle `bureau-admin` ;
- * - **effectif complet** (roster nominatif, mineurs inclus) réservé au rôle
- *   `coach` (un `bureau-admin` seul n'y a pas accès) ;
- * - **lecture publique projetée** (`/public/*`) sans authentification, passée par
- *   la **projection RGPD** (`projectEffectifForRoles`, point de vérité unique) :
- *   aucune donnée personnelle de joueur n'est émise (US-010).
+ * Authorization through **independent roles on the API side** (DT-006, the
+ * front end is never trusted; no hierarchy):
+ * - **writes + management reads** restricted to the `bureau-admin` role;
+ * - **full roster** (named, minors included) restricted to the `coach` role
+ *   (a `bureau-admin` alone has no access);
+ * - **projected public read** (`/public/*`) without authentication, through
+ *   the **GDPR projection** (`projectEffectifForRoles`, single source of
+ *   truth): no personal player data is emitted (US-010).
  */
 
-/** Lit le corps JSON, ou `null` si absent/malformé. */
-/** Renvoie une chaîne non vide (trim) ou `null`. */
+/** A non-empty (trimmed) string, or `null`. */
 function nonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 
-/** `officialDefaults` : absent → `undefined` (inchangé), `null` → `null` (suppression), objet → besoin validé, sinon `false` (invalide). */
+/** `officialDefaults`: absent → `undefined` (unchanged), `null` → `null` (removal), object → validated requirement, else `false` (invalid). */
 function parseOfficialDefaults(
   value: unknown,
 ): OfficialsRequirement | null | undefined | false {
@@ -46,8 +46,8 @@ function parseOfficialDefaults(
   return parseRequirement(value) ?? false;
 }
 
-export const referentielRoute = new Hono<AppEnv>()
-  // ── Catégories (bureau-admin) ──────────────────────────────────────────────
+export const referenceDataRoute = new Hono<AppEnv>()
+  // ── Categories (bureau-admin) ──────────────────────────────────────────────
   .get('/categories', requireRole('bureau-admin'), async (c) => {
     const repo = new CategoryRepository(c.env.DB);
     return c.json({ categories: await repo.list() }, 200);
@@ -125,7 +125,7 @@ export const referentielRoute = new Hono<AppEnv>()
     return c.body(null, 204);
   })
 
-  // ── Équipes (bureau-admin) ─────────────────────────────────────────────────
+  // ── Teams (bureau-admin) ───────────────────────────────────────────────────
   .get('/teams', requireRole('bureau-admin'), async (c) => {
     const repo = new TeamRepository(c.env.DB);
     return c.json({ teams: await repo.list() }, 200);
@@ -273,7 +273,7 @@ export const referentielRoute = new Hono<AppEnv>()
     }
     return c.body(null, 204);
   })
-  // Effectif complet (roster nominatif, mineurs inclus) : rôle coach requis.
+  // Full roster (named, minors included): coach role required.
   .get('/teams/:id/effectif', requireRole('coach'), async (c) => {
     const id = c.req.param('id');
     const teams = new TeamRepository(c.env.DB);
@@ -287,9 +287,9 @@ export const referentielRoute = new Hono<AppEnv>()
       );
     }
     const players = new PlayerRepository(c.env.DB);
-    // Projection par les rôles en vigueur (point de vérité unique — voir
-    // `projectEffectifForRoles`) ; la garde ci-dessus exige déjà `coach`, donc
-    // le roster est toujours complet ici.
+    // Projection by the current roles (single source of truth, see
+    // `projectEffectifForRoles`); the guard above already requires `coach`, so
+    // the roster is always complete here.
     const roster = projectEffectifForRoles(
       await players.listByTeam(id),
       c.get('session').roles,
@@ -297,7 +297,7 @@ export const referentielRoute = new Hono<AppEnv>()
     return c.json({ team, players: roster }, 200);
   })
 
-  // ── Joueurs (bureau-admin) ─────────────────────────────────────────────────
+  // ── Players (bureau-admin) ─────────────────────────────────────────────────
   .get('/players', requireRole('bureau-admin'), async (c) => {
     const repo = new PlayerRepository(c.env.DB);
     return c.json({ players: await repo.list() }, 200);
@@ -426,12 +426,12 @@ export const referentielRoute = new Hono<AppEnv>()
     }
     return c.body(null, 204);
   })
-  // Rattachement joueur ↔ équipe (CA2) — apparition dans l'effectif sans re-saisie.
+  // Player ↔ team attachment (CA2): shows up in the roster without re-entry.
   .put('/players/:id/team', requireRole('bureau-admin'), async (c) => {
     const body = await readJson(c);
-    // Garde le type objet AVANT l'opérateur `in` : un corps JSON primitif
-    // (`42`, `"x"`, `true`) lèverait sinon une TypeError → 500 (Q1). teamId est
-    // requis, `null` autorisé (détachement).
+    // Object type checked BEFORE the `in` operator: a primitive JSON body
+    // (`42`, `"x"`, `true`) would otherwise throw a TypeError → 500 (Q1).
+    // teamId is required, `null` allowed (detachment).
     if (typeof body !== 'object' || body === null || !('teamId' in body)) {
       return error(
         c,
@@ -474,7 +474,7 @@ export const referentielRoute = new Hono<AppEnv>()
     return c.json({ player }, 200);
   })
 
-  // ── Lecture publique projetée (sans auth — projection RGPD appliquée) ───────
+  // ── Projected public read (no auth, GDPR projection applied) ────────────────
   .get('/public/teams', async (c) => {
     const repo = new TeamRepository(c.env.DB);
     const teams = (await repo.list()).map(toPublicTeam);
@@ -493,10 +493,10 @@ export const referentielRoute = new Hono<AppEnv>()
       );
     }
     const players = new PlayerRepository(c.env.DB);
-    // Décision PO E5 : la surface publique n'expose AUCUN individu nominatif
-    // (majeurs inclus). On ne sérialise qu'un **agrégat non-nominatif** (équipe +
-    // nombre de joueurs) via le point de vérité unique `projectPublicEffectif` —
-    // « zéro donnée personnelle de joueur en public » (US-010, DT-006).
+    // PO decision E5: the public surface exposes NO named individual (adults
+    // included). Only a **non-named aggregate** (team + number of players) is
+    // serialized, through the single source of truth `projectPublicEffectif`:
+    // « zero personal player data in public » (US-010, DT-006).
     const body = projectPublicEffectif(team, await players.listByTeam(id));
     return c.json(body, 200);
   });
