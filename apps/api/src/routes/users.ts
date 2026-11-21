@@ -28,6 +28,11 @@ import {
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
+import {
+  convenePlayerOfGainedTeams,
+  gainedTeamIds,
+} from '../attendance/team-joined-convocation';
+import { runInBackground } from '../http/background-task';
 import { FamilyRepository } from '../family/family-repository';
 import {
   effectiveChildrenOf,
@@ -249,6 +254,16 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
+      // Effective played teams = role `joueur` and team; only the gained
+      // ones convene (losing a role or a team notifies nobody).
+      const gained = gainedTeamIds(
+        hasRole(existing.roles, 'joueur') ? existing.playedTeamIds : [],
+        input.playedTeamIds,
+      );
+      runInBackground(
+        c,
+        convenePlayerOfGainedTeams(c.env, id, gained, session.userId),
+      );
       return c.json({ account }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {

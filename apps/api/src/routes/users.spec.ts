@@ -14,6 +14,13 @@ import type {
 } from '@pumas/shared-contracts';
 import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 
+vi.mock('../attendance/team-joined-convocation', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../attendance/team-joined-convocation')
+  >()),
+  convenePlayerOfGainedTeams: vi.fn().mockResolvedValue(undefined),
+}));
+
 function harness() {
   const app = createApp();
   const db = new FakeD1Database();
