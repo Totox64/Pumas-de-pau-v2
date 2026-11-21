@@ -153,6 +153,52 @@ describe('réponse', () => {
   });
 });
 
+describe('parent non joueur', () => {
+  const nonPlayer = (hasAccess: boolean) =>
+    access({
+      playedTeamIds: new Set(),
+      children: [{ id: 'kid', hasAccess, playedTeamIds: new Set(['T1']) }],
+    });
+
+  it('a l’onglet par un enfant invité : sans bloc de réponse si l’enfant a un accès, un bloc sinon', () => {
+    const withAccess = buildAttendanceSummary(
+      nonPlayer(true),
+      EVENT,
+      NO_ROWS,
+      false,
+      false,
+      NOW,
+    );
+    expect(withAccess).toEqual({ tab: true, answers: [], hasStatuses: false });
+    const without = buildAttendanceSummary(
+      nonPlayer(false),
+      EVENT,
+      NO_ROWS,
+      false,
+      false,
+      NOW,
+    );
+    expect(without).toEqual({
+      tab: true,
+      answers: [{ userId: 'kid', status: null, canAnswer: true }],
+      hasStatuses: false,
+    });
+  });
+
+  it('avant le lancement, ni onglet ni réponse', () => {
+    expect(
+      buildAttendanceSummary(
+        nonPlayer(false),
+        NOT_LAUNCHED,
+        NO_ROWS,
+        false,
+        true,
+        NOW,
+      ),
+    ).toEqual({ tab: false, answers: [], hasStatuses: false });
+  });
+});
+
 describe('détail', () => {
   const people: InviteeRecord[] = [
     {

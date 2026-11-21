@@ -111,7 +111,7 @@ function answerSubjects(
   return subjects.filter((s) => s.invited && (s.self || !s.hasAccess));
 }
 
-/** `null` when the caller has neither the tab, nor a subject, nor the edit right. */
+/** `null` when the caller has neither the tab nor the edit right. */
 export function buildAttendanceSummary(
   access: CallerAccess,
   event: EventDto,

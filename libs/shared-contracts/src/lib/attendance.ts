@@ -95,7 +95,7 @@ export interface EventAttendanceDto {
 export interface EventAttendanceSummaryDto {
   /** The caller has the Présences tab. */
   readonly tab: boolean;
-  /** The caller and the children they answer for, when invited. */
+  /** The caller and the children they answer for, when invited and the caller has the tab. */
   readonly answers: readonly {
     readonly userId: string;
     readonly status: AttendanceStatus | null;

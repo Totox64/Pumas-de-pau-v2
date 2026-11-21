@@ -11,6 +11,11 @@ describe('isInvited', () => {
     expect(isInvited(event, new Set(['T2']), false)).toBe(false);
   });
 
+  it('en mode équipe non figé, une ligne d’un ancien joueur ne fait pas l’invité', () => {
+    const event = { ...base, invitation: team };
+    expect(isInvited(event, new Set(['T2']), true)).toBe(false);
+  });
+
   it('en sélection ou une fois figé, seule la ligne compte', () => {
     const selection = {
       ...base,
