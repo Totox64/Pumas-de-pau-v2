@@ -381,6 +381,15 @@ export class FakeStatement {
       return { n: db.userTeams.filter((r) => r.team_id === a[0]).length } as T;
     }
     if (
+      sql.startsWith(
+        'SELECT COUNT(*) AS n FROM user_played_teams WHERE team_id = ?',
+      )
+    ) {
+      return {
+        n: db.userPlayedTeams.filter((r) => r.team_id === a[0]).length,
+      } as T;
+    }
+    if (
       sql.startsWith('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
     ) {
       return { n: db.users.filter((r) => r.category_id === a[0]).length } as T;
@@ -477,6 +486,16 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
+        'SELECT user_id, team_id FROM user_played_teams WHERE user_id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return {
+        results: db.userPlayedTeams.filter((r) => ids.has(r.user_id)) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
         'SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN (SELECT value FROM json_each(?)) ORDER BY diploma',
       )
     ) {
@@ -562,6 +581,17 @@ export class FakeStatement {
     }
     if (sql.startsWith('SELECT user_id, team_id FROM user_teams')) {
       return { results: [...db.userTeams] as T[] };
+    }
+    if (
+      sql.startsWith('SELECT team_id FROM user_played_teams WHERE user_id = ?')
+    ) {
+      const rows = db.userPlayedTeams
+        .filter((r) => r.user_id === a[0])
+        .map((r) => ({ team_id: r.team_id }));
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, team_id FROM user_played_teams')) {
+      return { results: [...db.userPlayedTeams] as T[] };
     }
     if (sql.startsWith('SELECT * FROM categories ORDER BY name')) {
       return {
@@ -1344,6 +1374,39 @@ export class FakeStatement {
       ) {
         db.userTeams.push({ user_id: userId, team_id: teamId });
       }
+      return { success: true };
+    }
+    // ── user_played_teams / event_invitees purge of `updateAccount` ─────────
+    if (sql.startsWith('DELETE FROM user_played_teams WHERE user_id = ?')) {
+      removeAll(db.userPlayedTeams, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO user_played_teams')) {
+      const [userId, teamId] = a as [string, string];
+      if (
+        !db.userPlayedTeams.some(
+          (r) => r.user_id === userId && r.team_id === teamId,
+        )
+      ) {
+        db.userPlayedTeams.push({ user_id: userId, team_id: teamId });
+      }
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE invitees_frozen_at IS NULL AND team_id NOT IN (SELECT value FROM json_each(?)))',
+      )
+    ) {
+      const kept = jsonIds(a[1]);
+      const doomed = new Set(
+        db.events
+          .filter((e) => !e.invitees_frozen_at && !kept.has(e.team_id))
+          .map((e) => e.id),
+      );
+      removeAll(
+        db.eventInvitees,
+        (r) => r.user_id === a[0] && doomed.has(r.event_id),
+      );
       return { success: true };
     }
     // ── categories / teams / players : INSERT/UPDATE/DELETE of the reference data ──

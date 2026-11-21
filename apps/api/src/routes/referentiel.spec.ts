@@ -68,6 +68,7 @@ async function seed(
     licenceNumber: null,
     categoryId: null,
     teamIds: [],
+    playedTeamIds: [],
     roles,
   });
   return created.id;
@@ -222,6 +223,7 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
       licenceNumber: null,
       categoryId: cat.category.id,
       teamIds: [team.team.id],
+      playedTeamIds: [],
       roles: ['bureau-admin'],
     });
     expect(
@@ -230,6 +232,37 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     expect(
       (await admin(`/api/categories/${cat.category.id}`, { method: 'DELETE' }))
         .status,
+    ).toBe(409);
+  });
+
+  it('une équipe jouée n’est pas supprimable', async () => {
+    const h = harness();
+    const adminId = await seed(h.repo, 'admin@example.com', [
+      'bureau-admin',
+      'joueur',
+    ]);
+    const admin = await loginAs(h, 'admin@example.com');
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Séniors' }))
+    ).json()) as { category: { id: string } };
+    const team = (await (
+      await admin(
+        '/api/teams',
+        json('POST', { categoryId: cat.category.id, name: 'Séniors M' }),
+      )
+    ).json()) as { team: { id: string } };
+    await h.repo.updateAccount(adminId, {
+      firstName: 'T',
+      lastName: 'Test',
+      birthDate: '1990-01-01',
+      licenceNumber: null,
+      categoryId: null,
+      teamIds: [],
+      playedTeamIds: [team.team.id],
+      roles: ['bureau-admin', 'joueur'],
+    });
+    expect(
+      (await admin(`/api/teams/${team.team.id}`, { method: 'DELETE' })).status,
     ).toBe(409);
   });
 

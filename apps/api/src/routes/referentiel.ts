@@ -250,7 +250,11 @@ export const referentielRoute = new Hono<AppEnv>()
         'Équipe encore rattachée à des événements.',
       );
     }
-    if ((await repo.countPlayers(id)) > 0 || (await repo.countUsers(id)) > 0) {
+    if (
+      (await repo.countPlayers(id)) > 0 ||
+      (await repo.countUsers(id)) > 0 ||
+      (await repo.countPlayedBy(id)) > 0
+    ) {
       return error(
         c,
         409,

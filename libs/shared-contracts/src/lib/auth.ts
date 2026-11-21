@@ -151,6 +151,8 @@ export interface AccountDto {
   readonly licenceNumber: number | null;
   readonly categoryId: string | null;
   readonly teamIds: readonly string[];
+  /** Teams the account plays in (role `joueur`), apart from the coached ones. */
+  readonly playedTeamIds: readonly string[];
   readonly roles: readonly Role[];
   readonly diplomas: readonly HeldDiplomaDto[];
   readonly createdAt: string;
@@ -173,6 +175,8 @@ export interface UpdateAccountRequest {
   readonly licenceNumber: number | null;
   readonly categoryId: string | null;
   readonly teamIds: readonly string[];
+  /** Absent = unchanged; emptied when the roles lack `joueur`. */
+  readonly playedTeamIds?: readonly string[];
   readonly roles: readonly Role[];
 }
 

@@ -12,6 +12,7 @@ const USER: AccessUserRecord = {
   categoryId: null,
   roles: ['coach', 'officiel'],
   teamIds: [],
+  playedTeamIds: [],
   diplomas: [],
   sessionGeneration: 3,
   password: { hash: 'h', salt: 's', iterations: 1 },

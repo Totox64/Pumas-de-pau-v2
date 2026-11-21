@@ -70,7 +70,7 @@ async function seed(
     lastName: 'Bidegain',
     birthDate: '1987-07-02',
   });
-  await repo.updateAccount(u.id, { ...BASE, roles });
+  await repo.updateAccount(u.id, { ...BASE, playedTeamIds: [], roles });
   return u.id;
 }
 
@@ -246,7 +246,11 @@ describe('PUT /users/:id', () => {
     // admin@x.fr is now the last one; a second admin tries to demote them
     const secondId = await seed(h.repo, 'second@x.fr', ['bureau-admin']);
     const second = await loginAs(h, 'second@x.fr');
-    await h.repo.updateAccount(secondId, { ...BASE, roles: [] }); // second is no longer admin in the database but its session still is
+    await h.repo.updateAccount(secondId, {
+      ...BASE,
+      playedTeamIds: [],
+      roles: [],
+    }); // second is no longer admin in the database but its session still is
     const adminRow = await h.repo.findByEmail('admin@x.fr');
     if (!adminRow) throw new Error('admin@x.fr introuvable après seed');
     const me = adminRow.id;
@@ -571,6 +575,86 @@ describe('/users — périmètre officiel-admin', () => {
   });
 });
 
+describe('équipes jouées (DF-022)', () => {
+  async function setup() {
+    const h = harness();
+    await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
+    const target = await seed(h.repo, 't@x.fr', []);
+    h.db.categories.push({
+      id: 'c1',
+      name: 'Séniors',
+      created_at: '',
+      updated_at: '',
+    });
+    for (const id of ['t1', 't2'])
+      h.db.teams.push({
+        id,
+        category_id: 'c1',
+        name: `Équipe ${id}`,
+        created_at: '',
+        updated_at: '',
+      });
+    const admin = await loginAs(h, 'admin@x.fr');
+    return { h, target, admin };
+  }
+  const played = async (res: Response): Promise<string[]> =>
+    ((await res.json()) as { account: { playedTeamIds: string[] } }).account
+      .playedTeamIds;
+
+  it('le bureau attribue joueur et deux équipes jouées, y compris à un compte sans accès', async () => {
+    const { h, admin } = await setup();
+    const id = await seedWithoutAccess(h, []);
+    const res = await admin(
+      `/api/users/${id}`,
+      json('PUT', {
+        ...BASE,
+        roles: ['joueur'],
+        playedTeamIds: ['t1', 't2'],
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await played(res)).sort()).toEqual(['t1', 't2']);
+  });
+
+  it('sans playedTeamIds dans le corps, les équipes jouées sont gardées', async () => {
+    const { target, admin } = await setup();
+    await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: ['joueur'], playedTeamIds: ['t1'] }),
+    );
+    const res = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: ['joueur'] }),
+    );
+    expect(res.status).toBe(200);
+    expect(await played(res)).toEqual(['t1']);
+  });
+
+  it('sans le rôle joueur, les équipes jouées sont vidées', async () => {
+    const { target, admin } = await setup();
+    await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: ['joueur'], playedTeamIds: ['t1'] }),
+    );
+    const res = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: ['coach'], playedTeamIds: ['t1'] }),
+    );
+    expect(res.status).toBe(200);
+    expect(await played(res)).toEqual([]);
+  });
+
+  it('une équipe jouée inconnue est refusée', async () => {
+    const { target, admin } = await setup();
+    const res = await admin(
+      `/api/users/${target}`,
+      json('PUT', { ...BASE, roles: ['joueur'], playedTeamIds: ['nope'] }),
+    );
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  });
+});
+
 async function seedWithoutAccess(
   h: ReturnType<typeof harness>,
   roles: Role[],
@@ -605,7 +689,11 @@ describe('comptes sans accès (DF-021)', () => {
     await seedWithoutAccess(h, ['bureau-admin']);
     const cli = await loginAs(h, 'caller@x.fr');
     // the caller's session still carries the role, the database no longer does
-    await h.repo.updateAccount(caller, { ...BASE, roles: [] });
+    await h.repo.updateAccount(caller, {
+      ...BASE,
+      playedTeamIds: [],
+      roles: [],
+    });
 
     const demote = await cli(
       `/api/users/${target}`,
@@ -669,7 +757,7 @@ describe('DELETE /users/:id', () => {
       403,
     );
     const other = await seed(h.repo, 'other@x.fr', ['bureau-admin']);
-    await h.repo.updateAccount(me, { ...BASE, roles: [] });
+    await h.repo.updateAccount(me, { ...BASE, playedTeamIds: [], roles: [] });
     const res = await admin(`/api/users/${other}`, { method: 'DELETE' });
     expect(res.status).toBe(409);
     expect((await admin('/api/users/ghost', { method: 'DELETE' })).status).toBe(

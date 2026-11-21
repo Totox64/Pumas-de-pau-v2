@@ -160,6 +160,15 @@ export class TeamRepository {
     return row?.n ?? 0;
   }
 
+  /** Nombre de comptes qui jouent dans cette équipe (garde-fou de suppression). */
+  async countPlayedBy(id: string): Promise<number> {
+    const row = await this.db
+      .prepare('SELECT COUNT(*) AS n FROM user_played_teams WHERE team_id = ?')
+      .bind(id)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
+  }
+
   /** Nombre d'événements rattachés (garde-fou de suppression, spec événements). */
   async countEvents(id: string): Promise<number> {
     const row = await this.db

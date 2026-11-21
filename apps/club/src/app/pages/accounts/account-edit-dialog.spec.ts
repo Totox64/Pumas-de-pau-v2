@@ -35,6 +35,7 @@ const ACCOUNT: AccountDto = {
   licenceNumber: 98233,
   categoryId: 'c1',
   teamIds: ['t1'],
+  playedTeamIds: [],
   roles: ['coach', 'officiel'],
   diplomas: [],
   createdAt: '',

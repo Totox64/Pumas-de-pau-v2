@@ -52,6 +52,7 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       licenceNumber: 98233,
       categoryId: null,
       teamIds: ['t1'],
+      playedTeamIds: [],
       roles: ['coach', 'officiel'],
     });
     expect(updated?.roles).toEqual(['coach', 'officiel']);
@@ -64,6 +65,7 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: [],
     });
     expect(again?.roles).toEqual([]);
@@ -80,6 +82,7 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       birthDate: '1987-07-02',
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: [],
     };
     await repo.updateAccount(a.id, { ...base, licenceNumber: 42 });
@@ -107,6 +110,7 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: ['bureau-admin'],
     });
     const all = await repo.list();
@@ -124,6 +128,7 @@ describe('UserRepository (comptes, rôles cumulables)', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: ['bureau-admin'],
     });
     expect(await repo.countAdminsWithAccess()).toBe(1);
@@ -222,6 +227,7 @@ describe('UserRepository — diplômes', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: ['officiel'],
     });
     await repo.replaceDiplomas(a.id, [
@@ -300,6 +306,7 @@ describe('comptes sans accès', () => {
       licenceNumber: null,
       categoryId: null,
       teamIds: [],
+      playedTeamIds: [],
       roles: ['bureau-admin' as const],
     };
     const withAccess = await seedAccount(repo, 'a@x.fr');
