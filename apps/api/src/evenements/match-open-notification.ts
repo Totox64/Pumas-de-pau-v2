@@ -45,7 +45,7 @@ export function matchOpenNotification(
     type: 'match-a-pourvoir',
     title: 'Match à pourvoir',
     body: `Match ${teamName} · ${formatMatchStart(event.startsAt)} — répondez présent ou absent.`,
-    url: eventsUrl({ eventId: event.id }),
+    url: eventsUrl({ eventId: event.id, tab: 'officiels' }),
   };
 }
 
