@@ -15,6 +15,7 @@ const NEW_USER: UserDto = {
   birthDate: '1998-03-14',
   roles: [],
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

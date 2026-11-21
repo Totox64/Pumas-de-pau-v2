@@ -115,6 +115,8 @@ export interface UserDto {
   readonly birthDate: string;
   readonly roles: readonly Role[];
   readonly diplomas: readonly DiplomaCode[];
+  /** Parent of at least one effective child holding the `joueur` role. */
+  readonly parentOfPlayer: boolean;
   readonly createdAt: string;
 }
 

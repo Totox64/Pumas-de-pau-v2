@@ -1,6 +1,12 @@
 import { FakeD1Database } from '../testing/fake-bindings';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
-import { inScope, resolveAccess, resolveTeamScope } from './scope';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
+import {
+  inScope,
+  loadPlayerChildren,
+  resolveAccess,
+  resolveTeamScope,
+} from './scope';
 
 describe('resolveTeamScope / inScope', () => {
   it("'all' pour un bureau-admin, même sans équipe rattachée", async () => {
@@ -143,5 +149,70 @@ describe('resolveAccess', () => {
     );
     expect(access.official).toBeNull();
     expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadPlayerChildren', () => {
+  it('un enfant joueur relié est rendu avec ses équipes et son accès', async () => {
+    const db = new FakeD1Database();
+    await seedAccount(db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(db, {
+      id: 'kid',
+      email: null,
+      birthDate: yearsAgo(10),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'kid', 'parent');
+    db.userPlayedTeams.push(
+      { user_id: 'kid', team_id: 't1' },
+      { user_id: 'kid', team_id: 't2' },
+    );
+    const children = await loadPlayerChildren(
+      db as unknown as D1Database,
+      'parent',
+    );
+    expect(children).toEqual([
+      { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t1', 't2']) },
+    ]);
+  });
+
+  it('un enfant sans le rôle joueur, ou majeur avec accès, n’est pas rendu', async () => {
+    const db = new FakeD1Database();
+    await seedAccount(db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(db, { id: 'plain', birthDate: yearsAgo(10) });
+    await seedAccount(db, {
+      id: 'adult',
+      birthDate: yearsAgo(19),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'plain', 'parent');
+    seedLink(db, 'adult', 'parent');
+    db.userPlayedTeams.push(
+      { user_id: 'plain', team_id: 't1' },
+      { user_id: 'adult', team_id: 't1' },
+    );
+    expect(
+      await loadPlayerChildren(db as unknown as D1Database, 'parent'),
+    ).toEqual([]);
+  });
+
+  it('un enfant joueur sans équipe est rendu avec un ensemble vide, en une requête', async () => {
+    const db = new FakeD1Database();
+    await seedAccount(db, { id: 'parent', birthDate: yearsAgo(40) });
+    await seedAccount(db, {
+      id: 'kid',
+      birthDate: yearsAgo(12),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'kid', 'parent');
+    const prepare = vi.spyOn(db, 'prepare');
+    const children = await loadPlayerChildren(
+      db as unknown as D1Database,
+      'parent',
+    );
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(children).toEqual([
+      { id: 'kid', hasAccess: true, playedTeamIds: new Set() },
+    ]);
   });
 });

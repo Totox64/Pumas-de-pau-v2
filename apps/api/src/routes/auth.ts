@@ -32,6 +32,7 @@ import {
 } from '../auth/cookies';
 import { requireAuth } from '../middleware/auth';
 import { rejectOrphanedSession } from '../auth/orphaned-session';
+import { loadPlayerChildren } from '../evenements/scope';
 
 /** Dummy hash used to equalise the response time when the email is unknown
  * or the account has no access (limits the timing oracle for account enumeration). */
@@ -178,7 +179,14 @@ export const authRoute = new Hono<AppEnv>()
     const sessionId = await createSession(c.env.SESSIONS, user);
     await setSessionCookie(c, sessionId);
     return c.json(
-      { user: toUserDto(user, effective.codes(user.diplomas)) },
+      {
+        user: toUserDto(
+          user,
+          effective.codes(user.diplomas),
+          undefined,
+          (await loadPlayerChildren(c.env.DB, user.id)).length > 0,
+        ),
+      },
       200,
     );
   })
@@ -199,7 +207,12 @@ export const authRoute = new Hono<AppEnv>()
     const effective = await EffectiveDiplomas.load(c.env.DB);
     return c.json(
       {
-        user: toUserDto(user, effective.codes(user.diplomas), session.roles),
+        user: toUserDto(
+          user,
+          effective.codes(user.diplomas),
+          session.roles,
+          (await loadPlayerChildren(c.env.DB, user.id)).length > 0,
+        ),
       },
       200,
     );

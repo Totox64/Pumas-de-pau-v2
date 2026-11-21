@@ -127,12 +127,13 @@ function toRecord(
 /**
  * Current profile; `effectiveDiplomas` = the caller's effective diplomas
  * (`EffectiveDiplomas.codes`), `rolesOverride` = roles frozen in the session
- * (`/auth/me`).
+ * (`/auth/me`), `parentOfPlayer` = at least one effective child is a player.
  */
 export function toUserDto(
   user: AccessUserRecord,
   effectiveDiplomas: readonly DiplomaCode[],
   rolesOverride?: readonly Role[],
+  parentOfPlayer = false,
 ): UserDto {
   return {
     id: user.id,
@@ -142,6 +143,7 @@ export function toUserDto(
     birthDate: user.birthDate,
     roles: rolesOverride ? [...rolesOverride] : [...user.roles],
     diplomas: [...effectiveDiplomas],
+    parentOfPlayer,
     createdAt: user.createdAt,
   };
 }

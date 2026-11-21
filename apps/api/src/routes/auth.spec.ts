@@ -10,6 +10,7 @@ import { createApp } from '../app';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
+import { seedAccount, seedLink, yearsAgo } from '../testing/family-seed';
 import type { AppEnv } from '../bindings';
 
 /**
@@ -283,6 +284,64 @@ describe('GET /auth/me (protégé)', () => {
     };
     expect(body.user.email).toBe('me@example.com');
     expect(body.user.roles).toEqual([]);
+  });
+});
+
+describe('GET /auth/me — parent d’un enfant joueur', () => {
+  async function parentWithKid(h: ReturnType<typeof harness>) {
+    await register(h, 'me@example.com');
+    await login(h, 'me@example.com');
+    const db = h.env.DB as unknown as FakeD1Database;
+    const parentId = db.users[0].id;
+    await seedAccount(db, {
+      id: 'kid',
+      email: null,
+      birthDate: yearsAgo(10),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'kid', parentId);
+    return db;
+  }
+  const me = async (h: ReturnType<typeof harness>) =>
+    (
+      (await (await h.request('/api/auth/me')).json()) as {
+        user: { parentOfPlayer: boolean };
+      }
+    ).user.parentOfPlayer;
+
+  it('/auth/me signale le parent d’un enfant joueur', async () => {
+    const h = harness();
+    await register(h, 'solo@example.com');
+    await login(h, 'solo@example.com');
+    expect(await me(h)).toBe(false);
+
+    const h2 = harness();
+    await parentWithKid(h2);
+    expect(await me(h2)).toBe(true);
+  });
+
+  it('/auth/login rend aussi le signal', async () => {
+    const h = harness();
+    await register(h, 'me@example.com');
+    const db = h.env.DB as unknown as FakeD1Database;
+    await seedAccount(db, {
+      id: 'kid',
+      email: null,
+      birthDate: yearsAgo(10),
+      roles: ['joueur'],
+    });
+    seedLink(db, 'kid', db.users[0].id);
+    const res = await login(h, 'me@example.com');
+    const body = (await res.json()) as { user: { parentOfPlayer: boolean } };
+    expect(body.user.parentOfPlayer).toBe(true);
+  });
+
+  it('le signal suit le rôle de l’enfant sans reconnexion du parent', async () => {
+    const h = harness();
+    const db = await parentWithKid(h);
+    expect(await me(h)).toBe(true);
+    db.userRoles.length = 0;
+    expect(await me(h)).toBe(false);
   });
 });
 

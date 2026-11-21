@@ -31,6 +31,7 @@ const ME: UserDto = {
   birthDate: '1979-05-19',
   roles: ['bureau-admin'],
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '',
 };
 const A = (p: Partial<AccountDto>): AccountDto => ({

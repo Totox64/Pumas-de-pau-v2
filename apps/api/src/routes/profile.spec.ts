@@ -302,6 +302,38 @@ describe('GET /profil', () => {
     expect(profile.teams).toEqual([{ id: 't1', name: 'Séniors F' }]);
   });
 
+  it('le profil liste les équipes jouées', async () => {
+    const h = harness();
+    const id = await seed(h);
+    h.db.categories.push({
+      id: 'c1',
+      name: 'Jeunes',
+      created_at: '',
+      updated_at: '',
+    });
+    for (const [tid, name] of [
+      ['t1', 'U12'],
+      ['t2', 'U15'],
+    ]) {
+      h.db.teams.push({
+        id: tid,
+        category_id: 'c1',
+        name,
+        created_at: '',
+        updated_at: '',
+      });
+    }
+    h.db.userTeams.push({ user_id: id, team_id: 't1' });
+    h.db.userPlayedTeams.push({ user_id: id, team_id: 't2' });
+    const { profile } = (await (
+      await (
+        await login(h)
+      )('/api/profil')
+    ).json()) as ProfileResponse;
+    expect(profile.playedTeams).toEqual([{ id: 't2', name: 'U15' }]);
+    expect(profile.teams).toEqual([{ id: 't1', name: 'U12' }]);
+  });
+
   it('inclut les diplômes périmés et sans date', async () => {
     const h = harness();
     const id = await seed(h);

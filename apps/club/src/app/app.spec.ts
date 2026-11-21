@@ -77,6 +77,7 @@ const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
   lastName: 'Y',
   birthDate: '1990-01-01',
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 const COACH: UserDto = {

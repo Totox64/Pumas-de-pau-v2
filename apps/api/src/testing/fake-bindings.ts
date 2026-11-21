@@ -583,6 +583,37 @@ export class FakeStatement {
       return { results: [...db.userTeams] as T[] };
     }
     if (
+      sql.startsWith(
+        'SELECT c.id AS child_id, c.email IS NOT NULL AS has_access',
+      )
+    ) {
+      // loadPlayerChildren: effective children holding `joueur`, with their played teams.
+      const cutoff = a[1] as string;
+      const rows: unknown[] = [];
+      for (const link of byCreation(
+        db.userParents.filter((r) => r.parent_id === a[0]),
+      )) {
+        const child = db.users.find((u) => u.id === link.user_id);
+        if (!child || !(child.birth_date > cutoff || child.email === null))
+          continue;
+        if (
+          !db.userRoles.some(
+            (r) => r.user_id === child.id && r.role === 'joueur',
+          )
+        )
+          continue;
+        const teams = db.userPlayedTeams.filter((t) => t.user_id === child.id);
+        for (const t of teams.length ? teams : [{ team_id: null }]) {
+          rows.push({
+            child_id: child.id,
+            has_access: child.email === null ? 0 : 1,
+            team_id: t.team_id,
+          });
+        }
+      }
+      return { results: rows as T[] };
+    }
+    if (
       sql.startsWith('SELECT team_id FROM user_played_teams WHERE user_id = ?')
     ) {
       const rows = db.userPlayedTeams
