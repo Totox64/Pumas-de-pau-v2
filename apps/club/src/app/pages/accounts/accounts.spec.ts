@@ -44,6 +44,7 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   licenceNumber: 104512,
   categoryId: 'c1',
   teamIds: ['t1'],
+  playedTeamIds: [],
   roles: ['coach'],
   diplomas: [],
   createdAt: '',
@@ -517,6 +518,38 @@ describe('Comptes (page bureau-admin)', () => {
         !r.textContent?.includes('Modifié'),
     );
     expect(aguirre?.textContent).toContain('Aucun diplôme');
+  });
+
+  it('le tableau affiche les équipes jouées après les équipes coachées', async () => {
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      {
+        accounts: [
+          A({
+            teamIds: ['t1'],
+            playedTeamIds: ['t2'],
+            roles: ['coach', 'joueur'],
+          }),
+        ],
+      },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const heads = Array.from(el.querySelectorAll('th')).map((h) =>
+      h.textContent?.trim(),
+    );
+    expect(heads.indexOf('Équipes jouées')).toBe(
+      heads.indexOf('Équipes coachées') + 1,
+    );
+    const row = el.querySelector('[data-testid="account-row"]') as HTMLElement;
+    const cells = Array.from(row.querySelectorAll('td')).map((c) =>
+      c.textContent?.trim(),
+    );
+    const at = heads.indexOf('Équipes coachées');
+    expect(cells[at]).toBe('Séniors M');
+    expect(cells[at + 1]).toBe(LONG_TEAM_NAME);
   });
 
   it("pastille d'équipe sur une ligne : infobulle du nom complet seulement quand il est coupé", async () => {

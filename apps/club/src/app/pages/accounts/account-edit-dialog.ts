@@ -39,12 +39,11 @@ import {
   validBirthDate,
   type AccountDto,
   type CategoryDto,
-  type Role,
   type TeamDto,
   type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
 import { map } from 'rxjs';
-import { roleLabel } from '../../core/auth/role-label';
+import { ROLE_DISPLAY_ORDER, roleLabel } from '../../core/auth/role-label';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import { apiErrorCode } from '../../core/http/api-error';
 import { openConfirmDialog } from '../../shared/dialog/confirm-dialog';
@@ -166,18 +165,8 @@ export class AccountEditDialog {
     read: ElementRef<HTMLButtonElement>,
   });
 
-  protected readonly roles = ROLES;
+  protected readonly roles = ROLE_DISPLAY_ORDER;
   protected readonly roleLabel = roleLabel;
-  protected readonly roleHelp: Record<Role, string> = {
-    coach:
-      'Planifie les événements de ses équipes et voit les effectifs nominatifs des équipes.',
-    officiel:
-      'Voit les matchs où ses diplômes le rendent éligible et y répond présent ou absent.',
-    'officiel-admin':
-      'Voit tous les matchs, gère les diplômes des officiels et des coachs, verrouille les officiels retenus.',
-    'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
-    joueur: 'Joue dans une ou plusieurs équipes.',
-  };
   protected readonly saving = signal(false);
   /** The account as the server last rendered it: follows the parent links
    * made in this dialog. */
@@ -251,6 +240,9 @@ export class AccountEditDialog {
     ),
     categoryId: this.fb.control<string | null>(this.data.account.categoryId),
     teamIds: this.fb.control<string[]>([...this.data.account.teamIds]),
+    playedTeamIds: this.fb.control<string[]>([
+      ...this.data.account.playedTeamIds,
+    ]),
     roles: this.fb.group({
       coach: this.data.account.roles.includes('coach'),
       officiel: this.data.account.roles.includes('officiel'),
@@ -327,7 +319,9 @@ export class AccountEditDialog {
       birthDate: raw.birthDate,
       licenceNumber: raw.licenceNumber,
       categoryId: raw.categoryId || null,
-      teamIds: raw.teamIds,
+      // The list of an unchecked role is emptied: it lives under its role.
+      teamIds: raw.roles.coach ? raw.teamIds : [],
+      playedTeamIds: raw.roles.joueur ? raw.playedTeamIds : [],
       roles: ROLES.filter((r) => raw.roles[r]),
     };
   }

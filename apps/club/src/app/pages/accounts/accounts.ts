@@ -402,8 +402,8 @@ export class Accounts implements OnInit {
 
   protected readonly diplomaShort = diplomaShort;
 
-  protected teamNames(a: AccountDto): string {
-    return a.teamIds.map((t) => this.resolveTeamName(t)).join(', ');
+  protected teamNames(ids: readonly string[]): string {
+    return ids.map((t) => this.resolveTeamName(t)).join(', ');
   }
 
   /**

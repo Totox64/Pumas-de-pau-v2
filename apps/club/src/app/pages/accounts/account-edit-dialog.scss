@@ -68,6 +68,10 @@
     display: flex;
     align-items: center;
   }
+  // List of teams of a role, indented under its checkbox.
+  mat-form-field {
+    margin-left: var(--space-8);
+  }
 }
 .account-edit__help {
   display: block;

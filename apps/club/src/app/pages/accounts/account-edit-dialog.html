@@ -84,13 +84,6 @@
       <mat-error>{{ form.controls.categoryId.getError('server') }}</mat-error>
       }</mat-form-field
     >
-    <mat-form-field appearance="outline"
-      ><mat-label>Équipes</mat-label>
-      <mat-select formControlName="teamIds" multiple>
-        @for (t of data.teams; track t.id) {
-        <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select
-      >
-    </mat-form-field>
     <fieldset class="account-edit__roles" formGroupName="roles">
       <legend>Rôles <span>— plusieurs possibles, ou aucun</span></legend>
       @for (r of roles; track r) {
@@ -98,13 +91,30 @@
         ><strong
           >{{ r === 'bureau-admin' ? 'Bureau admin' : roleLabel(r) }}</strong
         >
+        @if (r === 'bureau-admin' && data.isSelf) {
         <span class="account-edit__help"
-          >{{ r === 'bureau-admin' && data.isSelf ? 'Vous ne pouvez pas retirer
-          votre propre rôle bureau admin. Demandez à un autre membre du bureau.'
-          : roleHelp[r] }}</span
-        ></mat-checkbox
+          >Vous ne pouvez pas retirer votre propre rôle bureau admin. Demandez à
+          un autre membre du bureau.</span
+        >
+        }</mat-checkbox
       >
-      }
+      @if (r === 'coach' && form.controls.roles.controls.coach.value) {
+      <mat-form-field appearance="outline" data-testid="coached-teams"
+        ><mat-label>Équipes coachées</mat-label>
+        <mat-select [formControl]="form.controls.teamIds" multiple>
+          @for (t of data.teams; track t.id) {
+          <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select
+        >
+      </mat-form-field>
+      } @if (r === 'joueur' && form.controls.roles.controls.joueur.value) {
+      <mat-form-field appearance="outline" data-testid="played-teams"
+        ><mat-label>Équipes jouées</mat-label>
+        <mat-select [formControl]="form.controls.playedTeamIds" multiple>
+          @for (t of data.teams; track t.id) {
+          <mat-option [value]="t.id">{{ t.name }}</mat-option> }</mat-select
+        >
+      </mat-form-field>
+      } }
       <p class="account-edit__note">
         Un changement de rôles s’applique à la prochaine connexion du membre.
       </p>
