@@ -19,6 +19,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const URL = 'https://app.pumas.test/api/shop';
+/** Frozen clock: the stubbed shop closes on 2026-11-29, after this instant. */
+const NOW = new Date('2026-11-10T12:00:00Z');
 const SHOP_URL =
   'https://www.helloasso.com/associations/pumas-de-pau/boutiques/maillots';
 const LISTED = {
@@ -103,6 +105,8 @@ describe('GET /api/shop (boutique de l’espace club)', () => {
   }
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
     env = {
       DB: new FakeD1Database(),
       SESSIONS: new FakeKVNamespace(),
@@ -116,6 +120,7 @@ describe('GET /api/shop (boutique de l’espace club)', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
