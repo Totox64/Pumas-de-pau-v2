@@ -9,7 +9,8 @@ une surface publique.
 
 ## Pourquoi
 Éviter de recréer, story après story, des silos de données pour les
-catégories/équipes/joueurs : le référentiel en est la **source unique**,
+catégories/équipes/fiches joueurs : le référentiel en est la **source unique**
+(l'effectif affiché ; les présences, elles, s'appuient sur les comptes, DT-063),
 réutilisée par la gestion d'équipe (US-006 à US-009) et par toute vitrine
 publique future. Répond à **US-002**, et porte le volet **cloisonnement
 d'accès** d'**US-010** (confidentialité des données de mineurs, RGPD) — durci

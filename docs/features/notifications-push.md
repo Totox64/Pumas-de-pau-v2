@@ -776,7 +776,7 @@ DT-003, au même titre que `SESSION_SECRET`).
 - Décisions fonctionnelles :
   [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
   (présences : six émetteurs) et
-  [DT-063](../decisions/decisions-techniques.md#dt-063-présences-invitation-portée-par-lévènement-liste-figée-au-début)
+  [DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début)
   (passe des présences, avant le vidage du Cron),
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (activation à la connexion, désabonnement, garde-fou nominatif),

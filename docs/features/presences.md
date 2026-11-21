@@ -17,16 +17,7 @@ vient sans relancer chacun
 ([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)).
 Le modèle (invitation portée par l'évènement, liste figée au début, passe unique
 rejouable) est acté par
-[DT-063](../decisions/decisions-techniques.md#dt-063-présences-invitation-portée-par-lévènement-liste-figée-au-début).
-
-Décisions révisées par cette feature : DF-006 (les noms des invités sont lisibles
-des autres invités et des parents d'un invité ; seuil « coach de l'équipe »),
-DF-008 (six nouveaux émetteurs), DF-013 (le rôle `joueur` revient et lit les
-évènements de ses équipes), DF-016 (une série lance une invitation par séance),
-DF-021 (la règle « qui répond » est construite ; un enfant peut porter `joueur` ;
-le parent accède aux évènements par le lien), DT-032 (équipes coachées et équipes
-jouées), DT-034 (périmètre de lecture), DT-043 (passe des présences dans le
-Cron), DT-046 (`playedTeams` du profil), DT-061 (modale en onglets).
+[DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début).
 
 ## Comment ça marche
 
@@ -84,7 +75,7 @@ deux. Au plus 50 évènements par étape (`ATTENDANCE_PASS_BATCH`) ; une passe
 oisive coûte trois instructions.
 - **Lancement** : l'évènement est lancé à `invite_at` = début − N jours (N de 0 à
   30, 7 par défaut, 0 = tout de suite ; même heure). Si l'instant est déjà passé
-  à la création, il est lancé aussitôt. **La recherche ne porte que sur les
+  à la création, ou si N vaut 0, il est lancé à la première passe qui suit. **La recherche ne porte que sur les
   évènements débutant dans les 30 jours** (`INVITE_LEAD_DAYS.max`), borne qui
   garde le balayage d'index petit quel que soit le nombre d'évènements à venir.
   Tant que l'invitation n'est pas lancée, N se modifie et l'échéance suit un
@@ -95,8 +86,11 @@ oisive coûte trois instructions.
 - **Relance** : une seule par évènement, à mi-chemin entre l'instant réel du
   lancement et le début (`reminderAt`), aucune si l'intervalle fait moins de 24 h.
   Destinataires : les invités encore sans état (un état saisi par le coach compte
-  comme une réponse). Tant qu'elle n'est pas partie, elle suit un report ; une
-  fois partie, il n'y en a pas d'autre, même après une remise à zéro.
+  comme une réponse). Tant qu'elle n'est pas partie, elle suit un report ; un report
+  (évènement lancé, à venir) qui la rend déjà échue la compte pour partie à
+  l'instant de la modification : « Évènement modifié » en tient lieu, sans
+  relance ensuite. Une fois partie, il n'y en a pas d'autre, même après une
+  remise à zéro.
 - **Gel** : voir ci-dessus, pour les évènements commencés non figés.
 - **Avant le lancement**, les joueurs voient l'évènement mais n'ont ni réponse ni
   onglet Présences ; les coachs de l'équipe ont déjà l'onglet, règlent les
@@ -174,11 +168,15 @@ Module `apps/api/src/attendance/attendance-notifications.ts` ; détail dans
 
 Règles communes : un invité sans accès est remplacé par chacun de ses parents ;
 un parent reçoit **une notification par évènement**, quel nombre d'enfants ;
-**celui qui déclenche par son geste ne la reçoit pas** ; aucune notification pour
+**celui qui déclenche par son geste ne la reçoit pas, pour les seuls évènements
+qu'il a écrits** (il reçoit les convocations et relances des autres évènements
+lancés par la même passe) ; aucune notification pour
 un évènement commencé ; le désistement est limité à une par évènement par
 fenêtre de 10 minutes (KV). **Regroupement** : plusieurs avis dus au même moment
 pour une même personne donnent **une seule notification** (« N convocations »,
-« N évènements modifiés »…) dont le clic ouvre `/evenements` filtré « à répondre »
+« N évènements modifiés »…, un évènement ne comptant qu'une fois ; s'il n'en reste
+qu'un, l'avis le plus pertinent : annulé, convocation, relance, modifié, convocation
+retirée) dont le clic ouvre `/evenements` filtré « à répondre »
 (`eventsUrl({ toAnswer: true })`) ou `/evenements`. Le dépôt tient en **une
 instruction** quel que soit le nombre de destinataires et de contenus
 (`enqueuePersonalDeliveries`).
@@ -195,7 +193,8 @@ VALIDATION_ERROR` sinon). Pour chaque équipe du périmètre, une ligne par joue
 actuel, avec **deux jeux de compteurs** (entraînements, matchs) :
 `{ counted, present, absent, unanswered }`. Un évènement est **compté** s'il a
 commencé, est figé, appartient à l'équipe, tombe dans la période et si le joueur
-figure dans sa liste figée ; l'état compté est l'état final, corrections du coach
+figure dans sa liste figée ; l'en-tête (nombre d'entraînements et de matchs) ne
+compte que les évènements figés ayant au moins un invité ; l'état compté est l'état final, corrections du coach
 comprises. Un sans-réponse fait baisser le taux et reste lisible à part ; sans
 évènement compté, pas de taux. Périmètre (`rateScopes`) : un coach lit tous les
 joueurs de ses **équipes coachées** (jamais le bureau en tant que tel), un joueur
@@ -242,7 +241,7 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 
 | Route | Lecteurs | Effet |
 |-------|----------|-------|
-| `GET /events/teams/:id/joueurs` | coach de l'équipe (`404` sinon) | `{ players }` invitables de l'équipe |
+| `GET /events/teams/:id/joueurs` | coach de l'équipe (`404` sinon) | `{ players }` invitables de l'équipe (projection pure : id, prénom, nom) |
 | `GET /events/:id/presences` | qui a l'onglet (`404` sinon, comme un évènement invisible) | `AttendanceResponse` : `attendance` + `summary` |
 | `PUT /events/:id/presences/reponse` | invité ou parent | `{ userId, status }` |
 | `PUT /events/:id/presences/invites` | coach de l'équipe | `{ mode, inviteeIds }` |
@@ -278,7 +277,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
 
 ## Références
 - Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
-  [DT-063](../decisions/decisions-techniques.md#dt-063-présences-invitation-portée-par-lévènement-liste-figée-au-début),
+  [DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début),
   et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
   DT-043, DT-046, DT-061.
 - Contrat : `libs/shared-contracts/src/lib/attendance.ts`,

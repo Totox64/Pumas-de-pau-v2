@@ -1163,7 +1163,8 @@ courant**, pas l'historique du raisonnement.
   routes d'évènements. Le dépôt des notifications d'un destinataire tient en une instruction
   (listes en un paramètre JSON, DT-002) et reste constant pour une série de 367 séances. Les noms ne
   sortent que de projections pures, jamais d'une route (DF-006). Le module `attendance/` est testé
-  sur SQLite réel, le faux D1 (DT-028) n'étant pas étendu.
+  sur SQLite réel ; le faux D1 (DT-028) ne reproduit que les lectures de présences appelées par les
+  specs des routes d'évènements (résumés, états par fenêtre, évènements avec états, séances lancées).
 - **Pourquoi** : « aussitôt » ne doit pas dépendre du Cron ; deux passes concurrentes ne doivent
   produire qu'une convocation par destinataire ; le free tier borne instructions et CPU (DT-043).
 - **Écarté** : invités écrits à la création (une ligne par joueur et par séance, budget D1) ; liste
@@ -1171,6 +1172,8 @@ courant**, pas l'historique du raisonnement.
   annulable si l'évènement change) ; Queues (payant, DT-043).
 - **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
   les lignes des évènements non figés ; changer le modèle d'invitation touche la passe et le contrat.
+  Les présences reposent sur les comptes (`joueur` + équipes jouées) ; les fiches joueurs du
+  référentiel restent un effectif distinct, sans lien.
 
 ---
 

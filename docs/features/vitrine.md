@@ -225,7 +225,10 @@ DF-018 ; partenaires : DF-019.
   `ContentBlocks`), utilisés par `LegalPage` et `RegistrationPage` ; les contenus sont dans
   `legal-notice.content.ts` (`/mentions-legales`) et
   `privacy-policy.content.ts` (`/confidentialite`, qui indique aussi qu'un parent
-  gère depuis son profil le compte de son enfant mineur). L'identité de l'éditeur
+  gère depuis son profil le compte de son enfant mineur, et déclare les
+  présences aux entraînements et aux matchs : réponse présent ou absent du
+  joueur convoqué, lue par les coachs de l'équipe, les joueurs convoqués et
+  leurs parents, supprimée avec le compte et avec l'évènement). L'identité de l'éditeur
   reprend la fiche officielle de l'association (dénomination, siège, SIREN,
   RNA) ; les durées de conservation par catégorie de données s'affichent en
   marqueur « [à compléter : … ] ». L'e-mail du club est résolu par `LegalPage` depuis
