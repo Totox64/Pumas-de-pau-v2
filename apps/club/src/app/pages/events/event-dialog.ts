@@ -529,6 +529,8 @@ export class EventDialog {
     readonly AttendancePersonDto[] | null
   >(null);
   private playersTeamId: string | null = null;
+  /** `false` while the planned selection of the edited event is not loaded. */
+  private selectionLoaded = true;
   private playersRequest: Subscription | null = null;
   protected readonly inviteSent = computed(() =>
     this.leadDaysEditable() || this.launchedAt === null
@@ -544,7 +546,9 @@ export class EventDialog {
     }
     return validLocalDateTime(this.startsAt());
   });
+  /** Hidden once the opened event is launched (the following sessions keep their own date). */
   protected readonly inviteHintText = computed((): string | null => {
+    if (this.launchedAt !== null) return null;
     const days = validLeadDays(this.leadDays());
     const start = this.inviteStart();
     return days === null || start === null
@@ -707,6 +711,8 @@ export class EventDialog {
       this.playersRequest?.unsubscribe();
       this.playersTeamId = null;
       this.teamPlayers.set(null);
+      // A new team starts from an empty selection, sent as such.
+      this.selectionLoaded = true;
       this.loadPlayersIfNeeded();
     });
     inviteesMode.valueChanges.subscribe(() => this.loadPlayersIfNeeded());
@@ -718,16 +724,28 @@ export class EventDialog {
       this.coaches(event.teamId) &&
       (this.launchedAt === null || this.inSeries)
     ) {
-      this.playersTeamId = event.teamId;
-      this.playersRequest = this.attendanceApi.get(event.id).subscribe({
-        next: ({ attendance }) => {
-          inviteeIds.setValue(attendance.invitees.map((i) => i.userId));
-          this.teamPlayers.set(attendance.coach?.teamPlayers ?? []);
-        },
-        // Retried by the next pick of the selection mode.
-        error: () => (this.playersTeamId = null),
-      });
+      this.selectionLoaded = false;
+      this.prefillSelection(event);
     }
+  }
+
+  /**
+   * Until it arrives, the invitee fields stay out of the body: the server
+   * keeps the planned selection instead of receiving an empty one.
+   */
+  private prefillSelection(event: EventDto): void {
+    this.playersTeamId = event.teamId;
+    this.playersRequest = this.attendanceApi.get(event.id).subscribe({
+      next: ({ attendance }) => {
+        this.form.controls.inviteeIds.setValue(
+          attendance.invitees.map((i) => i.userId),
+        );
+        this.teamPlayers.set(attendance.coach?.teamPlayers ?? []);
+        this.selectionLoaded = true;
+      },
+      // Retried by the next pick of the selection mode.
+      error: () => (this.playersTeamId = null),
+    });
   }
 
   private loadPlayersIfNeeded(): void {
@@ -738,6 +756,11 @@ export class EventDialog {
       this.playersTeamId === teamId
     )
       return;
+    const event = this.data.event;
+    if (!this.selectionLoaded && event?.teamId === teamId) {
+      this.prefillSelection(event);
+      return;
+    }
     this.playersTeamId = teamId;
     this.playersRequest = this.attendanceApi.teamPlayers(teamId).subscribe({
       next: (players) => this.teamPlayers.set(players),
@@ -831,7 +854,7 @@ export class EventDialog {
       ...(this.leadDaysEditable()
         ? { inviteLeadDays: raw.inviteLeadDays }
         : {}),
-      ...(!this.showInvitees()
+      ...(!this.showInvitees() || !this.selectionLoaded
         ? {}
         : raw.inviteesMode === 'selection'
           ? { inviteesMode: raw.inviteesMode, inviteeIds: raw.inviteeIds }

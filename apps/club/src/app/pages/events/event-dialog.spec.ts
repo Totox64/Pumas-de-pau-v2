@@ -1406,6 +1406,75 @@ describe('EventDialog — présences', () => {
     expect(playerBoxes(el)[1].checked).toBe(true);
   });
 
+  describe('sélection prévue pas encore chargée', () => {
+    const SELECTED: EventDto = {
+      ...EVENT,
+      invitation: plannedInvitation(EVENT.startsAt, 7, 'selection'),
+    };
+    const failPrefill = (http: HttpTestingController) =>
+      http
+        .expectOne('/api/events/e1/presences')
+        .flush(
+          { error: { code: 'INTERNAL', message: 'x' } },
+          { status: 500, statusText: 'Erreur' },
+        );
+
+    it('après un échec de /presences, enregistrer n’envoie ni mode ni sélection', () => {
+      const { c, http } = setup({ mode: 'edit', event: SELECTED });
+      failPrefill(http);
+      c['form'].patchValue({ title: 'Autre titre' });
+      c['save']();
+      const body = http.expectOne('/api/events/e1').request.body;
+      expect('inviteesMode' in body).toBe(false);
+      expect('inviteeIds' in body).toBe(false);
+      expect(body.inviteLeadDays).toBe(7);
+    });
+
+    it('pendant le chargement, enregistrer n’envoie ni mode ni sélection', () => {
+      const { c, http } = setup({ mode: 'edit', event: SELECTED });
+      c['save']();
+      const body = http.expectOne('/api/events/e1').request.body;
+      expect('inviteesMode' in body).toBe(false);
+      expect('inviteeIds' in body).toBe(false);
+    });
+
+    it('après un échec, repasser en Sélection relance le préremplissage', () => {
+      const { c, fixture, http } = setup({ mode: 'edit', event: SELECTED });
+      failPrefill(http);
+      c['form'].controls.inviteesMode.setValue('team');
+      c['form'].controls.inviteesMode.setValue('selection');
+      fixture.detectChanges();
+      http.expectNone(playersUrl('t2'));
+      http.expectOne('/api/events/e1/presences').flush({
+        attendance: {
+          invitation: SELECTED.invitation,
+          invitees: [{ ...PLAYERS[0], status: null }],
+          answers: [],
+          coach: { teamPlayers: PLAYERS },
+        },
+        summary: null,
+      });
+      c['save']();
+      expect(http.expectOne('/api/events/e1').request.body).toMatchObject({
+        inviteesMode: 'selection',
+        inviteeIds: ['u1'],
+      });
+    });
+
+    it('changer d’équipe repart d’une sélection vide, envoyée', () => {
+      const { c, http } = setup({ mode: 'edit', event: SELECTED });
+      failPrefill(http);
+      c['form'].controls.teamId.setValue('t1');
+      http.expectOne(playersUrl('t1')).flush({ players: PLAYERS });
+      c['save']();
+      expect(http.expectOne('/api/events/e1').request.body).toMatchObject({
+        teamId: 't1',
+        inviteesMode: 'selection',
+        inviteeIds: [],
+      });
+    });
+  });
+
   it('une fois lancée, le délai s’affiche en lecture', () => {
     const { c, http, el } = setup({ mode: 'edit', event: LAUNCHED });
     http.expectNone('/api/events/e1/presences');
@@ -1508,6 +1577,31 @@ describe('EventDialog — présences', () => {
     },
   );
 
+  it('le choix est proposé à tout modificateur, bureau admin non coach compris', () => {
+    at('2026-09-20T08:00:00Z', () => {
+      const dialogOpen = vi
+        .fn()
+        .mockReturnValue({ afterClosed: () => of(false) });
+      const { c, http } = setup(
+        {
+          mode: 'edit',
+          event: LAUNCHED,
+          hasStatuses: true,
+          teams: TEAMS.map((t) => ({ ...t, coached: false })),
+        },
+        ['bureau-admin'],
+        dialogOpen,
+      );
+      c['form'].patchValue({ location: 'Gymnase' });
+      c['save']();
+      expect(dialogOpen).toHaveBeenCalledTimes(1);
+      expect(dialogOpen.mock.calls[0][1].data.title).toBe(
+        'Réponses déjà données',
+      );
+      http.expectNone('/api/events/e1');
+    });
+  });
+
   it('annuler le choix n’enregistre rien et garde le dialogue ouvert', () => {
     at('2026-09-20T08:00:00Z', () => {
       const dialogOpen = vi
@@ -1569,6 +1663,8 @@ describe('EventDialog — présences', () => {
       // Launched, yet the following sessions still offer delay and invitees.
       expect(leadDays(el)).not.toBeNull();
       expect(modeToggle(el)).not.toBeNull();
+      // The opened session is launched: no send date to announce.
+      expect(hint(el)).toBeUndefined();
       c['form'].controls.followingTimes.controls.startTime.setValue('18:30');
       c['save']();
       expect(dialogOpen).toHaveBeenCalledTimes(1);
