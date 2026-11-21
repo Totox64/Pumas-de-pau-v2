@@ -37,6 +37,7 @@ import {
   myStatus,
 } from '../../shared/officials/officials-display';
 import { TabBar, type TabItem } from '../../shared/tabs/tab-bar';
+import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
 import { EventOfficialsTab } from './event-officials-tab';
 
@@ -70,7 +71,8 @@ let nextId = 0;
  * pending, then short date and hours), then
  * up to three tabs: Détail always, Présences when the reader has it
  * (`attendance.tab`), Officiels on a match whose officials the reader sees
- * (`officials !== null`). The officials are loaded when their tab first opens.
+ * (`officials !== null`). Each of the last two tabs loads its content when it
+ * first opens, then is kept.
  * The bar keeps Close, Edit and Delete on every tab; Lock / Unlock and Edit
  * requirement, read on the officials tab, only show under it.
  */
@@ -80,6 +82,7 @@ let nextId = 0;
     DialogFrame,
     DialogNote,
     DialogTabs,
+    EventAttendanceTab,
     EventOfficialsTab,
     MatIconModule,
     TabBar,
@@ -136,7 +139,8 @@ export class EventConsultationDialog {
       : 'detail',
   );
   protected readonly hasTabs = this.available.length > 1;
-  /** The officials tab is created on its first opening, then kept. */
+  /** The attendance and officials tabs are created on their first opening, then kept. */
+  protected readonly presencesOpened = signal(this.tab() === 'presences');
   protected readonly officialsOpened = signal(this.tab() === 'officiels');
   protected readonly tabs = computed<readonly TabItem[]>(() =>
     this.available.map((key) => ({
@@ -244,6 +248,7 @@ export class EventConsultationDialog {
     const tab = EVENT_TABS.find((t) => t === key);
     if (!tab || !this.available.includes(tab)) return;
     this.tab.set(tab);
+    if (tab === 'presences') this.presencesOpened.set(true);
     if (tab === 'officiels') this.officialsOpened.set(true);
   }
 

@@ -509,6 +509,45 @@ describe('EventConsultationDialog — onglets', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
   });
 
+  it('une réponse retire le point de l’onglet Présences et marque le dialogue modifié', () => {
+    const { el, http, fixture, close } = setup({
+      item: { ...MATCH, attendance: TO_ANSWER },
+      initialTab: 'presences',
+    });
+    const invitee = {
+      userId: 'me',
+      firstName: 'Lucas',
+      lastName: 'Etcheverry',
+    };
+    const attendance = (status: 'present' | null) => ({
+      invitation: {
+        ...MATCH.event.invitation,
+        launchedAt: '2026-09-19T14:00',
+      },
+      invitees: [{ ...invitee, status }],
+      answers: [{ ...invitee, self: true, status, canAnswer: true }],
+      coach: null,
+    });
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: attendance(null), summary: TO_ANSWER });
+    fixture.detectChanges();
+    expect(dottedTabs(el)).toEqual(['presences']);
+    const present = Array.from(
+      el.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="answer-me"] button',
+      ),
+    ).find((b) => b.textContent?.trim() === 'Présent');
+    present?.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush({ attendance: attendance('present'), summary: ANSWERED });
+    fixture.detectChanges();
+    expect(dottedTabs(el)).toEqual([]);
+    exitButton(el)?.click();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
   it('Verrouiller la liste et Modifier le besoin n’apparaissent que sous Officiels', async () => {
     const { el, fixture, openTab } = setup(
       { item: { ...MATCH, editable: true } },

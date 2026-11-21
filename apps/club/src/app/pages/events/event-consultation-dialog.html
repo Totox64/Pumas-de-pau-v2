@@ -87,7 +87,17 @@
     role="tabpanel"
     [attr.aria-labelledby]="idPrefix + '-tab-presences'"
     [hidden]="tab() !== 'presences'"
-  ></div>
+  >
+    @if (presencesOpened()) {
+    <app-event-attendance-tab
+      [event]="event"
+      [teamName]="data.teamName"
+      (summaryChange)="attendance.set($event)"
+      (changed)="markChanged()"
+      (stale)="stale()"
+    />
+    }
+  </div>
   } @if (matchEvent && available.includes('officiels')) {
   <div
     [attr.id]="idPrefix + '-panel-officiels'"
