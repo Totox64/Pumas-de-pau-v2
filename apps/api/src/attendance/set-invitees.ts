@@ -58,8 +58,8 @@ export async function setInvitees(
     startsAt: event.startsAt,
   };
   const deliveries: AttendanceDelivery[] = [
-    { notice: 'convocation', event: ref, inviteeIds: entered },
-    { notice: 'retiree', event: ref, inviteeIds: left },
+    { notice: 'invitation', event: ref, inviteeIds: entered },
+    { notice: 'withdrawn', event: ref, inviteeIds: left },
   ];
   await sendAttendanceNotifications(env, deliveries, { actorId });
   return 'ok';

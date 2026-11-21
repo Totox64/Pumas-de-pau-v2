@@ -5,7 +5,7 @@ import { authRoute } from './routes/auth';
 import { passwordResetRoute } from './routes/password-reset';
 import { usersRoute } from './routes/users';
 import { userParentsRoute } from './routes/user-parents';
-import { referenceDataRoute } from './routes/referentiel';
+import { referenceDataRoute } from './routes/reference-data';
 import { eventsRoute } from './routes/events';
 import { attendanceRoute } from './routes/attendance';
 import { attendanceRatesRoute } from './routes/attendance-rates';

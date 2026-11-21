@@ -86,7 +86,7 @@ Une catégorie et une équipe peuvent aussi être référencées par un **compte
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
-`apps/api/src/routes/referentiel.ts`, monté sous `basePath('/api')`.
+`apps/api/src/routes/reference-data.ts`, monté sous `basePath('/api')`.
 
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
@@ -233,7 +233,7 @@ justifie.
   (besoin par défaut en officiels d'une équipe).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`.
-- Back : `apps/api/src/routes/referentiel.ts`, `apps/api/src/referentiel/`
+- Back : `apps/api/src/routes/reference-data.ts`, `apps/api/src/referentiel/`
   (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`).
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,

@@ -127,7 +127,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   porte le rattachement et le détachement d'un parent par le bureau ;
   `family/` (`family-access.ts`, `family-repository.ts`) calcule les liens
   effectifs.
-- `routes/referentiel.ts` : les routes de gestion (CRUD catégories/équipes/
+- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes/
   joueurs) exigent `requireRole('bureau-admin')`, l'effectif complet
   `requireRole('coach')` ; la projection RGPD (`projectEffectifForRoles`)
   prend un `readonly Role[]`.

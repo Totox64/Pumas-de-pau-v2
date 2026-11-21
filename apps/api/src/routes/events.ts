@@ -242,10 +242,11 @@ type WrittenEvents =
   | { readonly seriesId: string; readonly fromDate: string };
 
 /**
- * Background part of an event write: enqueues the route's notices, runs the
- * attendance pass (launches what is due, freezes what has started), then
- * drains the outbox once, notices of `setInvitees` included. The actor is
- * spared the pass notices of the `written` events only. Never rejects.
+ * Background part of an event write: runs the attendance pass (launches what
+ * is due, freezes what has started), which sends the route's notices with its
+ * own (one notification per recipient), then drains the outbox once, notices
+ * of `setInvitees` included. The actor is spared the notices of the `written`
+ * events (and of the route's) only. Never rejects.
  */
 async function settleAttendance(
   env: Bindings,
@@ -253,7 +254,6 @@ async function settleAttendance(
   written: WrittenEvents,
   deliveries: readonly AttendanceDelivery[] = [],
 ): Promise<void> {
-  await sendAttendanceNotifications(env, deliveries, { actorId });
   let eventIds: readonly string[] = [];
   try {
     eventIds =
@@ -270,7 +270,11 @@ async function settleAttendance(
     );
   }
   await runAttendancePass(env, {
-    actor: { id: actorId, eventIds: new Set(eventIds) },
+    actor: {
+      id: actorId,
+      eventIds: new Set([...eventIds, ...deliveries.map((d) => d.event.id)]),
+    },
+    deliveries,
   });
   await drainOutbox(env);
 }
@@ -290,15 +294,15 @@ function updateNotices(
 ): AttendanceDelivery[] {
   if (after === null)
     return scheduleMoved
-      ? [{ notice: 'modifie', event: next, inviteeIds: before }]
+      ? [{ notice: 'changed', event: next, inviteeIds: before }]
       : [];
   const { entered, left } = inviteesDiff(before, after);
   const stayed = before.filter((id) => after.includes(id));
   return [
-    { notice: 'retiree', event: previous, inviteeIds: left },
-    { notice: 'convocation', event: next, inviteeIds: entered },
+    { notice: 'withdrawn', event: previous, inviteeIds: left },
+    { notice: 'invitation', event: next, inviteeIds: entered },
     ...(scheduleMoved
-      ? [{ notice: 'modifie' as const, event: next, inviteeIds: stayed }]
+      ? [{ notice: 'changed' as const, event: next, inviteeIds: stayed }]
       : []),
   ];
 }
@@ -964,7 +968,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const deliveries: AttendanceDelivery[] = (
       await eventRefs(c.env.DB, changing)
     ).map((event) => ({
-      notice: 'modifie',
+      notice: 'changed',
       event,
       inviteeIds: lists.get(event.id) ?? [],
     }));
@@ -1012,7 +1016,7 @@ export const eventsRoute = new Hono<AppEnv>()
         sendAttendanceNotifications(
           c.env,
           refs.map((event) => ({
-            notice: 'annule',
+            notice: 'cancelled',
             event,
             inviteeIds: lists.get(event.id) ?? [],
           })),
@@ -1190,7 +1194,7 @@ export const eventsRoute = new Hono<AppEnv>()
         eventRefs(c.env.DB, [existing]),
       ]);
       deliveries = [
-        { notice: 'annule', event, inviteeIds: lists.get(id) ?? [] },
+        { notice: 'cancelled', event, inviteeIds: lists.get(id) ?? [] },
       ];
     }
     await events.delete(id);

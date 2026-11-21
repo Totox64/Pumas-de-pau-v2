@@ -244,7 +244,7 @@ sur un match verrouillé (`409 MATCH_LOCKED`) ; `PUT /events/:id` rejette un cha
 `officials` (`400`), et `POST /events` n'accepte `officials` que d'un
 `officiel-admin` (`403 FORBIDDEN` sinon).
 
-`apps/api/src/routes/referentiel.ts` porte le défaut d'équipe :
+`apps/api/src/routes/reference-data.ts` porte le défaut d'équipe :
 `officialDefaults` optionnel sur `POST /teams` et `PUT /teams/:id`
 (`undefined` = inchangé, `null` = suppression, objet = besoin validé).
 
@@ -539,7 +539,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `apps/api/src/officials/` (`diplomas.ts`, `effective-diplomas.ts`,
   `overview.ts`, `requirement-rows.ts`), `apps/api/src/routes/events.ts`,
   `apps/api/src/routes/officials.ts`, `apps/api/src/routes/users.ts`,
-  `apps/api/src/routes/referentiel.ts`, `apps/api/src/auth/users.ts`,
+  `apps/api/src/routes/reference-data.ts`, `apps/api/src/auth/users.ts`,
   `apps/api/src/referentiel/teams.ts`, `migrations/0006_officiels.sql`,
   `migrations/0008_evenements_validation.sql`,
   `migrations/0010_officiels_validite.sql`.

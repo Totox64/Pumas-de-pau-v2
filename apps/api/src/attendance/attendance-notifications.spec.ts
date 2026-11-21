@@ -32,31 +32,31 @@ const LINK = '/evenements?evenement=e1&onglet=presences';
 
 describe('textes des six avis', () => {
   const expected: Record<AttendanceNotice, object> = {
-    convocation: {
+    invitation: {
       type: 'convocation',
       title: 'Convocation',
       body: `Entraînement U15 · ${DATE} — répondez présent ou absent.`,
       url: LINK,
     },
-    relance: {
+    reminder: {
       type: 'relance-convocation',
       title: 'Relance',
       body: `Entraînement U15 · ${DATE} — vous n’avez pas encore répondu.`,
       url: LINK,
     },
-    modifie: {
+    changed: {
       type: 'evenement-modifie',
       title: 'Évènement modifié',
       body: `Entraînement U15 · désormais ${DATE} — vérifiez votre réponse.`,
       url: LINK,
     },
-    retiree: {
+    withdrawn: {
       type: 'convocation-retiree',
       title: 'Convocation retirée',
       body: `Entraînement U15 · ${DATE} — vous n’êtes plus convoqué.`,
       url: '/evenements',
     },
-    annule: {
+    cancelled: {
       type: 'evenement-annule',
       title: 'Évènement annulé',
       body: `Entraînement U15 · ${DATE} — il n’aura pas lieu.`,
@@ -81,8 +81,8 @@ describe('textes des six avis', () => {
       ),
       withdrawalNotification(REF),
       groupedAttendanceNotification([
-        { notice: 'convocation', event: REF },
-        { notice: 'relance', event: MATCH_REF },
+        { notice: 'invitation', event: REF },
+        { notice: 'reminder', event: MATCH_REF },
       ]),
     ];
     expect(JSON.stringify(all)).not.toMatch(/Zoé|Dupont|Titre libre/);
@@ -91,13 +91,13 @@ describe('textes des six avis', () => {
 
 describe('groupedAttendanceNotification', () => {
   const sessions = Array.from({ length: 8 }, (_, i) => ({
-    notice: 'convocation' as const,
+    notice: 'invitation' as const,
     event: { ...REF, id: `s${i}` },
   }));
   it('un seul avis : la notification de l’évènement ; plusieurs : regroupée', () => {
     expect(
-      groupedAttendanceNotification([{ notice: 'convocation', event: REF }]),
-    ).toEqual(attendanceNotification('convocation', REF));
+      groupedAttendanceNotification([{ notice: 'invitation', event: REF }]),
+    ).toEqual(attendanceNotification('invitation', REF));
     expect(groupedAttendanceNotification(sessions)).toEqual({
       type: 'convocations-groupees',
       title: '8 convocations',
@@ -107,16 +107,16 @@ describe('groupedAttendanceNotification', () => {
   });
   it('matchs d’une équipe : sujet « Matchs U15 »', () => {
     const n = groupedAttendanceNotification([
-      { notice: 'convocation', event: MATCH_REF },
-      { notice: 'convocation', event: { ...MATCH_REF, id: 'm2' } },
+      { notice: 'invitation', event: MATCH_REF },
+      { notice: 'invitation', event: { ...MATCH_REF, id: 'm2' } },
     ]);
     expect(n.body).toBe('Matchs U15 — répondez présent ou absent pour chacun.');
   });
   it('évènements de deux équipes : sujet générique', () => {
     const n = groupedAttendanceNotification([
-      { notice: 'convocation', event: REF },
+      { notice: 'invitation', event: REF },
       {
-        notice: 'convocation',
+        notice: 'invitation',
         event: { ...REF, id: 'e2', teamId: 't2', teamName: 'U12' },
       },
     ]);
@@ -126,8 +126,8 @@ describe('groupedAttendanceNotification', () => {
   });
   it('convocation et relance : « n réponses attendues »', () => {
     const n = groupedAttendanceNotification([
-      { notice: 'convocation', event: REF },
-      { notice: 'relance', event: { ...REF, id: 'e2' } },
+      { notice: 'invitation', event: REF },
+      { notice: 'reminder', event: { ...REF, id: 'e2' } },
     ]);
     expect(n.title).toBe('2 réponses attendues');
     expect(n.type).toBe('convocations-groupees');
@@ -135,8 +135,8 @@ describe('groupedAttendanceNotification', () => {
   it('modifiés et annulés ou retirés', () => {
     expect(
       groupedAttendanceNotification([
-        { notice: 'modifie', event: REF },
-        { notice: 'modifie', event: { ...REF, id: 'e2' } },
+        { notice: 'changed', event: REF },
+        { notice: 'changed', event: { ...REF, id: 'e2' } },
       ]),
     ).toEqual({
       type: 'evenements-modifies',
@@ -146,8 +146,8 @@ describe('groupedAttendanceNotification', () => {
     });
     expect(
       groupedAttendanceNotification([
-        { notice: 'annule', event: REF },
-        { notice: 'retiree', event: { ...REF, id: 'e2' } },
+        { notice: 'cancelled', event: REF },
+        { notice: 'withdrawn', event: { ...REF, id: 'e2' } },
       ]),
     ).toEqual({
       type: 'evenements-annules',
@@ -196,8 +196,8 @@ describe('envoi', () => {
   it('convocation et relance pour la même personne : une seule notification', async () => {
     person('p1');
     await sendAttendanceNotifications(h.env, [
-      { notice: 'convocation', event: REF, inviteeIds: ['p1'] },
-      { notice: 'relance', event: { ...REF, id: 'e2' }, inviteeIds: ['p1'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      { notice: 'reminder', event: { ...REF, id: 'e2' }, inviteeIds: ['p1'] },
     ]);
     expect(h.outbox()).toHaveLength(1);
     expect(h.outbox()[0].notification.title).toBe('2 réponses attendues');
@@ -211,7 +211,7 @@ describe('envoi', () => {
     h.seed.link('kid', 'mum');
     h.seed.link('kid', 'dad');
     await sendAttendanceNotifications(h.env, [
-      { notice: 'convocation', event: REF, inviteeIds: ['kid'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['kid'] },
     ]);
     expect(ids().sort()).toEqual(['dad', 'mum']);
   });
@@ -223,7 +223,7 @@ describe('envoi', () => {
     h.seed.link('k1', 'mum');
     h.seed.link('k2', 'mum');
     await sendAttendanceNotifications(h.env, [
-      { notice: 'convocation', event: REF, inviteeIds: ['k1', 'k2'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['k1', 'k2'] },
     ]);
     expect(ids()).toEqual(['mum']);
     expect(h.outbox()[0].notification.title).toBe('Convocation');
@@ -236,9 +236,9 @@ describe('envoi', () => {
     h.seed.link('k1', 'mum');
     h.seed.link('k2', 'mum');
     await sendAttendanceNotifications(h.env, [
-      { notice: 'retiree', event: REF, inviteeIds: ['k1'] },
-      { notice: 'convocation', event: REF, inviteeIds: ['k2'] },
-      { notice: 'modifie', event: REF, inviteeIds: ['k1'] },
+      { notice: 'withdrawn', event: REF, inviteeIds: ['k1'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['k2'] },
+      { notice: 'changed', event: REF, inviteeIds: ['k1'] },
     ]);
     expect(ids()).toEqual(['mum']);
     expect(h.outbox()[0].notification).toMatchObject({
@@ -255,9 +255,9 @@ describe('envoi', () => {
     h.seed.link('k2', 'mum');
     const E2 = { ...REF, id: 'e2' };
     await sendAttendanceNotifications(h.env, [
-      { notice: 'modifie', event: REF, inviteeIds: ['k1'] },
-      { notice: 'retiree', event: REF, inviteeIds: ['k2'] },
-      { notice: 'modifie', event: E2, inviteeIds: ['k1'] },
+      { notice: 'changed', event: REF, inviteeIds: ['k1'] },
+      { notice: 'withdrawn', event: REF, inviteeIds: ['k2'] },
+      { notice: 'changed', event: E2, inviteeIds: ['k1'] },
     ]);
     expect(h.outbox()).toHaveLength(1);
     expect(h.outbox()[0].notification.title).toBe('2 évènements modifiés');
@@ -268,7 +268,7 @@ describe('envoi', () => {
     person('mum');
     h.seed.link('k1', 'mum');
     await sendAttendanceNotifications(h.env, [
-      { notice: 'convocation', event: REF, inviteeIds: ['mum', 'k1'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['mum', 'k1'] },
     ]);
     expect(ids()).toEqual(['mum']);
   });
@@ -282,7 +282,7 @@ describe('envoi', () => {
       h.env,
       [
         {
-          notice: 'convocation',
+          notice: 'invitation',
           event: REF,
           inviteeIds: ['coach', 'k1', 'p1'],
         },
@@ -294,7 +294,9 @@ describe('envoi', () => {
 
   it('drain seulement sur demande', async () => {
     person('p1');
-    const d = [{ notice: 'annule' as const, event: REF, inviteeIds: ['p1'] }];
+    const d = [
+      { notice: 'cancelled' as const, event: REF, inviteeIds: ['p1'] },
+    ];
     await sendAttendanceNotifications(h.env, d);
     expect(drainOutbox).not.toHaveBeenCalled();
     await sendAttendanceNotifications(h.env, d, { drain: true });
@@ -305,7 +307,7 @@ describe('envoi', () => {
     const invitees = Array.from({ length: 30 }, (_, i) => `p${i}`);
     invitees.forEach((id) => person(id));
     const deliveries = Array.from({ length: 50 }, (_, i) => ({
-      notice: 'convocation' as const,
+      notice: 'invitation' as const,
       event: { ...REF, id: `x${i}` },
       inviteeIds: invitees,
     }));
@@ -334,7 +336,7 @@ describe('envoi', () => {
     });
     await expect(
       sendAttendanceNotifications(h.env, [
-        { notice: 'convocation', event: REF, inviteeIds: ['p1'] },
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
       ]),
     ).resolves.toBeUndefined();
     expect(err).toHaveBeenCalled();
@@ -354,11 +356,14 @@ describe('envoi', () => {
     const n = await enqueuePersonalDeliveries(
       h.env.DB,
       [
-        { userId: 'p1', notification: attendanceNotification('annule', REF) },
-        { userId: 'p2', notification: attendanceNotification('relance', REF) },
+        {
+          userId: 'p1',
+          notification: attendanceNotification('cancelled', REF),
+        },
+        { userId: 'p2', notification: attendanceNotification('reminder', REF) },
         {
           userId: 'ghost',
-          notification: attendanceNotification('relance', REF),
+          notification: attendanceNotification('reminder', REF),
         },
       ],
       new Date('2026-09-20T10:00:00.000Z'),

@@ -449,7 +449,7 @@ courant**, pas l'historique du raisonnement.
   `libs/shared-contracts/src/lib/errors.ts` et re-exportée par le barrel (aucun
   consommateur cassé) ; `error()` de `http/responses.ts` devient générique (code
   inféré à l'appel, signature inchangée) ; le clone local `fail()` de
-  `routes/referentiel.ts` est supprimé au profit de `error()`.
+  `routes/reference-data.ts` est supprimé au profit de `error()`.
 - **Pourquoi** : les routes du référentiel avaient cloné un helper d'erreur local
   faute de pouvoir réutiliser `error()`/`ErrorResponse`, typés en dur sur
   `AuthErrorCode`. Deux helpers pour la même enveloppe = risque de dérive du

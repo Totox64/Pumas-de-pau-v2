@@ -227,13 +227,19 @@ export interface PassActor {
 }
 
 /**
- * Freeze, launch, remind, notify. The actor is spared only the notices about
- * the events they wrote, not those of unrelated events due in the same pass.
- * Never rejects.
+ * Freeze, launch, remind, notify. `deliveries` (notices of the gesture that
+ * runs the pass) leave in the same send as the pass's own: one notification
+ * per recipient. The actor is spared only the notices about the events they
+ * wrote, not those of unrelated events due in the same pass. Never rejects.
  */
 export async function runAttendancePass(
   env: Bindings,
-  options: { now?: Date; actor?: PassActor; drain?: boolean } = {},
+  options: {
+    now?: Date;
+    actor?: PassActor;
+    drain?: boolean;
+    deliveries?: readonly AttendanceDelivery[];
+  } = {},
 ): Promise<void> {
   const nowLocal = clubNow(options.now ?? new Date());
   // A failing freeze must not hold back launches and reminders.
@@ -242,41 +248,49 @@ export async function runAttendancePass(
   } catch (cause) {
     console.error('passe-presences: gel en échec', errorKind(cause));
   }
+  const deliveries: AttendanceDelivery[] = [...(options.deliveries ?? [])];
+  // A failing claim must not hold back the gesture's notices.
   try {
-    const launched = await claimLaunches(env.DB, nowLocal);
-    const reminded = await claimReminders(env.DB, nowLocal);
-    const due = [...launched, ...reminded];
-    if (due.length === 0) return;
-
-    const lists = await new AttendanceRepository(env.DB).listInvitees(
-      due.map((e) => e.id),
-    );
-    // `eventRefs` keeps the order of `due`: launches first, then reminders.
-    const deliveries: AttendanceDelivery[] = (await eventRefs(env.DB, due)).map(
-      (event, index) => {
-        const invitees = lists.get(event.id) ?? [];
-        return index < launched.length
-          ? {
-              notice: 'convocation',
-              event,
-              inviteeIds: invitees.map((i) => i.userId),
-            }
-          : {
-              // A state set by a coach counts as an answer.
-              notice: 'relance',
-              event,
-              inviteeIds: invitees
-                .filter((i) => i.status === null)
-                .map((i) => i.userId),
-            };
-      },
-    );
-    await sendAttendanceNotifications(env, deliveries, {
-      actorId: options.actor?.id,
-      actorEventIds: options.actor?.eventIds ?? new Set(),
-      drain: options.drain,
-    });
+    deliveries.push(...(await dueDeliveries(env.DB, nowLocal)));
   } catch (cause) {
     console.error('passe-presences: échec', errorKind(cause));
   }
+  await sendAttendanceNotifications(env, deliveries, {
+    actorId: options.actor?.id,
+    actorEventIds: options.actor?.eventIds ?? new Set(),
+    drain: options.drain,
+  });
+}
+
+/** Claims the due launches and reminders, and returns their notices. */
+async function dueDeliveries(
+  db: D1Database,
+  nowLocal: string,
+): Promise<AttendanceDelivery[]> {
+  const launched = await claimLaunches(db, nowLocal);
+  const reminded = await claimReminders(db, nowLocal);
+  const due = [...launched, ...reminded];
+  if (due.length === 0) return [];
+
+  const lists = await new AttendanceRepository(db).listInvitees(
+    due.map((e) => e.id),
+  );
+  // `eventRefs` keeps the order of `due`: launches first, then reminders.
+  return (await eventRefs(db, due)).map((event, index) => {
+    const invitees = lists.get(event.id) ?? [];
+    return index < launched.length
+      ? {
+          notice: 'invitation',
+          event,
+          inviteeIds: invitees.map((i) => i.userId),
+        }
+      : {
+          // A state set by a coach counts as an answer.
+          notice: 'reminder',
+          event,
+          inviteeIds: invitees
+            .filter((i) => i.status === null)
+            .map((i) => i.userId),
+        };
+  });
 }

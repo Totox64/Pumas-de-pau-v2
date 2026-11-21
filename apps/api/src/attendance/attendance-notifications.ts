@@ -16,7 +16,7 @@ import type { DueEvent } from './attendance-repository';
  */
 
 export type AttendanceNotice =
-  'convocation' | 'relance' | 'modifie' | 'retiree' | 'annule';
+  'invitation' | 'reminder' | 'changed' | 'withdrawn' | 'cancelled';
 
 export interface EventRef {
   readonly id: string;
@@ -46,11 +46,11 @@ export const WITHDRAWAL_MIN_INTERVAL_MS = 10 * 60 * 1000;
  * withdrawal (another child may still be invited).
  */
 const NOTICE_PRIORITY: readonly AttendanceNotice[] = [
-  'annule',
-  'convocation',
-  'relance',
-  'modifie',
-  'retiree',
+  'cancelled',
+  'invitation',
+  'reminder',
+  'changed',
+  'withdrawn',
 ];
 
 const typeLabel = (type: EventType): string =>
@@ -75,35 +75,35 @@ export function attendanceNotification(
   const label = `${typeLabel(event.type)} ${event.teamName}`;
   const date = formatMatchStart(event.startsAt);
   switch (notice) {
-    case 'convocation':
+    case 'invitation':
       return {
         type: 'convocation',
         title: 'Convocation',
         body: `${label} · ${date} — répondez présent ou absent.`,
         url: presencesUrl(event),
       };
-    case 'relance':
+    case 'reminder':
       return {
         type: 'relance-convocation',
         title: 'Relance',
         body: `${label} · ${date} — vous n’avez pas encore répondu.`,
         url: presencesUrl(event),
       };
-    case 'modifie':
+    case 'changed':
       return {
         type: 'evenement-modifie',
         title: 'Évènement modifié',
         body: `${label} · désormais ${date} — vérifiez votre réponse.`,
         url: presencesUrl(event),
       };
-    case 'retiree':
+    case 'withdrawn':
       return {
         type: 'convocation-retiree',
         title: 'Convocation retirée',
         body: `${label} · ${date} — vous n’êtes plus convoqué.`,
         url: '/evenements',
       };
-    case 'annule':
+    case 'cancelled':
       return {
         type: 'evenement-annule',
         title: 'Évènement annulé',
@@ -135,17 +135,17 @@ export function groupedAttendanceNotification(
   const notices = items.map((i) => i.notice);
   const only = (...allowed: AttendanceNotice[]): boolean =>
     notices.every((x) => allowed.includes(x));
-  if (only('convocation', 'relance')) {
+  if (only('invitation', 'reminder')) {
     return {
       type: 'convocations-groupees',
-      title: only('convocation')
+      title: only('invitation')
         ? `${n} convocations`
         : `${n} réponses attendues`,
       body: `${subject} — répondez présent ou absent pour chacun.`,
       url: eventsUrl({ toAnswer: true }),
     };
   }
-  if (only('retiree', 'annule')) {
+  if (only('withdrawn', 'cancelled')) {
     return {
       type: 'evenements-annules',
       title: `${n} évènements annulés`,

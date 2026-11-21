@@ -919,6 +919,37 @@ describe('évènements et présences', () => {
       );
     });
 
+    it('cette séance et les suivantes : avis de la route et lancements de la passe partent en une notification par destinataire', async () => {
+      seedSeries(
+        's6',
+        ['2026-12-02', '2026-12-09', '2026-12-16'],
+        [true, false, false],
+      );
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/s6-0/suivantes',
+        body({
+          startsAt: '2026-12-02T19:00',
+          endsAt: '2026-12-02T20:00',
+          isPrivate: false,
+          inviteLeadDays: 14,
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      // s6-0 changed (launched), s6-1 launched by the new lead: one each.
+      expect(column('s6-1', 'launched_at')).not.toBeNull();
+      expect(titles()).toEqual([
+        ['dad', '2 évènements modifiés'],
+        ['p1', '2 évènements modifiés'],
+        ['p2', '2 évènements modifiés'],
+        ['teen', '2 évènements modifiés'],
+      ]);
+    });
+
     it('cette séance et les suivantes : une écriture qui échoue n’écrit rien, le nouvel essai notifie', async () => {
       seedSeries('s5', DATES.slice(0, 2), [true, true]);
       h.seed.invitee('s5-0', 'p1', 'present');

@@ -39,7 +39,7 @@ export async function convenePlayerOfGainedTeams(
     await sendAttendanceNotifications(
       env,
       refs.map((event) => ({
-        notice: 'convocation' as const,
+        notice: 'invitation' as const,
         event,
         inviteeIds: [userId],
       })),
