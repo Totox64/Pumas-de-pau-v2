@@ -387,8 +387,8 @@ compte au plus, supprimées avec le compte).
 - **Routing** (`apps/club/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
   redirigée par `landingRedirect`, `/en-attente` derrière
-  `awaitingAccessGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
-  rôle) ;
+  `awaitingAccessGuard` ; `/evenements` et `/boutique` derrière
+  `roleGuard(ROLES)` (tout rôle) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
   (route `**`, toujours en dernier).
