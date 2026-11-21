@@ -7,6 +7,7 @@ import { usersRoute } from './routes/users';
 import { userParentsRoute } from './routes/user-parents';
 import { referentielRoute } from './routes/referentiel';
 import { eventsRoute } from './routes/events';
+import { attendanceRatesRoute } from './routes/attendance-rates';
 import { pushRoute } from './routes/push';
 import { officialsRoute } from './routes/officials';
 import { profileRoute } from './routes/profile';
@@ -53,6 +54,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', userParentsRoute);
   app.route('/', referentielRoute);
   app.route('/', eventsRoute);
+  app.route('/', attendanceRatesRoute);
   app.route('/', pushRoute);
   app.route('/', officialsRoute);
   app.route('/', profileRoute);
