@@ -1,4 +1,4 @@
-import { DIPLOMA_CODES, ageAt, isRole } from '@pumas/shared-contracts';
+import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
   DiplomaCode,
@@ -483,12 +483,13 @@ export class UserRepository {
           )
           .bind(id, teamId),
       ),
-      // Rows of an unfrozen event always designate current players.
+      // Rows of an unfrozen or upcoming event (a frozen one moved ahead)
+      // always designate current players; a past frozen list is history.
       this.db
         .prepare(
-          'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE invitees_frozen_at IS NULL AND team_id NOT IN (SELECT value FROM json_each(?)))',
+          'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
         )
-        .bind(id, JSON.stringify(playedTeamIds)),
+        .bind(id, clubNow(), JSON.stringify(playedTeamIds)),
     ];
     try {
       await this.db.batch(statements);

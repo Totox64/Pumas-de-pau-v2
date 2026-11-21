@@ -1536,13 +1536,18 @@ export class FakeStatement {
     }
     if (
       sql.startsWith(
-        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE invitees_frozen_at IS NULL AND team_id NOT IN (SELECT value FROM json_each(?)))',
+        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
       )
     ) {
-      const kept = jsonIds(a[1]);
+      const nowLocal = a[1] as string;
+      const kept = jsonIds(a[2]);
       const doomed = new Set(
         db.events
-          .filter((e) => !e.invitees_frozen_at && !kept.has(e.team_id))
+          .filter(
+            (e) =>
+              (!e.invitees_frozen_at || e.starts_at > nowLocal) &&
+              !kept.has(e.team_id),
+          )
           .map((e) => e.id),
       );
       removeAll(

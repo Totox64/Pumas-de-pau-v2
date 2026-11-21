@@ -84,9 +84,11 @@ describe('UserRepository — équipes jouées, SQL réel sur les migrations rée
       INSERT INTO events (id, team_id, type, starts_at, ends_at, invitees_frozen_at) VALUES
         ('e1-open', 't1', 'entrainement', '2099-01-01T18:00', '2099-01-01T19:00', NULL),
         ('e1-frozen', 't1', 'entrainement', '2099-01-02T18:00', '2099-01-02T19:00', '2099-01-02T17:00'),
+        ('e1-past', 't1', 'entrainement', '2020-01-02T18:00', '2020-01-02T19:00', '2020-01-02T18:00'),
         ('e2-open', 't2', 'entrainement', '2099-01-03T18:00', '2099-01-03T19:00', NULL);
       INSERT INTO event_invitees (event_id, user_id, status) VALUES
-        ('e1-open', 'a', 'present'), ('e1-frozen', 'a', 'present'), ('e2-open', 'a', 'absent');
+        ('e1-open', 'a', 'present'), ('e1-frozen', 'a', 'present'), ('e1-past', 'a', 'present'),
+        ('e2-open', 'a', 'absent');
     `);
     repo = new UserRepository(asD1(db));
   });
@@ -107,19 +109,19 @@ describe('UserRepository — équipes jouées, SQL réel sur les migrations rée
     expect((await repo.list())[0].playedTeamIds.sort()).toEqual(['t1', 't2']);
   });
 
-  it('quitter une équipe efface la réponse à venir et garde la réponse figée', async () => {
+  it('quitter une équipe efface les réponses à venir, figées comprises (évènement reporté), et garde le passé figé', async () => {
     const updated = await repo.updateAccount(
       'a',
       input({ teamIds: ['t1'], playedTeamIds: ['t2'] }),
     );
 
     expect(updated?.playedTeamIds).toEqual(['t2']);
-    expect(inviteeEvents()).toEqual(['e1-frozen', 'e2-open']);
+    expect(inviteeEvents()).toEqual(['e1-past', 'e2-open']);
   });
 
-  it('perdre le rôle joueur efface toutes les réponses non figées', async () => {
+  it('perdre le rôle joueur efface toutes les réponses à venir', async () => {
     await repo.updateAccount('a', input({ roles: [], playedTeamIds: [] }));
 
-    expect(inviteeEvents()).toEqual(['e1-frozen']);
+    expect(inviteeEvents()).toEqual(['e1-past']);
   });
 });

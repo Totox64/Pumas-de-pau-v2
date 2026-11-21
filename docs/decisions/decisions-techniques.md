@@ -1189,7 +1189,7 @@ courant**, pas l'historique du raisonnement.
   jamais figée (taux passés modifiés par un départ d'équipe) ; notification déposée d'avance (non
   annulable si l'évènement change) ; Queues (payant, DT-043).
 - **Impact** : migration `0019_attendance.sql` ; contrat `attendance.ts` ; un départ d'équipe purge
-  les lignes des évènements non figés ; changer le modèle d'invitation touche la passe et le contrat.
+  les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
   Les présences reposent sur les comptes (`joueur` + équipes jouées) ; les fiches joueurs du
   référentiel restent un effectif distinct, sans lien.
 
