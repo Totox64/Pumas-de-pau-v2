@@ -4,7 +4,7 @@
 Chaque personne qui utilise le site (visiteur, coach, officiel,
 membre du bureau, enfant d'un adhérent) dispose d'un compte optionnel et d'un **jeu de rôles
 indépendants et cumulables** (`coach` / `officiel` /
-`officiel-admin` / `bureau-admin`, liste vide autorisée) ; toute page ou
+`officiel-admin` / `bureau-admin` / `joueur`, liste vide autorisée) ; toute page ou
 action interne n'est accessible qu'aux comptes portant l'un des rôles
 requis, la décision d'accès étant **toujours vérifiée par le serveur**. Un
 membre qui a perdu son mot de passe le signale depuis la connexion et le
@@ -24,7 +24,7 @@ avec la page comptes ([DT-032](../decisions/decisions-techniques.md#dt-032-rôle
 détail dans [`comptes.md`](comptes.md)).
 
 ## Les rôles
-Quatre rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), **sans hiérarchie**, un compte peut en porter
+Cinq rôles indépendants ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), **sans hiérarchie**, un compte peut en porter
 plusieurs ou aucun (source de vérité :
 [`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
@@ -35,6 +35,7 @@ plusieurs ou aucun (source de vérité :
 | `officiel` | Voit les matchs où ses diplômes le rendent éligible et y répond (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Accède à l'écran `/officiels` (vue d'ensemble des diplômes, saisie des diplômes) et gère l'affectation des officiels sur les matchs. |
 | `bureau-admin` | Accède au référentiel, à la page comptes et à l'attribution des rôles. Ne donne **pas** automatiquement accès aux écrans `coach` : un `bureau-admin` sans `coach` reçoit `403` sur l'effectif. |
+| `joueur` | Lit en lecture seule les évènements des équipes où il joue, répond présent ou absent aux convocations et lit ses taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses propres **équipes jouées**, distinctes des équipes coachées du rôle `coach`. Peut être porté par un compte enfant sans accès. |
 
 Un compte fraîchement inscrit démarre **sans rôle** : `hasRole(roles,
 required)` est une simple appartenance à la liste (`roles.includes(required)`),
@@ -162,10 +163,15 @@ demande par `DELETE /users/:id/password-reset-request` (`bureau-admin`, voir
   l'enfant.
 - **Garde-fou admin** : « jamais zéro `bureau-admin` » compte uniquement les
   comptes avec accès.
-- **Règle « qui répond »** (actée, **non construite**) : quand une future feature
-  demandera une réponse à un compte, un compte avec accès répond lui-même, même
+- **Règle « qui répond »** (construite par les présences, voir
+  [`presences.md`](presences.md)) : un compte avec accès répond lui-même, même
   s'il est mineur et relié ; pour un compte sans accès, ses parents répondent,
-  l'un ou l'autre. Aucun écran ni endpoint ne l'applique encore.
+  l'un ou l'autre. Un enfant, avec ou sans accès, peut porter le rôle `joueur`.
+- **Accès du parent aux évènements** : sans rôle à attribuer, dérivé du lien. Un
+  parent voit les évènements des équipes de chaque enfant effectif qui porte
+  `joueur` (`loadPlayerChildren`, relu à chaque requête, donc sans reconnexion) ;
+  `UserDto.parentOfPlayer` l'expose au front, qui l'utilise pour l'atterrissage,
+  le menu « Événements » et `/presences` (`core/auth/access.ts`).
 - **Risque accepté** : le parent connaît le mot de passe qu'il a fixé tant que
   l'enfant ne l'a pas changé, y compris après ses 18 ans.
 
@@ -219,7 +225,10 @@ compte au plus, supprimées avec le compte).
 ### Back (`apps/api/`)
 - `migrations/0002_auth.sql` puis `migrations/0004_comptes.sql` : table
   `users` (identité complète, hash/sel/itérations PBKDF2, licence, catégorie),
-  tables de liaison `user_roles` et `user_teams`.
+  tables de liaison `user_roles` et `user_teams` (équipes coachées) ;
+  `migrations/0019_attendance.sql` élargit le `CHECK` de `user_roles` à
+  `joueur` et ajoute `user_played_teams` (équipes jouées, propres au rôle
+  `joueur`).
 - `apps/api/src/auth/password.ts` : dérivation/vérification PBKDF2.
 - `apps/api/src/auth/users.ts` : `UserRepository` (accès D1) + `toUserDto`/
   `toAccountDto` (ne renvoient jamais hash/sel).
@@ -302,14 +311,16 @@ compte au plus, supprimées avec le compte).
   `landingRedirect` le redirige selon sa session (voir ci-dessous).
 - `apps/club/src/app/core/auth/landing-redirect.ts` (`landingRedirect`) :
   `redirectTo` de `/` (aucune page affichée, DF-013) : redirige toujours, le visiteur vers
-  `/login` (sans `retour`), tout compte portant au moins un rôle vers
-  `/evenements`, le compte connecté sans rôle vers `/en-attente`. Seule règle
+  `/login` (sans `retour`), tout compte portant au moins un rôle ou parent d'un
+  enfant joueur (`canSeeEvents`) vers `/evenements`, tout autre compte connecté
+  vers `/en-attente`. Seule règle
   d'atterrissage : connexion, déconnexion, `retour` par défaut et
   `awaitingAccessGuard` repassent par `/`. Redirection d'ergonomie seulement
   (DT-006).
 - `apps/club/src/app/core/auth/awaiting-access.guard.ts`
   (`awaitingAccessGuard`) : garde de session de `/en-attente` ; le compte sans
-  rôle passe, le compte avec un rôle est renvoyé vers `/` (donc `/evenements`), le visiteur
+  rôle et n'est pas parent d'un enfant joueur passe, tout autre compte connecté est
+  renvoyé vers `/` (donc `/evenements`), le visiteur
   vers `/login?retour=%2Fen-attente`.
 - **Hydratation au bootstrap** : `AuthService` n'hydrate pas dans son
   constructeur (pour ne pas polluer les tests qui réutilisent
@@ -387,8 +398,9 @@ compte au plus, supprimées avec le compte).
 - **Routing** (`apps/club/src/app/app.routes.ts`) : `/login` et `/register`
   réservées aux visiteurs (`guestGuard`), `/access-denied` publique ; `/`
   redirigée par `landingRedirect`, `/en-attente` derrière
-  `awaitingAccessGuard` ; `/evenements` derrière `roleGuard(ROLES)` (tout
-  rôle) ;
+  `awaitingAccessGuard` ; `/evenements` derrière `accessGuard(canSeeEvents)` (tout
+  rôle, ou parent d'un joueur) et `/presences` derrière
+  `accessGuard(canSeeAttendanceRates)` (coach, joueur ou parent d'un joueur) ;
   `/bureau-admin` protégée par `roleGuard('bureau-admin')`, `/comptes` aussi
   par `roleGuard('bureau-admin')` ; toute autre adresse affiche `not-found/`
   (route `**`, toujours en dernier).
@@ -488,7 +500,7 @@ compte au plus, supprimées avec le compte).
   `migrations/0002_auth.sql`, `migrations/0004_comptes.sql`,
   `migrations/0012_session_generation.sql`,
   `migrations/0006_officiels.sql`, `migrations/0013_remove_joueur_role.sql`,
-  `migrations/0017_password_reset.sql`.
+  `migrations/0017_password_reset.sql`, `migrations/0019_attendance.sql`.
 - Front : `apps/club/src/app/core/auth/` (`auth.service.ts`,
   `password-reset.service.ts`, `passwords-match.validator.ts`,
   `auth.guard.ts`, `guest.guard.ts`, `role.guard.ts`, `safe-return-path.ts`,
@@ -507,4 +519,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-11-20
+2026-11-21

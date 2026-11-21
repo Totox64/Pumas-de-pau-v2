@@ -112,7 +112,7 @@ tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
 Une catégorie ou une équipe encore référencée par un **compte** (catégorie de
-licence via `users.category_id`, équipes liées via `user_teams`) ne peut pas
+licence via `users.category_id`, équipes liées via `user_teams`, équipes jouées via `user_played_teams`) ne peut pas
 être supprimée : `DELETE /categories/:id` et `DELETE /teams/:id` renvoient
 `409 CONFLICT` dans ce cas, au même titre que pour les équipes/joueurs déjà
 rattachés (`CategoryRepository.countUsers`, `TeamRepository.countUsers`).
@@ -244,4 +244,4 @@ justifie.
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-10-19
+2026-11-21

@@ -40,7 +40,7 @@ et pour qui une date manque, y compris pour les diplômes d'encadrement des
 coachs ([DF-011](../decisions/decisions-fonctionnelles.md#df-011-officiels--vue-densemble-des-diplômes-activité-annuelle-validité-réglable), modèle [DT-044](../decisions/decisions-techniques.md#dt-044-diplômes--table-diplomas-amorcée-date-dobtention-diplômes-effectifs)).
 
 ## Les rôles (indépendants, sans hiérarchie)
-Quatre rôles au total, cumulables, sans hiérarchie
+Cinq rôles au total (dont `joueur`, voir [`presences.md`](presences.md)), cumulables, sans hiérarchie
 ([`libs/shared-contracts/src/lib/auth.ts`](../../libs/shared-contracts/src/lib/auth.ts)) :
 
 | Rôle | Accès |
@@ -278,10 +278,21 @@ calée sur la 0010, doit alors suivre la nouvelle migration.
 
 ## Écran front
 `apps/club/src/app/pages/events/event-consultation-dialog.ts` est la
-**fenêtre unique de consultation** d'un événement, projetée selon ce que le
-serveur renvoie (`editable`, `mine`, `admin`) : un match y charge son détail
-officiels à l'ouverture (`GET /events/:id/officiels`), un entraînement n'a
-pas de bloc officiels. Pour un match dont le volet officiels est à valider
+**fenêtre unique de consultation** d'un événement, découpée en onglets (Détail,
+Présences, Officiels, voir [`presences.md`](presences.md)). Tout le contenu
+officiels décrit ici vit dans l'**onglet Officiels**
+(`event-officials-tab.ts`), sans changement de règle, de route ni de
+notification : il n'existe que sur un match, pour les lecteurs qui voient les
+officiels (`coach` de l'équipe, `bureau-admin`, `officiel`, `officiel-admin`, chacun
+avec sa projection actuelle) ; un compte qui n'est que `joueur` ou parent ne l'a
+jamais, et un entraînement non plus. L'en-tête commun aux onglets porte les
+marqueurs « À valider » et « Verrouillé », **réservés aux lecteurs des
+officiels**. L'onglet charge son détail à sa première ouverture
+(`GET /events/:id/officiels`), projeté selon ce que le serveur renvoie
+(`editable`, `mine`, `admin`) ; la pastille de l'onglet signale la réponse
+d'officiel ou la validation du besoin qui attendent le lecteur, et le clic de la
+notification « Match à pourvoir » l'ouvre directement. Un compte à la fois joueur et
+officiel y donne une réponse **indépendante** de sa réponse de joueur. Pour un match dont le volet officiels est à valider
 (indicateur du volet, `validated` du détail), un bandeau « Officiels à valider »
 (icône `pending_actions`) remplace le bloc « Ma réponse » et indique à l'admin
 d'ajuster puis valider le besoin ; l'`officiel-admin` y édite le besoin
@@ -533,6 +544,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `migrations/0008_evenements_validation.sql`,
   `migrations/0010_officiels_validite.sql`.
 - Front : `apps/club/src/app/pages/events/event-consultation-dialog.ts`,
+  `apps/club/src/app/pages/events/event-officials-tab.ts`,
   `apps/club/src/app/pages/events/event-dialog.ts` (pré-remplissage
   du besoin), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
   `account-edit-dialog.ts`),
@@ -552,4 +564,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-10-23
+2026-11-21
