@@ -32,3 +32,13 @@
   border-radius: 50%;
   background: var(--pending);
 }
+// Phone: the tabs share the width.
+@media (max-width: 520px) {
+  .tabs {
+    gap: var(--space-4);
+  }
+  .tabs__tab {
+    flex: 1;
+    justify-content: center;
+  }
+}

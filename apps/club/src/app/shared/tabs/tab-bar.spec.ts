@@ -70,3 +70,45 @@ describe('TabBar', () => {
     ).toBe(true);
   });
 });
+
+@Component({
+  imports: [TabBar],
+  template: `<app-tab-bar idPrefix="cons-1" [tabs]="tabs" [(value)]="value" />`,
+})
+class PanelHost {
+  readonly tabs: readonly TabItem[] = [
+    { key: 'detail', label: 'Détail' },
+    { key: 'officiels', label: 'Officiels' },
+  ];
+  readonly value = signal('detail');
+}
+
+describe('TabBar — panneaux', () => {
+  it('chaque onglet porte un id et désigne son panneau', () => {
+    const fixture = TestBed.createComponent(PanelHost);
+    fixture.detectChanges();
+    const tab = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="tab-officiels"]',
+    );
+    expect(tab?.id).toBe('cons-1-tab-officiels');
+    expect(tab?.getAttribute('aria-controls')).toBe('cons-1-panel-officiels');
+  });
+
+  it('les flèches déplacent aussi le focus', async () => {
+    const fixture = TestBed.createComponent(PanelHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    const detail = el.querySelector<HTMLElement>('[data-testid="tab-detail"]')!;
+    detail.focus();
+    detail.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    );
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(
+      'tab-officiels',
+    );
+    el.remove();
+  });
+});

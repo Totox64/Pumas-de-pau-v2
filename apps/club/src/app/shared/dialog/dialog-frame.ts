@@ -88,6 +88,11 @@ const DIALOG_FRAME_STYLES = `
     padding: var(--space-3) var(--space-6) 0;
   }
 
+  /* The tab bar's own rule separates the header from the content. */
+  .app-dialog__head:has(+ [appDialogTabs]) {
+    border-bottom: 0;
+  }
+
   .app-dialog__heading {
     min-width: 0;
   }
