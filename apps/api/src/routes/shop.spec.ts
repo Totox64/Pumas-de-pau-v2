@@ -167,6 +167,41 @@ describe('GET /api/shop (boutique de l’espace club)', () => {
 
     expect(res.status).toBe(401);
     expect(res.headers.get('cache-control')).toBe('no-store');
+    expect((await errorOf(res)).error.code).toBe(
+      AUTH_ERROR_CODES.UNAUTHENTICATED,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('session expirée (cookie bien signé, session disparue) : 401, HelloAsso jamais appelé', async () => {
+    await loginAs('expire@example.com', ['coach']);
+    const login = await createApp().request(
+      'https://app.pumas.test/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'expire@example.com',
+          password: 'password123',
+        }),
+      },
+      env,
+    );
+    const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];
+    await createApp().request(
+      'https://app.pumas.test/api/auth/logout',
+      { method: 'POST', headers: { cookie } },
+      env,
+    );
+    stubHelloAsso([LISTED]);
+
+    const res = await createApp().request(URL, { headers: { cookie } }, env);
+
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect((await errorOf(res)).error.code).toBe(
+      AUTH_ERROR_CODES.UNAUTHENTICATED,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
