@@ -15,7 +15,7 @@ import {
 } from './attendance-notifications';
 
 /**
- * The attendance pass (DT-063): the only code that advances `launched_at`,
+ * The attendance pass (DT-064): the only code that advances `launched_at`,
  * `reminder_sent_at` and `invitees_frozen_at`. Run every minute by the Cron
  * before the outbox drain (DT-043), and in the background by the event
  * routes. Replayable and safe when two passes overlap: every step claims its

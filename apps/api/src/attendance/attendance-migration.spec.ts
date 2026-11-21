@@ -4,7 +4,7 @@ import { applyMigration, migratedDatabase } from '../testing/sqlite-d1';
 /**
  * Runs the real migration 0019 on a populated database: it rebuilds
  * `user_roles` and extends `events`, so a lost row or a wrong backfill would
- * silently corrupt data (DT-063).
+ * silently corrupt data (DT-064).
  */
 describe('migration 0019 — SQL réel sur une base peuplée', () => {
   let db: DatabaseSync;

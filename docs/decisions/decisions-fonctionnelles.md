@@ -405,7 +405,7 @@ pas l'historique du raisonnement.
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
 
 ### [DF-022] Présences aux entraînements et aux matchs
-- 2026-11-21 · actée · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-063 · arbitrage humain
+- 2026-11-21 · actée · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064 · arbitrage humain
 - **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
   défaut N jours avant (0 à 30, 7 par défaut), à la même heure ; une relance unique part à
   mi-intervalle, aucune sous 24 h. Le joueur, ou ses parents s'il n'a pas d'accès (DF-021),

@@ -748,11 +748,11 @@ courant**, pas l'historique du raisonnement.
   Les émetteurs du volet passent par la file d'envoi push (DT-043).
 
 ### [DT-043] File d'envoi push : `push_outbox` D1 + Cron Trigger
-- 2026-10-11 · actée (révisée 2026-11-21) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-063, DF-008, DF-009, DF-010 · arbitrage humain
+- 2026-10-11 · actée (révisée 2026-11-21) · liens : DT-002, DT-003, DT-004, DT-006, DT-038, DT-042, DT-064, DF-008, DF-009, DF-010 · arbitrage humain
 - **Décision** : les émetteurs (`sendPush`) déposent une ligne `push_outbox` par
   appareil, par `INSERT … SELECT` sur les abonnements à l'heure du Worker, puis
   vident un premier lot dans leur `waitUntil` ; un Cron Trigger (`* * * * *`,
-  handler `scheduled`) exécute la passe des présences (DT-063) puis vide le reste. Lot de 40 réclamé par échéance puis id
+  handler `scheduled`) exécute la passe des présences (DT-064) puis vide le reste. Lot de 40 réclamé par échéance puis id
   (`UPDATE … RETURNING` atomique) ; chaque réclamation compte comme une tentative
   (orpheline reprise après 2 min), fetch borné à 10 s. 2xx et échecs définitifs
   (3xx, 4xx hors 429) soldent la ligne, 404/410 purgent l'abonnement, 429/5xx/
@@ -813,7 +813,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-046] Endpoints `/profil`
-- 2026-10-19 · actée (révisée 2026-11-21) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059, DT-062, DT-063 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-11-21) · liens : DF-012, DT-005, DT-006, DT-012, DT-023, DT-032, DT-043, DT-048, DT-059, DT-062, DT-064 · arbitrage humain
 - **Décision** : `GET /profil`, `PUT /profil` (remplacement complet, liste blanche de champs,
   compte de la session) et `PUT /profil/mot-de-passe`, séparés de `PUT /users/:id`. Changer
   l'email exige le mot de passe actuel, vérifié **avant** l'unicité (pas d'énumération d'emails).
@@ -822,7 +822,7 @@ courant**, pas l'historique du raisonnement.
   (nouveau cookie dans le 204, ancienne clé KV supprimée) : les autres sessions sont rejetées ; le
   même lot efface la demande et le lien de réinitialisation (DT-059). Les liens d'un enfant avec
   accès devenu majeur sont filtrés à la lecture et purgés chaque heure (minute 0 UTC) par le Cron
-  existant (DT-043), qui exécute aussi la passe des présences avant le vidage (DT-063) ; `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
+  existant (DT-043), qui exécute aussi la passe des présences avant le vidage (DT-064) ; `adultBirthDateCutoff` (contrat) partage la borne de `isMinorAt`.
 - **Pourquoi** : une écriture self-service ne doit jamais toucher rôles, licence ou équipes ; le
   Cron gratuit est compté par env.
 - **Écarté** : réutiliser `PUT /users/:id` (surface trop large) ; seconde chaîne cron ; purge
@@ -1111,7 +1111,7 @@ courant**, pas l'historique du raisonnement.
 ---
 
 ### [DT-061] Cadre de modale unique : `DialogFrame`
-- 2026-11-15 · actée (révisée 2026-11-21) · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060, DT-063 · arbitrage humain
+- 2026-11-15 · actée (révisée 2026-11-21) · liens : DT-009, DT-022, DT-030, DT-031, DT-047, DT-060, DT-064 · arbitrage humain
 - **Décision** : toute modale de `apps/club` est rendue par `DialogFrame`
   (`apps/club/src/app/shared/dialog/`). La barre montre au plus deux boutons
   (sortie et principal) construits depuis `DialogAction` ; les autres actions
@@ -1171,7 +1171,7 @@ courant**, pas l'historique du raisonnement.
 
 ---
 
-### [DT-063] Présences : invitation portée par l'évènement, liste figée au début
+### [DT-064] Présences : invitation portée par l'évènement, liste figée au début
 - 2026-11-21 · actée · liens : DF-006, DF-008, DF-021, DF-022, DT-002, DT-006, DT-028, DT-032, DT-034, DT-043, DT-053 · arbitrage humain
 - **Décision** : l'évènement porte sept colonnes d'invitation (délai, `invite_at`, `launched_at`,
   `reminder_at`, `reminder_sent_at`, mode `team`/`selection`, `invitees_frozen_at`), toutes en heure

@@ -48,7 +48,7 @@ et [DT-051](../decisions/decisions-techniques.md#dt-051-endpoint-public-des-év�
 la vue mois publique par [DF-015](../decisions/decisions-fonctionnelles.md#df-015-calendrier-de-la-vitrine--vue-mois-des-événements-publics).
 Les **présences** (convocation, relance, réponse, taux) sont actées par
 [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
-et [DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début) ;
+et [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début) ;
 l'accès du `joueur` et du parent est arbitré par DF-013.
 Les **séries d'entraînements** viennent de
 [DF-016](../decisions/decisions-fonctionnelles.md#df-016-séries-dentraînements--hebdomadaires-bornées-modifiables-à-partir-dune-séance)

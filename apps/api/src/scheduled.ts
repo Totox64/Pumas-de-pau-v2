@@ -6,7 +6,7 @@ import { drainOutbox } from './push/send';
 
 /**
  * Cron Trigger handler (`[triggers]` in wrangler.toml, every minute): runs
- * the attendance pass (DT-063), then drains one batch of the push outbox, so
+ * the attendance pass (DT-064), then drains one batch of the push outbox, so
  * that a convocation leaves within the same minute, and purges rows past the
  * horizon. Once an hour
  * (minute 0 of `scheduledTime`) it also deletes the parent links of accounts that

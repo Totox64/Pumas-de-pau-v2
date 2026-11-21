@@ -1,4 +1,4 @@
--- Migration 0019 — attendance at trainings and matches (DF-022, DT-063).
+-- Migration 0019 — attendance at trainings and matches (DF-022, DT-064).
 -- Applied by wrangler/CI, never by Terraform (DT-003).
 --
 -- `user_roles` is rebuilt to bring `joueur` back into its CHECK (SQLite cannot

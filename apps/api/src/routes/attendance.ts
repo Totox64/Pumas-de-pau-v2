@@ -43,7 +43,7 @@ import { drainOutbox } from '../push/send';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /**
- * Attendance of an event (spec 2026-11-21, DT-063). Open to every signed-in
+ * Attendance of an event (spec 2026-11-21, DT-064). Open to every signed-in
  * account: the scope is resolved on every request (DT-006) and names only
  * leave through the pure projections of `attendance-access.ts`. A missing
  * event and an invisible one get the same 404 (no existence oracle); the

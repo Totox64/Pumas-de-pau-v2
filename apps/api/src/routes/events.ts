@@ -99,7 +99,7 @@ import { TeamRepository } from '../referentiel/teams';
 /**
  * Sports events (spec 2026-09-21; officials requirement, spec 2026-09-22;
  * facets validated by role, spec 2026-10-11 / DT-042; attendance, spec
- * 2026-11-21 / DT-063). Routes are open to **every signed-in account**, with
+ * 2026-11-21 / DT-064). Routes are open to **every signed-in account**, with
  * or without a role (independent roles, DT-032, DF-013; a parent reads the
  * events of their player child); the union of scopes is resolved on every
  * request by `resolveAccess` (`scope.ts`, on the effective diplomas of

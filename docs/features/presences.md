@@ -17,7 +17,7 @@ vient sans relancer chacun
 ([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)).
 Le modèle (invitation portée par l'évènement, liste figée au début, passe unique
 rejouable) est acté par
-[DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début).
+[DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début).
 
 ## Comment ça marche
 
@@ -277,7 +277,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
 
 ## Références
 - Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
-  [DT-063](../decisions/decisions-techniques.md#dt-063-présences--invitation-portée-par-lévènement-liste-figée-au-début),
+  [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début),
   et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
   DT-043, DT-046, DT-061.
 - Contrat : `libs/shared-contracts/src/lib/attendance.ts`,
