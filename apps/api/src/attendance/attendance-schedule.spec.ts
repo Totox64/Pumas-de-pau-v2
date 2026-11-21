@@ -312,6 +312,23 @@ describe('passe planifiée des présences', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('une écriture des relances en échec n’empêche pas les convocations', async () => {
+    h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
+    const prepare = h.env.DB.prepare.bind(h.env.DB);
+    vi.spyOn(h.env.DB, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('SET reminder_at')) throw new Error('D1 down');
+      return prepare(sql);
+    });
+
+    await pass();
+
+    expect(row('e1')).toMatchObject({
+      launched_at: NOW_LOCAL,
+      reminder_at: null,
+    });
+    expect(recipients()).toEqual(['p1', 'p2']);
+  });
+
   it('celui qui déclenche la passe n’est pas convoqué', async () => {
     h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
 
@@ -362,6 +379,71 @@ describe('briques de la passe', () => {
       },
     ]);
     expect(await claimLaunches(h.env.DB, NOW_LOCAL)).toEqual([]);
+  });
+
+  it('claimLaunches ne lit jamais au-delà du délai maximal de 30 jours', async () => {
+    h.seed.event({
+      id: 'bound',
+      teamId: 't1',
+      startsAt: '2026-12-21T14:00',
+      leadDays: 30,
+    });
+    h.seed.event({
+      id: 'beyond',
+      teamId: 't1',
+      startsAt: '2026-12-21T14:01',
+      leadDays: 30,
+    });
+    // An `invite_at` already due, beyond the bound: the scan must not reach it.
+    h.db
+      .prepare(
+        "UPDATE events SET invite_at = '2026-11-01T14:00' WHERE id = 'beyond'",
+      )
+      .run();
+
+    const claimed = await claimLaunches(h.env.DB, NOW_LOCAL);
+
+    expect(claimed.map((e) => e.id)).toEqual(['bound']);
+  });
+
+  it('claimLaunches lit les évènements non lancés par une plage bornée de l’index', async () => {
+    const prepare = vi.spyOn(h.env.DB, 'prepare');
+    await claimLaunches(h.env.DB, NOW_LOCAL);
+    const claim = String(
+      prepare.mock.calls.find(([sql]) => sql.includes('SET launched_at'))?.[0],
+    );
+
+    const plan = h.db
+      .prepare(`EXPLAIN QUERY PLAN ${claim}`)
+      .all('x', 'a', 'b', 'c', 1)
+      .map((r) => String(r['detail']));
+
+    expect(plan.join('\n')).toMatch(
+      /idx_events_unlaunched \(starts_at>\? AND starts_at<\?\)/,
+    );
+  });
+
+  it('claimLaunches renvoie les évènements lancés même si l’écriture des relances échoue', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
+    const prepare = h.env.DB.prepare.bind(h.env.DB);
+    vi.spyOn(h.env.DB, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('SET reminder_at')) throw new Error('D1 down');
+      return prepare(sql);
+    });
+
+    const claimed = await claimLaunches(h.env.DB, NOW_LOCAL);
+
+    expect(claimed.map((e) => e.id)).toEqual(['e1']);
+    expect(
+      h.db
+        .prepare(
+          'SELECT launched_at AS launched, reminder_at AS reminder FROM events',
+        )
+        .get(),
+    ).toEqual({ launched: NOW_LOCAL, reminder: null });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('claimReminders solde les relances échues et ne renvoie que les évènements à venir', async () => {

@@ -1,4 +1,9 @@
-import { clubNow, reminderAt } from '@pumas/shared-contracts';
+import {
+  INVITE_LEAD_DAYS,
+  addDays,
+  clubNow,
+  reminderAt,
+} from '@pumas/shared-contracts';
 import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
@@ -59,11 +64,16 @@ const FREEZE_STAMP = `
 UPDATE events SET invitees_frozen_at = ?
 WHERE id IN (SELECT value FROM json_each(?)) AND invitees_frozen_at IS NULL`;
 
+/**
+ * `invite_at` is at most `INVITE_LEAD_DAYS.max` days before the start: the
+ * upper bound on `starts_at` keeps the index scan to that window, whatever
+ * the number of future events.
+ */
 const CLAIM_LAUNCHES = `
 UPDATE events SET launched_at = ?
 WHERE id IN (
   SELECT id FROM events
-  WHERE launched_at IS NULL AND starts_at > ? AND invite_at <= ?
+  WHERE launched_at IS NULL AND starts_at > ? AND starts_at <= ? AND invite_at <= ?
   ORDER BY starts_at, id LIMIT ?)
 RETURNING id, team_id, type, starts_at`;
 
@@ -94,6 +104,11 @@ function toDueEvents(rows: readonly DueEventRow[]): DueEvent[] {
         ? a.id.localeCompare(b.id)
         : a.startsAt.localeCompare(b.startsAt),
     );
+}
+
+/** Same wall-clock time `INVITE_LEAD_DAYS.max` days after `nowLocal`. */
+function latestLaunchableStart(nowLocal: string): string {
+  return `${addDays(nowLocal.slice(0, 10), INVITE_LEAD_DAYS.max)}${nowLocal.slice(10)}`;
 }
 
 /** Freezes the invitee list of started events: writes the live list, drops the rows of accounts that no
@@ -139,16 +154,21 @@ export async function claimLaunches(
 ): Promise<DueEvent[]> {
   const { results } = await db
     .prepare(CLAIM_LAUNCHES)
-    .bind(nowLocal, nowLocal, nowLocal, limit)
+    .bind(nowLocal, nowLocal, latestLaunchableStart(nowLocal), nowLocal, limit)
     .all<DueEventRow>();
   const launched = toDueEvents(results);
-  await setReminders(
-    db,
-    launched.map((e) => ({
-      id: e.id,
-      reminderAt: reminderAt(nowLocal, e.startsAt),
-    })),
-  );
+  // The claim is committed: a lost reminder must not cost the convocations.
+  try {
+    await setReminders(
+      db,
+      launched.map((e) => ({
+        id: e.id,
+        reminderAt: reminderAt(nowLocal, e.startsAt),
+      })),
+    );
+  } catch (cause) {
+    console.error('passe-presences: relances non programmées', cause);
+  }
   return launched;
 }
 
