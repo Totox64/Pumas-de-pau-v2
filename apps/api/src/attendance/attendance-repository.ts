@@ -95,8 +95,9 @@ const INSERT_MISSING = `
 INSERT OR IGNORE INTO event_invitees (event_id, user_id)
 SELECT ?, value FROM json_each(?)`;
 
+/** Sessions still open to a mode or a selection: not launched, not started, not frozen (history never changes). */
 const NOT_LAUNCHED_SERIES_TAIL =
-  'series_id = ? AND starts_at >= ? AND launched_at IS NULL';
+  'series_id = ? AND starts_at >= ? AND starts_at > ? AND launched_at IS NULL AND invitees_frozen_at IS NULL';
 const SET_SERIES_MODE = `UPDATE events SET invitees_mode = ? WHERE ${NOT_LAUNCHED_SERIES_TAIL}`;
 const DELETE_SERIES_EMPTY_ROWS = `
 DELETE FROM event_invitees WHERE status IS NULL
@@ -108,7 +109,8 @@ WHERE event_id IN (SELECT id FROM events WHERE ${NOT_LAUNCHED_SERIES_TAIL})
 const INSERT_SERIES_MISSING = `
 INSERT OR IGNORE INTO event_invitees (event_id, user_id)
 SELECT e.id, j.value FROM events e, json_each(?) j
-WHERE e.series_id = ? AND e.starts_at >= ? AND e.launched_at IS NULL`;
+WHERE e.series_id = ? AND e.starts_at >= ? AND e.starts_at > ?
+  AND e.launched_at IS NULL AND e.invitees_frozen_at IS NULL`;
 
 const RESET_STATUSES = `
 UPDATE event_invitees
@@ -242,29 +244,28 @@ export class AttendanceRepository {
     await this.db.batch(statements);
   }
 
-  /** Same on the not launched sessions of a series from `fromStartsAt` on. */
+  /**
+   * Same on the sessions of a series from `fromStartsAt` on that are neither
+   * launched, started at `nowLocal`, nor frozen.
+   */
   async replaceSeriesInvitees(
     seriesId: string,
     fromStartsAt: string,
     mode: InviteesMode,
     inviteeIds: readonly string[],
+    nowLocal: string,
   ): Promise<void> {
     const ids = JSON.stringify(inviteeIds);
+    const tail = [seriesId, fromStartsAt, nowLocal] as const;
     const statements: D1PreparedStatement[] = [
-      this.db.prepare(SET_SERIES_MODE).bind(mode, seriesId, fromStartsAt),
+      this.db.prepare(SET_SERIES_MODE).bind(mode, ...tail),
     ];
     if (mode === 'team') {
-      statements.push(
-        this.db.prepare(DELETE_SERIES_EMPTY_ROWS).bind(seriesId, fromStartsAt),
-      );
+      statements.push(this.db.prepare(DELETE_SERIES_EMPTY_ROWS).bind(...tail));
     } else {
       statements.push(
-        this.db
-          .prepare(DELETE_SERIES_ROWS_OUTSIDE)
-          .bind(seriesId, fromStartsAt, ids),
-        this.db
-          .prepare(INSERT_SERIES_MISSING)
-          .bind(ids, seriesId, fromStartsAt),
+        this.db.prepare(DELETE_SERIES_ROWS_OUTSIDE).bind(...tail, ids),
+        this.db.prepare(INSERT_SERIES_MISSING).bind(ids, ...tail),
       );
     }
     await this.db.batch(statements);

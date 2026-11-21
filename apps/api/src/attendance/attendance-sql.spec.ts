@@ -261,9 +261,13 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
       launched: '2030-05-01T10:00',
     });
 
-    await repo.replaceSeriesInvitees('s', '2030-05-08T00:00', 'selection', [
-      'a',
-    ]);
+    await repo.replaceSeriesInvitees(
+      's',
+      '2030-05-08T00:00',
+      'selection',
+      ['a'],
+      '2030-05-02T10:00',
+    );
 
     expect(rowsOfEvent('past')).toEqual([]);
     expect(rowsOfEvent('done')).toEqual([]);
@@ -273,6 +277,51 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
         .prepare('SELECT id FROM events WHERE invitees_mode = ?')
         .all('selection'),
     ).toEqual([{ id: 'next' }]);
+  });
+
+  it('replaceSeriesInvitees laisse intacte une séance passée, figée, jamais lancée', async () => {
+    account('a');
+    account('b');
+    event('old', {
+      series: 's',
+      startsAt: '2030-05-01T18:00',
+      frozen: '2030-05-01T18:00',
+    });
+    invitee('old', 'a', 'present');
+    event('next', { series: 's', startsAt: '2030-05-15T18:00' });
+
+    // From a session before `old`, on 8 May: `old` has started meanwhile.
+    await repo.replaceSeriesInvitees(
+      's',
+      '2030-04-24T18:00',
+      'selection',
+      ['b'],
+      '2030-05-08T10:00',
+    );
+
+    expect(rowsOfEvent('old')).toEqual([
+      { user_id: 'a', status: 'present', set_by_coach: 0 },
+    ]);
+    expect(rowsOfEvent('next')).toEqual([
+      { user_id: 'b', status: null, set_by_coach: 0 },
+    ]);
+    expect(
+      db
+        .prepare('SELECT id, invitees_mode AS mode FROM events ORDER BY id')
+        .all(),
+    ).toEqual([
+      { id: 'next', mode: 'selection' },
+      { id: 'old', mode: 'team' },
+    ]);
+
+    await repo.replaceSeriesInvitees(
+      's',
+      '2030-04-24T18:00',
+      'team',
+      [],
+      '2030-05-08T10:00',
+    );
+    expect(rowsOfEvent('old')).toHaveLength(1);
   });
 
   it('resetStatuses efface les réponses des évènements donnés', async () => {

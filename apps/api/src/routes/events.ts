@@ -900,13 +900,15 @@ export const eventsRoute = new Hono<AppEnv>()
       input,
       input.inviteLeadDays,
     );
-    // Mode and selection only reach the sessions not launched yet.
+    // Mode and selection only reach the sessions neither launched, started
+    // nor frozen.
     if (invitees)
       await attendance.replaceSeriesInvitees(
         seriesId,
         session.startsAt,
         invitees.mode,
         invitees.inviteeIds,
+        nowLocal,
       );
     // One choice for every launched session whose schedule changes.
     if (input.responses === 'reset')
