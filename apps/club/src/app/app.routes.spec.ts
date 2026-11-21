@@ -285,6 +285,9 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       roles: ['joueur'],
     });
     expect(router.url).toBe('/presences');
+    httpMock
+      .expectOne((r) => r.url === '/api/presences/taux')
+      .flush({ teams: [] });
     expect(harness.routeNativeElement?.textContent).toContain('Présences');
   });
 

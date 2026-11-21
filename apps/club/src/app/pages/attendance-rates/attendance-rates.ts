@@ -1,10 +1,146 @@
-import { Component } from '@angular/core';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import {
+  attendanceRate,
+  clubToday,
+  hasRole,
+  seasonStart,
+  type AttendanceCountsDto,
+  type AttendanceRateTeamDto,
+} from '@pumas/shared-contracts';
+import { map } from 'rxjs';
+import { AttendanceService } from '../../core/attendance/attendance.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { Page } from '../../shared/page/page';
+
+/** One type (trainings or matches) of a player row, ready to display. */
+export interface RateView {
+  readonly counts: AttendanceCountsDto;
+  /** `null` without a counted event. */
+  readonly rate: number | null;
+  readonly present: number;
+  readonly absent: number;
+  readonly unanswered: number;
+}
+
+const view = (counts: AttendanceCountsDto): RateView => {
+  const share = (n: number) =>
+    counts.counted ? (n / counts.counted) * 100 : 0;
+  return {
+    counts,
+    rate: attendanceRate(counts),
+    present: share(counts.present),
+    absent: share(counts.absent),
+    unanswered: share(counts.unanswered),
+  };
+};
+
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n > 1 ? many : one}`;
 
 /** Attendance rates screen (`/presences`). */
 @Component({
   selector: 'app-attendance-rates',
-  template: `<app-page heading="Présences" />`,
-  imports: [Page],
+  imports: [
+    Page,
+    MatButtonModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
+  templateUrl: './attendance-rates.html',
+  styleUrl: './attendance-rates.scss',
 })
-export class AttendanceRates {}
+export class AttendanceRates implements OnInit {
+  private readonly attendance = inject(AttendanceService);
+  private readonly auth = inject(AuthService);
+  private readonly breakpoints = inject(BreakpointObserver);
+
+  private readonly today = clubToday();
+  protected readonly from = signal(seasonStart(this.today));
+  protected readonly to = signal(this.today);
+  protected readonly teams = signal<readonly AttendanceRateTeamDto[] | null>(
+    null,
+  );
+  protected readonly failed = signal(false);
+  private readonly chosenTeam = signal<string | null>(null);
+
+  protected readonly isCompact = toSignal(
+    this.breakpoints
+      .observe([Breakpoints.XSmall, Breakpoints.Small])
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  private readonly isStaffOrPlayer = computed(
+    () =>
+      hasRole(this.auth.roles(), 'coach') ||
+      hasRole(this.auth.roles(), 'joueur'),
+  );
+  protected readonly summary = computed(() => {
+    const teams = this.teams() ?? [];
+    if (this.isStaffOrPlayer()) {
+      return { label: 'Vos équipes', names: teams.map((t) => t.team.name) };
+    }
+    const firstNames = teams.flatMap((t) => t.rows.map((r) => r.firstName));
+    return { label: 'Vos enfants', names: [...new Set(firstNames)] };
+  });
+
+  /** The team filter only makes sense when several teams list several players. */
+  protected readonly showTeamFilter = computed(
+    () => (this.teams() ?? []).filter((t) => t.rows.length > 1).length > 1,
+  );
+  protected readonly selectedTeam = computed(() => {
+    const teams = this.teams() ?? [];
+    const chosen = this.chosenTeam();
+    return teams.some((t) => t.team.id === chosen)
+      ? chosen
+      : (teams[0]?.team.id ?? null);
+  });
+  protected readonly shownTeams = computed(() =>
+    (this.teams() ?? []).filter(
+      (t) => !this.showTeamFilter() || t.team.id === this.selectedTeam(),
+    ),
+  );
+
+  protected readonly view = view;
+  protected readonly countsText = (v: RateView): string =>
+    [
+      plural(v.counts.present, 'présent', 'présents'),
+      plural(v.counts.absent, 'absent', 'absents'),
+      `${v.counts.unanswered} sans réponse`,
+    ].join(' · ');
+  protected readonly trainingsLabel = (n: number) =>
+    plural(n, 'entraînement', 'entraînements');
+  protected readonly matchesLabel = (n: number) => plural(n, 'match', 'matchs');
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.failed.set(false);
+    this.teams.set(null);
+    this.attendance.rates(this.from(), this.to()).subscribe({
+      next: (teams) => this.teams.set(teams),
+      error: () => this.failed.set(true),
+    });
+  }
+
+  protected setPeriod(bound: 'from' | 'to', value: string): void {
+    const next = { from: this.from(), to: this.to(), [bound]: value };
+    if (!next.from || !next.to || next.from > next.to) return;
+    this.from.set(next.from);
+    this.to.set(next.to);
+    this.load();
+  }
+
+  protected selectTeam(id: string | undefined): void {
+    if (id) this.chosenTeam.set(id);
+  }
+}

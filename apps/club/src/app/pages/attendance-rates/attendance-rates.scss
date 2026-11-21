@@ -1,0 +1,204 @@
+@use '../../shared/styles/components' as charter;
+
+// Attendance rates (`/presences`). Proportion bar colours: status tokens only.
+@include charter.filter-bar('rates');
+
+.rates__period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  mat-form-field {
+    width: 180px;
+  }
+}
+.rates__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--loss) 6%, var(--white));
+  border-left: 3px solid var(--loss);
+}
+.rates__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 28px;
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  color: var(--grey-700);
+  strong {
+    font-size: 16px;
+    color: var(--ink);
+  }
+}
+.rates__status {
+  color: var(--grey-700);
+}
+.rates__filters {
+  margin-bottom: var(--space-6);
+}
+
+.rates-team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  & + & {
+    margin-top: var(--space-8);
+  }
+}
+.rates-team__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.rates-team__name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.rates-team__meta {
+  color: var(--grey-700);
+  font-size: 14px;
+}
+
+.rates-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+  background: var(--white);
+}
+.rates {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  th {
+    font-family: var(--font-label);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--grey-400);
+    background: var(--grey-50);
+    padding: 9px var(--space-3);
+    text-align: right;
+    white-space: nowrap;
+  }
+  thead tr:first-child th {
+    color: var(--grey-700);
+    padding-top: 12px;
+  }
+  thead th[rowspan] {
+    vertical-align: bottom;
+  }
+  td {
+    padding: 11px var(--space-3);
+    border-top: 1px solid var(--grey-50);
+    text-align: right;
+    color: var(--grey-700);
+    white-space: nowrap;
+  }
+  .l {
+    text-align: left;
+  }
+  .sep {
+    border-left: 1px solid var(--grey-200);
+  }
+  td.name {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .n-none {
+    color: var(--pending);
+    font-weight: 600;
+  }
+}
+
+.rate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 130px;
+  b {
+    width: 46px;
+    text-align: right;
+    color: var(--ink);
+    font-size: 15px;
+  }
+  .ratio {
+    flex: 1;
+    height: 6px;
+  }
+  &--none {
+    color: var(--grey-400);
+    b {
+      color: var(--grey-400);
+    }
+  }
+}
+.ratio {
+  display: flex;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--grey-50);
+  i {
+    display: block;
+    height: 100%;
+  }
+  .r-p {
+    background: var(--win);
+  }
+  .r-a {
+    background: var(--loss);
+  }
+  .r-n {
+    background: var(--pending);
+    opacity: 0.55;
+  }
+}
+
+.rate-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rate-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--grey-200);
+  border-radius: var(--radius-card);
+}
+.rate-card__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rate-card__type {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.rate-card__label {
+  font-family: var(--font-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--grey-400);
+}
+.rate-card__nums {
+  grid-column: 2;
+  font-size: 12.5px;
+  color: var(--grey-700);
+}
