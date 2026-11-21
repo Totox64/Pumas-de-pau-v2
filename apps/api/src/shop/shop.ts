@@ -1,4 +1,4 @@
-import { isHelloAssoUrl, type PublicShopDto } from '@pumas/shared-contracts';
+import { isHelloAssoUrl, type ShopDto } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import {
   fetchAccessToken,
@@ -40,8 +40,6 @@ import { KvWriteBreaker } from '../helloasso/kv-write-breaker';
 export const SHOP_CACHE_KEY = 'shop:v1';
 export const SHOP_CACHE_TTL_SECONDS = 3600;
 export const SHOP_FAILURE_TTL_SECONDS = 300;
-/** Browser cache window: the KV entry served may already be older. */
-export const SHOP_BROWSER_TTL_SECONDS = 60;
 
 /** After a KV write failure, no HelloAsso call for 5 min. */
 const breaker = new KvWriteBreaker(SHOP_FAILURE_TTL_SECONDS * 1000);
@@ -55,7 +53,7 @@ export function resetShopBreakerForTests(): void {
 const KV_MINIMUM_TTL_SECONDS = 60;
 
 export type ShopResult =
-  | { readonly kind: 'ok'; readonly body: PublicShopDto }
+  | { readonly kind: 'ok'; readonly body: ShopDto }
   /** No HelloAsso credentials or organization on this environment. */
   | { readonly kind: 'not-configured' }
   /** HelloAsso refused, did not answer, or sent something unusable. */
@@ -87,7 +85,7 @@ function parseOutcome(raw: string): CachedOutcome | null {
     return { kind: 'ok', body: { status: 'closed' } };
   }
   if (body['status'] === 'open' && isObject(body['shop'])) {
-    return { kind: 'ok', body: body as unknown as PublicShopDto };
+    return { kind: 'ok', body: body as unknown as ShopDto };
   }
   return null;
 }
@@ -151,7 +149,7 @@ class UnusableShopError extends Error {
 }
 
 interface Selection {
-  readonly body: PublicShopDto;
+  readonly body: ShopDto;
   /** When the answer may change: end of sales, or a newer shop's start. */
   readonly changesAt: Date | null;
 }

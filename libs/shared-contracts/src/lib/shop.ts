@@ -1,11 +1,10 @@
 /**
- * Shop contract (`GET /public/shop`, DT-057): the club's most recent open
- * HelloAsso online shop, relayed by the Worker. Public endpoint: the content
- * is what the club itself publishes. URL check: `isHelloAssoUrl`
- * (`helloasso.ts`).
+ * Shop contract (`GET /shop`, DT-057): the club's most recent open HelloAsso
+ * online shop, relayed by the Worker to accounts holding any role (DF-018).
+ * URL check: `isHelloAssoUrl` (`helloasso.ts`).
  */
 
-export interface PublicShop {
+export interface OpenShop {
   readonly title: string;
   /** Shop page on helloasso.com. */
   readonly url: string;
@@ -15,8 +14,8 @@ export interface PublicShop {
   readonly salesEndAt?: string;
 }
 
-export type PublicShopDto =
-  | { readonly status: 'open'; readonly shop: PublicShop }
+export type ShopDto =
+  | { readonly status: 'open'; readonly shop: OpenShop }
   | { readonly status: 'closed' };
 
 export const SHOP_ERROR_CODES = {
