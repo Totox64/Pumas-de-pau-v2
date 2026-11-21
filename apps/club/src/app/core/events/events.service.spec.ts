@@ -107,8 +107,14 @@ describe('EventsService', () => {
       .expectOne(
         '/api/events?from=2026-09-01&to=2026-09-30&teamId=t1&type=match',
       )
-      .flush({ events: [{ event: EVENT, editable: true, officials: null }] });
-    expect(events).toEqual([{ event: EVENT, editable: true, officials: null }]);
+      .flush({
+        events: [
+          { event: EVENT, editable: true, officials: null, attendance: null },
+        ],
+      });
+    expect(events).toEqual([
+      { event: EVENT, editable: true, officials: null, attendance: null },
+    ]);
   });
 
   it('create, update et remove ciblent les bonnes routes', () => {
@@ -211,7 +217,12 @@ describe('EventsService', () => {
     const req = http.expectOne('/api/events/e1');
     expect(req.request.method).toBe('GET');
     expect(req.request.withCredentials).toBe(true);
-    const item = { event: EVENT, editable: true, officials: null };
+    const item = {
+      event: EVENT,
+      editable: true,
+      officials: null,
+      attendance: null,
+    };
     req.flush(item);
     expect(got).toEqual(item);
   });

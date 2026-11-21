@@ -27,6 +27,7 @@ const item = (
   } as EventDto,
   editable: true,
   officials: null,
+  attendance: null,
   ...extra,
 });
 const EVENTS = [

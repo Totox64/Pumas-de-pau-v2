@@ -58,6 +58,7 @@ describe('openEventDelete', () => {
     count: 49,
     firstStartsAt: '2027-01-13T18:00',
     lastStartsAt: '2027-06-30T18:00',
+    hasStatuses: false,
   };
 
   function run(

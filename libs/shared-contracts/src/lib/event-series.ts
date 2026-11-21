@@ -88,6 +88,8 @@ export interface FollowingSessionsDto {
   readonly count: number;
   readonly firstStartsAt: string;
   readonly lastStartsAt: string;
+  /** A launched upcoming session holds at least one state (reset choice). */
+  readonly hasStatuses: boolean;
 }
 
 /** A created series. */

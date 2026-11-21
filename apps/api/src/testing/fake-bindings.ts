@@ -435,14 +435,28 @@ export class FakeStatement {
       return (row ? withInvitation(row) : null) as T | null;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n, MIN(starts_at)')) {
-      const starts = db.events
-        .filter((r) => r.series_id === a[0] && r.starts_at >= (a[1] as string))
-        .map((r) => r.starts_at)
-        .sort();
+      const [nowLocal, seriesId, from] = a as [string, string, string];
+      const sessions = db.events.filter(
+        (r) => r.series_id === seriesId && r.starts_at >= from,
+      );
+      const starts = sessions.map((r) => r.starts_at).sort();
       return {
         n: starts.length,
         first_starts_at: starts[0] ?? null,
         last_starts_at: starts.at(-1) ?? null,
+        has_statuses:
+          sessions.length === 0
+            ? null
+            : Number(
+                sessions.some(
+                  (r) =>
+                    r.launched_at != null &&
+                    r.starts_at > nowLocal &&
+                    db.eventInvitees.some(
+                      (i) => i.event_id === r.id && i.status !== null,
+                    ),
+                ),
+              ),
       } as T;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
@@ -699,6 +713,75 @@ export class FakeStatement {
             x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
         )
         .map(withInvitation);
+      return { results: rows as T[] };
+    }
+    // ── attendance reads of the event routes ─────────────────────────────
+    if (
+      sql.startsWith(
+        'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ?',
+      )
+    ) {
+      const [seriesId, from, nowLocal] = a as [string, string, string];
+      const rows = db.events
+        .map(withInvitation)
+        .filter(
+          (r) =>
+            r.series_id === seriesId &&
+            r.starts_at >= from &&
+            r.launched_at !== null &&
+            r.starts_at > nowLocal,
+        )
+        .sort(
+          (x, y) =>
+            x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
+        );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT event_id, user_id, status FROM event_invitees WHERE event_id = ?',
+      )
+    ) {
+      const ids = jsonIds(a[1]);
+      const rows = db.eventInvitees.filter(
+        (r) => r.event_id === a[0] && ids.has(r.user_id),
+      );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT ei.event_id, ei.user_id, ei.status FROM event_invitees ei JOIN events e',
+      )
+    ) {
+      const [from, to] = a as [string, string];
+      const ids = jsonIds(a[2]);
+      const rows = db.eventInvitees.filter(
+        (r) =>
+          ids.has(r.user_id) &&
+          db.events.some(
+            (e) =>
+              e.id === r.event_id && e.starts_at >= from && e.starts_at <= to,
+          ),
+      );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT e.id FROM events e WHERE e.launched_at IS NOT NULL',
+      )
+    ) {
+      const [nowLocal, to] = a as [string, string];
+      const rows = db.events
+        .filter(
+          (e) =>
+            e.launched_at != null &&
+            e.starts_at > nowLocal &&
+            e.starts_at <= to &&
+            db.eventInvitees.some(
+              (i) => i.event_id === e.id && i.status !== null,
+            ),
+        )
+        .map((e) => ({ id: e.id }));
       return { results: rows as T[] };
     }
     if (sql.startsWith('SELECT e.id, e.type, e.title')) {
@@ -1729,9 +1812,10 @@ export class FakeStatement {
         seriesId,
         leadDays,
         invitedAt,
+        readLaunchedAt,
         reminderAt,
         mode,
-        frozenAt,
+        teamChanged,
         id,
       ] = a as [
         string,
@@ -1747,8 +1831,9 @@ export class FakeStatement {
         number,
         string,
         string | null,
-        string,
         string | null,
+        string,
+        number,
         string,
       ];
       const row = db.events.find((r) => r.id === id);
@@ -1763,11 +1848,15 @@ export class FakeStatement {
         row.notes = notes;
         row.is_private = isPrivate;
         row.series_id = seriesId;
-        row.invite_lead_days = leadDays;
-        row.invite_at = invitedAt;
-        row.reminder_at = reminderAt;
+        const launchedAt = row.launched_at ?? null;
+        if (launchedAt === null) {
+          row.invite_lead_days = leadDays;
+          row.invite_at = invitedAt;
+        }
+        if (launchedAt === readLaunchedAt && row.reminder_sent_at == null)
+          row.reminder_at = reminderAt;
         row.invitees_mode = mode;
-        row.invitees_frozen_at = frozenAt;
+        if (teamChanged === 1) row.invitees_frozen_at = null;
         row.updated_at = ts;
       }
       return { success: true };

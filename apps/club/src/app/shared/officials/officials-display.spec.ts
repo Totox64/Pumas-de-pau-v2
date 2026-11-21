@@ -284,7 +284,12 @@ describe('eventStateIcon : statut personnel > état global « à valider » > ve
   const row = (
     event: EventListItemDto['event'],
     officials: MatchOfficialsSummaryDto | null,
-  ): EventListItemDto => ({ event, editable: false, officials });
+  ): EventListItemDto => ({
+    event,
+    editable: false,
+    officials,
+    attendance: null,
+  });
   const VALIDATED = '2026-09-01T10:00:00.000Z';
   const answered = {
     eligiblePosts: ['arbitre' as const],

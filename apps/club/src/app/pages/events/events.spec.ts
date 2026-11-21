@@ -71,6 +71,7 @@ const item = (
   event: ev(p),
   editable: true,
   officials: null,
+  attendance: null,
   ...extra,
 });
 const EVENTS = [
@@ -203,6 +204,7 @@ describe('Events — séance de série supprimée', () => {
       event: withSeries(seriesId),
       editable: true,
       officials: null,
+      attendance: null,
     };
     ctx.http.expectOne(WINDOW).flush({ events: [row] });
     ctx.dialogOpen.mockReturnValueOnce({

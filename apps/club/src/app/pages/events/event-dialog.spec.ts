@@ -349,6 +349,7 @@ describe('EventDialog — modifier une séance de série', () => {
     count: 49,
     firstStartsAt: '2027-01-13T18:00',
     lastStartsAt: '2027-06-30T18:00',
+    hasStatuses: false,
   };
   const FOLLOWING_URL = '/api/events/e9/suivantes';
   const scopes = (el: HTMLElement) =>
@@ -662,6 +663,7 @@ describe('EventDialog — modifier une séance de série', () => {
       count: 1,
       firstStartsAt: '2027-01-13T18:00',
       lastStartsAt: '2027-01-13T18:00',
+      hasStatuses: false,
     });
     expect(recap(el)?.textContent).toContain("S'applique à cette seule séance");
     expect(saveButton(el)?.textContent?.trim()).toBe('Enregistrer');

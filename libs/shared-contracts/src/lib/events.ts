@@ -13,6 +13,7 @@
  */
 
 import type {
+  EventAttendanceSummaryDto,
   EventInvitationDto,
   InviteesMode,
   ResponsesChoice,
@@ -202,6 +203,8 @@ export interface EventListItemDto {
   readonly event: EventDto;
   readonly editable: boolean;
   readonly officials: MatchOfficialsSummaryDto | null;
+  /** `null` when the caller has neither the Présences tab nor the edit right. */
+  readonly attendance: EventAttendanceSummaryDto | null;
 }
 
 /** Parameters of `GET /events`: mandatory window (`YYYY-MM-DD`, inclusive). */

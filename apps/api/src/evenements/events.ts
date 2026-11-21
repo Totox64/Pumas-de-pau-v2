@@ -1,5 +1,6 @@
 import {
   EMPTY_REQUIREMENT,
+  addDays,
   dayOffset,
   eventLabel,
   inviteAt,
@@ -23,7 +24,11 @@ import {
   toRequirement,
   type RequirementColumns,
 } from '../officials/requirement-rows';
-import { nextInvitation } from '../attendance/event-attendance';
+import type { DueEvent } from '../attendance/attendance-repository';
+import {
+  nextInvitation,
+  scheduleChanged,
+} from '../attendance/event-attendance';
 
 /**
  * D1 access to the `events` table (events spec 2026-09-21) and to its 1:1
@@ -184,9 +189,69 @@ const INSERT_EVENT_INVITEES =
 export const UPDATE_FOLLOWING_SESSIONS =
   "UPDATE events SET title = ?, starts_at = substr(starts_at, 1, 10) || 'T' || ?, ends_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, meeting_at = date(substr(starts_at, 1, 10), ?) || 'T' || ?, location = ?, notes = ?, is_private = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), invite_lead_days = CASE WHEN launched_at IS NULL THEN COALESCE(?, invite_lead_days) ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN date(substr(starts_at, 1, 10), '-' || COALESCE(?, invite_lead_days) || ' days') || 'T' || ? ELSE invite_at END WHERE series_id = ? AND starts_at >= ?";
 
+/**
+ * One event. The invitation columns are computed from the row as read; the
+ * guards keep what a concurrent attendance pass wrote since: lead days and
+ * `invite_at` once launched, `reminder_at` once launched since the read or
+ * sent, `invitees_frozen_at` unless the team changes (a new team list
+ * starts unfrozen and the pass freezes it again when started).
+ */
+export const UPDATE_EVENT =
+  "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = CASE WHEN launched_at IS NULL THEN ? ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN ? ELSE invite_at END, reminder_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_at END, invitees_mode = ?, invitees_frozen_at = CASE WHEN ? = 1 THEN NULL ELSE invitees_frozen_at END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
+
 /** SQLite date modifier moving a date by `days`. */
 function daysModifier(days: number): string {
   return `${days >= 0 ? '+' : ''}${days} days`;
+}
+
+/**
+ * Sessions of a series from a start on, with the launched upcoming ones
+ * flagged when at least one invitee holds a state (one statement).
+ */
+const SELECT_FOLLOWING_SUMMARY =
+  'SELECT COUNT(*) AS n, MIN(starts_at) AS first_starts_at, MAX(starts_at) AS last_starts_at, MAX(launched_at IS NOT NULL AND starts_at > ? AND EXISTS (SELECT 1 FROM event_invitees ei WHERE ei.event_id = events.id AND ei.status IS NOT NULL)) AS has_statuses FROM events WHERE series_id = ? AND starts_at >= ?';
+
+/** Launched sessions of a series from a start on that have not started. */
+const SELECT_LAUNCHED_FOLLOWING =
+  'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ? AND starts_at >= ? AND launched_at IS NOT NULL AND starts_at > ? ORDER BY starts_at, id';
+
+interface LaunchedSessionRow {
+  id: string;
+  team_id: string;
+  type: string;
+  starts_at: string;
+  ends_at: string;
+  meeting_at: string | null;
+  location: string | null;
+  launched_at: string;
+  reminder_sent_at: string | null;
+}
+
+/** A launched session whose start, end, meeting or place is about to change; `startsAt` is the new start. */
+export interface ChangingSession extends DueEvent {
+  readonly launchedAt: string;
+  readonly reminderSent: boolean;
+}
+
+type FollowingInput = TrainingEventInput & { readonly isPrivate: boolean };
+
+/**
+ * Schedule a session of `date` gets from `updateFollowing`: same day offsets
+ * as the edited session (mirror of `UPDATE_FOLLOWING_SESSIONS`).
+ */
+function followingSchedule(
+  date: string,
+  input: FollowingInput,
+): Pick<EventDto, 'startsAt' | 'endsAt' | 'meetingAt' | 'location'> {
+  const startDate = input.startsAt.slice(0, 10);
+  const shifted = (moment: string) =>
+    `${addDays(date, dayOffset(startDate, moment.slice(0, 10)))}${moment.slice(10)}`;
+  return {
+    startsAt: `${date}${input.startsAt.slice(10)}`,
+    endsAt: shifted(input.endsAt),
+    meetingAt: input.meetingAt === null ? null : shifted(input.meetingAt),
+    location: input.location,
+  };
 }
 
 /** Public showcase listing (DT-051): non-private events of the window, with the team name. */
@@ -321,22 +386,88 @@ export class EventRepository {
   async followingSessions(
     seriesId: string,
     fromStartsAt: string,
+    nowLocal: string,
   ): Promise<FollowingSessionsDto> {
     const row = await this.db
-      .prepare(
-        'SELECT COUNT(*) AS n, MIN(starts_at) AS first_starts_at, MAX(starts_at) AS last_starts_at FROM events WHERE series_id = ? AND starts_at >= ?',
-      )
-      .bind(seriesId, fromStartsAt)
+      .prepare(SELECT_FOLLOWING_SUMMARY)
+      .bind(nowLocal, seriesId, fromStartsAt)
       .first<{
         n: number;
         first_starts_at: string | null;
         last_starts_at: string | null;
+        has_statuses: number | null;
       }>();
     return {
       count: row?.n ?? 0,
       firstStartsAt: row?.first_starts_at ?? fromStartsAt,
       lastStartsAt: row?.last_starts_at ?? fromStartsAt,
+      hasStatuses: row?.has_statuses === 1,
     };
+  }
+
+  /** Launched sessions of the series from `fromStartsAt` on that have not started (one read). */
+  async launchedFollowing(
+    seriesId: string,
+    fromStartsAt: string,
+    nowLocal: string,
+  ): Promise<DueEvent[]> {
+    return (
+      await this.launchedFollowingRows(seriesId, fromStartsAt, nowLocal)
+    ).map((r) => ({
+      id: r.id,
+      teamId: r.team_id,
+      type: r.type === 'match' ? 'match' : 'entrainement',
+      startsAt: r.starts_at,
+    }));
+  }
+
+  /**
+   * Launched upcoming sessions whose start, end, meeting or place
+   * `updateFollowing(…, input)` is about to change and that will still be
+   * upcoming (one read, before the write).
+   */
+  async changingSessions(
+    seriesId: string,
+    fromStartsAt: string,
+    input: FollowingInput,
+    nowLocal: string,
+  ): Promise<ChangingSession[]> {
+    const sessions: ChangingSession[] = [];
+    for (const row of await this.launchedFollowingRows(
+      seriesId,
+      fromStartsAt,
+      nowLocal,
+    )) {
+      const next = followingSchedule(row.starts_at.slice(0, 10), input);
+      const before = {
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        meetingAt: row.meeting_at,
+        location: row.location,
+      };
+      if (!scheduleChanged(before, next) || next.startsAt <= nowLocal) continue;
+      sessions.push({
+        id: row.id,
+        teamId: row.team_id,
+        type: row.type === 'match' ? 'match' : 'entrainement',
+        startsAt: next.startsAt,
+        launchedAt: row.launched_at,
+        reminderSent: row.reminder_sent_at !== null,
+      });
+    }
+    return sessions;
+  }
+
+  private async launchedFollowingRows(
+    seriesId: string,
+    fromStartsAt: string,
+    nowLocal: string,
+  ): Promise<LaunchedSessionRow[]> {
+    const { results } = await this.db
+      .prepare(SELECT_LAUNCHED_FOLLOWING)
+      .bind(seriesId, fromStartsAt, nowLocal)
+      .all<LaunchedSessionRow>();
+    return results;
   }
 
   /**
@@ -347,7 +478,7 @@ export class EventRepository {
   async updateFollowing(
     seriesId: string,
     fromStartsAt: string,
-    input: TrainingEventInput & { readonly isPrivate: boolean },
+    input: FollowingInput,
     leadDays: number | undefined,
   ): Promise<number> {
     const startDate = input.startsAt.slice(0, 10);
@@ -458,9 +589,7 @@ export class EventRepository {
     );
     const statements = [
       this.db
-        .prepare(
-          "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = ?, invite_at = ?, reminder_at = ?, invitees_mode = ?, invitees_frozen_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-        )
+        .prepare(UPDATE_EVENT)
         .bind(
           input.teamId,
           input.type,
@@ -474,9 +603,10 @@ export class EventRepository {
           seriesId,
           next.leadDays,
           next.inviteAt,
+          existing.invitation.launchedAt,
           next.reminderAt,
           next.mode,
-          next.frozenAt,
+          teamChanged ? 1 : 0,
           id,
         ),
     ];

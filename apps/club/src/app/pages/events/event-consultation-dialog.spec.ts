@@ -92,6 +92,7 @@ const MATCH: EventListItemDto = {
     },
     mine: null,
   },
+  attendance: null,
 };
 const DETAIL: MatchOfficialsDetailDto = {
   ...MATCH.officials!,

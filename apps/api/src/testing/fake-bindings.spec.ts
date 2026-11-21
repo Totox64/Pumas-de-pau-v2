@@ -1,4 +1,5 @@
 import { FakeD1Database, FakeR2Bucket } from './fake-bindings';
+import { UPDATE_EVENT } from '../evenements/events';
 
 describe('FakeR2Bucket — écriture', () => {
   it('relit un put binaire par arrayBuffer et garde les semis texte', async () => {
@@ -147,9 +148,7 @@ describe('FakeD1Database — events', () => {
     expect(row?.type).toBe('match');
     expect(row?.created_at).toMatch(/Z$/);
     await db
-      .prepare(
-        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = ?, invite_at = ?, reminder_at = ?, invitees_mode = ?, invitees_frozen_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-      )
+      .prepare(UPDATE_EVENT)
       .bind(
         't1',
         'entrainement',
@@ -164,8 +163,9 @@ describe('FakeD1Database — events', () => {
         3,
         '2026-09-23T13:00',
         null,
-        'team',
         null,
+        'team',
+        0,
         'e1',
       )
       .run();
@@ -177,6 +177,8 @@ describe('FakeD1Database — events', () => {
       type: 'entrainement',
       title: 'Titre',
       location: 'Nay',
+      invite_lead_days: 3,
+      invite_at: '2026-09-23T13:00',
     });
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
     expect(

@@ -1,0 +1,771 @@
+import { vi } from 'vitest';
+import { reminderAt } from '@pumas/shared-contracts';
+import type {
+  EventDto,
+  EventListItemDto,
+  FollowingSessionsDto,
+} from '@pumas/shared-contracts';
+import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
+
+vi.mock('../push/send', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../push/send')>()),
+  drainOutbox: vi.fn(async () => ({
+    claimed: 0,
+    delivered: 0,
+    retried: 0,
+    abandoned: 0,
+  })),
+}));
+
+/** Club time is UTC+1 in December: 10:00 club time on 1 December. */
+const NOW = '2026-12-01T09:00:00.000Z';
+const LAUNCHED = '2026-11-28T18:00';
+/** Launch of the seeded series: their reminders are not due yet. */
+const SERIES_LAUNCHED = '2026-12-01T09:00';
+/** Starts on 5 December at 18:00: invited on 28 November with 7 days. */
+const E1_START = '2026-12-05T18:00';
+
+describe('évènements et présences', () => {
+  let h: SqliteHarness;
+
+  const as = async (
+    user: string,
+    method: string,
+    path: string,
+    body?: unknown,
+  ) => {
+    await h.loginAs(user);
+    return h.request(`/api${path}`, {
+      method,
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+    });
+  };
+
+  /** Hour after a `YYYY-MM-DDTHH:mm` start, like the harness seeds. */
+  const hourAfter = (startsAt: string) => {
+    const date = new Date(`${startsAt}:00Z`);
+    date.setUTCHours(date.getUTCHours() + 1);
+    return date.toISOString().slice(0, 16);
+  };
+  /** Full event body; unchanged fields match a seeded event of that start. */
+  const body = (over: Record<string, unknown> = {}) => {
+    const startsAt = (over['startsAt'] as string | undefined) ?? E1_START;
+    return {
+      teamId: 't1',
+      type: 'entrainement',
+      title: null,
+      startsAt,
+      endsAt: hourAfter(startsAt),
+      meetingAt: null,
+      location: null,
+      notes: null,
+      ...over,
+    };
+  };
+
+  const code = async (res: Response) =>
+    ((await res.json()) as { error: { code: string } }).error.code;
+  const rows = (eventId: string) =>
+    h.db
+      .prepare(
+        'SELECT user_id, status FROM event_invitees WHERE event_id = ? ORDER BY user_id',
+      )
+      .all(eventId)
+      .map((r) => [r['user_id'], r['status']]);
+  const column = (eventId: string, name: string) =>
+    (
+      h.db
+        .prepare(`SELECT ${name} AS v FROM events WHERE id = ?`)
+        .get(eventId) as { v: unknown } | undefined
+    )?.v;
+  const outbox = () =>
+    h
+      .outbox()
+      .map((o) => [o.userId, o.notification.type])
+      .sort();
+  const titles = () =>
+    h
+      .outbox()
+      .map((o) => [o.userId, o.notification.title])
+      .sort();
+  const clearOutbox = () => h.db.exec('DELETE FROM push_outbox');
+  const list = async (user: string) => {
+    const res = await as(user, 'GET', '/events?from=2026-12-01&to=2026-12-31');
+    expect(res.status).toBe(200);
+    const { events } = (await res.json()) as { events: EventListItemDto[] };
+    return new Map(events.map((i) => [i.event.id, i]));
+  };
+
+  /** Launched upcoming event of t1, team mode, reminder planned. */
+  const seedLaunched = (
+    id: string,
+    over: Partial<Parameters<SqliteHarness['seed']['event']>[0]> = {},
+  ) => {
+    const startsAt = over.startsAt ?? E1_START;
+    h.seed.event({
+      id,
+      teamId: 't1',
+      startsAt,
+      launchedAt: LAUNCHED,
+      reminderAt: reminderAt(LAUNCHED, startsAt),
+      ...over,
+    });
+  };
+  const seedSeries = (
+    seriesId: string,
+    dates: string[],
+    launched: boolean[],
+  ) => {
+    dates.forEach((date, i) => {
+      const startsAt = `${date}T18:00`;
+      if (launched[i])
+        seedLaunched(`${seriesId}-${i}`, {
+          startsAt,
+          seriesId,
+          launchedAt: SERIES_LAUNCHED,
+          reminderAt: reminderAt(SERIES_LAUNCHED, startsAt),
+        });
+      else
+        h.seed.event({
+          id: `${seriesId}-${i}`,
+          teamId: 't1',
+          startsAt,
+          seriesId,
+        });
+    });
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW));
+    h = await sqliteHarness();
+    h.seed.team('t1', 'U15');
+    h.seed.team('t2', 'U12');
+    h.seed.account({ id: 'coach', roles: ['coach'], coached: ['t1'] });
+    h.seed.account({ id: 'both', roles: ['coach'], coached: ['t1', 't2'] });
+    h.seed.account({ id: 'admin', roles: ['bureau-admin'] });
+    h.seed.account({ id: 'p1', roles: ['joueur'], played: ['t1'] });
+    h.seed.account({ id: 'p2', roles: ['joueur'], played: ['t1'] });
+    h.seed.account({ id: 'p3', roles: ['joueur'], played: ['t2'] });
+    h.seed.account({
+      id: 'kid',
+      email: null,
+      birthDate: '2014-01-01',
+      roles: ['joueur'],
+      played: ['t1'],
+    });
+    h.seed.account({ id: 'dad', roles: [] });
+    h.seed.link('kid', 'dad');
+    h.seed.account({
+      id: 'teen',
+      birthDate: '2011-01-01',
+      roles: ['joueur'],
+      played: ['t1'],
+    });
+    h.seed.account({ id: 'mom', roles: [] });
+    h.seed.link('teen', 'mom');
+    for (const id of [
+      'coach',
+      'both',
+      'admin',
+      'p1',
+      'p2',
+      'p3',
+      'dad',
+      'teen',
+      'mom',
+    ])
+      h.seed.subscription(id);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('lecture', () => {
+    it('la liste signale au joueur ce qui attend sa réponse', async () => {
+      seedLaunched('e1');
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+
+      const items = await list('p1');
+
+      expect(items.get('e1')?.attendance).toEqual({
+        tab: true,
+        answers: [{ userId: 'p1', status: null, canAnswer: true }],
+        hasStatuses: false,
+      });
+      // Not launched: no tab, nothing to answer (no summary at all for a
+      // caller who cannot edit the event).
+      expect(items.get('e2')?.attendance ?? null).toBeNull();
+    });
+
+    it('un parent voit l’évènement de son enfant avec accès sans pouvoir y répondre', async () => {
+      seedLaunched('e1');
+
+      expect((await list('mom')).get('e1')?.attendance).toEqual({
+        tab: true,
+        answers: [],
+        hasStatuses: false,
+      });
+      expect((await list('dad')).get('e1')?.attendance).toEqual({
+        tab: true,
+        answers: [{ userId: 'kid', status: null, canAnswer: true }],
+        hasStatuses: false,
+      });
+    });
+
+    it('un joueur non sélectionné consulte l’évènement sans onglet', async () => {
+      seedLaunched('e3', { mode: 'selection' });
+      h.seed.invitee('e3', 'p2');
+
+      const item = (await list('p1')).get('e3');
+      expect(item).toBeDefined();
+      expect(item?.attendance?.tab ?? false).toBe(false);
+
+      const res = await as('p1', 'GET', '/events/e3');
+      expect(res.status).toBe(200);
+      const one = (await res.json()) as EventListItemDto;
+      expect(one.attendance?.tab ?? false).toBe(false);
+    });
+
+    it('un bureau admin non coach reçoit le seul indicateur d’états', async () => {
+      seedLaunched('e1');
+      h.seed.invitee('e1', 'p1', 'present');
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+
+      const items = await list('admin');
+
+      expect(items.get('e1')?.attendance).toEqual({
+        tab: false,
+        answers: [],
+        hasStatuses: true,
+      });
+      expect(items.get('e2')?.attendance).toEqual({
+        tab: false,
+        answers: [],
+        hasStatuses: false,
+      });
+      const res = await as('admin', 'GET', '/events/e1');
+      expect(((await res.json()) as EventListItemDto).attendance).toEqual({
+        tab: false,
+        answers: [],
+        hasStatuses: true,
+      });
+    });
+  });
+
+  describe('création', () => {
+    it('créé à moins de N jours, l’évènement convoque aussitôt ; à plus de N jours, personne', async () => {
+      const soon = await as('coach', 'POST', '/events', body());
+      expect(soon.status).toBe(201);
+      await h.flush();
+      expect(outbox()).toEqual([
+        ['dad', 'convocation'],
+        ['p1', 'convocation'],
+        ['p2', 'convocation'],
+        ['teen', 'convocation'],
+      ]);
+
+      clearOutbox();
+      const later = await as(
+        'coach',
+        'POST',
+        '/events',
+        body({ startsAt: '2026-12-20T18:00' }),
+      );
+      expect(later.status).toBe(201);
+      await h.flush();
+      expect(outbox()).toEqual([]);
+    });
+
+    it('le créateur invité ne reçoit pas sa propre convocation', async () => {
+      h.seed.account({
+        id: 'cp',
+        roles: ['coach', 'joueur'],
+        coached: ['t1'],
+        played: ['t1'],
+      });
+      h.seed.subscription('cp');
+
+      expect((await as('cp', 'POST', '/events', body())).status).toBe(201);
+      await h.flush();
+
+      const recipients = outbox().map(([userId]) => userId);
+      expect(recipients).toContain('p1');
+      expect(recipients).not.toContain('cp');
+    });
+
+    it('un bureau admin non coach règle le délai mais pas la sélection', async () => {
+      const created = await as(
+        'admin',
+        'POST',
+        '/events',
+        body({ startsAt: '2026-12-20T18:00', inviteLeadDays: 3 }),
+      );
+      expect(created.status).toBe(201);
+      const { event } = (await created.json()) as { event: EventDto };
+      expect(event.invitation.leadDays).toBe(3);
+
+      const updated = await as(
+        'admin',
+        'PUT',
+        `/events/${event.id}`,
+        body({ startsAt: '2026-12-20T18:00', inviteLeadDays: 5 }),
+      );
+      expect(updated.status).toBe(200);
+      expect(
+        ((await updated.json()) as { event: EventDto }).event.invitation
+          .leadDays,
+      ).toBe(5);
+
+      const selection = await as(
+        'admin',
+        'POST',
+        '/events',
+        body({ inviteesMode: 'selection', inviteeIds: ['p1'] }),
+      );
+      expect(selection.status).toBe(403);
+      expect(await code(selection)).toBe('FORBIDDEN');
+      const mode = await as(
+        'admin',
+        'PUT',
+        `/events/${event.id}`,
+        body({ startsAt: '2026-12-20T18:00', inviteesMode: 'team' }),
+      );
+      expect(mode.status).toBe(403);
+      expect(await code(mode)).toBe('FORBIDDEN');
+    });
+
+    it('une sélection hors de l’équipe est refusée à la création', async () => {
+      const res = await as(
+        'coach',
+        'POST',
+        '/events',
+        body({ inviteesMode: 'selection', inviteeIds: ['p1', 'p3'] }),
+      );
+      expect(res.status).toBe(400);
+      expect(h.db.prepare('SELECT COUNT(*) AS n FROM events').get()).toEqual({
+        n: 0,
+      });
+    });
+
+    it('une série créée avec une sélection l’applique à chaque séance', async () => {
+      // Daily at 09:30 from 2 to 15 December, invited 8 days ahead: the
+      // sessions up to 9 December are already due.
+      const res = await as(
+        'coach',
+        'POST',
+        '/events/series',
+        body({
+          startsAt: '2026-12-02T09:30',
+          endsAt: '2026-12-02T10:30',
+          inviteLeadDays: 8,
+          inviteesMode: 'selection',
+          inviteeIds: ['p1', 'kid'],
+          weekdays: [0, 1, 2, 3, 4, 5, 6],
+          until: '2026-12-15',
+        }),
+      );
+      expect(res.status).toBe(201);
+
+      const perSession = h.db
+        .prepare(
+          `SELECT e.invitees_mode AS mode, group_concat(ei.user_id) AS ids
+           FROM events e LEFT JOIN event_invitees ei ON ei.event_id = e.id
+           GROUP BY e.id`,
+        )
+        .all()
+        .map((r) => [r['mode'], String(r['ids']).split(',').sort().join(',')]);
+      expect(perSession).toHaveLength(14);
+      expect(new Set(perSession.map((r) => r.join('|')))).toEqual(
+        new Set(['selection|kid,p1']),
+      );
+
+      await h.flush();
+      expect(titles()).toEqual([
+        ['dad', '8 convocations'],
+        ['p1', '8 convocations'],
+      ]);
+    });
+  });
+
+  describe('modification', () => {
+    it('reporter un évènement lancé notifie les invités et garde les réponses par défaut', async () => {
+      seedLaunched('e1');
+      h.seed.invitee('e1', 'p1', 'present');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({ startsAt: '2026-12-06T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['dad', 'evenement-modifie'],
+        ['p1', 'evenement-modifie'],
+        ['p2', 'evenement-modifie'],
+        ['teen', 'evenement-modifie'],
+      ]);
+      expect(rows('e1')).toEqual([['p1', 'present']]);
+      expect(column('e1', 'reminder_at')).toBe(
+        reminderAt(LAUNCHED, '2026-12-06T18:00'),
+      );
+      expect(column('e1', 'launched_at')).toBe(LAUNCHED);
+    });
+
+    it('reporter avec remise à zéro vide tous les états', async () => {
+      seedLaunched('e1');
+      h.db.exec(
+        `UPDATE events SET reminder_at = '2026-12-01T06:00', reminder_sent_at = '2026-12-01T06:00' WHERE id = 'e1'`,
+      );
+      h.seed.invitee('e1', 'p1', 'present');
+      h.seed.invitee('e1', 'p2', 'absent', true);
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({ startsAt: '2026-12-06T18:00', responses: 'reset' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(rows('e1')).toEqual([
+        ['p1', null],
+        ['p2', null],
+      ]);
+      expect(column('e1', 'reminder_at')).toBe('2026-12-01T06:00');
+      expect(column('e1', 'reminder_sent_at')).toBe('2026-12-01T06:00');
+      expect(outbox().every(([, type]) => type === 'evenement-modifie')).toBe(
+        true,
+      );
+    });
+
+    it('changer le titre, les notes ou privé ne notifie ni ne remet à zéro, même demandé', async () => {
+      seedLaunched('e1');
+      h.seed.invitee('e1', 'p1', 'present');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({
+          title: 'Séance vidéo',
+          notes: 'Salle B',
+          isPrivate: true,
+          responses: 'reset',
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([]);
+      expect(rows('e1')).toEqual([['p1', 'present']]);
+    });
+
+    it('avant le lancement ou après le début, une modification garde les états sans notifier', async () => {
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+      h.seed.invitee('e2', 'p1', 'present', true);
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('past', 'p1', 'absent', true);
+
+      const before = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({ startsAt: '2026-12-21T18:00', responses: 'reset' }),
+      );
+      const after = await as(
+        'coach',
+        'PUT',
+        '/events/past',
+        body({
+          startsAt: '2026-12-01T09:00',
+          location: 'Stade',
+          responses: 'reset',
+        }),
+      );
+      expect([before.status, after.status]).toEqual([200, 200]);
+      await h.flush();
+
+      expect(outbox()).toEqual([]);
+      expect(rows('e2')).toEqual([['p1', 'present']]);
+      expect(rows('past')).toEqual([['p1', 'absent']]);
+    });
+
+    it('ramener la date dans le passé avant le lancement : jamais lancé, figé', async () => {
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e2',
+        body({ startsAt: '2026-11-30T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('e2', 'launched_at')).toBeNull();
+      expect(column('e2', 'invitees_frozen_at')).not.toBeNull();
+      expect(outbox()).toEqual([]);
+    });
+
+    it('changer d’équipe un évènement lancé : anciens prévenus, nouveaux convoqués, états effacés, mode équipe', async () => {
+      seedLaunched('e1', { mode: 'selection' });
+      h.seed.invitee('e1', 'p1', 'present');
+      h.seed.invitee('e1', 'p2', 'absent');
+
+      const res = await as('both', 'PUT', '/events/e1', body({ teamId: 't2' }));
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['p1', 'convocation-retiree'],
+        ['p2', 'convocation-retiree'],
+        ['p3', 'convocation'],
+      ]);
+      const bodies = new Map(
+        h.outbox().map((o) => [o.userId, o.notification.body]),
+      );
+      expect(bodies.get('p1')).toContain('U15');
+      expect(bodies.get('p3')).toContain('U12');
+      expect(rows('e1')).toEqual([]);
+      expect(column('e1', 'invitees_mode')).toBe('team');
+    });
+
+    it('changer d’équipe un évènement commencé : figé sur la nouvelle équipe, sans notification', async () => {
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+        frozenAt: '2026-12-01T09:00',
+      });
+      h.seed.invitee('past', 'p1', 'present');
+      h.seed.invitee('past', 'p2');
+
+      const res = await as(
+        'both',
+        'PUT',
+        '/events/past',
+        body({ teamId: 't2', startsAt: '2026-12-01T09:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(rows('past')).toEqual([['p3', null]]);
+      expect(column('past', 'invitees_frozen_at')).not.toBeNull();
+      expect(outbox()).toEqual([]);
+    });
+  });
+
+  describe('suppression', () => {
+    it('supprimer un évènement lancé à venir notifie les invités ; un évènement non lancé ou passé, personne', async () => {
+      seedLaunched('e1');
+      h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-12-20T18:00' });
+      seedLaunched('past', {
+        startsAt: '2026-12-01T09:00',
+        launchedAt: '2026-11-24T09:00',
+      });
+
+      expect((await as('coach', 'DELETE', '/events/e2')).status).toBe(204);
+      expect((await as('coach', 'DELETE', '/events/past')).status).toBe(204);
+      await h.flush();
+      expect(outbox()).toEqual([]);
+
+      expect((await as('coach', 'DELETE', '/events/e1')).status).toBe(204);
+      await h.flush();
+      expect(outbox()).toEqual([
+        ['dad', 'evenement-annule'],
+        ['p1', 'evenement-annule'],
+        ['p2', 'evenement-annule'],
+        ['teen', 'evenement-annule'],
+      ]);
+    });
+  });
+
+  describe('séries', () => {
+    const DATES = ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
+
+    it('cette séance et les suivantes : un seul choix, une notification par destinataire', async () => {
+      seedSeries('s1', DATES, [true, true, true, true]);
+      DATES.forEach((_, i) => h.seed.invitee(`s1-${i}`, 'p1', 'present'));
+      h.seed.invitee('s1-0', 'p2', 'absent');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/s1-0/suivantes',
+        body({
+          startsAt: '2026-12-02T19:00',
+          endsAt: '2026-12-02T20:00',
+          isPrivate: false,
+          responses: 'reset',
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { count: number }).count).toBe(4);
+      await h.flush();
+
+      expect(titles()).toEqual([
+        ['dad', '4 évènements modifiés'],
+        ['p1', '4 évènements modifiés'],
+        ['p2', '4 évènements modifiés'],
+        ['teen', '4 évènements modifiés'],
+      ]);
+      expect(
+        h.db
+          .prepare(
+            'SELECT COUNT(*) AS n FROM event_invitees WHERE status IS NOT NULL',
+          )
+          .get(),
+      ).toEqual({ n: 0 });
+      expect(column('s1-1', 'reminder_at')).toBe(
+        reminderAt(SERIES_LAUNCHED, '2026-12-03T19:00'),
+      );
+    });
+
+    it('cette séance et les suivantes applique délai, mode et sélection aux seules séances non lancées', async () => {
+      seedSeries(
+        's2',
+        ['2026-12-03', '2026-12-17', '2026-12-24'],
+        [true, false, false],
+      );
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/s2-0/suivantes',
+        body({
+          startsAt: '2026-12-03T18:00',
+          isPrivate: false,
+          inviteLeadDays: 3,
+          inviteesMode: 'selection',
+          inviteeIds: ['p1'],
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(column('s2-0', 'invite_lead_days')).toBe(7);
+      expect(column('s2-0', 'invitees_mode')).toBe('team');
+      expect(rows('s2-0')).toEqual([]);
+      for (const id of ['s2-1', 's2-2']) {
+        expect(column(id, 'invite_lead_days')).toBe(3);
+        expect(column(id, 'invitees_mode')).toBe('selection');
+        expect(rows(id)).toEqual([['p1', null]]);
+      }
+      expect(column('s2-1', 'invite_at')).toBe('2026-12-14T18:00');
+      expect(outbox()).toEqual([]);
+    });
+
+    it('une sélection de séances par un non-coach est refusée', async () => {
+      seedSeries('s2', ['2026-12-17', '2026-12-24'], [false, false]);
+
+      const res = await as(
+        'admin',
+        'PUT',
+        '/events/s2-0/suivantes',
+        body({
+          startsAt: '2026-12-17T18:00',
+          isPrivate: false,
+          inviteesMode: 'selection',
+          inviteeIds: ['p1'],
+        }),
+      );
+      expect(res.status).toBe(403);
+      expect(column('s2-0', 'invitees_mode')).toBe('team');
+    });
+
+    it('supprimer plusieurs séances notifie une fois', async () => {
+      seedSeries('s3', DATES.slice(0, 3), [true, true, true]);
+
+      const res = await as('coach', 'DELETE', '/events/s3-0/suivantes');
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(titles()).toEqual([
+        ['dad', '3 évènements annulés'],
+        ['p1', '3 évènements annulés'],
+        ['p2', '3 évènements annulés'],
+        ['teen', '3 évènements annulés'],
+      ]);
+    });
+
+    it('/suivantes annonce si des réponses sont en jeu', async () => {
+      seedSeries('s4', ['2026-12-03', '2026-12-20'], [true, false]);
+      h.seed.invitee('s4-1', 'p1', 'present', true);
+      const following = async () =>
+        (await (
+          await as('coach', 'GET', '/events/s4-0/suivantes')
+        ).json()) as FollowingSessionsDto;
+
+      expect((await following()).hasStatuses).toBe(false);
+      h.seed.invitee('s4-0', 'p2', 'present');
+      expect(await following()).toEqual({
+        count: 2,
+        firstStartsAt: '2026-12-03T18:00',
+        lastStartsAt: '2026-12-20T18:00',
+        hasStatuses: true,
+      });
+    });
+
+    it('une modification de série tient sous 50 requêtes', async () => {
+      const ids: string[] = [];
+      for (let i = 1; i <= 30; i += 1) {
+        const id = `q${String(i).padStart(2, '0')}`;
+        ids.push(id);
+        h.seed.account({ id, roles: ['joueur'], played: ['t1'] });
+        h.seed.subscription(id);
+      }
+      const start = Date.UTC(2026, 11, 2);
+      for (let day = 0; day < 367; day += 1) {
+        const date = new Date(start + day * 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+        seedLaunched(`big-${day}`, {
+          startsAt: `${date}T18:00`,
+          seriesId: 'big',
+          launchedAt: SERIES_LAUNCHED,
+          reminderAt: reminderAt(SERIES_LAUNCHED, `${date}T18:00`),
+        });
+        h.seed.invitee(`big-${day}`, 'q01', 'present');
+      }
+      await h.loginAs('coach');
+      const prepare = vi.spyOn(h.env.DB, 'prepare');
+
+      const res = await h.request('/api/events/big-0/suivantes', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          body({
+            startsAt: '2026-12-02T19:00',
+            endsAt: '2026-12-02T20:00',
+            isPrivate: false,
+            responses: 'reset',
+            inviteesMode: 'selection',
+            inviteeIds: ids,
+          }),
+        ),
+      });
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(prepare.mock.calls.length).toBeLessThan(50);
+      expect(titles().find(([userId]) => userId === 'q01')).toEqual([
+        'q01',
+        '367 évènements modifiés',
+      ]);
+    });
+  });
+});

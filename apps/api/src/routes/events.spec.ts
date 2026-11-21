@@ -30,6 +30,20 @@ vi.mock('../evenements/pending-match-notification', () => ({
 vi.mock('../evenements/match-open-notification', () => ({
   notifyEligibleOfficialsOfOpenMatch: vi.fn().mockResolvedValue(undefined),
 }));
+// The attendance side effects run on real SQLite (`events-attendance.spec.ts`).
+vi.mock('../attendance/attendance-notifications', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../attendance/attendance-notifications')
+  >()),
+  sendAttendanceNotifications: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../attendance/attendance-schedule', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../attendance/attendance-schedule')
+  >()),
+  runAttendancePass: vi.fn().mockResolvedValue(undefined),
+  setReminders: vi.fn().mockResolvedValue(undefined),
+}));
 const TEAM_INVITATION = { leadDays: 7, mode: 'team', inviteeIds: [] } as const;
 
 const pendingMock = vi.mocked(notifyOfficialsAdminsOfPendingMatch);
@@ -2206,6 +2220,7 @@ describe('/events/:id/suivantes', () => {
       count: 2,
       firstStartsAt: '2099-09-09T18:00',
       lastStartsAt: '2099-09-16T18:00',
+      hasStatuses: false,
     });
   });
 
@@ -2376,12 +2391,12 @@ describe('évènements ouverts aux joueurs et aux parents (lecture seule)', () =
     );
     const training = await h.events.create(
       { ...INPUT, teamId: 't1', isPrivate: true, ...FUTURE },
-      undefined,
+      null,
       TEAM_INVITATION,
     );
     const other = await h.events.create(
       { ...INPUT, teamId: 't2', ...FUTURE },
-      undefined,
+      null,
       TEAM_INVITATION,
     );
     return { match, training, other };
@@ -2409,6 +2424,44 @@ describe('évènements ouverts aux joueurs et aux parents (lecture seule)', () =
       expect(item.editable).toBe(false);
       expect(item.officials).toBeNull();
     }
+  });
+
+  it('le résumé des présences : sans onglet ni droit, rien ; le coach de l’équipe a l’onglet', async () => {
+    const h = harness();
+    const { training } = await seedTeamEvents(h);
+    h.db.events
+      .filter((e) => e.id === training.id)
+      .forEach((e) => {
+        e.launched_at = '2099-09-20T18:00';
+      });
+    const player = await loginPlayer(h);
+    h.db.eventInvitees.push({
+      event_id: training.id,
+      user_id: h.db.users.find((u) => u.email === 'j@x.fr')?.id ?? '',
+      status: 'present',
+      set_by_coach: 0,
+      updated_at: '',
+    });
+    const seen = await body<{ events: EventListItemDto[] }>(
+      await player(WINDOW_2099),
+    );
+    const byId = new Map(seen.events.map((i) => [i.event.id, i.attendance]));
+    expect(byId.get(training.id)).toMatchObject({
+      tab: true,
+      answers: [{ status: 'present', canAnswer: true }],
+      hasStatuses: false,
+    });
+    expect([...byId.values()].filter((a) => a === null)).toHaveLength(1);
+
+    const coach = await loginAs(h, 'c@x.fr', ['coach'], ['t1']);
+    const one = await body<EventListItemDto>(
+      await coach(`/api/events/${training.id}`),
+    );
+    expect(one.attendance).toEqual({
+      tab: true,
+      answers: [],
+      hasStatuses: true,
+    });
   });
 
   it('un parent sans rôle d’un enfant joueur lit les évènements de l’équipe de l’enfant', async () => {
@@ -2505,7 +2558,7 @@ describe('évènements ouverts aux joueurs et aux parents (lecture seule)', () =
     expect((await cli(`/api/events/${match.id}/officiels`)).status).toBe(200);
   });
 
-  it('un coach non joueur ne voit rien de plus ; le filtre teamId accepte une équipe jouée', async () => {
+  it('le filtre teamId d’un joueur accepte son équipe et refuse les autres', async () => {
     const h = harness();
     await seedTeamEvents(h);
     const player = await loginPlayer(h);

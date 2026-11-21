@@ -392,11 +392,16 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
       const seriesId = await threeWednesdays();
 
       expect(
-        await events.followingSessions(seriesId, '2026-09-09T18:00'),
+        await events.followingSessions(
+          seriesId,
+          '2026-09-09T18:00',
+          '2026-09-01T10:00',
+        ),
       ).toEqual({
         count: 2,
         firstStartsAt: '2026-09-09T18:00',
         lastStartsAt: '2026-09-16T18:00',
+        hasStatuses: false,
       });
     });
   });
@@ -595,6 +600,40 @@ describe('séries d’entraînements — requêtes réelles sur les migrations r
           { status: null, set_by_coach: 0 },
           { status: null, set_by_coach: 0 },
         ]);
+      });
+
+      it('une passe glissée entre la lecture et l’écriture garde son lancement, sa relance et son gel', async () => {
+        const id = await seeded();
+        const real = asD1(db);
+        const racing = {
+          prepare: (sql: string) => {
+            if (sql.startsWith('UPDATE events SET team_id'))
+              db.prepare(
+                "UPDATE events SET launched_at = '2026-08-26T18:00', reminder_at = '2026-08-29T06:00', invitees_frozen_at = '2026-08-26T18:00' WHERE id = ?",
+              ).run(id);
+            return real.prepare(sql);
+          },
+          batch: real.batch.bind(real),
+        } as unknown as D1Database;
+
+        const updated = await new EventRepository(racing).update(
+          id,
+          {
+            ...INPUT,
+            startsAt: '2026-09-09T18:00',
+            endsAt: '2026-09-09T19:00',
+          },
+          null,
+          { leadDays: 5, resetResponses: false },
+        );
+
+        expect(updated?.invitation).toMatchObject({
+          leadDays: 7,
+          inviteAt: inviteAt('2026-09-02T18:00', 7),
+          launchedAt: '2026-08-26T18:00',
+          reminderAt: '2026-08-29T06:00',
+          frozenAt: '2026-08-26T18:00',
+        });
       });
 
       it('sans remise à zéro, les états sont gardés et le délai change', async () => {
