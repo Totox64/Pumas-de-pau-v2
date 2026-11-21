@@ -80,12 +80,18 @@ WHERE e.team_id IN (SELECT value FROM json_each(?))
   AND e.starts_at <= ? AND e.starts_at >= ? AND e.starts_at <= ?
 GROUP BY e.team_id, e.type, ei.user_id`;
 
+/**
+ * Header counts: the countable events of the team (started, frozen, in the
+ * period, with at least one invitee row). An event frozen without any row,
+ * like those frozen empty by the migration, stays out of the rates.
+ */
 const EVENT_COUNTS = `
 SELECT e.team_id, e.type, COUNT(*) AS counted
 FROM events e
 WHERE e.team_id IN (SELECT value FROM json_each(?))
   AND e.invitees_frozen_at IS NOT NULL
   AND e.starts_at <= ? AND e.starts_at >= ? AND e.starts_at <= ?
+  AND EXISTS (SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id)
 GROUP BY e.team_id, e.type`;
 
 const ZERO: AttendanceCountsDto = {

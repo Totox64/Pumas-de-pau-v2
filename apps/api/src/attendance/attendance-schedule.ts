@@ -8,6 +8,7 @@ import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
 import {
+  errorKind,
   eventRefs,
   sendAttendanceNotifications,
   type AttendanceDelivery,
@@ -87,10 +88,14 @@ WHERE id IN (
   ORDER BY reminder_at, id LIMIT ?)
 RETURNING id, team_id, type, starts_at`;
 
+/** A `sentAt` marks a reminder already settled; an already sent one is kept. */
 const SET_REMINDERS = `
 UPDATE events SET reminder_at = (
-  SELECT json_extract(value, '$.reminderAt') FROM json_each(?)
-  WHERE json_extract(value, '$.id') = events.id)
+    SELECT json_extract(value, '$.reminderAt') FROM json_each(?)
+    WHERE json_extract(value, '$.id') = events.id),
+  reminder_sent_at = COALESCE(reminder_sent_at, (
+    SELECT json_extract(value, '$.sentAt') FROM json_each(?)
+    WHERE json_extract(value, '$.id') = events.id))
 WHERE id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`;
 
 function toDueEvents(rows: readonly DueEventRow[]): DueEvent[] {
@@ -169,7 +174,10 @@ export async function claimLaunches(
       })),
     );
   } catch (cause) {
-    console.error('passe-presences: relances non programmées', cause);
+    console.error(
+      'passe-presences: relances non programmées',
+      errorKind(cause),
+    );
   }
   return launched;
 }
@@ -187,27 +195,41 @@ export async function claimReminders(
   return toDueEvents(results).filter((e) => e.startsAt > nowLocal);
 }
 
-/** One statement mapping each id to its reminder (JSON parameter). */
+/** One statement mapping each id to its reminder, and its settled instant when given (JSON parameter). */
 export async function setReminders(
   db: D1Database,
-  items: readonly { id: string; reminderAt: string | null }[],
+  items: readonly {
+    id: string;
+    reminderAt: string | null;
+    sentAt?: string | null;
+  }[],
 ): Promise<void> {
   if (items.length === 0) return;
   const json = JSON.stringify(items);
-  await db.prepare(SET_REMINDERS).bind(json, json).run();
+  await db.prepare(SET_REMINDERS).bind(json, json, json).run();
 }
 
-/** Freeze, launch, remind, notify. Never rejects. */
+/** The account whose gesture runs the pass, and the events that gesture wrote. */
+export interface PassActor {
+  readonly id: string;
+  readonly eventIds: ReadonlySet<string>;
+}
+
+/**
+ * Freeze, launch, remind, notify. The actor is spared only the notices about
+ * the events they wrote, not those of unrelated events due in the same pass.
+ * Never rejects.
+ */
 export async function runAttendancePass(
   env: Bindings,
-  options: { now?: Date; actorId?: string; drain?: boolean } = {},
+  options: { now?: Date; actor?: PassActor; drain?: boolean } = {},
 ): Promise<void> {
   const nowLocal = clubNow(options.now ?? new Date());
   // A failing freeze must not hold back launches and reminders.
   try {
     await freezeStarted(env.DB, nowLocal);
   } catch (cause) {
-    console.error('passe-presences: gel en échec', cause);
+    console.error('passe-presences: gel en échec', errorKind(cause));
   }
   try {
     const launched = await claimLaunches(env.DB, nowLocal);
@@ -239,10 +261,11 @@ export async function runAttendancePass(
       },
     );
     await sendAttendanceNotifications(env, deliveries, {
-      actorId: options.actorId,
+      actorId: options.actor?.id,
+      actorEventIds: options.actor?.eventIds ?? new Set(),
       drain: options.drain,
     });
   } catch (cause) {
-    console.error('passe-presences: échec', cause);
+    console.error('passe-presences: échec', errorKind(cause));
   }
 }

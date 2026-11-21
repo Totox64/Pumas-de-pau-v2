@@ -6,6 +6,7 @@ import {
   attendanceSubjects,
   buildAttendance,
   buildAttendanceSummary,
+  buildTeamPlayers,
   canAnswer,
   seesAttendance,
 } from './attendance-access';
@@ -285,6 +286,34 @@ describe('détail', () => {
         false,
         false,
         NOW,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('joueurs d’une équipe', () => {
+  const PLAYERS = [
+    { userId: 'p1', firstName: 'Ana', lastName: 'Ruiz' },
+    { userId: 'p2', firstName: 'Léo', lastName: 'Durand' },
+  ];
+
+  it('le coach de l’équipe reçoit les seuls identifiant, prénom et nom', () => {
+    const coach = access({ coachedTeamIds: new Set(['T1']) });
+    const rows = PLAYERS.map((p) => ({ ...p, birthDate: '2010-01-01' }));
+
+    expect(buildTeamPlayers(coach, 'T1', rows)).toEqual(PLAYERS);
+  });
+
+  it('un joueur, un bureau admin ou le coach d’une autre équipe ne reçoit rien', () => {
+    expect(buildTeamPlayers(access(), 'T1', PLAYERS)).toBeNull();
+    expect(
+      buildTeamPlayers(access({ teamScope: new Set(['T1']) }), 'T1', PLAYERS),
+    ).toBeNull();
+    expect(
+      buildTeamPlayers(
+        access({ coachedTeamIds: new Set(['T2']) }),
+        'T1',
+        PLAYERS,
       ),
     ).toBeNull();
   });

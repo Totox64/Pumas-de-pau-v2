@@ -718,6 +718,17 @@ export class FakeStatement {
     // ── attendance reads of the event routes ─────────────────────────────
     if (
       sql.startsWith(
+        'SELECT id FROM events WHERE series_id = ? AND starts_at >= ?',
+      )
+    ) {
+      const [seriesId, from] = a as [string, string];
+      const rows = db.events
+        .filter((r) => r.series_id === seriesId && r.starts_at >= from)
+        .map((r) => ({ id: r.id }));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
         'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ?',
       )
     ) {
@@ -1814,6 +1825,8 @@ export class FakeStatement {
         invitedAt,
         readLaunchedAt,
         reminderAt,
+        ,
+        reminderSentAt,
         mode,
         teamChanged,
         id,
@@ -1830,6 +1843,8 @@ export class FakeStatement {
         string | null,
         number,
         string,
+        string | null,
+        string | null,
         string | null,
         string | null,
         string,
@@ -1853,8 +1868,10 @@ export class FakeStatement {
           row.invite_lead_days = leadDays;
           row.invite_at = invitedAt;
         }
-        if (launchedAt === readLaunchedAt && row.reminder_sent_at == null)
+        if (launchedAt === readLaunchedAt && row.reminder_sent_at == null) {
           row.reminder_at = reminderAt;
+          row.reminder_sent_at = reminderSentAt;
+        }
         row.invitees_mode = mode;
         if (teamChanged === 1) row.invitees_frozen_at = null;
         row.updated_at = ts;

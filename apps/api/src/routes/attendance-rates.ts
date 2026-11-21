@@ -4,6 +4,7 @@ import {
   EVENT_WINDOW_MAX_DAYS,
   clubNow,
   validLocalDate,
+  windowDays,
 } from '@pumas/shared-contracts';
 import type { AttendanceRatesResponse } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
@@ -11,7 +12,6 @@ import { error } from '../http/responses';
 import { requireAuth } from '../middleware/auth';
 import { loadRates, rateScopes } from '../attendance/rates';
 import { resolveAccess } from '../evenements/scope';
-import { windowDays } from './events';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 
 /** Attendance rates (DF-022): open to any role, the scope decides what is read. */

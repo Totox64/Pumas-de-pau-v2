@@ -177,6 +177,44 @@ describe('AttendanceRepository — SQL réel sur les migrations réelles', () =>
     ]);
   });
 
+  it('answerAsInvitee écrit la réponse d’un invité de la liste vivante ou des lignes', async () => {
+    account('a', { played: ['t1'] });
+    account('b', { played: ['t1'] });
+    event('e1');
+    event('e2', { mode: 'selection' });
+    invitee('e2', 'b', null);
+
+    expect(await repo.answerAsInvitee('e1', 'a', 'present')).toBe(true);
+    expect(await repo.answerAsInvitee('e2', 'b', 'absent')).toBe(true);
+    expect(await repo.answerAsInvitee('e1', 'a', 'absent')).toBe(true);
+
+    expect(rowsOfEvent('e1')).toEqual([
+      { user_id: 'a', status: 'absent', set_by_coach: 0 },
+    ]);
+    expect(rowsOfEvent('e2')).toEqual([
+      { user_id: 'b', status: 'absent', set_by_coach: 0 },
+    ]);
+  });
+
+  it('answerAsInvitee ne recrée pas la ligne d’un invité retiré entre-temps', async () => {
+    account('a', { played: ['t1'] });
+    account('gone', { played: ['t2'] });
+    account('former', { roles: [], played: ['t1'] });
+    event('e1');
+    event('e2', { mode: 'selection' });
+    event('e3', { frozen: '2030-05-01T18:00' });
+
+    expect(await repo.answerAsInvitee('e2', 'a', 'present')).toBe(false);
+    expect(await repo.answerAsInvitee('e1', 'gone', 'present')).toBe(false);
+    expect(await repo.answerAsInvitee('e1', 'former', 'present')).toBe(false);
+    expect(await repo.answerAsInvitee('e3', 'a', 'present')).toBe(false);
+    expect(await repo.answerAsInvitee('missing', 'a', 'present')).toBe(false);
+
+    expect(
+      db.prepare('SELECT COUNT(*) AS n FROM event_invitees').get(),
+    ).toEqual({ n: 0 });
+  });
+
   it('retirer un invité de la sélection efface son état', async () => {
     account('a');
     account('b');

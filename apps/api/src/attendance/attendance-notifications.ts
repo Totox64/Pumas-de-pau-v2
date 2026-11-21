@@ -32,8 +32,26 @@ export interface AttendanceDelivery {
   readonly inviteeIds: readonly string[];
 }
 
+/** Error class only, for the logs: a raw cause may quote account or event ids (RGPD). */
+export const errorKind = (cause: unknown): string =>
+  cause instanceof Error ? cause.name : typeof cause;
+
 /** Window between two withdrawal notifications about the same event. */
 export const WITHDRAWAL_MIN_INTERVAL_MS = 10 * 60 * 1000;
+
+/**
+ * Most relevant first, when one recipient gets several notices about ONE
+ * event (a parent whose children enter, stay or leave): cancelled beats
+ * everything, then what asks for an answer, then the change, then the
+ * withdrawal (another child may still be invited).
+ */
+const NOTICE_PRIORITY: readonly AttendanceNotice[] = [
+  'annule',
+  'convocation',
+  'relance',
+  'modifie',
+  'retiree',
+];
 
 const typeLabel = (type: EventType): string =>
   type === 'match' ? 'Match' : 'Entraînement';
@@ -168,13 +186,20 @@ export async function eventRefs(
 
 /**
  * Invitees without access are replaced by each of their parents (effective
- * link); one notification per recipient; the actor gets none, even as a
- * parent. Two reads at most, one INSERT, then one drain when `drain`.
+ * link); one notification per recipient, where an event counts once (its most
+ * relevant notice, `NOTICE_PRIORITY`); the actor gets none, even as a
+ * parent: about every delivery, or only about `actorEventIds` when given (the
+ * events their own gesture wrote). Two reads at most, one INSERT, then one
+ * drain when `drain`.
  */
 export async function sendAttendanceNotifications(
   env: Bindings,
   deliveries: readonly AttendanceDelivery[],
-  options: { actorId?: string; drain?: boolean } = {},
+  options: {
+    actorId?: string;
+    actorEventIds?: ReadonlySet<string>;
+    drain?: boolean;
+  } = {},
 ): Promise<void> {
   try {
     const inviteeIds = [...new Set(deliveries.flatMap((d) => d.inviteeIds))];
@@ -210,6 +235,11 @@ export async function sendAttendanceNotifications(
       Map<string, { notice: AttendanceNotice; event: EventRef }>
     >();
     for (const { notice, event, inviteeIds: ids } of deliveries) {
+      const actorId =
+        options.actorEventIds === undefined ||
+        options.actorEventIds.has(event.id)
+          ? options.actorId
+          : undefined;
       for (const id of ids) {
         const targets =
           hasAccess.get(id) === true
@@ -218,9 +248,16 @@ export async function sendAttendanceNotifications(
               ? (parents.get(id) ?? [])
               : [];
         for (const target of targets) {
-          if (target === options.actorId) continue;
+          if (target === actorId) continue;
+          // An event counts once per recipient: its most relevant notice.
           const items = perRecipient.get(target) ?? new Map();
-          items.set(`${notice}:${event.id}`, { notice, event });
+          const kept = items.get(event.id);
+          if (
+            kept === undefined ||
+            NOTICE_PRIORITY.indexOf(notice) <
+              NOTICE_PRIORITY.indexOf(kept.notice)
+          )
+            items.set(event.id, { notice, event });
           perRecipient.set(target, items);
         }
       }
@@ -240,10 +277,6 @@ export async function sendAttendanceNotifications(
     console.error('push-presences: envoi en échec', errorKind(cause));
   }
 }
-
-/** Error class only: a raw cause may quote account or event ids (RGPD). */
-const errorKind = (cause: unknown): string =>
-  cause instanceof Error ? cause.name : typeof cause;
 
 /**
  * A guest turned absent: the coaches of the team (role coach and team among

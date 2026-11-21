@@ -43,6 +43,30 @@ describe('délai et échéance d’invitation d’un évènement', () => {
     expect(next.reminderAt).toBe('2026-11-28T14:00');
   });
 
+  it('un report notifié qui rend la relance échue la solde à l’instant de l’avis', () => {
+    const launched = {
+      ...plannedInvitation('2026-12-12T14:00'),
+      launchedAt: '2026-11-21T14:00',
+      reminderAt: '2026-12-01T02:00',
+    };
+    const NOTIFIED = '2026-11-29T10:00';
+
+    expect(
+      nextInvitation(launched, '2026-12-05T14:00', undefined, false, NOTIFIED),
+    ).toMatchObject({
+      reminderAt: '2026-11-28T14:00',
+      reminderSentAt: NOTIFIED,
+    });
+    expect(
+      nextInvitation(launched, '2026-12-12T14:00', undefined, false, NOTIFIED)
+        .reminderSentAt,
+    ).toBeNull();
+    expect(
+      nextInvitation(launched, '2026-12-05T14:00', undefined, false)
+        .reminderSentAt,
+    ).toBeNull();
+  });
+
   it('une relance déjà partie ne se reprogramme pas', () => {
     const sent = {
       ...plannedInvitation('2026-12-12T14:00'),

@@ -85,6 +85,28 @@ ON CONFLICT (event_id, user_id) DO UPDATE SET
   set_by_coach = excluded.set_by_coach,
   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 
+/**
+ * A guest's answer, written only while the target is still invited (the rule
+ * of `isInvited`: live team list while `team` and not frozen, else a row): a
+ * coach removing the guest between the read and the write wins, the row is
+ * never recreated.
+ */
+const ANSWER_AS_INVITEE = `
+INSERT INTO event_invitees (event_id, user_id, status, set_by_coach)
+SELECT e.id, ?, ?, 0 FROM events e
+WHERE e.id = ? AND CASE
+  WHEN e.invitees_mode = 'team' AND e.invitees_frozen_at IS NULL THEN EXISTS (
+    SELECT 1 FROM user_played_teams upt
+    JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+    WHERE upt.team_id = e.team_id AND upt.user_id = ?)
+  ELSE EXISTS (
+    SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.user_id = ?)
+END
+ON CONFLICT (event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  set_by_coach = 0,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
 const SET_MODE = 'UPDATE events SET invitees_mode = ? WHERE id = ?';
 const DELETE_EMPTY_ROWS =
   'DELETE FROM event_invitees WHERE event_id = ? AND status IS NULL';
@@ -126,7 +148,9 @@ ORDER BY starts_at, id LIMIT ?`;
 /**
  * SQL of `event_invitees` and of the team players. Every method is ONE
  * statement (a batch for the two `replace*` methods): free tier, DT-002.
- * These statements run on real SQLite only (`attendance-sql.spec.ts`).
+ * Tested on real SQLite (`attendance-sql.spec.ts`); the fake D1 of
+ * `testing/fake-bindings.ts` also mirrors `ROWS_OF_EVENT`, `ROWS_OF_WINDOW`
+ * and `EVENTS_WITH_STATUSES`, read by `routes/events.spec.ts`.
  */
 export class AttendanceRepository {
   constructor(private readonly db: D1Database) {}
@@ -215,6 +239,19 @@ export class AttendanceRepository {
       .prepare(SET_STATUS)
       .bind(eventId, userId, status, byCoach ? 1 : 0)
       .run();
+  }
+
+  /** The answer of a guest (no coach mark); `false` when no longer invited, nothing written. */
+  async answerAsInvitee(
+    eventId: string,
+    userId: string,
+    status: AttendanceStatus,
+  ): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(ANSWER_AS_INVITEE)
+      .bind(userId, status, eventId, userId, userId)
+      .run();
+    return meta.changes > 0;
   }
 
   /**

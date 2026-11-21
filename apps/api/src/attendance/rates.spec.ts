@@ -100,6 +100,17 @@ describe('loadRates — SQL réel', () => {
     expect((await ann()).training.counted).toBe(1);
   });
 
+  it('l’en-tête ne compte pas un évènement figé sans invité (figé par la migration)', async () => {
+    frozenEvent('e1', '2026-10-01T18:00', 'entrainement', { p1: 'present' });
+    frozenEvent('legacy', '2026-10-02T18:00', 'entrainement', {});
+    frozenEvent('legacy-match', '2026-10-03T18:00', 'match', {});
+
+    const [team] = await rates(all);
+
+    expect(team.trainings).toBe(1);
+    expect(team.matches).toBe(0);
+  });
+
   it('compte un évènement du dernier jour de la période, pas du lendemain', async () => {
     frozenEvent('e1', '2026-10-31T23:30', 'entrainement', { p1: 'present' });
     frozenEvent('e2', '2026-11-01T00:00', 'entrainement', { p1: 'present' });

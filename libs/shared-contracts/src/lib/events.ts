@@ -131,6 +131,17 @@ export const EVENT_TEXT_MAX = {
  */
 export const EVENT_WINDOW_MAX_DAYS = 400;
 
+/** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
+export function windowDays(from: string, to: string): number {
+  const utcMs = (d: string) =>
+    Date.UTC(
+      Number(d.slice(0, 4)),
+      Number(d.slice(5, 7)) - 1,
+      Number(d.slice(8, 10)),
+    );
+  return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
+}
+
 interface EventInputBase {
   readonly teamId: string;
   readonly title: string | null;

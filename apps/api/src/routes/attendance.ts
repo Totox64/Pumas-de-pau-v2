@@ -22,12 +22,14 @@ import {
   attendanceSubjects,
   buildAttendance,
   buildAttendanceSummary,
+  buildTeamPlayers,
   isTeamCoach,
   seesAttendance,
   type StatusRows,
 } from '../attendance/attendance-access';
 import { AttendanceRepository } from '../attendance/attendance-repository';
 import {
+  errorKind,
   eventRefs,
   notifyWithdrawal,
 } from '../attendance/attendance-notifications';
@@ -57,6 +59,9 @@ interface VisibleEvent {
 
 const notFound = (c: Context<AppEnv>): Response =>
   error(c, 404, EVENT_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
+
+const notInvited = (c: Context<AppEnv>): Response =>
+  error(c, 409, EVENT_ERROR_CODES.NOT_INVITED, 'Ce compte n’est pas invité.');
 
 const forbidden = (c: Context<AppEnv>, message: string): Response =>
   error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, message);
@@ -131,7 +136,7 @@ async function withdrawal(
     const [ref] = await eventRefs(env.DB, [event]);
     await notifyWithdrawal(env, ref, actorId);
   } catch (cause) {
-    console.error('push-desistement: envoi en échec', cause);
+    console.error('push-desistement: envoi en échec', errorKind(cause));
   }
 }
 
@@ -143,11 +148,13 @@ export const attendanceRoute = new Hono<AppEnv>()
       c.get('session'),
       EffectiveDiplomas.lazy(c.env.DB),
     );
-    if (!isTeamCoach(access, teamId))
-      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
-    const players = await new AttendanceRepository(c.env.DB).teamPlayers(
+    const players = buildTeamPlayers(
+      access,
       teamId,
+      await new AttendanceRepository(c.env.DB).teamPlayers(teamId),
     );
+    if (players === null)
+      return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     return c.json({ players });
   })
   .get('/events/:id/presences', requireAuth, async (c) => {
@@ -197,20 +204,15 @@ export const attendanceRoute = new Hono<AppEnv>()
           'L’évènement a commencé.',
         );
       case 'NOT_INVITED':
-        return error(
-          c,
-          409,
-          EVENT_ERROR_CODES.NOT_INVITED,
-          'Ce compte n’est pas invité.',
-        );
+        return notInvited(c);
     }
     const previous = rows.get(input.userId) ?? null;
-    await new AttendanceRepository(c.env.DB).setStatus(
+    const written = await new AttendanceRepository(c.env.DB).answerAsInvitee(
       event.id,
       input.userId,
       input.status,
-      false,
     );
+    if (!written) return notInvited(c);
     if (previous === 'present' && input.status === 'absent')
       runInBackground(c, withdrawal(c.env, event, access.userId));
     return respond(c, access, event, nowLocal);
@@ -266,13 +268,7 @@ export const attendanceRoute = new Hono<AppEnv>()
         'État invalide.',
       );
     const targetId = c.req.param('userId');
-    if (!invitees.some((i) => i.userId === targetId))
-      return error(
-        c,
-        409,
-        EVENT_ERROR_CODES.NOT_INVITED,
-        'Ce compte n’est pas invité.',
-      );
+    if (!invitees.some((i) => i.userId === targetId)) return notInvited(c);
     const nowLocal = clubNow();
     // A coach who is also a guest answers on his own line as a guest while
     // the event is open to answers: no coach mark, withdrawal notified.

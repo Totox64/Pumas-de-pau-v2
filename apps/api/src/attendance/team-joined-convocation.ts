@@ -2,6 +2,7 @@ import { clubNow } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { AttendanceRepository } from './attendance-repository';
 import {
+  errorKind,
   eventRefs,
   sendAttendanceNotifications,
 } from './attendance-notifications';
@@ -45,6 +46,9 @@ export async function convenePlayerOfGainedTeams(
       { actorId, drain: true },
     );
   } catch (cause) {
-    console.error('push-presences: convocation d’arrivée en échec', cause);
+    console.error(
+      'push-presences: convocation d’arrivée en échec',
+      errorKind(cause),
+    );
   }
 }

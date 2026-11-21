@@ -340,24 +340,33 @@ describe('passe planifiée des présences', () => {
       ...h.env,
       DB: {
         prepare: () => {
-          throw new Error('D1 down');
+          throw new Error('D1 down: event e1, user p1');
         },
       },
     } as unknown as Bindings;
 
     await expect(runAttendancePass(env, { now: NOW })).resolves.toBeUndefined();
-    expect(console.error).toHaveBeenCalled();
+    // Error class only: a raw cause may quote ids (RGPD).
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ['passe-presences: gel en échec', 'Error'],
+      ['passe-presences: échec', 'Error'],
+    ]);
   });
 
   it('une écriture des relances en échec n’empêche pas les convocations', async () => {
     h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
     const prepare = h.env.DB.prepare.bind(h.env.DB);
     vi.spyOn(h.env.DB, 'prepare').mockImplementation((sql: string) => {
-      if (sql.includes('SET reminder_at')) throw new Error('D1 down');
+      if (sql.includes('SET reminder_at')) throw new Error('D1 down: e1');
       return prepare(sql);
     });
 
     await pass();
+
+    expect(console.error).toHaveBeenCalledWith(
+      'passe-presences: relances non programmées',
+      'Error',
+    );
 
     expect(row('e1')).toMatchObject({
       launched_at: NOW_LOCAL,
@@ -366,12 +375,24 @@ describe('passe planifiée des présences', () => {
     expect(recipients()).toEqual(['p1', 'p2']);
   });
 
-  it('celui qui déclenche la passe n’est pas convoqué', async () => {
+  it('celui qui déclenche la passe n’est pas convoqué à l’évènement qu’il a écrit, mais l’est aux autres', async () => {
     h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-11-28T14:00' });
+    h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-11-28T13:00' });
 
-    await runAttendancePass(h.env, { now: NOW, actorId: 'p1' });
+    await runAttendancePass(h.env, {
+      now: NOW,
+      actor: { id: 'p1', eventIds: new Set(['e1']) },
+    });
 
-    expect(recipients()).toEqual(['p2']);
+    const byUser = new Map(
+      h.outbox().map((o) => [o.userId, o.notification] as const),
+    );
+    expect([...byUser.keys()].sort()).toEqual(['p1', 'p2']);
+    expect(byUser.get('p1')).toMatchObject({
+      title: 'Convocation',
+      url: expect.stringContaining('e2'),
+    });
+    expect(byUser.get('p2')?.title).toBe('2 convocations');
   });
 });
 

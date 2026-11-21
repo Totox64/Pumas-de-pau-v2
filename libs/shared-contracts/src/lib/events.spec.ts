@@ -1,6 +1,7 @@
 import { plannedInvitation } from './attendance';
 import {
   EVENT_ERROR_CODES,
+  EVENT_WINDOW_MAX_DAYS,
   EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
   checkEventTimes,
@@ -12,6 +13,7 @@ import {
   typeLabel,
   validLocalDate,
   validLocalDateTime,
+  windowDays,
   type MatchEventDto,
   type TrainingEventDto,
 } from './events';
@@ -226,5 +228,14 @@ describe('libellés d’événement', () => {
     expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
       'Match Séniors F',
     );
+  });
+});
+
+describe('windowDays', () => {
+  it('compte les jours inclus, années bissextiles et changements d’heure compris', () => {
+    expect(windowDays('2026-12-01', '2026-12-01')).toBe(1);
+    expect(windowDays('2026-03-28', '2026-03-30')).toBe(3);
+    expect(windowDays('2028-02-28', '2028-03-01')).toBe(3);
+    expect(windowDays('2026-01-01', '2027-02-04')).toBe(EVENT_WINDOW_MAX_DAYS);
   });
 });

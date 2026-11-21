@@ -292,11 +292,45 @@ describe('routes des présences', () => {
     ]);
   });
 
+  it('un désistement dont l’envoi échoue ne journalise que la classe d’erreur', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await answer('p1', 'e1', 'p1', 'present');
+    const prepare = h.env.DB.prepare.bind(h.env.DB);
+    vi.spyOn(h.env.DB, 'prepare').mockImplementation((sql: string) => {
+      if (sql.includes('SELECT id, name FROM teams'))
+        throw new Error('D1 down: event e1, user p1');
+      return prepare(sql);
+    });
+
+    expect((await answer('p1', 'e1', 'p1', 'absent')).status).toBe(200);
+    await h.flush();
+
+    expect(err.mock.calls).toEqual([
+      ['push-desistement: envoi en échec', 'Error'],
+    ]);
+  });
+
   it('un parent ne répond pas pour son enfant non invité', async () => {
     const res = await answer('dad', 'e2', 'kid', 'present');
     expect(res.status).toBe(409);
     expect(await code(res)).toBe('NOT_INVITED');
     expect(rows('e2').map((r) => r.userId)).toEqual(['p1']);
+  });
+
+  it('une réponse ne recrée pas la ligne d’un invité retiré par le coach entre la lecture et l’écriture', async () => {
+    const prepare = h.env.DB.prepare.bind(h.env.DB);
+    vi.spyOn(h.env.DB, 'prepare').mockImplementation((sql: string) => {
+      // The coach removes p1 from the selection just before the write.
+      if (sql.includes('INSERT INTO event_invitees'))
+        h.db.exec("DELETE FROM event_invitees WHERE event_id = 'e2'");
+      return prepare(sql);
+    });
+
+    const res = await answer('p1', 'e2', 'p1', 'present');
+
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe('NOT_INVITED');
+    expect(rows('e2')).toEqual([]);
   });
 
   it('un parent ne répond pas pour son enfant avec accès, ni pour un compte non relié', async () => {

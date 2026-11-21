@@ -72,10 +72,15 @@ export interface InvitationSeed {
   readonly inviteeIds: readonly string[];
 }
 
-/** Invitation part of an update: `leadDays` absent keeps the current one. */
+/**
+ * Invitation part of an update: `leadDays` absent keeps the current one;
+ * `notifiedAt`, the instant the invitees are told « modifié » (`null` when
+ * they are not), settles a reminder the change makes due.
+ */
 export interface AttendanceUpdate {
   readonly leadDays: number | undefined;
   readonly resetResponses: boolean;
+  readonly notifiedAt: string | null;
 }
 
 export interface MatchOfficialsRow extends RequirementColumns {
@@ -198,7 +203,7 @@ export const UPDATE_FOLLOWING_SESSIONS =
  * starts unfrozen and the pass freezes it again when started).
  */
 export const UPDATE_EVENT =
-  "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = CASE WHEN launched_at IS NULL THEN ? ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN ? ELSE invite_at END, reminder_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_at END, invitees_mode = ?, invitees_frozen_at = CASE WHEN ? = 1 THEN NULL ELSE invitees_frozen_at END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
+  "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, invite_lead_days = CASE WHEN launched_at IS NULL THEN ? ELSE invite_lead_days END, invite_at = CASE WHEN launched_at IS NULL THEN ? ELSE invite_at END, reminder_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_at END, reminder_sent_at = CASE WHEN launched_at IS ? AND reminder_sent_at IS NULL THEN ? ELSE reminder_sent_at END, invitees_mode = ?, invitees_frozen_at = CASE WHEN ? = 1 THEN NULL ELSE invitees_frozen_at END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?";
 
 /** The type stored in `events.type`. */
 function eventTypeOf(type: string): EventType {
@@ -220,6 +225,10 @@ const SELECT_FOLLOWING_SUMMARY =
 /** Launched sessions of a series from a start on that have not started. */
 const SELECT_LAUNCHED_FOLLOWING =
   'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ? AND starts_at >= ? AND launched_at IS NOT NULL AND starts_at > ? ORDER BY starts_at, id';
+
+/** Ids of the sessions of a series from a date (`YYYY-MM-DD`) or an instant on. */
+const SELECT_SERIES_SESSION_IDS =
+  'SELECT id FROM events WHERE series_id = ? AND starts_at >= ?';
 
 interface LaunchedSessionRow {
   id: string;
@@ -411,6 +420,15 @@ export class EventRepository {
     };
   }
 
+  /** Ids of the sessions of the series starting from `from` (a date or an instant) on (one read). */
+  async seriesSessionIds(seriesId: string, from: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare(SELECT_SERIES_SESSION_IDS)
+      .bind(seriesId, from)
+      .all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+
   /** Launched sessions of the series from `fromStartsAt` on that have not started (one read). */
   async launchedFollowing(
     seriesId: string,
@@ -592,6 +610,7 @@ export class EventRepository {
       input.startsAt,
       attendance.leadDays,
       teamChanged,
+      attendance.notifiedAt,
     );
     const statements = [
       this.db
@@ -611,6 +630,8 @@ export class EventRepository {
           next.inviteAt,
           existing.invitation.launchedAt,
           next.reminderAt,
+          existing.invitation.launchedAt,
+          next.reminderSentAt,
           next.mode,
           teamChanged ? 1 : 0,
           id,
@@ -626,7 +647,7 @@ export class EventRepository {
       statements.push(
         this.db
           .prepare(
-            'UPDATE event_invitees SET status = NULL, set_by_coach = 0 WHERE event_id = ?',
+            "UPDATE event_invitees SET status = NULL, set_by_coach = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE event_id = ?",
           )
           .bind(id),
       );

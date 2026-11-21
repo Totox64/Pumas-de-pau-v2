@@ -19,6 +19,7 @@ import {
   seriesUntilMax,
   validLocalDate,
   validLocalDateTime,
+  windowDays,
 } from '@pumas/shared-contracts';
 import type {
   AttendanceStatus,
@@ -56,6 +57,7 @@ import {
   isTeamCoach,
 } from '../attendance/attendance-access';
 import {
+  errorKind,
   eventRefs,
   sendAttendanceNotifications,
   type AttendanceDelivery,
@@ -70,6 +72,7 @@ import {
   isNotifiable,
   parseInvitationInput,
   scheduleChanged,
+  settledReminder,
 } from '../attendance/event-attendance';
 import { inviteesDiff } from '../attendance/invitees';
 import { setInvitees } from '../attendance/set-invitees';
@@ -233,18 +236,42 @@ async function inviteeIdsOf(
   );
 }
 
+/** Events a route wrote: these ids, or the sessions of a series from a date on. */
+type WrittenEvents =
+  | { readonly eventIds: readonly string[] }
+  | { readonly seriesId: string; readonly fromDate: string };
+
 /**
  * Background part of an event write: enqueues the route's notices, runs the
  * attendance pass (launches what is due, freezes what has started), then
- * drains the outbox once, notices of `setInvitees` included. Never rejects.
+ * drains the outbox once, notices of `setInvitees` included. The actor is
+ * spared the pass notices of the `written` events only. Never rejects.
  */
 async function settleAttendance(
   env: Bindings,
   actorId: string,
+  written: WrittenEvents,
   deliveries: readonly AttendanceDelivery[] = [],
 ): Promise<void> {
   await sendAttendanceNotifications(env, deliveries, { actorId });
-  await runAttendancePass(env, { actorId });
+  let eventIds: readonly string[] = [];
+  try {
+    eventIds =
+      'eventIds' in written
+        ? written.eventIds
+        : await new EventRepository(env.DB).seriesSessionIds(
+            written.seriesId,
+            written.fromDate,
+          );
+  } catch (cause) {
+    console.error(
+      'passe-presences: séances écrites illisibles',
+      errorKind(cause),
+    );
+  }
+  await runAttendancePass(env, {
+    actor: { id: actorId, eventIds: new Set(eventIds) },
+  });
   await drainOutbox(env);
 }
 
@@ -297,17 +324,6 @@ function notifyAfterMatchWrite(
       c,
       notifyEligibleOfficialsOfOpenMatch(c.env, event, teamName, callerId),
     );
-}
-
-/** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
-export function windowDays(from: string, to: string): number {
-  const utcMs = (d: string) =>
-    Date.UTC(
-      Number(d.slice(0, 4)),
-      Number(d.slice(5, 7)) - 1,
-      Number(d.slice(8, 10)),
-    );
-  return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
 }
 
 /** Parses `from` / `to` / `teamId` / `type`; `null` when the window is missing, invalid or too wide. */
@@ -806,7 +822,10 @@ export const eventsRoute = new Hono<AppEnv>()
       inviteeIds: invitees?.inviteeIds ?? [],
     });
     // Created less than its lead days ahead: convened at once by the pass.
-    runInBackground(c, settleAttendance(c.env, access.userId));
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
+    );
     if (event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     return c.json({ event }, 201);
@@ -851,7 +870,13 @@ export const eventsRoute = new Hono<AppEnv>()
       },
     );
     // The sessions already due are convened at once, grouped per recipient.
-    runInBackground(c, settleAttendance(c.env, access.userId));
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, {
+        seriesId: series.seriesId,
+        fromDate: series.firstStartsAt.slice(0, 10),
+      }),
+    );
     return c.json({ series }, 201);
   })
   .get('/events/:id/suivantes', signedIn, async (c) => {
@@ -913,14 +938,20 @@ export const eventsRoute = new Hono<AppEnv>()
     // One choice for every launched session whose schedule changes.
     if (input.responses === 'reset')
       await attendance.resetStatuses(changing.map((s) => s.id));
+    // Every changing session is told « modifié »: a reminder it makes due is
+    // settled by that notice.
     await setReminders(
       c.env.DB,
       changing
         .filter((s) => !s.reminderSent)
-        .map((s) => ({
-          id: s.id,
-          reminderAt: reminderAt(s.launchedAt, s.startsAt),
-        })),
+        .map((s) => {
+          const next = reminderAt(s.launchedAt, s.startsAt);
+          return {
+            id: s.id,
+            reminderAt: next,
+            sentAt: settledReminder(next, nowLocal),
+          };
+        }),
     );
     const deliveries: AttendanceDelivery[] = (
       await eventRefs(c.env.DB, changing)
@@ -929,7 +960,16 @@ export const eventsRoute = new Hono<AppEnv>()
       event,
       inviteeIds: lists.get(event.id) ?? [],
     }));
-    runInBackground(c, settleAttendance(c.env, access.userId, deliveries));
+    runInBackground(
+      c,
+      settleAttendance(
+        c.env,
+        access.userId,
+        // Every session keeps its date: those of that day on were written.
+        { seriesId, fromDate: session.startsAt.slice(0, 10) },
+        deliveries,
+      ),
+    );
     const event = await events.findById(session.id);
     if (!event)
       return error(
@@ -1056,6 +1096,7 @@ export const eventsRoute = new Hono<AppEnv>()
         notifiable &&
         scheduleMoved &&
         !teamChanged,
+      notifiedAt: notifiable && scheduleMoved ? nowLocal : null,
     });
     if (!event)
       return error(
@@ -1100,7 +1141,10 @@ export const eventsRoute = new Hono<AppEnv>()
         nowLocal,
       );
     // Also freezes at once a started event that changed team.
-    runInBackground(c, settleAttendance(c.env, access.userId, deliveries));
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, { eventIds: [id] }, deliveries),
+    );
     if (becomesMatch && event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     const written = invitees ? await events.findById(id) : event;

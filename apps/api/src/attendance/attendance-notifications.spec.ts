@@ -229,6 +229,40 @@ describe('envoi', () => {
     expect(h.outbox()[0].notification.title).toBe('Convocation');
   });
 
+  it('un parent dont un enfant entre et l’autre reste au même évènement reçoit la convocation à l’unité', async () => {
+    person('k1', { email: null });
+    person('k2', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    h.seed.link('k2', 'mum');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'retiree', event: REF, inviteeIds: ['k1'] },
+      { notice: 'convocation', event: REF, inviteeIds: ['k2'] },
+      { notice: 'modifie', event: REF, inviteeIds: ['k1'] },
+    ]);
+    expect(ids()).toEqual(['mum']);
+    expect(h.outbox()[0].notification).toMatchObject({
+      type: 'convocation',
+      title: 'Convocation',
+    });
+  });
+
+  it('un évènement compte une fois dans un regroupement, quel que soit le nombre d’avis', async () => {
+    person('k1', { email: null });
+    person('k2', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    h.seed.link('k2', 'mum');
+    const E2 = { ...REF, id: 'e2' };
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'modifie', event: REF, inviteeIds: ['k1'] },
+      { notice: 'retiree', event: REF, inviteeIds: ['k2'] },
+      { notice: 'modifie', event: E2, inviteeIds: ['k1'] },
+    ]);
+    expect(h.outbox()).toHaveLength(1);
+    expect(h.outbox()[0].notification.title).toBe('2 évènements modifiés');
+  });
+
   it('un parent invité lui-même et parent d’un enfant sans accès invité reçoit une notification', async () => {
     person('k1', { email: null });
     person('mum');

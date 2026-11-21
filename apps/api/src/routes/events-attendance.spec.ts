@@ -318,6 +318,49 @@ describe('évènements et présences', () => {
       expect(recipients).not.toContain('cp');
     });
 
+    it('le créateur invité reste convoqué aux autres évènements lancés par la même passe', async () => {
+      h.seed.account({
+        id: 'cp',
+        roles: ['coach', 'joueur'],
+        coached: ['t1'],
+        played: ['t1'],
+      });
+      h.seed.subscription('cp');
+      // Due since 30 November, not launched yet: the next pass launches it.
+      h.seed.event({ id: 'other', teamId: 't1', startsAt: '2026-12-07T18:00' });
+
+      expect((await as('cp', 'POST', '/events', body())).status).toBe(201);
+      await h.flush();
+
+      const mine = h.outbox().filter((o) => o.userId === 'cp');
+      expect(mine).toHaveLength(1);
+      expect(mine[0].notification).toMatchObject({
+        title: 'Convocation',
+        url: expect.stringContaining('other'),
+      });
+    });
+
+    it('une série créée par un coach joueur ne le convoque pas à ses séances', async () => {
+      h.seed.account({
+        id: 'cp',
+        roles: ['coach', 'joueur'],
+        coached: ['t1'],
+        played: ['t1'],
+      });
+      h.seed.subscription('cp');
+
+      const res = await as('cp', 'POST', '/events/series', {
+        ...body({ startsAt: '2026-12-02T18:00' }),
+        until: '2026-12-09',
+        weekdays: [3],
+      });
+      expect(res.status).toBe(201);
+      await h.flush();
+
+      expect(h.outbox().some((o) => o.userId === 'cp')).toBe(false);
+      expect(h.outbox().some((o) => o.userId === 'p1')).toBe(true);
+    });
+
     it('un bureau admin non coach règle le délai mais pas la sélection', async () => {
       const created = await as(
         'admin',
@@ -439,6 +482,43 @@ describe('évènements et présences', () => {
       expect(column('e1', 'launched_at')).toBe(LAUNCHED);
     });
 
+    it('un report qui rend la relance échue la solde : « modifié » seul, aucune relance ensuite', async () => {
+      seedLaunched('e1');
+      h.seed.invitee('e1', 'p1', 'present');
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({ startsAt: '2026-12-02T18:00' }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox()).toEqual([
+        ['dad', 'evenement-modifie'],
+        ['p1', 'evenement-modifie'],
+        ['p2', 'evenement-modifie'],
+        ['teen', 'evenement-modifie'],
+      ]);
+      expect(column('e1', 'reminder_at')).toBe('2026-11-30T18:00');
+      expect(column('e1', 'reminder_sent_at')).toBe('2026-12-01T10:00');
+    });
+
+    it('un report qui laisse la relance à venir la reprogramme sans la solder', async () => {
+      seedLaunched('e1');
+
+      await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({ startsAt: '2026-12-06T18:00' }),
+      );
+      await h.flush();
+
+      expect(column('e1', 'reminder_sent_at')).toBeNull();
+    });
+
     it('reporter avec remise à zéro vide tous les états', async () => {
       seedLaunched('e1');
       h.db.exec(
@@ -465,6 +545,29 @@ describe('évènements et présences', () => {
       expect(outbox().every(([, type]) => type === 'evenement-modifie')).toBe(
         true,
       );
+    });
+
+    it('la remise à zéro d’un report date les lignes effacées', async () => {
+      seedLaunched('e1');
+      h.seed.invitee('e1', 'p1', 'present');
+      h.db.exec(
+        `UPDATE event_invitees SET updated_at = '2026-11-29T08:00:00.000Z' WHERE event_id = 'e1'`,
+      );
+
+      await as(
+        'coach',
+        'PUT',
+        '/events/e1',
+        body({ startsAt: '2026-12-06T18:00', responses: 'reset' }),
+      );
+
+      expect(
+        h.db
+          .prepare(
+            'SELECT updated_at AS at FROM event_invitees WHERE event_id = ?',
+          )
+          .get('e1'),
+      ).not.toEqual({ at: '2026-11-29T08:00:00.000Z' });
     });
 
     it('changer le titre, les notes ou privé ne notifie ni ne remet à zéro, même demandé', async () => {
@@ -756,6 +859,35 @@ describe('évènements et présences', () => {
       expect(column('s1-1', 'reminder_at')).toBe(
         reminderAt(SERIES_LAUNCHED, '2026-12-03T19:00'),
       );
+    });
+
+    it('cette séance et les suivantes : une relance rendue échue est soldée par « modifié »', async () => {
+      seedLaunched('s3-0', { startsAt: '2026-12-04T18:00', seriesId: 's3' });
+
+      const res = await as(
+        'coach',
+        'PUT',
+        '/events/s3-0/suivantes',
+        body({
+          startsAt: '2026-12-04T00:30',
+          endsAt: '2026-12-04T01:30',
+          isPrivate: false,
+        }),
+      );
+      expect(res.status).toBe(200);
+      await h.flush();
+
+      expect(outbox().every(([, type]) => type === 'evenement-modifie')).toBe(
+        true,
+      );
+      expect(outbox().map(([userId]) => userId)).toEqual([
+        'dad',
+        'p1',
+        'p2',
+        'teen',
+      ]);
+      expect(column('s3-0', 'reminder_at')).toBe('2026-12-01T09:15');
+      expect(column('s3-0', 'reminder_sent_at')).toBe('2026-12-01T10:00');
     });
 
     it('cette séance et les suivantes applique délai, mode et sélection aux seules séances non lancées', async () => {

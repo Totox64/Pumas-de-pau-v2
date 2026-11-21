@@ -15,7 +15,11 @@ const INPUT: EventInput = {
 };
 
 const TEAM_INVITATION = { leadDays: 7, mode: 'team', inviteeIds: [] } as const;
-const KEEP = { leadDays: undefined, resetResponses: false } as const;
+const KEEP = {
+  leadDays: undefined,
+  resetResponses: false,
+  notifiedAt: null,
+} as const;
 
 const EMPTY_SEED = { requirement: EMPTY_REQUIREMENT, validatedBy: 'u-admin' };
 

@@ -55,32 +55,58 @@ export function parseInvitationInput(body: unknown): InvitationInput | null {
 }
 
 /**
+ * Sent instant of a rescheduled reminder: when the invitees are told of the
+ * change (« modifié », at `notifiedAt`) and the new reminder is already due,
+ * that notice stands for it; else `null` (not sent).
+ */
+export function settledReminder(
+  nextReminder: string | null,
+  notifiedAt: string | null,
+): string | null {
+  return notifiedAt !== null &&
+    nextReminder !== null &&
+    nextReminder <= notifiedAt
+    ? notifiedAt
+    : null;
+}
+
+/**
  * Columns to write on an update: lead days and `inviteAt` frozen once
- * launched, `reminderAt` recomputed while not sent, team change = mode `team`
- * and `frozenAt` null.
+ * launched, `reminderAt` recomputed while not sent (and settled when already
+ * due at `notifiedAt`, see `settledReminder`), team change = mode `team` and
+ * `frozenAt` null.
  */
 export function nextInvitation(
   current: EventInvitationDto,
   startsAt: string,
   leadDays: number | undefined,
   teamChanged: boolean,
+  notifiedAt: string | null = null,
 ): Pick<
   EventInvitationDto,
-  'leadDays' | 'inviteAt' | 'reminderAt' | 'mode' | 'frozenAt'
+  | 'leadDays'
+  | 'inviteAt'
+  | 'reminderAt'
+  | 'reminderSentAt'
+  | 'mode'
+  | 'frozenAt'
 > {
   const launched = current.launchedAt !== null;
   const lead = launched ? current.leadDays : (leadDays ?? current.leadDays);
   let nextReminder = current.reminderAt;
+  let reminderSentAt = current.reminderSentAt;
   if (current.reminderSentAt === null) {
     nextReminder =
       current.launchedAt === null
         ? null
         : reminderAt(current.launchedAt, startsAt);
+    reminderSentAt = settledReminder(nextReminder, notifiedAt);
   }
   return {
     leadDays: lead,
     inviteAt: launched ? current.inviteAt : inviteAt(startsAt, lead),
     reminderAt: nextReminder,
+    reminderSentAt,
     mode: teamChanged ? 'team' : current.mode,
     frozenAt: teamChanged ? null : current.frozenAt,
   };

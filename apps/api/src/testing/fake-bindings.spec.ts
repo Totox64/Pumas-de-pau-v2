@@ -164,6 +164,8 @@ describe('FakeD1Database — events', () => {
         '2026-09-23T13:00',
         null,
         null,
+        null,
+        null,
         'team',
         0,
         'e1',

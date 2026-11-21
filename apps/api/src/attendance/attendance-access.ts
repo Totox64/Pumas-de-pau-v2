@@ -27,6 +27,20 @@ export function isTeamCoach(access: CallerAccess, teamId: string): boolean {
   return access.coachedTeamIds.has(teamId);
 }
 
+/** The players of a team for its coaches only (`null` for anyone else): id, first and last name. */
+export function buildTeamPlayers(
+  access: CallerAccess,
+  teamId: string,
+  players: readonly AttendancePersonDto[],
+): AttendancePersonDto[] | null {
+  if (!isTeamCoach(access, teamId)) return null;
+  return players.map((p) => ({
+    userId: p.userId,
+    firstName: p.firstName,
+    lastName: p.lastName,
+  }));
+}
+
 /** The caller (when a player) and each of their player children, invited or not. */
 export function attendanceSubjects(
   access: CallerAccess,
