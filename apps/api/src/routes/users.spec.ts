@@ -149,7 +149,7 @@ describe('PUT /users/:id', () => {
     expect(body.account.licenceNumber).toBe(98233);
   });
 
-  it('400 VALIDATION_ERROR : nom vide, date invalide, rôle inconnu (joueur compris, retiré), licence non entière', async () => {
+  it('400 VALIDATION_ERROR : nom vide, date invalide, rôle inconnu, licence non entière', async () => {
     const h = harness();
     await seed(h.repo, 'admin@x.fr', ['bureau-admin']);
     const target = await seed(h.repo, 't@x.fr', []);
@@ -158,7 +158,7 @@ describe('PUT /users/:id', () => {
       { ...BASE, lastName: '  ' },
       { ...BASE, birthDate: '2015-02-30' },
       { ...BASE, roles: ['coach-staff'] },
-      { ...BASE, roles: ['joueur'] },
+      { ...BASE, roles: ['arbitre'] },
       { ...BASE, licenceNumber: 12.5 },
       { ...BASE, teamIds: 'nope' },
     ]) {

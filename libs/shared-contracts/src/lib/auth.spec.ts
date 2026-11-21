@@ -27,12 +27,13 @@ describe('validEmail et mot de passe', () => {
 });
 
 describe('rôles cumulables (DF-001 révisée)', () => {
-  it('expose exactement quatre rôles attribuables', () => {
+  it('expose exactement cinq rôles attribuables', () => {
     expect(ROLES).toEqual([
       'coach',
       'officiel',
       'officiel-admin',
       'bureau-admin',
+      'joueur',
     ]);
   });
 

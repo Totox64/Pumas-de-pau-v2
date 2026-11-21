@@ -176,6 +176,7 @@ export class AccountEditDialog {
     'officiel-admin':
       'Voit tous les matchs, gère les diplômes des officiels et des coachs, verrouille les officiels retenus.',
     'bureau-admin': 'Référentiel, comptes et attribution des rôles.',
+    joueur: 'Joue dans une ou plusieurs équipes.',
   };
   protected readonly saving = signal(false);
   /** The account as the server last rendered it: follows the parent links
@@ -254,6 +255,7 @@ export class AccountEditDialog {
       coach: this.data.account.roles.includes('coach'),
       officiel: this.data.account.roles.includes('officiel'),
       'officiel-admin': this.data.account.roles.includes('officiel-admin'),
+      joueur: this.data.account.roles.includes('joueur'),
       'bureau-admin': this.fb.control({
         value: this.data.account.roles.includes('bureau-admin'),
         disabled: this.data.isSelf,

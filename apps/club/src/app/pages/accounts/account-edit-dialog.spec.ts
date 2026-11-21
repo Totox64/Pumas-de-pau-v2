@@ -108,6 +108,7 @@ describe('AccountEditDialog', () => {
         officiel: true,
         'officiel-admin': false,
         'bureau-admin': false,
+        joueur: false,
       },
     });
     c['form'].controls.licenceNumber.setValue(null);

@@ -11,17 +11,17 @@ import { LINKED } from '../family/family-repository';
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
  * `events` + `diplomas` / `user_diplomas` / `user_parents` / `team_official_defaults` / `match_officials` /
- * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
+ * `event_official_responses` / `user_played_teams` / `event_invitees` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * `users.session_generation` starts at 0 and is read alone by the auth
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * PRIMARY KEY(user_parents.user_id, parent_id) and CHECK(user_id <> parent_id),
- * cascade users → user_roles / user_teams / user_diplomas / user_parents (both sides) /
+ * cascade users → user_roles / user_teams / user_played_teams / event_invitees / user_diplomas / user_parents (both sides) /
  * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
- * event_official_responses.
+ * event_official_responses / event_invitees.
  */
 
 export interface UserRow {
@@ -109,6 +109,24 @@ export interface EventRow {
   is_private: number;
   series_id: string | null;
   created_at: string;
+  updated_at: string;
+  invite_lead_days?: number;
+  invite_at?: string | null;
+  launched_at?: string | null;
+  reminder_at?: string | null;
+  reminder_sent_at?: string | null;
+  invitees_mode?: string;
+  invitees_frozen_at?: string | null;
+}
+export interface UserPlayedTeamRow {
+  user_id: string;
+  team_id: string;
+}
+export interface EventInviteeRow {
+  event_id: string;
+  user_id: string;
+  status: string | null;
+  set_by_coach: number;
   updated_at: string;
 }
 interface UserDiplomaRow {
@@ -212,6 +230,8 @@ export class FakeD1Database {
   readonly users: UserRow[] = [];
   readonly userRoles: UserRoleRow[] = [];
   readonly userTeams: UserTeamRow[] = [];
+  readonly userPlayedTeams: UserPlayedTeamRow[] = [];
+  readonly eventInvitees: EventInviteeRow[] = [];
   readonly categories: CategoryRow[] = [];
   readonly partners: PartnerRow[] = [];
   readonly passwordResetRequests: PasswordResetRequestRow[] = [];
@@ -1084,6 +1104,8 @@ export class FakeStatement {
       removeAll(db.users, (r) => r.id === id);
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
+      removeAll(db.userPlayedTeams, (r) => r.user_id === id);
+      removeAll(db.eventInvitees, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.userParents, (r) => r.user_id === id || r.parent_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
@@ -1647,6 +1669,14 @@ export class FakeStatement {
     }
     if (sql.startsWith('DELETE FROM events WHERE series_id = ?')) {
       const before = db.events.length;
+      const doomed = new Set(
+        db.events
+          .filter(
+            (r) => r.series_id === a[0] && r.starts_at >= (a[1] as string),
+          )
+          .map((r) => r.id),
+      );
+      removeAll(db.eventInvitees, (r) => doomed.has(r.event_id));
       removeAll(
         db.events,
         (r) => r.series_id === a[0] && r.starts_at >= (a[1] as string),
@@ -1657,6 +1687,7 @@ export class FakeStatement {
       removeAll(db.events, (r) => r.id === a[0]);
       removeAll(db.matchOfficials, (r) => r.event_id === a[0]);
       removeAll(db.officialResponses, (r) => r.event_id === a[0]);
+      removeAll(db.eventInvitees, (r) => r.event_id === a[0]);
       return { success: true };
     }
     // ── officials ─────────────────────────────────────────────────────────

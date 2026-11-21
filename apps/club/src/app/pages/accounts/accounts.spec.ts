@@ -645,7 +645,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
     expect(selectedChip?.textContent).toContain('Sans rôle');
   });
 
-  it("affiche exactement les 7 chips, dans l'ordre", () => {
+  it("affiche exactement les 8 chips, dans l'ordre", () => {
     const { el } = setup();
 
     const labels = Array.from(el.querySelectorAll('mat-chip-option')).map((c) =>
@@ -657,6 +657,7 @@ describe('Comptes — ?filtre= (clic sur la notification « nouveau compte »)',
       'Officiel',
       'Admin officiels',
       'Bureau',
+      'Joueur',
       'Sans rôle',
       'Mot de passe oublié',
     ]);
