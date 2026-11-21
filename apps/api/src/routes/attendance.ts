@@ -127,8 +127,12 @@ async function withdrawal(
   event: EventDto,
   actorId: string,
 ): Promise<void> {
-  const [ref] = await eventRefs(env.DB, [event]);
-  await notifyWithdrawal(env, ref, actorId);
+  try {
+    const [ref] = await eventRefs(env.DB, [event]);
+    await notifyWithdrawal(env, ref, actorId);
+  } catch (cause) {
+    console.error('push-desistement: envoi en échec', cause);
+  }
 }
 
 export const attendanceRoute = new Hono<AppEnv>()

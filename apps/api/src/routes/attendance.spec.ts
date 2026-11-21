@@ -282,6 +282,23 @@ describe('routes des présences', () => {
     ]);
   });
 
+  it('un parent qui passe son enfant de présent à absent notifie les coachs', async () => {
+    await answer('dad', 'e1', 'kid', 'present');
+    await answer('dad', 'e1', 'kid', 'absent');
+    await h.flush();
+    expect(outbox()).toEqual([
+      ['coach', 'desistement'],
+      ['coach2', 'desistement'],
+    ]);
+  });
+
+  it('un parent ne répond pas pour son enfant non invité', async () => {
+    const res = await answer('dad', 'e2', 'kid', 'present');
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe('NOT_INVITED');
+    expect(rows('e2').map((r) => r.userId)).toEqual(['p1']);
+  });
+
   it('un parent ne répond pas pour son enfant avec accès, ni pour un compte non relié', async () => {
     for (const res of [
       await answer('mom', 'e1', 'teen', 'present'),
@@ -339,6 +356,14 @@ describe('routes des présences', () => {
     expect(body.attendance.invitees.find((i) => i.userId === 'p1')).toEqual(
       expect.objectContaining({ status: null, setByCoach: false }),
     );
+  });
+
+  it('un état de coach invalide est refusé', async () => {
+    for (const body of [{ status: 'peut-être' }, {}]) {
+      const res = await put('coach', '/events/e1/presences/p1', body);
+      expect(res.status).toBe(400);
+    }
+    expect(rows('e1')).toEqual([]);
   });
 
   it('le coach ne saisit pas pour un compte hors de la liste', async () => {
@@ -472,20 +497,33 @@ describe('routes des présences', () => {
     expect(frozen.invitees_frozen_at).not.toBeNull();
   });
 
-  it('sur une liste figée, toute l’équipe reprend les joueurs actuels sans changer le mode', async () => {
+  it('après le début, toute l’équipe est refusée et la liste ne bouge pas', async () => {
+    // Former player: answered, then left the team.
+    h.seed.account({ id: 'gone', roles: ['joueur'] });
+    h.seed.event({
+      id: 'e3',
+      teamId: 't1',
+      startsAt: '2026-11-30T18:00',
+      launchedAt: '2026-11-23T18:00',
+      mode: 'selection',
+      frozenAt: '2026-11-30T18:00',
+    });
+    h.seed.invitee('e3', 'p1', 'present');
+    h.seed.invitee('e3', 'gone', 'present');
+    h.seed.invitee('e2', 'gone', 'absent');
     vi.setSystemTime(new Date(AFTER_START));
-    expect((await invite('coach', 'e2', { mode: 'team' })).status).toBe(200);
+    for (const eventId of ['e3', 'e2']) {
+      const before = rows(eventId);
+      const res = await invite('coach', eventId, { mode: 'team' });
+      expect(res.status).toBe(400);
+      expect(await code(res)).toBe('VALIDATION_ERROR');
+      expect(rows(eventId)).toEqual(before);
+    }
+    const e2 = h.db
+      .prepare('SELECT invitees_frozen_at FROM events WHERE id = ?')
+      .get('e2') as { invitees_frozen_at: string | null };
+    expect(e2.invitees_frozen_at).toBeNull();
     await h.flush();
-    expect(rows('e2').map((r) => r.userId)).toEqual([
-      'kid',
-      'p1',
-      'p2',
-      'teen',
-    ]);
-    const event = h.db
-      .prepare('SELECT invitees_mode FROM events WHERE id = ?')
-      .get('e2') as { invitees_mode: string };
-    expect(event.invitees_mode).toBe('selection');
     expect(outbox()).toEqual([]);
   });
 

@@ -15,9 +15,10 @@ import { inviteesDiff } from './invitees';
  * who leave. `'invalid'`: an id is neither a player of the team nor a current
  * invitee. Freezes the event first when it has started and is not frozen yet.
  *
- * Once frozen the mode stays as it is and the list is set by hand: `team`
- * then means the current players of the team. The notifications are only
- * enqueued (the caller schedules the drain): never on the response path.
+ * Once started (frozen or about to be) the list is only edited by hand, as a
+ * selection: `team` is `'invalid'` there, checked before any write, so that
+ * the history never follows the team after the fact. The notifications are
+ * only enqueued (the caller schedules the drain): never on the response path.
  */
 export async function setInvitees(
   env: Bindings,
@@ -30,6 +31,7 @@ export async function setInvitees(
   const repository = new AttendanceRepository(env.DB);
   const started = event.startsAt <= nowLocal;
   const frozen = event.invitation.frozenAt !== null || started;
+  if (frozen && request.mode === 'team') return 'invalid';
   if (event.invitation.frozenAt === null && started) {
     await freezeEvents(env.DB, [event.id], nowLocal);
   }
