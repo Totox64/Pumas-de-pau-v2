@@ -104,6 +104,12 @@ const DUO: UserDto = {
   email: 'duo@pumas.fr',
   roles: ['coach', 'bureau-admin'],
 };
+const COACH_PLAYER: UserDto = {
+  ...BASE,
+  id: 'u8',
+  email: 'coach-player@pumas.fr',
+  roles: ['coach', 'joueur'],
+};
 const NO_ROLE: UserDto = {
   ...BASE,
   id: 'u4',
@@ -739,6 +745,19 @@ describe('App — zone compte (badges de rôle, email)', () => {
       texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
     ).toEqual(['Bureau', 'Coach']);
     expect(q(fixture, '[data-testid="role-badges-overflow"]')).toBeFalsy();
+  });
+
+  it('le badge du rôle joueur porte son modificateur, pas celui des autres rôles', async () => {
+    configureShell({ compact: false, user: COACH_PLAYER });
+    const fixture = await render();
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'mat-toolbar [data-testid="role-badges"] li',
+      ),
+    );
+    expect(
+      items.map((li) => li.classList.contains('app-shell__badge--joueur')),
+    ).toEqual([false, true]);
   });
 
   it('au-delà de deux rôles, n’affiche que les deux premiers suivis d’une puce « +N » (reste en tooltip)', async () => {

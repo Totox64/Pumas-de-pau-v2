@@ -552,6 +552,21 @@ describe('Comptes (page bureau-admin)', () => {
     expect(cells[at + 1]).toBe(LONG_TEAM_NAME);
   });
 
+  it('la pastille du rôle joueur porte son modificateur', async () => {
+    const { fixture } = setup(
+      vi.fn(),
+      {},
+      { accounts: [A({ roles: ['coach', 'joueur'] })] },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.accounts__role--joueur')?.textContent).toContain(
+      'Joueur',
+    );
+    expect(el.querySelector('.accounts__role--coach')).toBeTruthy();
+  });
+
   it("pastille d'équipe sur une ligne : infobulle du nom complet seulement quand il est coupé", async () => {
     mockChipLayout();
     const { fixture } = setup(

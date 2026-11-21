@@ -25,9 +25,12 @@ export function roleLabel(role: Role): string {
   return ROLE_LABELS[role];
 }
 
+/** Held roles, in display order. */
+export function orderedRoles(roles: readonly Role[]): Role[] {
+  return ROLE_DISPLAY_ORDER.filter((role) => roles.includes(role));
+}
+
 /** Labels of the held roles, in display order. */
 export function orderedRoleLabels(roles: readonly Role[]): string[] {
-  return ROLE_DISPLAY_ORDER.filter((role) => roles.includes(role)).map(
-    roleLabel,
-  );
+  return orderedRoles(roles).map(roleLabel);
 }

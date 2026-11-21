@@ -22,7 +22,11 @@ import {
   canSeeEvents as canSeeEventsCheck,
 } from './core/auth/access';
 import { AuthService } from './core/auth/auth.service';
-import { orderedRoleLabels } from './core/auth/role-label';
+import {
+  orderedRoleLabels,
+  orderedRoles,
+  roleLabel,
+} from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import { AccountMenu } from './shared/account-menu/account-menu';
@@ -175,7 +179,9 @@ export class App {
    * following ones go behind the "+N" chip (`hiddenRoleBadges`).
    */
   protected readonly visibleRoleBadges = computed(() =>
-    this.roleBadges().slice(0, MAX_VISIBLE_ROLE_BADGES),
+    orderedRoles(this.auth.roles())
+      .slice(0, MAX_VISIBLE_ROLE_BADGES)
+      .map((role) => ({ role, label: roleLabel(role) })),
   );
 
   /** Roles beyond the visible badges: count of the "+N" chip. */
