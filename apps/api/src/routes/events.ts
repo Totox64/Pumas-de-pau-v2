@@ -107,9 +107,11 @@ import { TeamRepository } from '../referentiel/teams';
  * through the pure projections of `access.ts` and `attendance-access.ts`.
  *
  * Attendance side effects of the writes: the invitees are read before the
- * write when the event is notifiable (launched, not started), the notices
- * are enqueued in the background, then the attendance pass runs (launch of
- * what is due, freeze of what has started) and the outbox is drained once.
+ * write when the event is notifiable (launched, start upcoming once written).
+ * After a creation or an update, the attendance pass runs (launch of what is
+ * due, freeze of what has started) and sends the route's notices with its own
+ * in a single delivery (one notification per recipient); a deletion sends its
+ * cancellation notices directly. Either way the outbox is drained once.
  */
 
 /**

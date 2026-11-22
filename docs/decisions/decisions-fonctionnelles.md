@@ -412,8 +412,8 @@ pas l'historique du raisonnement.
   répond présent ou absent jusqu'au début, et peut changer d'avis. Le coach de l'équipe saisit
   ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
   une sélection. La liste est figée au début de l'évènement : un joueur qui quitte l'équipe ensuite
-  n'y change rien. Le taux de présence se lit par joueur, par type d'évènement et par période
-  (depuis le 1er septembre le plus récent par défaut).
+  n'y change rien, sauf si l'évènement est reporté à venir. Le taux de présence se lit par joueur,
+  par type d'évènement et par période (depuis le 1er septembre le plus récent par défaut).
 - **Pourquoi** : le coach doit savoir qui vient sans relancer chacun, et le club remplace SportEasy
   (DF-001).
 - **Écarté** : motif d'absence ; état « peut-être » ; rôle `parent` stocké (déduit du lien, DF-021) ;

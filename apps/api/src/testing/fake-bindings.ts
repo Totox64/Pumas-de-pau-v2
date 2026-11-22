@@ -1939,7 +1939,9 @@ export class FakeStatement {
       }
       return { success: true, meta: { changes: rows.length } };
     }
-    if (sql.startsWith('DELETE FROM event_invitees WHERE event_id = ?')) {
+    // Exact match: the `AND …` variants (former players, unanswered rows)
+    // are not simulated and must fall through to the unhandled-query error.
+    if (sql === 'DELETE FROM event_invitees WHERE event_id = ?') {
       removeAll(db.eventInvitees, (r) => r.event_id === a[0]);
       return { success: true };
     }
