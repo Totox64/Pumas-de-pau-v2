@@ -110,8 +110,9 @@ import { TeamRepository } from '../referentiel/teams';
  * write when the event is notifiable (launched, start upcoming once written).
  * After a creation or an update, the attendance pass runs (launch of what is
  * due, freeze of what has started) and sends the route's notices with its own
- * in a single delivery (one notification per recipient); a deletion sends its
- * cancellation notices directly. Either way the outbox is drained once.
+ * in a single delivery (one notification per recipient), then the outbox is
+ * drained once; a deletion sends its cancellation notices directly and drains
+ * the outbox only when some were enqueued.
  */
 
 /**
