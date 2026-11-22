@@ -201,6 +201,17 @@ describe('ConfirmDialog', () => {
     expect(button('cancel').textContent).toContain('Annuler');
   });
 
+  it('shows the meta line under the title', () => {
+    const { el } = setup({
+      title: 'Réponses déjà données',
+      meta: 'Match U15 · désormais dimanche 29 novembre, 10:00',
+      confirmLabel: 'Enregistrer',
+    });
+    expect(el.querySelector('.app-dialog__meta')?.textContent?.trim()).toBe(
+      'Match U15 · désormais dimanche 29 novembre, 10:00',
+    );
+  });
+
   it('closes with true on confirm and false on cancel', () => {
     const { button, close } = setup({ title: 'T', confirmLabel: 'OK' });
 

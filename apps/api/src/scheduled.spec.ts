@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runAttendancePass } from './attendance/attendance-schedule';
 import type { Bindings } from './bindings';
 import { drainOutbox } from './push/send';
 import { FakeD1Database } from './testing/fake-bindings';
@@ -6,9 +7,13 @@ import { seedAccount, seedLink, yearsAgo } from './testing/family-seed';
 import { scheduled } from './scheduled';
 
 vi.mock('./push/send', () => ({ drainOutbox: vi.fn() }));
+vi.mock('./attendance/attendance-schedule', () => ({
+  runAttendancePass: vi.fn(),
+}));
 
 describe('handler scheduled (Cron Trigger, DT-043)', () => {
   const drainMock = vi.mocked(drainOutbox);
+  const passMock = vi.mocked(runAttendancePass);
   let fake: FakeD1Database;
   let env: Bindings;
   function at(iso: string) {
@@ -22,6 +27,7 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
   const linkedChildren = () => fake.userParents.map((r) => r.user_id);
 
   beforeEach(async () => {
+    passMock.mockReset().mockResolvedValue(undefined);
     drainMock.mockReset().mockResolvedValue({
       claimed: 0,
       delivered: 0,
@@ -56,6 +62,37 @@ describe('handler scheduled (Cron Trigger, DT-043)', () => {
     expect(settled).toBe(true);
     expect(drainMock).toHaveBeenCalledTimes(1);
     expect(drainMock).toHaveBeenCalledWith(env, { purge: true });
+  });
+
+  it('la passe précède le vidage et son échec ne l’empêche pas', async () => {
+    const calls: string[] = [];
+    passMock.mockImplementation(async () => {
+      await Promise.resolve();
+      calls.push('pass');
+    });
+    drainMock.mockImplementation(async () => {
+      calls.push('drain');
+      return { claimed: 0, delivered: 0, retried: 0, abandoned: 0 };
+    });
+
+    await scheduled(controller, env);
+
+    expect(calls).toEqual(['pass', 'drain']);
+    expect(passMock).toHaveBeenCalledWith(env, {
+      now: new Date('2026-10-19T12:01:00Z'),
+    });
+
+    passMock.mockRejectedValue(new Error('boom'));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(
+      scheduled(at('2026-10-19T12:00:00Z'), env),
+    ).resolves.toBeUndefined();
+
+    expect(drainMock).toHaveBeenCalledTimes(2);
+    expect(linkedChildren()).toEqual(['minor', 'adultNoAccess']);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('à la minute 0, efface le lien d’un enfant majeur avec accès et garde les autres', async () => {

@@ -9,10 +9,13 @@ import { landingRedirect } from './landing-redirect';
 /** The session is only known once `ensureHydrated()` emits, like a cold start. */
 class FakeAuthService {
   private currentRoles: readonly Role[] = [];
+  private parent = false;
   private authenticated = false;
   private readonly hydration = new Subject<UserDto | null>();
-  roles(): readonly Role[] {
-    return this.currentRoles;
+  currentUser(): Pick<UserDto, 'roles' | 'parentOfPlayer'> | null {
+    return this.authenticated
+      ? { roles: this.currentRoles, parentOfPlayer: this.parent }
+      : null;
   }
   isAuthenticated(): boolean {
     return this.authenticated;
@@ -20,7 +23,8 @@ class FakeAuthService {
   ensureHydrated(): Observable<UserDto | null> {
     return this.hydration;
   }
-  hydrate(session: readonly Role[] | null): void {
+  hydrate(session: readonly Role[] | null, parentOfPlayer = false): void {
+    this.parent = parentOfPlayer;
     this.authenticated = session !== null;
     this.currentRoles = session ?? [];
     this.hydration.next(null);
@@ -28,7 +32,10 @@ class FakeAuthService {
   }
 }
 
-function runRedirect(session: readonly Role[] | null): Promise<UrlTree> {
+function runRedirect(
+  session: readonly Role[] | null,
+  parentOfPlayer = false,
+): Promise<UrlTree> {
   const fake = new FakeAuthService();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -43,7 +50,7 @@ function runRedirect(session: readonly Role[] | null): Promise<UrlTree> {
   return TestBed.runInInjectionContext(() => {
     const result = landingRedirect({} as PartialMatchRouteSnapshot);
     const decision = firstValueFrom(result as Observable<UrlTree>);
-    fake.hydrate(session);
+    fake.hydrate(session, parentOfPlayer);
     return decision;
   });
 }
@@ -69,5 +76,10 @@ describe('landingRedirect', () => {
       const result = await runRedirect(roles);
       expect(result.toString()).toBe('/evenements');
     }
+  });
+
+  it('un parent sans rôle d’un enfant joueur atterrit sur /evenements', async () => {
+    const result = await runRedirect([], true);
+    expect(result.toString()).toBe('/evenements');
   });
 });

@@ -1,3 +1,4 @@
+import { plannedInvitation } from '@pumas/shared-contracts';
 import {
   afterEach,
   beforeEach,
@@ -33,6 +34,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T14:00'),
   officials: {
     arbitre: { count: 1, minLevel: 2 },
     scoreur: { count: 0, minLevel: null },
@@ -54,12 +56,12 @@ describe('formatMatchStart / matchOpenNotification', () => {
       'jeudi 1 janvier à 09:05',
     );
   });
-  it('contenu sans le titre libre : équipe, date, lien vers le match', () => {
+  it('Match à pourvoir ouvre l’onglet Officiels : équipe, date, sans titre libre', () => {
     expect(matchOpenNotification(MATCH, 'U15')).toEqual({
       type: 'match-a-pourvoir',
       title: 'Match à pourvoir',
       body: 'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
-      url: '/evenements?evenement=e1',
+      url: '/evenements?evenement=e1&onglet=officiels',
     });
     expect(JSON.stringify(matchOpenNotification(MATCH, 'U15'))).not.toContain(
       'Dupont',

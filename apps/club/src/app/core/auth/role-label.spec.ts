@@ -12,6 +12,7 @@ describe('role-label', () => {
     expect(roleLabel('officiel')).toBe('Officiel');
     expect(roleLabel('officiel-admin')).toBe('Admin officiels');
     expect(roleLabel('bureau-admin')).toBe('Bureau');
+    expect(roleLabel('joueur')).toBe('Joueur');
   });
 
   it('couvre exactement les rôles du contrat partagé', () => {
@@ -26,8 +27,9 @@ describe('role-label', () => {
         'coach',
         'officiel-admin',
         'bureau-admin',
+        'joueur',
       ]),
-    ).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel']);
+    ).toEqual(['Bureau', 'Admin officiels', 'Coach', 'Officiel', 'Joueur']);
   });
 
   it('ne renvoie que les rôles portés, et rien sans rôle', () => {

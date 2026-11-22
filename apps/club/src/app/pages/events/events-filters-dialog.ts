@@ -32,6 +32,8 @@ export interface EventsFiltersDialogData {
   readonly onStatus: (s: MyStatus | null) => void;
   readonly onStaffing: (s: StaffingFilter | null) => void;
   readonly showStatus: boolean;
+  /** Officials states (« Retenu », « Non retenu ») are offered: an official only. */
+  readonly officialStatuses: boolean;
   readonly showStaffing: boolean;
   /** False on desktop, where team and type stay as inline chips. */
   readonly showTeam: boolean;
@@ -60,7 +62,9 @@ export class EventsFiltersDialog {
   protected readonly type = signal(this.data.type);
   protected readonly status = signal(this.data.status);
   protected readonly staffing = signal(this.data.staffing);
-  protected readonly statusOrder = MY_STATUS_ORDER;
+  protected readonly statusOrder = this.data.officialStatuses
+    ? MY_STATUS_ORDER
+    : MY_STATUS_ORDER.filter((s) => s !== 'retained' && s !== 'not-retained');
   protected readonly statusLabels = MY_STATUS_LABELS;
   protected readonly staffingOrder = STAFFING_FILTER_ORDER;
   protected readonly staffingLabels = STAFFING_FILTER_LABELS;

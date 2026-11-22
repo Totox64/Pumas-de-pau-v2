@@ -51,6 +51,7 @@ function setup(data: Partial<EventsFiltersDialogData> = {}) {
           onStatus,
           onStaffing,
           showStatus: false,
+          officialStatuses: true,
           showStaffing: false,
           showTeam: true,
           showType: true,
@@ -200,5 +201,16 @@ describe('EventsFiltersDialog', () => {
     expect(onType).toHaveBeenCalledWith(null);
     expect(c['type']()).toBeNull();
     expect(chip(el, 'Tous').classList).toContain('mat-mdc-chip-selected');
+  });
+});
+
+describe('EventsFiltersDialog — joueur non officiel', () => {
+  it('un joueur non officiel ne se voit proposer que trois statuts', () => {
+    const { el } = setup({ showStatus: true, officialStatuses: false });
+    const chips = Array.from(
+      el.querySelectorAll('[aria-label="Filtrer par statut"] mat-chip-option'),
+    ).map((c) => c.textContent?.trim());
+    expect(chips).toEqual(['Tous', 'À répondre', 'Présent', 'Absent']);
+    expect(el.textContent).not.toContain('Retenu');
   });
 });

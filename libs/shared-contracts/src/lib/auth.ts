@@ -11,12 +11,13 @@ import type { DiplomaCode } from './officials';
  * session. Authorisation is always enforced **server side** (DT-006).
  */
 
-/** The four roles the board can grant: independent and cumulative. */
+/** The five roles the board can grant: independent and cumulative. */
 export const ROLES = [
   'coach',
   'officiel',
   'officiel-admin',
   'bureau-admin',
+  'joueur',
 ] as const;
 
 /** One of the grantable roles. */
@@ -114,6 +115,8 @@ export interface UserDto {
   readonly birthDate: string;
   readonly roles: readonly Role[];
   readonly diplomas: readonly DiplomaCode[];
+  /** Parent of at least one effective child holding the `joueur` role. */
+  readonly parentOfPlayer: boolean;
   readonly createdAt: string;
 }
 
@@ -150,6 +153,8 @@ export interface AccountDto {
   readonly licenceNumber: number | null;
   readonly categoryId: string | null;
   readonly teamIds: readonly string[];
+  /** Teams the account plays in (role `joueur`), apart from the coached ones. */
+  readonly playedTeamIds: readonly string[];
   readonly roles: readonly Role[];
   readonly diplomas: readonly HeldDiplomaDto[];
   readonly createdAt: string;
@@ -172,6 +177,8 @@ export interface UpdateAccountRequest {
   readonly licenceNumber: number | null;
   readonly categoryId: string | null;
   readonly teamIds: readonly string[];
+  /** Absent = unchanged; emptied when the roles lack `joueur`. */
+  readonly playedTeamIds?: readonly string[];
   readonly roles: readonly Role[];
 }
 

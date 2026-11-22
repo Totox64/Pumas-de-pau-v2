@@ -37,6 +37,8 @@ export interface ConfirmDialogData {
   readonly title: string;
   /** Capitals line above the title; red with a red rule in the `danger` tone. */
   readonly kicker?: string;
+  /** Line under the title (e.g. the event at stake). */
+  readonly meta?: string;
   readonly tone?: DialogTone;
   readonly paragraphs?: readonly string[];
   readonly items?: readonly ConfirmDialogItem[];
@@ -90,6 +92,7 @@ export const GENERIC_FAILURE = 'L’opération a échoué. Réessayez.';
     <app-dialog-frame
       [title]="data.title"
       [kicker]="data.kicker"
+      [meta]="data.meta"
       [tone]="data.tone ?? 'neutral'"
       [closeDisabled]="running()"
       [exitAction]="exitAction()"

@@ -6,12 +6,10 @@
   (closeRequested)="close()"
 >
   <p appDialogKicker>
-    <span class="cons__type" [class.cons__type--match]="isMatch"
+    <span class="cons__type" [class.cons__type--match]="!!matchEvent"
       >{{ typeLabel }}</span
     >
-    · {{ data.teamName }} @if (locked()) {
-    <span class="cons__lock"><mat-icon inline>lock</mat-icon> Verrouillé</span>
-    } @if (event.isPrivate) {
+    · {{ data.teamName }} @if (event.isPrivate) {
     <mat-icon
       class="cons__private"
       data-testid="private"
@@ -21,269 +19,103 @@
       inline
       >visibility_off</mat-icon
     >
+    } @if (headerLocked()) {
+    <span class="cons__state" data-testid="locked"
+      ><mat-icon inline>lock</mat-icon> Verrouillé</span
+    >
+    } @if (headerPending()) {
+    <span class="cons__state" data-testid="header-pending"
+      ><mat-icon inline>{{ pendingIcon }}</mat-icon> À valider</span
+    >
     }
   </p>
   <p appDialogMeta class="cons__when">
-    {{ day }},
-    <span class="cons__nowrap">{{ hours }}</span>@if (meeting) { ·
-    <span class="cons__nowrap">{{ meeting }}</span> }
+    {{ shortDay }} · <span class="cons__nowrap">{{ hours }}</span>
   </p>
-  @if (event.location) {
-  <p appDialogMeta>{{ event.location }}</p>
+
+  @if (hasTabs) {
+  <app-tab-bar
+    appDialogTabs
+    label="Sections de l’évènement"
+    [idPrefix]="idPrefix"
+    [tabs]="tabs()"
+    [value]="tab()"
+    (valueChange)="selectTab($event)"
+  />
   }
 
-  <div class="cons__content">
-    @if (banner(); as b) {
-    <div
-      class="cons__banner"
-      [class.cons__banner--error]="b.tone === 'error'"
-      role="alert"
-      data-testid="banner"
-    >
-      <strong>{{ b.title }}</strong><span>{{ b.text }}</span>@if (b.code) {
-      <span class="cons__code">{{ b.code }}</span> }
-    </div>
-    } @if (isMatch && pending()) {
-    <div
-      class="cons__banner cons__banner--pending"
-      role="status"
-      data-testid="pending-banner"
-    >
-      <mat-icon inline>{{ pendingIcon }}</mat-icon>
-      <strong>Officiels à valider</strong>
-      <span>
-        {{ admin() ? 'Ajustez le besoin proposé puis validez : les officiels
-        éligibles seront prévenus.' : 'Le besoin en officiels attend la
-        validation de l’admin officiels ; les officiels ne voient pas encore ce
-        match.' }}
-      </span>
-    </div>
-    } @if (event.notes) {
-    <section class="cons__section">
-      <h3 class="cons__h">Notes</h3>
-      <p class="cons__notes">{{ event.notes }}</p>
-    </section>
-    } @if (isMatch) { @if (!pending() && mine(); as m) {
-    <section class="cons__section cons__mine" data-testid="mine">
-      <div class="cons__row">
-        <h3 class="cons__h">Ma réponse</h3>
-        @if (detail(); as d) {
-        <app-official-status data-testid="my-status" [officials]="d" />
-        }
+  <div
+    [attr.id]="hasTabs ? idPrefix + '-panel-detail' : null"
+    [attr.role]="hasTabs ? 'tabpanel' : null"
+    [attr.aria-labelledby]="hasTabs ? idPrefix + '-tab-detail' : null"
+    [hidden]="tab() !== 'detail'"
+  >
+    <dl class="cons__facts" data-testid="facts">
+      <div>
+        <dt><mat-icon aria-hidden="true">event</mat-icon><span>Date</span></dt>
+        <dd>{{ day }}</dd>
       </div>
-      @if (locked()) { @if (m.retained) {
-      <p class="cons__retained">
-        Vous êtes retenu@if (m.response?.response === 'present') { · {{
-        postLabel(m.response!.post) }} }
-      </p>
-      }
-      <p class="cons__muted">
-        La liste est arrêtée par l'admin officiels. Votre réponse n'est plus
-        modifiable.
-      </p>
-      } @else if (noPostRequested()) {
-      <p class="cons__muted">Aucun officiel n’est demandé sur ce match.</p>
-      } @else if (m.eligiblePosts.length === 0) {
-      <p class="cons__muted">
-        Vos diplômes ne correspondent à aucun poste demandé sur ce match.
-      </p>
-      } @else { @if (needsPostChoice()) {
-      <div class="cons__field">
-        <span class="cons__label" id="cons-post-label">Poste</span>
-        <mat-button-toggle-group
-          class="cons__posts"
-          data-testid="post-choice"
-          [value]="chosenPost()"
-          (change)="post.set($event.value)"
-          aria-labelledby="cons-post-label"
-          hideSingleSelectionIndicator
-        >
-          @for (p of m.eligiblePosts; track p) {
-          <mat-button-toggle [value]="p"
-            >{{ postLabels[p].singular }}</mat-button-toggle
-          >
-          }
-        </mat-button-toggle-group>
-        <p class="cons__hint">
-          Vos diplômes vous rendent éligible sur les deux postes de ce match.
-        </p>
+      <div>
+        <dt>
+          <mat-icon aria-hidden="true">schedule</mat-icon><span>Horaires</span>
+        </dt>
+        <dd>{{ hours }}</dd>
+      </div>
+      @if (meeting) {
+      <div>
+        <dt>
+          <mat-icon aria-hidden="true">groups</mat-icon><span>Rendez-vous</span>
+        </dt>
+        <dd>{{ meeting }}</dd>
+      </div>
+      } @if (event.location) {
+      <div>
+        <dt><mat-icon aria-hidden="true">place</mat-icon><span>Lieu</span></dt>
+        <dd>{{ event.location }}</dd>
+      </div>
+      } @if (event.notes) {
+      <div>
+        <dt><mat-icon aria-hidden="true">notes</mat-icon><span>Notes</span></dt>
+        <dd>{{ event.notes }}</dd>
       </div>
       }
-      <div class="cons__answers">
-        <button
-          mat-flat-button
-          type="button"
-          data-testid="present"
-          [disabled]="busy() || !m.canRespond"
-          (click)="respond('present')"
-        >
-          Je suis présent
-        </button>
-        <button
-          mat-stroked-button
-          type="button"
-          data-testid="absent"
-          [disabled]="busy() || !m.canRespond"
-          (click)="respond('absent')"
-        >
-          Je suis absent
-        </button>
-      </div>
-      <p class="cons__muted">
-        {{ started() ? 'Le match a commencé, votre réponse ne peut plus
-        changer.' : 'Modifiable jusqu’au verrouillage' }}
-      </p>
-      }
-    </section>
-    }
-
-    <section class="cons__section" data-testid="officials">
-      <div class="cons__row">
-        <h3 class="cons__h">
-          {{ locked() ? 'Officiels retenus' : 'Besoin en officiels' }}
-        </h3>
-        @if (staffing(); as s) {
-        <span
-          class="cons__staffing"
-          data-testid="staffing"
-          [attr.data-staffing]="detail()?.staffing"
-          >{{ s }}</span
-        >
-        }
-      </div>
-      @if (showRequirementForm()) {
-      <div class="cons__requirement" data-testid="requirement-form">
-        <app-officials-need-fields [formControl]="requirement" />
-        <div class="cons__answers">
-          @if (!pending()) {
-          <button
-            mat-stroked-button
-            type="button"
-            data-testid="cancel-requirement"
-            [disabled]="busy()"
-            (click)="cancelEditRequirement()"
-          >
-            Annuler
-          </button>
-          }
-          <button
-            mat-flat-button
-            type="button"
-            data-testid="validate-requirement"
-            [disabled]="busy()"
-            (click)="saveRequirement()"
-          >
-            {{ pending() ? 'Valider le besoin' : 'Enregistrer' }}
-          </button>
-        </div>
-      </div>
-      } @else { @if (loading()) {
-      <p class="cons__muted">Chargement…</p>
-      } @if (detail(); as d) {
-      <table class="cons__table">
-        <thead>
-          <tr>
-            <th>Poste</th>
-            <th>Besoin</th>
-            <th>{{ d.locked ? 'Retenus' : 'Présents' }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of posts; track p) { @if (d.requirement[p].count > 0) {
-          <tr>
-            <td>{{ postLabels[p].plural }}</td>
-            <td>
-              {{ d.requirement[p].count }} × {{ levelCode(p,
-              d.requirement[p].minLevel!) }} mini
-            </td>
-            <td>
-              @if (d.locked) { @if (d.retained[p].length) { @for (r of
-              d.retained[p]; track r.userId) {
-              <span class="cons__name">{{ r.firstName }} {{ r.lastName }}</span>
-              } } @else { <span class="cons__muted">Aucun</span> } } @else {
-              <span class="cons__count"
-                >{{ d.counts[p].present }} / {{ d.requirement[p].count }}</span
-              >
-              }
-            </td>
-          </tr>
-          } }
-        </tbody>
-      </table>
-      @if (d.locked && lockedAtLabel()) {
-      <p class="cons__muted">
-        Verrouillé le {{ lockedAtLabel() }}. Les réponses sont figées ; le
-        besoin, le type et la suppression du match sont bloqués.
-      </p>
-      } @else if (!d.locked && !mine() && !admin()) {
-      <p class="cons__muted">
-        Les réponses des officiels sont en cours. Vous voyez les compteurs, pas
-        les personnes.
-      </p>
-      } } }
-    </section>
-    @if (!pending() && admin(); as a) {
-    <section class="cons__section" data-testid="admin">
-      <h3 class="cons__h">{{ locked() ? 'Retenus' : 'Affectation' }}</h3>
-      @if (!locked()) { @for (p of posts; track p) { @if
-      (detail()!.requirement[p].count > 0) {
-      <div class="cons__post">
-        <div class="cons__row">
-          <strong
-            >{{ postLabels[p].plural }} — besoin {{
-            detail()!.requirement[p].count }} × {{ levelCode(p,
-            detail()!.requirement[p].minLevel!) }}</strong
-          >
-          <span class="cons__muted"
-            >{{ detail()!.counts[p].present }} présent{{
-            detail()!.counts[p].present > 1 ? 's' : '' }} · {{
-            selection()[p].length }} retenu{{ selection()[p].length > 1 ? 's' :
-            '' }}</span
-          >
-        </div>
-        <ul class="cons__candidates">
-          @for (c of candidatesOf(p); track c.userId) {
-          <li
-            class="cons__candidate"
-            data-testid="candidate"
-            [class.cons__candidate--off]="!retainable(c, p)"
-            [class.cons__candidate--on]="selection()[p].includes(c.userId)"
-          >
-            <mat-checkbox
-              [checked]="selection()[p].includes(c.userId)"
-              [disabled]="!retainable(c, p) || busy()"
-              (change)="toggleRetain(p, c.userId, $event.checked)"
-              >Retenir</mat-checkbox
-            >
-            <span class="cons__name">{{ c.lastName }} {{ c.firstName }}</span>
-            <span class="cons__chips"
-              >@for (d of c.diplomas; track d) {
-              <span class="cons__chip">{{ diplomaShort(d) }}</span> }</span
-            >
-            <span class="cons__answer"
-              >{{ c.response === null ? 'Sans réponse' : c.response.response ===
-              'absent' ? 'Absent' : presentElsewhere(c, p) ? 'Présent en ' +
-              postLabel(c.response.post).toLowerCase() : 'Présent' }}</span
-            >
-          </li>
-          }
-        </ul>
-      </div>
-      } }
-      <p class="cons__muted">
-        Un officiel ne tient qu'un seul poste par match : son choix sur un poste
-        le retire des candidats de l'autre.
-      </p>
-      } @else {
-      <p class="cons__muted">
-        Au déverrouillage, les retenus redeviennent présents et toutes les
-        réponses sont conservées.
-      </p>
-      }
-    </section>
-    } }
+    </dl>
   </div>
-  @if (admin() && !pending() && !locked()) {
-  <span appDialogNote data-testid="lock-summary">{{ lockSummary() }}</span>
+  @if (available.includes('presences')) {
+  <div
+    [attr.id]="idPrefix + '-panel-presences'"
+    role="tabpanel"
+    [attr.aria-labelledby]="idPrefix + '-tab-presences'"
+    [hidden]="tab() !== 'presences'"
+  >
+    @if (presencesOpened()) {
+    <app-event-attendance-tab
+      [event]="event"
+      [teamName]="data.teamName"
+      (summaryChange)="attendance.set($event)"
+      (changed)="markChanged()"
+      (stale)="stale()"
+    />
+    }
+  </div>
+  } @if (matchEvent && available.includes('officiels')) {
+  <div
+    [attr.id]="idPrefix + '-panel-officiels'"
+    role="tabpanel"
+    [attr.aria-labelledby]="idPrefix + '-tab-officiels'"
+    [hidden]="tab() !== 'officiels'"
+  >
+    @if (officialsOpened() && officials(); as summary) {
+    <app-event-officials-tab
+      [event]="matchEvent"
+      [summary]="summary"
+      (summaryChange)="officials.set($event)"
+      (changed)="markChanged()"
+      (stale)="stale()"
+    />
+    }
+  </div>
+  } @if (activeOfficials()?.lockSummary(); as note) {
+  <span appDialogNote data-testid="lock-summary">{{ note }}</span>
   }
 </app-dialog-frame>

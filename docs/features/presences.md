@@ -1,0 +1,314 @@
+# Présences aux entraînements et aux matchs
+
+## Résumé
+Le coach planifie un entraînement ou un match ; les joueurs de l'équipe (rôle
+`joueur`, ou leurs parents pour un enfant sans accès) sont **convoqués par
+notification** à une échéance choisie (N jours avant, 7 par défaut), répondent
+**présent** ou **absent** jusqu'au début, reçoivent une relance unique à
+mi-intervalle ; le coach lit les réponses, les corrige sans limite de date et
+règle qui est invité. Un écran `/presences` donne les **taux de présence** par
+joueur, par type d'évènement et par période.
+
+## Pourquoi
+Brique « convocations » du cap fixé par
+[DF-001](../decisions/decisions-fonctionnelles.md) : remplacer SportEasy par un
+outil que les bénévoles s'approprient chaque semaine. Le coach doit savoir qui
+vient sans relancer chacun
+([DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)).
+Le modèle (invitation portée par l'évènement, liste figée au début, passe unique
+rejouable) est acté par
+[DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début).
+
+## Comment ça marche
+
+### Qui est joueur, qui répond, qui voit
+- Le bureau attribue le rôle `joueur` sur `/comptes` ; **chaque rôle porte ses
+  équipes** : `coach` les **équipes coachées** (`user_teams`), `joueur` les
+  **équipes jouées** (`user_played_teams`, migration `0019`). Les deux listes
+  sont indépendantes (un compte peut être coach d'une équipe et joueur d'une
+  autre, ou les deux de la même). Les **joueurs d'une équipe** sont les comptes
+  qui portent `joueur` et comptent l'équipe parmi leurs équipes jouées. Rien
+  n'est déduit des données existantes.
+- Un compte enfant **sans accès** (DF-021) peut porter `joueur`.
+- **Qui répond** : un compte avec accès répond lui-même ; pour un enfant sans
+  accès, **chacun de ses parents reliés** répond et reçoit les notifications.
+  Un parent voit les évènements des équipes de chaque enfant joueur (avec ou sans
+  accès) mais ne répond pas pour un enfant avec accès. Cet accès est dérivé du
+  lien parent ↔ enfant, relu à chaque requête (`loadPlayerChildren`) : il
+  s'ouvre et se ferme sans reconnexion. `UserDto.parentOfPlayer` l'expose à
+  l'interface (menu, atterrissage sur `/evenements`).
+- **Coach de l'équipe** = rôle `coach` **et** équipe de l'évènement parmi ses
+  équipes coachées (`CallerAccess.coachedTeamIds`, `isTeamCoach`). Un
+  `bureau-admin` non coach règle le délai à la création, mais ne choisit pas de
+  sélection, ne voit pas l'onglet Présences et ne saisit rien.
+- Les noms sortent **uniquement** des projections pures d'`attendance-access.ts`
+  (`buildAttendance`, `buildAttendanceSummary`), jamais d'une route : un compte
+  qui n'est ni coach de l'équipe, ni invité, ni parent d'un invité ne lit aucun
+  nom, bureau compris.
+
+### Invités d'un évènement
+- Deux modes : **toute l'équipe** (`team`, par défaut) ou **sélection**
+  (`selection`, liste cochée par le coach). En mode équipe, la liste est **lue
+  sur l'équipe** à chaque requête tant qu'elle n'est pas figée : un joueur qui
+  rejoint l'équipe est invité d'office aux évènements à venir, un joueur qui la
+  quitte ou perd le rôle en sort. En mode sélection, un nouveau joueur n'entre
+  que par le geste du coach ; un sélectionné qui perd le rôle ou l'équipe sort.
+- **Au début de l'évènement, la liste est figée** (`invitees_frozen_at`) : les
+  lignes `event_invitees` sont écrites, celles des comptes qui ne jouent plus
+  l'équipe sont supprimées. Un départ ou une arrivée ultérieurs ne changent plus
+  l'historique (un départ purge encore un évènement figé reporté à venir). Le
+  coach peut encore ajouter ou retirer un invité à la main. Retirer un invité
+  efface son état.
+- Un évènement qui **change d'équipe** repart de zéro (mode équipe, états
+  effacés) ; sur un évènement commencé, la liste est figée aussitôt sur les
+  joueurs de la nouvelle équipe, sans notification.
+- Un évènement figé **jamais lancé** dont la date est corrigée vers le futur
+  est **dégelé** : sa liste suit de nouveau l'équipe (en mode équipe) et la
+  passe le lance à son échéance ; les états déjà saisis restent (un état du
+  coach compte comme une réponse). Un évènement **lancé** reste figé : ses
+  invités ont été convoqués. Dans les deux cas, les lignes des comptes qui ne
+  jouent plus l'équipe sont supprimées : seuls les joueurs actuels sont
+  notifiés.
+- Un joueur de plusieurs équipes est invité par chacune, indépendamment.
+
+### Lancement, relance et gel : la passe des présences
+`runAttendancePass` (`apps/api/src/attendance/attendance-schedule.ts`) est le
+**seul code** qui avance `launched_at`, `reminder_sent_at` et
+`invitees_frozen_at`. Elle tourne **chaque minute dans le Cron** (avant le vidage
+de la file, DT-043) et en tâche de fond dans les routes d'évènements, donc
+« aussitôt » ne dépend pas du Cron. Chaque étape réclame ses évènements par **une
+instruction atomique** (`UPDATE … RETURNING`) et les marque **avant** de déposer
+les notifications : une panne peut perdre une notification, jamais en envoyer
+deux. Au plus 50 évènements par étape (`ATTENDANCE_PASS_BATCH`) ; une passe
+oisive coûte trois instructions.
+- **Lancement** : l'évènement est lancé à `invite_at` = début − N jours (N de 0 à
+  30, 7 par défaut, 0 = tout de suite ; même heure). Si l'instant est déjà passé
+  à la création, ou si N vaut 0, il est lancé à la première passe qui suit. **La recherche ne porte que sur les
+  évènements débutant dans les 30 jours** (`INVITE_LEAD_DAYS.max`), borne qui
+  garde le balayage d'index petit quel que soit le nombre d'évènements à venir.
+  Tant que l'invitation n'est pas lancée, N se modifie et l'échéance suit un
+  changement de date ; une fois lancée, elle le reste. Un évènement commencé sans
+  lancement n'est **jamais** lancé (pas de notification, liste figée d'emblée,
+  pointage du coach possible). Pour une série, chaque séance est lancée N jours
+  avant sa propre date.
+- **Relance** : une seule par évènement, à mi-chemin entre l'instant réel du
+  lancement et le début (`reminderAt`), aucune si l'intervalle fait moins de 24 h.
+  Destinataires : les invités encore sans état (un état saisi par le coach compte
+  comme une réponse). Tant qu'elle n'est pas partie, elle suit un report ; un report
+  (évènement lancé, à venir) qui la rend déjà échue la compte pour partie à
+  l'instant de la modification : « Évènement modifié » en tient lieu, sans
+  relance ensuite. Une fois partie, il n'y en a pas d'autre, même après une
+  remise à zéro.
+- **Gel** : voir ci-dessus, pour les évènements commencés non figés.
+- **Avant le lancement**, les joueurs voient l'évènement mais n'ont ni réponse ni
+  onglet Présences ; les coachs de l'équipe ont déjà l'onglet, règlent les
+  invités et peuvent saisir des états.
+
+### Répondre
+États : `sans réponse` (initial), `présent`, `absent`. L'invité (ou son parent)
+change d'avis autant qu'il veut jusqu'à l'heure de début, sans pouvoir revenir à
+« sans réponse ». La dernière saisie gagne. `PUT /events/:id/presences/reponse`
+refuse : compte non répondable ou enfant avec accès (`403 FORBIDDEN`), avant le
+lancement (`409 ATTENDANCE_NOT_LAUNCHED`), après le début (`409 EVENT_STARTED`),
+non-invité (`409 NOT_INVITED`) — dans cet ordre (`answerRefusal`). Un passage de
+présent à absent notifie les coachs de l'équipe (désistement).
+
+Un coach de l'équipe qui en est aussi joueur répond sur sa propre ligne **comme
+un invité** tant que l'évènement n'a pas commencé (pas de marque « saisi par le
+coach », désistement notifié) ; après le début, ou pour revenir à sans réponse, il
+agit comme coach.
+
+### Saisie par le coach
+`PUT /events/:id/presences/:userId` : le coach de l'équipe fixe présent, absent
+ou `null` (retour à sans réponse) pour n'importe quel invité, **sans limite de
+temps** (avant le lancement, jusqu'au début, et après : pointage). La ligne porte
+`set_by_coach`, que seuls les coachs de l'équipe lisent (marque « Saisi par un
+coach »). Une saisie du coach ne notifie pas.
+
+### Choix des invités
+`PUT /events/:id/presences/invites` (`{ mode, inviteeIds }`, coach de l'équipe,
+module `attendance/set-invitees.ts`) applique un mode ou une sélection.
+- Un id doit être joueur de l'équipe ou invité actuel, sinon `400
+  VALIDATION_ERROR` (« Invités hors de l'équipe ») ; au plus 200 invités.
+- **Le mode « toute l'équipe » est refusé (`400`) sur un évènement commencé ou
+  figé** : une fois commencé, la liste ne s'édite qu'à la main, en sélection, pour
+  que l'historique ne suive jamais l'équipe après coup. Sur un évènement commencé
+  non figé, la route le fige d'abord.
+- Si l'évènement est lancé et à venir, les joueurs qui **entrent** reçoivent la
+  convocation, ceux qui **sortent** « convocation retirée ».
+
+À la création et à la modification d'un évènement, `inviteLeadDays`,
+`inviteesMode` et `inviteeIds` voyagent dans `EventInput`. **`PUT /events/:id`
+n'applique le mode et la sélection qu'avant le lancement et avant le début** ;
+sinon ils sont **ignorés** (après le lancement, on passe par `…/presences/invites`).
+Seul un coach de l'équipe peut les fournir (`403` sinon : un `bureau-admin` non
+coach règle le délai mais pas la sélection).
+
+### Modification et suppression d'un évènement
+- Modifier **date, heure (début, fin, rendez-vous) ou lieu** d'un évènement
+  **déjà lancé** dont le nouveau début est à venir (même s'il avait commencé)
+  notifie les invités (« évènement modifié ») ; si au moins
+  un état existe (`hasStatuses`), l'éditeur choisit **garder les réponses** ou
+  **les remettre à zéro** (`responses: 'keep' | 'reset'`, `keep` par défaut). Un
+  titre, des notes ou « privé » seuls ne notifient pas.
+- **« Cette séance et les suivantes »** (`PUT /events/:id/suivantes`) : un seul
+  choix, appliqué aux séances visées dont l'invitation est lancée ; **mode,
+  sélection et délai ne touchent que les séances non lancées, non commencées et
+  non figées** (les autres vivent leur vie). Une seule notification par
+  destinataire.
+- Supprimer un évènement à venir lancé notifie les invités (« évènement annulé »),
+  une seule notification par destinataire pour plusieurs séances. Les états
+  disparaissent avec l'évènement.
+
+### Notifications (six émetteurs)
+Toutes passent par la file `push_outbox` (DT-043) et respectent DF-008 : contenu
+fixe, **jamais de nom ni de titre libre**, seulement type, équipe et date.
+Module `apps/api/src/attendance/attendance-notifications.ts` ; détail dans
+[`notifications-push.md`](notifications-push.md).
+
+| Notification | Destinataires | Déclencheur | Clic |
+|--------------|---------------|-------------|------|
+| Convocation | invités (ou leurs parents) | lancement ; entrée dans la liste après lancement | onglet Présences |
+| Relance | invités sans réponse | mi-intervalle | onglet Présences |
+| Évènement modifié | invités | date, heure ou lieu modifié après lancement | onglet Présences |
+| Convocation retirée | joueur sorti par un geste du coach après lancement | retrait | `/evenements` |
+| Évènement annulé | invités | suppression après lancement | `/evenements` |
+| Désistement | coachs de l'équipe | présent → absent par l'invité ou son parent, avant le début | onglet Présences |
+
+Règles communes : un invité sans accès est remplacé par chacun de ses parents ;
+un parent reçoit **une notification par évènement**, quel nombre d'enfants ;
+**celui qui déclenche par son geste ne la reçoit pas, pour les seuls évènements
+qu'il a écrits** (il reçoit les convocations et relances des autres évènements
+lancés par la même passe) ; aucune notification pour
+un évènement commencé ; le désistement est limité à une par évènement par
+fenêtre de 10 minutes (KV). **Regroupement** : plusieurs avis dus au même moment
+pour une même personne donnent **une seule notification** (« N convocations »,
+« N évènements modifiés »…, un évènement ne comptant qu'une fois ; s'il n'en reste
+qu'un, l'avis le plus pertinent : annulé, convocation, relance, modifié, convocation
+retirée) dont le clic ouvre `/evenements` filtré « à répondre »
+(`eventsUrl({ toAnswer: true })`) ou `/evenements`. Le dépôt tient en **une
+instruction** quel que soit le nombre de destinataires et de contenus
+(`enqueuePersonalDeliveries`).
+
+**Arrivée dans une équipe** (`attendance/team-joined-convocation.ts`) : quand le
+bureau donne le rôle ou une équipe jouée à un compte (`PUT /users/:id`), il est
+invité aux évènements déjà lancés, à venir et non figés de ces équipes et reçoit **une seule
+convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
+est remplacé par ses parents). Perdre le rôle ou l'équipe ne notifie personne.
+
+### Taux de présence
+`GET /presences/taux?from=&to=` (`YYYY-MM-DD`, ordre et amplitude vérifiés, `400
+VALIDATION_ERROR` sinon). Pour chaque équipe du périmètre, une ligne par joueur
+actuel, avec **deux jeux de compteurs** (entraînements, matchs) :
+`{ counted, present, absent, unanswered }`. Un évènement est **compté** s'il a
+commencé, est figé, appartient à l'équipe, tombe dans la période et si le joueur
+figure dans sa liste figée ; l'en-tête (nombre d'entraînements et de matchs) ne
+compte que les évènements figés ayant au moins un invité ; l'état compté est l'état final, corrections du coach
+comprises. Un sans-réponse fait baisser le taux et reste lisible à part ; sans
+évènement compté, pas de taux. Périmètre (`rateScopes`) : un coach lit tous les
+joueurs de ses **équipes coachées** (jamais le bureau en tant que tel), un joueur
+sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
+
+### Écrans de l'espace club
+- **Modale de consultation** (`pages/events/event-consultation-dialog.ts`) en
+  **trois onglets** (`TabBar`), chacun visible de ses seuls lecteurs : **Détail**
+  (tout évènement, tout lecteur, ouvert par défaut), **Présences**
+  (`event-attendance-tab.ts`) et **Officiels** (`event-officials-tab.ts`, matchs
+  seulement). L'en-tête (type, équipe, privé, et — pour un lecteur des officiels —
+  « Verrouillé » et « À valider ») reste commun. Un clic de notification ouvre
+  l'onglet concerné (`?onglet=presences|officiels`). Un onglet signale qu'une
+  action y attend le lecteur.
+- **Onglet Présences** : les invités en trois groupes (Présents, Absents, Sans
+  réponse) avec leur nombre, prénom et nom ; pour un lecteur invité (ou parent), un
+  bloc « ma réponse » (Présent / Absent) par personne dont il répond ; pour le
+  coach de l'équipe, le réglage des invités (« toute l'équipe » ou sélection par
+  `InviteesPicker`), la saisie d'un état par ligne, la marque « Saisi par un coach »
+  et la mention de liste figée. Consultable sur un évènement passé par les mêmes
+  lecteurs. Les refus d'état (`EVENT_STARTED`, `ATTENDANCE_NOT_LAUNCHED`,
+  `NOT_INVITED`) rechargent et l'expliquent dans un bandeau.
+- **Dialogue de création/édition** : panneau « Présences » (« Inviter N jours avant
+  le début », sélecteur 0 à 30, puis « Invités » : toute l'équipe / sélection pour
+  un coach de l'équipe). Quand un choix s'impose, une confirmation propose
+  « Garder les réponses » (présélectionné) ou « Remettre à zéro ».
+- **`/presences`** (`pages/attendance-rates/`) : garde `accessGuard` (coach,
+  joueur ou parent d'un joueur), entrée de menu « Présences ». Période par défaut :
+  du 1er septembre le plus récent à aujourd'hui (`seasonStart`), modifiable ;
+  filtre d'équipe ; deux taux par joueur (entraînements, matchs) avec présences,
+  absences et sans-réponse.
+
+## Comment l'utiliser
+- **Convoquer** : créer un évènement (délai « Inviter N jours avant » dans le
+  dialogue) ; sans autre geste, toute l'équipe est invitée à `début − N jours`.
+- **Restreindre les invités** : panneau « Présences » du dialogue, ou onglet
+  Présences de la consultation (`PUT …/presences/invites`).
+- **Répondre** : ouvrir la notification ou l'évènement (filtre « À répondre »
+  ci-dessous), onglet Présences, Présent ou Absent.
+- **Corriger / pointer** : onglet Présences, choisir l'état de la ligne.
+- **Attribuer joueur et équipes jouées** : `/comptes` (voir
+  [`comptes.md`](comptes.md)).
+- **Lire les taux** : `/presences`.
+
+| Route | Lecteurs | Effet |
+|-------|----------|-------|
+| `GET /events/teams/:id/joueurs` | coach de l'équipe (`404` sinon) | `{ players }` invitables de l'équipe (projection pure : id, prénom, nom) |
+| `GET /events/:id/presences` | qui a l'onglet (`404` sinon, comme un évènement invisible) | `AttendanceResponse` : `attendance` + `summary` |
+| `PUT /events/:id/presences/reponse` | invité ou parent | `{ userId, status }` |
+| `PUT /events/:id/presences/invites` | coach de l'équipe | `{ mode, inviteeIds }` |
+| `PUT /events/:id/presences/:userId` | coach de l'équipe | `{ status: 'present' \| 'absent' \| null }` |
+| `GET /presences/taux` | tout compte (le périmètre décide) | `{ teams }` |
+
+`GET /events` et `GET /events/:id` portent en plus `attendance`
+(`EventAttendanceSummaryDto`) : `tab`, `answers` (ses réponses attendues, `canAnswer`)
+et `hasStatuses` (évènement lancé, commencé compris, ayant au moins un état),
+**`null` pour un non-éditeur sans onglet**. Le front en tire le
+filtre et le compteur « **À répondre · n** » (une réponse de joueur ou d'officiel
+manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
+
+## Périmètre & limites connues
+- **Hors périmètre** : motif d'absence, « peut-être » / « en retard », invité
+  extérieur à l'équipe (un renfort est rattaché à une seconde équipe), lien entre
+  fiche du référentiel et compte (l'effectif reste inchangé), présence des coachs,
+  export, e-mail ou SMS, relance manuelle, réglage des notifications par
+  catégorie, statut « annulé », compteurs sur la grille et la liste.
+- **Pas de cohérence** entre la réponse de joueur et la réponse d'officiel d'un
+  même compte : deux réponses indépendantes.
+- **Mise en service** : les évènements à venir déjà créés ont le délai de 7 jours
+  (colonne `invite_at` calculée par la migration) ; ceux qui débutent sous 7 jours
+  sont lancés par la première passe du Cron. Les évènements passés sont figés sans
+  invités et hors des taux. Personne n'est joueur au départ : la convocation
+  regroupée part quand le bureau attribue rôle et équipe.
+- **Conservation** : les états sont des données personnelles (mineurs) supprimées
+  avec le compte et l'évènement ; leur durée de conservation reste à arbitrer
+  (PO-T12). La politique de confidentialité de la vitrine mentionne les présences.
+- **Free tier** (DT-002, DT-043, DT-053) : écritures de groupe en une instruction,
+  passe bornée par lot ; une série de 367 séances et une équipe de 30 joueurs
+  tiennent. Les requêtes du module `attendance/` sont testées sur **SQLite réel**
+  (`testing/sqlite-harness.ts`), le faux D1 n'étant pas étendu (DT-028).
+
+## Références
+- Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
+  [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début),
+  et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
+  DT-043, DT-046, DT-061.
+- Contrat : `libs/shared-contracts/src/lib/attendance.ts`,
+  `events.ts` (`EventInvitationDto`, `EVENT_TABS`, `eventsUrl`), `auth.ts`
+  (`joueur`, `parentOfPlayer`, `playedTeamIds`), `profile.ts` (`playedTeams`).
+- Back : `apps/api/src/attendance/` (`attendance-access.ts`,
+  `attendance-repository.ts`, `attendance-schedule.ts`,
+  `attendance-notifications.ts`, `set-invitees.ts`,
+  `team-joined-convocation.ts`, `rates.ts`, `invitees.ts`,
+  `event-attendance.ts`), `apps/api/src/routes/attendance.ts`,
+  `attendance-rates.ts`, `routes/events.ts`, `evenements/scope.ts`,
+  `evenements/access.ts`, `scheduled.ts`, `push/outbox.ts`,
+  `migrations/0019_attendance.sql`.
+- Front : `apps/club/src/app/pages/events/` (`event-consultation-dialog.ts`,
+  `event-attendance-tab.ts`, `event-officials-tab.ts`, `event-dialog.ts`,
+  `attendance-reset-choice.ts`), `pages/attendance-rates/`,
+  `shared/attendance/`, `shared/tabs/tab-bar.ts`,
+  `core/attendance/attendance.service.ts`, `core/auth/access.ts`.
+- Voir aussi : [`evenements.md`](evenements.md), [`officiels.md`](officiels.md),
+  [`comptes.md`](comptes.md), [`identite-et-droits.md`](identite-et-droits.md),
+  [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
+
+## Dernière mise à jour
+2026-11-21

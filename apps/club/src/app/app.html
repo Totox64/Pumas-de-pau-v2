@@ -21,7 +21,7 @@
 
     @if (hasNavigation()) {
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-      @if (hasAnyRole()) {
+      @if (canSeeEvents()) {
       <a
         mat-list-item
         routerLink="/evenements"
@@ -32,6 +32,18 @@
       >
         Événements
       </a>
+      } @if (canSeeAttendanceRates()) {
+      <a
+        mat-list-item
+        routerLink="/presences"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-attendance"
+        (click)="closeDrawer()"
+      >
+        Présences
+      </a>
+      } @if (hasAnyRole()) {
       <a
         mat-list-item
         routerLink="/boutique"
@@ -157,7 +169,7 @@
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
-          @if (hasAnyRole()) {
+          @if (canSeeEvents()) {
           <a
             routerLink="/evenements"
             routerLinkActive="app-shell__nav-link--active"
@@ -167,6 +179,17 @@
           >
             Événements
           </a>
+          } @if (canSeeAttendanceRates()) {
+          <a
+            routerLink="/presences"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-attendance"
+          >
+            Présences
+          </a>
+          } @if (hasAnyRole()) {
           <a
             routerLink="/boutique"
             routerLinkActive="app-shell__nav-link--active"
@@ -263,8 +286,10 @@
             data-testid="role-badges"
             aria-label="Rôles"
           >
-            @for (label of visibleRoleBadges(); track label) {
-            <li class="app-shell__badge">{{ label }}</li>
+            @for (badge of visibleRoleBadges(); track badge.role) {
+            <li [class]="'app-shell__badge app-shell__badge--' + badge.role">
+              {{ badge.label }}
+            </li>
             } @if (hiddenRoleBadges().length > 0) {
             <!-- Beyond the visible badges: "+N" chip, remaining roles in the
                  tooltip (keyboard focusable) and in aria-label. -->

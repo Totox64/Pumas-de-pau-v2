@@ -1,4 +1,8 @@
-import { EMPTY_REQUIREMENT, type EventDto } from '@pumas/shared-contracts';
+import {
+  EMPTY_REQUIREMENT,
+  type EventDto,
+  plannedInvitation,
+} from '@pumas/shared-contracts';
 import type { MatDialog } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -20,6 +24,7 @@ const EVENT: EventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -45,6 +50,7 @@ describe('openEventDelete', () => {
     notes: null,
     isPrivate: false,
     seriesId: 's1',
+    invitation: plannedInvitation('2027-01-13T18:00'),
     createdAt: '',
     updatedAt: '',
   };
@@ -52,6 +58,7 @@ describe('openEventDelete', () => {
     count: 49,
     firstStartsAt: '2027-01-13T18:00',
     lastStartsAt: '2027-06-30T18:00',
+    hasStatuses: false,
   };
 
   function run(

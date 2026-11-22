@@ -55,6 +55,16 @@ describe('contenus légaux', () => {
     ]);
   });
 
+  it('la politique de confidentialité couvre les présences aux entraînements et aux matchs', () => {
+    const text = flatText(PRIVACY_POLICY);
+    expect(text).toContain(
+      'Présences aux entraînements et aux matchs : réponse présent ou absent de chaque joueur convoqué, donnée par lui-même ou par son parent, ou saisie par le coach de son équipe.',
+    );
+    expect(text).toContain(
+      "Les présences d'un évènement sont lues par les coachs de l'équipe, par les joueurs convoqués et par leurs parents. Elles sont supprimées avec le compte du joueur et avec l'évènement.",
+    );
+  });
+
   it('les deux documents renvoient à l’e-mail du club des données du site, jamais en dur', () => {
     for (const doc of [LEGAL_NOTICE, PRIVACY_POLICY]) {
       expect(segments(doc)).toContainEqual({ ref: 'clubEmail' });

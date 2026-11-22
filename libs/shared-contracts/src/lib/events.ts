@@ -12,6 +12,12 @@
  * - the domain error codes (DT-027).
  */
 
+import type {
+  EventAttendanceSummaryDto,
+  EventInvitationDto,
+  InviteesMode,
+  ResponsesChoice,
+} from './attendance';
 import {
   parseRequirement,
   type MatchOfficialsSummaryDto,
@@ -56,6 +62,8 @@ interface EventBase {
   readonly isPrivate: boolean;
   /** Series of a training session (DF-016); `null` outside a series, always on a match. */
   readonly seriesId: string | null;
+  /** When the invitees are convoked, and the state of that cycle. */
+  readonly invitation: EventInvitationDto;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -123,6 +131,17 @@ export const EVENT_TEXT_MAX = {
  */
 export const EVENT_WINDOW_MAX_DAYS = 400;
 
+/** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
+export function windowDays(from: string, to: string): number {
+  const utcMs = (d: string) =>
+    Date.UTC(
+      Number(d.slice(0, 4)),
+      Number(d.slice(5, 7)) - 1,
+      Number(d.slice(8, 10)),
+    );
+  return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
+}
+
 interface EventInputBase {
   readonly teamId: string;
   readonly title: string | null;
@@ -136,6 +155,14 @@ interface EventInputBase {
    * existing value on update (DT-051).
    */
   readonly isPrivate?: boolean;
+  /** Days before the start the invitation goes out; absent -> 7 on creation, unchanged on update. */
+  readonly inviteLeadDays?: number;
+  /** Who is invited; absent -> unchanged (`team` on creation). */
+  readonly inviteesMode?: InviteesMode;
+  /** Invited players in `selection` mode. */
+  readonly inviteeIds?: readonly string[];
+  /** On update: keep or reset the answers; absent -> keep. */
+  readonly responses?: ResponsesChoice;
 }
 
 /**
@@ -172,14 +199,23 @@ export function parseOfficialsRequirementInput(
   return officials ? { officials } : null;
 }
 
-/** Team as served by `GET /events/teams`: `editable` = within the caller's team scope. */
-export type EventTeamDto = TeamDto & { readonly editable: boolean };
+/**
+ * Team as served by `GET /events/teams`: `editable` = within the caller's
+ * editable team scope, `coached` = the caller coaches it (a `bureau-admin`
+ * edits every team without coaching any).
+ */
+export type EventTeamDto = TeamDto & {
+  readonly editable: boolean;
+  readonly coached: boolean;
+};
 
 /** Row of `GET /events`: the event, what the caller can do with it, and the officials summary (matches only). */
 export interface EventListItemDto {
   readonly event: EventDto;
   readonly editable: boolean;
   readonly officials: MatchOfficialsSummaryDto | null;
+  /** `null` when the caller has neither the Présences tab nor the edit right. */
+  readonly attendance: EventAttendanceSummaryDto | null;
 }
 
 /** Parameters of `GET /events`: mandatory window (`YYYY-MM-DD`, inclusive). */
@@ -264,31 +300,61 @@ export const EVENT_ERROR_CODES = {
   OFFICIALS_NOT_VALIDATED: 'OFFICIALS_NOT_VALIDATED',
   /** `/suivantes` route called on an event outside any series. */
   NOT_IN_SERIES: 'NOT_IN_SERIES',
+  /** Attendance answer before the invitation is launched. */
+  ATTENDANCE_NOT_LAUNCHED: 'ATTENDANCE_NOT_LAUNCHED',
+  /** Attendance answer on an event already started. */
+  EVENT_STARTED: 'EVENT_STARTED',
+  /** Attendance answer for a user who is not invited. */
+  NOT_INVITED: 'NOT_INVITED',
 } as const;
 
 export type EventErrorCode =
   (typeof EVENT_ERROR_CODES)[keyof typeof EVENT_ERROR_CODES];
 
+/** Tabs of the event dialog. */
+export const EVENT_TABS = ['detail', 'presences', 'officiels'] as const;
+export type EventTab = (typeof EVENT_TABS)[number];
+
 /**
  * Query parameters read by `/evenements` and written by the API into push
  * notification links (DF-010). `event`: opens the consultation dialog of one
- * event; `staffing`: preselects the staffing filter (officiel-admin only).
+ * event; `tab`: tab opened in it; `staffing`: preselects the staffing filter
+ * (officiel-admin only); `answer`: preselects the "to answer" filter.
  */
 export const EVENTS_QUERY_PARAMS = {
   event: 'evenement',
+  tab: 'onglet',
   staffing: 'effectif',
+  answer: 'reponse',
 } as const;
 
 /** Staffing filter value meaning "officials facet pending". */
 export const EVENTS_STAFFING_PENDING = 'a-valider';
 
-export type EventsUrlTarget =
-  | { readonly eventId: string }
-  | { readonly staffing: typeof EVENTS_STAFFING_PENDING };
+/** Answer filter value meaning "an answer is missing". */
+export const EVENTS_ANSWER_PENDING = 'a-repondre';
 
-/** `/evenements?evenement=<id>` or `/evenements?effectif=a-valider`. */
+export type EventsUrlTarget =
+  | {
+      readonly eventId: string;
+      readonly tab?: Exclude<EventTab, 'detail'>;
+    }
+  | { readonly staffing: typeof EVENTS_STAFFING_PENDING }
+  | { readonly toAnswer: true };
+
+/**
+ * `/evenements?evenement=<id>[&onglet=<tab>]`, `/evenements?effectif=a-valider`
+ * or `/evenements?reponse=a-repondre`.
+ */
 export function eventsUrl(target: EventsUrlTarget): string {
-  return 'eventId' in target
-    ? `/evenements?${EVENTS_QUERY_PARAMS.event}=${encodeURIComponent(target.eventId)}`
-    : `/evenements?${EVENTS_QUERY_PARAMS.staffing}=${target.staffing}`;
+  if ('toAnswer' in target) {
+    return `/evenements?${EVENTS_QUERY_PARAMS.answer}=${EVENTS_ANSWER_PENDING}`;
+  }
+  if ('staffing' in target) {
+    return `/evenements?${EVENTS_QUERY_PARAMS.staffing}=${target.staffing}`;
+  }
+  const base = `/evenements?${EVENTS_QUERY_PARAMS.event}=${encodeURIComponent(target.eventId)}`;
+  return target.tab === undefined
+    ? base
+    : `${base}&${EVENTS_QUERY_PARAMS.tab}=${target.tab}`;
 }

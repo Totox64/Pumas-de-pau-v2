@@ -161,6 +161,12 @@ $bar-height-compact: 56px;
     color: var(--ink);
     white-space: nowrap;
 
+    &--joueur {
+      background: var(--pumas-gold-pale);
+      color: var(--pumas-gold-text);
+      border: 1px solid var(--pumas-gold-light);
+    }
+
     // "+N" chip: remaining roles in the tooltip, keyboard focusable.
     &--overflow {
       cursor: default;

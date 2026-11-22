@@ -32,6 +32,7 @@ const COACH: UserDto = {
   birthDate: '1990-01-01',
   roles: ['coach'],
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -43,6 +44,7 @@ const ADMIN: UserDto = {
   birthDate: '1990-01-01',
   roles: ['bureau-admin'],
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -257,6 +259,40 @@ describe('appRoutes — navigation intégrée (critères US-001)', () => {
       roles: [],
     });
     expect(router.url).toBe('/access-denied');
+  });
+
+  it('/presences refuse un officiel seul et accepte un joueur', async () => {
+    let harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/presences', {
+      ...COACH,
+      id: 'u20',
+      roles: ['officiel'],
+    });
+    expect(router.url).toBe('/access-denied');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(appRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await navigateWithSession(harness, httpMock, authService, '/presences', {
+      ...COACH,
+      id: 'u21',
+      roles: ['joueur'],
+    });
+    expect(router.url).toBe('/presences');
+    httpMock
+      .expectOne((r) => r.url === '/api/presences/taux')
+      .flush({ teams: [] });
+    expect(harness.routeNativeElement?.textContent).toContain('Présences');
   });
 
   describe('/boutique (DF-018)', () => {

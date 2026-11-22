@@ -1,5 +1,7 @@
+import { plannedInvitation } from './attendance';
 import {
   EVENT_ERROR_CODES,
+  EVENT_WINDOW_MAX_DAYS,
   EVENTS_QUERY_PARAMS,
   EVENT_TYPES,
   checkEventTimes,
@@ -11,6 +13,7 @@ import {
   typeLabel,
   validLocalDate,
   validLocalDateTime,
+  windowDays,
   type MatchEventDto,
   type TrainingEventDto,
 } from './events';
@@ -134,6 +137,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   officials: {
     arbitre: { count: 1, minLevel: 1 },
     scoreur: { count: 0, minLevel: null },
@@ -190,8 +194,19 @@ describe('eventsUrl', () => {
     );
     expect(EVENTS_QUERY_PARAMS).toEqual({
       event: 'evenement',
+      tab: 'onglet',
       staffing: 'effectif',
+      answer: 'reponse',
     });
+  });
+  it('lien vers un onglet et vers les réponses attendues', () => {
+    expect(eventsUrl({ eventId: 'e1', tab: 'presences' })).toBe(
+      '/evenements?evenement=e1&onglet=presences',
+    );
+    expect(eventsUrl({ eventId: 'e1' })).toBe('/evenements?evenement=e1');
+    expect(eventsUrl({ toAnswer: true })).toBe(
+      '/evenements?reponse=a-repondre',
+    );
   });
   it('encode un id contenant des caractères réservés', () => {
     expect(eventsUrl({ eventId: 'a b&c' })).toBe(
@@ -213,5 +228,14 @@ describe('libellés d’événement', () => {
     expect(eventLabel({ type: 'match', title: null }, 'Séniors F')).toBe(
       'Match Séniors F',
     );
+  });
+});
+
+describe('windowDays', () => {
+  it('compte les jours inclus, années bissextiles et changements d’heure compris', () => {
+    expect(windowDays('2026-12-01', '2026-12-01')).toBe(1);
+    expect(windowDays('2026-03-28', '2026-03-30')).toBe(3);
+    expect(windowDays('2028-02-28', '2028-03-01')).toBe(3);
+    expect(windowDays('2026-01-01', '2027-02-04')).toBe(EVENT_WINDOW_MAX_DAYS);
   });
 });

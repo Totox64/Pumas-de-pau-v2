@@ -1,0 +1,180 @@
+@if (banner(); as b) {
+<div class="att__banner" role="alert" data-testid="banner">
+  <strong>{{ b.title }}</strong>
+  <span class="att__code">{{ b.code }}</span>
+</div>
+} @if (attendance(); as att) { @if (att.coach) {
+<section class="att__section" data-testid="guests">
+  <div class="att__row">
+    <h3 class="att__h">Invités · {{ att.invitees.length }}</h3>
+    @if (started()) {
+    <span class="att__head">
+      <span class="att__frozen" data-testid="frozen">
+        <mat-icon aria-hidden="true">lock</mat-icon>
+        Liste figée
+      </span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="busy()"
+        (click)="toggleEditInvitees()"
+      >
+        <mat-icon>person_add</mat-icon>
+        Modifier les invités
+      </button>
+    </span>
+    } @else {
+    <div class="att__seg" role="group" aria-label="Invités">
+      <button
+        type="button"
+        [attr.aria-pressed]="mode() === 'team'"
+        [disabled]="busy()"
+        (click)="chooseMode('team')"
+      >
+        Toute l’équipe
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="mode() === 'selection'"
+        [disabled]="busy()"
+        (click)="chooseMode('selection')"
+      >
+        Sélection
+      </button>
+    </div>
+    }
+  </div>
+  <div class="att__launch" data-testid="invitation">
+    @for (line of invitationLines(); track line.icon) {
+    <span>
+      <mat-icon aria-hidden="true">{{ line.icon }}</mat-icon>
+      {{ line.text }}
+    </span>
+    }
+  </div>
+  @if (showPicker()) {
+  <app-invitees-picker
+    [players]="pickerPlayers()"
+    [teamName]="teamName()"
+    [(selected)]="selection"
+  />
+  <button
+    mat-flat-button
+    type="button"
+    class="att__save"
+    data-testid="save-guests"
+    [disabled]="busy()"
+    (click)="saveSelection()"
+  >
+    Enregistrer les invités
+  </button>
+  }
+</section>
+} @for (box of answerBoxes(); track box.a.userId) {
+<section class="att__mine" [attr.data-testid]="'answer-' + box.a.userId">
+  <div class="att__row">
+    <h3 class="att__h">
+      {{ box.a.self ? 'Ma réponse' : 'Réponse pour ' + box.a.firstName }}
+    </h3>
+    <app-attendance-status [summary]="box.summary" />
+  </div>
+  @if (!box.a.self) {
+  <span class="att__who" data-testid="who"
+    >{{ box.a.firstName }} {{ box.a.lastName }}</span
+  >
+  }
+  <div class="att__answers">
+    @for (option of answerOptions; track option.status) { @if (box.a.status ===
+    option.status) {
+    <button
+      mat-flat-button
+      type="button"
+      class="att__answer--on"
+      [disabled]="busy() || !box.a.canAnswer"
+      (click)="answer(box.a, option.status)"
+    >
+      <mat-icon>check</mat-icon>
+      {{ option.label }}
+    </button>
+    } @else {
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="busy() || !box.a.canAnswer"
+      (click)="answer(box.a, option.status)"
+    >
+      {{ option.label }}
+    </button>
+    } }
+  </div>
+  <p class="att__muted">Modifiable jusqu’au début {{ noun() }}.</p>
+</section>
+}
+<div
+  class="att__ratio"
+  role="img"
+  data-testid="ratio"
+  [attr.aria-label]="ratioLabel()"
+>
+  @for (group of groups; track group.key) {
+  <i
+    [attr.data-status]="group.tone"
+    [style.width.%]="percent(byGroup()[group.key].length)"
+  ></i>
+  }
+</div>
+<div class="att__groups">
+  @for (group of groups; track group.key) { @let people = byGroup()[group.key];
+  <section class="att__group" [attr.data-testid]="'group-' + group.key">
+    <div class="att__group-head">
+      <span class="att__dot" [attr.data-status]="group.tone"></span>
+      <h3 class="att__h">{{ group.label }}</h3>
+      <span class="att__count" data-testid="count">{{ people.length }}</span>
+    </div>
+    <ul class="att__people" [class.att__people--coach]="!!att.coach">
+      @for (person of people; track person.userId) {
+      <li [attr.data-testid]="'person-' + person.userId">
+        <span class="att__name" data-testid="name"
+          >{{ person.firstName }} {{ person.lastName }}</span
+        >
+        @if (tagOf(person.userId); as tag) {
+        <span class="att__tag" data-testid="tag">{{ tag }}</span>
+        } @if (att.coach) { @if (person.setByCoach) {
+        <span
+          class="att__by-coach"
+          data-testid="by-coach"
+          title="Saisi par un coach"
+        >
+          <mat-icon aria-hidden="true">edit_note</mat-icon>
+          coach
+        </span>
+        }
+        <span
+          class="att__pick"
+          role="group"
+          [attr.aria-label]="'État de ' + person.firstName + ' ' + person.lastName"
+        >
+          @for (option of coachOptions; track option.label) {
+          <button
+            type="button"
+            [attr.data-status]="option.tone"
+            [attr.aria-pressed]="person.status === option.status"
+            [attr.aria-label]="option.label"
+            [title]="option.label"
+            [disabled]="busy()"
+            (click)="setStatus(person, option.status)"
+          >
+            <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
+          </button>
+          }
+        </span>
+        }
+      </li>
+      } @empty {
+      <li class="att__empty">Personne</li>
+      }
+    </ul>
+  </section>
+  }
+</div>
+}

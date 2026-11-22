@@ -1,3 +1,4 @@
+import { plannedInvitation } from '@pumas/shared-contracts';
 import type { MatchEventDto, TrainingEventDto } from '@pumas/shared-contracts';
 import {
   buildDetail,
@@ -7,6 +8,7 @@ import {
   indexOfficials,
   isEditable,
   isEligiblePresent,
+  seesOfficials,
 } from './access';
 import type { OfficialResponseRow } from './official-responses';
 import type { CallerAccess } from './scope';
@@ -27,6 +29,7 @@ const MATCH: MatchEventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   officials: REQ,
   locked: false,
   lockedAt: null,
@@ -77,6 +80,9 @@ const row = (
 const access = (p: Partial<CallerAccess>): CallerAccess => ({
   userId: 'jm',
   teamScope: new Set(),
+  coachedTeamIds: new Set(),
+  playedTeamIds: new Set(),
+  children: [],
   officialsAdmin: false,
   official: null,
   ...p,
@@ -309,6 +315,9 @@ describe('canSee — volet officiels à valider', () => {
   const official: CallerAccess = {
     userId: 'helene',
     teamScope: new Set(),
+    coachedTeamIds: new Set(),
+    playedTeamIds: new Set(),
+    children: [],
     officialsAdmin: false,
     official: { arbitre: 2, scoreur: null },
   };
@@ -355,5 +364,48 @@ describe('buildSummary / buildMine — validated', () => {
     const ok = buildSummary(both, MATCH, [], officials, NOW);
     expect(ok.validated).toBe(true);
     expect(ok.mine?.canRespond).toBe(true);
+  });
+});
+
+describe('joueurs et parents : lecture seule', () => {
+  it('un joueur voit les évènements de son équipe, privés compris, sans les éditer', () => {
+    const a = access({ playedTeamIds: new Set(['t1']) });
+    const privateTraining = { ...TRAINING, isPrivate: true };
+    expect(canSee(a, MATCH, undefined)).toBe(true);
+    expect(canSee(a, privateTraining, undefined)).toBe(true);
+    expect(isEditable(a, MATCH)).toBe(false);
+    expect(
+      canSee(access({ playedTeamIds: new Set(['t9']) }), MATCH, undefined),
+    ).toBe(false);
+  });
+  it('un parent voit les évènements de l’équipe de son enfant joueur', () => {
+    const a = access({
+      children: [
+        { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t1']) },
+      ],
+    });
+    expect(canSee(a, TRAINING, undefined)).toBe(true);
+    expect(isEditable(a, TRAINING)).toBe(false);
+  });
+  it('un joueur ne voit pas les officiels d’un match de son équipe', () => {
+    const a = access({ playedTeamIds: new Set(['t1']) });
+    expect(seesOfficials(a, MATCH, undefined)).toBe(false);
+  });
+  it('un joueur aussi officiel éligible voit les deux', () => {
+    const a = access({
+      playedTeamIds: new Set(['t1']),
+      official: { arbitre: 1, scoreur: null },
+    });
+    expect(canSee(a, MATCH, undefined)).toBe(true);
+    expect(seesOfficials(a, MATCH, undefined)).toBe(true);
+  });
+  it('un entraînement n’a jamais d’officiels, même éditable', () => {
+    expect(
+      seesOfficials(
+        access({ teamScope: new Set(['t1']) }),
+        TRAINING,
+        undefined,
+      ),
+    ).toBe(false);
   });
 });

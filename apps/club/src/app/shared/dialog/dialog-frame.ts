@@ -31,6 +31,13 @@ import type { DialogAction, DialogTone } from './dialog-action';
 export class DialogNote {}
 
 /**
+ * Marks the tab bar of a {@link DialogFrame}: projected between the header and
+ * the scrolling content, so the tabs stay visible while the content scrolls.
+ */
+@Directive({ selector: '[appDialogTabs]' })
+export class DialogTabs {}
+
+/**
  * Menu item blocked by a business reason: left enabled for MatMenu, whose
  * keyboard navigation skips disabled items, so its reason line is reached,
  * and announced as `aria-disabled="true"`. Written after render because
@@ -74,6 +81,16 @@ const DIALOG_FRAME_STYLES = `
     gap: var(--space-4);
     padding: var(--space-6) var(--space-6) var(--space-4);
     border-bottom: 1px solid var(--grey-200);
+  }
+
+  .app-dialog [appDialogTabs] {
+    flex: none;
+    padding: var(--space-3) var(--space-6) 0;
+  }
+
+  /* The tab bar's own rule separates the header from the content. */
+  .app-dialog__head:has(+ [appDialogTabs]) {
+    border-bottom: 0;
   }
 
   .app-dialog__heading {
@@ -285,6 +302,8 @@ const DIALOG_FRAME_STYLES = `
         <mat-icon>close</mat-icon>
       </button>
     </header>
+
+    <ng-content select="[appDialogTabs]" />
 
     <mat-dialog-content class="app-dialog__content">
       <ng-content />

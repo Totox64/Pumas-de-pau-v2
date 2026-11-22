@@ -12,6 +12,7 @@ const USER: AccessUserRecord = {
   categoryId: null,
   roles: ['coach', 'officiel'],
   teamIds: [],
+  playedTeamIds: [],
   diplomas: [],
   sessionGeneration: 3,
   password: { hash: 'h', salt: 's', iterations: 1 },
@@ -49,16 +50,16 @@ describe('sessions KV (rôles et génération figés au login)', () => {
     });
   });
 
-  it('ignore les rôles inconnus du contrat (session ouverte avant le retrait de joueur) et un champ roles invalide', async () => {
+  it('ignore les rôles inconnus du contrat et un champ roles invalide', async () => {
     const kv = new FakeKVNamespace();
     const k = kv as unknown as KVNamespace;
     await kv.put(
       'session:old',
-      JSON.stringify({ userId: 'u1', email: 'a@x.fr', roles: ['joueur'] }),
+      JSON.stringify({ userId: 'u1', email: 'a@x.fr', roles: ['arbitre'] }),
     );
     await kv.put(
       'session:mixed',
-      JSON.stringify({ userId: 'u1', roles: ['joueur', 'coach'] }),
+      JSON.stringify({ userId: 'u1', roles: ['arbitre', 'coach'] }),
     );
     await kv.put('session:bad-roles', JSON.stringify({ userId: 'u1' }));
     expect((await getSession(k, 'old'))?.roles).toEqual([]);

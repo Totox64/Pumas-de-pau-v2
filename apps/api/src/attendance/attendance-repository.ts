@@ -1,0 +1,370 @@
+import type {
+  AttendancePersonDto,
+  AttendanceStatus,
+  EventType,
+  InviteesMode,
+} from '@pumas/shared-contracts';
+import type { InviteeRecord } from './invitees';
+
+/** A launched upcoming event, as the pass and the notifications read it. */
+export interface DueEvent {
+  readonly id: string;
+  readonly teamId: string;
+  readonly type: EventType;
+  readonly startsAt: string;
+}
+
+interface InviteeRow {
+  event_id: string;
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  has_access: number;
+  status: AttendanceStatus | null;
+  set_by_coach: number;
+}
+
+/**
+ * Every list is passed as ONE JSON parameter (`json_each`), so a statement
+ * never binds more than a handful of values whatever the list length (D1 caps
+ * bound parameters at 100). Instants are club local time (`YYYY-MM-DDTHH:mm`).
+ */
+const LIST_INVITEES = `
+WITH ev AS (
+  SELECT id, team_id, invitees_mode, invitees_frozen_at FROM events
+  WHERE id IN (SELECT value FROM json_each(?))
+), live AS (
+  SELECT id, team_id FROM ev WHERE invitees_mode = 'team' AND invitees_frozen_at IS NULL
+)
+SELECT live.id AS event_id, u.id AS user_id, u.first_name, u.last_name,
+       u.email IS NOT NULL AS has_access, ei.status AS status,
+       COALESCE(ei.set_by_coach, 0) AS set_by_coach
+FROM live
+JOIN user_played_teams upt ON upt.team_id = live.team_id
+JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+JOIN users u ON u.id = upt.user_id
+LEFT JOIN event_invitees ei ON ei.event_id = live.id AND ei.user_id = u.id
+UNION ALL
+SELECT ei.event_id, u.id, u.first_name, u.last_name,
+       u.email IS NOT NULL, ei.status, ei.set_by_coach
+FROM ev
+JOIN event_invitees ei ON ei.event_id = ev.id
+JOIN users u ON u.id = ei.user_id
+WHERE NOT (ev.invitees_mode = 'team' AND ev.invitees_frozen_at IS NULL)`;
+
+const TEAM_PLAYERS = `
+SELECT u.id AS user_id, u.first_name, u.last_name
+FROM user_played_teams upt
+JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+JOIN users u ON u.id = upt.user_id
+WHERE upt.team_id = ?
+ORDER BY u.first_name, u.last_name, u.id`;
+
+const ROWS_OF_EVENT = `
+SELECT event_id, user_id, status FROM event_invitees
+WHERE event_id = ? AND user_id IN (SELECT value FROM json_each(?))`;
+
+const ROWS_OF_WINDOW = `
+SELECT ei.event_id, ei.user_id, ei.status FROM event_invitees ei
+JOIN events e ON e.id = ei.event_id
+WHERE e.starts_at >= ? AND e.starts_at <= ?
+  AND ei.user_id IN (SELECT value FROM json_each(?))`;
+
+const EVENTS_WITH_STATUSES = `
+SELECT e.id FROM events e
+WHERE e.launched_at IS NOT NULL AND e.starts_at >= ? AND e.starts_at <= ?
+  AND EXISTS (
+    SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.status IS NOT NULL
+  )`;
+
+const SET_STATUS = `
+INSERT INTO event_invitees (event_id, user_id, status, set_by_coach)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  set_by_coach = excluded.set_by_coach,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
+/**
+ * A guest's answer, written only while the target is still invited (the rule
+ * of `isInvited`: live team list while `team` and not frozen, else a row): a
+ * coach removing the guest between the read and the write wins, the row is
+ * never recreated.
+ */
+const ANSWER_AS_INVITEE = `
+INSERT INTO event_invitees (event_id, user_id, status, set_by_coach)
+SELECT e.id, ?, ?, 0 FROM events e
+WHERE e.id = ? AND CASE
+  WHEN e.invitees_mode = 'team' AND e.invitees_frozen_at IS NULL THEN EXISTS (
+    SELECT 1 FROM user_played_teams upt
+    JOIN user_roles r ON r.user_id = upt.user_id AND r.role = 'joueur'
+    WHERE upt.team_id = e.team_id AND upt.user_id = ?)
+  ELSE EXISTS (
+    SELECT 1 FROM event_invitees ei WHERE ei.event_id = e.id AND ei.user_id = ?)
+END
+ON CONFLICT (event_id, user_id) DO UPDATE SET
+  status = excluded.status,
+  set_by_coach = 0,
+  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
+const SET_MODE = 'UPDATE events SET invitees_mode = ? WHERE id = ?';
+const DELETE_EMPTY_ROWS =
+  'DELETE FROM event_invitees WHERE event_id = ? AND status IS NULL';
+const DELETE_ROWS_OUTSIDE = `
+DELETE FROM event_invitees
+WHERE event_id = ? AND user_id NOT IN (SELECT value FROM json_each(?))`;
+const INSERT_MISSING = `
+INSERT OR IGNORE INTO event_invitees (event_id, user_id)
+SELECT ?, value FROM json_each(?)`;
+
+/** Sessions still open to a mode or a selection: not launched, not started, not frozen (history never changes). */
+const NOT_LAUNCHED_SERIES_TAIL =
+  'series_id = ? AND starts_at >= ? AND starts_at > ? AND launched_at IS NULL AND invitees_frozen_at IS NULL';
+const SET_SERIES_MODE = `UPDATE events SET invitees_mode = ? WHERE ${NOT_LAUNCHED_SERIES_TAIL}`;
+const DELETE_SERIES_EMPTY_ROWS = `
+DELETE FROM event_invitees WHERE status IS NULL
+  AND event_id IN (SELECT id FROM events WHERE ${NOT_LAUNCHED_SERIES_TAIL})`;
+const DELETE_SERIES_ROWS_OUTSIDE = `
+DELETE FROM event_invitees
+WHERE event_id IN (SELECT id FROM events WHERE ${NOT_LAUNCHED_SERIES_TAIL})
+  AND user_id NOT IN (SELECT value FROM json_each(?))`;
+const INSERT_SERIES_MISSING = `
+INSERT OR IGNORE INTO event_invitees (event_id, user_id)
+SELECT e.id, j.value FROM events e, json_each(?) j
+WHERE e.series_id = ? AND e.starts_at >= ? AND e.starts_at > ?
+  AND e.launched_at IS NULL AND e.invitees_frozen_at IS NULL`;
+
+const RESET_STATUSES = `
+UPDATE event_invitees
+SET status = NULL, set_by_coach = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+WHERE event_id IN (SELECT value FROM json_each(?))`;
+
+const LAUNCHED_UPCOMING = `
+SELECT id, team_id, type, starts_at FROM events
+WHERE team_id IN (SELECT value FROM json_each(?))
+  AND launched_at IS NOT NULL AND starts_at > ? AND invitees_mode = 'team'
+  AND invitees_frozen_at IS NULL
+ORDER BY starts_at, id LIMIT ?`;
+
+/**
+ * SQL of `event_invitees` and of the team players. Every method is ONE
+ * statement (a batch for the two `replace*` methods): free tier, DT-002.
+ * Tested on real SQLite (`attendance-sql.spec.ts`); the fake D1 of
+ * `testing/fake-bindings.ts` also mirrors `ROWS_OF_EVENT`, `ROWS_OF_WINDOW`
+ * and `EVENTS_WITH_STATUSES`, read by `routes/events.spec.ts`.
+ */
+export class AttendanceRepository {
+  constructor(private readonly db: D1Database) {}
+
+  /** Invitees of each event, live (team mode, not frozen) or stored rows. */
+  async listInvitees(
+    eventIds: readonly string[],
+  ): Promise<Map<string, InviteeRecord[]>> {
+    const lists = new Map<string, InviteeRecord[]>(
+      eventIds.map((id) => [id, []]),
+    );
+    if (eventIds.length === 0) return lists;
+    const { results } = await this.db
+      .prepare(LIST_INVITEES)
+      .bind(JSON.stringify(eventIds))
+      .all<InviteeRow>();
+    for (const row of results) {
+      lists.get(row.event_id)?.push({
+        userId: row.user_id,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        hasAccess: row.has_access === 1,
+        status: row.status,
+        setByCoach: row.set_by_coach === 1,
+      });
+    }
+    return lists;
+  }
+
+  async teamPlayers(teamId: string): Promise<AttendancePersonDto[]> {
+    const { results } = await this.db
+      .prepare(TEAM_PLAYERS)
+      .bind(teamId)
+      .all<{ user_id: string; first_name: string; last_name: string }>();
+    return results.map((r) => ({
+      userId: r.user_id,
+      firstName: r.first_name,
+      lastName: r.last_name,
+    }));
+  }
+
+  /**
+   * Status rows of `userIds`, event id then user id; one event, or the events
+   * starting in `[from, to]`.
+   */
+  async rowsOf(
+    userIds: readonly string[],
+    scope: { eventId: string } | { from: string; to: string },
+  ): Promise<Map<string, Map<string, AttendanceStatus | null>>> {
+    const rows = new Map<string, Map<string, AttendanceStatus | null>>();
+    if (userIds.length === 0) return rows;
+    const ids = JSON.stringify(userIds);
+    const statement =
+      'eventId' in scope
+        ? this.db.prepare(ROWS_OF_EVENT).bind(scope.eventId, ids)
+        : this.db.prepare(ROWS_OF_WINDOW).bind(scope.from, scope.to, ids);
+    const { results } = await statement.all<{
+      event_id: string;
+      user_id: string;
+      status: AttendanceStatus | null;
+    }>();
+    for (const row of results) {
+      const byUser = rows.get(row.event_id) ?? new Map();
+      byUser.set(row.user_id, row.status);
+      rows.set(row.event_id, byUser);
+    }
+    return rows;
+  }
+
+  /**
+   * Launched events starting in `[from, to]` that hold at least one state,
+   * started ones included (a started event moved ahead asks keep or reset).
+   */
+  async eventsWithStatuses(from: string, to: string): Promise<Set<string>> {
+    const { results } = await this.db
+      .prepare(EVENTS_WITH_STATUSES)
+      .bind(from, to)
+      .all<{ id: string }>();
+    return new Set(results.map((r) => r.id));
+  }
+
+  async setStatus(
+    eventId: string,
+    userId: string,
+    status: AttendanceStatus | null,
+    byCoach: boolean,
+  ): Promise<void> {
+    await this.db
+      .prepare(SET_STATUS)
+      .bind(eventId, userId, status, byCoach ? 1 : 0)
+      .run();
+  }
+
+  /** The answer of a guest (no coach mark); `false` when no longer invited, nothing written. */
+  async answerAsInvitee(
+    eventId: string,
+    userId: string,
+    status: AttendanceStatus,
+  ): Promise<boolean> {
+    const { meta } = await this.db
+      .prepare(ANSWER_AS_INVITEE)
+      .bind(userId, status, eventId, userId, userId)
+      .run();
+    return meta.changes > 0;
+  }
+
+  /**
+   * One batch: the mode (kept when `frozen`), the rows that leave, the rows
+   * that enter. A live team list (`team`, not frozen) only drops rows without
+   * a state; otherwise rows outside `inviteeIds` go, with their state.
+   */
+  async replaceInvitees(
+    eventId: string,
+    mode: InviteesMode,
+    inviteeIds: readonly string[],
+    frozen: boolean,
+  ): Promise<void> {
+    const ids = JSON.stringify(inviteeIds);
+    const statements: D1PreparedStatement[] = [];
+    if (!frozen) {
+      statements.push(this.db.prepare(SET_MODE).bind(mode, eventId));
+    }
+    if (mode === 'team' && !frozen) {
+      statements.push(this.db.prepare(DELETE_EMPTY_ROWS).bind(eventId));
+    } else {
+      statements.push(
+        this.db.prepare(DELETE_ROWS_OUTSIDE).bind(eventId, ids),
+        this.db.prepare(INSERT_MISSING).bind(eventId, ids),
+      );
+    }
+    await this.db.batch(statements);
+  }
+
+  /**
+   * Same on the sessions of a series from `fromStartsAt` on that are neither
+   * launched, started at `nowLocal`, nor frozen.
+   */
+  async replaceSeriesInvitees(
+    seriesId: string,
+    fromStartsAt: string,
+    mode: InviteesMode,
+    inviteeIds: readonly string[],
+    nowLocal: string,
+  ): Promise<void> {
+    await this.db.batch(
+      this.seriesInviteesStatements(
+        seriesId,
+        fromStartsAt,
+        mode,
+        inviteeIds,
+        nowLocal,
+      ),
+    );
+  }
+
+  /** The statements of `replaceSeriesInvitees`, for a caller batching them with others. */
+  seriesInviteesStatements(
+    seriesId: string,
+    fromStartsAt: string,
+    mode: InviteesMode,
+    inviteeIds: readonly string[],
+    nowLocal: string,
+  ): D1PreparedStatement[] {
+    const ids = JSON.stringify(inviteeIds);
+    const tail = [seriesId, fromStartsAt, nowLocal] as const;
+    const statements: D1PreparedStatement[] = [
+      this.db.prepare(SET_SERIES_MODE).bind(mode, ...tail),
+    ];
+    if (mode === 'team') {
+      statements.push(this.db.prepare(DELETE_SERIES_EMPTY_ROWS).bind(...tail));
+    } else {
+      statements.push(
+        this.db.prepare(DELETE_SERIES_ROWS_OUTSIDE).bind(...tail, ids),
+        this.db.prepare(INSERT_SERIES_MISSING).bind(ids, ...tail),
+      );
+    }
+    return statements;
+  }
+
+  /** Clears status and coach mark of the rows of these events. */
+  async resetStatuses(eventIds: readonly string[]): Promise<void> {
+    await this.resetStatusesStatement(eventIds)?.run();
+  }
+
+  /** The statement of `resetStatuses`; `null` when there is nothing to clear. */
+  resetStatusesStatement(
+    eventIds: readonly string[],
+  ): D1PreparedStatement | null {
+    if (eventIds.length === 0) return null;
+    return this.db.prepare(RESET_STATUSES).bind(JSON.stringify(eventIds));
+  }
+
+  /** Launched, upcoming, `team` mode, unfrozen events of the given teams, at most `limit`. */
+  async launchedUpcomingOfTeams(
+    teamIds: readonly string[],
+    nowLocal: string,
+    limit: number,
+  ): Promise<DueEvent[]> {
+    if (teamIds.length === 0) return [];
+    const { results } = await this.db
+      .prepare(LAUNCHED_UPCOMING)
+      .bind(JSON.stringify(teamIds), nowLocal, limit)
+      .all<{
+        id: string;
+        team_id: string;
+        type: EventType;
+        starts_at: string;
+      }>();
+    return results.map((r) => ({
+      id: r.id,
+      teamId: r.team_id,
+      type: r.type,
+      startsAt: r.starts_at,
+    }));
+  }
+}

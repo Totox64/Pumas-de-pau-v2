@@ -8,6 +8,7 @@ import {
   EMPTY_REQUIREMENT,
   type EventDto,
   type EventInput,
+  plannedInvitation,
 } from '@pumas/shared-contracts';
 import { EventsService } from './events.service';
 
@@ -23,6 +24,7 @@ const EVENT: EventDto = {
   notes: null,
   isPrivate: false,
   seriesId: null,
+  invitation: plannedInvitation('2026-09-26T13:00'),
   createdAt: '',
   updatedAt: '',
   officials: EMPTY_REQUIREMENT,
@@ -105,8 +107,14 @@ describe('EventsService', () => {
       .expectOne(
         '/api/events?from=2026-09-01&to=2026-09-30&teamId=t1&type=match',
       )
-      .flush({ events: [{ event: EVENT, editable: true, officials: null }] });
-    expect(events).toEqual([{ event: EVENT, editable: true, officials: null }]);
+      .flush({
+        events: [
+          { event: EVENT, editable: true, officials: null, attendance: null },
+        ],
+      });
+    expect(events).toEqual([
+      { event: EVENT, editable: true, officials: null, attendance: null },
+    ]);
   });
 
   it('create, update et remove ciblent les bonnes routes', () => {
@@ -209,7 +217,12 @@ describe('EventsService', () => {
     const req = http.expectOne('/api/events/e1');
     expect(req.request.method).toBe('GET');
     expect(req.request.withCredentials).toBe(true);
-    const item = { event: EVENT, editable: true, officials: null };
+    const item = {
+      event: EVENT,
+      editable: true,
+      officials: null,
+      attendance: null,
+    };
     req.flush(item);
     expect(got).toEqual(item);
   });
@@ -247,6 +260,7 @@ describe('EventsService', () => {
     const input = { ...SESSION, weekdays: [1, 3], until: '2027-06-30' };
     const series = {
       seriesId: 's1',
+      invitation: plannedInvitation('2026-09-02T18:00'),
       count: 87,
       firstStartsAt: '2026-09-02T18:00',
       lastStartsAt: '2027-06-30T18:00',

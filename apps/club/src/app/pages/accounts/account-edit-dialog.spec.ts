@@ -35,6 +35,7 @@ const ACCOUNT: AccountDto = {
   licenceNumber: 98233,
   categoryId: 'c1',
   teamIds: ['t1'],
+  playedTeamIds: [],
   roles: ['coach', 'officiel'],
   diplomas: [],
   createdAt: '',
@@ -63,6 +64,14 @@ function setup(
         id: 't1',
         categoryId: 'c1',
         name: 'Séniors F',
+        officialDefaults: null,
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 't2',
+        categoryId: 'c1',
+        name: 'Softball',
         officialDefaults: null,
         createdAt: '',
         updatedAt: '',
@@ -103,11 +112,13 @@ describe('AccountEditDialog', () => {
       licenceNumber: 98233,
       categoryId: 'c1',
       teamIds: ['t1'],
+      playedTeamIds: [],
       roles: {
         coach: true,
         officiel: true,
         'officiel-admin': false,
         'bureau-admin': false,
+        joueur: false,
       },
     });
     c['form'].controls.licenceNumber.setValue(null);
@@ -121,6 +132,7 @@ describe('AccountEditDialog', () => {
       licenceNumber: null,
       categoryId: 'c1',
       teamIds: ['t1'],
+      playedTeamIds: [],
       roles: ['coach', 'officiel'],
     });
     req.flush({ account: { ...ACCOUNT, licenceNumber: null } });
@@ -128,6 +140,79 @@ describe('AccountEditDialog', () => {
       kind: 'updated',
       account: { ...ACCOUNT, licenceNumber: null },
     });
+  });
+
+  it('cinq rôles dans l’ordre de la charte, sans phrase de description', () => {
+    const { el } = setup();
+    const labels = Array.from(
+      el.querySelectorAll('.account-edit__roles mat-checkbox strong'),
+    ).map((n) => n.textContent?.trim());
+    expect(labels).toEqual([
+      'Bureau admin',
+      'Admin officiels',
+      'Coach',
+      'Officiel',
+      'Joueur',
+    ]);
+    expect(el.querySelector('.account-edit__help')).toBeNull();
+  });
+
+  it('chaque liste d’équipes vit sous son rôle', () => {
+    const { fixture, el } = setup(false, vi.fn(), { roles: ['officiel'] });
+    const c = fixture.componentInstance;
+    expect(el.querySelector('[data-testid="coached-teams"]')).toBeNull();
+    expect(el.querySelector('[data-testid="played-teams"]')).toBeNull();
+    c['form'].controls.roles.controls.coach.setValue(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="coached-teams"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="played-teams"]')).toBeNull();
+    c['form'].controls.roles.controls.joueur.setValue(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="played-teams"]')).not.toBeNull();
+    c['form'].controls.roles.controls.coach.setValue(false);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="coached-teams"]')).toBeNull();
+  });
+
+  it('un coach joueur enregistre deux listes indépendantes', () => {
+    const { fixture, http } = setup(false, vi.fn(), {
+      roles: ['coach', 'joueur'],
+      teamIds: ['t1'],
+      playedTeamIds: ['t1', 't2'],
+    });
+    fixture.componentInstance['save']();
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body.teamIds).toEqual(['t1']);
+    expect(req.request.body.playedTeamIds).toEqual(['t1', 't2']);
+    expect(req.request.body.roles).toEqual(['coach', 'joueur']);
+  });
+
+  it('décocher Joueur envoie des équipes jouées vides', () => {
+    const { fixture, http } = setup(false, vi.fn(), {
+      roles: ['coach', 'joueur'],
+      playedTeamIds: ['t1', 't2'],
+    });
+    fixture.componentInstance['form'].controls.roles.controls.joueur.setValue(
+      false,
+    );
+    fixture.componentInstance['save']();
+    const req = http.expectOne('/api/users/a');
+    expect(req.request.body.playedTeamIds).toEqual([]);
+    expect(req.request.body.roles).toEqual(['coach']);
+  });
+
+  it('un compte sans accès peut recevoir le rôle joueur', () => {
+    const { fixture, el } = setup(false, vi.fn(), {
+      email: null,
+      roles: [],
+    });
+    const box = el.querySelector(
+      '.account-edit__roles mat-checkbox:last-of-type input',
+    ) as HTMLInputElement;
+    expect(box.disabled).toBe(false);
+    expect(
+      fixture.componentInstance['form'].controls.roles.controls.joueur.enabled,
+    ).toBe(true);
   });
 
   it('verrouille bureau-admin et la suppression sur son propre compte', async () => {

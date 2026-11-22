@@ -1,0 +1,227 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { inviteAt } from '@pumas/shared-contracts';
+import type {
+  AttendanceStatus,
+  EventType,
+  InviteesMode,
+  Role,
+} from '@pumas/shared-contracts';
+import { createApp } from '../app';
+import { createSession } from '../auth/session';
+import type { AccessUserRecord } from '../auth/users';
+import type { Bindings } from '../bindings';
+import type { PushNotification } from '../push/transport';
+import { FakeKVNamespace } from './fake-bindings';
+import { genererClesVapid } from './push-keys';
+import { signedCookieFor, TEST_SESSION_SECRET } from './signed-cookie';
+import { asD1, migratedDatabase } from './sqlite-d1';
+
+export interface SqliteHarness {
+  readonly db: DatabaseSync;
+  /** `DB` over real SQLite, KV fakes, VAPID test keys. */
+  readonly env: Bindings;
+  request(path: string, init?: RequestInit): Promise<Response>;
+  /** Opens a session with the account's current roles (no password hashing). */
+  loginAs(userId: string): Promise<void>;
+  /** Awaits the `waitUntil` tasks, including those they schedule. */
+  flush(): Promise<unknown>;
+  readonly seed: {
+    team(id: string, name: string): void;
+    account(a: {
+      id: string;
+      firstName?: string;
+      lastName?: string;
+      birthDate?: string;
+      email?: string | null;
+      roles?: Role[];
+      coached?: string[];
+      played?: string[];
+    }): void;
+    link(childId: string, parentId: string): void;
+    event(e: {
+      id: string;
+      teamId: string;
+      type?: EventType;
+      startsAt: string;
+      leadDays?: number;
+      launchedAt?: string | null;
+      reminderAt?: string | null;
+      mode?: InviteesMode;
+      frozenAt?: string | null;
+      seriesId?: string | null;
+    }): void;
+    invitee(
+      eventId: string,
+      userId: string,
+      status?: AttendanceStatus | null,
+      setByCoach?: boolean,
+    ): void;
+    /** One `push_subscriptions` row, so that an enqueue leaves an outbox row. */
+    subscription(userId: string): void;
+  };
+  /** Payloads waiting in `push_outbox`, per recipient. */
+  outbox(): { userId: string; notification: PushNotification }[];
+}
+
+/** Hour after `startsAt`, same `YYYY-MM-DDTHH:mm` shape (`ends_at` is required). */
+function hourAfter(startsAt: string): string {
+  const date = new Date(`${startsAt}:00Z`);
+  date.setUTCHours(date.getUTCHours() + 1);
+  return date.toISOString().slice(0, 16);
+}
+
+/**
+ * The real app over a real SQLite database built from the real migrations,
+ * for specs that must catch an error in a statement or in a batch.
+ */
+export async function sqliteHarness(): Promise<SqliteHarness> {
+  const db = migratedDatabase();
+  db.exec(
+    `INSERT INTO categories (id, name) VALUES ('harness-category', 'Catégorie')`,
+  );
+  const app = createApp();
+  const vapid = await genererClesVapid();
+  const sessions = new FakeKVNamespace();
+  const env = {
+    DB: asD1(db),
+    SESSIONS: sessions,
+    CACHE: new FakeKVNamespace(),
+    SESSION_SECRET: TEST_SESSION_SECRET,
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_KEY: vapid.privateKey,
+    VAPID_SUBJECT: 'mailto:test@example.org',
+  } as unknown as Bindings;
+
+  let cookie = '';
+  const pending: Promise<unknown>[] = [];
+  const executionCtx = {
+    waitUntil: (task: Promise<unknown>) => {
+      pending.push(task);
+    },
+    passThroughOnException: () => undefined,
+  } as unknown as ExecutionContext;
+
+  async function flush(): Promise<unknown> {
+    let settled: PromiseSettledResult<unknown>[] = [];
+    while (pending.length > 0) {
+      settled = await Promise.allSettled(pending.splice(0));
+    }
+    return settled;
+  }
+
+  return {
+    db,
+    env,
+    async request(path, init = {}) {
+      const headers = new Headers(init.headers);
+      if (cookie) headers.set('cookie', cookie);
+      return app.request(path, { ...init, headers }, env, executionCtx);
+    },
+    async loginAs(userId) {
+      const user = db
+        .prepare(
+          'SELECT email, session_generation AS generation FROM users WHERE id = ?',
+        )
+        .get(userId) as { email: string | null; generation: number };
+      const roles = db
+        .prepare('SELECT role FROM user_roles WHERE user_id = ?')
+        .all(userId)
+        .map((r) => r.role as Role);
+      const sessionId = await createSession(
+        sessions as unknown as KVNamespace,
+        {
+          id: userId,
+          email: user.email ?? `${userId}@x.fr`,
+          roles,
+          sessionGeneration: user.generation,
+        } as unknown as AccessUserRecord,
+      );
+      cookie = await signedCookieFor(sessionId);
+    },
+    flush,
+    seed: {
+      team(id, name) {
+        db.prepare(
+          `INSERT INTO teams (id, category_id, name) VALUES (?, 'harness-category', ?)`,
+        ).run(id, name);
+      },
+      account(a) {
+        const email = a.email === undefined ? `${a.id}@x.fr` : a.email;
+        const access = email !== null;
+        db.prepare(
+          `INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          a.id,
+          email,
+          access ? 'hash' : null,
+          access ? 'salt' : null,
+          access ? 100 : null,
+          a.firstName ?? 'Prénom',
+          a.lastName ?? 'Nom',
+          a.birthDate ?? '1990-01-01',
+        );
+        for (const role of a.roles ?? []) {
+          db.prepare(
+            'INSERT INTO user_roles (user_id, role) VALUES (?, ?)',
+          ).run(a.id, role);
+        }
+        for (const team of a.coached ?? []) {
+          db.prepare(
+            'INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)',
+          ).run(a.id, team);
+        }
+        for (const team of a.played ?? []) {
+          db.prepare(
+            'INSERT INTO user_played_teams (user_id, team_id) VALUES (?, ?)',
+          ).run(a.id, team);
+        }
+      },
+      link(childId, parentId) {
+        db.prepare(
+          'INSERT INTO user_parents (user_id, parent_id) VALUES (?, ?)',
+        ).run(childId, parentId);
+      },
+      event(e) {
+        const leadDays = e.leadDays ?? 7;
+        db.prepare(
+          `INSERT INTO events (id, team_id, type, starts_at, ends_at, invite_lead_days, invite_at,
+                               launched_at, reminder_at, invitees_mode, invitees_frozen_at, series_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          e.id,
+          e.teamId,
+          e.type ?? 'entrainement',
+          e.startsAt,
+          hourAfter(e.startsAt),
+          leadDays,
+          inviteAt(e.startsAt, leadDays),
+          e.launchedAt ?? null,
+          e.reminderAt ?? null,
+          e.mode ?? 'team',
+          e.frozenAt ?? null,
+          e.seriesId ?? null,
+        );
+      },
+      invitee(eventId, userId, status = null, setByCoach = false) {
+        db.prepare(
+          'INSERT INTO event_invitees (event_id, user_id, status, set_by_coach) VALUES (?, ?, ?, ?)',
+        ).run(eventId, userId, status, setByCoach ? 1 : 0);
+      },
+      subscription(userId) {
+        db.prepare(
+          `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth) VALUES (?, ?, 'p256dh', 'auth')`,
+        ).run(`https://push.example.org/${userId}`, userId);
+      },
+    },
+    outbox() {
+      return db
+        .prepare('SELECT user_id, payload FROM push_outbox ORDER BY id')
+        .all()
+        .map((r) => ({
+          userId: r.user_id as string,
+          notification: JSON.parse(r.payload as string) as PushNotification,
+        }));
+    },
+  };
+}

@@ -24,6 +24,7 @@ describe('isAccountFilter', () => {
       'officiel',
       'officiel-admin',
       'bureau-admin',
+      'joueur',
       'sans-role',
     ]) {
       expect(isAccountFilter(v), v).toBe(true);
@@ -31,16 +32,7 @@ describe('isAccountFilter', () => {
   });
 
   it('refuse tout le reste (null, casse, inconnu, non-chaîne)', () => {
-    for (const v of [
-      null,
-      undefined,
-      '',
-      'Sans-Role',
-      'admin',
-      'joueur',
-      42,
-      {},
-    ]) {
+    for (const v of [null, undefined, '', 'Sans-Role', 'admin', 42, {}]) {
       expect(isAccountFilter(v), String(v)).toBe(false);
     }
   });

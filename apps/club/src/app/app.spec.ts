@@ -77,6 +77,7 @@ const BASE: Omit<UserDto, 'id' | 'email' | 'roles'> = {
   lastName: 'Y',
   birthDate: '1990-01-01',
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 const COACH: UserDto = {
@@ -102,6 +103,12 @@ const DUO: UserDto = {
   id: 'u7',
   email: 'duo@pumas.fr',
   roles: ['coach', 'bureau-admin'],
+};
+const COACH_PLAYER: UserDto = {
+  ...BASE,
+  id: 'u8',
+  email: 'coach-player@pumas.fr',
+  roles: ['coach', 'joueur'],
 };
 const NO_ROLE: UserDto = {
   ...BASE,
@@ -598,8 +605,46 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('affiche « Boutique » juste après « Événements » pour tout compte portant un rôle, pas pour un visiteur ni un compte sans rôle', async () => {
-      for (const user of [null, NO_ROLE]) {
+    it('le menu montre Présences au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+      const allowed: UserDto[] = [
+        COACH,
+        { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
+        { ...NO_ROLE, parentOfPlayer: true },
+      ];
+      for (const user of allowed) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        const link = q(fixture, 'a[data-testid="nav-attendance"]');
+        expect(link?.getAttribute('href')).toBe('/presences');
+        expect(link?.textContent?.trim()).toBe('Présences');
+        expect(link?.previousElementSibling).toBe(
+          q(fixture, '[data-testid="nav-events"]'),
+        );
+      }
+      for (const user of [OFFICIAL, ADMIN, null]) {
+        TestBed.resetTestingModule();
+        configureShell({ compact, user });
+        const fixture = await render();
+        expect(q(fixture, '[data-testid="nav-attendance"]')).toBeFalsy();
+      }
+    });
+
+    it('un parent sans rôle d’un enfant joueur voit Événements', async () => {
+      configureShell({
+        compact,
+        user: { ...NO_ROLE, parentOfPlayer: true },
+      });
+      const fixture = await render();
+      expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
+    });
+
+    it('affiche « Boutique » juste après « Présences » (ou « Événements ») pour tout compte portant un rôle, pas pour un visiteur, un compte sans rôle ni un parent sans rôle', async () => {
+      for (const user of [
+        null,
+        NO_ROLE,
+        { ...NO_ROLE, parentOfPlayer: true },
+      ]) {
         TestBed.resetTestingModule();
         configureShell({ compact, user });
         const fixture = await render();
@@ -612,9 +657,10 @@ describe.each([
         const link = q(fixture, 'a[data-testid="nav-shop"]');
         expect(link?.getAttribute('href')).toBe('/boutique');
         expect(link?.textContent?.trim()).toBe('Boutique');
-        expect(
-          q(fixture, '[data-testid="nav-events"]')?.nextElementSibling,
-        ).toBe(link);
+        const previous =
+          q(fixture, '[data-testid="nav-attendance"]') ??
+          q(fixture, '[data-testid="nav-events"]');
+        expect(previous?.nextElementSibling).toBe(link);
       }
     });
 
@@ -724,6 +770,19 @@ describe('App — zone compte (badges de rôle, email)', () => {
       texts(fixture, 'mat-toolbar [data-testid="role-badges"] li'),
     ).toEqual(['Bureau', 'Coach']);
     expect(q(fixture, '[data-testid="role-badges-overflow"]')).toBeFalsy();
+  });
+
+  it('le badge du rôle joueur porte son modificateur, pas celui des autres rôles', async () => {
+    configureShell({ compact: false, user: COACH_PLAYER });
+    const fixture = await render();
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'mat-toolbar [data-testid="role-badges"] li',
+      ),
+    );
+    expect(
+      items.map((li) => li.classList.contains('app-shell__badge--joueur')),
+    ).toEqual([false, true]);
   });
 
   it('au-delà de deux rôles, n’affiche que les deux premiers suivis d’une puce « +N » (reste en tooltip)', async () => {

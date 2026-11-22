@@ -5,8 +5,10 @@ import { authRoute } from './routes/auth';
 import { passwordResetRoute } from './routes/password-reset';
 import { usersRoute } from './routes/users';
 import { userParentsRoute } from './routes/user-parents';
-import { referentielRoute } from './routes/referentiel';
+import { referenceDataRoute } from './routes/reference-data';
 import { eventsRoute } from './routes/events';
+import { attendanceRoute } from './routes/attendance';
+import { attendanceRatesRoute } from './routes/attendance-rates';
 import { pushRoute } from './routes/push';
 import { officialsRoute } from './routes/officials';
 import { profileRoute } from './routes/profile';
@@ -30,7 +32,7 @@ import { publicPartnersRoute } from './routes/public-partners';
  * Exposed as a factory so tests can instantiate it cleanly.
  *
  * `basePath('/api')` (DT-024, US018-T02): every route is served under
- * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*` (accounts and their parent links `/api/users/:id/parents/:parentId`), `/api/events/*`,
+ * `/api/*` (`/api/health`, `/api/auth/*`, `/api/auth/password-reset*`, `/api/users/*` (accounts and their parent links `/api/users/:id/parents/:parentId`), `/api/events/*` (their attendance: `/api/events/:id/presences*`, `/api/events/teams/:id/joueurs`),
  * `/api/push/*`, `/api/officiels/*`, `/api/profil/*` (the parent's children:
  * `/api/profil/enfants/*`), `/api/shop` (any role), `/api/social/*`,
  * `/api/public/events`, `/api/public/registration`,
@@ -51,8 +53,10 @@ export function createApp(): Hono<AppEnv> {
   app.route('/', passwordResetRoute);
   app.route('/', usersRoute);
   app.route('/', userParentsRoute);
-  app.route('/', referentielRoute);
+  app.route('/', referenceDataRoute);
   app.route('/', eventsRoute);
+  app.route('/', attendanceRoute);
+  app.route('/', attendanceRatesRoute);
   app.route('/', pushRoute);
   app.route('/', officialsRoute);
   app.route('/', profileRoute);

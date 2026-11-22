@@ -5,8 +5,8 @@ import {
   EVENT_ERROR_CODES,
   EVENT_TEXT_MAX,
   EVENT_WINDOW_MAX_DAYS,
+  INVITE_LEAD_DAYS,
   OFFICIAL_POSTS,
-  ROLES,
   checkEventTimes,
   clubNow,
   isEventType,
@@ -14,28 +14,32 @@ import {
   parseOfficialsRequirementInput,
   parseRequirement,
   parseResponse,
+  reminderAt,
   seriesOccurrences,
   seriesUntilMax,
   validLocalDate,
   validLocalDateTime,
+  windowDays,
 } from '@pumas/shared-contracts';
 import type {
+  AttendanceStatus,
   EventDto,
   EventInput,
   EventListItemDto,
   EventTeamDto,
   EventsQuery,
+  InviteesRequest,
   MatchEventDto,
   OfficialsRequirement,
   SeriesOccurrence,
   TeamDto,
   TrainingEventInput,
 } from '@pumas/shared-contracts';
-import type { AppEnv } from '../bindings';
+import type { AppEnv, Bindings } from '../bindings';
 import { runInBackground } from '../http/background-task';
 import { error } from '../http/responses';
 import { readJson } from '../http/request';
-import { requireAnyRole } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { UserRepository } from '../auth/users';
 import {
   buildDetail,
@@ -45,27 +49,70 @@ import {
   indexOfficials,
   isEditable,
   isEligiblePresent,
+  seesOfficials,
   type OfficialsIndex,
 } from '../evenements/access';
+import {
+  buildAttendanceSummary,
+  isTeamCoach,
+} from '../attendance/attendance-access';
+import {
+  errorKind,
+  eventRefs,
+  sendAttendanceNotifications,
+  type AttendanceDelivery,
+  type EventRef,
+} from '../attendance/attendance-notifications';
+import { AttendanceRepository } from '../attendance/attendance-repository';
+import {
+  runAttendancePass,
+  remindersStatement,
+} from '../attendance/attendance-schedule';
+import {
+  isNotifiable,
+  parseInvitationInput,
+  scheduleChanged,
+  settledReminder,
+} from '../attendance/event-attendance';
+import { inviteesDiff } from '../attendance/invitees';
+import { setInvitees } from '../attendance/set-invitees';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
-import { OfficialResponseRepository } from '../evenements/official-responses';
+import {
+  OfficialResponseRepository,
+  type OfficialResponseRow,
+} from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
-import { inScope, resolveAccess, type CallerAccess } from '../evenements/scope';
+import {
+  inScope,
+  relatedTeamIds,
+  resolveAccess,
+  type CallerAccess,
+} from '../evenements/scope';
 import {
   EffectiveDiplomas,
   type EffectiveDiplomasLoader,
 } from '../officials/effective-diplomas';
+import { drainOutbox } from '../push/send';
 import { TeamRepository } from '../referentiel/teams';
 
 /**
  * Sports events (spec 2026-09-21; officials requirement, spec 2026-09-22;
- * facets validated by role, spec 2026-10-11 / DT-042). Routes are open to
- * **any role** (independent roles, DT-032, DF-013); the union of scopes is
- * resolved on every request by
- * `resolveAccess` (`scope.ts`, on the effective diplomas of
+ * facets validated by role, spec 2026-10-11 / DT-042; attendance, spec
+ * 2026-11-21 / DT-064). Routes are open to **every signed-in account**, with
+ * or without a role (independent roles, DT-032, DF-013; a parent reads the
+ * events of their player child); the union of scopes is resolved on every
+ * request by `resolveAccess` (`scope.ts`, on the effective diplomas of
  * `officials/effective-diplomas.ts`) and enforced **server side** (DT-006)
- * through the pure projections of `access.ts`.
+ * through the pure projections of `access.ts` and `attendance-access.ts`.
+ *
+ * Attendance side effects of the writes: the invitees are read before the
+ * write when the event is notifiable (launched, start upcoming once written).
+ * After a creation or an update, the attendance pass runs (launch of what is
+ * due, freeze of what has started) and sends the route's notices with its own
+ * in a single delivery (one notification per recipient), then the outbox is
+ * drained once; a deletion sends its cancellation notices directly and drains
+ * the outbox only when some were enqueued.
  */
 
 /**
@@ -107,9 +154,179 @@ function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
 }
 
+/**
+ * The event may be reached through an officials route: visible, and for a
+ * match, with its officials facet (a pure player or parent gets the same 404
+ * as for a missing event).
+ */
+function reachesOfficials(
+  access: CallerAccess,
+  event: EventDto,
+  myResponse: OfficialResponseRow | undefined,
+): boolean {
+  return (
+    canSee(access, event, myResponse) &&
+    (event.type !== 'match' || seesOfficials(access, event, myResponse))
+  );
+}
+
 /** Proposal for a non-owner creator: the team default, else 0 × 0 (facet pending). */
 function teamProposal(team: TeamDto): OfficialsRequirement {
   return team.officialDefaults ?? EMPTY_REQUIREMENT;
+}
+
+const NO_ROWS: ReadonlyMap<string, AttendanceStatus | null> = new Map();
+
+/** The caller and the children they may answer for: whose states the summary reads. */
+function subjectIds(access: CallerAccess): string[] {
+  return [access.userId, ...access.children.map((child) => child.id)];
+}
+
+function hasEditableScope(access: CallerAccess): boolean {
+  return access.teamScope === 'all' || access.teamScope.size > 0;
+}
+
+/** The invitees part of a body; `null` without `inviteesMode` (kept as is). */
+function inviteesRequest(input: EventInput): InviteesRequest | null {
+  if (input.inviteesMode === undefined) return null;
+  return {
+    mode: input.inviteesMode,
+    inviteeIds:
+      input.inviteesMode === 'selection' ? (input.inviteeIds ?? []) : [],
+  };
+}
+
+/**
+ * Refusal of the invitees part of a body: only a coach of the team chooses
+ * the mode (a `bureau-admin` edits every team without coaching it), and a
+ * selection names players of the team. `null` when accepted.
+ */
+async function refuseInvitees(
+  c: Context<AppEnv>,
+  access: CallerAccess,
+  teamId: string,
+  request: InviteesRequest | null,
+): Promise<Response | null> {
+  if (request === null) return null;
+  if (!isTeamCoach(access, teamId)) return notTeamCoach(c);
+  if (request.inviteeIds.length === 0) return null;
+  const players = await new AttendanceRepository(c.env.DB).teamPlayers(teamId);
+  const allowed = new Set(players.map((p) => p.userId));
+  return request.inviteeIds.every((id) => allowed.has(id))
+    ? null
+    : invalidInvitees(c);
+}
+
+const notTeamCoach = (c: Context<AppEnv>): Response =>
+  error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Réservé aux coachs de l’équipe.');
+
+const invalidInvitees = (c: Context<AppEnv>): Response =>
+  error(
+    c,
+    400,
+    EVENT_ERROR_CODES.VALIDATION_ERROR,
+    'Invités hors de l’équipe.',
+  );
+
+/** User ids of the invitees of each event. */
+async function inviteeIdsOf(
+  db: D1Database,
+  eventIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const lists = await new AttendanceRepository(db).listInvitees(eventIds);
+  return new Map(
+    [...lists].map(([id, invitees]) => [id, invitees.map((i) => i.userId)]),
+  );
+}
+
+/**
+ * Invitees of an event read before its write. A frozen list may still hold
+ * accounts that have left the team since (history): only current players
+ * are told of what becomes of the event.
+ */
+async function currentInviteeIds(
+  db: D1Database,
+  event: EventDto,
+): Promise<string[]> {
+  const invitees = (await inviteeIdsOf(db, [event.id])).get(event.id) ?? [];
+  if (event.invitation.frozenAt === null) return invitees;
+  const players = new Set(
+    (await new AttendanceRepository(db).teamPlayers(event.teamId)).map(
+      (p) => p.userId,
+    ),
+  );
+  return invitees.filter((id) => players.has(id));
+}
+
+/** Events a route wrote: these ids, or the sessions of a series from a date on. */
+type WrittenEvents =
+  | { readonly eventIds: readonly string[] }
+  | { readonly seriesId: string; readonly fromDate: string };
+
+/**
+ * Background part of an event write: runs the attendance pass (launches what
+ * is due, freezes what has started), which sends the route's notices with its
+ * own (one notification per recipient), then drains the outbox once, notices
+ * of `setInvitees` included. The actor is spared the notices of the `written`
+ * events (and of the route's) only. Never rejects.
+ */
+async function settleAttendance(
+  env: Bindings,
+  actorId: string,
+  written: WrittenEvents,
+  deliveries: readonly AttendanceDelivery[] = [],
+): Promise<void> {
+  let eventIds: readonly string[] = [];
+  try {
+    eventIds =
+      'eventIds' in written
+        ? written.eventIds
+        : await new EventRepository(env.DB).seriesSessionIds(
+            written.seriesId,
+            written.fromDate,
+          );
+  } catch (cause) {
+    console.error(
+      'passe-presences: séances écrites illisibles',
+      errorKind(cause),
+    );
+  }
+  await runAttendancePass(env, {
+    actor: {
+      id: actorId,
+      eventIds: new Set([...eventIds, ...deliveries.map((d) => d.event.id)]),
+    },
+    deliveries,
+  });
+  await drainOutbox(env);
+}
+
+/**
+ * Notices of a single event update, from the invitees read before the write
+ * (`before`) and, on a team change, after it (`after`): the former invitees
+ * are told they are no longer convened (with the former team and date), the
+ * new ones convened, those in both told of a schedule change.
+ */
+function updateNotices(
+  previous: EventRef,
+  next: EventRef,
+  before: readonly string[],
+  after: readonly string[] | null,
+  scheduleMoved: boolean,
+): AttendanceDelivery[] {
+  if (after === null)
+    return scheduleMoved
+      ? [{ notice: 'changed', event: next, inviteeIds: before }]
+      : [];
+  const { entered, left } = inviteesDiff(before, after);
+  const stayed = before.filter((id) => after.includes(id));
+  return [
+    { notice: 'withdrawn', event: previous, inviteeIds: left },
+    { notice: 'invitation', event: next, inviteeIds: entered },
+    ...(scheduleMoved
+      ? [{ notice: 'changed' as const, event: next, inviteeIds: stayed }]
+      : []),
+  ];
 }
 
 /**
@@ -133,17 +350,6 @@ function notifyAfterMatchWrite(
       c,
       notifyEligibleOfficialsOfOpenMatch(c.env, event, teamName, callerId),
     );
-}
-
-/** Inclusive days between two already validated `YYYY-MM-DD` dates (`from` ≤ `to`). */
-function windowDays(from: string, to: string): number {
-  const utcMs = (d: string) =>
-    Date.UTC(
-      Number(d.slice(0, 4)),
-      Number(d.slice(5, 7)) - 1,
-      Number(d.slice(8, 10)),
-    );
-  return (utcMs(to) - utcMs(from)) / 86_400_000 + 1;
 }
 
 /** Parses `from` / `to` / `teamId` / `type`; `null` when the window is missing, invalid or too wide. */
@@ -218,6 +424,8 @@ function parseInput(
   if (checkEventTimes(startsAt, endsAt, meetingAt) !== null) return null;
   const isPrivate = b['isPrivate'];
   if (isPrivate !== undefined && typeof isPrivate !== 'boolean') return null;
+  const invitation = parseInvitationInput(body);
+  if (!invitation) return null;
   const base = {
     teamId,
     title,
@@ -227,6 +435,10 @@ function parseInput(
     location,
     notes,
     isPrivate,
+    inviteLeadDays: invitation.leadDays,
+    inviteesMode: invitation.mode,
+    inviteeIds: invitation.inviteeIds,
+    responses: invitation.responses,
   };
   if (type === 'match') {
     if (b['officials'] === undefined) return { ...base, type: 'match' };
@@ -272,6 +484,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
       events: EventRepository;
       session: EventDto;
       seriesId: string;
+      access: CallerAccess;
     }
 > {
   const events = new EventRepository(c.env.DB);
@@ -291,7 +504,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
       EVENT_ERROR_CODES.NOT_IN_SERIES,
       'Cet événement ne fait pas partie d’une série.',
     );
-  return { events, session, seriesId: session.seriesId };
+  return { events, session, seriesId: session.seriesId, access };
 }
 
 /**
@@ -302,7 +515,7 @@ async function loadSeriesSession(c: Context<AppEnv>): Promise<
 function parseFollowingInput(
   body: unknown,
   session: EventDto,
-): Required<TrainingEventInput> | null {
+): (TrainingEventInput & { readonly isPrivate: boolean }) | null {
   const input = parseInput(body, { allowOfficials: false });
   if (
     !input ||
@@ -315,19 +528,30 @@ function parseFollowingInput(
   return { ...input, isPrivate: input.isPrivate };
 }
 
-// Open to every role (landing page of any account with a role, DF-013): what
-// each one sees and edits is narrowed by `resolveAccess`.
-const anyRole = requireAnyRole(...ROLES);
+// Open to every signed-in account, roles or not (a parent without a role reads
+// the events of their player child): what each one sees and edits is narrowed
+// by `resolveAccess`.
+const signedIn = requireAuth;
 
 export const eventsRoute = new Hono<AppEnv>()
-  .get('/events/teams', anyRole, async (c) => {
+  .get('/events/teams', signedIn, async (c) => {
     const { access } = await resolveRequest(c);
+    const related = relatedTeamIds(access);
     const teams: EventTeamDto[] = (await new TeamRepository(c.env.DB).list())
-      .filter((t) => seesAllTeams(access) || inScope(access.teamScope, t.id))
-      .map((t) => ({ ...t, editable: inScope(access.teamScope, t.id) }));
+      .filter(
+        (t) =>
+          seesAllTeams(access) ||
+          inScope(access.teamScope, t.id) ||
+          related.has(t.id),
+      )
+      .map((t) => ({
+        ...t,
+        editable: inScope(access.teamScope, t.id),
+        coached: access.coachedTeamIds.has(t.id),
+      }));
     return c.json({ teams }, 200);
   })
-  .get('/events', anyRole, async (c) => {
+  .get('/events', signedIn, async (c) => {
     const query = parseQuery(c.req.query());
     if (!query)
       return error(
@@ -340,7 +564,8 @@ export const eventsRoute = new Hono<AppEnv>()
     if (
       query.teamId &&
       !seesAllTeams(access) &&
-      !inScope(access.teamScope, query.teamId)
+      !inScope(access.teamScope, query.teamId) &&
+      !relatedTeamIds(access).has(query.teamId)
     ) {
       return error(
         c,
@@ -349,36 +574,50 @@ export const eventsRoute = new Hono<AppEnv>()
         'Équipe hors de votre périmètre.',
       );
     }
-    const events = await new EventRepository(c.env.DB).list(query);
-    const ids = new Set(events.map((e) => e.id));
-    const responses = (
-      await new OfficialResponseRepository(c.env.DB).listAll()
-    ).filter((r) => ids.has(r.event_id));
-    const officials = await loadOfficials(c.env.DB, effective);
     const now = clubNow();
+    const until = `${query.to}T23:59`;
+    const attendance = new AttendanceRepository(c.env.DB);
+    const [events, allResponses, officials, rows, withStatuses] =
+      await Promise.all([
+        new EventRepository(c.env.DB).list(query),
+        new OfficialResponseRepository(c.env.DB).listAll(),
+        loadOfficials(c.env.DB, effective),
+        attendance.rowsOf(subjectIds(access), {
+          from: `${query.from}T00:00`,
+          to: until,
+        }),
+        hasEditableScope(access)
+          ? attendance.eventsWithStatuses(`${query.from}T00:00`, until)
+          : Promise.resolve(new Set<string>()),
+      ]);
+    const ids = new Set(events.map((e) => e.id));
+    const responses = allResponses.filter((r) => ids.has(r.event_id));
     const items: EventListItemDto[] = [];
     for (const event of events) {
       const own = responses.filter((r) => r.event_id === event.id);
-      if (
-        !canSee(
-          access,
-          event,
-          own.find((r) => r.user_id === access.userId),
-        )
-      )
-        continue;
+      const mine = own.find((r) => r.user_id === access.userId);
+      if (!canSee(access, event, mine)) continue;
+      const editable = isEditable(access, event);
       items.push({
         event,
-        editable: isEditable(access, event),
+        editable,
         officials:
-          event.type === 'match'
+          event.type === 'match' && seesOfficials(access, event, mine)
             ? buildSummary(access, event, own, officials, now)
             : null,
+        attendance: buildAttendanceSummary(
+          access,
+          event,
+          rows.get(event.id) ?? NO_ROWS,
+          withStatuses.has(event.id),
+          editable,
+          now,
+        ),
       });
     }
     return c.json({ events: items }, 200);
   })
-  .get('/events/:id/officiels', anyRole, async (c) => {
+  .get('/events/:id/officiels', signedIn, async (c) => {
     const id = c.req.param('id');
     const event = await new EventRepository(c.env.DB).findById(id);
     const { access, effective } = await resolveRequest(c);
@@ -388,7 +627,7 @@ export const eventsRoute = new Hono<AppEnv>()
     // Missing OR invisible → same 404 (no existence oracle).
     if (
       !event ||
-      !canSee(
+      !reachesOfficials(
         access,
         event,
         own.find((r) => r.user_id === access.userId),
@@ -421,7 +660,7 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
-  .put('/events/:id/officiels/besoin', anyRole, async (c) => {
+  .put('/events/:id/officiels/besoin', signedIn, async (c) => {
     const id = c.req.param('id');
     const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
@@ -434,7 +673,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const events = new EventRepository(c.env.DB);
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404.
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,
@@ -507,7 +746,7 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
-  .get('/events/:id', anyRole, async (c) => {
+  .get('/events/:id', signedIn, async (c) => {
     const id = c.req.param('id');
     const event = await new EventRepository(c.env.DB).findById(id);
     const { access, effective } = await resolveRequest(c);
@@ -530,23 +769,41 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
+    const mine = own.find((r) => r.user_id === access.userId);
+    const now = clubNow();
+    const editable = isEditable(access, event);
+    const attendance = new AttendanceRepository(c.env.DB);
+    const [rows, withStatuses] = await Promise.all([
+      attendance.rowsOf(subjectIds(access), { eventId: id }),
+      editable && event.invitation.launchedAt !== null
+        ? attendance.eventsWithStatuses(event.startsAt, event.startsAt)
+        : Promise.resolve(new Set<string>()),
+    ]);
     const item: EventListItemDto = {
       event,
-      editable: isEditable(access, event),
+      editable,
       officials:
-        event.type === 'match'
+        event.type === 'match' && seesOfficials(access, event, mine)
           ? buildSummary(
               access,
               event,
               own,
               await loadOfficials(c.env.DB, effective),
-              clubNow(),
+              now,
             )
           : null,
+      attendance: buildAttendanceSummary(
+        access,
+        event,
+        rows.get(id) ?? NO_ROWS,
+        withStatuses.has(id),
+        editable,
+        now,
+      ),
     };
     return c.json(item, 200);
   })
-  .post('/events', anyRole, async (c) => {
+  .post('/events', signedIn, async (c) => {
     const input = parseInput(await readJson(c), { allowOfficials: true });
     if (!input)
       return error(
@@ -582,12 +839,24 @@ export const eventsRoute = new Hono<AppEnv>()
         seed = { requirement: input.officials, validatedBy: access.userId };
       } else seed = { requirement: teamProposal(team), validatedBy: null };
     }
-    const event = await new EventRepository(c.env.DB).create(input, seed);
+    const invitees = inviteesRequest(input);
+    const refused = await refuseInvitees(c, access, input.teamId, invitees);
+    if (refused) return refused;
+    const event = await new EventRepository(c.env.DB).create(input, seed, {
+      leadDays: input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+      mode: invitees?.mode ?? 'team',
+      inviteeIds: invitees?.inviteeIds ?? [],
+    });
+    // Created less than its lead days ahead: convened at once by the pass.
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, { eventIds: [event.id] }),
+    );
     if (event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
     return c.json({ event }, 201);
   })
-  .post('/events/series', anyRole, async (c) => {
+  .post('/events/series', signedIn, async (c) => {
     const parsed = parseSeriesInput(await readJson(c));
     if (!parsed)
       return error(
@@ -609,24 +878,46 @@ export const eventsRoute = new Hono<AppEnv>()
     );
     if (!team)
       return error(c, 404, EVENT_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
+    const invitees = inviteesRequest(parsed.input);
+    const refused = await refuseInvitees(
+      c,
+      access,
+      parsed.input.teamId,
+      invitees,
+    );
+    if (refused) return refused;
     const series = await new EventRepository(c.env.DB).createSeries(
       parsed.input,
       parsed.occurrences,
+      {
+        leadDays: parsed.input.inviteLeadDays ?? INVITE_LEAD_DAYS.default,
+        mode: invitees?.mode ?? 'team',
+        inviteeIds: invitees?.inviteeIds ?? [],
+      },
+    );
+    // The sessions already due are convened at once, grouped per recipient.
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, {
+        seriesId: series.seriesId,
+        fromDate: series.firstStartsAt.slice(0, 10),
+      }),
     );
     return c.json({ series }, 201);
   })
-  .get('/events/:id/suivantes', anyRole, async (c) => {
+  .get('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
     if (target instanceof Response) return target;
     return c.json(
       await target.events.followingSessions(
         target.seriesId,
         target.session.startsAt,
+        clubNow(),
       ),
       200,
     );
   })
-  .put('/events/:id/suivantes', anyRole, async (c) => {
+  .put('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
     if (target instanceof Response) return target;
     const input = parseFollowingInput(await readJson(c), target.session);
@@ -637,12 +928,84 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.VALIDATION_ERROR,
         'Champs invalides.',
       );
-    const count = await target.events.updateFollowing(
-      target.seriesId,
-      target.session.startsAt,
+    const { events, seriesId, session, access } = target;
+    const invitees = inviteesRequest(input);
+    const refused = await refuseInvitees(c, access, session.teamId, invitees);
+    if (refused) return refused;
+    const nowLocal = clubNow();
+    const attendance = new AttendanceRepository(c.env.DB);
+    // Read before the write: the sessions whose invitees must hear of it.
+    const changing = await events.changingSessions(
+      seriesId,
+      session.startsAt,
       input,
+      nowLocal,
     );
-    const event = await target.events.findById(target.session.id);
+    const lists = await inviteeIdsOf(
+      c.env.DB,
+      changing.map((s) => s.id),
+    );
+    // One batch: a failure writes nothing, so a retry still sees what
+    // changes (and notifies it).
+    const statements = [
+      events.updateFollowingStatement(
+        seriesId,
+        session.startsAt,
+        input,
+        input.inviteLeadDays,
+      ),
+      // Mode and selection only reach the sessions neither launched, started
+      // nor frozen.
+      ...(invitees
+        ? attendance.seriesInviteesStatements(
+            seriesId,
+            session.startsAt,
+            invitees.mode,
+            invitees.inviteeIds,
+            nowLocal,
+          )
+        : []),
+      // One choice for every launched session whose schedule changes.
+      input.responses === 'reset'
+        ? attendance.resetStatusesStatement(changing.map((s) => s.id))
+        : null,
+      // Every changing session is told « modifié »: a reminder it makes due
+      // is settled by that notice.
+      remindersStatement(
+        c.env.DB,
+        changing
+          .filter((s) => !s.reminderSent)
+          .map((s) => {
+            const next = reminderAt(s.launchedAt, s.startsAt);
+            return {
+              id: s.id,
+              reminderAt: next,
+              sentAt: settledReminder(next, nowLocal),
+            };
+          }),
+      ),
+    ].filter((s): s is D1PreparedStatement => s !== null);
+    // The first statement, always present, writes the sessions.
+    const [sessionsUpdate] = await c.env.DB.batch(statements);
+    const count = sessionsUpdate.meta.changes;
+    const deliveries: AttendanceDelivery[] = (
+      await eventRefs(c.env.DB, changing)
+    ).map((event) => ({
+      notice: 'changed',
+      event,
+      inviteeIds: lists.get(event.id) ?? [],
+    }));
+    runInBackground(
+      c,
+      settleAttendance(
+        c.env,
+        access.userId,
+        // Every session keeps its date: those of that day on were written.
+        { seriesId, fromDate: session.startsAt.slice(0, 10) },
+        deliveries,
+      ),
+    );
+    const event = await events.findById(session.id);
     if (!event)
       return error(
         c,
@@ -652,16 +1015,40 @@ export const eventsRoute = new Hono<AppEnv>()
       );
     return c.json({ event, count }, 200);
   })
-  .delete('/events/:id/suivantes', anyRole, async (c) => {
+  .delete('/events/:id/suivantes', signedIn, async (c) => {
     const target = await loadSeriesSession(c);
     if (target instanceof Response) return target;
-    const count = await target.events.deleteFollowing(
-      target.seriesId,
-      target.session.startsAt,
+    const { events, seriesId, session, access } = target;
+    // Read before the delete: the invitees of the notifiable sessions.
+    const launched = await events.launchedFollowing(
+      seriesId,
+      session.startsAt,
+      clubNow(),
     );
+    const [lists, refs] = await Promise.all([
+      inviteeIdsOf(
+        c.env.DB,
+        launched.map((s) => s.id),
+      ),
+      eventRefs(c.env.DB, launched),
+    ]);
+    const count = await events.deleteFollowing(seriesId, session.startsAt);
+    if (refs.length > 0)
+      runInBackground(
+        c,
+        sendAttendanceNotifications(
+          c.env,
+          refs.map((event) => ({
+            notice: 'cancelled',
+            event,
+            inviteeIds: lists.get(event.id) ?? [],
+          })),
+          { actorId: access.userId, drain: true },
+        ),
+      );
     return c.json({ count }, 200);
   })
-  .put('/events/:id', anyRole, async (c) => {
+  .put('/events/:id', signedIn, async (c) => {
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
@@ -716,7 +1103,39 @@ export const eventsRoute = new Hono<AppEnv>()
       existing.teamId !== input.teamId;
     const proposal =
       becomesMatch || pendingTeamChange ? teamProposal(team) : null;
-    const event = await events.update(id, input, proposal);
+
+    const nowLocal = clubNow();
+    const teamChanged = existing.teamId !== input.teamId;
+    // The invitee fields only apply to an event that, once written, is
+    // neither launched nor started; otherwise they are ignored: after the
+    // launch the coach edits the invitees through `…/presences/invites`.
+    const invitees =
+      existing.invitation.launchedAt === null && input.startsAt > nowLocal
+        ? inviteesRequest(input)
+        : null;
+    const refused = await refuseInvitees(c, access, input.teamId, invitees);
+    if (refused) return refused;
+    // Launched and upcoming once written (the launch itself is never undone
+    // by an update): a started event moved ahead is notified too.
+    const notifiable = isNotifiable(
+      { ...existing, startsAt: input.startsAt },
+      nowLocal,
+    );
+    const before = notifiable
+      ? await currentInviteeIds(c.env.DB, existing)
+      : [];
+    const scheduleMoved = scheduleChanged(existing, input);
+
+    const event = await events.update(id, input, proposal, {
+      leadDays: input.inviteLeadDays,
+      resetResponses:
+        input.responses === 'reset' &&
+        notifiable &&
+        scheduleMoved &&
+        !teamChanged,
+      notifiedAt: notifiable && scheduleMoved ? nowLocal : null,
+      nowLocal,
+    });
     if (!event)
       return error(
         c,
@@ -724,11 +1143,52 @@ export const eventsRoute = new Hono<AppEnv>()
         EVENT_ERROR_CODES.EVENT_NOT_FOUND,
         'Événement introuvable.',
       );
+    let deliveries: AttendanceDelivery[] = [];
+    if (notifiable) {
+      const [previous] = teamChanged
+        ? await eventRefs(c.env.DB, [existing])
+        : [];
+      const next: EventRef = {
+        id,
+        teamId: event.teamId,
+        type: event.type,
+        teamName: team.name,
+        startsAt: event.startsAt,
+      };
+      const after = teamChanged
+        ? ((await inviteeIdsOf(c.env.DB, [id])).get(id) ?? [])
+        : null;
+      deliveries = updateNotices(
+        previous ?? next,
+        next,
+        before,
+        after,
+        scheduleMoved,
+      );
+    }
+    // Not launched: `setInvitees` notifies nobody. The ids were checked
+    // above; a player leaving the team in between only drops the selection
+    // (the response shows the mode as written).
+    if (invitees)
+      await setInvitees(
+        c.env,
+        event,
+        team.name,
+        invitees,
+        access.userId,
+        nowLocal,
+      );
+    // Also freezes at once a started event that changed team.
+    runInBackground(
+      c,
+      settleAttendance(c.env, access.userId, { eventIds: [id] }, deliveries),
+    );
     if (becomesMatch && event.type === 'match')
       notifyAfterMatchWrite(c, event, team.name, access.userId);
-    return c.json({ event }, 200);
+    const written = invitees ? await events.findById(id) : event;
+    return c.json({ event: written ?? event }, 200);
   })
-  .delete('/events/:id', anyRole, async (c) => {
+  .delete('/events/:id', signedIn, async (c) => {
     const id = c.req.param('id');
     const events = new EventRepository(c.env.DB);
     const existing = await events.findById(id);
@@ -750,10 +1210,30 @@ export const eventsRoute = new Hono<AppEnv>()
         'Match verrouillé : déverrouillez la liste des officiels avant de supprimer.',
       );
     }
+    // Read before the delete: who was expected, with the team name.
+    const nowLocal = clubNow();
+    let deliveries: AttendanceDelivery[] = [];
+    if (isNotifiable(existing, nowLocal)) {
+      const [lists, [event]] = await Promise.all([
+        inviteeIdsOf(c.env.DB, [id]),
+        eventRefs(c.env.DB, [existing]),
+      ]);
+      deliveries = [
+        { notice: 'cancelled', event, inviteeIds: lists.get(id) ?? [] },
+      ];
+    }
     await events.delete(id);
+    if (deliveries.length > 0)
+      runInBackground(
+        c,
+        sendAttendanceNotifications(c.env, deliveries, {
+          actorId: access.userId,
+          drain: true,
+        }),
+      );
     return c.body(null, 204);
   })
-  .put('/events/:id/officiels/reponse', anyRole, async (c) => {
+  .put('/events/:id/officiels/reponse', signedIn, async (c) => {
     const id = c.req.param('id');
     const { access, effective } = await resolveRequest(c);
     if (!access.official)
@@ -764,7 +1244,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const own = event ? await responses.listForEvent(id) : [];
     if (
       !event ||
-      !canSee(
+      !reachesOfficials(
         access,
         event,
         own.find((r) => r.user_id === access.userId),
@@ -839,7 +1319,7 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
-  .put('/events/:id/officiels/verrou', anyRole, async (c) => {
+  .put('/events/:id/officiels/verrou', signedIn, async (c) => {
     const id = c.req.param('id');
     const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
@@ -854,7 +1334,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404,
     // like the read routes (no existence oracle).
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,
@@ -925,7 +1405,7 @@ export const eventsRoute = new Hono<AppEnv>()
       200,
     );
   })
-  .delete('/events/:id/officiels/verrou', anyRole, async (c) => {
+  .delete('/events/:id/officiels/verrou', signedIn, async (c) => {
     const id = c.req.param('id');
     const { access, effective } = await resolveRequest(c);
     if (!access.officialsAdmin)
@@ -940,7 +1420,7 @@ export const eventsRoute = new Hono<AppEnv>()
     const event = await events.findById(id);
     // Missing OR invisible (training outside the editable scope) → same 404,
     // like the read routes (no existence oracle).
-    if (!event || !canSee(access, event, undefined))
+    if (!event || !reachesOfficials(access, event, undefined))
       return error(
         c,
         404,

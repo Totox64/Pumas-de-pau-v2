@@ -2,6 +2,7 @@ import {
   DEFAULT_VALIDITY_YEARS,
   OFFICIAL_DIPLOMAS,
   addDays,
+  inviteAt,
 } from '@pumas/shared-contracts';
 import type { DiplomaCode } from '@pumas/shared-contracts';
 import { LINKED } from '../family/family-repository';
@@ -11,17 +12,17 @@ import { LINKED } from '../family/family-repository';
  * The Worker's **single** fake D1 (DT-028 debt paid off): `users` +
  * `user_roles` + `user_teams` + `categories` / `partners` / `teams` / `players` /
  * `events` + `diplomas` / `user_diplomas` / `user_parents` / `team_official_defaults` / `match_officials` /
- * `event_official_responses` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
+ * `event_official_responses` / `user_played_teams` / `event_invitees` / `push_subscriptions` / `push_outbox`. Not an SQL engine:
  * pattern matching on the queries issued by the repositories.
  * `users.session_generation` starts at 0 and is read alone by the auth
  * middleware. Simulated constraints: UNIQUE(email), partial UNIQUE(licence_number),
  * PRIMARY KEY(user_parents.user_id, parent_id) and CHECK(user_id <> parent_id),
- * cascade users → user_roles / user_teams / user_diplomas / user_parents (both sides) /
+ * cascade users → user_roles / user_teams / user_played_teams / event_invitees / user_diplomas / user_parents (both sides) /
  * password_reset_requests / password_reset_links /
  * event_official_responses / push_subscriptions / push_outbox,
  * push_subscriptions → push_outbox, teams →
  * team_official_defaults, events → match_officials /
- * event_official_responses.
+ * event_official_responses / event_invitees.
  */
 
 export interface UserRow {
@@ -109,6 +110,38 @@ export interface EventRow {
   is_private: number;
   series_id: string | null;
   created_at: string;
+  updated_at: string;
+  invite_lead_days?: number;
+  invite_at?: string | null;
+  launched_at?: string | null;
+  reminder_at?: string | null;
+  reminder_sent_at?: string | null;
+  invitees_mode?: string;
+  invitees_frozen_at?: string | null;
+}
+/** An event row as D1 returns it: the invitation columns always present. */
+function withInvitation(row: EventRow): Required<EventRow> {
+  const leadDays = row.invite_lead_days ?? 7;
+  return {
+    ...row,
+    invite_lead_days: leadDays,
+    invite_at: row.invite_at ?? inviteAt(row.starts_at, leadDays),
+    launched_at: row.launched_at ?? null,
+    reminder_at: row.reminder_at ?? null,
+    reminder_sent_at: row.reminder_sent_at ?? null,
+    invitees_mode: row.invitees_mode ?? 'team',
+    invitees_frozen_at: row.invitees_frozen_at ?? null,
+  };
+}
+export interface UserPlayedTeamRow {
+  user_id: string;
+  team_id: string;
+}
+export interface EventInviteeRow {
+  event_id: string;
+  user_id: string;
+  status: string | null;
+  set_by_coach: number;
   updated_at: string;
 }
 interface UserDiplomaRow {
@@ -212,6 +245,8 @@ export class FakeD1Database {
   readonly users: UserRow[] = [];
   readonly userRoles: UserRoleRow[] = [];
   readonly userTeams: UserTeamRow[] = [];
+  readonly userPlayedTeams: UserPlayedTeamRow[] = [];
+  readonly eventInvitees: EventInviteeRow[] = [];
   readonly categories: CategoryRow[] = [];
   readonly partners: PartnerRow[] = [];
   readonly passwordResetRequests: PasswordResetRequestRow[] = [];
@@ -361,6 +396,15 @@ export class FakeStatement {
       return { n: db.userTeams.filter((r) => r.team_id === a[0]).length } as T;
     }
     if (
+      sql.startsWith(
+        'SELECT COUNT(*) AS n FROM user_played_teams WHERE team_id = ?',
+      )
+    ) {
+      return {
+        n: db.userPlayedTeams.filter((r) => r.team_id === a[0]).length,
+      } as T;
+    }
+    if (
       sql.startsWith('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
     ) {
       return { n: db.users.filter((r) => r.category_id === a[0]).length } as T;
@@ -387,17 +431,32 @@ export class FakeStatement {
       return (db.players.find((r) => r.id === a[0]) ?? null) as T | null;
     }
     if (sql.startsWith('SELECT * FROM events WHERE id = ?')) {
-      return (db.events.find((r) => r.id === a[0]) ?? null) as T | null;
+      const row = db.events.find((r) => r.id === a[0]);
+      return (row ? withInvitation(row) : null) as T | null;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n, MIN(starts_at)')) {
-      const starts = db.events
-        .filter((r) => r.series_id === a[0] && r.starts_at >= (a[1] as string))
-        .map((r) => r.starts_at)
-        .sort();
+      const [nowLocal, seriesId, from] = a as [string, string, string];
+      const sessions = db.events.filter(
+        (r) => r.series_id === seriesId && r.starts_at >= from,
+      );
+      const starts = sessions.map((r) => r.starts_at).sort();
       return {
         n: starts.length,
         first_starts_at: starts[0] ?? null,
         last_starts_at: starts.at(-1) ?? null,
+        has_statuses:
+          sessions.length === 0
+            ? null
+            : Number(
+                sessions.some(
+                  (r) =>
+                    r.launched_at != null &&
+                    r.starts_at > nowLocal &&
+                    db.eventInvitees.some(
+                      (i) => i.event_id === r.id && i.status !== null,
+                    ),
+                ),
+              ),
       } as T;
     }
     if (sql.startsWith('SELECT COUNT(*) AS n FROM events WHERE team_id = ?')) {
@@ -453,6 +512,16 @@ export class FakeStatement {
       const ids = jsonIds(a[0]);
       return {
         results: db.userTeams.filter((r) => ids.has(r.user_id)) as T[],
+      };
+    }
+    if (
+      sql.startsWith(
+        'SELECT user_id, team_id FROM user_played_teams WHERE user_id IN (SELECT value FROM json_each(?))',
+      )
+    ) {
+      const ids = jsonIds(a[0]);
+      return {
+        results: db.userPlayedTeams.filter((r) => ids.has(r.user_id)) as T[],
       };
     }
     if (
@@ -543,6 +612,48 @@ export class FakeStatement {
     if (sql.startsWith('SELECT user_id, team_id FROM user_teams')) {
       return { results: [...db.userTeams] as T[] };
     }
+    if (
+      sql.startsWith(
+        'SELECT c.id AS child_id, c.email IS NOT NULL AS has_access',
+      )
+    ) {
+      // loadPlayerChildren: effective children holding `joueur`, with their played teams.
+      const cutoff = a[1] as string;
+      const rows: unknown[] = [];
+      for (const link of byCreation(
+        db.userParents.filter((r) => r.parent_id === a[0]),
+      )) {
+        const child = db.users.find((u) => u.id === link.user_id);
+        if (!child || !(child.birth_date > cutoff || child.email === null))
+          continue;
+        if (
+          !db.userRoles.some(
+            (r) => r.user_id === child.id && r.role === 'joueur',
+          )
+        )
+          continue;
+        const teams = db.userPlayedTeams.filter((t) => t.user_id === child.id);
+        for (const t of teams.length ? teams : [{ team_id: null }]) {
+          rows.push({
+            child_id: child.id,
+            has_access: child.email === null ? 0 : 1,
+            team_id: t.team_id,
+          });
+        }
+      }
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith('SELECT team_id FROM user_played_teams WHERE user_id = ?')
+    ) {
+      const rows = db.userPlayedTeams
+        .filter((r) => r.user_id === a[0])
+        .map((r) => ({ team_id: r.team_id }));
+      return { results: rows as T[] };
+    }
+    if (sql.startsWith('SELECT user_id, team_id FROM user_played_teams')) {
+      return { results: [...db.userPlayedTeams] as T[] };
+    }
     if (sql.startsWith('SELECT * FROM categories ORDER BY name')) {
       return {
         results: [...db.categories].sort((x, y) =>
@@ -600,7 +711,88 @@ export class FakeStatement {
         .sort(
           (x, y) =>
             x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
+        )
+        .map(withInvitation);
+      return { results: rows as T[] };
+    }
+    // ── attendance reads of the event routes ─────────────────────────────
+    if (
+      sql.startsWith(
+        'SELECT id FROM events WHERE series_id = ? AND starts_at >= ?',
+      )
+    ) {
+      const [seriesId, from] = a as [string, string];
+      const rows = db.events
+        .filter((r) => r.series_id === seriesId && r.starts_at >= from)
+        .map((r) => ({ id: r.id }));
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT id, team_id, type, starts_at, ends_at, meeting_at, location, launched_at, reminder_sent_at FROM events WHERE series_id = ?',
+      )
+    ) {
+      const [seriesId, from, nowLocal] = a as [string, string, string];
+      const rows = db.events
+        .map(withInvitation)
+        .filter(
+          (r) =>
+            r.series_id === seriesId &&
+            r.starts_at >= from &&
+            r.launched_at !== null &&
+            r.starts_at > nowLocal,
+        )
+        .sort(
+          (x, y) =>
+            x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
         );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT event_id, user_id, status FROM event_invitees WHERE event_id = ?',
+      )
+    ) {
+      const ids = jsonIds(a[1]);
+      const rows = db.eventInvitees.filter(
+        (r) => r.event_id === a[0] && ids.has(r.user_id),
+      );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT ei.event_id, ei.user_id, ei.status FROM event_invitees ei JOIN events e',
+      )
+    ) {
+      const [from, to] = a as [string, string];
+      const ids = jsonIds(a[2]);
+      const rows = db.eventInvitees.filter(
+        (r) =>
+          ids.has(r.user_id) &&
+          db.events.some(
+            (e) =>
+              e.id === r.event_id && e.starts_at >= from && e.starts_at <= to,
+          ),
+      );
+      return { results: rows as T[] };
+    }
+    if (
+      sql.startsWith(
+        'SELECT e.id FROM events e WHERE e.launched_at IS NOT NULL',
+      )
+    ) {
+      const [from, to] = a as [string, string];
+      const rows = db.events
+        .filter(
+          (e) =>
+            e.launched_at != null &&
+            e.starts_at >= from &&
+            e.starts_at <= to &&
+            db.eventInvitees.some(
+              (i) => i.event_id === e.id && i.status !== null,
+            ),
+        )
+        .map((e) => ({ id: e.id }));
       return { results: rows as T[] };
     }
     if (sql.startsWith('SELECT e.id, e.type, e.title')) {
@@ -1084,6 +1276,8 @@ export class FakeStatement {
       removeAll(db.users, (r) => r.id === id);
       removeAll(db.userRoles, (r) => r.user_id === id);
       removeAll(db.userTeams, (r) => r.user_id === id);
+      removeAll(db.userPlayedTeams, (r) => r.user_id === id);
+      removeAll(db.eventInvitees, (r) => r.user_id === id);
       removeAll(db.userDiplomas, (r) => r.user_id === id);
       removeAll(db.userParents, (r) => r.user_id === id || r.parent_id === id);
       removeAll(db.passwordResetRequests, (r) => r.user_id === id);
@@ -1324,6 +1518,44 @@ export class FakeStatement {
       }
       return { success: true };
     }
+    // ── user_played_teams / event_invitees purge of `updateAccount` ─────────
+    if (sql.startsWith('DELETE FROM user_played_teams WHERE user_id = ?')) {
+      removeAll(db.userPlayedTeams, (r) => r.user_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('INSERT INTO user_played_teams')) {
+      const [userId, teamId] = a as [string, string];
+      if (
+        !db.userPlayedTeams.some(
+          (r) => r.user_id === userId && r.team_id === teamId,
+        )
+      ) {
+        db.userPlayedTeams.push({ user_id: userId, team_id: teamId });
+      }
+      return { success: true };
+    }
+    if (
+      sql.startsWith(
+        'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
+      )
+    ) {
+      const nowLocal = a[1] as string;
+      const kept = jsonIds(a[2]);
+      const doomed = new Set(
+        db.events
+          .filter(
+            (e) =>
+              (!e.invitees_frozen_at || e.starts_at > nowLocal) &&
+              !kept.has(e.team_id),
+          )
+          .map((e) => e.id),
+      );
+      removeAll(
+        db.eventInvitees,
+        (r) => r.user_id === a[0] && doomed.has(r.event_id),
+      );
+      return { success: true };
+    }
     // ── categories / teams / players : INSERT/UPDATE/DELETE of the reference data ──
     if (sql.startsWith('INSERT INTO categories')) {
       const [id, name] = a as [string, string];
@@ -1483,18 +1715,30 @@ export class FakeStatement {
     }
     // ── events ────────────────────────────────────────────────────────────
     if (sql.startsWith('INSERT INTO events (id, series_id')) {
-      const [seriesId, teamId, title, location, notes, isPrivate, sessions] =
-        a as [
-          string,
-          string,
-          string | null,
-          string | null,
-          string | null,
-          number,
-          string,
-        ];
+      const [
+        seriesId,
+        teamId,
+        title,
+        location,
+        notes,
+        isPrivate,
+        leadDays,
+        mode,
+        sessions,
+      ] = a as [
+        string,
+        string,
+        string | null,
+        string | null,
+        string | null,
+        number,
+        number,
+        string,
+        string,
+      ];
       const occurrences = JSON.parse(sessions) as {
         id: string;
+        inviteAt: string;
         startsAt: string;
         endsAt: string;
         meetingAt: string | null;
@@ -1514,6 +1758,9 @@ export class FakeStatement {
           series_id: seriesId,
           created_at: ts,
           updated_at: ts,
+          invite_lead_days: leadDays,
+          invite_at: occurrence.inviteAt,
+          invitees_mode: mode,
         });
       return { success: true };
     }
@@ -1529,6 +1776,9 @@ export class FakeStatement {
         location,
         notes,
         isPrivate,
+        leadDays,
+        invitedAt,
+        mode,
       ] = a as [
         string,
         string,
@@ -1540,6 +1790,9 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        number,
+        string,
+        string,
       ];
       db.events.push({
         id,
@@ -1555,6 +1808,9 @@ export class FakeStatement {
         series_id: null,
         created_at: ts,
         updated_at: ts,
+        invite_lead_days: leadDays,
+        invite_at: invitedAt,
+        invitees_mode: mode,
       });
       return { success: true };
     }
@@ -1570,6 +1826,14 @@ export class FakeStatement {
         notes,
         isPrivate,
         seriesId,
+        leadDays,
+        invitedAt,
+        readLaunchedAt,
+        reminderAt,
+        ,
+        reminderSentAt,
+        mode,
+        unfreeze,
         id,
       ] = a as [
         string,
@@ -1582,6 +1846,14 @@ export class FakeStatement {
         string | null,
         number,
         string | null,
+        number,
+        string,
+        string | null,
+        string | null,
+        string | null,
+        string | null,
+        string,
+        number,
         string,
       ];
       const row = db.events.find((r) => r.id === id);
@@ -1596,6 +1868,17 @@ export class FakeStatement {
         row.notes = notes;
         row.is_private = isPrivate;
         row.series_id = seriesId;
+        const launchedAt = row.launched_at ?? null;
+        if (launchedAt === null) {
+          row.invite_lead_days = leadDays;
+          row.invite_at = invitedAt;
+        }
+        if (launchedAt === readLaunchedAt && row.reminder_sent_at == null) {
+          row.reminder_at = reminderAt;
+          row.reminder_sent_at = reminderSentAt;
+        }
+        row.invitees_mode = mode;
+        if (unfreeze === 1) row.invitees_frozen_at = null;
         row.updated_at = ts;
       }
       return { success: true };
@@ -1611,6 +1894,9 @@ export class FakeStatement {
         location,
         notes,
         isPrivate,
+        leadDays,
+        leadDaysAgain,
+        inviteTime,
         seriesId,
         from,
       ] = a as [
@@ -1623,6 +1909,9 @@ export class FakeStatement {
         string | null,
         string | null,
         number,
+        number | null,
+        number | null,
+        string,
         string,
         string,
       ];
@@ -1642,11 +1931,38 @@ export class FakeStatement {
         row.notes = notes;
         row.is_private = isPrivate;
         row.updated_at = ts;
+        if (row.launched_at == null) {
+          row.invite_lead_days = leadDays ?? row.invite_lead_days ?? 7;
+          const lead = leadDaysAgain ?? row.invite_lead_days;
+          row.invite_at = `${addDays(date, -lead)}T${inviteTime}`;
+        }
       }
       return { success: true, meta: { changes: rows.length } };
     }
+    // Exact match: the `AND …` variants (former players, unanswered rows)
+    // are not simulated and must fall through to the unhandled-query error.
+    if (sql === 'DELETE FROM event_invitees WHERE event_id = ?') {
+      removeAll(db.eventInvitees, (r) => r.event_id === a[0]);
+      return { success: true };
+    }
+    if (sql.startsWith('UPDATE event_invitees SET status = NULL')) {
+      for (const row of db.eventInvitees)
+        if (row.event_id === a[0]) {
+          row.status = null;
+          row.set_by_coach = 0;
+        }
+      return { success: true };
+    }
     if (sql.startsWith('DELETE FROM events WHERE series_id = ?')) {
       const before = db.events.length;
+      const doomed = new Set(
+        db.events
+          .filter(
+            (r) => r.series_id === a[0] && r.starts_at >= (a[1] as string),
+          )
+          .map((r) => r.id),
+      );
+      removeAll(db.eventInvitees, (r) => doomed.has(r.event_id));
       removeAll(
         db.events,
         (r) => r.series_id === a[0] && r.starts_at >= (a[1] as string),
@@ -1657,6 +1973,7 @@ export class FakeStatement {
       removeAll(db.events, (r) => r.id === a[0]);
       removeAll(db.matchOfficials, (r) => r.event_id === a[0]);
       removeAll(db.officialResponses, (r) => r.event_id === a[0]);
+      removeAll(db.eventInvitees, (r) => r.event_id === a[0]);
       return { success: true };
     }
     // ── officials ─────────────────────────────────────────────────────────

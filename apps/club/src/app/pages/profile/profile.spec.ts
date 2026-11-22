@@ -25,6 +25,7 @@ const ADULT: ProfileDto = {
   roles: ['officiel', 'coach'],
   licenceNumber: 123456,
   category: { id: 'c1', name: 'Seniors' },
+  playedTeams: [],
   teams: [
     { id: 't1', name: 'Pumas 1' },
     { id: 't2', name: 'Pumas Softball' },

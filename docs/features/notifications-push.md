@@ -4,11 +4,15 @@
 Un socle Web Push par appareil : l'application tente d'activer les
 notifications de l'appareil à chaque connexion réussie, le compte connecté les
 règle ensuite depuis `/notifications`, et un service interne (`sendPush`) permet aux émetteurs métier d'y envoyer du
-contenu via une file d'envoi D1 vidée par un Cron Trigger ; cinq émetteurs
+contenu via une file d'envoi D1 vidée par un Cron Trigger ; onze émetteurs
 métier l'utilisent : « nouveau compte », « mineur sans parent » et « mot de
 passe oublié » (vers les `bureau-admin`),
-« Officiels à valider » (vers les `officiel-admin`) et « Match à pourvoir »
-(vers les officiels éligibles).
+« Officiels à valider » (vers les `officiel-admin`), « Match à pourvoir »
+(vers les officiels éligibles) et les six émetteurs des **présences**
+(convocation, relance, évènement modifié, convocation retirée, évènement annulé :
+vers les invités ou leurs parents ; désistement : vers les coachs de l'équipe),
+dont les avis simultanés d'un même destinataire sont **regroupés** en une seule
+notification.
 
 ## Pourquoi
 Poser le canal (activation à la connexion, désabonnement, garde-fou RGPD) pour que les émetteurs
@@ -555,13 +559,57 @@ destinataires exclus de l'appelant) :
 Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
 voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
 
+### Émetteurs des présences (DF-022, DT-064)
+Six émetteurs dans `apps/api/src/attendance/attendance-notifications.ts`, au
+contenu fixe : **jamais de nom de personne ni de titre libre**, seulement le type
+(Match / Entraînement), l'équipe et la date de l'évènement. Détail des
+déclencheurs et des règles dans [`presences.md`](presences.md) ; ici, ce qui
+touche au socle :
+- **Textes et clics** : « Convocation » (« <Match|Entraînement> <équipe> · <date> —
+  répondez présent ou absent. », type `convocation`), « Relance » (« … — vous
+  n'avez pas encore répondu. », `relance-convocation`), « Évènement modifié »
+  (`evenement-modifie`) : ces trois ouvrent l'onglet Présences
+  (`eventsUrl({ eventId, tab: 'presences' })`) ; « Convocation retirée »
+  (`convocation-retiree`) et « Évènement annulé » (`evenement-annule`) ouvrent
+  `/evenements` (l'évènement n'existe plus ou n'est plus lisible) ; « Désistement »
+  (« … — un invité ne viendra plus. », `desistement`), vers les coachs de
+  l'équipe, ouvre l'onglet Présences.
+- **Regroupement** (`groupedAttendanceNotification`) : plusieurs avis dus au même
+  moment pour un même destinataire donnent **une seule notification** : « N
+  convocations » ou « N réponses attendues » (clic : `/evenements?reponse=a-repondre`),
+  « N évènements annulés » ou « N évènements modifiés » (clic : `/evenements`).
+  Le texte de ces notifications ne cite que l'équipe et le type quand ils sont
+  communs, sinon « Plusieurs évènements ».
+- **Destinataires** : un invité sans accès est remplacé par chacun de ses parents
+  reliés ; un parent reçoit **une notification par évènement**, quel que soit le
+  nombre d'enfants ; celui qui a déclenché le geste n'est pas destinataire des
+  avis des évènements qu'il a écrits.
+- **Dépôt en une instruction** : `enqueuePersonalDeliveries` (`push/outbox.ts`)
+  crée une ligne par appareil de chaque destinataire, avec le contenu propre à
+  chacun, en un seul `INSERT … SELECT` alimenté par un paramètre JSON (DT-002) ;
+  le coût en requêtes ne dépend ni du nombre de destinataires ni de celui des
+  évènements.
+- **Désistement** : fenêtre KV de 10 minutes par évènement
+  (`push-desistement:<id>`, `WITHDRAWAL_MIN_INTERVAL_MS`) ; seul le passage de
+  présent à absent fait par l'invité (ou son parent) avant le début le déclenche.
+- **Lancement et relance par le Cron** : `scheduled.ts` exécute d'abord la passe
+  des présences (`runAttendancePass`, lancement, relance, gel), puis vide la
+  file : une convocation part dans la minute. Chaque réclamation est atomique et
+  posée avant le dépôt (une panne perd une notification, jamais n'en double une).
+  La même passe est aussi lancée en tâche de fond par les routes d'évènements.
+- **Arrivée dans une équipe** : `team-joined-convocation.ts` dépose, à
+  l'attribution du rôle ou d'une équipe jouée, une convocation regroupée pour les
+  évènements déjà lancés de ces équipes.
+- Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
+  un identifiant de compte ou d'évènement.
+
 ### Règle de contenu (DF-006/DF-008)
 Jamais de nominatif de mineur dans `title`/`body` d'une `PushNotification` —
 prolonge la règle déjà actée pour l'affichage public
 ([DF-006](../decisions/decisions-fonctionnelles.md#df-006-aucun-joueur-nominatif-en-public--le-nominatif-réservé-aux-comptes-portant-le-rôle-coach)),
 non vérifiée mécaniquement : à respecter par construction dans chaque
-émetteur (les payloads sont fixes, ou limités à l'équipe et à la date pour
-« Match à pourvoir »).
+émetteur (les payloads sont fixes, ou limités à l'équipe, au type et à la date pour
+« Match à pourvoir » et les émetteurs de présences).
 
 ### Données (`migrations/0007_push.sql`)
 Table unique `push_subscriptions` : `endpoint` (clé primaire, l'URL du push
@@ -653,11 +701,12 @@ DT-003, au même titre que `SESSION_SECRET`).
   `runInBackground(c, sendPush(c.env, userIds, notification))`.
 
 ## Périmètre & limites connues
-- **Cinq émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
+- **Onze émetteurs métier** : « nouveau compte » (`bureau-admin`, DF-009, y
   compris pour l'enfant créé par un parent, DF-021), « mineur sans parent »
   (`bureau-admin`, DF-009), « Mot de passe oublié » (`bureau-admin`, DF-020), « Officiels à valider »
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
-  derniers étant ceux de DF-010 ; tous passent
+  derniers étant ceux de DF-010, et les six émetteurs de présences (DF-022, voir
+  [`presences.md`](presences.md)) ; tous passent
   par la file. L'auto-test `POST /push/test` n'utilise pas la file
   (`sendToSubscriptions`, envoi direct).
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
@@ -726,6 +775,10 @@ DT-003, au même titre que `SESSION_SECRET`).
 
 ## Références
 - Décisions fonctionnelles :
+  [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
+  (présences : six émetteurs) et
+  [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début)
+  (passe des présences, avant le vidage du Cron),
   [DF-008](../decisions/decisions-fonctionnelles.md#df-008-notifications-push-activées-à-la-connexion)
   (activation à la connexion, désabonnement, garde-fou nominatif),
   [DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte)
@@ -779,7 +832,9 @@ DT-003, au même titre que `SESSION_SECRET`).
   réclamation, solde, purge, backoff), `apps/api/src/push/transport.ts`
   (`PushNotification`, `deliver`, `sendToSubscriptions`),
   `apps/api/src/auth/board-notification.ts` et
-  `apps/api/src/auth/password-reset-notification.ts` (émetteurs vers le
+  `apps/api/src/attendance/attendance-notifications.ts` (six émetteurs de
+  présences, regroupement), `apps/api/src/attendance/attendance-schedule.ts`
+  (passe lancée par le Cron), `apps/api/src/auth/password-reset-notification.ts` (émetteurs vers le
   bureau), `apps/api/src/scheduled.ts` (handler Cron), `apps/api/src/main.ts`
   (export `fetch` + `scheduled`), `apps/api/src/testing/fake-bindings.ts`
   (D1 factice de la file),
@@ -817,4 +872,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-11-20
+2026-11-21

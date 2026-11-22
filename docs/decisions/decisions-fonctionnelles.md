@@ -59,7 +59,7 @@ pas l'historique du raisonnement.
 - **Impact** : le stakeholder a tranché « tout en MVP » → DF-003.
 
 ### [DF-003] MVP élargi à la gestion sportive (officiels + entité matchs)
-- 2026-08-10 · actée (révisée 2026-09-22) · liens : DF-001, DF-002, DF-011, DT-034 · arbitrage humain
+- 2026-08-10 · actée (révisée 2026-11-21) · liens : DF-001, DF-002, DF-011, DF-013, DF-022, DT-034 · arbitrage humain
 - **Décision** : les deux chantiers officiels (liste + validité ; affectation aux
   matchs) entrent au **MVP**. Le chantier calendriers inter-catégories est
   scindé : l'**entité Matchs** entre au MVP, réalisée par les **événements de
@@ -74,8 +74,8 @@ pas l'historique du raisonnement.
   officiels hors MVP (DF-002).
 - **Impact** : effort accru assumé ; la boucle cœur (vitrine + coach) reste prioritaire, la
   composante C est livrable mais non bloquante pour la démo ; périmètre candidat à un découpage
-  en deux incréments ; l'écran Événements (coach ou bureau-admin, périmètre par équipes
-  rattachées) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
+  en deux incréments ; l'écran Événements (tout compte avec un rôle, périmètre par équipes ; lu en lecture
+  seule par les joueurs et par les parents d'un enfant joueur) est livré ; les deux chantiers officiels sont livrés (rôles, diplômes, besoin par
   match, réponse, verrouillage — DF-007) ; les champs adversaire / score restent à venir.
 
 ### [DF-004] Droits RGPD au MVP : exercice des droits par process manuel
@@ -108,25 +108,25 @@ pas l'historique du raisonnement.
   implicitement inclus.
 
 ### [DF-006] Aucun joueur nominatif en public — le nominatif réservé aux comptes portant le rôle `coach`
-- 2026-09-04 · actée · liens : DF-001, DF-004, DT-006, US-002, US-010
+- 2026-09-04 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-022, DT-006, US-002, US-010
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en
   public ; l'effectif nominatif est réservé au rôle `coach`. Cloisonnement
-  **côté API** via un **point de projection unique** incontournable. Reste
-  permise une forme publique **non-nominative** : structure d'équipe + effectifs
-  agrégés (par équipe/catégorie), sans individu nommé.
+  **côté API** via un **point de projection unique**. Reste permise une forme
+  publique **non-nominative** : structure d'équipe + effectifs agrégés, sans
+  individu nommé. Hors public, les noms des invités d'un évènement (DF-022) sont
+  lisibles par les coachs de l'équipe, les autres invités et les parents d'un invité ;
+  le bureau non coach n'en lit aucun.
 - **Pourquoi** : trancher le point E5 du gate archi d'US-002 (projection RGPD du
-  référentiel). N'exposer aucun nom en public évite d'avoir à établir une base
-  légale ou un consentement pour une exposition publique.
-- **Écarté** : exposer le nominatif des majeurs (imposerait base légale /
-  consentement, gestion de retrait et frontière mineur/majeur à maintenir —
-  disproportionné) ; interdire toute vue publique de la structure (la vue
+  référentiel) ; aucun nom en public évite base légale et consentement.
+- **Écarté** : exposer le nominatif des majeurs (base légale, consentement,
+  frontière mineur/majeur à maintenir : disproportionné) ; interdire toute vue publique de la structure (la vue
   non-nominative a une valeur vitrine et ne porte pas de donnée personnelle).
 - **Impact** : critère d'acceptation ajouté à US-002 et US-010 (aucun nom de
   joueur sur une surface publique, back ET front) ; étend DF-001 (« aucune donnée
   de mineur en public » → « aucun joueur nominatif en public ») ; DF-004 inchangé
   et complémentaire ; un `bureau-admin` sans rôle `coach` ne voit pas le
-  nominatif **de l'effectif joueur** — l'identité des *comptes* (page comptes)
-  est un jeu distinct, inhérent à l'administration des comptes, et reste visible.
+  nominatif de l'effectif joueur ni des présences (seuil : coach de l'équipe) ;
+  l'identité des *comptes* (page comptes) est un jeu distinct et reste visible.
 
 ### [DF-007] Officiels : éligibilité par diplôme, réponse sur un poste, verrouillage par l'admin
 - 2026-09-22 · actée (révisée 2026-10-17) · liens : DF-001, DF-003, DF-006, DF-010, DF-011, DT-032, DT-034, DT-035 · arbitrage humain
@@ -150,10 +150,11 @@ pas l'historique du raisonnement.
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-11-14) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DT-006, DT-038 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-21) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DT-006, DT-038 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
-  notification du bureau à l'inscription (DF-009), celle du mineur inscrit sans parent relié
-  (DF-009), les deux notifications du volet officiels des matchs (DF-010) et la notification du bureau « mot de passe oublié » (DF-020).
+  notification du bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux
+  du volet officiels des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs
+  des présences (DF-022 : convocation, relance, modifié, désistement, retirée, annulé), sans nom.
   À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans message si la
   permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
   navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
@@ -162,8 +163,7 @@ pas l'historique du raisonnement.
   automatique tant que personne ne réactive). La déconnexion désabonne l'appareil (best
   effort). Jamais de nominatif de mineur (prolonge DF-006) ; seul un `type` transite.
 - **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
-  démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du
-  précédent.
+  démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
 - **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
   reproposer à chaque connexion ; désactivation valable jusqu'à la prochaine connexion ;
   opt-in par compte ; catégories filtrables (YAGNI).
@@ -234,12 +234,12 @@ pas l'historique du raisonnement.
   compris (projection minimale, sans email ni date de naissance).
 
 ### [DF-012] Profil en self-service : « Mon profil », enfants et parents
-- 2026-10-19 · actée · liens : DF-001, DF-004, DF-006, DF-011, DF-021 · arbitrage humain
+- 2026-10-19 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-006, DF-011, DF-021, DF-022 · arbitrage humain
 - **Décision** : tout compte connecté (avec ou sans rôle) a une page `/profil`, ouverte depuis le
   menu du compte et le bandeau de la page `/en-attente` (compte sans rôle) ; chacun ne voit que le sien.
   Modifiables : prénom, nom, date de naissance, email (mot de passe actuel exigé, effet immédiat,
   sans vérification par lien), mot de passe (bloc dédié ; les autres sessions sont révoquées).
-  Lecture seule : rôles, catégorie, équipes, licence, diplômes (périmés affichés avec leur statut).
+  Lecture seule : rôles, catégorie, équipes coachées et équipes jouées, licence, diplômes (périmés affichés avec leur statut).
   Passage mineur → majeur refusé : réservé au bureau sur `/comptes`. Un majeur y lit la liste de ses
   enfants reliés et peut en créer (DF-021) ; un mineur relié y lit le prénom et le nom de ses
   parents, en lecture seule.
@@ -251,24 +251,22 @@ pas l'historique du raisonnement.
   DF-021) ; pas de téléphone ni photo du membre ; un
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
-### [DF-013] Pas d'accueil dans l'espace club : atterrissage selon la session, rôle `joueur` retiré
-- 2026-10-23 · actée (révisée 2026-11-14) · liens : DF-001, DF-010, DF-012, DT-032, DT-034 · arbitrage humain
+### [DF-013] Pas d'accueil : atterrissage sur Événements
+- 2026-10-23 · actée (révisée 2026-11-21) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
 - **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
-  vers `/login`, tout compte portant au moins un rôle vers `/evenements`, le compte sans rôle
-  vers `/en-attente` (page réservée, bandeau d'attente des accès). Aucune entrée de menu
-  « Accueil ». Le rôle `joueur`, qui n'ouvrait aucun accès, est retiré jusqu'aux développements
-  qui le concernent : quatre rôles attribuables, attributions `joueur` existantes supprimées (un
-  compte qui ne portait que lui devient sans rôle).
+  vers `/login`, tout compte portant au moins un rôle **ou** parent d'un enfant joueur vers
+  `/evenements`, le compte sans rôle ni enfant joueur vers `/en-attente` (page réservée, bandeau
+  d'attente des accès). Aucune entrée de menu « Accueil ». Cinq rôles attribuables, `joueur`
+  compris : il ouvre l'écran Événements en lecture seule et les présences (DF-022).
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
   utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
-  bureau ; un rôle sans fonction n'a pas d'écran où atterrir.
+  bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
-  `/profil` (bandeau mêlé au profil) ; ouvrir les événements au `joueur` avec un périmètre vide
-  (écran sans contenu) ; garder ses attributions en sommeil (perdues au premier enregistrement
-  du compte, état incohérent).
-- **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; réintroduire
-  `joueur` demande une migration (CHECK de `user_roles`), une réattribution par le bureau et un
-  arbitrage de son accès aux événements (ouverts à tout rôle par défaut).
+  `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
+  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021).
+- **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
+  bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
+  ouvertes à tout compte connecté, le périmètre faisant foi.
 
 ### [DF-014] Accueil de la vitrine : quatre zones, agenda public sur sept jours
 - 2026-10-31 · actée · liens : DF-001, DT-007, DT-049, DT-050, DT-051 · arbitrage humain
@@ -298,12 +296,13 @@ pas l'historique du raisonnement.
 - **Impact** : le bureau garde des noms d'équipe cohérents ; l'endpoint est décrit par DT-051.
 
 ### [DF-016] Séries d'entraînements : hebdomadaires, bornées, modifiables à partir d'une séance
-- 2026-11-01 · actée · liens : DF-003, DF-010, DF-014, DF-015, DT-034, DT-047, DT-053 · arbitrage humain
+- 2026-11-01 · actée (révisée 2026-11-21) · liens : DF-003, DF-010, DF-014, DF-015, DF-022, DT-034, DT-047, DT-053 · arbitrage humain
 - **Décision** : à la création d'un entraînement, on peut répéter chaque semaine sur un ou plusieurs
   jours, jusqu'à une date de fin obligatoire, au plus 366 jours après le début. Une modification ou
   une suppression porte sur « cette séance » ou « cette séance et les suivantes », jamais sur les
   précédentes. En groupe, seuls horaires, lieu, titre, notes et privé changent ; les retouches
-  individuelles sont écrasées. Une séance qui change d'équipe ou de type quitte la série.
+  individuelles sont écrasées. Une séance qui change d'équipe ou de type quitte la série. Une série lance une invitation par séance
+  (DF-022) ; mode, sélection et délai d'invitation sont choisis à la création.
 - **Pourquoi** : recréer chaque entraînement d'une saison, un dialogue par séance, décourage la
   saisie dont dépendent l'espace club et l'agenda public.
 - **Écarté** : matchs récurrents (volet officiels et notifications par match) ; intervalle ou rythme
@@ -385,7 +384,7 @@ pas l'historique du raisonnement.
   n'importe quel compte, sans trace (risque accepté, pas d'élévation : DT-032).
 
 ### [DF-021] Comptes enfant reliés à un compte parent
-- 2026-11-20 · actée · liens : DF-004, DF-008, DF-009, DF-012, DF-020, DT-062 · arbitrage humain
+- 2026-11-20 · actée (révisée 2026-11-21) · liens : DF-004, DF-008, DF-009, DF-012, DF-020, DF-022, DT-062 · arbitrage humain
 - **Décision** : un majeur crée depuis son profil des comptes enfant mineurs, sans accès (ni email ni
   mot de passe), sans rôle, reliés à lui ; le bureau est notifié comme pour une inscription. Un enfant
   a deux parents au plus, un parent dix enfants au plus ; les deux parents ont les mêmes pouvoirs.
@@ -396,10 +395,28 @@ pas l'historique du raisonnement.
   parent, ni mineur rendu avec enfants. Un lien ne compte que si l'enfant est mineur, ou majeur sans
   accès (qui ne peut plus qu'être doté d'un accès, ce qui efface ses liens) ; il est effacé à la
   majorité d'un enfant avec accès. Le bureau voit une alerte sur chaque mineur non relié et reçoit une
-  notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (actée, non construite) :
-  un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent.
+  notification dédiée à l'inscription d'un mineur seul. Règle « qui répond » (construite, DF-022) :
+  un compte avec accès répond lui-même, pour un compte sans accès ses parents répondent. Un enfant
+  peut porter `joueur` ; l'accès du parent à l'écran Événements vient du lien, sans rôle.
 - **Pourquoi** : les jeunes joueurs n'ont ni email ni téléphone ; un parent suit la vie du club pour eux.
-- **Écarté** : rôle `joueur` ou écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
+- **Écarté** : écran dédié à l'enfant ; envoi d'email ou vérification de l'adresse ;
   rattachement d'un compte existant par le parent ; création d'un enfant par le bureau ; lien avec une fiche joueur.
 - **Impact** : risque accepté : le parent connaît le mot de passe qu'il a fixé tant que l'enfant ne l'a
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
+
+### [DF-022] Présences aux entraînements et aux matchs
+- 2026-11-21 · actée · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064 · arbitrage humain
+- **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
+  défaut N jours avant (0 à 30, 7 par défaut), à la même heure ; une relance unique part à
+  mi-intervalle, aucune sous 24 h. Le joueur, ou ses parents s'il n'a pas d'accès (DF-021),
+  répond présent ou absent jusqu'au début, et peut changer d'avis. Le coach de l'équipe saisit
+  ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
+  une sélection. La liste est figée au début de l'évènement : un joueur qui quitte l'équipe ensuite
+  n'y change rien, sauf si l'évènement est reporté à venir. Le taux de présence se lit par joueur,
+  par type d'évènement et par période (depuis le 1er septembre le plus récent par défaut).
+- **Pourquoi** : le coach doit savoir qui vient sans relancer chacun, et le club remplace SportEasy
+  (DF-001).
+- **Écarté** : motif d'absence ; état « peut-être » ; rôle `parent` stocké (déduit du lien, DF-021) ;
+  réponse après le début (le coach saisit).
+- **Impact** : les noms des invités suivent DF-006 ; six notifications sans nom (DF-008) ; la durée de
+  conservation des états de présence reste à arbitrer (PO-T12).

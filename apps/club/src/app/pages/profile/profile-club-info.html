@@ -28,14 +28,25 @@
         }
       </dd>
     </div>
+    @if (isCoach()) {
     <div class="club__fact">
-      <dt>Équipes</dt>
+      <dt>Équipes coachées</dt>
       <dd data-testid="teams">
         @if (teams(); as teams) { {{ teams }} } @else {
         <span class="club__none">Aucune équipe</span>
         }
       </dd>
     </div>
+    } @if (isPlayer()) {
+    <div class="club__fact">
+      <dt>Équipes jouées</dt>
+      <dd data-testid="played-teams">
+        @if (playedTeams(); as played) { {{ played }} } @else {
+        <span class="club__none">Aucune équipe</span>
+        }
+      </dd>
+    </div>
+    }
     <div class="club__fact">
       <dt>Numéro de licence</dt>
       <dd data-testid="licence">

@@ -72,7 +72,7 @@
             class="month__dot"
             data-testid="dot"
             [attr.data-type]="i.event.type"
-            [attr.data-status]="statusOf(i)"
+            [attr.data-status]="markStatusOf(i)"
             [class.month__dot--match]="i.event.type === 'match'"
           ></span>
           } @if (dots.more) {
@@ -85,7 +85,7 @@
           class="month__pill"
           data-testid="pill"
           [attr.data-type]="i.event.type"
-          [attr.data-status]="statusOf(i)"
+          [attr.data-status]="markStatusOf(i)"
           [class.month__pill--match]="i.event.type === 'match'"
           (click)="pick($event, i)"
         >
@@ -120,7 +120,7 @@
       <li
         class="month__card"
         data-testid="card"
-        [attr.data-status]="statusOf(i)"
+        [attr.data-status]="markStatusOf(i)"
         [class.month__card--match]="i.event.type === 'match'"
         tabindex="0"
         role="button"
@@ -147,7 +147,12 @@
           >
           @if (statusOf(i) && i.officials; as o) {
           <app-official-status data-testid="status" [officials]="o" />
-          } @else {
+          }
+          <app-attendance-status
+            data-testid="attendance-status"
+            [summary]="i.attendance"
+          />
+          @if (!hasStatus(i)) {
           <span
             class="month__badge"
             [class.month__badge--match]="i.event.type === 'match'"

@@ -119,9 +119,9 @@ export type EventStateIcon = typeof PENDING_ICON | 'lock' | 'warning';
  */
 export function eventStateIcon(item: EventListItemDto): EventStateIcon | null {
   const s = item.officials;
-  if (s && myStatus(s)) return null;
+  // Officials-state markers are for a reader with officials access only.
+  if (!s || myStatus(s)) return null;
   if (pendingFacets(item.event).length > 0) return PENDING_ICON;
-  if (!s) return null;
   if (s.locked) return 'lock';
   return s.staffing === 'insufficient' ? 'warning' : null;
 }

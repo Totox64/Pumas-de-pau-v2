@@ -1,0 +1,411 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enqueuePersonalDeliveries } from '../push/outbox';
+import { drainOutbox } from '../push/send';
+import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
+import {
+  WITHDRAWAL_MIN_INTERVAL_MS,
+  attendanceNotification,
+  eventRefs,
+  groupedAttendanceNotification,
+  notifyWithdrawal,
+  sendAttendanceNotifications,
+  withdrawalNotification,
+  type AttendanceNotice,
+  type EventRef,
+} from './attendance-notifications';
+
+vi.mock('../push/send', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../push/send')>()),
+  drainOutbox: vi.fn(async () => undefined),
+}));
+
+const REF: EventRef = {
+  id: 'e1',
+  teamId: 't1',
+  type: 'entrainement',
+  teamName: 'U15',
+  startsAt: '2026-09-26T14:00',
+};
+const MATCH_REF: EventRef = { ...REF, id: 'm1', type: 'match' };
+const DATE = 'samedi 26 septembre à 14:00';
+const LINK = '/evenements?evenement=e1&onglet=presences';
+
+describe('textes des six avis', () => {
+  const expected: Record<AttendanceNotice, object> = {
+    invitation: {
+      type: 'convocation',
+      title: 'Convocation',
+      body: `Entraînement U15 · ${DATE} — répondez présent ou absent.`,
+      url: LINK,
+    },
+    reminder: {
+      type: 'relance-convocation',
+      title: 'Relance',
+      body: `Entraînement U15 · ${DATE} — vous n’avez pas encore répondu.`,
+      url: LINK,
+    },
+    changed: {
+      type: 'evenement-modifie',
+      title: 'Évènement modifié',
+      body: `Entraînement U15 · désormais ${DATE} — vérifiez votre réponse.`,
+      url: LINK,
+    },
+    withdrawn: {
+      type: 'convocation-retiree',
+      title: 'Convocation retirée',
+      body: `Entraînement U15 · ${DATE} — vous n’êtes plus convoqué.`,
+      url: '/evenements',
+    },
+    cancelled: {
+      type: 'evenement-annule',
+      title: 'Évènement annulé',
+      body: `Entraînement U15 · ${DATE} — il n’aura pas lieu.`,
+      url: '/evenements',
+    },
+  };
+  it.each(Object.keys(expected) as AttendanceNotice[])('%s', (notice) => {
+    expect(attendanceNotification(notice, REF)).toEqual(expected[notice]);
+  });
+  it('désistement', () => {
+    expect(withdrawalNotification(MATCH_REF)).toEqual({
+      type: 'desistement',
+      title: 'Désistement',
+      body: `Match U15 · ${DATE} — un invité ne viendra plus.`,
+      url: '/evenements?evenement=m1&onglet=presences',
+    });
+  });
+  it('aucun texte ne contient un nom, un titre libre ou un prénom', () => {
+    const all = [
+      ...Object.keys(expected).map((n) =>
+        attendanceNotification(n as AttendanceNotice, REF),
+      ),
+      withdrawalNotification(REF),
+      groupedAttendanceNotification([
+        { notice: 'invitation', event: REF },
+        { notice: 'reminder', event: MATCH_REF },
+      ]),
+    ];
+    expect(JSON.stringify(all)).not.toMatch(/Zoé|Dupont|Titre libre/);
+  });
+});
+
+describe('groupedAttendanceNotification', () => {
+  const sessions = Array.from({ length: 8 }, (_, i) => ({
+    notice: 'invitation' as const,
+    event: { ...REF, id: `s${i}` },
+  }));
+  it('un seul avis : la notification de l’évènement ; plusieurs : regroupée', () => {
+    expect(
+      groupedAttendanceNotification([{ notice: 'invitation', event: REF }]),
+    ).toEqual(attendanceNotification('invitation', REF));
+    expect(groupedAttendanceNotification(sessions)).toEqual({
+      type: 'convocations-groupees',
+      title: '8 convocations',
+      body: 'Entraînements U15 — répondez présent ou absent pour chacun.',
+      url: '/evenements?reponse=a-repondre',
+    });
+  });
+  it('matchs d’une équipe : sujet « Matchs U15 »', () => {
+    const n = groupedAttendanceNotification([
+      { notice: 'invitation', event: MATCH_REF },
+      { notice: 'invitation', event: { ...MATCH_REF, id: 'm2' } },
+    ]);
+    expect(n.body).toBe('Matchs U15 — répondez présent ou absent pour chacun.');
+  });
+  it('évènements de deux équipes : sujet générique', () => {
+    const n = groupedAttendanceNotification([
+      { notice: 'invitation', event: REF },
+      {
+        notice: 'invitation',
+        event: { ...REF, id: 'e2', teamId: 't2', teamName: 'U12' },
+      },
+    ]);
+    expect(n.body).toBe(
+      'Plusieurs évènements — répondez présent ou absent pour chacun.',
+    );
+  });
+  it('convocation et relance : « n réponses attendues »', () => {
+    const n = groupedAttendanceNotification([
+      { notice: 'invitation', event: REF },
+      { notice: 'reminder', event: { ...REF, id: 'e2' } },
+    ]);
+    expect(n.title).toBe('2 réponses attendues');
+    expect(n.type).toBe('convocations-groupees');
+  });
+  it('modifiés et annulés ou retirés', () => {
+    expect(
+      groupedAttendanceNotification([
+        { notice: 'changed', event: REF },
+        { notice: 'changed', event: { ...REF, id: 'e2' } },
+      ]),
+    ).toEqual({
+      type: 'evenements-modifies',
+      title: '2 évènements modifiés',
+      body: 'Entraînements U15 — vérifiez vos réponses.',
+      url: '/evenements',
+    });
+    expect(
+      groupedAttendanceNotification([
+        { notice: 'cancelled', event: REF },
+        { notice: 'withdrawn', event: { ...REF, id: 'e2' } },
+      ]),
+    ).toEqual({
+      type: 'evenements-annules',
+      title: '2 évènements annulés',
+      body: 'Entraînements U15 — vous n’y êtes plus attendu.',
+      url: '/evenements',
+    });
+  });
+});
+
+describe('envoi', () => {
+  let h: SqliteHarness;
+  beforeEach(async () => {
+    vi.mocked(drainOutbox).mockClear();
+    h = await sqliteHarness();
+    h.seed.team('t1', 'U15');
+    h.seed.team('t2', 'U12');
+    h.seed.event({ id: 'e1', teamId: 't1', startsAt: '2026-09-26T14:00' });
+    h.seed.event({ id: 'e2', teamId: 't1', startsAt: '2026-09-27T14:00' });
+  });
+  const person = (id: string, extra: object = {}) => {
+    h.seed.account({
+      id,
+      firstName: 'Zoé',
+      lastName: 'Dupont',
+      roles: ['joueur'],
+      ...extra,
+    });
+    h.seed.subscription(id);
+  };
+  const ids = () => h.outbox().map((o) => o.userId);
+
+  it('eventRefs lit les noms d’équipe', async () => {
+    const refs = await eventRefs(h.env.DB, [
+      {
+        id: 'e1',
+        teamId: 't1',
+        type: 'entrainement',
+        startsAt: '2026-09-26T14:00',
+      },
+      { id: 'x', teamId: 't2', type: 'match', startsAt: '2026-09-28T10:00' },
+    ]);
+    expect(refs.map((r) => r.teamName)).toEqual(['U15', 'U12']);
+  });
+
+  it('convocation et relance pour la même personne : une seule notification', async () => {
+    person('p1');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      { notice: 'reminder', event: { ...REF, id: 'e2' }, inviteeIds: ['p1'] },
+    ]);
+    expect(h.outbox()).toHaveLength(1);
+    expect(h.outbox()[0].notification.title).toBe('2 réponses attendues');
+    expect(JSON.stringify(h.outbox())).not.toMatch(/Zoé|Dupont/);
+  });
+
+  it('un invité sans accès est remplacé par chacun de ses parents', async () => {
+    person('kid', { email: null });
+    person('mum');
+    person('dad');
+    h.seed.link('kid', 'mum');
+    h.seed.link('kid', 'dad');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'invitation', event: REF, inviteeIds: ['kid'] },
+    ]);
+    expect(ids().sort()).toEqual(['dad', 'mum']);
+  });
+
+  it('un parent de deux enfants invités au même évènement reçoit une notification', async () => {
+    person('k1', { email: null });
+    person('k2', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    h.seed.link('k2', 'mum');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'invitation', event: REF, inviteeIds: ['k1', 'k2'] },
+    ]);
+    expect(ids()).toEqual(['mum']);
+    expect(h.outbox()[0].notification.title).toBe('Convocation');
+  });
+
+  it('un parent dont un enfant entre et l’autre reste au même évènement reçoit la convocation à l’unité', async () => {
+    person('k1', { email: null });
+    person('k2', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    h.seed.link('k2', 'mum');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'withdrawn', event: REF, inviteeIds: ['k1'] },
+      { notice: 'invitation', event: REF, inviteeIds: ['k2'] },
+      { notice: 'changed', event: REF, inviteeIds: ['k1'] },
+    ]);
+    expect(ids()).toEqual(['mum']);
+    expect(h.outbox()[0].notification).toMatchObject({
+      type: 'convocation',
+      title: 'Convocation',
+    });
+  });
+
+  it('un évènement compte une fois dans un regroupement, quel que soit le nombre d’avis', async () => {
+    person('k1', { email: null });
+    person('k2', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    h.seed.link('k2', 'mum');
+    const E2 = { ...REF, id: 'e2' };
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'changed', event: REF, inviteeIds: ['k1'] },
+      { notice: 'withdrawn', event: REF, inviteeIds: ['k2'] },
+      { notice: 'changed', event: E2, inviteeIds: ['k1'] },
+    ]);
+    expect(h.outbox()).toHaveLength(1);
+    expect(h.outbox()[0].notification.title).toBe('2 évènements modifiés');
+  });
+
+  it('un parent invité lui-même et parent d’un enfant sans accès invité reçoit une notification', async () => {
+    person('k1', { email: null });
+    person('mum');
+    h.seed.link('k1', 'mum');
+    await sendAttendanceNotifications(h.env, [
+      { notice: 'invitation', event: REF, inviteeIds: ['mum', 'k1'] },
+    ]);
+    expect(ids()).toEqual(['mum']);
+  });
+
+  it('l’auteur du geste ne reçoit rien, y compris comme parent', async () => {
+    person('k1', { email: null });
+    person('coach');
+    person('p1');
+    h.seed.link('k1', 'coach');
+    await sendAttendanceNotifications(
+      h.env,
+      [
+        {
+          notice: 'invitation',
+          event: REF,
+          inviteeIds: ['coach', 'k1', 'p1'],
+        },
+      ],
+      { actorId: 'coach' },
+    );
+    expect(ids()).toEqual(['p1']);
+  });
+
+  it('drain seulement sur demande', async () => {
+    person('p1');
+    const d = [
+      { notice: 'cancelled' as const, event: REF, inviteeIds: ['p1'] },
+    ];
+    await sendAttendanceNotifications(h.env, d);
+    expect(drainOutbox).not.toHaveBeenCalled();
+    await sendAttendanceNotifications(h.env, d, { drain: true });
+    expect(drainOutbox).toHaveBeenCalledTimes(1);
+  });
+
+  it('50 évènements et 30 invités déposent en une instruction', async () => {
+    const invitees = Array.from({ length: 30 }, (_, i) => `p${i}`);
+    invitees.forEach((id) => person(id));
+    const deliveries = Array.from({ length: 50 }, (_, i) => ({
+      notice: 'invitation' as const,
+      event: { ...REF, id: `x${i}` },
+      inviteeIds: invitees,
+    }));
+    const prepared: string[] = [];
+    const db = h.env.DB;
+    const original = db.prepare.bind(db);
+    const spy = vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+      prepared.push(sql);
+      return original(sql);
+    }) as never);
+    await sendAttendanceNotifications(h.env, deliveries);
+    spy.mockRestore();
+    expect(
+      prepared.filter((s) => /INSERT INTO push_outbox/.test(s)),
+    ).toHaveLength(1);
+    expect(prepared.length).toBeLessThanOrEqual(3);
+    expect(h.outbox()).toHaveLength(30);
+    expect(h.outbox()[0].notification.title).toBe('50 convocations');
+  });
+
+  it('un dépôt en échec ne rejette pas', async () => {
+    person('p1');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(h.env.DB, 'prepare').mockImplementation(() => {
+      throw new Error(`boom p1 ${REF.id}`);
+    });
+    await expect(
+      sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      ]),
+    ).resolves.toBeUndefined();
+    expect(err).toHaveBeenCalled();
+    const logged = JSON.stringify(
+      err.mock.calls.map((c) =>
+        c.map((a) => (a instanceof Error ? a.message : a)),
+      ),
+    );
+    expect(logged).not.toContain('p1');
+    expect(logged).not.toContain(REF.id);
+    err.mockRestore();
+  });
+
+  it('enqueuePersonalDeliveries : une ligne par abonnement du destinataire', async () => {
+    person('p1');
+    person('p2');
+    const n = await enqueuePersonalDeliveries(
+      h.env.DB,
+      [
+        {
+          userId: 'p1',
+          notification: attendanceNotification('cancelled', REF),
+        },
+        { userId: 'p2', notification: attendanceNotification('reminder', REF) },
+        {
+          userId: 'ghost',
+          notification: attendanceNotification('reminder', REF),
+        },
+      ],
+      new Date('2026-09-20T10:00:00.000Z'),
+    );
+    expect(n).toBe(2);
+    expect(h.outbox().map((o) => o.notification.type)).toEqual([
+      'evenement-annule',
+      'relance-convocation',
+    ]);
+    expect(await enqueuePersonalDeliveries(h.env.DB, [], new Date())).toBe(0);
+  });
+
+  describe('désistement', () => {
+    beforeEach(() => {
+      person('c1', { roles: ['coach'], coached: ['t1'] });
+      person('c2', { roles: ['coach'], coached: ['t1'] });
+      person('other', { roles: ['coach'], coached: ['t2'] });
+      person('p1');
+    });
+    it('notifie les coachs de l’équipe, pas ceux d’une autre, pas l’auteur', async () => {
+      await notifyWithdrawal(h.env, REF, 'c1');
+      expect(ids()).toEqual(['c2']);
+      expect(h.outbox()[0].notification).toEqual(withdrawalNotification(REF));
+      expect(drainOutbox).toHaveBeenCalledTimes(1);
+    });
+    it('deux désistements du même évènement en moins de 10 minutes : une notification', async () => {
+      expect(WITHDRAWAL_MIN_INTERVAL_MS).toBe(600_000);
+      await notifyWithdrawal(h.env, REF, 'p1');
+      await notifyWithdrawal(h.env, REF, 'p1');
+      expect(ids().sort()).toEqual(['c1', 'c2']);
+      await notifyWithdrawal(h.env, { ...REF, id: 'e2' }, 'p1');
+      expect(h.outbox()).toHaveLength(4);
+    });
+    it('ne rejette pas en cas d’échec', async () => {
+      const err = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      vi.spyOn(h.env.DB, 'prepare').mockImplementation(() => {
+        throw new Error('boom');
+      });
+      await expect(notifyWithdrawal(h.env, REF, 'p1')).resolves.toBeUndefined();
+      err.mockRestore();
+    });
+  });
+});

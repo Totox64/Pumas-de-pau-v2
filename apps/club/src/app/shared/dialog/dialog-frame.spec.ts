@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import type { DialogAction, DialogTone } from './dialog-action';
-import { DialogFrame, DialogNote } from './dialog-frame';
+import { DialogFrame, DialogNote, DialogTabs } from './dialog-frame';
 import {
   clickDialogMenuAction,
   dialogMenuItem,
@@ -69,6 +69,17 @@ class SlotsHost {}
 class NoImportNoteHost {
   readonly exit: DialogAction = { label: 'Annuler', run: () => undefined };
 }
+
+@Component({
+  imports: [DialogFrame, DialogTabs],
+  template: `
+    <app-dialog-frame title="Titre">
+      <nav appDialogTabs data-testid="tabs">Onglets</nav>
+      <p class="body">Contenu</p>
+    </app-dialog-frame>
+  `,
+})
+class TabsHost {}
 
 @Component({
   template: `<button type="button">Annuler</button>`,
@@ -529,5 +540,29 @@ describe('DialogFrame', () => {
     expect(
       el.querySelector('mat-dialog-content.app-dialog__content .body'),
     ).not.toBeNull();
+  });
+
+  it('l’emplacement d’onglets se place entre l’en-tête et le contenu', () => {
+    TestBed.configureTestingModule({
+      imports: [TabsHost],
+      providers: [
+        provideNoopAnimations(),
+        { provide: MatDialogRef, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(TabsHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const tabs = el.querySelector('[data-testid="tabs"]') as HTMLElement;
+    const head = el.querySelector('.app-dialog__head') as HTMLElement;
+    const content = el.querySelector('mat-dialog-content') as HTMLElement;
+    expect(content.contains(tabs)).toBe(false);
+    expect(
+      head.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tabs.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(content.textContent).toContain('Contenu');
   });
 });

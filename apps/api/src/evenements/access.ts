@@ -18,7 +18,7 @@ import type {
   OfficialsCounts,
 } from '@pumas/shared-contracts';
 import type { OfficialResponseRow } from './official-responses';
-import { inScope, type CallerAccess } from './scope';
+import { inScope, relatedTeamIds, type CallerAccess } from './scope';
 
 /**
  * **Pure** projections of access to events and officials (spec § 5, facet
@@ -56,22 +56,39 @@ export function callerEligiblePosts(
 }
 
 /**
- * Editable, or (match and officials admin), or (match with a **validated**
- * officials facet and an official eligible on a post or who already
- * answered). A pending facet hides the match from officials (DF-010).
+ * Sees the officials facet: a match that is editable, or (officials admin), or
+ * (**validated** facet and an official eligible on a post or who already
+ * answered). A pending facet hides the match from officials (DF-010); a
+ * training has no officials.
+ */
+export function seesOfficials(
+  access: CallerAccess,
+  event: EventDto,
+  myResponse: OfficialResponseRow | undefined,
+): boolean {
+  if (event.type !== 'match') return false;
+  if (isEditable(access, event)) return true;
+  if (access.officialsAdmin) return true;
+  if (!access.official) return false;
+  if (event.officialsValidatedAt === null) return false;
+  return (
+    callerEligiblePosts(access, event).length > 0 || myResponse !== undefined
+  );
+}
+
+/**
+ * Editable, or sees the officials, or the team is one the caller plays in or
+ * one of their player children plays in (read-only, private events included).
  */
 export function canSee(
   access: CallerAccess,
   event: EventDto,
   myResponse: OfficialResponseRow | undefined,
 ): boolean {
-  if (isEditable(access, event)) return true;
-  if (event.type !== 'match') return false;
-  if (access.officialsAdmin) return true;
-  if (!access.official) return false;
-  if (event.officialsValidatedAt === null) return false;
   return (
-    callerEligiblePosts(access, event).length > 0 || myResponse !== undefined
+    isEditable(access, event) ||
+    seesOfficials(access, event, myResponse) ||
+    relatedTeamIds(access).has(event.teamId)
   );
 }
 

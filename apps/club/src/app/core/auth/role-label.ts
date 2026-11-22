@@ -6,6 +6,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
   officiel: 'Officiel',
   'officiel-admin': 'Admin officiels',
   'bureau-admin': 'Bureau',
+  joueur: 'Joueur',
 };
 
 /**
@@ -17,15 +18,19 @@ export const ROLE_DISPLAY_ORDER: readonly Role[] = [
   'officiel-admin',
   'coach',
   'officiel',
+  'joueur',
 ];
 
 export function roleLabel(role: Role): string {
   return ROLE_LABELS[role];
 }
 
+/** Held roles, in display order. */
+export function orderedRoles(roles: readonly Role[]): Role[] {
+  return ROLE_DISPLAY_ORDER.filter((role) => roles.includes(role));
+}
+
 /** Labels of the held roles, in display order. */
 export function orderedRoleLabels(roles: readonly Role[]): string[] {
-  return ROLE_DISPLAY_ORDER.filter((role) => roles.includes(role)).map(
-    roleLabel,
-  );
+  return orderedRoles(roles).map(roleLabel);
 }

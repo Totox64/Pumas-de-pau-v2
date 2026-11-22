@@ -1,0 +1,159 @@
+<app-page heading="Présences">
+  @if (summary().names.length > 0) {
+  <p pageSummary data-testid="summary">
+    {{ summary().label }} : <strong>{{ summary().names.join(', ') }}</strong>
+  </p>
+  }
+  <div pageActions class="rates__period">
+    <mat-form-field appearance="outline">
+      <mat-label>Du</mat-label>
+      <input
+        matInput
+        type="date"
+        data-testid="from"
+        [value]="from()"
+        [max]="to()"
+        (change)="setPeriod('from', $any($event.target))"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Au</mat-label>
+      <input
+        matInput
+        type="date"
+        data-testid="to"
+        [value]="to()"
+        [min]="from()"
+        (change)="setPeriod('to', $any($event.target))"
+      />
+    </mat-form-field>
+  </div>
+
+  @if (failed()) {
+  <div class="rates__error" role="alert">
+    <span>Impossible de charger les taux de présence.</span>
+    <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+  </div>
+  } @else if (teams() === null) {
+  <p class="rates__status" role="status">Chargement…</p>
+  } @else if (teams()!.length === 0) {
+  <div class="rates__empty">
+    <strong>Aucune équipe</strong>
+  </div>
+  } @else { @if (showTeamFilter()) {
+  <div class="rates__filters" role="group" aria-label="Filtres">
+    <span class="rates__filter-label">Équipe</span>
+    <mat-chip-listbox
+      aria-label="Filtrer par équipe"
+      data-testid="team-filter"
+      [value]="selectedTeam() ?? allChip"
+      (change)="
+        keepAllChipSelected($event, selectedTeam() === null) ||
+          selectTeam($event.value)
+      "
+    >
+      <mat-chip-option [value]="allChip" [selected]="selectedTeam() === null"
+        >Toutes</mat-chip-option
+      >
+      @for (t of teams(); track t.team.id) {
+      <mat-chip-option
+        [value]="t.team.id"
+        [selected]="selectedTeam() === t.team.id"
+        >{{ t.team.name }}</mat-chip-option
+      >
+      }
+    </mat-chip-listbox>
+  </div>
+  } @for (t of shownTeams(); track t.team.id) {
+  <section class="rates-team">
+    <div class="rates-team__head">
+      <h2 class="rates-team__name">{{ t.team.name }}</h2>
+      <span class="rates-team__meta"
+        >{{ trainingsLabel(t.trainings) }} · {{ matchesLabel(t.matches) }}</span
+      >
+    </div>
+    @if (isCompact()) {
+    <ul class="rate-cards">
+      @for (r of t.rows; track r.userId) {
+      <li class="rate-card">
+        <span class="rate-card__name">{{ r.firstName }} {{ r.lastName }}</span>
+        @for (kind of [['Entraînements', r.training], ['Matchs', r.match]];
+        track kind[0]) { @let v = view($any(kind[1]));
+        <div class="rate-card__type">
+          <span class="rate-card__label">{{ kind[0] }}</span>
+          <span class="rate" [class.rate--none]="v.rate === null">
+            @if (v.rate === null) {
+            <b>—</b>
+            } @else {
+            <b>{{ v.rate }} %</b>
+            <span class="ratio" aria-hidden="true">
+              <i class="r-p" [style.width.%]="v.present"></i>
+              <i class="r-a" [style.width.%]="v.absent"></i>
+              <i class="r-n" [style.width.%]="v.unanswered"></i>
+            </span>
+            }
+          </span>
+          @if (v.rate !== null) {
+          <span class="rate-card__nums">{{ countsText(v) }}</span>
+          }
+        </div>
+        }
+      </li>
+      }
+    </ul>
+    } @else {
+    <div class="rates-wrap">
+      <table class="rates">
+        <thead>
+          <tr>
+            <th class="l" rowspan="2">Joueur</th>
+            <th class="l sep" colspan="4">Entraînements</th>
+            <th class="l sep" colspan="4">Matchs</th>
+          </tr>
+          <tr>
+            <th class="l sep">Taux</th>
+            <th>Présent</th>
+            <th>Absent</th>
+            <th>Sans rép.</th>
+            <th class="l sep">Taux</th>
+            <th>Présent</th>
+            <th>Absent</th>
+            <th>Sans rép.</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of t.rows; track r.userId) {
+          <tr>
+            <td class="l name">{{ r.firstName }} {{ r.lastName }}</td>
+            @for (c of [r.training, r.match]; track $index) { @let v = view(c);
+            @if (v.rate === null) {
+            <td class="l sep">
+              <span class="rate rate--none"><b>—</b></span>
+            </td>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            } @else {
+            <td class="l sep">
+              <span class="rate">
+                <b>{{ v.rate }} %</b>
+                <span class="ratio" aria-hidden="true">
+                  <i class="r-p" [style.width.%]="v.present"></i>
+                  <i class="r-a" [style.width.%]="v.absent"></i>
+                  <i class="r-n" [style.width.%]="v.unanswered"></i>
+                </span>
+              </span>
+            </td>
+            <td>{{ c.present }}</td>
+            <td>{{ c.absent }}</td>
+            <td [class.n-none]="c.unanswered > 0">{{ c.unanswered }}</td>
+            } }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+  } }
+</app-page>

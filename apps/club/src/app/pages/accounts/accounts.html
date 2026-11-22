@@ -118,8 +118,14 @@
             <dd>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</dd>
           </div>
           <div>
-            <dt>Équipes</dt>
-            <dd>{{ a.teamIds.length ? teamNames(a) : '—' }}</dd>
+            <dt>Équipes coachées</dt>
+            <dd>{{ a.teamIds.length ? teamNames(a.teamIds) : '—' }}</dd>
+          </div>
+          <div>
+            <dt>Équipes jouées</dt>
+            <dd>
+              {{ a.playedTeamIds.length ? teamNames(a.playedTeamIds) : '—' }}
+            </dd>
           </div>
           <div class="accounts__card-wide">
             <dt>Diplômes</dt>
@@ -207,7 +213,8 @@
               </button>
             </th>
             <th>Catégorie</th>
-            <th>Équipes</th>
+            <th>Équipes coachées</th>
+            <th>Équipes jouées</th>
             <th>Rôles</th>
             <th>Diplômes</th>
             <th class="accounts__actions">Actions</th>
@@ -243,22 +250,17 @@
             <td class="accounts__num">{{ a.licenceNumber ?? '—' }}</td>
             <td>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</td>
             <td>
-              @if (a.teamIds.length === 0) { — } @else {
-              <span class="accounts__chips"
-                >@for (t of a.teamIds; track t) { @let name =
-                resolveTeamName(t);
-                <span
-                  #teamChip
-                  class="accounts__chip accounts__chip--team"
-                  [matTooltip]="name"
-                  [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
-                  [attr.tabindex]="cutTeamChips().has(teamChip) ? 0 : null"
-                  [attr.aria-label]="cutTeamChips().has(teamChip) ? name : null"
-                  >{{ name }}</span
-                >
-                }</span
-              >
-              }
+              <ng-container
+                *ngTemplateOutlet="teamChips; context: { $implicit: a.teamIds }"
+              ></ng-container>
+            </td>
+            <td>
+              <ng-container
+                *ngTemplateOutlet="
+                  teamChips;
+                  context: { $implicit: a.playedTeamIds }
+                "
+              ></ng-container>
             </td>
             <td>
               <ng-container
@@ -289,6 +291,24 @@
     }
   </div>
 </app-page>
+
+<ng-template #teamChips let-ids>
+  @if (ids.length === 0) { — } @else {
+  <span class="accounts__chips"
+    >@for (t of ids; track t) { @let name = resolveTeamName(t);
+    <span
+      #teamChip
+      class="accounts__chip accounts__chip--team"
+      [matTooltip]="name"
+      [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
+      [attr.tabindex]="cutTeamChips().has(teamChip) ? 0 : null"
+      [attr.aria-label]="cutTeamChips().has(teamChip) ? name : null"
+      >{{ name }}</span
+    >
+    }</span
+  >
+  }
+</ng-template>
 
 <ng-template #roles let-a>
   @if (a.roles.length === 0) {

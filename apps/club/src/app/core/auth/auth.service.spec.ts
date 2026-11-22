@@ -21,6 +21,7 @@ const COACH_USER: UserDto = {
   birthDate: '1990-01-01',
   roles: ['coach'],
   diplomas: [],
+  parentOfPlayer: false,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 

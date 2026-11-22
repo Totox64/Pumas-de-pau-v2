@@ -1,4 +1,4 @@
-import { DIPLOMA_CODES, ageAt, isRole } from '@pumas/shared-contracts';
+import { DIPLOMA_CODES, ageAt, clubNow, isRole } from '@pumas/shared-contracts';
 import type {
   AccountDto,
   DiplomaCode,
@@ -25,6 +25,8 @@ export interface UserRecord {
   readonly categoryId: string | null;
   readonly roles: Role[];
   readonly teamIds: string[];
+  /** Teams played (role `joueur`), apart from the coached `teamIds`. */
+  readonly playedTeamIds: string[];
   /** Held diplomas with their obtained date, in contract order. */
   readonly diplomas: HeldDiplomaDto[];
   /** `null` exactly when {@link email} is `null`. */
@@ -53,7 +55,9 @@ export interface CreateUserInput {
   readonly birthDate: string;
 }
 
-export type UpdateAccountInput = UpdateAccountRequest;
+export type UpdateAccountInput = Omit<UpdateAccountRequest, 'playedTeamIds'> & {
+  readonly playedTeamIds: readonly string[];
+};
 
 interface UserRow {
   id: string;
@@ -89,6 +93,7 @@ function toRecord(
   row: UserRow,
   roles: Role[],
   teamIds: string[],
+  playedTeamIds: string[],
   diplomas: HeldDiplomaDto[],
 ): UserRecord {
   return {
@@ -102,6 +107,7 @@ function toRecord(
     sessionGeneration: row.session_generation,
     roles,
     teamIds,
+    playedTeamIds,
     diplomas,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -121,12 +127,13 @@ function toRecord(
 /**
  * Current profile; `effectiveDiplomas` = the caller's effective diplomas
  * (`EffectiveDiplomas.codes`), `rolesOverride` = roles frozen in the session
- * (`/auth/me`).
+ * (`/auth/me`), `parentOfPlayer` = at least one effective child is a player.
  */
 export function toUserDto(
   user: AccessUserRecord,
   effectiveDiplomas: readonly DiplomaCode[],
   rolesOverride?: readonly Role[],
+  parentOfPlayer = false,
 ): UserDto {
   return {
     id: user.id,
@@ -136,6 +143,7 @@ export function toUserDto(
     birthDate: user.birthDate,
     roles: rolesOverride ? [...rolesOverride] : [...user.roles],
     diplomas: [...effectiveDiplomas],
+    parentOfPlayer,
     createdAt: user.createdAt,
   };
 }
@@ -166,6 +174,7 @@ export function toAccountDto(
     licenceNumber: user.licenceNumber,
     categoryId: user.categoryId,
     teamIds: [...user.teamIds],
+    playedTeamIds: [...user.playedTeamIds],
     roles: [...user.roles],
     diplomas: [...user.diplomas],
     createdAt: user.createdAt,
@@ -234,6 +243,7 @@ function aggregate(
   rows: readonly UserRow[],
   roleRows: readonly UserRoleRow[],
   teamRows: readonly UserTeamRow[],
+  playedRows: readonly UserTeamRow[],
   diplomaRows: readonly (UserDiplomaRow & { user_id: string })[],
 ): UserRecord[] {
   const rolesBy = new Map<string, Role[]>();
@@ -244,6 +254,9 @@ function aggregate(
   const teamsBy = new Map<string, string[]>();
   for (const t of teamRows)
     teamsBy.set(t.user_id, [...(teamsBy.get(t.user_id) ?? []), t.team_id]);
+  const playedBy = new Map<string, string[]>();
+  for (const t of playedRows)
+    playedBy.set(t.user_id, [...(playedBy.get(t.user_id) ?? []), t.team_id]);
   const diplomaRowsBy = new Map<string, UserDiplomaRow[]>();
   for (const d of diplomaRows)
     diplomaRowsBy.set(d.user_id, [...(diplomaRowsBy.get(d.user_id) ?? []), d]);
@@ -252,6 +265,7 @@ function aggregate(
       row,
       rolesBy.get(row.id) ?? [],
       teamsBy.get(row.id) ?? [],
+      playedBy.get(row.id) ?? [],
       toHeldDiplomas(diplomaRowsBy.get(row.id) ?? []),
     ),
   );
@@ -319,19 +333,21 @@ export class UserRepository {
 
   /** All accounts, sorted by last then first name, roles/teams/diplomas aggregated (4 queries). */
   async list(): Promise<UserRecord[]> {
-    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
-      this.all<UserRow>(
-        'SELECT * FROM users ORDER BY last_name, first_name, email',
-      ),
-      this.all<UserRoleRow>(
-        'SELECT user_id, role FROM user_roles ORDER BY role',
-      ),
-      this.all<UserTeamRow>('SELECT user_id, team_id FROM user_teams'),
-      this.all<UserDiplomaRow & { user_id: string }>(
-        'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
-      ),
-    ]);
-    return aggregate(rows, roleRows, teamRows, diplomaRows);
+    const [rows, roleRows, teamRows, playedRows, diplomaRows] =
+      await Promise.all([
+        this.all<UserRow>(
+          'SELECT * FROM users ORDER BY last_name, first_name, email',
+        ),
+        this.all<UserRoleRow>(
+          'SELECT user_id, role FROM user_roles ORDER BY role',
+        ),
+        this.all<UserTeamRow>('SELECT user_id, team_id FROM user_teams'),
+        this.all<UserTeamRow>('SELECT user_id, team_id FROM user_played_teams'),
+        this.all<UserDiplomaRow & { user_id: string }>(
+          'SELECT user_id, diploma, obtained_at FROM user_diplomas ORDER BY diploma',
+        ),
+      ]);
+    return aggregate(rows, roleRows, teamRows, playedRows, diplomaRows);
   }
 
   /**
@@ -342,23 +358,31 @@ export class UserRepository {
   async findByIds(ids: readonly string[]): Promise<UserRecord[]> {
     if (ids.length === 0) return [];
     const json = JSON.stringify(ids);
-    const [rows, roleRows, teamRows, diplomaRows] = await Promise.all([
-      this.all<UserRow>(`SELECT * FROM users WHERE id IN ${JSON_IDS}`, json),
-      this.all<UserRoleRow>(
-        `SELECT user_id, role FROM user_roles WHERE user_id IN ${JSON_IDS} ORDER BY role`,
-        json,
-      ),
-      this.all<UserTeamRow>(
-        `SELECT user_id, team_id FROM user_teams WHERE user_id IN ${JSON_IDS}`,
-        json,
-      ),
-      this.all<UserDiplomaRow & { user_id: string }>(
-        `SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN ${JSON_IDS} ORDER BY diploma`,
-        json,
-      ),
-    ]);
+    const [rows, roleRows, teamRows, playedRows, diplomaRows] =
+      await Promise.all([
+        this.all<UserRow>(`SELECT * FROM users WHERE id IN ${JSON_IDS}`, json),
+        this.all<UserRoleRow>(
+          `SELECT user_id, role FROM user_roles WHERE user_id IN ${JSON_IDS} ORDER BY role`,
+          json,
+        ),
+        this.all<UserTeamRow>(
+          `SELECT user_id, team_id FROM user_teams WHERE user_id IN ${JSON_IDS}`,
+          json,
+        ),
+        this.all<UserTeamRow>(
+          `SELECT user_id, team_id FROM user_played_teams WHERE user_id IN ${JSON_IDS}`,
+          json,
+        ),
+        this.all<UserDiplomaRow & { user_id: string }>(
+          `SELECT user_id, diploma, obtained_at FROM user_diplomas WHERE user_id IN ${JSON_IDS} ORDER BY diploma`,
+          json,
+        ),
+      ]);
     const byId = new Map(
-      aggregate(rows, roleRows, teamRows, diplomaRows).map((u) => [u.id, u]),
+      aggregate(rows, roleRows, teamRows, playedRows, diplomaRows).map((u) => [
+        u.id,
+        u,
+      ]),
     );
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
@@ -407,7 +431,9 @@ export class UserRepository {
 
   /**
    * Replaces every editable field. Written as a D1 `batch` (atomic): the
-   * `users` row, then a full resync of `user_roles` and `user_teams`. With
+   * `users` row, then a full resync of `user_roles`, `user_teams` and
+   * `user_played_teams`, then the purge of the answers of the unfrozen or
+   * upcoming events of a team no longer played. With
    * `revokeSessions`, the account's session generation is bumped in the same
    * `UPDATE`, invalidating every session issued before. Throws {@link LicenceAlreadyUsedError} on conflict.
    */
@@ -420,6 +446,7 @@ export class UserRepository {
     if (!existing) return null;
     const roles = [...new Set(input.roles)];
     const teamIds = [...new Set(input.teamIds)];
+    const playedTeamIds = [...new Set(input.playedTeamIds)];
     const statements = [
       this.db
         .prepare(
@@ -446,6 +473,23 @@ export class UserRepository {
           .prepare('INSERT INTO user_teams (user_id, team_id) VALUES (?, ?)')
           .bind(id, teamId),
       ),
+      this.db
+        .prepare('DELETE FROM user_played_teams WHERE user_id = ?')
+        .bind(id),
+      ...playedTeamIds.map((teamId) =>
+        this.db
+          .prepare(
+            'INSERT INTO user_played_teams (user_id, team_id) VALUES (?, ?)',
+          )
+          .bind(id, teamId),
+      ),
+      // Rows of an unfrozen or upcoming event (a frozen one moved ahead)
+      // always designate current players; a past frozen list is history.
+      this.db
+        .prepare(
+          'DELETE FROM event_invitees WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE (invitees_frozen_at IS NULL OR starts_at > ?) AND team_id NOT IN (SELECT value FROM json_each(?)))',
+        )
+        .bind(id, clubNow(), JSON.stringify(playedTeamIds)),
     ];
     try {
       await this.db.batch(statements);
@@ -514,6 +558,7 @@ export class UserRepository {
     const [
       { results: roleRows },
       { results: teamRows },
+      { results: playedRows },
       { results: diplomaRows },
     ] = await Promise.all([
       this.db
@@ -522,6 +567,10 @@ export class UserRepository {
         .all<{ role: string }>(),
       this.db
         .prepare('SELECT team_id FROM user_teams WHERE user_id = ?')
+        .bind(row.id)
+        .all<{ team_id: string }>(),
+      this.db
+        .prepare('SELECT team_id FROM user_played_teams WHERE user_id = ?')
         .bind(row.id)
         .all<{ team_id: string }>(),
       this.db
@@ -536,6 +585,7 @@ export class UserRepository {
       row,
       roles,
       teamRows.map((t) => t.team_id),
+      playedRows.map((t) => t.team_id),
       toHeldDiplomas(diplomaRows),
     );
   }

@@ -25,3 +25,4 @@ export * from './lib/app-hosts';
 export * from './lib/partnership';
 export * from './lib/partners';
 export * from './lib/password-reset';
+export * from './lib/attendance';

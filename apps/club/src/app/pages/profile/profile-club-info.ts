@@ -18,6 +18,11 @@ import {
   validityDetail,
 } from '../../shared/officials/officials-display';
 
+function teamNames(teams: readonly { readonly name: string }[]): string | null {
+  const names = teams.map((team) => team.name);
+  return names.length > 0 ? names.join(', ') : null;
+}
+
 /** Read-only diploma line: short code, label, obtention, validity and its term. */
 interface DiplomaLine {
   readonly code: string;
@@ -47,10 +52,16 @@ export class ProfileClubInfo {
   protected readonly roles = computed(() =>
     orderedRoleLabels(this.profile().roles),
   );
-  protected readonly teams = computed(() => {
-    const names = this.profile().teams.map((team) => team.name);
-    return names.length > 0 ? names.join(', ') : null;
-  });
+  protected readonly isCoach = computed(() =>
+    this.profile().roles.includes('coach'),
+  );
+  protected readonly isPlayer = computed(() =>
+    this.profile().roles.includes('joueur'),
+  );
+  protected readonly teams = computed(() => teamNames(this.profile().teams));
+  protected readonly playedTeams = computed(() =>
+    teamNames(this.profile().playedTeams),
+  );
   protected readonly diplomas = computed<readonly DiplomaLine[]>(() =>
     this.profile().diplomas.map((diploma) => {
       const reference = diplomaByCode(diploma.code);

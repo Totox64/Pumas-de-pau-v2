@@ -95,6 +95,40 @@ export async function enqueueDeliveries(
 }
 
 /**
+ * One row per device of each recipient, with that recipient's own content, in
+ * ONE `INSERT … SELECT` whatever the number of recipients and contents: the
+ * items travel as a single JSON parameter joined to the subscriptions table.
+ * Returns the number of rows created.
+ */
+export async function enqueuePersonalDeliveries(
+  db: D1Database,
+  items: readonly { userId: string; notification: PushNotification }[],
+  now: Date,
+): Promise<number> {
+  if (items.length === 0) return 0;
+  const nowIso = now.toISOString();
+  const json = JSON.stringify(
+    items.map(({ userId, notification }) => ({
+      userId,
+      payload: JSON.stringify(notification),
+    })),
+  );
+  const result = await db
+    .prepare(
+      `INSERT INTO push_outbox (endpoint, user_id, payload, next_attempt_at, created_at)
+       SELECT s.endpoint, s.user_id, j.payload, ?, ?
+       FROM (
+         SELECT json_extract(value, '$.userId') AS user_id,
+                json_extract(value, '$.payload') AS payload
+         FROM json_each(?)
+       ) j JOIN push_subscriptions s ON s.user_id = j.user_id`,
+    )
+    .bind(nowIso, nowIso, json)
+    .run();
+  return result.meta?.changes ?? 0;
+}
+
+/**
  * Atomically claims up to `limit` due rows (earliest due first, served by
  * `idx_push_outbox_due`) and counts the claim as an attempt, then joins them
  * to their subscription keys. Two concurrent drains never claim the same row: D1 runs

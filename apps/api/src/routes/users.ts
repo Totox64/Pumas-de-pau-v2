@@ -23,10 +23,16 @@ import { isLastAdmin, lastAdminForbidden } from '../auth/last-admin';
 import {
   LicenceAlreadyUsedError,
   UserRepository,
+  type UpdateAccountInput,
   hasAccess,
   inOfficialsScope,
   toAccountDto,
 } from '../auth/users';
+import {
+  convenePlayerOfGainedTeams,
+  gainedTeamIds,
+} from '../attendance/team-joined-convocation';
+import { runInBackground } from '../http/background-task';
 import { FamilyRepository } from '../family/family-repository';
 import {
   effectiveChildrenOf,
@@ -50,6 +56,7 @@ function sameRoles(a: readonly Role[], b: readonly Role[]): boolean {
   return b.every((r) => set.has(r));
 }
 
+/** `playedTeamIds` absent from the body stays `undefined` (unchanged). */
 function parseUpdate(body: unknown): UpdateAccountRequest | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -72,6 +79,13 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
     !teamIds.every((t) => typeof t === 'string' && t.length > 0)
   )
     return null;
+  const playedTeamIds = b['playedTeamIds'];
+  if (
+    playedTeamIds !== undefined &&
+    (!Array.isArray(playedTeamIds) ||
+      !playedTeamIds.every((t) => typeof t === 'string' && t.length > 0))
+  )
+    return null;
   const roles = b['roles'];
   if (!Array.isArray(roles) || !roles.every(isRole)) return null;
   return {
@@ -81,6 +95,10 @@ function parseUpdate(body: unknown): UpdateAccountRequest | null {
     licenceNumber: licence as number | null,
     categoryId,
     teamIds: [...new Set(teamIds as string[])],
+    playedTeamIds:
+      playedTeamIds === undefined
+        ? undefined
+        : [...new Set(playedTeamIds as string[])],
     roles: [...new Set(roles as Role[])],
   };
 }
@@ -144,8 +162,8 @@ export const usersRoute = new Hono<AppEnv>()
         'Compte introuvable.',
       );
 
-    const input = parseUpdate(await readJson(c));
-    if (!input)
+    const request = parseUpdate(await readJson(c));
+    if (!request)
       return error(
         c,
         400,
@@ -153,6 +171,13 @@ export const usersRoute = new Hono<AppEnv>()
         'Champs invalides.',
       );
 
+    // Absent = kept; only a `joueur` account plays in teams.
+    const input: UpdateAccountInput = {
+      ...request,
+      playedTeamIds: hasRole(request.roles, 'joueur')
+        ? (request.playedTeamIds ?? existing.playedTeamIds)
+        : [],
+    };
     const session = c.get('session');
     const keepsAdmin = hasRole(input.roles, 'bureau-admin');
     const wasAdmin = hasRole(existing.roles, 'bureau-admin');
@@ -201,7 +226,7 @@ export const usersRoute = new Hono<AppEnv>()
       );
     }
     const teams = new TeamRepository(c.env.DB);
-    for (const teamId of input.teamIds) {
+    for (const teamId of [...input.teamIds, ...input.playedTeamIds]) {
       if (!(await teams.findById(teamId)))
         return error(c, 404, AUTH_ERROR_CODES.NOT_FOUND, 'Équipe introuvable.');
     }
@@ -229,6 +254,16 @@ export const usersRoute = new Hono<AppEnv>()
           AUTH_ERROR_CODES.USER_NOT_FOUND,
           'Compte introuvable.',
         );
+      // Effective played teams = role `joueur` and team; only the gained
+      // ones convene (losing a role or a team notifies nobody).
+      const gained = gainedTeamIds(
+        hasRole(existing.roles, 'joueur') ? existing.playedTeamIds : [],
+        input.playedTeamIds,
+      );
+      runInBackground(
+        c,
+        convenePlayerOfGainedTeams(c.env, id, gained, session.userId),
+      );
       return c.json({ account }, 200);
     } catch (err) {
       if (err instanceof LicenceAlreadyUsedError) {

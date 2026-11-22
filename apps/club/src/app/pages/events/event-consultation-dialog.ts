@@ -1,9 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import {
   MAT_DIALOG_DATA,
   MatDialog,
@@ -12,77 +8,84 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs';
 import {
-  EMPTY_REQUIREMENT,
-  EVENT_ERROR_CODES,
-  OFFICIAL_POSTS,
-  eventLabel,
-  typeLabel,
+  EVENT_TABS,
+  attendanceStatus,
   dateOf,
+  eventLabel,
   formatDayFull,
+  formatDayLong,
+  hasRole,
   timeOf,
+  typeLabel,
 } from '@pumas/shared-contracts';
 import type {
+  EventAttendanceSummaryDto,
   EventListItemDto,
-  MatchOfficialsDetailDto,
+  EventTab,
   MatchOfficialsSummaryDto,
-  OfficialCandidateDto,
-  OfficialPost,
-  OfficialsRequirement,
 } from '@pumas/shared-contracts';
+import { AuthService } from '../../core/auth/auth.service';
 import { EventsService } from '../../core/events/events.service';
-import { apiErrorCode } from '../../core/http/api-error';
 import type { DialogAction } from '../../shared/dialog/dialog-action';
-import { DialogFrame, DialogNote } from '../../shared/dialog/dialog-frame';
-import { OfficialsNeedFields } from '../../shared/officials/officials-need-fields';
+import {
+  DialogFrame,
+  DialogNote,
+  DialogTabs,
+} from '../../shared/dialog/dialog-frame';
 import {
   PENDING_ICON,
-  POST_LABELS,
-  diplomaShort,
-  formatLockedAt,
-  levelCode,
   myStatus,
-  postLabel,
-  staffingLabel,
 } from '../../shared/officials/officials-display';
-import { OfficialStatus } from '../../shared/officials/official-status';
+import { TabBar, type TabItem } from '../../shared/tabs/tab-bar';
+import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
+import { EventOfficialsTab } from './event-officials-tab';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
   readonly teamName: string;
+  /** Tab to open, when the reader has it (else Détail). */
+  readonly initialTab?: EventTab;
 }
 
 export type EventConsultationResult =
   | { readonly kind: 'edit' }
   | { readonly kind: 'deleted' }
-  /** A response, lock or requirement change altered the match: the page reloads its window. */
+  /** A response, lock or requirement change altered the event: the page reloads its window. */
   | { readonly kind: 'changed' }
   | { readonly kind: 'stale' };
 
+const TAB_LABELS: Readonly<Record<EventTab, string>> = {
+  detail: 'Détail',
+  presences: 'Présences',
+  officiels: 'Officiels',
+};
+
+/** Unique id prefix of each dialog's tabs and panels. */
+let nextId = 0;
+
 /**
- * **Consultation** dialog of an event (design screens 02, 03, 04, 09, 11): the
- * same dialog for everyone, projected from what the server returned
- * (`editable`, `mine`, `admin`). A match loads its officials detail on open;
- * a training has no officials block. While the officials facet is pending, a
- * banner is shown and the admin validates the requirement inline (the same
- * form edits it afterwards, unless locked). Actions: Edit / Delete (editable),
- * Present / Absent (official, in the content), Edit requirement / Lock /
- * Unlock (officials admin). The frame's bar shows Close and one primary (Edit,
- * else Lock / Unlock); the others go to its "Autres actions" menu. Server
- * errors are mapped by code.
+ * **Consultation** dialog of an event (design screen « Consultation »): the
+ * same dialog for everyone, projected from what the server returned. A common
+ * header (type, team, private, and for an officials reader locked and
+ * pending, then short date and hours), then
+ * up to three tabs: Détail always, Présences when the reader has it
+ * (`attendance.tab`), Officiels on a match whose officials the reader sees
+ * (`officials !== null`). Each of the last two tabs loads its content when it
+ * first opens, then is kept.
+ * The bar keeps Close, Edit and Delete on every tab; Lock / Unlock and Edit
+ * requirement, read on the officials tab, only show under it.
  */
 @Component({
   selector: 'app-event-consultation-dialog',
   imports: [
     DialogFrame,
     DialogNote,
-    MatButtonModule,
-    MatButtonToggleModule,
-    MatCheckboxModule,
+    DialogTabs,
+    EventAttendanceTab,
+    EventOfficialsTab,
     MatIconModule,
-    OfficialsNeedFields,
-    ReactiveFormsModule,
-    OfficialStatus,
+    TabBar,
   ],
   templateUrl: './event-consultation-dialog.html',
   styleUrl: './event-consultation-dialog.scss',
@@ -95,142 +98,96 @@ export class EventConsultationDialog {
     );
   private readonly dialog = inject(MatDialog);
   private readonly eventsApi = inject(EventsService);
+  private readonly isOfficialsAdmin = hasRole(
+    inject(AuthService).roles(),
+    'officiel-admin',
+  );
 
   protected readonly event = this.data.item.event;
   protected readonly editable = this.data.item.editable;
-  protected readonly isMatch = this.event.type === 'match';
+  protected readonly matchEvent =
+    this.event.type === 'match' ? this.event : null;
   protected readonly label = eventLabel(this.event, this.data.teamName);
   protected readonly typeLabel = typeLabel(this.event.type);
+  protected readonly shortDay = formatDayLong(dateOf(this.event.startsAt));
   protected readonly day = formatDayFull(dateOf(this.event.startsAt));
   protected readonly hours = `${timeOf(this.event.startsAt)} → ${timeOf(this.event.endsAt)}`;
   protected readonly meeting = this.event.meetingAt
-    ? `RDV ${timeOf(this.event.meetingAt)}`
+    ? timeOf(this.event.meetingAt)
     : null;
   protected readonly pendingIcon = PENDING_ICON;
-  protected readonly posts = OFFICIAL_POSTS;
-  protected readonly postLabels = POST_LABELS;
-  protected readonly postLabel = postLabel;
-  protected readonly levelCode = levelCode;
-  protected readonly diplomaShort = diplomaShort;
+  protected readonly idPrefix = `consultation-${nextId++}`;
 
-  /** Loaded detail (`null` until loaded, or for a training). */
-  protected readonly detail = signal<MatchOfficialsDetailDto | null>(null);
-  protected readonly loading = signal(this.isMatch);
-  protected readonly busy = signal(false);
-  protected readonly banner = signal<{
-    tone: 'state' | 'error';
-    title: string;
-    text: string;
-    code?: string;
-  } | null>(null);
-  /** Post chosen by the official when eligible for both posts. */
-  protected readonly post = signal<OfficialPost | null>(null);
-  /** Admin selection before locking: user ids per post. */
-  protected readonly selection = signal<Record<OfficialPost, string[]>>({
-    arbitre: [],
-    scoreur: [],
-  });
-  /**
-   * Officials facet pending, read from the facet's own indicator (the loaded
-   * detail, else `officialsValidatedAt`): editors and admins see a banner,
-   * officials never see the match.
-   */
-  protected readonly pending = computed(() => {
-    const d = this.detail();
-    if (d) return !d.validated;
+  /** Officials summary, refreshed by the officials tab. */
+  protected readonly officials = signal<MatchOfficialsSummaryDto | null>(
+    this.data.item.officials,
+  );
+  /** Attendance summary of the reader. */
+  protected readonly attendance = signal<EventAttendanceSummaryDto | null>(
+    this.data.item.attendance,
+  );
+
+  protected readonly available: readonly EventTab[] = EVENT_TABS.filter(
+    (key) =>
+      key === 'detail' ||
+      (key === 'presences' && !!this.data.item.attendance?.tab) ||
+      (key === 'officiels' && !!this.matchEvent && !!this.data.item.officials),
+  );
+  protected readonly tab = signal<EventTab>(
+    this.data.initialTab && this.available.includes(this.data.initialTab)
+      ? this.data.initialTab
+      : 'detail',
+  );
+  protected readonly hasTabs = this.available.length > 1;
+  /** The attendance and officials tabs are created on their first opening, then kept. */
+  protected readonly presencesOpened = signal(this.tab() === 'presences');
+  protected readonly officialsOpened = signal(this.tab() === 'officiels');
+  protected readonly tabs = computed<readonly TabItem[]>(() =>
+    this.available.map((key) => ({
+      key,
+      label: TAB_LABELS[key],
+      dot:
+        key === 'presences'
+          ? attendanceStatus(this.attendance()) === 'to-answer'
+          : key === 'officiels'
+            ? this.officialsAwaited()
+            : false,
+    })),
+  );
+  /** The reader's officials answer is awaited, or the admin's validation. */
+  private readonly officialsAwaited = computed(() => {
+    const s = this.officials();
+    if (!s) return false;
     return (
-      this.event.type === 'match' && this.event.officialsValidatedAt === null
+      myStatus(s) === 'to-answer' || (this.isOfficialsAdmin && !s.validated)
     );
   });
-  /** Admin is editing an already validated requirement. */
-  protected readonly editingRequirement = signal(false);
-  protected readonly requirement = new FormControl<OfficialsRequirement>(
-    this.event.type === 'match' ? this.event.officials : EMPTY_REQUIREMENT,
-    { nonNullable: true },
-  );
-  private changed = false;
 
-  protected readonly locked = computed(
+  /** Locked match: Delete carries the reason. */
+  private readonly locked = computed(
     () =>
-      this.detail()?.locked ??
+      this.officials()?.locked ??
       (this.event.type === 'match' && this.event.locked),
   );
-  protected readonly lockedAtLabel = computed(() => {
-    const at = this.detail()?.lockedAt;
-    if (!at) return null;
-    try {
-      return formatLockedAt(at);
-    } catch {
-      return null;
-    }
+  /**
+   * Officials-state markers of the header, for a reader with officials access
+   * only: a match's officials are not shown to a pure player or parent.
+   */
+  protected readonly headerLocked = computed(
+    () => this.officials()?.locked ?? false,
+  );
+  /** Officials facet pending (DF-010). */
+  protected readonly headerPending = computed(() => {
+    const s = this.officials();
+    return !!s && !s.validated;
   });
-  protected readonly staffing = computed(() => {
-    const d = this.detail();
-    return d ? staffingLabel(d) : null;
-  });
-  protected readonly mine = computed(() => this.detail()?.mine ?? null);
-  /** The match asks for no official at all (server-computed `staffing`). */
-  protected readonly noPostRequested = computed(
-    () => this.detail()?.staffing === 'none',
+
+  private readonly officialsTab = viewChild(EventOfficialsTab);
+  /** The officials tab, while it is the active one. */
+  protected readonly activeOfficials = computed(() =>
+    this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
   );
-  protected readonly myStatus = computed(() => {
-    const d = this.detail();
-    return d ? myStatus(d) : null;
-  });
-  protected readonly needsPostChoice = computed(
-    () => (this.mine()?.eligiblePosts.length ?? 0) > 1,
-  );
-  protected readonly chosenPost = computed<OfficialPost | null>(
-    () => this.post() ?? this.mine()?.eligiblePosts[0] ?? null,
-  );
-  protected readonly started = computed(
-    () =>
-      !!this.mine() &&
-      !this.mine()!.canRespond &&
-      !this.locked() &&
-      this.mine()!.eligiblePosts.length > 0,
-  );
-  protected readonly admin = computed(() => this.detail()?.admin ?? null);
-  /** The inline requirement form is shown to the admin while pending, or on demand once validated (never when locked). */
-  protected readonly showRequirementForm = computed(
-    () =>
-      !!this.admin() &&
-      !this.locked() &&
-      (this.pending() || this.editingRequirement()),
-  );
-  /** Candidates of a post: eligible or having answered on it; the admin only ticks those present on the post. */
-  protected readonly candidatesOf = (
-    post: OfficialPost,
-  ): readonly OfficialCandidateDto[] =>
-    (this.admin()?.candidates ?? []).filter(
-      (c) =>
-        c.eligiblePosts.includes(post) ||
-        (c.response?.response === 'present' && c.response.post === post),
-    );
-  protected readonly retainable = (
-    c: OfficialCandidateDto,
-    post: OfficialPost,
-  ): boolean =>
-    c.response?.response === 'present' &&
-    c.response.post === post &&
-    c.eligiblePosts.includes(post);
-  protected readonly presentElsewhere = (
-    c: OfficialCandidateDto,
-    post: OfficialPost,
-  ): boolean => c.response?.response === 'present' && c.response.post !== post;
-  protected readonly lockSummary = computed(() => {
-    const d = this.detail();
-    const sel = this.selection();
-    if (!d) return '';
-    const parts = OFFICIAL_POSTS.map(
-      (p) => `${sel[p].length} ${postLabel(p, sel[p].length).toLowerCase()}`,
-    ).join(' et ');
-    const covered = OFFICIAL_POSTS.every(
-      (p) =>
-        d.requirement[p].count === 0 || sel[p].length >= d.requirement[p].count,
-    );
-    return `${parts} retenus · ${covered ? 'le match sera complet' : 'le match restera signalé insuffisant'}`;
-  });
+  private changed = false;
 
   protected readonly exitAction: DialogAction = {
     label: 'Fermer',
@@ -252,35 +209,11 @@ export class EventConsultationDialog {
         }
       : null,
   );
-  /** Lock / Unlock, for the officials admin once the requirement is validated. */
-  private readonly lockAction = computed<DialogAction | null>(() => {
-    if (!this.admin() || this.pending()) return null;
-    return this.locked()
-      ? {
-          label: 'Déverrouiller',
-          testId: 'unlock',
-          disabled: this.busy(),
-          run: () => this.unlock(),
-        }
-      : {
-          label: 'Verrouiller la liste',
-          testId: 'lock',
-          disabled: this.busy(),
-          run: () => this.lock(),
-        };
-  });
-  private readonly requirementAction = computed<DialogAction | null>(() =>
-    this.admin() && !this.pending() && !this.editingRequirement()
-      ? {
-          label: 'Modifier le besoin',
-          testId: 'edit-requirement',
-          disabled: this.busy(),
-          disabledReason: this.locked()
-            ? 'Liste verrouillée : déverrouillez-la pour modifier le besoin.'
-            : null,
-          run: () => this.startEditRequirement(),
-        }
-      : null,
+  private readonly lockAction = computed(
+    () => this.activeOfficials()?.lockAction() ?? null,
+  );
+  private readonly requirementAction = computed(
+    () => this.activeOfficials()?.requirementAction() ?? null,
   );
   /** Edit for an editor, else Lock / Unlock for the officials admin. */
   protected readonly primaryAction = computed(
@@ -309,221 +242,22 @@ export class EventConsultationDialog {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.close());
-    if (this.isMatch) this.loadDetail();
   }
 
-  private loadDetail(): void {
-    this.loading.set(true);
-    this.eventsApi.officials(this.event.id).subscribe({
-      next: (d) => {
-        this.detail.set(d);
-        this.requirement.setValue(d.requirement);
-        this.loading.set(false);
-        this.selection.set({ arbitre: [], scoreur: [] });
-      },
-      error: (err: unknown) => {
-        this.loading.set(false);
-        if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
-          this.ref.close({ kind: 'stale' });
-        else
-          this.banner.set({
-            tone: 'error',
-            title: 'Chargement impossible',
-            text: 'Le détail des officiels n’a pas pu être chargé.',
-          });
-      },
-    });
+  protected selectTab(key: string): void {
+    const tab = EVENT_TABS.find((t) => t === key);
+    if (!tab || !this.available.includes(tab)) return;
+    this.tab.set(tab);
+    if (tab === 'presences') this.presencesOpened.set(true);
+    if (tab === 'officiels') this.officialsOpened.set(true);
   }
 
-  protected respond(response: 'present' | 'absent'): void {
-    const post = this.chosenPost();
-    if (response === 'present' && !post) return;
-    this.busy.set(true);
-    this.banner.set(null);
-    const body =
-      response === 'present'
-        ? { response: 'present' as const, post: post as OfficialPost }
-        : { response: 'absent' as const };
-    this.eventsApi.respond(this.event.id, body).subscribe({
-      next: (summary) => {
-        this.busy.set(false);
-        this.changed = true;
-        this.mergeSummary(summary);
-      },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.handleError(apiErrorCode(err), 'response');
-      },
-    });
+  protected markChanged(): void {
+    this.changed = true;
   }
 
-  private mergeSummary(summary: MatchOfficialsSummaryDto): void {
-    const d = this.detail();
-    if (d) this.detail.set({ ...d, ...summary });
-  }
-
-  protected toggleRetain(
-    post: OfficialPost,
-    userId: string,
-    checked: boolean,
-  ): void {
-    this.selection.update((sel) => ({
-      ...sel,
-      [post]: checked
-        ? [...new Set([...sel[post], userId])]
-        : sel[post].filter((id) => id !== userId),
-    }));
-  }
-
-  protected startEditRequirement(): void {
-    const d = this.detail();
-    if (d) this.requirement.setValue(d.requirement);
-    this.editingRequirement.set(true);
-  }
-
-  protected cancelEditRequirement(): void {
-    this.editingRequirement.set(false);
-  }
-
-  /** Validates (pending) or saves (validated) the requirement through the same route. */
-  protected saveRequirement(): void {
-    this.busy.set(true);
-    this.banner.set(null);
-    this.eventsApi
-      .validateOfficials(this.event.id, this.requirement.value)
-      .subscribe({
-        next: (d) => {
-          this.busy.set(false);
-          this.changed = true;
-          this.editingRequirement.set(false);
-          this.detail.set(d);
-          this.requirement.setValue(d.requirement);
-        },
-        error: (err: unknown) => {
-          this.busy.set(false);
-          this.editingRequirement.set(false);
-          this.handleError(apiErrorCode(err), 'requirement');
-        },
-      });
-  }
-
-  protected lock(): void {
-    this.busy.set(true);
-    this.banner.set(null);
-    this.eventsApi
-      .lock(this.event.id, { retained: this.selection() })
-      .subscribe({
-        next: (d) => {
-          this.busy.set(false);
-          this.changed = true;
-          this.detail.set(d);
-        },
-        error: (err: unknown) => {
-          this.busy.set(false);
-          this.handleError(apiErrorCode(err), 'lock');
-        },
-      });
-  }
-
-  protected unlock(): void {
-    this.busy.set(true);
-    this.banner.set(null);
-    this.eventsApi.unlock(this.event.id).subscribe({
-      next: (d) => {
-        this.busy.set(false);
-        this.changed = true;
-        this.detail.set(d);
-        this.selection.set({ arbitre: [], scoreur: [] });
-      },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.handleError(apiErrorCode(err), 'lock');
-      },
-    });
-  }
-
-  private handleError(
-    code: string | undefined,
-    action: 'response' | 'lock' | 'requirement',
-  ): void {
-    switch (code) {
-      case EVENT_ERROR_CODES.MATCH_LOCKED:
-        this.banner.set({
-          tone: 'state',
-          title: 'La liste vient d’être arrêtée',
-          text:
-            action === 'response'
-              ? 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.'
-              : action === 'requirement'
-                ? 'Le besoin ne peut plus changer : déverrouillez d’abord la liste.'
-                : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
-          code: 'MATCH_LOCKED · 409',
-        });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.MATCH_STARTED:
-        this.banner.set({
-          tone: 'state',
-          title: 'Match commencé',
-          text: 'Le match a commencé, votre réponse ne peut plus changer.',
-          code: 'MATCH_STARTED · 409',
-        });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.NOT_ELIGIBLE:
-        this.banner.set({
-          tone: 'error',
-          title: 'Vous n’êtes plus éligible',
-          text: 'Le besoin demande désormais un niveau supérieur au vôtre sur ce poste. Le match reste visible, votre réponse est conservée mais ne compte plus.',
-          code: 'NOT_ELIGIBLE · 403',
-        });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.VALIDATION_ERROR:
-        this.banner.set(
-          action === 'requirement'
-            ? {
-                tone: 'error',
-                title: 'Besoin invalide',
-                text: 'Vérifiez le nombre et le niveau minimum de chaque poste.',
-                code: 'VALIDATION_ERROR · 400',
-              }
-            : {
-                tone: 'error',
-                title: 'Verrouillage refusé',
-                text: 'Un officiel retenu n’est plus présent ou éligible. Vérifiez la sélection avant de verrouiller à nouveau.',
-                code: 'VALIDATION_ERROR · 400',
-              },
-        );
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED:
-        this.banner.set({
-          tone: 'state',
-          title: 'Besoin non validé',
-          text: 'Validez d’abord le besoin en officiels : les présences ne sont pas ouvertes.',
-          code: 'OFFICIALS_NOT_VALIDATED · 409',
-        });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.NOT_A_MATCH:
-        this.banner.set({
-          tone: 'error',
-          title: 'Action impossible',
-          text: 'Cet événement n’est pas un match.',
-          code: 'NOT_A_MATCH · 400',
-        });
-        break;
-      case EVENT_ERROR_CODES.EVENT_NOT_FOUND:
-        this.ref.close({ kind: 'stale' });
-        break;
-      default:
-        this.banner.set({
-          tone: 'error',
-          title: 'Action impossible',
-          text: 'Réessayez dans un instant.',
-        });
-    }
+  protected stale(): void {
+    this.ref.close({ kind: 'stale' });
   }
 
   protected edit(): void {

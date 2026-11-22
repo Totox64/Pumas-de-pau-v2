@@ -2,10 +2,10 @@
 
 ## Résumé
 Le `bureau-admin` gère depuis une page `/comptes`, qui lui est **réservée**,
-**tous les comptes** inscrits (identité, licence, catégorie, équipes, rôles ;
+**tous les comptes** inscrits (identité, licence, catégorie, équipes coachées et jouées, rôles ;
 diplômes affichés en lecture seule) et peut en supprimer un. Le modèle de droits
 est fait de **rôles indépendants et cumulables** (`coach` /
-`officiel` / `officiel-admin` / `bureau-admin`) plutôt que d'un cercle
+`officiel` / `officiel-admin` / `bureau-admin` / `joueur`) plutôt que d'un cercle
 hiérarchique unique. Il crée aussi, pour tout compte avec accès, un **lien de
 réinitialisation de mot de passe** à transmettre au membre (DF-020). Il voit les
 **comptes sans accès** (enfants créés par un parent), repère les **mineurs non
@@ -32,7 +32,7 @@ Voir aussi [DF-001](../decisions/decisions-fonctionnelles.md#df-001-but-profond-
 [DT-005](../decisions/decisions-techniques.md#dt-005-authentification-maison-sur-honod1).
 
 ## Les rôles cumulables
-Quatre rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil-dans-lespace-club--atterrissage-selon-la-session-rôle-joueur-retiré)), stockés en table de liaison `user_roles`, **sans
+Cinq rôles **indépendants** ([DF-013](../decisions/decisions-fonctionnelles.md#df-013-pas-daccueil--atterrissage-sur-événements)), stockés en table de liaison `user_roles`, **sans
 hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 
 | Rôle | Accès |
@@ -41,6 +41,7 @@ hiérarchie** ; un compte peut n'en porter aucun (liste vide autorisée) :
 | `officiel` | Voit et répond aux matchs où ses diplômes le rendent éligible (écran Événements — voir [`officiels.md`](officiels.md)). |
 | `officiel-admin` | Consulte l'écran `/officiels`, y saisit les diplômes (`PUT /users/:id/diplomas`) et gère l'affectation des officiels sur les matchs ; n'a pas accès à `/comptes`. |
 | `bureau-admin` | Référentiel, page comptes, attribution des rôles. |
+| `joueur` | Évènements de ses équipes en lecture seule, réponse aux convocations, taux de présence (voir [`presences.md`](presences.md), DF-022). Porte ses **équipes jouées** ; attribuable aussi à un compte enfant sans accès. |
 
 Un `bureau-admin` **sans** `coach` n'a **pas** accès au nominatif : `hasRole`
 est une appartenance simple (`roles.includes(required)`), pas un rang. Un
@@ -65,12 +66,12 @@ sans `coach`.
 
 ### Contrat partagé (`libs/shared-contracts/src/lib/auth.ts`)
 Source de vérité des rôles : `ROLES = ['coach', 'officiel',
-'officiel-admin', 'bureau-admin']`, `Role`, `isRole`, `hasRole(roles,
+'officiel-admin', 'bureau-admin', 'joueur']`, `Role`, `isRole`, `hasRole(roles,
 required)`. `UserDto` porte `roles: readonly Role[]` plus l'identité
 (`firstName`, `lastName`, `birthDate`) et `diplomas: readonly DiplomaCode[]`.
 `AccountDto` (page comptes) porte un `email` **facultatif** (`null` = compte
 sans accès) et ajoute `age` (calculé), `parentIds` et `childIds` (liens
-effectifs : parents du plus ancien au plus récent, enfants), `licenceNumber`, `categoryId`, `teamIds`, `diplomas`, `createdAt`,
+effectifs : parents du plus ancien au plus récent, enfants), `licenceNumber`, `categoryId`, `teamIds` (équipes coachées), `playedTeamIds` (équipes jouées), `diplomas`, `createdAt`,
 `updatedAt` ; ses `diplomas` sont des `HeldDiplomaDto` (`{ code,
 obtainedAt }`), alors que `UserDto.diplomas` ne liste que les codes des
 diplômes **effectifs** (non périmés). `UsersListResponse` est `{ accounts:
@@ -98,10 +99,11 @@ team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 `officiel-admin` et ajoute `user_diplomas` (donnée personnelle par jointure) ; la migration
 `0010_officiels_validite.sql` y ajoute la date d'obtention (`obtained_at`) et
 la table `diplomas` — voir [`officiels.md`](officiels.md). La migration
-`0013_remove_joueur_role.sql` recrée `user_roles` avec un `CHECK` à quatre rôles
-et supprime les attributions `joueur` existantes (une session déjà ouverte ne
-les porte plus : `getSession` écarte les rôles hors contrat) ; le test
-`auth/roles-migration.spec.ts` maintient ce `CHECK` égal à `ROLES`. La migration
+`0019_attendance.sql` recrée `user_roles` avec un `CHECK` à cinq rôles (`joueur`
+inclus, toutes les lignes copiées) et ajoute `user_played_teams(user_id,
+team_id)` (équipes jouées, `ON DELETE CASCADE` sur `users`) ; `getSession`
+écarte les rôles hors contrat et le test `auth/roles-migration.spec.ts`
+maintient ce `CHECK` égal à `ROLES`. La migration
 `0018_user_parents.sql` rend `email` et les colonnes du mot de passe facultatifs
 (tout ou rien : un compte sans accès n'a aucun des deux, l'unicité de l'email ne
 porte que sur les comptes qui en ont) et crée `user_parents(user_id, parent_id)`,
@@ -125,7 +127,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   porte le rattachement et le détachement d'un parent par le bureau ;
   `family/` (`family-access.ts`, `family-repository.ts`) calcule les liens
   effectifs.
-- `routes/referentiel.ts` : les routes de gestion (CRUD catégories/équipes/
+- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes/
   joueurs) exigent `requireRole('bureau-admin')`, l'effectif complet
   `requireRole('coach')` ; la projection RGPD (`projectEffectifForRoles`)
   prend un `readonly Role[]`.
@@ -180,7 +182,8 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   (tableau et cartes), avec le libellé « Mineur sans parent relié » au survol
   et pour les lecteurs d'écran. L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
-  équipes, quatre cases à cocher, une par rôle) ;
+  cinq cases à cocher, une par rôle ; cochés, `coach` ouvre le champ « Équipes
+  coachées » et `joueur` le champ « Équipes jouées », chacune sous son rôle) ;
   la case `bureau-admin` est désactivée sur son propre compte. Sous le formulaire, la zone **Parents / Enfants**
   (`account-family`, voir ci-dessous). Les diplômes
   ne s'y saisissent pas. L'enregistrement fait un seul `PUT /users/:id`.
@@ -242,7 +245,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
 | Endpoint | Protection | Effet | Réponses |
 |---|---|---|---|
 | `GET /users` | `bureau-admin` | Liste de tous les comptes : `{ accounts: AccountDto[] }`, chaque compte portant `passwordResetRequestedAt` (demande en attente) et `passwordResetLinkExpiresAt` (lien encore valable), `null` sinon. | `200` |
-| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes, rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams` (delete + insert) en `batch` D1. Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
+| `PUT /users/:id` | `bureau-admin` | Remplace l'intégralité des champs éditables (`UpdateAccountRequest`) : identité, licence, catégorie, équipes coachées (`teamIds`), équipes jouées (`playedTeamIds`, facultatif : absent = inchangées, vidées sans le rôle `joueur`), rôles. Écrit `users` puis resynchronise `user_roles`/`user_teams`/`user_played_teams` (delete + insert) en `batch` D1. Un compte qui gagne le rôle ou une équipe jouée reçoit, hors chemin de réponse, une convocation regroupée pour les évènements déjà lancés de ces équipes (voir [`presences.md`](presences.md)). Si le set de rôles change, révoque les sessions actives du compte. La réponse porte aussi l'état de réinitialisation. | `200 { account }` |
 | `PUT /users/:id/diplomas` | `bureau-admin` **ou** `officiel-admin` | Remplace l'intégralité des diplômes d'un compte, code et date d'obtention (`UpdateDiplomasRequest`, seul chemin d'écriture ; appelé par l'écran `/officiels`, pas par `/comptes`) ; sans révocation de session (éligibilité relue à chaque requête). Périmètre `inOfficialsScope` (compte `officiel`, `coach` ou ayant au moins un diplôme) : un `officiel-admin` ciblant un compte hors périmètre reçoit `404` (pas d'oracle d'existence) ; un compte hors périmètre y entre en recevant le rôle `officiel` ou `coach` (donné par le `bureau-admin` sur `/comptes`). | `200 { diplomas }` |
 | `POST /users/:id/password-reset-link` | `bureau-admin` | Crée un lien de réinitialisation pour le compte (tout compte **avec accès**, y compris le sien ; un compte sans accès répond `409 ACCOUNT_WITHOUT_ACCESS`) : `{ token, expiresAt }`, **le jeton n'est renvoyé que cette fois** (seule son empreinte est stockée). Remplace le lien précédent, efface la demande en attente, `cache-control: no-store`. | `201`, `404 USER_NOT_FOUND` |
 | `DELETE /users/:id/password-reset-request` | `bureau-admin` | Ignore la demande en attente du compte sans créer de lien ; un lien encore valable le reste. Idempotent : un compte sans demande répond aussi `204`. `cache-control: no-store`. | `204`, `404 USER_NOT_FOUND` |
@@ -419,10 +422,10 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   un lien) ; chaque titulaire modifie lui-même son email et son mot de passe
   depuis `/profil` ([`profil.md`](profil.md)). Seul
   le bureau peut faire passer un mineur à une date de naissance de majeur.
-- Les équipes liées à un compte (`user_teams`) sont une simple liste, sans
-  qualificatif de capacité (on ne distingue pas « joueur de telle équipe » de
-  « coach de telle équipe ») et ne sont **pas synchronisées** avec
-  `players.team_id` du référentiel.
+- **Chaque rôle porte ses équipes** : `user_teams` pour les équipes coachées
+  (rôle `coach`), `user_played_teams` pour les équipes jouées (rôle `joueur`),
+  deux listes indépendantes, **non synchronisées** avec `players.team_id` du
+  référentiel.
 - Pas de pagination ni d'export (volumétrie club, quelques centaines de
   comptes au maximum).
 - Le lien créé par le bureau n'est conservé nulle part en clair et aucune
@@ -482,4 +485,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-20
+2026-11-21

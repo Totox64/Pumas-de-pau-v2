@@ -23,7 +23,8 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.dlg__scope-label {
+.dlg__scope-label,
+.dlg__sub-label {
   font-size: 13px;
   font-weight: 600;
   color: var(--grey-700);
@@ -74,10 +75,43 @@
     border-radius: var(--radius-input);
   }
 }
-.dlg__officials {
+// Presences and officials panels.
+.dlg__panel {
   box-shadow: none;
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-input);
+}
+.dlg__attendance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.dlg__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dlg__stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dlg__days {
+  width: 96px;
+}
+.dlg__unit {
+  color: var(--grey-700);
+}
+.dlg__mode {
+  align-self: flex-start;
+}
+.dlg__sent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--grey-700);
 }
 .dlg__locked {
   margin: 0;
@@ -90,6 +124,9 @@
   margin: var(--space-2) 0 0;
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
+}
+.dlg__hint--flush {
+  margin: 0;
 }
 .dlg__hint--tight {
   margin: calc(-1 * var(--space-2)) 0 0;

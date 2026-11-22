@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+.tabs {
+  display: flex;
+  gap: var(--space-6);
+  border-bottom: 1px solid var(--grey-200);
+}
+.tabs__tab {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  box-sizing: border-box;
+  font-weight: 500;
+  color: var(--grey-700);
+  border-bottom: 3px solid transparent;
+  &--active {
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom-color: var(--pumas-gold);
+  }
+  &:focus-visible {
+    outline: var(--focus-ring);
+  }
+}
+.tabs__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pending);
+}
+// Phone: the tabs share the width.
+@media (max-width: 520px) {
+  .tabs {
+    gap: var(--space-4);
+  }
+  .tabs__tab {
+    flex: 1;
+    justify-content: center;
+  }
+}

@@ -9,7 +9,8 @@ une surface publique.
 
 ## Pourquoi
 Éviter de recréer, story après story, des silos de données pour les
-catégories/équipes/joueurs : le référentiel en est la **source unique**,
+catégories/équipes/fiches joueurs : le référentiel en est la **source unique**
+(l'effectif affiché ; les présences, elles, s'appuient sur les comptes, DT-064),
 réutilisée par la gestion d'équipe (US-006 à US-009) et par toute vitrine
 publique future. Répond à **US-002**, et porte le volet **cloisonnement
 d'accès** d'**US-010** (confidentialité des données de mineurs, RGPD) — durci
@@ -85,7 +86,7 @@ Une catégorie et une équipe peuvent aussi être référencées par un **compte
 
 ## Contrat d'API
 Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
-`apps/api/src/routes/referentiel.ts`, monté sous `basePath('/api')`.
+`apps/api/src/routes/reference-data.ts`, monté sous `basePath('/api')`.
 
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
@@ -112,7 +113,7 @@ tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
 Une catégorie ou une équipe encore référencée par un **compte** (catégorie de
-licence via `users.category_id`, équipes liées via `user_teams`) ne peut pas
+licence via `users.category_id`, équipes liées via `user_teams`, équipes jouées via `user_played_teams`) ne peut pas
 être supprimée : `DELETE /categories/:id` et `DELETE /teams/:id` renvoient
 `409 CONFLICT` dans ce cas, au même titre que pour les équipes/joueurs déjà
 rattachés (`CategoryRepository.countUsers`, `TeamRepository.countUsers`).
@@ -232,7 +233,7 @@ justifie.
   (besoin par défaut en officiels d'une équipe).
 - Contrat partagé : `libs/shared-contracts/src/lib/referentiel.ts`,
   `libs/shared-contracts/src/lib/birth-date.ts`.
-- Back : `apps/api/src/routes/referentiel.ts`, `apps/api/src/referentiel/`
+- Back : `apps/api/src/routes/reference-data.ts`, `apps/api/src/referentiel/`
   (`categories.ts`, `teams.ts`, `players.ts`), `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`).
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
@@ -244,4 +245,4 @@ justifie.
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 
 ## Dernière mise à jour
-2026-10-19
+2026-11-21

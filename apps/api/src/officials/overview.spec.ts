@@ -18,6 +18,7 @@ function user(
     categoryId: null,
     roles,
     teamIds: [],
+    playedTeamIds: [],
     diplomas,
     password: {} as UserRecord['password'],
     createdAt: '',

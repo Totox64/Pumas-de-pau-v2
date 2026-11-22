@@ -13,6 +13,7 @@ const PROFILE: ProfileDto = {
   roles: ['officiel', 'coach'],
   licenceNumber: 123456,
   category: { id: 'c1', name: 'Seniors' },
+  playedTeams: [],
   teams: [
     { id: 't1', name: 'Pumas 1' },
     { id: 't2', name: 'Pumas Softball' },
@@ -103,6 +104,40 @@ describe('ProfileClubInfo', () => {
     expect(byTestId(root, 'licence')?.textContent).toContain('123456');
   });
 
+  it('un coach joueur lit ses deux listes', () => {
+    const root = setup({
+      ...PROFILE,
+      roles: ['coach', 'joueur'],
+      playedTeams: [
+        { id: 't3', name: 'Seniors' },
+        { id: 't4', name: 'Softball' },
+      ],
+    });
+
+    expect(byTestId(root, 'teams')?.textContent).toContain(
+      'Pumas 1, Pumas Softball',
+    );
+    expect(byTestId(root, 'played-teams')?.textContent).toContain(
+      'Seniors, Softball',
+    );
+    expect(root.textContent).toContain('Équipes coachées');
+    expect(root.textContent).toContain('Équipes jouées');
+  });
+
+  it('sans le rôle, la ligne est absente', () => {
+    const root = setup({
+      ...PROFILE,
+      roles: ['joueur'],
+      playedTeams: [{ id: 't3', name: 'Seniors' }],
+    });
+
+    expect(root.textContent).not.toContain('Équipes coachées');
+    expect(byTestId(root, 'teams')).toBeNull();
+    expect(byTestId(root, 'played-teams')?.textContent).toContain('Seniors');
+    const coach = setup({ ...PROFILE, roles: ['coach'] });
+    expect(byTestId(coach, 'played-teams')).toBeNull();
+  });
+
   it('shows the defaults and hides the diplomas when there are none', () => {
     const root = setup(EMPTY);
 
@@ -111,7 +146,8 @@ describe('ProfileClubInfo', () => {
       'Aucun rôle attribué',
     );
     expect(byTestId(root, 'category')?.textContent).toContain('Non renseignée');
-    expect(byTestId(root, 'teams')?.textContent).toContain('Aucune équipe');
+    expect(byTestId(root, 'teams')).toBeNull();
+    expect(byTestId(root, 'played-teams')).toBeNull();
     expect(byTestId(root, 'licence')?.textContent).toContain('Non renseigné');
     expect(byTestId(root, 'diplomas')).toBeNull();
   });

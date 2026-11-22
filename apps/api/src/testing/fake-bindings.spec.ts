@@ -1,4 +1,5 @@
 import { FakeD1Database, FakeR2Bucket } from './fake-bindings';
+import { UPDATE_EVENT } from '../evenements/events';
 
 describe('FakeR2Bucket — écriture', () => {
   it('relit un put binaire par arrayBuffer et garde les semis texte', async () => {
@@ -118,7 +119,7 @@ describe('FakeD1Database (double unique users + liaisons + référentiel)', () =
 
 describe('FakeD1Database — events', () => {
   const INSERT_EVENT =
-    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+    'INSERT INTO events (id, team_id, type, title, starts_at, ends_at, meeting_at, location, notes, is_private, invite_lead_days, invite_at, invitees_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
   it('insère, lit par id, met à jour et supprime un événement', async () => {
     const db = new FakeD1Database();
@@ -135,6 +136,9 @@ describe('FakeD1Database — events', () => {
         null,
         null,
         0,
+        7,
+        '2026-09-19T13:00',
+        'team',
       )
       .run();
     const row = await db
@@ -144,9 +148,7 @@ describe('FakeD1Database — events', () => {
     expect(row?.type).toBe('match');
     expect(row?.created_at).toMatch(/Z$/);
     await db
-      .prepare(
-        "UPDATE events SET team_id = ?, type = ?, title = ?, starts_at = ?, ends_at = ?, meeting_at = ?, location = ?, notes = ?, is_private = ?, series_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-      )
+      .prepare(UPDATE_EVENT)
       .bind(
         't1',
         'entrainement',
@@ -158,6 +160,14 @@ describe('FakeD1Database — events', () => {
         'notes',
         1,
         null,
+        3,
+        '2026-09-23T13:00',
+        null,
+        null,
+        null,
+        null,
+        'team',
+        0,
         'e1',
       )
       .run();
@@ -169,6 +179,8 @@ describe('FakeD1Database — events', () => {
       type: 'entrainement',
       title: 'Titre',
       location: 'Nay',
+      invite_lead_days: 3,
+      invite_at: '2026-09-23T13:00',
     });
     await db.prepare('DELETE FROM events WHERE id = ?').bind('e1').run();
     expect(

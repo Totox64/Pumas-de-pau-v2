@@ -17,8 +17,16 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { hasRole } from '@pumas/shared-contracts';
 import { filter, map } from 'rxjs';
+import {
+  canSeeAttendanceRates as canSeeAttendanceRatesCheck,
+  canSeeEvents as canSeeEventsCheck,
+} from './core/auth/access';
 import { AuthService } from './core/auth/auth.service';
-import { orderedRoleLabels } from './core/auth/role-label';
+import {
+  orderedRoleLabels,
+  orderedRoles,
+  roleLabel,
+} from './core/auth/role-label';
 import { PageTitleStrategy } from './core/navigation/page-title.strategy';
 import { InstallationService } from './core/pwa/installation.service';
 import { AccountMenu } from './shared/account-menu/account-menu';
@@ -91,10 +99,17 @@ export class App {
     hasRole(this.auth.roles(), 'officiel-admin'),
   );
 
-  /**
-   * Events and shop screens: any role. Such an account lands on the events
-   * from `/` (DF-013).
-   */
+  /** Events screen: any role or a player child. Such an account lands on it from `/` (DF-013). */
+  protected readonly canSeeEvents = computed(() =>
+    canSeeEventsCheck(this.auth.currentUser()),
+  );
+
+  /** Attendance rates screen: coach, player or parent of a player child. */
+  protected readonly canSeeAttendanceRates = computed(() =>
+    canSeeAttendanceRatesCheck(this.auth.currentUser()),
+  );
+
+  /** Shop screen: any role (DF-018). */
   protected readonly hasAnyRole = computed(() => this.auth.roles().length > 0);
 
   /**
@@ -103,7 +118,7 @@ export class App {
    * without a role).
    */
   protected readonly hasNavigation = computed(
-    () => this.hasAnyRole() || this.isBureauAdmin() || this.isOfficialAdmin(),
+    () => this.canSeeEvents() || this.isBureauAdmin() || this.isOfficialAdmin(),
   );
 
   /** URL of the current page, updated after every navigation. */
@@ -167,7 +182,9 @@ export class App {
    * following ones go behind the "+N" chip (`hiddenRoleBadges`).
    */
   protected readonly visibleRoleBadges = computed(() =>
-    this.roleBadges().slice(0, MAX_VISIBLE_ROLE_BADGES),
+    orderedRoles(this.auth.roles())
+      .slice(0, MAX_VISIBLE_ROLE_BADGES)
+      .map((role) => ({ role, label: roleLabel(role) })),
   );
 
   /** Roles beyond the visible badges: count of the "+N" chip. */
