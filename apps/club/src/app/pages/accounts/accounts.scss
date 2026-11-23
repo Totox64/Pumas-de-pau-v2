@@ -182,13 +182,48 @@
     outline-offset: 2px;
   }
 }
-.accounts__role {
+// Roles on one line: the chips that do not fit are summarized by "+N". The
+// unused chips stay laid out (measured) but out of the flow and invisible.
+// `contain: inline-size`: the line adds nothing to the card or cell width,
+// so chips in the flow before the first measure cannot widen it.
+.accounts__roles {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  position: relative;
+  contain: inline-size;
+}
+// Fixed width, so the measured room does not depend on the roles shown.
+.accounts__table .accounts__roles {
+  width: 200px;
+}
+.accounts__role,
+.accounts__more-roles {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--font-label);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
+  &--hidden {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+.accounts__more-roles {
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  color: var(--grey-700);
+  cursor: default;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.accounts__role {
   text-transform: uppercase;
   &--bureau-admin {
     background: var(--black);

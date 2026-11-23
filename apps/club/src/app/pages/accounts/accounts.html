@@ -313,13 +313,26 @@
 <ng-template #roles let-a>
   @if (a.roles.length === 0) {
   <span class="accounts__no-role">Aucun rôle</span>
-  } @else {
-  <span class="accounts__chips">
-    @for (r of a.roles; track r) {
-    <span class="accounts__role" [class]="'accounts__role accounts__role--' + r"
+  } @else { @let ordered = orderedRoles(a.roles);
+  <span #roleBox class="accounts__roles" data-testid="account-roles">
+    @let shownCount = shownRoleCount(roleBox, ordered.length); @for (r of
+    ordered; track r; let i = $index) {
+    <span
+      class="accounts__role"
+      [class]="'accounts__role--' + r"
+      [class.accounts__role--hidden]="i >= shownCount"
       >{{ roleLabel(r) }}</span
     >
-    }
+    } @let hidden = ordered.slice(shownCount);
+    <span
+      class="accounts__more-roles"
+      [class.accounts__more-roles--hidden]="hidden.length === 0"
+      [matTooltip]="hiddenRolesText(hidden)"
+      [matTooltipDisabled]="hidden.length === 0"
+      [attr.tabindex]="hidden.length ? 0 : null"
+      [attr.aria-label]="hidden.length ? moreRolesLabel(hidden) : null"
+      >+{{ hidden.length }}</span
+    >
   </span>
   }
 </ng-template>
