@@ -38,9 +38,11 @@
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
 }
+// 12 px side padding: with the roles on one line, the table still fits
+// at 1200 px (16 px would make it overflow).
 .accounts__table th {
   text-align: left;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   background: var(--grey-50);
   border-bottom: 1px solid var(--grey-200);
   font-family: var(--font-label);
@@ -51,7 +53,7 @@
   color: var(--grey-700);
 }
 .accounts__table td {
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-3);
   border-bottom: 1px solid var(--grey-50);
   vertical-align: middle;
 }
@@ -194,8 +196,10 @@
   contain: inline-size;
 }
 // Fixed width, so the measured room does not depend on the roles shown.
+// 160 px: the widest first role ("Admin officiels") holds with its "+N",
+// and the table still fits at 1200 px.
 .accounts__table .accounts__roles {
-  width: 200px;
+  width: 160px;
 }
 .accounts__role,
 .accounts__more-roles {
