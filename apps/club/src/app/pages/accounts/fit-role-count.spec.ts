@@ -25,6 +25,11 @@ describe('fitRoleCount', () => {
     expect(fitRoleCount({ chips, more: 20, available: 240, gap: 4 })).toBe(2);
   });
 
+  it('tient avec « +N », au pixel près', () => {
+    // k=3: 260 + 12 + 20 = 292 > 238; k=2: 210 + 8 + 20 = 238
+    expect(fitRoleCount({ chips, more: 20, available: 238, gap: 4 })).toBe(2);
+  });
+
   it('seul le 1er tient avec « +N »', () => {
     expect(fitRoleCount({ chips, more: 20, available: 100, gap: 4 })).toBe(1);
   });

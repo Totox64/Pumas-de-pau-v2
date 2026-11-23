@@ -594,8 +594,11 @@ describe('Comptes (page bureau-admin)', () => {
     const [shortEl, longEl] = chips.map((c) => c.nativeElement as HTMLElement);
     expect(shortEl.hasAttribute('tabindex')).toBe(false);
     expect(shortEl.hasAttribute('aria-label')).toBe(false);
+    expect(shortEl.hasAttribute('role')).toBe(false);
     expect(longEl.getAttribute('tabindex')).toBe('0');
     expect(longEl.getAttribute('aria-label')).toBe(LONG_TEAM_NAME);
+    // A generic span cannot be named (ARIA 1.2): the label needs a role.
+    expect(longEl.getAttribute('role')).toBe('img');
     expect(longEl.hasAttribute('aria-describedby')).toBe(false);
   });
 
@@ -1005,6 +1008,7 @@ describe('Comptes — rôles sur une ligne', () => {
     expect(el.classList).toContain('accounts__more-roles--hidden');
     expect(el.hasAttribute('tabindex')).toBe(false);
     expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(el.hasAttribute('role')).toBe(false);
     expect(chip.injector.get(MatTooltip).disabled).toBe(true);
   }
   function expectMore(
@@ -1019,6 +1023,7 @@ describe('Comptes — rôles sur une ligne', () => {
     expect(el.textContent?.trim()).toBe(text);
     expect(el.getAttribute('tabindex')).toBe('0');
     expect(el.getAttribute('aria-label')).toBe(label);
+    expect(el.getAttribute('role')).toBe('img');
     const matTooltip = chip.injector.get(MatTooltip);
     expect(matTooltip.disabled).toBe(false);
     expect(matTooltip.message).toBe(tooltip);

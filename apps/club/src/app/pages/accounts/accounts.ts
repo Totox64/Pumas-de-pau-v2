@@ -154,11 +154,12 @@ export class Accounts implements OnInit {
    * full-name tooltip, and a tab stop so the keyboard can show it. A tooltip
    * repeating a visible name would be noise. A cut chip's aria-label equals
    * its tooltip, so the CDK adds no `aria-describedby` repeating the name;
-   * screen readers read the full name either way. The chip never shrinks
-   * below its own width (`flex-shrink: 0`), so the cut depends on its
-   * `max-width`, its text and the font: re-measured when the chip list or
-   * the team names change (raw ids are shown until the teams are loaded) and
-   * when the web font replaces the fallback one (`font-display: swap`).
+   * screen readers read the full name either way. The label comes with
+   * `role="img"`: a generic span cannot be named (ARIA 1.2). The chip never
+   * shrinks below its own width (`flex-shrink: 0`), so the cut depends on
+   * its `max-width`, its text and the font: re-measured when the chip list
+   * or the team names change (raw ids are shown until the teams are loaded)
+   * and when the web font replaces the fallback one (`font-display: swap`).
    */
   protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
     new Set(),
@@ -481,9 +482,9 @@ export class Accounts implements OnInit {
     return hidden.map(roleLabel).join(', ');
   }
 
-  /** Accessible name of the "+N" chip; the tooltip, exposed as its
-   * description, gives the list (not repeated here, or it would be read
-   * twice). */
+  /** Accessible name of the "+N" chip (with `role="img"`, a generic span
+   * cannot be named); the tooltip, exposed as its description, gives the
+   * list (not repeated here, or it would be read twice). */
   protected moreRolesLabel(hidden: readonly Role[]): string {
     return hidden.length === 1
       ? '1 autre rôle'

@@ -302,6 +302,7 @@
       [matTooltip]="name"
       [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
       [attr.tabindex]="cutTeamChips().has(teamChip) ? 0 : null"
+      [attr.role]="cutTeamChips().has(teamChip) ? 'img' : null"
       [attr.aria-label]="cutTeamChips().has(teamChip) ? name : null"
       >{{ name }}</span
     >
@@ -330,6 +331,7 @@
       [matTooltip]="hiddenRolesText(hidden)"
       [matTooltipDisabled]="hidden.length === 0"
       [attr.tabindex]="hidden.length ? 0 : null"
+      [attr.role]="hidden.length ? 'img' : null"
       [attr.aria-label]="hidden.length ? moreRolesLabel(hidden) : null"
       >+{{ hidden.length }}</span
     >
