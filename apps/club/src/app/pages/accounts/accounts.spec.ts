@@ -594,8 +594,11 @@ describe('Comptes (page bureau-admin)', () => {
     const [shortEl, longEl] = chips.map((c) => c.nativeElement as HTMLElement);
     expect(shortEl.hasAttribute('tabindex')).toBe(false);
     expect(shortEl.hasAttribute('aria-label')).toBe(false);
+    expect(shortEl.hasAttribute('role')).toBe(false);
     expect(longEl.getAttribute('tabindex')).toBe('0');
     expect(longEl.getAttribute('aria-label')).toBe(LONG_TEAM_NAME);
+    // A generic span cannot be named (ARIA 1.2): the label needs a role.
+    expect(longEl.getAttribute('role')).toBe('img');
     expect(longEl.hasAttribute('aria-describedby')).toBe(false);
   });
 
@@ -939,5 +942,203 @@ describe('Comptes — mineurs non reliés et comptes sans accès', () => {
     );
     expect(el.textContent).toContain('Lacoste');
     expect(alertedRows(el)).toEqual(['Lacoste']);
+  });
+});
+
+/** jsdom does not lay out: a role line (`.accounts__roles`) is `boxWidth`
+ * wide, any other element `charWidth` per char of its text. The gap read
+ * from the computed style is 0 in jsdom. */
+function mockRoleLayout(boxWidth: number) {
+  onTestFinished(() => vi.restoreAllMocks());
+  const layout = { boxWidth, charWidth: 10 };
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      const width = this.classList.contains('accounts__roles')
+        ? layout.boxWidth
+        : (this.textContent ?? '').trim().length * layout.charWidth;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: width,
+        bottom: 0,
+        width,
+        height: 0,
+        toJSON: () => ({}),
+      };
+    },
+  );
+  return layout;
+}
+
+describe('Comptes — rôles sur une ligne', () => {
+  /** Roles in API order; display order: Bureau (60), Admin officiels (150),
+   * Coach (50), Officiel (80); "+N" is 20 wide. */
+  const FOUR = A({
+    roles: ['officiel', 'coach', 'officiel-admin', 'bureau-admin'],
+  });
+  const shown = (el: HTMLElement) =>
+    Array.from(
+      el.querySelectorAll(
+        '[data-testid="account-roles"] .accounts__role:not(.accounts__role--hidden)',
+      ),
+    ).map((c) => c.textContent?.trim());
+  const more = (fixture: ReturnType<typeof setup>['fixture']) =>
+    fixture.debugElement.query(
+      By.css('[data-testid="account-roles"] .accounts__more-roles'),
+    );
+  async function render(
+    accounts: AccountDto[],
+    options: { cards?: boolean } = {},
+    open = vi.fn(),
+  ) {
+    const ctx = setup(open, {}, { accounts, ...options });
+    await ctx.fixture.whenStable();
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  async function settle(fixture: ReturnType<typeof setup>['fixture']) {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+  function expectNoMore(fixture: ReturnType<typeof setup>['fixture']) {
+    const chip = more(fixture);
+    const el = chip.nativeElement as HTMLElement;
+    expect(el.classList).toContain('accounts__more-roles--hidden');
+    expect(el.hasAttribute('tabindex')).toBe(false);
+    expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(el.hasAttribute('role')).toBe(false);
+    expect(chip.injector.get(MatTooltip).disabled).toBe(true);
+  }
+  function expectMore(
+    fixture: ReturnType<typeof setup>['fixture'],
+    text: string,
+    label: string,
+    tooltip: string,
+  ) {
+    const chip = more(fixture);
+    const el = chip.nativeElement as HTMLElement;
+    expect(el.classList).not.toContain('accounts__more-roles--hidden');
+    expect(el.textContent?.trim()).toBe(text);
+    expect(el.getAttribute('tabindex')).toBe('0');
+    expect(el.getAttribute('aria-label')).toBe(label);
+    expect(el.getAttribute('role')).toBe('img');
+    const matTooltip = chip.injector.get(MatTooltip);
+    expect(matTooltip.disabled).toBe(false);
+    expect(matTooltip.message).toBe(tooltip);
+  }
+
+  it('rôles dans l’ordre d’affichage, pas celui de l’API', async () => {
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toEqual([
+      'Bureau',
+      'Admin officiels',
+      'Coach',
+      'Officiel',
+    ]);
+    expectNoMore(fixture);
+  });
+
+  it('tous les rôles tiennent : pas de « +N »', async () => {
+    mockRoleLayout(400);
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toHaveLength(4);
+    expectNoMore(fixture);
+  });
+
+  it('« +N » résume les rôles qui ne tiennent pas', async () => {
+    mockRoleLayout(240);
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toEqual(['Bureau', 'Admin officiels']);
+    expectMore(fixture, '+2', '2 autres rôles', 'Coach, Officiel');
+    const hidden = Array.from(
+      el.querySelectorAll('.accounts__role.accounts__role--hidden'),
+    ).map((c) => c.textContent?.trim());
+    expect(hidden).toEqual(['Coach', 'Officiel']);
+  });
+
+  it('seul le 1er tient : Bureau + « +3 »', async () => {
+    mockRoleLayout(100);
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toEqual(['Bureau']);
+    expectMore(
+      fixture,
+      '+3',
+      '3 autres rôles',
+      'Admin officiels, Coach, Officiel',
+    );
+  });
+
+  it('le 1er rôle reste affiché même si la place manque', async () => {
+    mockRoleLayout(30);
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toEqual(['Bureau']);
+    expect(more(fixture).nativeElement.textContent.trim()).toBe('+3');
+  });
+
+  it('« +1 » : aria-label au singulier', async () => {
+    mockRoleLayout(100);
+    const { fixture, el } = await render([
+      A({ roles: ['coach', 'bureau-admin'] }),
+    ]);
+    expect(shown(el)).toEqual(['Bureau']);
+    expectMore(fixture, '+1', '1 autre rôle', 'Coach');
+  });
+
+  it('même règle dans les cartes', async () => {
+    mockRoleLayout(240);
+    const { fixture, el } = await render([FOUR], { cards: true });
+    expect(el.querySelector('.accounts__card')).toBeTruthy();
+    expect(el.querySelector('.accounts__table')).toBeNull();
+    expect(shown(el)).toEqual(['Bureau', 'Admin officiels']);
+    expectMore(fixture, '+2', '2 autres rôles', 'Coach, Officiel');
+  });
+
+  it('mesure refaite quand la fenêtre change de largeur', async () => {
+    const layout = mockRoleLayout(240);
+    const { fixture, el } = await render([FOUR], { cards: true });
+    expect(shown(el)).toHaveLength(2);
+    layout.boxWidth = 400;
+    window.dispatchEvent(new Event('resize'));
+    await settle(fixture);
+    expect(shown(el)).toHaveLength(4);
+    expectNoMore(fixture);
+  });
+
+  it('mesure refaite quand la police web arrive', async () => {
+    const layout = mockRoleLayout(240);
+    const fontLoaded = mockFontLoading();
+    const { fixture, el } = await render([FOUR]);
+    expect(shown(el)).toHaveLength(2);
+    // Narrower web font: 170 wide in all, fits in 240.
+    layout.charWidth = 5;
+    fontLoaded();
+    await settle(fixture);
+    expect(shown(el)).toHaveLength(4);
+    expectNoMore(fixture);
+  });
+
+  it('mesure refaite après édition des rôles du compte', async () => {
+    mockRoleLayout(240);
+    const closed = new Subject<unknown>();
+    const open = vi.fn().mockReturnValue(editDialogRef(closed));
+    const coach = A({ roles: ['coach'] });
+    const { fixture, el } = await render([coach], {}, open);
+    expect(shown(el)).toEqual(['Coach']);
+    expectNoMore(fixture);
+    fixture.componentInstance['openEdit'](coach);
+    closed.next({ kind: 'updated', account: { ...coach, roles: FOUR.roles } });
+    await settle(fixture);
+    expect(shown(el)).toEqual(['Bureau', 'Admin officiels']);
+    expectMore(fixture, '+2', '2 autres rôles', 'Coach, Officiel');
+  });
+
+  it('« Aucun rôle » inchangé', async () => {
+    const { el } = await render([A({ roles: [] })]);
+    expect(el.querySelector('.accounts__no-role')?.textContent?.trim()).toBe(
+      'Aucun rôle',
+    );
+    expect(el.querySelector('.accounts__roles')).toBeNull();
   });
 });

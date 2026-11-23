@@ -151,18 +151,32 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   `AccountFilter` du contrat partagé), `sortAccounts` (tri par
   colonne avec repli sur le nom).
 - `pages/accounts/` : la page `Accounts` (route `/comptes`, `canActivate:
-  [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px (il
-  demande ~1130 px) et **cartes** en dessous, en grille auto-remplie de
-  colonnes d'au moins 340 px (`BreakpointObserver`), avec recherche, chips
-  de filtre par rôle et tri par en-tête cliquable (inversion du sens au
+  [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px
+  (cellules à 12 px de marge horizontale pour tenir dans la largeur `wide`
+  d'`app-page`, 1180 px, DT-041) et **cartes** en dessous, en grille
+  auto-remplie de colonnes d'au moins 340 px (`BreakpointObserver`), avec
+  recherche, chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
   second clic sur la même colonne, flèche de sens et `aria-sort` sur
   l'en-tête trié) ; en cartes, une barre de tri au-dessus de la grille
   (chips de clé : nom, prénom, naissance, âge, licence ; bouton de sens)
   porte le même état de tri, un nouveau clic sur la clé active la laissant
   sélectionnée (`keepChipSelected`) ; chaque ligne/carte signale
-  visuellement le compte courant (« Vous »). L'en-tête est un `app-page`
-  (DT-041, voir [`theme-club.md`](theme-club.md)) : fil d'Ariane « Bureau
-  admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
+  visuellement le compte courant (« Vous »). Les **rôles** d'un compte tiennent
+  sur **une seule ligne** (gabarit `#roles` commun au tableau et aux cartes),
+  dans l'ordre d'affichage `ROLE_DISPLAY_ORDER` (Bureau, Admin officiels,
+  Coach, Officiel, Joueur) et non celui de l'API : autant de pastilles que la
+  ligne en contient (le premier rôle est toujours affiché, une pastille ne se
+  coupe jamais), les autres sont résumés par une pastille neutre « +N ». Elle
+  est focusable au clavier et son infobulle (`matTooltip`) liste les rôles
+  masqués (« Coach, Officiel ») ; son `aria-label` donne le nombre (« 2 autres
+  rôles »). La décision vient de la fonction pure `fitRoleCount`
+  (`pages/accounts/fit-role-count.ts`, à partir des largeurs) ; le composant
+  mesure dans un `afterRenderEffect` et re-mesure quand la liste affichée change,
+  quand la police web arrive et au redimensionnement de la fenêtre (les
+  pastilles inutilisées restent rendues, hors flux et invisibles, pour rester
+  mesurables). La zone des rôles du tableau est large de 160 px. L'en-tête
+  est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : fil
+  d'Ariane « Bureau admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
   chargement, nom du paramètre `ACCOUNT_FILTER_QUERY_PARAM` (`'filtre'`),
   valeur validée par la garde `isAccountFilter` de `@pumas/shared-contracts`
@@ -475,7 +489,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
 - Front : `apps/club/src/app/core/auth/role.guard.ts`,
   `apps/club/src/app/core/accounts/` (`accounts.service.ts`,
   `account-filters.ts`), `apps/club/src/app/pages/accounts/` (`accounts.ts`,
-  `account-edit-dialog.ts`, `account-family.ts`,
+  `fit-role-count.ts`, `account-edit-dialog.ts`, `account-family.ts`,
   `account-family-confirmations.ts`, `account-delete-confirmation.ts`,
   `password-reset-link-dialog.ts`), `apps/club/src/app/shared/dialog/`
   (`dialog-frame.ts`, `dialog-action.ts`),
@@ -485,4 +499,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-23

@@ -31,11 +31,16 @@ import {
   type AccountDto,
   type AccountFilter,
   type CategoryDto,
+  type Role,
   type TeamDto,
 } from '@pumas/shared-contracts';
-import { EMPTY, from, map } from 'rxjs';
+import { EMPTY, type Observable, from, fromEvent, map, scan } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { ROLE_LABELS, roleLabel } from '../../core/auth/role-label';
+import {
+  ROLE_LABELS,
+  orderedRoles,
+  roleLabel,
+} from '../../core/auth/role-label';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { AccountsService } from '../../core/accounts/accounts.service';
 import {
@@ -58,6 +63,7 @@ import {
   type AccountEditDialogData,
   type AccountEditDialogResult,
 } from './account-edit-dialog';
+import { fitRoleCount, type RoleFitWidths } from './fit-role-count';
 
 /**
  * Filter chip labels. Exhaustive: a new role in `ROLES` does not compile
@@ -76,8 +82,10 @@ const FILTER_LABELS: Record<AccountFilter, string> = {
  * (desktop table, mobile cards, design screens 02/06), header sorting,
  * search, role filters (preselectable via `?filtre=`, e.g. `sans-role` from
  * the "new account" notification); edit and delete through a **row dialog**;
- * a Diplômes column after Rôles. A "Mot de passe oublié" tag marks the
- * accounts with a pending reset request (DF-020).
+ * a Diplômes column after Rôles. The roles of an account hold on one line,
+ * in display order, the ones that do not fit summarized by a "+N" chip.
+ * A "Mot de passe oublié" tag marks the accounts with a pending reset
+ * request (DF-020).
  */
 @Component({
   selector: 'app-accounts',
@@ -123,6 +131,17 @@ export class Accounts implements OnInit {
   private readonly teamChips =
     viewChildren<ElementRef<HTMLElement>>('teamChip');
 
+  private readonly roleBoxes = viewChildren<ElementRef<HTMLElement>>('roleBox');
+
+  /** Count of window resizes, followed so that a card resized with the
+   * window is measured again. */
+  private readonly resizeCount = toSignal(
+    windowResizes(inject(DOCUMENT).defaultView).pipe(
+      scan((count) => count + 1, 0),
+    ),
+    { initialValue: 0 },
+  );
+
   /** True once the web fonts are loaded (stays false in jsdom, which has no
    * `document.fonts`). */
   private readonly fontsLoaded = toSignal(
@@ -135,18 +154,50 @@ export class Accounts implements OnInit {
    * full-name tooltip, and a tab stop so the keyboard can show it. A tooltip
    * repeating a visible name would be noise. A cut chip's aria-label equals
    * its tooltip, so the CDK adds no `aria-describedby` repeating the name;
-   * screen readers read the full name either way. The chip never shrinks
-   * below its own width (`flex-shrink: 0`), so the cut depends on its
-   * `max-width`, its text and the font: re-measured when the chip list or
-   * the team names change (raw ids are shown until the teams are loaded) and
-   * when the web font replaces the fallback one (`font-display: swap`).
+   * screen readers read the full name either way. The label comes with
+   * `role="img"`: a generic span cannot be named (ARIA 1.2). The chip never
+   * shrinks below its own width (`flex-shrink: 0`), so the cut depends on
+   * its `max-width`, its text and the font: re-measured when the chip list
+   * or the team names change (raw ids are shown until the teams are loaded)
+   * and when the web font replaces the fallback one (`font-display: swap`).
    */
   protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
     new Set(),
     { equal: sameElements },
   );
 
+  /**
+   * Number of roles shown on each role line (`#roleBox`, table and cards):
+   * as many as fit, in display order, with a "+N" chip for the others
+   * (`fitRoleCount`). Every role chip and the "+N" chip are always rendered,
+   * the unused ones out of the flow and invisible but still laid out, so
+   * their widths stay measurable; the measure and its correction happen in
+   * the same render pass, without flicker. The line width does not depend on
+   * what is shown (fixed width in the table, card width in a card), otherwise
+   * hiding a role would shrink it and skew the next measure. Measured again
+   * when the shown accounts change (an edited account keeps its line), when
+   * the web font arrives and when the window is resized.
+   */
+  protected readonly roleFits = signal<ReadonlyMap<HTMLElement, number>>(
+    new Map(),
+    { equal: sameCounts },
+  );
+
   constructor() {
+    afterRenderEffect({
+      earlyRead: () => {
+        this.visible();
+        this.fontsLoaded();
+        this.resizeCount();
+        return new Map(
+          this.roleBoxes().map(({ nativeElement: box }) => [
+            box,
+            fitRoleCount(measureRoleBox(box)),
+          ]),
+        );
+      },
+      write: (fits) => this.roleFits.set(fits()),
+    });
     afterRenderEffect({
       earlyRead: () => {
         // Tracked: the chip texts change when the team names arrive, their
@@ -419,6 +470,26 @@ export class Accounts implements OnInit {
   }
 
   protected readonly roleLabel = roleLabel;
+  protected readonly orderedRoles = orderedRoles;
+
+  /** Roles shown on a line; all of them before its first measure. */
+  protected shownRoleCount(box: HTMLElement, total: number): number {
+    return this.roleFits().get(box) ?? total;
+  }
+
+  /** Tooltip of the "+N" chip: the hidden roles, in display order. */
+  protected hiddenRolesText(hidden: readonly Role[]): string {
+    return hidden.map(roleLabel).join(', ');
+  }
+
+  /** Accessible name of the "+N" chip (with `role="img"`, a generic span
+   * cannot be named); the tooltip, exposed as its description, gives the
+   * list (not repeated here, or it would be read twice). */
+  protected moreRolesLabel(hidden: readonly Role[]): string {
+    return hidden.length === 1
+      ? '1 autre rôle'
+      : `${hidden.length} autres rôles`;
+  }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
     if (this.sortKey() !== key) return null;
@@ -437,4 +508,26 @@ function sameElements(
   b: ReadonlySet<HTMLElement>,
 ): boolean {
   return a.size === b.size && [...a].every((element) => b.has(element));
+}
+
+function windowResizes(view: Window | null): Observable<Event> {
+  return view ? fromEvent(view, 'resize') : EMPTY;
+}
+
+function sameCounts(
+  a: ReadonlyMap<HTMLElement, number>,
+  b: ReadonlyMap<HTMLElement, number>,
+): boolean {
+  return a.size === b.size && [...a].every(([box, n]) => b.get(box) === n);
+}
+
+/** Widths of a role line, its chips in display order (DOM order). */
+function measureRoleBox(box: HTMLElement): RoleFitWidths {
+  const width = (el: Element | null) => el?.getBoundingClientRect().width ?? 0;
+  return {
+    chips: Array.from(box.querySelectorAll('.accounts__role'), width),
+    more: width(box.querySelector('.accounts__more-roles')),
+    available: width(box),
+    gap: parseFloat(getComputedStyle(box).columnGap) || 0,
+  };
 }

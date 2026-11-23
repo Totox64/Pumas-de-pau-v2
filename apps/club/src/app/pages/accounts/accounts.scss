@@ -38,9 +38,11 @@
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
 }
+// 12 px side padding: with the roles on one line, the table still fits
+// at 1200 px (16 px would make it overflow).
 .accounts__table th {
   text-align: left;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   background: var(--grey-50);
   border-bottom: 1px solid var(--grey-200);
   font-family: var(--font-label);
@@ -51,7 +53,7 @@
   color: var(--grey-700);
 }
 .accounts__table td {
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-3);
   border-bottom: 1px solid var(--grey-50);
   vertical-align: middle;
 }
@@ -182,13 +184,50 @@
     outline-offset: 2px;
   }
 }
-.accounts__role {
+// Roles on one line: the chips that do not fit are summarized by "+N". The
+// unused chips stay laid out (measured) but out of the flow and invisible.
+// `contain: inline-size`: the line adds nothing to the card or cell width,
+// so chips in the flow before the first measure cannot widen it.
+.accounts__roles {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  position: relative;
+  contain: inline-size;
+}
+// Fixed width, so the measured room does not depend on the roles shown.
+// 160 px: the widest first role ("Admin officiels") holds with its "+N",
+// and the table still fits at 1200 px.
+.accounts__table .accounts__roles {
+  width: 160px;
+}
+.accounts__role,
+.accounts__more-roles {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--font-label);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
+  &--hidden {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+.accounts__more-roles {
+  background: var(--grey-50);
+  border: 1px solid var(--grey-200);
+  color: var(--grey-700);
+  cursor: default;
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+.accounts__role {
   text-transform: uppercase;
   &--bureau-admin {
     background: var(--black);
