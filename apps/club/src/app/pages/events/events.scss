@@ -94,6 +94,9 @@
   flex: 1;
   // Tablet widths: keep a segmented control, not a 600 px wide bar.
   max-width: 320px;
+  // Material's `overflow: hidden` drops the automatic minimum to 0: never
+  // narrower than its labels, the counters give way instead.
+  min-width: max-content;
   mat-button-toggle {
     flex: 1;
   }
@@ -129,6 +132,18 @@
 // Bottom space reserve in compact: the last card is not hidden by the fixed FAB.
 .ev--compact {
   padding-bottom: calc(var(--space-4) + 52px);
+}
+// Counters ("À répondre · n", "À valider · n") grouped: in the compact
+// one-line bar, the group shrinks (down to its widest counter) and stacks them
+// instead of overflowing.
+.ev__counters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.ev__actions--compact .ev__counters {
+  justify-content: flex-end;
 }
 // "À répondre · n" counter preceding the ⋮ (official): same pill shape as the
 // status badges, with a gold border (charter §E).

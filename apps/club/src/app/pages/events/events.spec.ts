@@ -1235,6 +1235,23 @@ describe('officiel-admin — « À valider »', () => {
     ).toContain('À valider · 1');
   });
 
+  it('les compteurs « À répondre » et « À valider » sont regroupés (empilables sans déborder)', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel', 'officiel-admin'],
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    const group = el.querySelector('[data-testid="counters"]');
+    expect(
+      group?.querySelector('[data-testid="status-counter"]'),
+    ).toBeInstanceOf(HTMLElement);
+    expect(
+      group?.querySelector('[data-testid="pending-counter"]'),
+    ).toBeInstanceOf(HTMLElement);
+  });
+
   it('un coach ne voit pas le compteur', () => {
     const { http, el, fixture } = setup({ roles: ['coach'] });
     http
@@ -1242,6 +1259,8 @@ describe('officiel-admin — « À valider »', () => {
       .flush({ events: [pending] });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="pending-counter"]')).toBeNull();
+    // No empty counters group left in the bar.
+    expect(el.querySelector('[data-testid="counters"]')).toBeNull();
   });
 });
 
