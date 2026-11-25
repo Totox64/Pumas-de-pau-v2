@@ -9,7 +9,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs';
 import {
   EVENT_TABS,
-  attendanceStatus,
   dateOf,
   eventLabel,
   formatDayFull,
@@ -19,6 +18,7 @@ import {
   typeLabel,
 } from '@pumas/shared-contracts';
 import type {
+  AttendanceResponse,
   EventAttendanceSummaryDto,
   EventListItemDto,
   EventTab,
@@ -32,14 +32,13 @@ import {
   DialogNote,
   DialogTabs,
 } from '../../shared/dialog/dialog-frame';
-import {
-  PENDING_ICON,
-  myStatus,
-} from '../../shared/officials/officials-display';
+import { PENDING_ICON } from '../../shared/officials/officials-display';
 import { TabBar, type TabItem } from '../../shared/tabs/tab-bar';
 import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
+import { EventDetailReplies } from './event-detail-replies';
 import { EventOfficialsTab } from './event-officials-tab';
+import { eventReplies } from './event-replies';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
@@ -69,8 +68,10 @@ let nextId = 0;
  * pending, then short date and hours), then
  * up to three tabs: Détail always, Présences when the reader has it
  * (`attendance.tab`), Officiels on a match whose officials the reader sees
- * (`officials !== null`). Each of the last two tabs loads its content when it
- * first opens, then is kept.
+ * (`officials !== null`). The reader's answers (attendance, children,
+ * officiating) sit at the top of Détail, which carries the « to answer » dot;
+ * the other two tabs hold no answer. Each of them loads its content when it
+ * first opens, then is kept, and receives the answers given in Détail.
  * The bar keeps Close, Edit and Delete on every tab; Lock / Unlock and Edit
  * requirement, read on the officials tab, only show under it.
  */
@@ -81,6 +82,7 @@ let nextId = 0;
     DialogNote,
     DialogTabs,
     EventAttendanceTab,
+    EventDetailReplies,
     EventOfficialsTab,
     MatIconModule,
     TabBar,
@@ -125,6 +127,15 @@ export class EventConsultationDialog {
     this.data.item.attendance,
   );
 
+  /** Reply blocks of the Détail tab. */
+  protected readonly replies = computed(() =>
+    eventReplies(
+      this.attendance(),
+      this.matchEvent ? this.officials() : null,
+      this.event.type,
+    ),
+  );
+
   protected readonly available: readonly EventTab[] = EVENT_TABS.filter(
     (key) =>
       key === 'detail' ||
@@ -141,21 +152,13 @@ export class EventConsultationDialog {
       key,
       label: TAB_LABELS[key],
       dot:
-        key === 'presences'
-          ? attendanceStatus(this.attendance()) === 'to-answer'
+        key === 'detail'
+          ? this.replies().some((r) => r.toAnswer)
           : key === 'officiels'
-            ? this.officialsAwaited()
+            ? this.isOfficialsAdmin && this.headerPending()
             : false,
     })),
   );
-  /** The reader's officials answer is awaited, or the admin's validation. */
-  private readonly officialsAwaited = computed(() => {
-    const s = this.officials();
-    if (!s) return false;
-    return (
-      myStatus(s) === 'to-answer' || (this.isOfficialsAdmin && !s.validated)
-    );
-  });
 
   /** Locked match: Delete carries the reason. */
   private readonly locked = computed(
@@ -177,6 +180,7 @@ export class EventConsultationDialog {
   });
 
   private readonly officialsTab = viewChild(EventOfficialsTab);
+  private readonly attendanceTab = viewChild(EventAttendanceTab);
   /** The officials tab, while it is the active one. */
   protected readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
@@ -244,6 +248,27 @@ export class EventConsultationDialog {
     this.tab.set(tab);
     if (tab === 'presences') this.presencesOpened.set(true);
     if (tab === 'officiels') this.officialsOpened.set(true);
+  }
+
+  /** An attendance answer given in Détail: pushed into the opened tab. */
+  protected attendanceAnswered(r: AttendanceResponse): void {
+    this.attendance.set(r.summary);
+    this.attendanceTab()?.sync(r);
+  }
+
+  /** An officials answer given in Détail: pushed into the opened tab. */
+  protected officialsAnswered(summary: MatchOfficialsSummaryDto): void {
+    this.officials.set(summary);
+    this.officialsTab()?.sync(summary);
+  }
+
+  /** The event re-read after a refusal: the opened tabs read their data again. */
+  protected eventReloaded(item: EventListItemDto): void {
+    this.attendance.set(item.attendance);
+    this.officials.set(item.officials);
+    this.attendanceTab()?.reload();
+    // Without officials the tab unmounts: nothing to read.
+    if (item.officials) this.officialsTab()?.reload();
   }
 
   protected markChanged(): void {

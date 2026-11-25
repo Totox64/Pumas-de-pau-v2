@@ -431,7 +431,7 @@ describe('EventConsultationDialog — onglets', () => {
     http.expectNone('/api/events/e1/officiels');
   });
 
-  it('un point signale la réponse attendue de chaque onglet', () => {
+  it('pastille sur Détail quand une réponse est attendue, pas sur Présences ni Officiels', () => {
     const both = setup({
       item: {
         ...MATCH,
@@ -439,7 +439,18 @@ describe('EventConsultationDialog — onglets', () => {
         officials: { ...SUMMARY, mine: MINE },
       },
     });
-    expect(dottedTabs(both.el)).toEqual(['presences', 'officiels']);
+    expect(dottedTabs(both.el)).toEqual(['detail']);
+
+    const answered = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    expect(dottedTabs(answered.el)).toEqual(['detail']);
+    choice(answered.el, 'attendance-me', 'present')!.click();
+    answered.http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    answered.fixture.detectChanges();
+    expect(dottedTabs(answered.el)).toEqual([]);
 
     const none = setup({
       item: {
@@ -452,12 +463,17 @@ describe('EventConsultationDialog — onglets', () => {
       },
     });
     expect(dottedTabs(none.el)).toEqual([]);
+  });
 
+  it('admin officiels, volet à valider : pastille sur Officiels seulement, pas de bloc Mon officiat', () => {
     const pending = { ...SUMMARY, validated: false };
     const admin = setup({ item: { ...MATCH, officials: pending } }, null, [
       'officiel-admin',
     ]);
     expect(dottedTabs(admin.el)).toEqual(['officiels']);
+    expect(
+      admin.el.querySelector('[data-testid="reply-officials"]'),
+    ).toBeNull();
     const coach = setup(
       { item: { ...MATCH, editable: true, officials: pending } },
       null,
@@ -673,5 +689,209 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
         { status: 404, statusText: 'Not Found' },
       );
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+});
+
+const ME = { userId: 'me', firstName: 'Moi', lastName: 'Joueur' };
+const ATTENDANCE_DTO = {
+  invitation: plannedInvitation('2026-09-26T14:00'),
+  invitees: [{ ...ME, status: null }],
+  answers: [{ ...ME, self: true, status: null, canAnswer: true }],
+  coach: null,
+};
+const ATTENDANCE_ANSWERED = {
+  attendance: {
+    ...ATTENDANCE_DTO,
+    invitees: [{ ...ME, status: 'present' as const }],
+    answers: [
+      { ...ME, self: true, status: 'present' as const, canAnswer: true },
+    ],
+  },
+  summary: ANSWERED,
+};
+const PLAYER_OFFICIAL: EventListItemDto = {
+  ...MATCH,
+  attendance: TO_ANSWER,
+  officials: { ...SUMMARY, mine: MINE },
+};
+
+const choice = (el: HTMLElement, reply: string, id: string) =>
+  el.querySelector<HTMLButtonElement>(
+    `[data-testid="reply-${reply}"] [data-testid="choice-${id}"]`,
+  );
+
+describe('EventConsultationDialog — réponses en tête de Détail', () => {
+  it('joueur officiel : Ma présence puis Mon officiat en tête de Détail, avant les faits', () => {
+    const { el } = setup({ item: PLAYER_OFFICIAL });
+    const att = el.querySelector('[data-testid="reply-attendance-me"]')!;
+    const off = el.querySelector('[data-testid="reply-officials"]')!;
+    const facts = el.querySelector('[data-testid="facts"]')!;
+    expect(att.compareDocumentPosition(off)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(off.compareDocumentPosition(facts)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      el
+        .querySelector('[role=tab][aria-selected=true]')
+        ?.getAttribute('data-testid'),
+    ).toBe('tab-detail');
+  });
+
+  it('parent : un bloc « Présence de {prénom} » par enfant', () => {
+    const { el } = setup({
+      item: {
+        ...MATCH,
+        attendance: {
+          tab: true,
+          answers: [
+            {
+              userId: 'c1',
+              childFirstName: 'Léa',
+              status: null,
+              canAnswer: true,
+            },
+            {
+              userId: 'c2',
+              childFirstName: 'Tom',
+              status: null,
+              canAnswer: true,
+            },
+          ],
+          hasStatuses: false,
+        },
+        officials: null,
+      },
+    });
+    const blocks = Array.from(el.querySelectorAll('app-reply-block')).map(
+      (b) =>
+        b.textContent?.includes('Présence de Léa')
+          ? 'lea'
+          : b.textContent?.includes('Présence de Tom')
+            ? 'tom'
+            : '?',
+    );
+    expect(blocks).toEqual(['lea', 'tom']);
+  });
+
+  it('lecteur sans réponse à donner : pas de bloc', () => {
+    const { el } = setup({ item: MATCH }, null, ['officiel-admin']);
+    expect(el.querySelector('app-reply-block')).toBeNull();
+  });
+
+  it('réponse donnée dans Détail : l’onglet Présences déjà ouvert se met à jour sans relire', () => {
+    const { el, http, fixture, openTab } = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    openTab('presences');
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: ATTENDANCE_DTO, summary: TO_ANSWER });
+    fixture.detectChanges();
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(
+      el
+        .querySelector('[data-testid="group-present"] [data-testid="count"]')
+        ?.textContent?.trim(),
+    ).toBe('1');
+    http.expectNone('/api/events/e1/presences');
+  });
+
+  it('réponse d’officiel dans Détail : compteurs de l’onglet Officiels déjà ouvert à jour', () => {
+    const { el, http, fixture, openTab } = setup(
+      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
+      { ...DETAIL, mine: MINE },
+    );
+    expect(el.querySelector('.cons__count')?.textContent?.trim()).toBe('1 / 2');
+    openTab('detail');
+    choice(el, 'officials', 'present:arbitre')!.click();
+    http.expectOne('/api/events/e1/officiels/reponse').flush({
+      officials: {
+        ...SUMMARY,
+        counts: { ...SUMMARY.counts, arbitre: { present: 2, retained: 0 } },
+        mine: { ...MINE, response: { response: 'present', post: 'arbitre' } },
+      },
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.cons__count')?.textContent?.trim()).toBe('2 / 2');
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('onglet jamais ouvert : aucune requête de présences ni d’officiels à la réponse', () => {
+    const { el, http } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    http.expectNone('/api/events/e1/presences');
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('fermeture après une réponse : changed', () => {
+    const { el, http, close, c } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    c['close']();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('refus « liste arrêtée » avec l’onglet Officiels ouvert : bannière en tête de Détail et onglet rechargé', () => {
+    const { el, http, fixture, openTab } = setup(
+      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
+      { ...DETAIL, mine: MINE },
+    );
+    openTab('detail');
+    choice(el, 'officials', 'present:arbitre')!.click();
+    http
+      .expectOne('/api/events/e1/officiels/reponse')
+      .flush(
+        { error: { code: 'MATCH_LOCKED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne('/api/events/e1').flush({
+      ...MATCH,
+      officials: { ...LOCKED_SUMMARY, mine: { ...MINE, canRespond: false } },
+    });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="replies-banner"]')?.textContent,
+    ).toContain('La liste vient d’être arrêtée');
+    http.expectOne('/api/events/e1/officiels').flush({ officials: DETAIL });
+  });
+
+  it('relecture sans officiels visibles : plus de bloc Mon officiat, onglet démonté', () => {
+    const { el, http, fixture, openTab } = setup(
+      {
+        item: {
+          ...MATCH,
+          attendance: TO_ANSWER,
+          officials: { ...SUMMARY, mine: MINE },
+        },
+      },
+      { ...DETAIL, mine: MINE },
+    );
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...MATCH, attendance: ANSWERED, officials: null });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="reply-officials"]')).toBeNull();
+    expect(el.querySelector('app-event-officials-tab')).toBeNull();
+    http.expectNone('/api/events/e1/officiels');
   });
 });
