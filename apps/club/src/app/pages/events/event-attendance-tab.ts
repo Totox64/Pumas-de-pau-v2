@@ -32,28 +32,9 @@ import {
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { InviteesPicker } from '../../shared/attendance/invitees-picker';
 import { GENERIC_FAILURE } from '../../shared/dialog/confirm-dialog';
+import { ATTENDANCE_REFUSALS } from './attendance-refusals';
+import type { RefusalBanner } from './attendance-refusals';
 import { SnackService } from '../../shared/snack-bar/snack.service';
-
-interface Banner {
-  readonly title: string;
-  readonly code: string;
-}
-
-/** Refusals caused by a state the reader did not see: reload and say so. */
-const STATE_REFUSALS: Readonly<Record<string, Banner>> = {
-  [EVENT_ERROR_CODES.EVENT_STARTED]: {
-    title: 'L’évènement a commencé',
-    code: 'EVENT_STARTED · 409',
-  },
-  [EVENT_ERROR_CODES.ATTENDANCE_NOT_LAUNCHED]: {
-    title: 'L’invitation n’est pas encore envoyée',
-    code: 'ATTENDANCE_NOT_LAUNCHED · 409',
-  },
-  [EVENT_ERROR_CODES.NOT_INVITED]: {
-    title: 'Ce compte n’est plus invité',
-    code: 'NOT_INVITED · 409',
-  },
-};
 
 type GroupKey = 'present' | 'absent' | 'none';
 /** Key of the shared status colors (`_status-colors.scss`). */
@@ -134,7 +115,7 @@ export class EventAttendanceTab implements OnInit {
   /** Loaded attendance (`null` until loaded). */
   protected readonly attendance = signal<EventAttendanceDto | null>(null);
   protected readonly busy = signal(false);
-  protected readonly banner = signal<Banner | null>(null);
+  protected readonly banner = signal<RefusalBanner | null>(null);
   /** Mode of the toggle: the saved one, or « Sélection » being picked. */
   protected readonly mode = signal<InviteesMode>('team');
   /** After the start, « Modifier les invités » opened the picker. */
@@ -319,7 +300,7 @@ export class EventAttendanceTab implements OnInit {
   }
 
   private handleError(code: string | undefined, guests: boolean): void {
-    const refusal = code ? STATE_REFUSALS[code] : undefined;
+    const refusal = code ? ATTENDANCE_REFUSALS[code] : undefined;
     if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) this.stale.emit();
     else if (refusal) {
       this.banner.set(refusal);

@@ -15,29 +15,14 @@ import { GENERIC_FAILURE } from '../../shared/dialog/confirm-dialog';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { ReplyBlock } from '../../shared/reply/reply-block';
 import { SnackService } from '../../shared/snack-bar/snack.service';
+import { ATTENDANCE_REFUSALS } from './attendance-refusals';
+import type { RefusalBanner } from './attendance-refusals';
 import { officialAnswer } from './event-replies';
 import type { EventReply } from './event-replies';
 
-interface Banner {
-  readonly title: string;
-  readonly text?: string;
-  readonly code: string;
-}
-
 /** Refusals caused by a state the reader did not see: reload and say so. */
-const STATE_REFUSALS: Readonly<Record<string, Banner>> = {
-  [EVENT_ERROR_CODES.EVENT_STARTED]: {
-    title: 'L’évènement a commencé',
-    code: 'EVENT_STARTED · 409',
-  },
-  [EVENT_ERROR_CODES.ATTENDANCE_NOT_LAUNCHED]: {
-    title: 'L’invitation n’est pas encore envoyée',
-    code: 'ATTENDANCE_NOT_LAUNCHED · 409',
-  },
-  [EVENT_ERROR_CODES.NOT_INVITED]: {
-    title: 'Ce compte n’est plus invité',
-    code: 'NOT_INVITED · 409',
-  },
+const STATE_REFUSALS: Readonly<Record<string, RefusalBanner>> = {
+  ...ATTENDANCE_REFUSALS,
   [EVENT_ERROR_CODES.MATCH_LOCKED]: {
     title: 'La liste vient d’être arrêtée',
     text: 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.',
@@ -92,7 +77,7 @@ export class EventDetailReplies {
   readonly stale = output<void>();
 
   protected readonly busy = signal(false);
-  protected readonly banner = signal<Banner | null>(null);
+  protected readonly banner = signal<RefusalBanner | null>(null);
 
   protected filled(): boolean {
     return this.replies().length > 0 || this.banner() !== null;
@@ -138,13 +123,7 @@ export class EventDetailReplies {
     else if (refusal) {
       this.banner.set(refusal);
       this.reload();
-    } else
-      this.snack.show({
-        kind: 'error',
-        message: GENERIC_FAILURE,
-        closable: true,
-        duration: 8000,
-      });
+    } else this.fail();
   }
 
   private reload(): void {
@@ -153,7 +132,17 @@ export class EventDetailReplies {
       error: (err: unknown) => {
         if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.stale.emit();
+        else this.fail();
       },
+    });
+  }
+
+  private fail(): void {
+    this.snack.show({
+      kind: 'error',
+      message: GENERIC_FAILURE,
+      closable: true,
+      duration: 8000,
     });
   }
 }

@@ -208,6 +208,25 @@ describe('EventDetailReplies', () => {
     expect(out.reloaded.length).toBe(1);
   });
 
+  it('relecture en échec : snack, sans bannière de rechargement menteuse', () => {
+    const { http, click, out } = setup();
+    click('reply-attendance-me', 'present');
+    refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
+    refuse(http, '/api/events/e1', 'BOOM', 500);
+    expect(out.reloaded).toEqual([]);
+    expect(snack.show).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', message: GENERIC_FAILURE }),
+    );
+  });
+
+  it('relecture : évènement disparu : stale', () => {
+    const { http, click, out } = setup();
+    click('reply-attendance-me', 'present');
+    refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
+    refuse(http, '/api/events/e1', 'EVENT_NOT_FOUND', 404);
+    expect(out.stale).toBe(1);
+  });
+
   it('évènement disparu : stale', () => {
     const { http, click, out } = setup();
     click('reply-attendance-me', 'present');
