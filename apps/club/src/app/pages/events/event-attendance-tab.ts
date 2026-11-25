@@ -89,7 +89,7 @@ const byName = (a: AttendancePersonDto, b: AttendancePersonDto): number =>
 /** The one-answer summary the status badge reads. */
 const answerSummary = (a: AttendanceAnswerDto): EventAttendanceSummaryDto => ({
   tab: true,
-  answers: [a],
+  answers: [{ ...a, childFirstName: a.self ? null : a.firstName }],
   hasStatuses: false,
 });
 

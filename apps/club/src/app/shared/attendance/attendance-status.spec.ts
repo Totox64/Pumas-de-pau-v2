@@ -12,7 +12,7 @@ const summary = (
   canAnswer = true,
 ): EventAttendanceSummaryDto => ({
   tab: true,
-  answers: [{ userId: 'u1', status, canAnswer }],
+  answers: [{ userId: 'u1', childFirstName: null, status, canAnswer }],
   hasStatuses: false,
 });
 
