@@ -196,7 +196,9 @@ describe('évènements et présences', () => {
 
       expect(items.get('e1')?.attendance).toEqual({
         tab: true,
-        answers: [{ userId: 'p1', status: null, canAnswer: true }],
+        answers: [
+          { userId: 'p1', childFirstName: null, status: null, canAnswer: true },
+        ],
         hasStatuses: false,
       });
       // Not launched: no tab, nothing to answer (no summary at all for a
@@ -214,9 +216,27 @@ describe('évènements et présences', () => {
       });
       expect((await list('dad')).get('e1')?.attendance).toEqual({
         tab: true,
-        answers: [{ userId: 'kid', status: null, canAnswer: true }],
+        answers: [
+          {
+            userId: 'kid',
+            childFirstName: 'Prénom',
+            status: null,
+            canAnswer: true,
+          },
+        ],
         hasStatuses: false,
       });
+    });
+
+    it('GET /events sert le prénom de l’enfant d’un parent dans le résumé', async () => {
+      seedLaunched('e1');
+
+      expect(
+        (await list('dad')).get('e1')?.attendance?.answers[0],
+      ).toMatchObject({ userId: 'kid', childFirstName: 'Prénom' });
+      expect(
+        (await list('p1')).get('e1')?.attendance?.answers[0]?.childFirstName,
+      ).toBeNull();
     });
 
     it('un joueur non sélectionné consulte l’évènement sans onglet', async () => {

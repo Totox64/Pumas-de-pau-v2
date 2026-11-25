@@ -25,7 +25,12 @@ describe('rateScopes', () => {
       coachedTeamIds: new Set(['t1']),
       playedTeamIds: new Set(['t1', 't2']),
       children: [
-        { id: 'kid', hasAccess: true, playedTeamIds: new Set(['t2']) },
+        {
+          id: 'kid',
+          firstName: 'Kid',
+          hasAccess: true,
+          playedTeamIds: new Set(['t2']),
+        },
       ],
     });
     expect(scopes.get('t1')).toBe('all');

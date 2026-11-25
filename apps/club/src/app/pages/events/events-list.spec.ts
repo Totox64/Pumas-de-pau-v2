@@ -265,7 +265,7 @@ describe('EventsList — présences', () => {
   const summary = (status: 'present' | 'absent' | null) => ({
     tab: false,
     hasStatuses: false,
-    answers: [{ userId: 'u', status, canAnswer: true }],
+    answers: [{ userId: 'u', childFirstName: null, status, canAnswer: true }],
   });
 
   it.each([false, true])(

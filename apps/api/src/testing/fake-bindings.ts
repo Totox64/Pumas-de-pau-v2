@@ -637,6 +637,7 @@ export class FakeStatement {
           rows.push({
             child_id: child.id,
             has_access: child.email === null ? 0 : 1,
+            first_name: child.first_name,
             team_id: t.team_id,
           });
         }

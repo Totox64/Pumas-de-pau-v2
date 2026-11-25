@@ -381,7 +381,12 @@ describe('joueurs et parents : lecture seule', () => {
   it('un parent voit les évènements de l’équipe de son enfant joueur', () => {
     const a = access({
       children: [
-        { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t1']) },
+        {
+          id: 'kid',
+          firstName: 'Kid',
+          hasAccess: false,
+          playedTeamIds: new Set(['t1']),
+        },
       ],
     });
     expect(canSee(a, TRAINING, undefined)).toBe(true);

@@ -624,7 +624,14 @@ describe('EventsMonth — présences', () => {
             attendance: {
               tab: false,
               hasStatuses: false,
-              answers: [{ userId: 'u', status: null, canAnswer: true }],
+              answers: [
+                {
+                  userId: 'u',
+                  childFirstName: null,
+                  status: null,
+                  canAnswer: true,
+                },
+              ],
             },
           },
         ),
@@ -643,7 +650,7 @@ describe('EventsMonth — présences', () => {
     const answers = (status: 'present' | null) => ({
       tab: false,
       hasStatuses: false,
-      answers: [{ userId: 'u', status, canAnswer: true }],
+      answers: [{ userId: 'u', childFirstName: null, status, canAnswer: true }],
     });
     host.events.set([
       item(

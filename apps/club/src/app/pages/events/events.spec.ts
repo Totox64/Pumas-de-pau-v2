@@ -1427,6 +1427,7 @@ describe('Events — présences', () => {
     hasStatuses: false,
     answers: statuses.map((status, n) => ({
       userId: `u${n}`,
+      childFirstName: null,
       status,
       canAnswer: true,
     })),

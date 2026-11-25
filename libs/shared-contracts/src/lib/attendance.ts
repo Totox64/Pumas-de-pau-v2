@@ -98,6 +98,8 @@ export interface EventAttendanceSummaryDto {
   /** The caller and the children they answer for, when invited and the caller has the tab. */
   readonly answers: readonly {
     readonly userId: string;
+    /** First name of a child the caller answers for; `null` for the caller themselves. */
+    readonly childFirstName: string | null;
     readonly status: AttendanceStatus | null;
     readonly canAnswer: boolean;
   }[];

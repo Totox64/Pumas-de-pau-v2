@@ -14,6 +14,8 @@ import type { InviteeRecord } from './invitees';
 /** A person the caller answers for or is: themselves, or a player child. */
 export interface AttendanceSubject {
   readonly userId: string;
+  /** First name of a child; `null` for the caller themselves. */
+  readonly childFirstName: string | null;
   readonly self: boolean;
   readonly hasAccess: boolean;
   readonly invited: boolean;
@@ -49,11 +51,13 @@ export function attendanceSubjects(
 ): AttendanceSubject[] {
   const subject = (
     userId: string,
+    childFirstName: string | null,
     self: boolean,
     hasAccess: boolean,
     playedTeamIds: ReadonlySet<string>,
   ): AttendanceSubject => ({
     userId,
+    childFirstName,
     self,
     hasAccess,
     invited: isInvited(event, playedTeamIds, rows.has(userId)),
@@ -61,11 +65,19 @@ export function attendanceSubjects(
   });
   const subjects: AttendanceSubject[] = [];
   if (access.playedTeamIds.size > 0 || rows.has(access.userId)) {
-    subjects.push(subject(access.userId, true, true, access.playedTeamIds));
+    subjects.push(
+      subject(access.userId, null, true, true, access.playedTeamIds),
+    );
   }
   for (const child of access.children) {
     subjects.push(
-      subject(child.id, false, child.hasAccess, child.playedTeamIds),
+      subject(
+        child.id,
+        child.firstName,
+        false,
+        child.hasAccess,
+        child.playedTeamIds,
+      ),
     );
   }
   return subjects;
@@ -142,6 +154,7 @@ export function buildAttendanceSummary(
     answers: tab
       ? answerSubjects(subjects).map((s) => ({
           userId: s.userId,
+          childFirstName: s.childFirstName,
           status: s.status,
           canAnswer: canAnswer(event, s, nowLocal),
         }))

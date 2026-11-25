@@ -132,7 +132,9 @@ const GUEST: EventAttendanceDto = {
 };
 const GUEST_SUMMARY: EventAttendanceSummaryDto = {
   tab: true,
-  answers: [{ userId: 'lucas', status: null, canAnswer: true }],
+  answers: [
+    { userId: 'lucas', childFirstName: null, status: null, canAnswer: true },
+  ],
   hasStatuses: false,
 };
 const COACH: EventAttendanceDto = {
@@ -287,7 +289,14 @@ describe('EventAttendanceTab — invité', () => {
     expect(req.request.body).toEqual({ userId: 'lucas', status: 'present' });
     const answered: EventAttendanceSummaryDto = {
       ...GUEST_SUMMARY,
-      answers: [{ userId: 'lucas', status: 'present', canAnswer: true }],
+      answers: [
+        {
+          userId: 'lucas',
+          childFirstName: null,
+          status: 'present',
+          canAnswer: true,
+        },
+      ],
     };
     req.flush({
       attendance: {

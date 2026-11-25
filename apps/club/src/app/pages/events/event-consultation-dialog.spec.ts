@@ -151,12 +151,16 @@ const MINE = {
 };
 const TO_ANSWER: EventAttendanceSummaryDto = {
   tab: true,
-  answers: [{ userId: 'me', status: null, canAnswer: true }],
+  answers: [
+    { userId: 'me', childFirstName: null, status: null, canAnswer: true },
+  ],
   hasStatuses: false,
 };
 const ANSWERED: EventAttendanceSummaryDto = {
   ...TO_ANSWER,
-  answers: [{ userId: 'me', status: 'present', canAnswer: true }],
+  answers: [
+    { userId: 'me', childFirstName: null, status: 'present', canAnswer: true },
+  ],
 };
 const LOCKED_SUMMARY: MatchOfficialsSummaryDto = {
   ...SUMMARY,

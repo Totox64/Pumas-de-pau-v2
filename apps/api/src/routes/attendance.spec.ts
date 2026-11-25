@@ -210,7 +210,9 @@ describe('routes des présences', () => {
     ]);
     expect(body.summary).toEqual({
       tab: true,
-      answers: [{ userId: 'p1', status: null, canAnswer: true }],
+      answers: [
+        { userId: 'p1', childFirstName: null, status: null, canAnswer: true },
+      ],
       hasStatuses: false,
     });
   });
@@ -256,7 +258,7 @@ describe('routes des présences', () => {
     const body = (await res.json()) as AttendanceResponse;
     expect(body.attendance.answers[0].status).toBe('absent');
     expect(body.summary?.answers).toEqual([
-      { userId: 'p1', status: 'absent', canAnswer: true },
+      { userId: 'p1', childFirstName: null, status: 'absent', canAnswer: true },
     ]);
     vi.setSystemTime(new Date(AFTER_START));
     const late = await answer('p1', 'e1', 'p1', 'present');
