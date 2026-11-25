@@ -568,12 +568,12 @@ touche au socle :
 - **Textes et clics** : « Convocation » (« <Match|Entraînement> <équipe> · <date> —
   répondez présent ou absent. », type `convocation`), « Relance » (« … — vous
   n'avez pas encore répondu. », `relance-convocation`), « Évènement modifié »
-  (`evenement-modifie`) : ces trois ouvrent l'onglet Présences
-  (`eventsUrl({ eventId, tab: 'presences' })`) ; « Convocation retirée »
+  (`evenement-modifie`) : ces trois ouvrent Détail, où l'on répond
+  (`eventsUrl({ eventId })`) ; « Convocation retirée »
   (`convocation-retiree`) et « Évènement annulé » (`evenement-annule`) ouvrent
   `/evenements` (l'évènement n'existe plus ou n'est plus lisible) ; « Désistement »
   (« … — un invité ne viendra plus. », `desistement`), vers les coachs de
-  l'équipe, ouvre l'onglet Présences.
+  l'équipe, ouvre Détail.
 - **Regroupement** (`groupedAttendanceNotification`) : plusieurs avis dus au même
   moment pour un même destinataire donnent **une seule notification** : « N
   convocations » ou « N réponses attendues » (clic : `/evenements?reponse=a-repondre`),
@@ -872,4 +872,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-25

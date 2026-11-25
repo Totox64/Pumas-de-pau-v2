@@ -279,33 +279,50 @@ calée sur la 0010, doit alors suivre la nouvelle migration.
 ## Écran front
 `apps/club/src/app/pages/events/event-consultation-dialog.ts` est la
 **fenêtre unique de consultation** d'un événement, découpée en onglets (Détail,
-Présences, Officiels, voir [`presences.md`](presences.md)). Tout le contenu
-officiels décrit ici vit dans l'**onglet Officiels**
-(`event-officials-tab.ts`), sans changement de règle, de route ni de
-notification : il n'existe que sur un match, pour les lecteurs qui voient les
+Présences, Officiels, voir [`presences.md`](presences.md)). Le contenu
+officiels vit dans l'**onglet Officiels** (`event-officials-tab.ts`) et, pour la
+réponse de l'officiel, en tête de l'onglet **Détail** (voir plus bas) ; il
+n'existe que sur un match, pour les lecteurs qui voient les
 officiels (`coach` de l'équipe, `bureau-admin`, `officiel`, `officiel-admin`, chacun
 avec sa projection actuelle) ; un compte qui n'est que `joueur` ou parent ne l'a
 jamais, et un entraînement non plus. L'en-tête commun aux onglets porte les
 marqueurs « À valider » et « Verrouillé », **réservés aux lecteurs des
 officiels**. L'onglet charge son détail à sa première ouverture
 (`GET /events/:id/officiels`), projeté selon ce que le serveur renvoie
-(`editable`, `mine`, `admin`) ; la pastille de l'onglet signale la réponse
-d'officiel ou la validation du besoin qui attendent le lecteur, et le clic de la
-notification « Match à pourvoir » l'ouvre directement. Un compte à la fois joueur et
-officiel y donne une réponse **indépendante** de sa réponse de joueur. Pour un match dont le volet officiels est à valider
+(`editable`, `mine`, `admin`) ; la pastille de l'onglet
+ne sert qu'à l'`officiel-admin` quand le volet est à valider. La réponse de
+l'officiel ne se donne pas dans cet onglet : le clic de la notification
+« Match à pourvoir » ouvre Détail (`/evenements?evenement=<id>`). Un compte à la
+fois joueur et officiel y donne une réponse **indépendante** de sa réponse de
+joueur. Pour un match dont le volet officiels est à valider
 (indicateur du volet, `validated` du détail), un bandeau « Officiels à valider »
-(icône `pending_actions`) remplace le bloc « Ma réponse » et indique à l'admin
+(icône `pending_actions`) indique à l'admin
 d'ajuster puis valider le besoin ; l'`officiel-admin` y édite le besoin
 (`app-officials-need-fields`) et le bouton affiche « Valider le besoin » tant
 que le volet est à valider, « Enregistrer » ensuite
-(`PUT /events/:id/officiels/besoin`). Actions : Modifier/Supprimer (éditable), Présent/
-Absent avec choix du poste si plusieurs sont éligibles (`officiel`) — sans
-poste éligible, le bloc « Ma réponse » l'explique (aucun officiel demandé sur
-ce match, ou diplômes insuffisants) et n'affiche pas les boutons —,
+(`PUT /events/:id/officiels/besoin`). Actions : Modifier/Supprimer (éditable),
 Verrouiller/Déverrouiller avec sélection des retenus par poste
-(`officiel-admin`). Les erreurs serveur sont mappées par code
-(`MATCH_LOCKED`, `MATCH_STARTED`, `NOT_ELIGIBLE`, `VALIDATION_ERROR`,
-`EVENT_NOT_FOUND` → fermeture + rechargement de la fenêtre).
+(`officiel-admin`). L'onglet garde aussi le besoin et ses compteurs. Les erreurs
+serveur de l'onglet sont mappées par code (`MATCH_LOCKED`, `VALIDATION_ERROR`,
+`OFFICIALS_NOT_VALIDATED`, `NOT_A_MATCH`, `EVENT_NOT_FOUND` → fermeture +
+rechargement de la fenêtre).
+
+**Bloc « Mon officiat »** (`event-detail-replies.ts`, `event-replies.ts`,
+`shared/reply/reply-block.ts`), en dernier des réponses de Détail (après « Ma
+présence » et les enfants, voir [`presences.md`](presences.md)), même modèle de
+bloc que les présences : titre, badge `app-official-status` à droite, boutons,
+ligne « Modifiable jusqu’au verrouillage. ». Un bouton par poste éligible :
+« Présent · Arbitre », « Présent · Scoreur » et « Absent », ou « Présent » et
+« Absent » avec un seul poste ; la réponse courante est pleine avec une coche.
+Une fois la liste verrouillée ou le match commencé, le badge seul reste (Présent ·
+Arbitre, Retenu · Arbitre, Non retenu…). Pas de bloc quand le volet est à
+valider, qu'aucun poste n'est demandé, que les diplômes ne rendent pas éligible,
+ou que le délai est passé sans réponse. Une réponse met à jour pastilles et
+badges et l'onglet Officiels s'il est ouvert (`sync`), puis la liste à la
+fermeture (`changed`). Les refus (`MATCH_LOCKED`, `MATCH_STARTED`,
+`NOT_ELIGIBLE`, `OFFICIALS_NOT_VALIDATED`, plus ceux des présences) s'affichent
+en bandeau en tête de Détail, la fenêtre relit l'évènement et recharge les
+onglets ouverts ; une erreur inconnue donne un snack.
 
 Composants partagés (`apps/club/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
@@ -322,7 +339,7 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
   match) ; partagée à l'identique par la vue Liste des événements (lignes
   desktop et cartes compact), la carte du jour sélectionné de la vue Mois
-  (compact) et le bloc « Ma réponse » de la modale de consultation.
+  (compact) et le bloc « Mon officiat » de la modale de consultation.
 - `_status-colors.scss` : source unique statut → couleurs, consommée par la
   pastille et par les points de la grille mensuelle compacte (même code
   couleur partout ; point gris moyen pour « non retenu »).
@@ -348,8 +365,8 @@ sans ⋮ ni compteur sur desktop. Dans la grille
 mensuelle (format étendu) comme en liste, un match affiche une seule icône
 Material, choisie par `eventStateIcon(item)` (`officials-display.ts`, partagée
 par la liste et le mois) : le statut personnel de l'officiel en priorité
-(`MY_STATUS_ICONS` : `to-answer` `help`, `present` `check_circle`, `absent`
-`cancel`, `retained` `verified`, `not-retained` `remove_circle`), sinon « à valider »
+(`MY_STATUS_ICONS` : `to-answer` `schedule`, `present` `check`, `absent`
+`close`, `retained` `verified`, `not-retained` `remove_circle`), sinon « à valider »
 (`pending_actions`, état global `pendingFacets`), sinon le verrou (`lock`),
 sinon l'effectif insuffisant (`warning`).
 
@@ -564,4 +581,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-25

@@ -168,12 +168,12 @@ Module `apps/api/src/attendance/attendance-notifications.ts` ; détail dans
 
 | Notification | Destinataires | Déclencheur | Clic |
 |--------------|---------------|-------------|------|
-| Convocation | invités (ou leurs parents) | lancement ; entrée dans la liste après lancement | onglet Présences |
-| Relance | invités sans réponse | mi-intervalle | onglet Présences |
-| Évènement modifié | invités | date, heure ou lieu modifié après lancement | onglet Présences |
+| Convocation | invités (ou leurs parents) | lancement ; entrée dans la liste après lancement | onglet Détail |
+| Relance | invités sans réponse | mi-intervalle | onglet Détail |
+| Évènement modifié | invités | date, heure ou lieu modifié après lancement | onglet Détail |
 | Convocation retirée | joueur sorti par un geste du coach après lancement | retrait | `/evenements` |
 | Évènement annulé | invités | suppression après lancement | `/evenements` |
-| Désistement | coachs de l'équipe | présent → absent par l'invité ou son parent, avant le début | onglet Présences |
+| Désistement | coachs de l'équipe | présent → absent par l'invité ou son parent, avant le début | onglet Détail |
 
 Règles communes : un invité sans accès est remplacé par chacun de ses parents ;
 un parent reçoit **une notification par évènement**, quel nombre d'enfants ;
@@ -216,11 +216,31 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   (`event-attendance-tab.ts`) et **Officiels** (`event-officials-tab.ts`, matchs
   seulement). L'en-tête (type, équipe, privé, et — pour un lecteur des officiels —
   « Verrouillé » et « À valider ») reste commun. Un clic de notification ouvre
-  l'onglet concerné (`?onglet=presences|officiels`). Un onglet signale qu'une
-  action y attend le lecteur.
+  Détail, où l'on répond (`/evenements?evenement=<id>`). La pastille « à
+  répondre » est sur l'onglet Détail ; celle d'Officiels n'est que pour
+  l'`officiel-admin` quand le volet est à valider.
+- **Réponses en tête de Détail** (`event-detail-replies.ts`, conteneur ;
+  `event-replies.ts`, projection pure ; `shared/reply/reply-block.ts`, bloc
+  présentatif), avant date, horaires, rendez-vous, lieu et notes. Un seul modèle
+  de bloc pour les présences et les officiels : titre, badge de statut à droite,
+  boutons « Présent » / « Absent » (la réponse courante pleine avec une coche,
+  l'autre en contour) et une ligne « Modifiable jusqu’au début du match. » (ou
+  « … de l’entraînement. »). Une fois la réponse impossible (`canAnswer` faux), le
+  badge seul reste, sans boutons ni phrase. Titres : « Ma présence » (le lecteur
+  est invité), « Présence de {prénom} » (un bloc par enfant sans accès dont il
+  répond ; `answers[].childFirstName`), puis « Mon officiat » en dernier (voir
+  [`officiels.md`](officiels.md)). Un bloc n'apparaît que s'il y a une réponse à
+  donner ou une réponse existante ; une réponse saisie par le coach s'affiche dans
+  le badge et reste modifiable avant le début. Une réponse met à jour pastilles et
+  badges, l'onglet Présences s'il est déjà ouvert (`sync`) et la liste à la
+  fermeture (`changed`). Les refus d'état (`EVENT_STARTED`,
+  `ATTENDANCE_NOT_LAUNCHED`, `NOT_INVITED`, `attendance-refusals.ts` partagé avec
+  l'onglet Présences) s'affichent en bandeau en tête de Détail, la fenêtre relit
+  l'évènement et recharge les onglets ouverts ; une erreur inconnue donne un
+  snack. Les badges (fenêtre, liste, vue mois) partagent les icônes `schedule`
+  (À répondre), `check` (Présent) et `close` (Absent).
 - **Onglet Présences** : les invités en trois groupes (Présents, Absents, Sans
-  réponse) avec leur nombre, prénom et nom ; pour un lecteur invité (ou parent), un
-  bloc « ma réponse » (Présent / Absent) par personne dont il répond ; pour le
+  réponse) avec leur nombre, prénom et nom ; pour le
   coach de l'équipe, le réglage des invités (« toute l'équipe » ou sélection par
   `InviteesPicker`), la saisie d'un état par ligne, la marque « Saisi par un coach »
   et la mention de liste figée. Consultable sur un évènement passé par les mêmes
@@ -242,7 +262,7 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 - **Restreindre les invités** : panneau « Présences » du dialogue, ou onglet
   Présences de la consultation (`PUT …/presences/invites`).
 - **Répondre** : ouvrir la notification ou l'évènement (filtre « À répondre »
-  ci-dessous), onglet Présences, Présent ou Absent.
+  ci-dessous), en tête de Détail, Présent ou Absent.
 - **Corriger / pointer** : onglet Présences, choisir l'état de la ligne.
 - **Attribuer joueur et équipes jouées** : `/comptes` (voir
   [`comptes.md`](comptes.md)).
@@ -258,7 +278,7 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
 | `GET /presences/taux` | tout compte (le périmètre décide) | `{ teams }` |
 
 `GET /events` et `GET /events/:id` portent en plus `attendance`
-(`EventAttendanceSummaryDto`) : `tab`, `answers` (ses réponses attendues, `canAnswer`)
+(`EventAttendanceSummaryDto`) : `tab`, `answers` (ses réponses attendues : `userId`, `childFirstName`, `status`, `canAnswer`)
 et `hasStatuses` (évènement lancé, commencé compris, ayant au moins un état),
 **`null` pour un non-éditeur sans onglet**. Le front en tire le
 filtre et le compteur « **À répondre · n** » (une réponse de joueur ou d'officiel
@@ -302,13 +322,14 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   `evenements/access.ts`, `scheduled.ts`, `push/outbox.ts`,
   `migrations/0019_attendance.sql`.
 - Front : `apps/club/src/app/pages/events/` (`event-consultation-dialog.ts`,
-  `event-attendance-tab.ts`, `event-officials-tab.ts`, `event-dialog.ts`,
+  `event-attendance-tab.ts`, `event-officials-tab.ts`, `event-detail-replies.ts`,
+  `event-replies.ts`, `attendance-refusals.ts`, `event-dialog.ts`,
   `attendance-reset-choice.ts`), `pages/attendance-rates/`,
-  `shared/attendance/`, `shared/tabs/tab-bar.ts`,
+  `shared/attendance/`, `shared/reply/`, `shared/tabs/tab-bar.ts`,
   `core/attendance/attendance.service.ts`, `core/auth/access.ts`.
 - Voir aussi : [`evenements.md`](evenements.md), [`officiels.md`](officiels.md),
   [`comptes.md`](comptes.md), [`identite-et-droits.md`](identite-et-droits.md),
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-25
