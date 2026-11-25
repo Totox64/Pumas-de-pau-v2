@@ -209,14 +209,31 @@ describe('EventDetailReplies', () => {
   });
 
   it('relecture en échec : snack, sans bannière de rechargement menteuse', () => {
-    const { http, click, out } = setup();
-    click('reply-attendance-me', 'present');
-    refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
+    const { http, click, out, el, fixture } = setup();
+    click('reply-officials', 'absent');
+    refuse(http, '/api/events/e1/officiels/reponse', 'MATCH_LOCKED', 409);
     refuse(http, '/api/events/e1', 'BOOM', 500);
+    fixture.detectChanges();
     expect(out.reloaded).toEqual([]);
+    expect(el.querySelector('[data-testid="replies-banner"]')).toBeNull();
     expect(snack.show).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error', message: GENERIC_FAILURE }),
     );
+  });
+
+  it('pendant la relecture après un refus, les blocs restent désactivés', () => {
+    const { http, click, el, fixture } = setup();
+    const disabled = () =>
+      Array.from(el.querySelectorAll('button')).every((b) => b.disabled);
+    click('reply-attendance-me', 'present');
+    refuse(http, '/api/events/e1/presences/reponse', 'EVENT_STARTED', 409);
+    fixture.detectChanges();
+    expect(disabled()).toBe(true);
+    http.expectOne('/api/events/e1').flush({ event: EVENT });
+    fixture.detectChanges();
+    expect(
+      Array.from(el.querySelectorAll('button')).every((b) => !b.disabled),
+    ).toBe(true);
   });
 
   it('relecture : évènement disparu : stale', () => {

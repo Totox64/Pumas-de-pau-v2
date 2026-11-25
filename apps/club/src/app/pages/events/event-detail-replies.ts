@@ -110,29 +110,40 @@ export class EventDetailReplies {
         this.changed.emit();
         done(r);
       },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.handleError(apiErrorCode(err));
-      },
+      error: (err: unknown) => this.handleError(apiErrorCode(err)),
     });
   }
 
+  /** `busy` stays on until a refusal's re-read settles. */
   private handleError(code: string | undefined): void {
     const refusal = code ? STATE_REFUSALS[code] : undefined;
-    if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) this.stale.emit();
-    else if (refusal) {
+    if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) {
+      this.busy.set(false);
+      this.stale.emit();
+    } else if (refusal) {
       this.banner.set(refusal);
       this.reload();
-    } else this.fail();
+    } else {
+      this.busy.set(false);
+      this.fail();
+    }
   }
 
   private reload(): void {
     this.eventsApi.get(this.event().id).subscribe({
-      next: (item) => this.reloaded.emit(item),
+      next: (item) => {
+        this.busy.set(false);
+        this.reloaded.emit(item);
+      },
       error: (err: unknown) => {
+        this.busy.set(false);
         if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.stale.emit();
-        else this.fail();
+        else {
+          // Nothing was reloaded: the banner must not say so.
+          this.banner.set(null);
+          this.fail();
+        }
       },
     });
   }

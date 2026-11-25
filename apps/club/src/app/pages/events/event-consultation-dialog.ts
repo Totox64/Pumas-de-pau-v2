@@ -118,11 +118,11 @@ export class EventConsultationDialog {
   protected readonly pendingIcon = PENDING_ICON;
   protected readonly idPrefix = `consultation-${nextId++}`;
 
-  /** Officials summary, refreshed by the officials tab. */
+  /** Officials summary, refreshed by the officials tab, Détail answers and the refusal reload. */
   protected readonly officials = signal<MatchOfficialsSummaryDto | null>(
     this.data.item.officials,
   );
-  /** Attendance summary of the reader. */
+  /** Attendance summary of the reader, refreshed by the attendance tab, Détail answers and the refusal reload. */
   protected readonly attendance = signal<EventAttendanceSummaryDto | null>(
     this.data.item.attendance,
   );
@@ -266,7 +266,8 @@ export class EventConsultationDialog {
   protected eventReloaded(item: EventListItemDto): void {
     this.attendance.set(item.attendance);
     this.officials.set(item.officials);
-    this.attendanceTab()?.reload();
+    // Without an attendance tab, a read would 404.
+    if (item.attendance?.tab) this.attendanceTab()?.reload();
     // Without officials the tab unmounts: nothing to read.
     if (item.officials) this.officialsTab()?.reload();
   }

@@ -34,6 +34,8 @@ export interface OfficialReply extends ReplyBase {
 
 export type EventReply = AttendanceReply | OfficialReply;
 
+const PRESENT_PREFIX = 'present:';
+
 type Answer = EventAttendanceSummaryDto['answers'][number];
 
 function attendanceReply(answer: Answer, type: EventType): AttendanceReply {
@@ -74,7 +76,7 @@ function officialReply(
   const choices: readonly ReplyChoice[] = mine.canRespond
     ? [
         ...posts.map((post) => ({
-          id: `present:${post}`,
+          id: `${PRESENT_PREFIX}${post}`,
           label: single ? 'Présent' : `Présent · ${postLabel(post)}`,
           on: response?.response === 'present' && response.post === post,
         })),
@@ -108,6 +110,8 @@ export function eventReplies(
 /** Request matching an officials choice id; `null` when unknown. */
 export function officialAnswer(choiceId: string): RespondRequest | null {
   if (choiceId === 'absent') return { response: 'absent' };
-  const post = choiceId.startsWith('present:') ? choiceId.slice(8) : null;
+  const post = choiceId.startsWith(PRESENT_PREFIX)
+    ? choiceId.slice(PRESENT_PREFIX.length)
+    : null;
   return isOfficialPost(post) ? { response: 'present', post } : null;
 }

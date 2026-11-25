@@ -133,7 +133,7 @@ export class EventOfficialsTab implements OnInit {
     const d = this.detail();
     return d ? staffingLabel(d) : null;
   });
-  /** The match asks for no official at all (server-computed `staffing`). */
+  /** The reader's own officials status; hides the counters-only note. */
   protected readonly mine = computed(() => this.detail()?.mine ?? null);
   protected readonly admin = computed(() => this.detail()?.admin ?? null);
   /** The inline requirement form is shown to the admin while pending, or on demand once validated (never when locked). */

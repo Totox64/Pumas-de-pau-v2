@@ -56,7 +56,7 @@ describe('formatMatchStart / matchOpenNotification', () => {
       'jeudi 1 janvier à 09:05',
     );
   });
-  it('Match à pourvoir ouvre l’onglet Officiels : équipe, date, sans titre libre', () => {
+  it('Match à pourvoir ouvre l’évènement : équipe, date, sans titre libre', () => {
     expect(matchOpenNotification(MATCH, 'U15')).toEqual({
       type: 'match-a-pourvoir',
       title: 'Match à pourvoir',

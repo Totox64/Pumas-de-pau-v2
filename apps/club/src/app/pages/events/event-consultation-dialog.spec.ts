@@ -864,7 +864,57 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     expect(
       el.querySelector('[data-testid="replies-banner"]')?.textContent,
     ).toContain('La liste vient d’être arrêtée');
-    http.expectOne('/api/events/e1/officiels').flush({ officials: DETAIL });
+    http.expectOne('/api/events/e1/officiels').flush({
+      officials: {
+        ...DETAIL,
+        locked: true,
+        lockedAt: '2026-09-22T16:42:00.000Z',
+        requirement: {
+          ...DETAIL.requirement,
+          arbitre: { count: 1, minLevel: 1 },
+        },
+        retained: {
+          arbitre: [
+            { userId: 'helene', firstName: 'Hélène', lastName: 'Bidart' },
+          ],
+          scoreur: [],
+        },
+        mine: { ...MINE, canRespond: false },
+      },
+    });
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="replies-banner"]');
+    expect(banner?.closest('[data-testid="officials"]')).toBeNull();
+    expect(
+      el.querySelector('[data-testid="officials"] .cons__h')?.textContent,
+    ).toContain('Officiels retenus');
+    expect(
+      el.querySelector('[data-testid="officials"] .cons__name')?.textContent,
+    ).toContain('Hélène Bidart');
+  });
+
+  it('relecture sans onglet Présences : l’onglet ouvert n’est pas relu', () => {
+    const { el, http, fixture, openTab } = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    openTab('presences');
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: ATTENDANCE_DTO, summary: TO_ANSWER });
+    fixture.detectChanges();
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...MATCH, attendance: null, officials: null });
+    fixture.detectChanges();
+    http.expectNone('/api/events/e1/presences');
   });
 
   it('relecture sans officiels visibles : plus de bloc Mon officiat, onglet démonté', () => {

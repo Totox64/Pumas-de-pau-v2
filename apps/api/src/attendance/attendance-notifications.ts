@@ -65,8 +65,7 @@ const subjectOf = (events: readonly EventRef[]): string => {
   return `${first.type === 'match' ? 'Matchs' : 'Entraînements'} ${first.teamName}`;
 };
 
-const presencesUrl = (event: EventRef): string =>
-  eventsUrl({ eventId: event.id });
+const eventUrl = (event: EventRef): string => eventsUrl({ eventId: event.id });
 
 export function attendanceNotification(
   notice: AttendanceNotice,
@@ -80,21 +79,21 @@ export function attendanceNotification(
         type: 'convocation',
         title: 'Convocation',
         body: `${label} · ${date} — répondez présent ou absent.`,
-        url: presencesUrl(event),
+        url: eventUrl(event),
       };
     case 'reminder':
       return {
         type: 'relance-convocation',
         title: 'Relance',
         body: `${label} · ${date} — vous n’avez pas encore répondu.`,
-        url: presencesUrl(event),
+        url: eventUrl(event),
       };
     case 'changed':
       return {
         type: 'evenement-modifie',
         title: 'Évènement modifié',
         body: `${label} · désormais ${date} — vérifiez votre réponse.`,
-        url: presencesUrl(event),
+        url: eventUrl(event),
       };
     case 'withdrawn':
       return {
@@ -118,7 +117,7 @@ export function withdrawalNotification(event: EventRef): PushNotification {
     type: 'desistement',
     title: 'Désistement',
     body: `${typeLabel(event.type)} ${event.teamName} · ${formatMatchStart(event.startsAt)} — un invité ne viendra plus.`,
-    url: presencesUrl(event),
+    url: eventUrl(event),
   };
 }
 
