@@ -1,0 +1,24 @@
+@if (banner(); as b) {
+<div class="replies__banner" role="alert" data-testid="replies-banner">
+  <strong>{{ b.title }}</strong>
+  @if (b.text) {
+  <span>{{ b.text }}</span>
+  }
+  <span class="replies__code">{{ b.code }}</span>
+</div>
+} @for (r of replies(); track r.key) {
+<app-reply-block
+  [attr.data-testid]="'reply-' + r.key"
+  [title]="r.title"
+  [choices]="r.choices"
+  [note]="r.note"
+  [disabled]="busy()"
+  (choose)="choose(r, $event)"
+>
+  @if (r.kind === 'attendance') {
+  <app-attendance-status appReplyBadge [summary]="r.badge" />
+  } @else {
+  <app-official-status appReplyBadge [officials]="r.badge" />
+  }
+</app-reply-block>
+}
