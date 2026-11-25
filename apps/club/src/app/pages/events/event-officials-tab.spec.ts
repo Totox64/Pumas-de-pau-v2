@@ -6,7 +6,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import {
-  EMPTY_REQUIREMENT,
   type MatchEventDto,
   type MatchOfficialsDetailDto,
   type MatchOfficialsSummaryDto,
@@ -171,198 +170,60 @@ describe('EventOfficialsTab — commun', () => {
 
 describe('EventOfficialsTab — officiel', () => {
   const MINE = {
-    eligiblePosts: ['arbitre', 'scoreur'] as const,
+    eligiblePosts: ['arbitre', 'scoreur'] as ('arbitre' | 'scoreur')[],
     response: null,
     retained: false,
     canRespond: true,
   };
 
-  it('bloc « Ma réponse » (avant le besoin en officiels) : sélecteur de poste si deux postes éligibles, Présent envoie le poste choisi, résumé mis à jour, changement signalé', () => {
-    const { el, c, http, outputs } = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: [...MINE.eligiblePosts] },
-    });
-    const mine = el.querySelector('[data-testid="mine"]');
-    const officials = el.querySelector('[data-testid="officials"]');
-    expect(
-      mine &&
-        officials &&
-        mine.compareDocumentPosition(officials) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    const choice = el.querySelector('[data-testid="post-choice"]');
-    expect(choice).not.toBeNull();
-    const labelId = choice?.getAttribute('aria-labelledby');
-    expect(labelId).toBeTruthy();
-    expect(el.querySelector(`#${labelId}`)?.textContent?.trim()).toBe('Poste');
-    c['post'].set('scoreur');
-    (el.querySelector('[data-testid="present"]') as HTMLButtonElement).click();
-    const req = http.expectOne('/api/events/e1/officiels/reponse');
-    expect(req.request.body).toEqual({ response: 'present', post: 'scoreur' });
-    req.flush({
-      officials: {
-        ...SUMMARY,
-        mine: { ...MINE, response: { response: 'present', post: 'scoreur' } },
+  it('l’onglet n’a plus de bloc de réponse', () => {
+    const { el } = setup({ ...DETAIL, mine: MINE });
+    for (const id of ['mine', 'post-choice', 'present', 'absent'])
+      expect(el.querySelector(`[data-testid="${id}"]`)).toBeNull();
+    expect(el.textContent).not.toContain('Je suis présent');
+  });
+
+  it('un officiel non admin garde le tableau du besoin et ses compteurs', () => {
+    const { el } = setup({ ...DETAIL, mine: MINE });
+    expect(el.querySelector('[data-testid="officials"] table')).not.toBeNull();
+    expect(el.textContent).toContain('2 × AF1 mini');
+    expect(el.querySelector('.cons__count')?.textContent).toContain('1 / 2');
+    expect(el.querySelector('[data-testid="admin"]')).toBeNull();
+  });
+});
+
+describe('EventOfficialsTab — sync et reload', () => {
+  it('sync fusionne le résumé : compteurs à jour sans relire', () => {
+    const { c, http, el, fixture, summaries } = setup();
+    expect(el.querySelector('.cons__count')?.textContent).toContain('1 / 2');
+    const next: MatchOfficialsSummaryDto = {
+      ...SUMMARY,
+      counts: {
+        arbitre: { present: 2, retained: 0 },
+        scoreur: { present: 0, retained: 0 },
       },
-    });
-    expect(c['detail']()?.mine?.response).toEqual({
-      response: 'present',
-      post: 'scoreur',
-    });
-    expect(outputs.changed).toBe(1);
-  });
-
-  it('une réponse met à jour le résumé du dialogue', () => {
-    const { el, http, summaries } = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: ['arbitre'] },
-    });
-    expect(summaries.at(-1)?.mine?.response).toBeNull();
-    (el.querySelector('[data-testid="absent"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1/officiels/reponse').flush({
-      officials: {
-        ...SUMMARY,
-        mine: {
-          ...MINE,
-          eligiblePosts: ['arbitre'],
-          response: { response: 'absent' },
-        },
-      },
-    });
-    const last = summaries.at(-1);
-    expect(last?.mine?.response).toEqual({ response: 'absent' });
-    expect(Object.keys(last ?? {}).sort()).toEqual(Object.keys(SUMMARY).sort());
-  });
-
-  it('chip de statut : icône + libellé, poste précisé une fois présent', () => {
-    const answered = setup({
-      ...DETAIL,
-      mine: {
-        ...MINE,
-        eligiblePosts: [...MINE.eligiblePosts],
-        response: { response: 'present', post: 'scoreur' },
-      },
-    });
-    const chip = answered.el.querySelector('[data-testid="my-status"]');
-    expect(chip?.getAttribute('data-status')).toBe('present');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
-    expect(chip?.textContent).toContain('Présent · Scoreur');
-
-    const pending = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: ['arbitre'] },
-    });
-    const pendingChip = pending.el.querySelector('[data-testid="my-status"]');
-    expect(pendingChip?.getAttribute('data-status')).toBe('to-answer');
-    expect(pendingChip?.textContent).toContain('À répondre');
-    expect(pendingChip?.textContent).not.toContain('·');
-  });
-
-  it('un seul poste éligible : pas de sélecteur, Présent l’implique ; Absent n’envoie pas de poste', () => {
-    const { el, http } = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: ['arbitre'] },
-    });
-    expect(el.querySelector('[data-testid="post-choice"]')).toBeNull();
-    (el.querySelector('[data-testid="present"]') as HTMLButtonElement).click();
-    expect(
-      http.expectOne('/api/events/e1/officiels/reponse').request.body,
-    ).toEqual({ response: 'present', post: 'arbitre' });
-    (el.querySelector('[data-testid="absent"]') as HTMLButtonElement).click();
-    expect(
-      http.expectOne('/api/events/e1/officiels/reponse').request.body,
-    ).toEqual({ response: 'absent' });
-  });
-
-  it('aucun poste éligible : pas de boutons de réponse, explication des diplômes', () => {
-    const { el } = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: [], canRespond: false },
-    });
-    const mine = el.querySelector('[data-testid="mine"]') as HTMLElement;
-    expect(mine.querySelector('[data-testid="present"]')).toBeNull();
-    expect(mine.querySelector('[data-testid="absent"]')).toBeNull();
-    expect(mine.textContent).toContain(
-      'Vos diplômes ne correspondent à aucun poste demandé sur ce match.',
-    );
-    expect(mine.textContent).not.toContain('Modifiable');
-  });
-
-  it('aucun officiel demandé : le dit, sans mettre en cause les diplômes', () => {
-    const { el } = setup({
-      ...DETAIL,
-      requirement: EMPTY_REQUIREMENT,
-      staffing: 'none',
-      mine: { ...MINE, eligiblePosts: [], canRespond: false },
-    });
-    const mine = el.querySelector('[data-testid="mine"]') as HTMLElement;
-    expect(mine.querySelector('[data-testid="present"]')).toBeNull();
-    expect(mine.textContent).toContain(
-      'Aucun officiel n’est demandé sur ce match.',
-    );
-    expect(mine.textContent).not.toContain('Vos diplômes');
-  });
-
-  it('verrouillé : boutons retirés, « Vous êtes retenu » et liste des retenus ; commencé : boutons désactivés avec la raison', () => {
-    const locked = setup({
-      ...DETAIL,
-      locked: true,
-      lockedAt: 'x',
-      mine: {
-        ...MINE,
-        eligiblePosts: ['arbitre'],
-        response: { response: 'present', post: 'arbitre' },
-        retained: true,
-        canRespond: false,
-      },
-      retained: {
-        arbitre: [
-          { userId: 'me', firstName: 'Jean-Marc', lastName: 'Etchegaray' },
-        ],
-        scoreur: [],
-      },
-    });
-    expect(locked.el.querySelector('[data-testid="present"]')).toBeNull();
-    expect(locked.el.textContent).toContain('Vous êtes retenu');
-    expect(locked.el.textContent).toContain('Jean-Marc Etchegaray');
-    const started = setup(
-      {
-        ...DETAIL,
-        mine: {
-          ...MINE,
-          eligiblePosts: ['arbitre'],
-          response: { response: 'present', post: 'arbitre' },
-          canRespond: false,
-        },
-      },
-      { ...EVENT, startsAt: '2020-01-01T10:00' },
-    );
-    expect(
-      (started.el.querySelector('[data-testid="present"]') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
-    expect(started.el.textContent).toContain('Le match a commencé');
-  });
-
-  it('MATCH_LOCKED sur une réponse : bandeau et rechargement du détail', () => {
-    const { el, http, fixture } = setup({
-      ...DETAIL,
-      mine: { ...MINE, eligiblePosts: ['arbitre'] },
-    });
-    (el.querySelector('[data-testid="absent"]') as HTMLButtonElement).click();
-    http
-      .expectOne('/api/events/e1/officiels/reponse')
-      .flush(
-        { error: { code: 'MATCH_LOCKED', message: '' } },
-        { status: 409, statusText: 'Conflict' },
-      );
+    };
+    c.sync(next);
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="banner"]')?.textContent).toContain(
-      'La liste vient d’être arrêtée',
-    );
-    http
-      .expectOne('/api/events/e1/officiels')
-      .flush({ officials: { ...DETAIL, locked: true, lockedAt: 'x' } });
+    expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
+    http.expectNone('/api/events/e1/officiels');
+    expect(summaries.at(-1)?.counts.arbitre.present).toBe(2);
+  });
+
+  it('reload relit le détail', () => {
+    const { c, http, el, fixture } = setup();
+    c.reload();
+    http.expectOne('/api/events/e1/officiels').flush({
+      officials: {
+        ...DETAIL,
+        counts: {
+          arbitre: { present: 2, retained: 0 },
+          scoreur: { present: 0, retained: 0 },
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.cons__count')?.textContent).toContain('2 / 2');
   });
 });
 

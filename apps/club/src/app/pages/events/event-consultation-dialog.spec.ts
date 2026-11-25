@@ -466,64 +466,6 @@ describe('EventConsultationDialog — onglets', () => {
     expect(dottedTabs(coach.el)).toEqual([]);
   });
 
-  it('une réponse met à jour le résumé du dialogue', () => {
-    const { el, http, fixture, close } = setup(
-      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
-      { ...DETAIL, mine: MINE },
-    );
-    expect(dottedTabs(el)).toEqual(['officiels']);
-    (el.querySelector('[data-testid="present"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1/officiels/reponse').flush({
-      officials: {
-        ...SUMMARY,
-        mine: { ...MINE, response: { response: 'present', post: 'arbitre' } },
-      },
-    });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual([]);
-    exitButton(el)?.click();
-    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
-  });
-
-  it('une réponse retire le point de l’onglet Présences et marque le dialogue modifié', () => {
-    const { el, http, fixture, close, openTab } = setup({
-      item: { ...MATCH, attendance: TO_ANSWER },
-    });
-    openTab('presences');
-    const invitee = {
-      userId: 'me',
-      firstName: 'Lucas',
-      lastName: 'Etcheverry',
-    };
-    const attendance = (status: 'present' | null) => ({
-      invitation: {
-        ...MATCH.event.invitation,
-        launchedAt: '2026-09-19T14:00',
-      },
-      invitees: [{ ...invitee, status }],
-      answers: [{ ...invitee, self: true, status, canAnswer: true }],
-      coach: null,
-    });
-    http
-      .expectOne('/api/events/e1/presences')
-      .flush({ attendance: attendance(null), summary: TO_ANSWER });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual(['presences']);
-    const present = Array.from(
-      el.querySelectorAll<HTMLButtonElement>(
-        '[data-testid="answer-me"] button',
-      ),
-    ).find((b) => b.textContent?.trim() === 'Présent');
-    present?.click();
-    http
-      .expectOne('/api/events/e1/presences/reponse')
-      .flush({ attendance: attendance('present'), summary: ANSWERED });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual([]);
-    exitButton(el)?.click();
-    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
-  });
-
   it('Verrouiller la liste et Modifier le besoin n’apparaissent que sous Officiels', async () => {
     const { el, fixture, openTab } = setup(
       { item: { ...MATCH, editable: true } },

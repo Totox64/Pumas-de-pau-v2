@@ -8,12 +8,6 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-.cons__mine {
-  padding: var(--space-4);
-  background: var(--pumas-gold-pale);
-  border: 1px solid var(--pumas-gold-light);
-  border-radius: var(--radius-card);
-}
 .cons__row {
   display: flex;
   align-items: center;
@@ -89,42 +83,6 @@
     border-color: var(--pumas-gold);
     background: var(--pumas-gold-pale);
   }
-}
-.cons__retained {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--black);
-  color: var(--pumas-gold);
-  border-radius: var(--radius-card);
-  font-weight: 700;
-}
-// Post selector: two equal, square segments on a white background (mockup).
-.cons__field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.cons__label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--grey-700);
-}
-.cons__posts {
-  display: flex;
-  max-width: 320px;
-  --mat-button-toggle-shape: var(--radius-input);
-  --mat-button-toggle-background-color: var(--white);
-  --mat-button-toggle-text-color: var(--grey-700);
-  --mat-button-toggle-divider-color: var(--grey-200);
-  --mat-button-toggle-height: 44px;
-  mat-button-toggle {
-    flex: 1;
-  }
-}
-.cons__hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--pumas-gold-text);
 }
 .cons__answers {
   display: flex;
