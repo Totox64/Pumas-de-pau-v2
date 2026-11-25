@@ -1,0 +1,41 @@
+<section class="reply">
+  <div class="reply__head">
+    <h3 class="reply__title">{{ title() }}</h3>
+    <ng-content select="[appReplyBadge]" />
+  </div>
+  @if (choices().length > 0) {
+  <div
+    class="reply__choices"
+    [class.reply__choices--three]="choices().length === 3"
+  >
+    @for (choice of choices(); track choice.id) { @if (choice.on) {
+    <button
+      mat-flat-button
+      type="button"
+      class="reply__choice reply__choice--on"
+      [attr.data-testid]="'choice-' + choice.id"
+      [attr.aria-pressed]="true"
+      [disabled]="disabled()"
+      (click)="choose.emit(choice.id)"
+    >
+      <mat-icon>check</mat-icon>
+      {{ choice.label }}
+    </button>
+    } @else {
+    <button
+      mat-stroked-button
+      type="button"
+      class="reply__choice"
+      [attr.data-testid]="'choice-' + choice.id"
+      [attr.aria-pressed]="false"
+      [disabled]="disabled()"
+      (click)="choose.emit(choice.id)"
+    >
+      {{ choice.label }}
+    </button>
+    } }
+  </div>
+  @if (note()) {
+  <p class="reply__note">{{ note() }}</p>
+  } }
+</section>
