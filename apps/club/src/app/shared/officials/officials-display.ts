@@ -76,9 +76,9 @@ export const MY_STATUS_ORDER: readonly MyStatus[] = [
 
 /** Material icon of the personal status (monthly grid chip, `app-official-status` badge). */
 export const MY_STATUS_ICONS = {
-  'to-answer': 'help',
-  present: 'check_circle',
-  absent: 'cancel',
+  'to-answer': 'schedule',
+  present: 'check',
+  absent: 'close',
   retained: 'verified',
   'not-retained': 'remove_circle',
 } as const satisfies Record<MyStatus, string>;
@@ -95,12 +95,13 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   return 'present';
 }
 
-/** "Présent · Arbitre" once present (post given), else the status label; `null` without status. */
+/** "Présent · Arbitre" / "Retenu · Arbitre" once present (post given), else the status label; `null` without status. */
 export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
   const status = myStatus(s);
   if (!status) return null;
   const response = s.mine?.response;
-  return status === 'present' && response?.response === 'present'
+  return (status === 'present' || status === 'retained') &&
+    response?.response === 'present'
     ? `${MY_STATUS_LABELS[status]} · ${postLabel(response.post)}`
     : MY_STATUS_LABELS[status];
 }

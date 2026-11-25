@@ -444,7 +444,7 @@ describe('EventsMonth — officiels', () => {
     const icons = Array.from(el.querySelectorAll('[data-testid="pill"]')).map(
       (p) => p.querySelector('mat-icon')?.textContent?.trim(),
     );
-    expect(icons).toEqual(['help', 'check_circle', 'cancel', 'verified']);
+    expect(icons).toEqual(['schedule', 'check', 'close', 'verified']);
   });
 
   it('compact : la carte du jour porte la pastille de statut partagée (comme la liste et la consultation), sans autre icône', () => {
@@ -476,7 +476,9 @@ describe('EventsMonth — officiels', () => {
     const chip = card?.querySelector('[data-testid="status"]');
     expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'schedule',
+    );
     expect(card?.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 

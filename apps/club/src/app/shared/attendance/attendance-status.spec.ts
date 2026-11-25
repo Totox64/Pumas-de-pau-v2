@@ -1,6 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { EventAttendanceSummaryDto } from '@pumas/shared-contracts';
+import type {
+  EventAttendanceSummaryDto,
+  MatchOfficialsSummaryDto,
+} from '@pumas/shared-contracts';
+import { OfficialStatus } from '../officials/official-status';
 import { AttendanceStatus } from './attendance-status';
 
 const summary = (
@@ -18,6 +22,14 @@ const summary = (
 })
 class Host {
   readonly summary = signal<EventAttendanceSummaryDto | null>(null);
+}
+
+@Component({
+  imports: [OfficialStatus],
+  template: `<app-official-status [officials]="officials()" />`,
+})
+class OfficialHost {
+  readonly officials = signal<MatchOfficialsSummaryDto | null>(null);
 }
 
 describe('AttendanceStatus', () => {
@@ -53,4 +65,46 @@ describe('AttendanceStatus', () => {
     fixture.detectChanges();
     expect(getComputedStyle(chip).display).toBe('none');
   });
+
+  it.each(['to-answer', 'present', 'absent'] as const)(
+    'même icône que le badge officiel pour l’état %s',
+    (state) => {
+      const answer = state === 'to-answer' ? null : state;
+      const attendance = TestBed.createComponent(Host);
+      attendance.componentInstance.summary.set(summary(answer));
+      attendance.detectChanges();
+      const official = TestBed.createComponent(OfficialHost);
+      official.componentInstance.officials.set({
+        requirement: {
+          arbitre: { count: 1, minLevel: 1 },
+          scoreur: { count: 0, minLevel: null },
+        },
+        locked: false,
+        lockedAt: null,
+        validated: true,
+        staffing: 'insufficient',
+        counts: {
+          arbitre: { present: 0, retained: 0 },
+          scoreur: { present: 0, retained: 0 },
+        },
+        mine: {
+          eligiblePosts: ['arbitre'],
+          response:
+            state === 'to-answer'
+              ? null
+              : state === 'present'
+                ? { response: 'present', post: 'arbitre' }
+                : { response: 'absent' },
+          retained: false,
+          canRespond: true,
+        },
+      });
+      official.detectChanges();
+      const icon = (f: { nativeElement: unknown }) =>
+        (f.nativeElement as HTMLElement)
+          .querySelector('mat-icon')
+          ?.textContent?.trim();
+      expect(icon(attendance)).toBe(icon(official));
+    },
+  );
 });

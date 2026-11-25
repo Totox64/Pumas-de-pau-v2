@@ -38,10 +38,6 @@ import type {
 } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
-import {
-  ATTENDANCE_STATUS_ICONS,
-  type AttendanceStatusIcon,
-} from '../../shared/attendance/attendance-display';
 import { typeLabelShort } from './calendar';
 import { readerStatuses } from './reader-statuses';
 
@@ -178,10 +174,8 @@ export class EventsMonth {
   /** Desktop pill (no badge): one icon, personal status wins over pending / lock / staffing. */
   protected readonly pillIconOf = (
     i: EventListItemDto,
-  ): MyStatusIcon | AttendanceStatusIcon | EventStateIcon | null => {
-    const status = this.statusOf(i);
-    if (status) return MY_STATUS_ICONS[status];
-    const attendance = attendanceStatus(i.attendance);
-    return attendance ? ATTENDANCE_STATUS_ICONS[attendance] : this.iconOf(i);
+  ): MyStatusIcon | EventStateIcon | null => {
+    const s = this.statusOf(i) ?? attendanceStatus(i.attendance);
+    return s ? MY_STATUS_ICONS[s] : this.iconOf(i);
   };
 }

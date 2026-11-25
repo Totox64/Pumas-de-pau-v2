@@ -41,9 +41,7 @@ describe('OfficialStatus', () => {
       'app-official-status',
     );
     expect(chip?.getAttribute('data-status')).toBe('present');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
-      'check_circle',
-    );
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
     expect(chip?.textContent).toContain('Présent · Arbitre');
 
     fixture.componentInstance.officials.set({
@@ -52,7 +50,9 @@ describe('OfficialStatus', () => {
     });
     fixture.detectChanges();
     expect(chip?.getAttribute('data-status')).toBe('to-answer');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'schedule',
+    );
   });
 
   it('sans statut personnel : aucune pastille (masquée par construction)', () => {

@@ -205,13 +205,36 @@ describe('officials-display', () => {
         }),
       ),
     ).toBe('Absent');
+    expect(
+      myStatusLabel(
+        sum({
+          locked: true,
+          mine: {
+            ...mine,
+            retained: true,
+            response: { response: 'present', post: 'scoreur' },
+          },
+        }),
+      ),
+    ).toBe('Retenu · Scoreur');
+    expect(
+      myStatusLabel(
+        sum({
+          locked: true,
+          mine: {
+            ...mine,
+            response: { response: 'present', post: 'scoreur' },
+          },
+        }),
+      ),
+    ).toBe('Non retenu');
   });
 
   it('MY_STATUS_ICONS : une icône Material par statut personnel', () => {
     expect(MY_STATUS_ICONS).toEqual({
-      'to-answer': 'help',
-      present: 'check_circle',
-      absent: 'cancel',
+      'to-answer': 'schedule',
+      present: 'check',
+      absent: 'close',
       retained: 'verified',
       'not-retained': 'remove_circle',
     });

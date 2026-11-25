@@ -245,9 +245,7 @@ describe('EventOfficialsTab — officiel', () => {
     });
     const chip = answered.el.querySelector('[data-testid="my-status"]');
     expect(chip?.getAttribute('data-status')).toBe('present');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
-      'check_circle',
-    );
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('check');
     expect(chip?.textContent).toContain('Présent · Scoreur');
 
     const pending = setup({

@@ -225,7 +225,9 @@ describe('EventsList — officiels', () => {
     const chip = row.querySelector('[data-testid="status"]');
     expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'schedule',
+    );
     expect(row.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 });
