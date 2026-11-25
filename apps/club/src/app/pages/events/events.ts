@@ -23,7 +23,6 @@ import {
   hasRole,
   type EventDto,
   type EventListItemDto,
-  type EventTab,
   type EventSeriesDto,
   type EventTeamDto,
   type EventType,
@@ -129,8 +128,6 @@ export class Events {
   protected readonly deepLinkNotice = signal<'missing' | 'failed' | null>(null);
   /** Deep-linked event waiting for the teams to load (dialog needs the team name). */
   private readonly pendingConsult = signal<EventListItemDto | null>(null);
-  /** Tab requested by the deep link for the pending consultation. */
-  private pendingTab: Exclude<EventTab, 'detail'> | undefined;
 
   protected readonly today = clubToday();
   protected readonly isBureauAdmin = computed(() =>
@@ -344,8 +341,7 @@ export class Events {
       if (!item || !this.teamsLoaded()) return;
       untracked(() => {
         this.pendingConsult.set(null);
-        this.openConsult(item, this.pendingTab);
-        this.pendingTab = undefined;
+        this.openConsult(item);
       });
     });
     // Reload on every window change (view, period, month) once the scope is known and non-empty.
@@ -360,8 +356,9 @@ export class Events {
 
   /**
    * Deep links written by push notifications (DF-010): `?evenement=<id>` opens
-   * one event (month view, its month), `?effectif=a-valider` preselects the
-   * staffing filter (officiel-admin only). Both are removed from the URL once
+   * one event on its Détail tab (month view, its month), `?effectif=a-valider`
+   * preselects the staffing filter (officiel-admin only). Every query
+   * parameter, including an obsolete `?onglet=`, is removed from the URL once
    * read so a reload does not replay them. An `?evenement=` value that is not
    * a UUID is shown as a missing event without calling the API.
    */
@@ -370,7 +367,6 @@ export class Events {
     const eventId = params.get(EVENTS_QUERY_PARAMS.event);
     const staffing = params.get(EVENTS_QUERY_PARAMS.staffing);
     const answer = params.get(EVENTS_QUERY_PARAMS.answer);
-    const tab = params.get(EVENTS_QUERY_PARAMS.tab);
     if (!eventId && !staffing && !answer) return;
     if (staffing === EVENTS_STAFFING_PENDING && this.isOfficialAdmin()) {
       this.filterStaffing.set(EVENTS_STAFFING_PENDING);
@@ -384,8 +380,6 @@ export class Events {
       this.chosenView.set('liste');
       this.period.set('upcoming');
     }
-    this.pendingTab =
-      tab === 'presences' || tab === 'officiels' ? tab : undefined;
     void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     if (!eventId) return;
     // A value that cannot be an event id is treated as a missing event,
@@ -525,15 +519,11 @@ export class Events {
   }
 
   /** Any click opens the consultation; its "Modifier" action leads to the edit dialog. */
-  protected openConsult(
-    item: EventListItemDto,
-    initialTab?: Exclude<EventTab, 'detail'>,
-  ): void {
+  protected openConsult(item: EventListItemDto): void {
     const compact = this.isCompact();
     const data: EventConsultationData = {
       item,
       teamName: this.teamName(item.event.teamId),
-      ...(initialTab ? { initialTab } : {}),
     };
     this.dialog
       .open<

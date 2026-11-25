@@ -61,7 +61,7 @@ describe('formatMatchStart / matchOpenNotification', () => {
       type: 'match-a-pourvoir',
       title: 'Match à pourvoir',
       body: 'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
-      url: '/evenements?evenement=e1&onglet=officiels',
+      url: '/evenements?evenement=e1',
     });
     expect(JSON.stringify(matchOpenNotification(MATCH, 'U15'))).not.toContain(
       'Dupont',

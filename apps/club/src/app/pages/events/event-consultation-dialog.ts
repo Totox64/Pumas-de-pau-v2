@@ -44,8 +44,6 @@ import { EventOfficialsTab } from './event-officials-tab';
 export interface EventConsultationData {
   readonly item: EventListItemDto;
   readonly teamName: string;
-  /** Tab to open, when the reader has it (else Détail). */
-  readonly initialTab?: EventTab;
 }
 
 export type EventConsultationResult =
@@ -133,15 +131,11 @@ export class EventConsultationDialog {
       (key === 'presences' && !!this.data.item.attendance?.tab) ||
       (key === 'officiels' && !!this.matchEvent && !!this.data.item.officials),
   );
-  protected readonly tab = signal<EventTab>(
-    this.data.initialTab && this.available.includes(this.data.initialTab)
-      ? this.data.initialTab
-      : 'detail',
-  );
+  protected readonly tab = signal<EventTab>('detail');
   protected readonly hasTabs = this.available.length > 1;
   /** The attendance and officials tabs are created on their first opening, then kept. */
-  protected readonly presencesOpened = signal(this.tab() === 'presences');
-  protected readonly officialsOpened = signal(this.tab() === 'officiels');
+  protected readonly presencesOpened = signal(false);
+  protected readonly officialsOpened = signal(false);
   protected readonly tabs = computed<readonly TabItem[]>(() =>
     this.available.map((key) => ({
       key,

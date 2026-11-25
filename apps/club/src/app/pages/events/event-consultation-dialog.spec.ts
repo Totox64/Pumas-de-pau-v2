@@ -218,7 +218,7 @@ function setup(
     fixture.detectChanges();
   };
   if (detail) {
-    if (data.initialTab !== 'officiels') openTab('officiels');
+    openTab('officiels');
     http.expectOne('/api/events/e1/officiels').flush({ officials: detail });
     fixture.detectChanges();
   }
@@ -407,7 +407,7 @@ describe('EventConsultationDialog — onglets', () => {
     expect(tabKeys(el)).toEqual(['detail', 'presences', 'officiels']);
   });
 
-  it('la modale s’ouvre sur Détail, ou sur l’onglet demandé s’il existe', () => {
+  it('la modale s’ouvre toujours sur Détail', () => {
     const selected = (el: HTMLElement) =>
       el
         .querySelector('[role=tab][aria-selected=true]')
@@ -415,29 +415,6 @@ describe('EventConsultationDialog — onglets', () => {
     const plain = setup({ item: { ...MATCH, attendance: TO_ANSWER } });
     expect(selected(plain.el)).toBe('tab-detail');
     expect(plain.el.querySelector('[data-testid="facts"]')).not.toBeNull();
-
-    const asked = setup({
-      item: { ...MATCH, attendance: TO_ANSWER },
-      initialTab: 'presences',
-    });
-    expect(selected(asked.el)).toBe('tab-presences');
-    const panel = asked.el.querySelector(
-      '#' +
-        asked.el
-          .querySelector('[data-testid="tab-presences"]')
-          ?.getAttribute('aria-controls'),
-    );
-    expect(panel?.getAttribute('role')).toBe('tabpanel');
-    expect(panel?.hasAttribute('hidden')).toBe(false);
-    expect(
-      asked.el
-        .querySelector('[data-testid="facts"]')
-        ?.closest('[role=tabpanel]')
-        ?.hasAttribute('hidden'),
-    ).toBe(true);
-
-    const missing = setup({ item: MATCH, initialTab: 'presences' });
-    expect(selected(missing.el)).toBe('tab-detail');
   });
 
   it('les officiels ne sont chargés qu’à l’ouverture de leur onglet', () => {
@@ -452,11 +429,6 @@ describe('EventConsultationDialog — onglets', () => {
     openTab('detail');
     openTab('officiels');
     http.expectNone('/api/events/e1/officiels');
-
-    const direct = setup({ initialTab: 'officiels' });
-    direct.http
-      .expectOne('/api/events/e1/officiels')
-      .flush({ officials: DETAIL });
   });
 
   it('un point signale la réponse attendue de chaque onglet', () => {
@@ -514,10 +486,10 @@ describe('EventConsultationDialog — onglets', () => {
   });
 
   it('une réponse retire le point de l’onglet Présences et marque le dialogue modifié', () => {
-    const { el, http, fixture, close } = setup({
+    const { el, http, fixture, close, openTab } = setup({
       item: { ...MATCH, attendance: TO_ANSWER },
-      initialTab: 'presences',
     });
+    openTab('presences');
     const invitee = {
       userId: 'me',
       firstName: 'Lucas',
@@ -750,7 +722,8 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
   });
 
   it('un évènement devenu invisible ferme la modale en stale', () => {
-    const { http, close } = setup({ initialTab: 'officiels' });
+    const { http, close, openTab } = setup();
+    openTab('officiels');
     http
       .expectOne('/api/events/e1/officiels')
       .flush(

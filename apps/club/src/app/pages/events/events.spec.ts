@@ -1504,7 +1504,9 @@ describe('Events — présences', () => {
     ).toContain('Équipes de vos enfants : U15, U12');
   });
 
-  it('le lien d’une convocation ouvre l’onglet Présences', () => {
+  it('un ancien lien ?evenement=…&onglet=presences ouvre la fenêtre sur Détail', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
     const { http, dialogOpen } = setup({
       roles: ['joueur'],
       queryParams: {
@@ -1517,12 +1519,14 @@ describe('Events — présences', () => {
       .flush(pendingList()[1]);
     TestBed.tick();
     http.match(() => true);
-    expect(dialogOpen).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        data: expect.objectContaining({ initialTab: 'presences' }),
-      }),
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    const config = dialogOpen.mock.calls[0][1] as { data: object };
+    expect(Object.keys(config.data).sort()).toEqual(['item', 'teamName']);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {} }),
     );
+    navigate.mockRestore();
   });
 
   it('le lien regroupé filtre À répondre en vue Liste', () => {

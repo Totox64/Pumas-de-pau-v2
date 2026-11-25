@@ -318,12 +318,11 @@ export type EventTab = (typeof EVENT_TABS)[number];
 /**
  * Query parameters read by `/evenements` and written by the API into push
  * notification links (DF-010). `event`: opens the consultation dialog of one
- * event; `tab`: tab opened in it; `staffing`: preselects the staffing filter
+ * event; `staffing`: preselects the staffing filter
  * (officiel-admin only); `answer`: preselects the "to answer" filter.
  */
 export const EVENTS_QUERY_PARAMS = {
   event: 'evenement',
-  tab: 'onglet',
   staffing: 'effectif',
   answer: 'reponse',
 } as const;
@@ -335,15 +334,12 @@ export const EVENTS_STAFFING_PENDING = 'a-valider';
 export const EVENTS_ANSWER_PENDING = 'a-repondre';
 
 export type EventsUrlTarget =
-  | {
-      readonly eventId: string;
-      readonly tab?: Exclude<EventTab, 'detail'>;
-    }
+  | { readonly eventId: string }
   | { readonly staffing: typeof EVENTS_STAFFING_PENDING }
   | { readonly toAnswer: true };
 
 /**
- * `/evenements?evenement=<id>[&onglet=<tab>]`, `/evenements?effectif=a-valider`
+ * `/evenements?evenement=<id>`, `/evenements?effectif=a-valider`
  * or `/evenements?reponse=a-repondre`.
  */
 export function eventsUrl(target: EventsUrlTarget): string {
@@ -353,8 +349,5 @@ export function eventsUrl(target: EventsUrlTarget): string {
   if ('staffing' in target) {
     return `/evenements?${EVENTS_QUERY_PARAMS.staffing}=${target.staffing}`;
   }
-  const base = `/evenements?${EVENTS_QUERY_PARAMS.event}=${encodeURIComponent(target.eventId)}`;
-  return target.tab === undefined
-    ? base
-    : `${base}&${EVENTS_QUERY_PARAMS.tab}=${target.tab}`;
+  return `/evenements?${EVENTS_QUERY_PARAMS.event}=${encodeURIComponent(target.eventId)}`;
 }

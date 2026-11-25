@@ -66,7 +66,7 @@ const subjectOf = (events: readonly EventRef[]): string => {
 };
 
 const presencesUrl = (event: EventRef): string =>
-  eventsUrl({ eventId: event.id, tab: 'presences' });
+  eventsUrl({ eventId: event.id });
 
 export function attendanceNotification(
   notice: AttendanceNotice,
