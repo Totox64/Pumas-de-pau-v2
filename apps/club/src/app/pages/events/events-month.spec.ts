@@ -678,4 +678,54 @@ describe('EventsMonth — présences', () => {
     expect(cards[0].querySelector('.month__badge')).toBeNull();
     expect(cards[2].querySelector('.month__badge')).not.toBeNull();
   });
+
+  it('les pastilles officiels et présence de la carte sont regroupées', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'm',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+            attendance: {
+              tab: false,
+              hasStatuses: false,
+              answers: [
+                {
+                  userId: 'u',
+                  childFirstName: null,
+                  status: 'present',
+                  canAnswer: true,
+                },
+              ],
+            },
+          },
+        ),
+      ],
+      true,
+    );
+    const group = el.querySelector(
+      '[data-testid="card"] [data-testid="statuses"]',
+    );
+    // Card head: the time and the status group only.
+    expect(el.querySelector('.month__card-head')?.children).toHaveLength(2);
+    expect(group?.querySelector('app-official-status')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(group?.querySelector('app-attendance-status')).toBeInstanceOf(
+      HTMLElement,
+    );
+  });
 });

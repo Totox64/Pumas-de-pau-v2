@@ -300,4 +300,47 @@ describe('EventsList — présences', () => {
       expect(rows[3].querySelector('.list__badge')).not.toBeNull();
     },
   );
+
+  it.each([false, true])(
+    'les pastilles officiels et présence sont regroupées dans une seule cellule (compact %s)',
+    (compact) => {
+      const { el } = setupWith(
+        [
+          item(
+            { id: 'm', type: 'match' },
+            {
+              officials: {
+                ...SUMMARY,
+                mine: {
+                  eligiblePosts: ['arbitre'],
+                  response: null,
+                  retained: false,
+                  canRespond: true,
+                },
+              },
+              attendance: summary('present'),
+            },
+          ),
+        ],
+        compact,
+      );
+      const row = el.querySelector(
+        compact ? '[data-testid="card"]' : '[data-testid="row"]',
+      ) as HTMLElement;
+      const group = row.querySelector('[data-testid="statuses"]');
+      expect(group?.querySelector('app-official-status')).toBeInstanceOf(
+        HTMLElement,
+      );
+      expect(group?.querySelector('app-attendance-status')).toBeInstanceOf(
+        HTMLElement,
+      );
+      if (compact) {
+        // Card head: the time and the status group only.
+        expect(row.querySelector('.list__card-head')?.children).toHaveLength(2);
+      } else {
+        // Same number of cells as the grid's tracks (time, main, team, status).
+        expect(row.children).toHaveLength(4);
+      }
+    },
+  );
 });

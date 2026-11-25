@@ -145,20 +145,22 @@
             >
             }</span
           >
-          @if (statusOf(i) && i.officials; as o) {
-          <app-official-status data-testid="status" [officials]="o" />
-          }
-          <app-attendance-status
-            data-testid="attendance-status"
-            [summary]="i.attendance"
-          />
-          @if (!hasStatus(i)) {
-          <span
-            class="month__badge"
-            [class.month__badge--match]="i.event.type === 'match'"
-            >{{ typeLabelShort(i.event.type) }}</span
-          >
-          }
+          <span class="month__statuses" data-testid="statuses">
+            @if (statusOf(i) && i.officials; as o) {
+            <app-official-status data-testid="status" [officials]="o" />
+            }
+            <app-attendance-status
+              data-testid="attendance-status"
+              [summary]="i.attendance"
+            />
+            @if (!hasStatus(i)) {
+            <span
+              class="month__badge"
+              [class.month__badge--match]="i.event.type === 'match'"
+              >{{ typeLabelShort(i.event.type) }}</span
+            >
+            }
+          </span>
         </div>
         <div class="month__label">{{ label(i.event) }}</div>
       </li>
