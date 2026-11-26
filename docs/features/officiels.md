@@ -313,7 +313,9 @@ présence » et les enfants, voir [`presences.md`](presences.md)), même modèle
 bloc que les présences : titre, badge `app-official-status` à droite, boutons,
 ligne « Modifiable jusqu’au verrouillage. ». Un bouton par poste éligible :
 « Présent · Arbitre », « Présent · Scoreur » et « Absent », ou « Présent » et
-« Absent » avec un seul poste ; la réponse courante est pleine avec une coche.
+« Absent » avec un seul poste (sauf si la réponse enregistrée est « Présent » sur
+un poste qui n’est plus éligible : le bouton garde alors « Présent · {Poste} »,
+sans être plein) ; la réponse courante est pleine avec une coche.
 Une fois la liste verrouillée ou le match commencé, le badge seul reste (Présent ·
 Arbitre, Retenu · Arbitre, Non retenu…). Pas de bloc quand le volet est à
 valider, qu'aucun poste n'est demandé, que les diplômes ne rendent pas éligible,

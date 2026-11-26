@@ -603,6 +603,12 @@ describe('EventsMonth — à valider', () => {
 });
 
 describe('EventsMonth — présences', () => {
+  const answers = (status: 'present' | null) => ({
+    tab: false,
+    hasStatuses: false,
+    answers: [{ userId: 'u', childFirstName: null, status, canAnswer: true }],
+  });
+
   it('la marque suit « à répondre » même quand le statut officiels vient en premier', () => {
     const { el } = setupWith(
       [
@@ -623,18 +629,7 @@ describe('EventsMonth — présences', () => {
                 canRespond: true,
               },
             },
-            attendance: {
-              tab: false,
-              hasStatuses: false,
-              answers: [
-                {
-                  userId: 'u',
-                  childFirstName: null,
-                  status: null,
-                  canAnswer: true,
-                },
-              ],
-            },
+            attendance: answers(null),
           },
         ),
       ],
@@ -649,11 +644,6 @@ describe('EventsMonth — présences', () => {
 
   it('la carte du jour porte la pastille de présence', () => {
     const { fixture, el, host } = setup(true);
-    const answers = (status: 'present' | null) => ({
-      tab: false,
-      hasStatuses: false,
-      answers: [{ userId: 'u', childFirstName: null, status, canAnswer: true }],
-    });
     host.events.set([
       item(
         { id: 'p', startsAt: '2026-09-26T10:00', endsAt: '2026-09-26T11:00' },
@@ -699,18 +689,7 @@ describe('EventsMonth — présences', () => {
                 canRespond: true,
               },
             },
-            attendance: {
-              tab: false,
-              hasStatuses: false,
-              answers: [
-                {
-                  userId: 'u',
-                  childFirstName: null,
-                  status: 'present',
-                  canAnswer: true,
-                },
-              ],
-            },
+            attendance: answers('present'),
           },
         ),
       ],

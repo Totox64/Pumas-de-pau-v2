@@ -843,6 +843,14 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
   });
 
+  it('fermeture pendant l’envoi d’une réponse : changed', () => {
+    const { el, http, close, c } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+    http.expectOne('/api/events/e1/presences/reponse');
+  });
+
   it('refus « liste arrêtée » avec l’onglet Officiels ouvert : bannière en tête de Détail et onglet rechargé', () => {
     const { el, http, fixture, openTab } = setup(
       { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },

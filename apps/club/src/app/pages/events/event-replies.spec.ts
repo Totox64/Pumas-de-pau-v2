@@ -186,7 +186,7 @@ describe('eventReplies', () => {
     expect(block).toMatchObject({ choices: [], note: null });
   });
 
-  it('présent sur un poste devenu non éligible : aucun choix courant', () => {
+  it('présent sur un poste devenu non éligible : aucun choix courant, poste restant nommé', () => {
     const [block] = eventReplies(
       null,
       officials({
@@ -197,7 +197,7 @@ describe('eventReplies', () => {
       'match',
     );
     expect(block.choices).toEqual([
-      { id: 'present:arbitre', label: 'Présent', on: false },
+      { id: 'present:arbitre', label: 'Présent · Arbitre', on: false },
       { id: 'absent', label: 'Absent', on: false },
     ]);
   });

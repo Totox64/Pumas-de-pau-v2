@@ -71,7 +71,10 @@ export class EventDetailReplies {
   readonly officialsChange = output<MatchOfficialsSummaryDto>();
   /** The event, re-read after a state refusal. */
   readonly reloaded = output<EventListItemDto>();
-  /** Every successful write. */
+  /**
+   * Every write, as soon as it is sent: the dialog may close before it
+   * settles, and the list must still be re-read.
+   */
   readonly changed = output<void>();
   /** The event no longer exists or is no longer visible. */
   readonly stale = output<void>();
@@ -104,10 +107,10 @@ export class EventDetailReplies {
   private write<T>(call: Observable<T>, done: (r: T) => void): void {
     this.busy.set(true);
     this.banner.set(null);
+    this.changed.emit();
     call.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.changed.emit();
         done(r);
       },
       error: (err: unknown) => this.handleError(apiErrorCode(err)),

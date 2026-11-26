@@ -161,6 +161,13 @@ describe('EventDetailReplies', () => {
     expect(out.officials).toEqual([OFFICIALS]);
   });
 
+  it('changed part dès l’envoi : une fermeture avant la réponse rafraîchit quand même la liste', () => {
+    const { http, click, out } = setup();
+    click('reply-attendance-me', 'present');
+    expect(out.changed).toBe(1);
+    http.expectOne('/api/events/e1/presences/reponse');
+  });
+
   it('pendant un envoi, tous les blocs sont désactivés', () => {
     const { http, click, el } = setup();
     click('reply-attendance-me', 'present');
@@ -192,7 +199,7 @@ describe('EventDetailReplies', () => {
     const item = { event: EVENT, editable: false, officials: null };
     http.expectOne('/api/events/e1').flush(item);
     expect(out.reloaded).toEqual([item]);
-    expect(out.changed).toBe(0);
+    expect(out.changed).toBe(1);
   });
 
   it('liste arrêtée entre-temps : bannière officiels et relecture', () => {

@@ -72,12 +72,15 @@ function officialReply(
   if (!mine.canRespond && mine.response === null) return null;
   const response = mine.response;
   const posts = OFFICIAL_POSTS.filter((p) => mine.eligiblePosts.includes(p));
-  const single = posts.length === 1;
+  // A bare "Présent" only when it cannot hide a switch away from the recorded post.
+  const elsewhere =
+    response?.response === 'present' && !posts.includes(response.post);
+  const bare = posts.length === 1 && !elsewhere;
   const choices: readonly ReplyChoice[] = mine.canRespond
     ? [
         ...posts.map((post) => ({
           id: `${PRESENT_PREFIX}${post}`,
-          label: single ? 'Présent' : `Présent · ${postLabel(post)}`,
+          label: bare ? 'Présent' : `Présent · ${postLabel(post)}`,
           on: response?.response === 'present' && response.post === post,
         })),
         { id: 'absent', label: 'Absent', on: response?.response === 'absent' },
