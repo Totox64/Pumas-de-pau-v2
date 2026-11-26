@@ -455,3 +455,62 @@ describe('officials administration labels', () => {
     expect(needsOfficialRole(person(false, 'DFA'))).toBe(false);
   });
 });
+
+describe('myStatusLabel avec qualificatif', () => {
+  const mine = {
+    eligiblePosts: ['arbitre' as const],
+    retained: false,
+    canRespond: true,
+  };
+  it('le qualificatif suit le statut, sauf quand le poste est donné', () => {
+    expect(
+      myStatusLabel(
+        sum({
+          mine: { ...mine, response: { response: 'absent' } },
+        }),
+        'Officiel',
+      ),
+    ).toBe('Absent · Officiel');
+    expect(
+      myStatusLabel(sum({ mine: { ...mine, response: null } }), 'Officiel'),
+    ).toBe('À répondre · Officiel');
+    expect(
+      myStatusLabel(
+        sum({
+          locked: true,
+          mine: { ...mine, response: { response: 'present', post: 'arbitre' } },
+        }),
+        'Officiel',
+      ),
+    ).toBe('Non retenu · Officiel');
+    expect(
+      myStatusLabel(
+        sum({
+          mine: { ...mine, response: { response: 'present', post: 'arbitre' } },
+        }),
+        'Officiel',
+      ),
+    ).toBe('Présent · Arbitre');
+    expect(
+      myStatusLabel(
+        sum({
+          locked: true,
+          mine: {
+            ...mine,
+            eligiblePosts: ['scoreur'],
+            retained: true,
+            response: { response: 'present', post: 'scoreur' },
+          },
+        }),
+        'Officiel',
+      ),
+    ).toBe('Retenu · Scoreur');
+    expect(
+      myStatusLabel(
+        sum({
+          mine: { ...mine, response: { response: 'absent' } },
+        }),
+      ),
+    ).toBe('Absent');
+  });
+});

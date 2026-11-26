@@ -6,6 +6,17 @@ export const ATTENDANCE_STATUS_LABELS = {
   absent: 'Absent',
 } as const;
 
+export type AttendanceBadgeStatus = keyof typeof ATTENDANCE_STATUS_LABELS;
+
+/** « Présent », or « Présent · Joueur » with a `qualifier`. */
+export function attendanceStatusLabel(
+  status: AttendanceBadgeStatus,
+  qualifier: string | null = null,
+): string {
+  const label = ATTENDANCE_STATUS_LABELS[status];
+  return qualifier ? `${label} · ${qualifier}` : label;
+}
+
 const DAY = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'short',
   day: 'numeric',

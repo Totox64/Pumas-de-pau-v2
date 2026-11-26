@@ -95,14 +95,26 @@ export function myStatus(s: MatchOfficialsSummaryDto): MyStatus | null {
   return 'present';
 }
 
-/** "Présent · Arbitre" / "Retenu · Arbitre" once present (post given), else the status label; `null` without status. */
-export function myStatusLabel(s: MatchOfficialsSummaryDto): string | null {
+/**
+ * "Présent · Arbitre" / "Retenu · Arbitre" once present (post given), else
+ * the status label followed by the optional `qualifier` ("Absent ·
+ * Officiel"); `null` without status.
+ */
+export function myStatusLabel(
+  s: MatchOfficialsSummaryDto,
+  qualifier: string | null = null,
+): string | null {
   const status = myStatus(s);
   if (!status) return null;
   const response = s.mine?.response;
-  return (status === 'present' || status === 'retained') &&
+  if (
+    (status === 'present' || status === 'retained') &&
     response?.response === 'present'
-    ? `${MY_STATUS_LABELS[status]} · ${postLabel(response.post)}`
+  ) {
+    return `${MY_STATUS_LABELS[status]} · ${postLabel(response.post)}`;
+  }
+  return qualifier
+    ? `${MY_STATUS_LABELS[status]} · ${qualifier}`
     : MY_STATUS_LABELS[status];
 }
 
