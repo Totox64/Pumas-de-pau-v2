@@ -976,21 +976,19 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
       item: { ...PLAYER_OFFICIAL, editable: true },
     });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const timers = vi.spyOn(globalThis, 'setTimeout');
     try {
       choice(el, 'attendance-me', 'present')!.click();
       c['close']();
       vi.advanceTimersByTime(1000);
       c['close']();
       vi.advanceTimersByTime(1000);
+      // One close timer, armed by the first request.
+      expect(vi.getTimerCount()).toBe(1);
       c['edit']();
       vi.advanceTimersByTime(1000);
       expect(close).toHaveBeenCalledTimes(1);
       expect(close).toHaveBeenCalledWith({ kind: 'edit' });
-      // One close timer, armed by the first request.
-      expect(timers.mock.calls.filter(([, ms]) => ms === 3000)).toHaveLength(1);
     } finally {
-      timers.mockRestore();
       vi.useRealTimers();
     }
   });
