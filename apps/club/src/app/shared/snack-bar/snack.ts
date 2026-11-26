@@ -1,4 +1,3 @@
-import { Breakpoints } from '@angular/cdk/layout';
 import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -19,6 +18,15 @@ export const SNACK_PANEL_CLASS = 'app-snack-panel';
  * in `app.scss`, guarded by `snack.spec.ts`.
  */
 export const TOP_BAR_HEIGHT_PX = { extended: 62, compact: 56 } as const;
+
+/**
+ * Media queries of the shell's compact layout (`Breakpoints.XSmall` / `Small`
+ * in `app.ts`), guarded by `snack.spec.ts`. Literals: the AOT compiler must
+ * resolve component styles statically.
+ */
+export const COMPACT_MEDIA =
+  '(max-width: 599.98px), (min-width: 600px) and (max-width: 959.98px)';
+export const XSMALL_MEDIA = '(max-width: 599.98px)';
 
 /**
  * `encapsulation: None` (DT-022): the Material snack-bar surface lies outside
@@ -46,13 +54,13 @@ const SNACK_STYLES = `
   }
 
   /* Same breakpoints as the shell's compact layout (app.ts). */
-  @media ${Breakpoints.XSmall}, ${Breakpoints.Small} {
+  @media ${COMPACT_MEDIA} {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
       margin-top: calc(${TOP_BAR_HEIGHT_PX.compact}px + var(--space-4));
     }
   }
 
-  @media ${Breakpoints.XSmall} {
+  @media ${XSMALL_MEDIA} {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
       margin-inline: var(--space-4);
     }
