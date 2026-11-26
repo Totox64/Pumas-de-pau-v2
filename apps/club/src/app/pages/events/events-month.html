@@ -146,12 +146,17 @@
             }</span
           >
           <span class="month__statuses" data-testid="statuses">
-            @if (statusOf(i) && i.officials; as o) {
-            <app-official-status data-testid="status" [officials]="o" />
+            @let q = qualifiers(i); @if (statusOf(i) && i.officials; as o) {
+            <app-official-status
+              data-testid="status"
+              [officials]="o"
+              [qualifier]="q.official"
+            />
             }
             <app-attendance-status
               data-testid="attendance-status"
               [summary]="i.attendance"
+              [qualifier]="q.attendance"
             />
             @if (!hasStatus(i)) {
             <span

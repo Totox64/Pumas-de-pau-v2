@@ -18,7 +18,7 @@ import {
 import type { MyStatus } from '../../shared/officials/officials-display';
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
-import { readerStatuses } from './reader-statuses';
+import { badgeQualifiers, readerStatuses } from './reader-statuses';
 import { groupByDay, typeLabelShort } from './calendar';
 
 /**
@@ -75,6 +75,8 @@ export class EventsList {
   /** A status badge (officials or attendance) replaces the type badge. */
   protected readonly hasStatus = (i: EventListItemDto): boolean =>
     readerStatuses(i).length > 0;
+  /** Role suffixes of the badges when the reader has both. */
+  protected readonly qualifiers = badgeQualifiers;
   protected readonly iconOf = eventStateIcon;
   protected readonly officialsLine = (i: EventListItemDto): string =>
     i.officials ? officialsLineOf(i.officials) : '';
