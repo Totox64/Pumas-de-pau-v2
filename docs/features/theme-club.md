@@ -251,9 +251,9 @@ fond `--black`, texte blanc, filet or de 3 px à gauche, ombre `--shadow-float`,
 actions et croix « Fermer » (44 px) or, anneau de focus. Position : en haut de
 l'écran, centrée, juste sous la barre du haut (bord haut à 78 px dès 960 px,
 72 px en compact : hauteur de barre + `--space-4`), fixe quand la page défile ;
-sous 600 px, pleine largeur moins 16 px de chaque côté. Elle reste au-dessus du
-voile d'une modale, à la même place, et en recouvre l'en-tête le temps du
-message. La hauteur de barre est reprise dans `snack.ts`
+sous 600 px, pleine largeur moins 16 px de chaque côté. Ouverte pendant
+qu'une modale est affichée, elle passe au-dessus de son voile ; une modale
+ouverte ensuite la recouvre. La hauteur de barre est reprise dans `snack.ts`
 (`TOP_BAR_HEIGHT_PX`, miroir de `$bar-height` / `$bar-height-compact` de
 `app.scss`, verrouillé par `snack.spec.ts`) et bascule au même seuil compact
 que le shell (959.98px). Icône selon le type : `success` coche or, `question`

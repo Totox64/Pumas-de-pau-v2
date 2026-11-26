@@ -20,8 +20,9 @@ export const SNACK_PANEL_CLASS = 'app-snack-panel';
 export const TOP_BAR_HEIGHT_PX = { extended: 62, compact: 56 } as const;
 
 /**
- * Media queries of the shell's compact layout (`Breakpoints.XSmall` / `Small`
- * in `app.ts`), guarded by `snack.spec.ts`. Literals: the AOT compiler must
+ * Literal copies of the CDK's `Breakpoints.XSmall` / `Small`, the compact
+ * threshold the shell (`app.ts`) and the pages observe. `snack.spec.ts` checks
+ * them against the CDK, not against `app.ts`. Literals: the AOT compiler must
  * resolve component styles statically.
  */
 export const COMPACT_MEDIA =
@@ -32,9 +33,9 @@ export const XSMALL_MEDIA = '(max-width: 599.98px)';
  * `encapsulation: None` (DT-022): the Material snack-bar surface lies outside
  * this component's view. The styles ship with this chunk instead of the global
  * theme, under the unique `app-snack` prefix. Black surface, white text, gold
- * edge and actions (DT-031 tokens).
+ * edge and actions (DT-031 tokens). Exported for its spec only.
  */
-const SNACK_STYLES = `
+export const SNACK_STYLES = `
   .${SNACK_PANEL_CLASS} {
     --mat-snack-bar-container-color: var(--black);
     --mat-snack-bar-supporting-text-color: var(--white);
