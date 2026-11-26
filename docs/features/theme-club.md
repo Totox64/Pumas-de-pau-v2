@@ -248,9 +248,16 @@ Toute snack-bar de l'espace club passe par `SnackService.show()`
 [DT-060](../decisions/decisions-techniques.md)) ; importer
 `@angular/material/snack-bar` ailleurs est interdit par ESLint. Aspect :
 fond `--black`, texte blanc, filet or de 3 px à gauche, ombre `--shadow-float`,
-actions et croix « Fermer » (44 px) or, anneau de focus ; en compact, pleine
-largeur moins 16 px. Icône selon le type : `success` coche or, `question` icône
-Material choisie par l'appelant, `info` et `error` sans icône (jamais un
+actions et croix « Fermer » (44 px) or, anneau de focus. Position : en haut de
+l'écran, centrée, juste sous la barre du haut (bord haut à 78 px dès 960 px,
+72 px en compact : hauteur de barre + `--space-4`), fixe quand la page défile ;
+sous 600 px, pleine largeur moins 16 px de chaque côté. Elle reste au-dessus du
+voile d'une modale, à la même place, et en recouvre l'en-tête le temps du
+message. La hauteur de barre est reprise dans `snack.ts`
+(`TOP_BAR_HEIGHT_PX`, miroir de `$bar-height` / `$bar-height-compact` de
+`app.scss`, verrouillé par `snack.spec.ts`) et bascule au même seuil compact
+que le shell (959.98px). Icône selon le type : `success` coche or, `question`
+icône Material choisie par l'appelant, `info` et `error` sans icône (jamais un
 caractère). Action et croix sont facultatives ; sans durée, la snack-bar reste
 jusqu'à une action, la croix ou le message suivant, qui la remplace. Styles
 livrés avec le composant `app-snack` (classe `Snack`, DT-022).
@@ -407,4 +414,4 @@ par `<app-page>` (§E « En-tête de page »).
   `libs/theme/assets/theme/fonts/**`, `apps/club/src/app/app.ts`, `app.html`,
   `app.scss` (shell de navigation).
 
-**Dernière mise à jour** : 2026-11-15.
+**Dernière mise à jour** : 2026-11-26.

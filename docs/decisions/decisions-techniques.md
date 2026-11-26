@@ -1100,15 +1100,14 @@ courant**, pas l'historique du raisonnement.
   (62 / 56 px) ; pleine largeur moins 16 px sous 600 px.
 - **Pourquoi** : le rendu M3 par défaut sort de la charte et chaque écran
   habillait sa snack-bar à sa façon ; en bas, le message passait inaperçu.
-- **Écarté** : tokens Material dans le thème global (deux voies de style,
-  contraire à DT-022) ; style par écran (dérive) ;
-  `MAT_SNACK_BAR_DEFAULT_OPTIONS` (deux endroits) ; overlay accroché au
-  `header` (complexité pour une hauteur fixe).
+- **Écarté** : tokens Material dans le thème global (contraire à DT-022) ; style
+  par écran (dérive) ; options globales Material (deux endroits) ; propriété CSS
+  (hors coque, donc dans `libs/theme`) ; overlay sur le `header` (complexe).
 - **Impact** : styles livrés avec le composant (`ViewEncapsulation.None`,
   préfixe `app-snack`, DT-022, DT-031) ; une snack-bar à la fois, la nouvelle
-  remplace la précédente ; tout message passe par `SnackService.show()` ;
-  `closeOn` (`AbortSignal`) ferme un message précis, `dismiss()` le courant.
-  Hauteurs de barre recopiées dans `TOP_BAR_HEIGHT_PX`, gardées par un test.
+  remplace la précédente ; `closeOn` (`AbortSignal`) ferme un message précis,
+  `dismiss()` le courant ; hauteurs de barre recopiées dans
+  `TOP_BAR_HEIGHT_PX`, gardées par un test.
 
 ---
 
