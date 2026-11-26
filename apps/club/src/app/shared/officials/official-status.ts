@@ -15,7 +15,7 @@ import { MY_STATUS_ICONS, myStatus, myStatusLabel } from './officials-display';
   imports: [MatIconModule],
   template: `@if (status(); as s) {
     <mat-icon class="status__icon">{{ icons[s] }}</mat-icon
-    ><span class="status__label">{{ label() }}</span>
+    ><span class="status__label" [attr.title]="label()">{{ label() }}</span>
   }`,
   styleUrl: './official-status.scss',
   // Without a status, the badge hides itself (no empty shell if a consumer

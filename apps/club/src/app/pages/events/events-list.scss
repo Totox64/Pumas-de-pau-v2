@@ -148,6 +148,10 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1);
+  // Held to its slot (grid track or card head) so that a long pill is cut
+  // instead of widening the group.
+  min-width: 0;
+  max-width: 100%;
 }
 .list__row > .list__statuses {
   justify-self: end;

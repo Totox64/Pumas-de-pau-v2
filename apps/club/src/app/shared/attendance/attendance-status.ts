@@ -18,7 +18,7 @@ import { attendanceStatusLabel } from './attendance-display';
   imports: [MatIconModule],
   template: `@if (status(); as s) {
     <mat-icon class="status__icon">{{ icons[s] }}</mat-icon
-    ><span class="status__label">{{ label() }}</span>
+    ><span class="status__label" [attr.title]="label()">{{ label() }}</span>
   }`,
   styleUrl: './attendance-status.scss',
   host: {

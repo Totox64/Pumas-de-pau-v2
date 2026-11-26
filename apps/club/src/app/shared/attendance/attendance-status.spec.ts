@@ -48,6 +48,10 @@ describe('AttendanceStatus', () => {
     expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
       'Absent · Joueur',
     );
+    // Full label on hover when a long first name is cut.
+    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
+      'Absent · Joueur',
+    );
     expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
 
     fixture.componentInstance.qualifier.set(null);

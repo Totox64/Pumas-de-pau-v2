@@ -49,6 +49,10 @@ describe('OfficialStatus', () => {
     const label = () =>
       chip.querySelector('.status__label')?.textContent?.trim();
     expect(label()).toBe('Non retenu · Officiel');
+    // Full label on hover when it is cut.
+    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
+      'Non retenu · Officiel',
+    );
     expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe(
       'remove_circle',
     );
