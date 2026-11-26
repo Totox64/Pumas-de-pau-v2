@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import {
   Component,
@@ -104,6 +105,7 @@ function storeView(view: View): void {
 @Component({
   selector: 'app-events',
   imports: [
+    NgTemplateOutlet,
     MatButtonModule,
     MatButtonToggleModule,
     MatChipsModule,

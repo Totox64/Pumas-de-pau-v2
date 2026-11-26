@@ -1277,7 +1277,7 @@ describe('officiel-admin — « À valider »', () => {
     ).toContain('À valider · 1');
   });
 
-  it('compact : les compteurs « À répondre » et « À valider » sont regroupés (empilables sans déborder)', () => {
+  it('compact : les compteurs ont leur ligne sous la bascule et le ⋮', () => {
     const { http, el, fixture } = setup({
       roles: ['officiel', 'officiel-admin'],
       compact: true,
@@ -1287,13 +1287,34 @@ describe('officiel-admin — « À valider »', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [pending, ok] });
     fixture.detectChanges();
-    const group = el.querySelector('[data-testid="counters"]');
+    const group = el.querySelector('[data-testid="counters"]') as HTMLElement;
+    const kebab = el.querySelector('[data-testid="filters"]') as HTMLElement;
+    expect(group.classList).toContain('ev__counters--line');
     expect(
-      group?.querySelector('[data-testid="status-counter"]'),
+      group.querySelector('[data-testid="status-counter"]'),
     ).toBeInstanceOf(HTMLElement);
     expect(
-      group?.querySelector('[data-testid="pending-counter"]'),
+      group.querySelector('[data-testid="pending-counter"]'),
     ).toBeInstanceOf(HTMLElement);
+    expect(
+      kebab.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('desktop : les compteurs restent dans la barre avant le ⋮', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel', 'officiel-admin'],
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    const group = el.querySelector('[data-testid="counters"]') as HTMLElement;
+    const kebab = el.querySelector('[data-testid="filters"]') as HTMLElement;
+    expect(group.classList).not.toContain('ev__counters--line');
+    expect(
+      kebab.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
   });
 
   it('un coach ne voit pas le compteur', () => {
