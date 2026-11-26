@@ -14,6 +14,12 @@ import type { SnackOptions } from './snack.service';
 export const SNACK_PANEL_CLASS = 'app-snack-panel';
 
 /**
+ * Heights of the shell's top bar. Mirrors `$bar-height` / `$bar-height-compact`
+ * in `app.scss`, guarded by `snack.spec.ts`.
+ */
+export const TOP_BAR_HEIGHT_PX = { extended: 62, compact: 56 } as const;
+
+/**
  * `encapsulation: None` (DT-022): the Material snack-bar surface lies outside
  * this component's view. The styles ship with this chunk instead of the global
  * theme, under the unique `app-snack` prefix. Black surface, white text, gold
@@ -32,9 +38,22 @@ const SNACK_STYLES = `
     box-shadow: var(--shadow-float);
   }
 
+  /* The snack-bar lives in the CDK overlay (top: 0): the top margin clears the
+     sticky top bar. */
+  .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
+    margin-top: calc(${TOP_BAR_HEIGHT_PX.extended}px + var(--space-4));
+  }
+
+  /* Same bound as the shell's compact layout (Breakpoints.Small in app.ts). */
+  @media (max-width: 959.98px) {
+    .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
+      margin-top: calc(${TOP_BAR_HEIGHT_PX.compact}px + var(--space-4));
+    }
+  }
+
   @media (max-width: 599.98px) {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
-      margin: var(--space-4);
+      margin-inline: var(--space-4);
     }
   }
 

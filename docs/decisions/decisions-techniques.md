@@ -1089,24 +1089,26 @@ courant**, pas l'historique du raisonnement.
   présent dans l'URL de la page (aucune ressource tierce, donc pas de fuite par `Referer`).
 
 ### [DT-060] Snack-bar unique du club : `SnackService` et composant `app-snack`
-- 2026-11-14 · actée · liens : DT-010, DT-022, DT-030, DT-031 · arbitrage humain
+- 2026-11-14 · actée (révisée 2026-11-26) · liens : DT-010, DT-022, DT-030, DT-031 · arbitrage humain
 - **Décision** : toute snack-bar de `apps/club` passe par `SnackService`
   (`apps/club/src/app/shared/snack-bar/`), qui ouvre le composant `app-snack`
-  (classe `Snack`).
-  `no-restricted-imports` interdit `@angular/material/snack-bar` hors de ce
-  dossier. Aspect de la maquette Notifications : fond `--black`, texte blanc,
-  filet or de 3 px à gauche, ombre `--shadow-float`, actions et croix « Fermer »
-  or. Icône selon le type (`<mat-icon>`, DT-030) : `success` coche or,
-  `question` icône fournie par l'appelant, `info` et `error` aucune.
+  (classe `Snack`). `no-restricted-imports` interdit `@angular/material/snack-bar`
+  hors de ce dossier. Fond `--black`, texte blanc, filet or de 3 px à gauche,
+  ombre `--shadow-float`, actions et croix « Fermer » or. Icône (`<mat-icon>`,
+  DT-030) : `success` coche or, `question` icône de l'appelant, `info` et
+  `error` aucune. Ouverte en haut, centrée, 16 px sous la barre du haut
+  (62 / 56 px) ; pleine largeur moins 16 px sous 600 px.
 - **Pourquoi** : le rendu M3 par défaut sort de la charte et chaque écran
-  habillait sa snack-bar à sa façon.
-- **Écarté** : tokens Material dans le thème global (icône non garantie, deux
-  voies de style, contraire à DT-022) ; style par écran (dérive, doublons).
+  habillait sa snack-bar à sa façon ; en bas, le message passait inaperçu.
+- **Écarté** : tokens Material dans le thème global (deux voies de style,
+  contraire à DT-022) ; style par écran (dérive) ;
+  `MAT_SNACK_BAR_DEFAULT_OPTIONS` (deux endroits) ; overlay accroché au
+  `header` (complexité pour une hauteur fixe).
 - **Impact** : styles livrés avec le composant (`ViewEncapsulation.None`,
   préfixe `app-snack`, DT-022, DT-031) ; une snack-bar à la fois, la nouvelle
-  remplace la précédente ; tout nouveau message passe par `SnackService.show()`.
-  Fermer un message précis passe par `closeOn` (`AbortSignal`) ; `dismiss()`
-  ferme le message courant, quel qu'il soit.
+  remplace la précédente ; tout message passe par `SnackService.show()` ;
+  `closeOn` (`AbortSignal`) ferme un message précis, `dismiss()` le courant.
+  Hauteurs de barre recopiées dans `TOP_BAR_HEIGHT_PX`, gardées par un test.
 
 ---
 

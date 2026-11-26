@@ -29,7 +29,10 @@ export type SnackOptions =
   | ({ kind: 'success' | 'info' | 'error' } & SnackBase)
   | ({ kind: 'question'; icon: string } & SnackBase);
 
-/** The club's single snack-bar. A new message replaces the previous one. */
+/**
+ * The club's single snack-bar, shown under the top bar. A new message
+ * replaces the previous one.
+ */
 @Injectable({ providedIn: 'root' })
 export class SnackService {
   private readonly snackBar = inject(MatSnackBar);
@@ -50,6 +53,7 @@ export class SnackService {
       data: presentation,
       duration: options.duration,
       panelClass: SNACK_PANEL_CLASS,
+      verticalPosition: 'top',
     });
     if (closeOn) {
       const close = () => ref.dismiss();
