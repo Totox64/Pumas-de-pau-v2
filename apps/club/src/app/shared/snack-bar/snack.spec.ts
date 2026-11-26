@@ -6,9 +6,14 @@ describe('Snack — hauteurs de la barre du haut', () => {
   const appScss = readFileSync(join(__dirname, '../../app.scss'), 'utf-8');
 
   it('reprend les hauteurs de barre de app.scss', () => {
-    expect(appScss).toContain(`$bar-height: ${TOP_BAR_HEIGHT_PX.extended}px;`);
-    expect(appScss).toContain(
-      `$bar-height-compact: ${TOP_BAR_HEIGHT_PX.compact}px;`,
+    expect(appScss).toMatch(
+      new RegExp(`^\\$bar-height:\\s*${TOP_BAR_HEIGHT_PX.extended}px;`, 'm'),
+    );
+    expect(appScss).toMatch(
+      new RegExp(
+        `^\\$bar-height-compact:\\s*${TOP_BAR_HEIGHT_PX.compact}px;`,
+        'm',
+      ),
     );
   });
 });

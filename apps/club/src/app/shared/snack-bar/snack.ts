@@ -1,3 +1,4 @@
+import { Breakpoints } from '@angular/cdk/layout';
 import { Component, ViewEncapsulation, inject } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -44,14 +45,14 @@ const SNACK_STYLES = `
     margin-top: calc(${TOP_BAR_HEIGHT_PX.extended}px + var(--space-4));
   }
 
-  /* Same bound as the shell's compact layout (Breakpoints.Small in app.ts). */
-  @media (max-width: 959.98px) {
+  /* Same breakpoints as the shell's compact layout (app.ts). */
+  @media ${Breakpoints.XSmall}, ${Breakpoints.Small} {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
       margin-top: calc(${TOP_BAR_HEIGHT_PX.compact}px + var(--space-4));
     }
   }
 
-  @media (max-width: 599.98px) {
+  @media ${Breakpoints.XSmall} {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
       margin-inline: var(--space-4);
     }
