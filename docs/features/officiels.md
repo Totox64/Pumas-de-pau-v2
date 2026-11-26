@@ -331,8 +331,8 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
   personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
-  `not-retained`) et son libellé (`myStatusLabel`, poste précisé une fois
-  présent, ex. « Présent · Arbitre »), filtres statut/effectif, ligne
+  `not-retained`) et son libellé (`myStatusLabel(s, qualifier)`, poste précisé
+  une fois présent, ex. « Présent · Arbitre »), filtres statut/effectif, ligne
   d'effectif compacte (`officialsLine`), icône et libellé « À valider »
   (`PENDING_ICON`, `PENDING_LABEL`) et filtre Effectif `a-valider` (valeur
   d'URL, `EVENTS_STAFFING_PENDING` du contrat).
@@ -342,7 +342,12 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
   `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
   match) ; partagée à l'identique par la vue Liste des événements (lignes
   desktop et cartes compact), la carte du jour sélectionné de la vue Mois
-  (compact) et le bloc « Mon officiat » de la modale de consultation.
+  (compact) et le bloc « Mon officiat » de la modale de consultation. Entrée
+  optionnelle `qualifier` : quand l'événement porte aussi un badge de présence
+  pour le lecteur (liste, carte du jour de la vue Mois compacte), les statuts
+  sans poste prennent le rôle : « Absent · Officiel », « À répondre · Officiel »,
+  « Non retenu · Officiel ». Inchangé pour présent/retenu (« Présent · Arbitre »,
+  « Retenu · Scoreur ») et avec un seul badge.
 - `_status-colors.scss` : source unique statut → couleurs, consommée par la
   pastille et par les points de la grille mensuelle compacte (même code
   couleur partout ; point gris moyen pour « non retenu »).
@@ -356,7 +361,8 @@ son propre statut) et **Effectif** (à l'`officiel-admin`, sur
 dialogue de filtres derrière le bouton ⋮, desktop comme mobile (équipe et
 type restent en chips inline sur desktop) ; un compteur « À répondre · n »
 accompagne le ⋮ pour un `officiel`, et « À valider · n » pour un
-`officiel-admin`, desktop comme mobile ; le lien de la notification « Officiels
+`officiel-admin` (desktop : dans la barre ; compact : sur une ligne sous la
+bascule Mois/Liste) ; le lien de la notification « Officiels
 à valider » (`/evenements?effectif=a-valider`) ouvre la liste « À venir »
 filtrée sur « À valider » (voir [`evenements.md`](evenements.md)) ; un `officiel`
 sans diplôme effectif (aucun enregistré, ou tous périmés) et sans autre
@@ -584,4 +590,4 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   (rôles indépendants, `requireAnyRole`/`roleGuard` en liste).
 
 ## Dernière mise à jour
-2026-11-25
+2026-11-27
