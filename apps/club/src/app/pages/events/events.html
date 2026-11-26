@@ -164,9 +164,7 @@
         Réessayer
       </button>
     </div>
-    } @else if (view() === 'mois') { @if (loading()) {
-    <p class="ev__loading">Chargement…</p>
-    }
+    } @else if (view() === 'mois') {
     <app-events-month
       [month]="month()"
       [events]="visible()"
@@ -232,9 +230,7 @@
         Passé
       </button>
     </div>
-    @if (loading()) {
-    <p class="ev__loading">Chargement…</p>
-    } @if (!(withoutDiploma() && events().length === 0)) {
+    @if (showList()) {
     <app-events-list
       [events]="visible()"
       [today]="today"

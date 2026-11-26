@@ -258,6 +258,17 @@ export class Events {
       this.events().length === 0,
   );
 
+  /**
+   * The list is shown unless the official-without-diploma state replaces it,
+   * or while a load has nothing to show yet (no empty-period message before
+   * the answer). During a reload the previous events stay displayed.
+   */
+  protected readonly showList = computed(
+    () =>
+      !(this.withoutDiploma() && this.events().length === 0) &&
+      !(this.loading() && this.visible().length === 0),
+  );
+
   /** Number of events the reader still has to answer (presence or officials, counted once): counter next to the ⋮. */
   protected readonly statusCounter = computed(
     () =>
