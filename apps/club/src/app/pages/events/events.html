@@ -29,14 +29,18 @@
     >
       <mat-icon>add</mat-icon>Nouvel événement
     </button>
-    } } @if (showFiltersButton()) { @if (canAnswer()) {
-    <span class="ev__counter" data-testid="status-counter"
-      >À répondre · {{ statusCounter() }}</span
-    >
-    } @if (isOfficialAdmin()) {
-    <span class="ev__counter" data-testid="pending-counter"
-      >À valider · {{ pendingCounter() }}</span
-    >
+    } } @if (showFiltersButton()) { @if (canAnswer() || isOfficialAdmin()) {
+    <span class="ev__counters" data-testid="counters">
+      @if (canAnswer()) {
+      <span class="ev__counter" data-testid="status-counter"
+        >À répondre · {{ statusCounter() }}</span
+      >
+      } @if (isOfficialAdmin()) {
+      <span class="ev__counter" data-testid="pending-counter"
+        >À valider · {{ pendingCounter() }}</span
+      >
+      }
+    </span>
     }
     <button
       mat-icon-button

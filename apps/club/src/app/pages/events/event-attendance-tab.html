@@ -70,45 +70,6 @@
   </button>
   }
 </section>
-} @for (box of answerBoxes(); track box.a.userId) {
-<section class="att__mine" [attr.data-testid]="'answer-' + box.a.userId">
-  <div class="att__row">
-    <h3 class="att__h">
-      {{ box.a.self ? 'Ma réponse' : 'Réponse pour ' + box.a.firstName }}
-    </h3>
-    <app-attendance-status [summary]="box.summary" />
-  </div>
-  @if (!box.a.self) {
-  <span class="att__who" data-testid="who"
-    >{{ box.a.firstName }} {{ box.a.lastName }}</span
-  >
-  }
-  <div class="att__answers">
-    @for (option of answerOptions; track option.status) { @if (box.a.status ===
-    option.status) {
-    <button
-      mat-flat-button
-      type="button"
-      class="att__answer--on"
-      [disabled]="busy() || !box.a.canAnswer"
-      (click)="answer(box.a, option.status)"
-    >
-      <mat-icon>check</mat-icon>
-      {{ option.label }}
-    </button>
-    } @else {
-    <button
-      mat-stroked-button
-      type="button"
-      [disabled]="busy() || !box.a.canAnswer"
-      (click)="answer(box.a, option.status)"
-    >
-      {{ option.label }}
-    </button>
-    } }
-  </div>
-  <p class="att__muted">Modifiable jusqu’au début {{ noun() }}.</p>
-</section>
 }
 <div
   class="att__ratio"

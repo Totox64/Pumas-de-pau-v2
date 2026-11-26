@@ -28,7 +28,7 @@ const REF: EventRef = {
 };
 const MATCH_REF: EventRef = { ...REF, id: 'm1', type: 'match' };
 const DATE = 'samedi 26 septembre à 14:00';
-const LINK = '/evenements?evenement=e1&onglet=presences';
+const LINK = '/evenements?evenement=e1';
 
 describe('textes des six avis', () => {
   const expected: Record<AttendanceNotice, object> = {
@@ -71,7 +71,7 @@ describe('textes des six avis', () => {
       type: 'desistement',
       title: 'Désistement',
       body: `Match U15 · ${DATE} — un invité ne viendra plus.`,
-      url: '/evenements?evenement=m1&onglet=presences',
+      url: '/evenements?evenement=m1',
     });
   });
   it('aucun texte ne contient un nom, un titre libre ou un prénom', () => {

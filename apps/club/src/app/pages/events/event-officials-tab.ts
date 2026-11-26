@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -35,11 +34,9 @@ import {
   diplomaShort,
   formatLockedAt,
   levelCode,
-  myStatus,
   postLabel,
   staffingLabel,
 } from '../../shared/officials/officials-display';
-import { OfficialStatus } from '../../shared/officials/official-status';
 
 /** The summary part of a detail, as the events list serves it. */
 function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
@@ -53,22 +50,21 @@ function toSummary(d: MatchOfficialsSummaryDto): MatchOfficialsSummaryDto {
  * 11): loads the match's officials detail on creation, projected from what the
  * server returned (`mine`, `admin`). While the officials facet is pending, a
  * banner is shown and the admin validates the requirement inline (the same
- * form edits it afterwards, unless locked). Present / Absent are in the
- * content; Edit requirement / Lock / Unlock are exposed as actions for the
- * dialog's bar, with the lock summary as its note. Every loaded or answered
- * state goes up as `summaryChange`, every write as `changed`; a vanished event
- * as `stale`. Server errors are mapped by code.
+ * form edits it afterwards, unless locked). The official answers from the
+ * Détail tab, which pushes the written summary back through `sync` (or
+ * `reload`); Edit requirement / Lock / Unlock are exposed as actions for the
+ * dialog's bar, with the lock summary as its note. Every loaded, synced or
+ * written state goes up as `summaryChange`, every write as `changed`; a
+ * vanished event as `stale`. Server errors are mapped by code.
  */
 @Component({
   selector: 'app-event-officials-tab',
   imports: [
     MatButtonModule,
-    MatButtonToggleModule,
     MatCheckboxModule,
     MatIconModule,
     OfficialsNeedFields,
     ReactiveFormsModule,
-    OfficialStatus,
   ],
   templateUrl: './event-officials-tab.html',
   styleUrl: './event-officials-tab.scss',
@@ -101,8 +97,6 @@ export class EventOfficialsTab implements OnInit {
     text: string;
     code?: string;
   } | null>(null);
-  /** Post chosen by the official when eligible for both posts. */
-  protected readonly post = signal<OfficialPost | null>(null);
   /** Admin selection before locking: user ids per post. */
   protected readonly selection = signal<Record<OfficialPost, string[]>>({
     arbitre: [],
@@ -139,28 +133,8 @@ export class EventOfficialsTab implements OnInit {
     const d = this.detail();
     return d ? staffingLabel(d) : null;
   });
+  /** The reader's own officials status; hides the counters-only note. */
   protected readonly mine = computed(() => this.detail()?.mine ?? null);
-  /** The match asks for no official at all (server-computed `staffing`). */
-  protected readonly noPostRequested = computed(
-    () => this.detail()?.staffing === 'none',
-  );
-  protected readonly myStatus = computed(() => {
-    const d = this.detail();
-    return d ? myStatus(d) : null;
-  });
-  protected readonly needsPostChoice = computed(
-    () => (this.mine()?.eligiblePosts.length ?? 0) > 1,
-  );
-  protected readonly chosenPost = computed<OfficialPost | null>(
-    () => this.post() ?? this.mine()?.eligiblePosts[0] ?? null,
-  );
-  protected readonly started = computed(
-    () =>
-      !!this.mine() &&
-      !this.mine()!.canRespond &&
-      !this.locked() &&
-      this.mine()!.eligiblePosts.length > 0,
-  );
   protected readonly admin = computed(() => this.detail()?.admin ?? null);
   /** The inline requirement form is shown to the admin while pending, or on demand once validated (never when locked). */
   protected readonly showRequirementForm = computed(
@@ -238,7 +212,7 @@ export class EventOfficialsTab implements OnInit {
 
   ngOnInit(): void {
     this.requirement.setValue(this.event().officials);
-    this.loadDetail();
+    this.reload();
   }
 
   /** Sets the detail and reports its summary to the dialog. */
@@ -247,7 +221,8 @@ export class EventOfficialsTab implements OnInit {
     this.summaryChange.emit(toSummary(d));
   }
 
-  private loadDetail(): void {
+  /** Reads the officials detail again. */
+  reload(): void {
     this.loading.set(true);
     this.eventsApi.officials(this.event().id).subscribe({
       next: (d) => {
@@ -270,29 +245,11 @@ export class EventOfficialsTab implements OnInit {
     });
   }
 
-  protected respond(response: 'present' | 'absent'): void {
-    const post = this.chosenPost();
-    if (response === 'present' && !post) return;
-    this.busy.set(true);
-    this.banner.set(null);
-    const body =
-      response === 'present'
-        ? { response: 'present' as const, post: post as OfficialPost }
-        : { response: 'absent' as const };
-    this.eventsApi.respond(this.event().id, body).subscribe({
-      next: (summary) => {
-        this.busy.set(false);
-        this.changed.emit();
-        this.mergeSummary(summary);
-      },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.handleError(apiErrorCode(err), 'response');
-      },
-    });
-  }
-
-  private mergeSummary(summary: MatchOfficialsSummaryDto): void {
+  /**
+   * Merges a summary written elsewhere (the Détail tab) into the loaded
+   * detail and reports it, without reading the detail again.
+   */
+  sync(summary: MatchOfficialsSummaryDto): void {
     const d = this.detail();
     if (d) this.setDetail({ ...d, ...summary });
   }
@@ -379,7 +336,7 @@ export class EventOfficialsTab implements OnInit {
 
   private handleError(
     code: string | undefined,
-    action: 'response' | 'lock' | 'requirement',
+    action: 'lock' | 'requirement',
   ): void {
     switch (code) {
       case EVENT_ERROR_CODES.MATCH_LOCKED:
@@ -387,32 +344,12 @@ export class EventOfficialsTab implements OnInit {
           tone: 'state',
           title: 'La liste vient d’être arrêtée',
           text:
-            action === 'response'
-              ? 'Votre réponse n’a pas été enregistrée. La fenêtre a été rechargée avec les officiels retenus.'
-              : action === 'requirement'
-                ? 'Le besoin ne peut plus changer : déverrouillez d’abord la liste.'
-                : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
+            action === 'requirement'
+              ? 'Le besoin ne peut plus changer : déverrouillez d’abord la liste.'
+              : 'La liste était déjà verrouillée. La fenêtre a été rechargée.',
           code: 'MATCH_LOCKED · 409',
         });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.MATCH_STARTED:
-        this.banner.set({
-          tone: 'state',
-          title: 'Match commencé',
-          text: 'Le match a commencé, votre réponse ne peut plus changer.',
-          code: 'MATCH_STARTED · 409',
-        });
-        this.loadDetail();
-        break;
-      case EVENT_ERROR_CODES.NOT_ELIGIBLE:
-        this.banner.set({
-          tone: 'error',
-          title: 'Vous n’êtes plus éligible',
-          text: 'Le besoin demande désormais un niveau supérieur au vôtre sur ce poste. Le match reste visible, votre réponse est conservée mais ne compte plus.',
-          code: 'NOT_ELIGIBLE · 403',
-        });
-        this.loadDetail();
+        this.reload();
         break;
       case EVENT_ERROR_CODES.VALIDATION_ERROR:
         this.banner.set(
@@ -430,7 +367,7 @@ export class EventOfficialsTab implements OnInit {
                 code: 'VALIDATION_ERROR · 400',
               },
         );
-        this.loadDetail();
+        this.reload();
         break;
       case EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED:
         this.banner.set({
@@ -439,7 +376,7 @@ export class EventOfficialsTab implements OnInit {
           text: 'Validez d’abord le besoin en officiels : les présences ne sont pas ouvertes.',
           code: 'OFFICIALS_NOT_VALIDATED · 409',
         });
-        this.loadDetail();
+        this.reload();
         break;
       case EVENT_ERROR_CODES.NOT_A_MATCH:
         this.banner.set({

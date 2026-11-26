@@ -56,12 +56,12 @@ describe('formatMatchStart / matchOpenNotification', () => {
       'jeudi 1 janvier à 09:05',
     );
   });
-  it('Match à pourvoir ouvre l’onglet Officiels : équipe, date, sans titre libre', () => {
+  it('Match à pourvoir ouvre l’évènement : équipe, date, sans titre libre', () => {
     expect(matchOpenNotification(MATCH, 'U15')).toEqual({
       type: 'match-a-pourvoir',
       title: 'Match à pourvoir',
       body: 'Match U15 · samedi 26 septembre à 14:00 — répondez présent ou absent.',
-      url: '/evenements?evenement=e1&onglet=officiels',
+      url: '/evenements?evenement=e1',
     });
     expect(JSON.stringify(matchOpenNotification(MATCH, 'U15'))).not.toContain(
       'Dupont',

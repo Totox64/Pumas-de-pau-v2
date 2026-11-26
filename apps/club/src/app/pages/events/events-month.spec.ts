@@ -444,7 +444,7 @@ describe('EventsMonth — officiels', () => {
     const icons = Array.from(el.querySelectorAll('[data-testid="pill"]')).map(
       (p) => p.querySelector('mat-icon')?.textContent?.trim(),
     );
-    expect(icons).toEqual(['help', 'check_circle', 'cancel', 'verified']);
+    expect(icons).toEqual(['schedule', 'check', 'close', 'verified']);
   });
 
   it('compact : la carte du jour porte la pastille de statut partagée (comme la liste et la consultation), sans autre icône', () => {
@@ -476,7 +476,9 @@ describe('EventsMonth — officiels', () => {
     const chip = card?.querySelector('[data-testid="status"]');
     expect(chip?.tagName.toLowerCase()).toBe('app-official-status');
     expect(chip?.textContent).toContain('À répondre');
-    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe('help');
+    expect(chip?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'schedule',
+    );
     expect(card?.querySelectorAll('mat-icon')).toHaveLength(1);
   });
 
@@ -601,6 +603,12 @@ describe('EventsMonth — à valider', () => {
 });
 
 describe('EventsMonth — présences', () => {
+  const answers = (status: 'present' | null) => ({
+    tab: false,
+    hasStatuses: false,
+    answers: [{ userId: 'u', childFirstName: null, status, canAnswer: true }],
+  });
+
   it('la marque suit « à répondre » même quand le statut officiels vient en premier', () => {
     const { el } = setupWith(
       [
@@ -621,11 +629,7 @@ describe('EventsMonth — présences', () => {
                 canRespond: true,
               },
             },
-            attendance: {
-              tab: false,
-              hasStatuses: false,
-              answers: [{ userId: 'u', status: null, canAnswer: true }],
-            },
+            attendance: answers(null),
           },
         ),
       ],
@@ -640,11 +644,6 @@ describe('EventsMonth — présences', () => {
 
   it('la carte du jour porte la pastille de présence', () => {
     const { fixture, el, host } = setup(true);
-    const answers = (status: 'present' | null) => ({
-      tab: false,
-      hasStatuses: false,
-      answers: [{ userId: 'u', status, canAnswer: true }],
-    });
     host.events.set([
       item(
         { id: 'p', startsAt: '2026-09-26T10:00', endsAt: '2026-09-26T11:00' },
@@ -668,5 +667,44 @@ describe('EventsMonth — présences', () => {
     expect(text(cards[1])).toContain('Présent');
     expect(cards[0].querySelector('.month__badge')).toBeNull();
     expect(cards[2].querySelector('.month__badge')).not.toBeNull();
+  });
+
+  it('les pastilles officiels et présence de la carte sont regroupées', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'm',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+            attendance: answers('present'),
+          },
+        ),
+      ],
+      true,
+    );
+    const group = el.querySelector(
+      '[data-testid="card"] [data-testid="statuses"]',
+    );
+    // Card head: the time and the status group only.
+    expect(el.querySelector('.month__card-head')?.children).toHaveLength(2);
+    expect(group?.querySelector('app-official-status')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(group?.querySelector('app-attendance-status')).toBeInstanceOf(
+      HTMLElement,
+    );
   });
 });

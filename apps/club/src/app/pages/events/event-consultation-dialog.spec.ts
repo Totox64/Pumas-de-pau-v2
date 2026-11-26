@@ -151,12 +151,16 @@ const MINE = {
 };
 const TO_ANSWER: EventAttendanceSummaryDto = {
   tab: true,
-  answers: [{ userId: 'me', status: null, canAnswer: true }],
+  answers: [
+    { userId: 'me', childFirstName: null, status: null, canAnswer: true },
+  ],
   hasStatuses: false,
 };
 const ANSWERED: EventAttendanceSummaryDto = {
   ...TO_ANSWER,
-  answers: [{ userId: 'me', status: 'present', canAnswer: true }],
+  answers: [
+    { userId: 'me', childFirstName: null, status: 'present', canAnswer: true },
+  ],
 };
 const LOCKED_SUMMARY: MatchOfficialsSummaryDto = {
   ...SUMMARY,
@@ -214,7 +218,7 @@ function setup(
     fixture.detectChanges();
   };
   if (detail) {
-    if (data.initialTab !== 'officiels') openTab('officiels');
+    openTab('officiels');
     http.expectOne('/api/events/e1/officiels').flush({ officials: detail });
     fixture.detectChanges();
   }
@@ -281,7 +285,7 @@ describe('EventConsultationDialog — commun', () => {
   });
 
   it('coach/bureau : « Modifier » (principal) ferme en edit, « Supprimer » (menu) passe par le dialogue de confirmation ; désactivé si verrouillé', async () => {
-    const { el, close, dialogOpen, fixture } = setup({
+    const { el, close } = setup({
       item: { ...MATCH, editable: true },
     });
     expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
@@ -289,9 +293,11 @@ describe('EventConsultationDialog — commun', () => {
     primaryButton(el)?.click();
     expect(close).toHaveBeenCalledWith({ kind: 'edit' });
     expect(el.querySelector('[data-testid="delete"]')).toBeNull();
-    await clickDialogMenuAction(fixture, 'delete');
-    expect(dialogOpen).toHaveBeenCalled();
-    expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
+    // The first close ends the dialog: deletion is checked on a fresh one.
+    const deleting = setup({ item: { ...MATCH, editable: true } });
+    await clickDialogMenuAction(deleting.fixture, 'delete');
+    expect(deleting.dialogOpen).toHaveBeenCalled();
+    expect(deleting.close).toHaveBeenCalledWith({ kind: 'deleted' });
     const locked = setup({ item: { ...LOCKED_MATCH, editable: true } });
     await openDialogMenu(locked.fixture);
     expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
@@ -353,9 +359,12 @@ describe('EventConsultationDialog — commun', () => {
 
     const untouched = setup();
     untouched.keydownEvents$.next(escape);
-    untouched.backdropClick$.next(new MouseEvent('click'));
-    expect(untouched.close).toHaveBeenCalledTimes(2);
+    expect(untouched.close).toHaveBeenCalledTimes(1);
     expect(untouched.close).toHaveBeenCalledWith(undefined);
+    const untouchedBackdrop = setup();
+    untouchedBackdrop.backdropClick$.next(new MouseEvent('click'));
+    expect(untouchedBackdrop.close).toHaveBeenCalledTimes(1);
+    expect(untouchedBackdrop.close).toHaveBeenCalledWith(undefined);
 
     const other = setup();
     other.keydownEvents$.next(new KeyboardEvent('keydown', { key: 'a' }));
@@ -403,7 +412,7 @@ describe('EventConsultationDialog — onglets', () => {
     expect(tabKeys(el)).toEqual(['detail', 'presences', 'officiels']);
   });
 
-  it('la modale s’ouvre sur Détail, ou sur l’onglet demandé s’il existe', () => {
+  it('la modale s’ouvre toujours sur Détail', () => {
     const selected = (el: HTMLElement) =>
       el
         .querySelector('[role=tab][aria-selected=true]')
@@ -411,29 +420,6 @@ describe('EventConsultationDialog — onglets', () => {
     const plain = setup({ item: { ...MATCH, attendance: TO_ANSWER } });
     expect(selected(plain.el)).toBe('tab-detail');
     expect(plain.el.querySelector('[data-testid="facts"]')).not.toBeNull();
-
-    const asked = setup({
-      item: { ...MATCH, attendance: TO_ANSWER },
-      initialTab: 'presences',
-    });
-    expect(selected(asked.el)).toBe('tab-presences');
-    const panel = asked.el.querySelector(
-      '#' +
-        asked.el
-          .querySelector('[data-testid="tab-presences"]')
-          ?.getAttribute('aria-controls'),
-    );
-    expect(panel?.getAttribute('role')).toBe('tabpanel');
-    expect(panel?.hasAttribute('hidden')).toBe(false);
-    expect(
-      asked.el
-        .querySelector('[data-testid="facts"]')
-        ?.closest('[role=tabpanel]')
-        ?.hasAttribute('hidden'),
-    ).toBe(true);
-
-    const missing = setup({ item: MATCH, initialTab: 'presences' });
-    expect(selected(missing.el)).toBe('tab-detail');
   });
 
   it('les officiels ne sont chargés qu’à l’ouverture de leur onglet', () => {
@@ -448,14 +434,9 @@ describe('EventConsultationDialog — onglets', () => {
     openTab('detail');
     openTab('officiels');
     http.expectNone('/api/events/e1/officiels');
-
-    const direct = setup({ initialTab: 'officiels' });
-    direct.http
-      .expectOne('/api/events/e1/officiels')
-      .flush({ officials: DETAIL });
   });
 
-  it('un point signale la réponse attendue de chaque onglet', () => {
+  it('pastille sur Détail quand une réponse est attendue, pas sur Présences ni Officiels', () => {
     const both = setup({
       item: {
         ...MATCH,
@@ -463,7 +444,18 @@ describe('EventConsultationDialog — onglets', () => {
         officials: { ...SUMMARY, mine: MINE },
       },
     });
-    expect(dottedTabs(both.el)).toEqual(['presences', 'officiels']);
+    expect(dottedTabs(both.el)).toEqual(['detail']);
+
+    const answered = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    expect(dottedTabs(answered.el)).toEqual(['detail']);
+    choice(answered.el, 'attendance-me', 'present')!.click();
+    answered.http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    answered.fixture.detectChanges();
+    expect(dottedTabs(answered.el)).toEqual([]);
 
     const none = setup({
       item: {
@@ -476,76 +468,23 @@ describe('EventConsultationDialog — onglets', () => {
       },
     });
     expect(dottedTabs(none.el)).toEqual([]);
+  });
 
+  it('admin officiels, volet à valider : pastille sur Officiels seulement, pas de bloc Mon officiat', () => {
     const pending = { ...SUMMARY, validated: false };
     const admin = setup({ item: { ...MATCH, officials: pending } }, null, [
       'officiel-admin',
     ]);
     expect(dottedTabs(admin.el)).toEqual(['officiels']);
+    expect(
+      admin.el.querySelector('[data-testid="reply-officials"]'),
+    ).toBeNull();
     const coach = setup(
       { item: { ...MATCH, editable: true, officials: pending } },
       null,
       ['coach'],
     );
     expect(dottedTabs(coach.el)).toEqual([]);
-  });
-
-  it('une réponse met à jour le résumé du dialogue', () => {
-    const { el, http, fixture, close } = setup(
-      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
-      { ...DETAIL, mine: MINE },
-    );
-    expect(dottedTabs(el)).toEqual(['officiels']);
-    (el.querySelector('[data-testid="present"]') as HTMLButtonElement).click();
-    http.expectOne('/api/events/e1/officiels/reponse').flush({
-      officials: {
-        ...SUMMARY,
-        mine: { ...MINE, response: { response: 'present', post: 'arbitre' } },
-      },
-    });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual([]);
-    exitButton(el)?.click();
-    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
-  });
-
-  it('une réponse retire le point de l’onglet Présences et marque le dialogue modifié', () => {
-    const { el, http, fixture, close } = setup({
-      item: { ...MATCH, attendance: TO_ANSWER },
-      initialTab: 'presences',
-    });
-    const invitee = {
-      userId: 'me',
-      firstName: 'Lucas',
-      lastName: 'Etcheverry',
-    };
-    const attendance = (status: 'present' | null) => ({
-      invitation: {
-        ...MATCH.event.invitation,
-        launchedAt: '2026-09-19T14:00',
-      },
-      invitees: [{ ...invitee, status }],
-      answers: [{ ...invitee, self: true, status, canAnswer: true }],
-      coach: null,
-    });
-    http
-      .expectOne('/api/events/e1/presences')
-      .flush({ attendance: attendance(null), summary: TO_ANSWER });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual(['presences']);
-    const present = Array.from(
-      el.querySelectorAll<HTMLButtonElement>(
-        '[data-testid="answer-me"] button',
-      ),
-    ).find((b) => b.textContent?.trim() === 'Présent');
-    present?.click();
-    http
-      .expectOne('/api/events/e1/presences/reponse')
-      .flush({ attendance: attendance('present'), summary: ANSWERED });
-    fixture.detectChanges();
-    expect(dottedTabs(el)).toEqual([]);
-    exitButton(el)?.click();
-    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
   });
 
   it('Verrouiller la liste et Modifier le besoin n’apparaissent que sous Officiels', async () => {
@@ -746,7 +685,8 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
   });
 
   it('un évènement devenu invisible ferme la modale en stale', () => {
-    const { http, close } = setup({ initialTab: 'officiels' });
+    const { http, close, openTab } = setup();
+    openTab('officiels');
     http
       .expectOne('/api/events/e1/officiels')
       .flush(
@@ -754,5 +694,475 @@ describe('EventConsultationDialog — barre sous l’onglet Officiels', () => {
         { status: 404, statusText: 'Not Found' },
       );
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+});
+
+const ME = { userId: 'me', firstName: 'Moi', lastName: 'Joueur' };
+const ATTENDANCE_DTO = {
+  invitation: plannedInvitation('2026-09-26T14:00'),
+  invitees: [{ ...ME, status: null }],
+  answers: [{ ...ME, self: true, status: null, canAnswer: true }],
+  coach: null,
+};
+const ATTENDANCE_ANSWERED = {
+  attendance: {
+    ...ATTENDANCE_DTO,
+    invitees: [{ ...ME, status: 'present' as const }],
+    answers: [
+      { ...ME, self: true, status: 'present' as const, canAnswer: true },
+    ],
+  },
+  summary: ANSWERED,
+};
+const PLAYER_OFFICIAL: EventListItemDto = {
+  ...MATCH,
+  attendance: TO_ANSWER,
+  officials: { ...SUMMARY, mine: MINE },
+};
+
+const choice = (el: HTMLElement, reply: string, id: string) =>
+  el.querySelector<HTMLButtonElement>(
+    `[data-testid="reply-${reply}"] [data-testid="choice-${id}"]`,
+  );
+
+describe('EventConsultationDialog — réponses en tête de Détail', () => {
+  it('joueur officiel : Ma présence puis Mon officiat en tête de Détail, avant les faits', () => {
+    const { el } = setup({ item: PLAYER_OFFICIAL });
+    const att = el.querySelector('[data-testid="reply-attendance-me"]')!;
+    const off = el.querySelector('[data-testid="reply-officials"]')!;
+    const facts = el.querySelector('[data-testid="facts"]')!;
+    expect(att.compareDocumentPosition(off)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(off.compareDocumentPosition(facts)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      el
+        .querySelector('[role=tab][aria-selected=true]')
+        ?.getAttribute('data-testid'),
+    ).toBe('tab-detail');
+  });
+
+  it('parent : un bloc « Présence de {prénom} » par enfant', () => {
+    const { el } = setup({
+      item: {
+        ...MATCH,
+        attendance: {
+          tab: true,
+          answers: [
+            {
+              userId: 'c1',
+              childFirstName: 'Léa',
+              status: null,
+              canAnswer: true,
+            },
+            {
+              userId: 'c2',
+              childFirstName: 'Tom',
+              status: null,
+              canAnswer: true,
+            },
+          ],
+          hasStatuses: false,
+        },
+        officials: null,
+      },
+    });
+    const blocks = Array.from(el.querySelectorAll('app-reply-block')).map(
+      (b) =>
+        b.textContent?.includes('Présence de Léa')
+          ? 'lea'
+          : b.textContent?.includes('Présence de Tom')
+            ? 'tom'
+            : '?',
+    );
+    expect(blocks).toEqual(['lea', 'tom']);
+  });
+
+  it('lecteur sans réponse à donner : pas de bloc', () => {
+    const { el } = setup({ item: MATCH }, null, ['officiel-admin']);
+    expect(el.querySelector('app-reply-block')).toBeNull();
+  });
+
+  it('réponse donnée dans Détail : l’onglet Présences déjà ouvert se met à jour sans relire', () => {
+    const { el, http, fixture, openTab } = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    openTab('presences');
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: ATTENDANCE_DTO, summary: TO_ANSWER });
+    fixture.detectChanges();
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(
+      el
+        .querySelector('[data-testid="group-present"] [data-testid="count"]')
+        ?.textContent?.trim(),
+    ).toBe('1');
+    http.expectNone('/api/events/e1/presences');
+  });
+
+  it('réponse d’officiel dans Détail : compteurs de l’onglet Officiels déjà ouvert à jour', () => {
+    const { el, http, fixture, openTab } = setup(
+      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
+      { ...DETAIL, mine: MINE },
+    );
+    expect(el.querySelector('.cons__count')?.textContent?.trim()).toBe('1 / 2');
+    openTab('detail');
+    choice(el, 'officials', 'present:arbitre')!.click();
+    http.expectOne('/api/events/e1/officiels/reponse').flush({
+      officials: {
+        ...SUMMARY,
+        counts: { ...SUMMARY.counts, arbitre: { present: 2, retained: 0 } },
+        mine: { ...MINE, response: { response: 'present', post: 'arbitre' } },
+      },
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('.cons__count')?.textContent?.trim()).toBe('2 / 2');
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('onglet jamais ouvert : aucune requête de présences ni d’officiels à la réponse', () => {
+    const { el, http } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    http.expectNone('/api/events/e1/presences');
+    http.expectNone('/api/events/e1/officiels');
+  });
+
+  it('fermeture après une réponse : changed', () => {
+    const { el, http, close, c } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    c['close']();
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant l’envoi d’une réponse : attend la fin de l’écriture, puis changed', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    fixture.detectChanges();
+    // The list must not re-read the event before the answer is saved.
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un envoi qui échoue : fermée à l’échec', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un envoi refusé : fermée après la relecture de l’évènement', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...PLAYER_OFFICIAL, attendance: ANSWERED });
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un envoi sur un évènement disparu : une seule fermeture, en stale', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+
+  it('Échap puis clic sur le fond pendant un envoi : une seule fermeture, après l’écriture', () => {
+    const { el, http, close, fixture, keydownEvents$, backdropClick$ } = setup({
+      item: PLAYER_OFFICIAL,
+    });
+    choice(el, 'attendance-me', 'present')!.click();
+    keydownEvents$.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    backdropClick$.next(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un refus dont la relecture trouve l’évènement disparu : une seule fermeture, en stale', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+
+  it('envoi bloqué : la fermeture demandée part quand même après 3 s, une seule fois', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      vi.advanceTimersByTime(2999);
+      expect(close).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+      http
+        .expectOne('/api/events/e1/presences/reponse')
+        .flush(ATTENDANCE_ANSWERED);
+      fixture.detectChanges();
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('envoi bloqué : Fermer, Fermer puis « Modifier », un seul délai, la dernière demande part à 3 s', () => {
+    const { el, close, c } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      vi.advanceTimersByTime(1000);
+      c['close']();
+      vi.advanceTimersByTime(1000);
+      // One close timer, armed by the first request.
+      expect(vi.getTimerCount()).toBe(1);
+      c['edit']();
+      vi.advanceTimersByTime(1000);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith({ kind: 'edit' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('écriture aboutie avant l’échéance : fermée une fois, délai annulé', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      http
+        .expectOne('/api/events/e1/presences/reponse')
+        .flush(ATTENDANCE_ANSWERED);
+      fixture.detectChanges();
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+      expect(c['closeTimer']).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fenêtre détruite pendant l’attente (navigation) : aucune fermeture tardive', () => {
+    const { el, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      fixture.destroy();
+      vi.advanceTimersByTime(3000);
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('une fois fermée, une fermeture tardive (évènement disparu) ne change plus le résultat', () => {
+    const { el, http, close, c, fixture } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['edit']();
+      vi.advanceTimersByTime(3000);
+    } finally {
+      vi.useRealTimers();
+    }
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'edit' });
+  });
+
+  it('« Modifier » pendant un envoi : attend la fin de l’écriture, puis edit', () => {
+    const { el, http, close, c, fixture } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['edit']();
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'edit' });
+  });
+
+  it('refus « liste arrêtée » avec l’onglet Officiels ouvert : bannière en tête de Détail et onglet rechargé', () => {
+    const { el, http, fixture, openTab } = setup(
+      { item: { ...MATCH, officials: { ...SUMMARY, mine: MINE } } },
+      { ...DETAIL, mine: MINE },
+    );
+    openTab('detail');
+    choice(el, 'officials', 'present:arbitre')!.click();
+    http
+      .expectOne('/api/events/e1/officiels/reponse')
+      .flush(
+        { error: { code: 'MATCH_LOCKED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http.expectOne('/api/events/e1').flush({
+      ...MATCH,
+      officials: { ...LOCKED_SUMMARY, mine: { ...MINE, canRespond: false } },
+    });
+    fixture.detectChanges();
+    expect(
+      el.querySelector('[data-testid="replies-banner"]')?.textContent,
+    ).toContain('La liste vient d’être arrêtée');
+    http.expectOne('/api/events/e1/officiels').flush({
+      officials: {
+        ...DETAIL,
+        locked: true,
+        lockedAt: '2026-09-22T16:42:00.000Z',
+        requirement: {
+          ...DETAIL.requirement,
+          arbitre: { count: 1, minLevel: 1 },
+        },
+        retained: {
+          arbitre: [
+            { userId: 'helene', firstName: 'Hélène', lastName: 'Bidart' },
+          ],
+          scoreur: [],
+        },
+        mine: { ...MINE, canRespond: false },
+      },
+    });
+    fixture.detectChanges();
+    const banner = el.querySelector('[data-testid="replies-banner"]');
+    expect(banner?.closest('[data-testid="officials"]')).toBeNull();
+    expect(
+      el.querySelector('[data-testid="officials"] .cons__h')?.textContent,
+    ).toContain('Officiels retenus');
+    expect(
+      el.querySelector('[data-testid="officials"] .cons__name')?.textContent,
+    ).toContain('Hélène Bidart');
+  });
+
+  it('relecture sans onglet Présences : l’onglet ouvert n’est pas relu', () => {
+    const { el, http, fixture, openTab } = setup({
+      item: { ...MATCH, attendance: TO_ANSWER, officials: null },
+    });
+    openTab('presences');
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: ATTENDANCE_DTO, summary: TO_ANSWER });
+    fixture.detectChanges();
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...MATCH, attendance: null, officials: null });
+    fixture.detectChanges();
+    http.expectNone('/api/events/e1/presences');
+  });
+
+  it('relecture sans officiels visibles : plus de bloc Mon officiat, onglet démonté', () => {
+    const { el, http, fixture, openTab } = setup(
+      {
+        item: {
+          ...MATCH,
+          attendance: TO_ANSWER,
+          officials: { ...SUMMARY, mine: MINE },
+        },
+      },
+      { ...DETAIL, mine: MINE },
+    );
+    openTab('detail');
+    choice(el, 'attendance-me', 'present')!.click();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...MATCH, attendance: ANSWERED, officials: null });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="reply-officials"]')).toBeNull();
+    expect(el.querySelector('app-event-officials-tab')).toBeNull();
+    http.expectNone('/api/events/e1/officiels');
   });
 });

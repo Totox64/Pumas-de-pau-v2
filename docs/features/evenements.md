@@ -12,7 +12,8 @@ qu'il ne l'a pas validé. Le détail est dans [`officiels.md`](officiels.md).
 Un `joueur`, ou le parent d'un enfant joueur, y lit **en lecture seule** les
 évènements de ses équipes et répond à ses **convocations** (voir
 [`presences.md`](presences.md)) ; la fenêtre de consultation est découpée en
-onglets Détail · Présences · Officiels. C'est aussi l'écran d'atterrissage de
+onglets Détail · Présences · Officiels, les réponses de présence et d'officiat se
+donnant en tête de Détail. C'est aussi l'écran d'atterrissage de
 tout compte avec un rôle, ou parent d'un joueur (voir « Écran front »).
 Les événements sont **publics par défaut** : ceux des sept jours à partir
 d'aujourd'hui (ceux du jour même inclus, terminés ou non) alimentent la section « Cette semaine au club » de la vitrine, sauf s'ils sont
@@ -271,7 +272,7 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
 | `events.ts` / `.html` | Page conteneur (composant `Events`, en-tête `app-page` : h1 « Événements », résumé et actions projetés, voir [`theme-club.md`](theme-club.md)) : bascule vue mois/liste, filtres (dont Statut/Effectif pour les officiels), fenêtre chargée, ouverture des dialogues, lecture des liens profonds, gestion des états (chargement, erreur, aucune équipe, aucun événement à afficher, mois vide, officiel sans diplôme effectif). |
 | `events-month.ts` / `.html` | Grille mensuelle **maison** (CSS grid, lundi → dimanche), sans bibliothèque calendrier externe (DT-022, DT-034). Semaines, état des jours, règle « +N » et comportement des cases viennent de `libs/event-calendar` (DT-052) ; le HTML et le SCSS restent dans l'écran. Les cases ont le rôle `gridcell`, se sélectionnent au clic, à Entrée et à Espace, se parcourent aux flèches dans le mois et n'occupent qu'un arrêt dans l'ordre de tabulation. |
 | `events-list.ts` / `.html` | Liste chronologique groupée par jour, présentationnelle. |
-| `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles), en **trois onglets** (`shared/tabs/tab-bar.ts`) : **Détail** (date, horaires, rendez-vous, lieu, notes ; tout lecteur, onglet d'ouverture), **Présences** (`event-attendance-tab.ts`, qui a l'onglet : coach de l'équipe, invité ou parent d'un invité ; voir [`presences.md`](presences.md)) et **Officiels** (`event-officials-tab.ts`, matchs seulement, lecteurs des officiels : contenu et règles de [`officiels.md`](officiels.md), déplacés tels quels). L'en-tête (type, équipe, privé ; « Verrouillé » et « À valider » seulement pour un lecteur des officiels) est commun. « Modifier » et « Supprimer » restent sur tous les onglets ; « Verrouiller la liste », « Déverrouiller » et « Modifier le besoin » ne s'affichent que sous Officiels. Un clic de notification ouvre l'onglet visé (`?onglet=`). |
+| `event-consultation-dialog.ts` / `.html` | Fenêtre **unique de consultation** d'un événement (tous rôles), en **trois onglets** (`shared/tabs/tab-bar.ts`) : **Détail** (en tête les blocs de réponse « Ma présence », « Présence de {prénom} » et « Mon officiat » via `event-detail-replies.ts`, puis date, horaires, rendez-vous, lieu, notes ; tout lecteur, onglet d'ouverture, porte la pastille « à répondre »), **Présences** (`event-attendance-tab.ts`, qui a l'onglet : coach de l'équipe, invité ou parent d'un invité ; invités et listes, sans bloc de réponse ; voir [`presences.md`](presences.md)) et **Officiels** (`event-officials-tab.ts`, matchs seulement, lecteurs des officiels : bannières, besoin et compteurs, affectation, verrouillage ; règles de [`officiels.md`](officiels.md) ; pastille réservée à l'`officiel-admin` quand le volet est à valider). L'en-tête (type, équipe, privé ; « Verrouillé » et « À valider » seulement pour un lecteur des officiels) est commun. « Modifier » et « Supprimer » restent sur tous les onglets ; « Verrouiller la liste », « Déverrouiller » et « Modifier le besoin » ne s'affichent que sous Officiels. Une réponse donnée dans Détail met à jour badges et pastilles, l'onglet déjà ouvert (`sync`) et la liste à la fermeture (`changed`) ; les refus s'affichent en bandeau en tête de Détail et la fenêtre relit l'évènement. Un clic de notification ouvre Détail. |
 | `event-dialog.ts` / `.html` | Dialogue création/édition (`EventInput`), formulaire réactif, validateurs alignés sur `checkEventTimes`/`validLocalDateTime`, ouvert depuis la consultation (« Modifier ») ou directement à la création. Le panneau « Officiels » de la **création** d'un match n'est proposé qu'à l'`officiel-admin` (le match naît validé) ; les autres rôles y voient une ligne d'information (le besoin sera proposé à l'admin officiels pour validation). Le besoin n'est jamais modifiable depuis ce dialogue en édition ; un `coach` qui y passe un entraînement en match voit la ligne « sera proposé à l'admin officiels », un `officiel-admin` « Le besoin en officiels sera à valider dans la fenêtre de consultation. ». La case à cocher « Événement privé » (`isPrivate`, décochée par défaut) se place entre le titre et les dates : un événement privé n'apparaît pas sur le site public. Un panneau « Présences » règle « Inviter N jours avant le début » (0 à 30, 7 par défaut) et, pour un coach de l'équipe, les invités (toute l'équipe ou sélection) ; quand un évènement lancé change de date, d'heure ou de lieu et porte déjà des états, une confirmation propose « Garder les réponses » ou « Remettre à zéro » (`attendance-reset-choice.ts`). |
 | `event-repeat-fields.ts` | Bloc « Répéter chaque semaine » du dialogue de création, juste au-dessus des notes : jours (boutons L M M J V S D, lundi d'abord), « Jusqu'au » (obligatoire) et compteur en direct calculé avec le même `seriesDates` que l'API. |
 | `event-delete-confirmation.ts` | Données de la confirmation de suppression (`eventDeleteConfirmation`) passées au dialogue partagé `ConfirmDialog` ([DT-047](../decisions/decisions-techniques.md)) : carte de l'événement, `DELETE` exécuté par le dialogue, `EVENT_NOT_FOUND` traité comme un succès, `MATCH_LOCKED` expliqué (déverrouiller la liste des officiels), message générique sinon. Accessible depuis la consultation ou le dialogue d'édition, par la ligne « Supprimer » du menu « Autres actions ». Pour une séance de série, le dialogue propose le choix de portée (voir « Comportements clés ») ; en « Cette séance et les suivantes », `EVENT_NOT_FOUND` affiche un message invitant à recharger, car les suivantes existent peut-être encore. |
@@ -367,8 +368,10 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
 - **Consultation puis édition** : clic sur un événement (grille ou liste)
   ouvre la fenêtre de consultation (elle signale « changed » à la page quel que
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
-  badge et compteur se rafraîchissent), projetée selon ce que le serveur autorise
-  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
+  badge et compteur se rafraîchissent ; demandés pendant l'envoi d'une réponse
+  de Détail, la fermeture et « Modifier » attendent la fin de l'écriture et de
+  la relecture qui suit un refus, 3 s au plus), projetée selon ce que le
+  serveur autorise (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
   « Fermer » est toujours affiché. L'action principale est « Modifier » si
   l'événement est éditable : elle rouvre le dialogue d'édition pré-rempli.
   Sinon, pour l'`officiel-admin` sur un match au besoin validé, c'est
@@ -416,9 +419,8 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   manque au lecteur, de joueur (invitation lancée, évènement à venir, aucun
   état pour lui ou un enfant dont il répond) ou d'officiel. Le lien de la
   notification regroupée, `/evenements?reponse=a-repondre`, ouvre la liste « À
-  venir » ainsi filtrée ; `/evenements?evenement=<id>&onglet=presences|officiels`
-  ouvre la modale sur l'onglet voulu s'il est disponible au lecteur (Détail
-  sinon).
+  venir » ainsi filtrée ; `/evenements?evenement=<id>`
+  ouvre la modale sur Détail.
 - **Aucune équipe rattachée** : état dédié (« Aucune équipe dans le
   référentiel » pour `bureau-admin`, « Aucune équipe ne vous est rattachée »
   pour `coach`), création désactivée.
@@ -601,4 +603,4 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-25

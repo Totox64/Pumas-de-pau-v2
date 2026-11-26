@@ -42,13 +42,25 @@ describe('loadPlayerChildren — SQL réel sur les migrations réelles', () => {
   it('rend les enfants joueurs au lien effectif, avec ou sans accès, et toutes leurs équipes', async () => {
     const children = await loadPlayerChildren(asD1(db), 'parent', NOW);
     expect(children.sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-      { id: 'minor', hasAccess: true, playedTeamIds: new Set(['t1']) },
+      {
+        id: 'minor',
+        firstName: 'Mi',
+        hasAccess: true,
+        playedTeamIds: new Set(['t1']),
+      },
       {
         id: 'noaccess',
+        firstName: 'No',
         hasAccess: false,
         playedTeamIds: new Set(['t1', 't2']),
       },
     ]);
+  });
+
+  it('loadPlayerChildren lit le prénom de l’enfant', async () => {
+    db.exec(`UPDATE users SET first_name = 'Léo' WHERE id = 'minor'`);
+    const children = await loadPlayerChildren(asD1(db), 'parent', NOW);
+    expect(children.find((c) => c.id === 'minor')?.firstName).toBe('Léo');
   });
 
   it('exclut l’enfant sans le rôle joueur, l’adulte avec accès et l’enfant d’un autre parent', async () => {
@@ -66,6 +78,7 @@ describe('loadPlayerChildren — SQL réel sur les migrations réelles', () => {
     const children = await loadPlayerChildren(asD1(db), 'parent', NOW);
     expect(children.find((c) => c.id === 'minor')).toEqual({
       id: 'minor',
+      firstName: 'Mi',
       hasAccess: true,
       playedTeamIds: new Set(),
     });

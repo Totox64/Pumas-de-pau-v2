@@ -93,6 +93,7 @@ export async function resolveAccess(
 /** A child of the caller (effective parent link) who holds the `joueur` role. */
 export interface ChildAccess {
   readonly id: string;
+  readonly firstName: string;
   /** `false`: the child has no login, the parent answers for them. */
   readonly hasAccess: boolean;
   readonly playedTeamIds: ReadonlySet<string>;
@@ -110,7 +111,7 @@ export async function loadPlayerChildren(
 ): Promise<ChildAccess[]> {
   const { results } = await db
     .prepare(
-      `SELECT c.id AS child_id, c.email IS NOT NULL AS has_access, t.team_id
+      `SELECT c.id AS child_id, c.email IS NOT NULL AS has_access, c.first_name AS first_name, t.team_id
        FROM user_parents p
        JOIN users c ON c.id = p.user_id
        JOIN user_roles r ON r.user_id = c.id AND r.role = 'joueur'
@@ -119,16 +120,27 @@ export async function loadPlayerChildren(
        ORDER BY p.created_at, p.rowid`,
     )
     .bind(parentId, adultBirthDateCutoff(now))
-    .all<{ child_id: string; has_access: number; team_id: string | null }>();
+    .all<{
+      child_id: string;
+      has_access: number;
+      first_name: string;
+      team_id: string | null;
+    }>();
   const byId = new Map<
     string,
-    { id: string; hasAccess: boolean; playedTeamIds: Set<string> }
+    {
+      id: string;
+      firstName: string;
+      hasAccess: boolean;
+      playedTeamIds: Set<string>;
+    }
   >();
   for (const row of results) {
     let child = byId.get(row.child_id);
     if (!child) {
       child = {
         id: row.child_id,
+        firstName: row.first_name,
         hasAccess: row.has_access === 1,
         playedTeamIds: new Set(),
       };

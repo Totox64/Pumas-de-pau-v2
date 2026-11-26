@@ -132,7 +132,9 @@ const GUEST: EventAttendanceDto = {
 };
 const GUEST_SUMMARY: EventAttendanceSummaryDto = {
   tab: true,
-  answers: [{ userId: 'lucas', status: null, canAnswer: true }],
+  answers: [
+    { userId: 'lucas', childFirstName: null, status: null, canAnswer: true },
+  ],
   hasStatuses: false,
 };
 const COACH: EventAttendanceDto = {
@@ -228,15 +230,10 @@ afterEach(() => {
 });
 
 describe('EventAttendanceTab — invité', () => {
-  it('un invité voit sa réponse en tête, puis les trois groupes avec leur nombre', () => {
+  it('un invité voit la barre de proportion, puis les trois groupes avec leur nombre', () => {
     const { el, q } = setup(GUEST);
-    const mine = q('[data-testid="answer-lucas"]');
     const ratio = q('[data-testid="ratio"]');
     const groups = Array.from(el.querySelectorAll('[data-testid^="group-"]'));
-    expect(mine).not.toBeNull();
-    expect(
-      mine!.compareDocumentPosition(ratio!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
     expect(
       ratio!.compareDocumentPosition(groups[0]) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -263,33 +260,36 @@ describe('EventAttendanceTab — invité', () => {
       'Vous',
     );
     expect(q('[data-testid="person-jules"] [data-testid="tag"]')).toBeNull();
-    expect(text(mine!.querySelector('h3'))).toBe('Ma réponse');
-    expect(text(mine)).toContain(
-      'Modifiable jusqu’au début de l’entraînement.',
-    );
   });
 
-  it('un groupe vide affiche « Personne » ; le texte suit le type d’évènement', () => {
+  it('un groupe vide affiche « Personne »', () => {
     const { el, q } = setup({ ...GUEST, invitees: [invitee(LUCAS)] }, MATCH);
     expect(text(q('[data-testid="group-present"] ul'))).toBe('Personne');
     expect(groupCount(el, 'present')).toBe('0');
-    expect(text(q('[data-testid="answer-lucas"]'))).toContain(
-      'Modifiable jusqu’au début du match.',
-    );
   });
 
-  it('répondre présent enregistre et met à jour le résumé', () => {
-    const { http, q, button, fixture, summaries, outputs } = setup(GUEST);
-    const box = q('[data-testid="answer-lucas"]')!;
-    button('Présent', box)!.click();
-    const req = http.expectOne('/api/events/e1/presences/reponse');
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ userId: 'lucas', status: 'present' });
+  it('l’onglet n’a plus de bloc de réponse', () => {
+    const { el, q, button } = setup(GUEST);
+    expect(el.querySelector('[data-testid^="answer-"]')).toBeNull();
+    expect(button('Présent')).toBeNull();
+    expect(q('h3')).not.toBeNull();
+  });
+
+  it('sync applique l’état reçu sans relire', () => {
+    const { c, http, el, fixture, summaries } = setup(GUEST);
+    expect(groupCount(el, 'present')).toBe('2');
     const answered: EventAttendanceSummaryDto = {
       ...GUEST_SUMMARY,
-      answers: [{ userId: 'lucas', status: 'present', canAnswer: true }],
+      answers: [
+        {
+          userId: 'lucas',
+          childFirstName: null,
+          status: 'present',
+          canAnswer: true,
+        },
+      ],
     };
-    req.flush({
+    c.sync({
       attendance: {
         ...GUEST,
         invitees: GUEST.invitees.map((i) =>
@@ -300,56 +300,36 @@ describe('EventAttendanceTab — invité', () => {
       summary: answered,
     });
     fixture.detectChanges();
-    const after = q('[data-testid="answer-lucas"]')!;
-    const present = button('Présent', after)!;
-    const absent = button('Absent', after)!;
-    expect(present.hasAttribute('mat-flat-button')).toBe(true);
-    expect(text(present.querySelector('mat-icon'))).toBe('check');
-    expect(absent.hasAttribute('mat-stroked-button')).toBe(true);
-    expect(absent.querySelector('mat-icon')).toBeNull();
+    expect(groupCount(el, 'present')).toBe('3');
+    expect(groupCount(el, 'none')).toBe('0');
+    http.expectNone('/api/events/e1/presences');
     expect(summaries.at(-1)).toEqual(answered);
-    expect(outputs.changed).toBe(1);
   });
 
-  it('un parent a un encadré par enfant sans accès et le sien s’il est invité', () => {
-    const { el, q } = setup({
+  it('reload relit les présences', () => {
+    const { c, http, el, fixture } = setup(GUEST);
+    c.reload();
+    http.expectOne('/api/events/e1/presences').flush({
+      attendance: { ...GUEST, invitees: [invitee(LUCAS, 'absent')] },
+      summary: GUEST_SUMMARY,
+    });
+    fixture.detectChanges();
+    expect(groupCount(el, 'absent')).toBe('1');
+    expect(groupCount(el, 'present')).toBe('0');
+  });
+
+  it('un parent voit les étiquettes Vous et Votre enfant sur les lignes', () => {
+    const { q } = setup({
       ...GUEST,
       invitees: [invitee(MARC), invitee(EMMA), invitee(JULES, 'present')],
       answers: [answer(MARC, true), answer(EMMA, false)],
     });
-    const boxes = Array.from(el.querySelectorAll('[data-testid^="answer-"]'));
-    expect(boxes.map((b) => b.getAttribute('data-testid'))).toEqual([
-      'answer-marc',
-      'answer-emma',
-    ]);
-    expect(boxes.map((b) => text(b.querySelector('h3')))).toEqual([
-      'Ma réponse',
-      'Réponse pour Emma',
-    ]);
-    expect(text(q('[data-testid="answer-emma"] [data-testid="who"]'))).toBe(
-      'Emma Ferrer',
-    );
-    expect(q('[data-testid="answer-marc"] [data-testid="who"]')).toBeNull();
     expect(text(q('[data-testid="person-emma"] [data-testid="tag"]'))).toBe(
       'Votre enfant',
     );
     expect(text(q('[data-testid="person-marc"] [data-testid="tag"]'))).toBe(
       'Vous',
     );
-  });
-
-  it('après le début, les boutons de réponse sont désactivés', () => {
-    const { q, button } = setup(
-      {
-        ...GUEST,
-        invitation: FROZEN,
-        answers: [answer(LUCAS, true, 'present', false)],
-      },
-      STARTED,
-    );
-    const box = q('[data-testid="answer-lucas"]')!;
-    expect(button('Présent', box)!.disabled).toBe(true);
-    expect(button('Absent', box)!.disabled).toBe(true);
   });
 
   it('un invité ne voit ni marque coach ni sélecteur ni section Invités', () => {
@@ -381,27 +361,13 @@ describe('EventAttendanceTab — invité', () => {
     expect(outputs.stale).toBe(1);
   });
 
-  it('un refus d’état recharge avec un bandeau ; tout autre échec passe par le message générique', () => {
-    const { http, q, button, fixture } = setup(GUEST);
-    button('Absent', q('[data-testid="answer-lucas"]')!)!.click();
+  it('un échec de saisie hors refus d’état passe par le message générique', () => {
+    const { http, q } = setup(COACH, UPCOMING, COACH_SUMMARY);
+    q(
+      '[aria-label="État de Jules Bordes"] button[aria-label="Absent"]',
+    )!.click();
     http
-      .expectOne('/api/events/e1/presences/reponse')
-      .flush(
-        { error: { code: 'EVENT_STARTED', message: '' } },
-        { status: 409, statusText: 'Conflict' },
-      );
-    fixture.detectChanges();
-    expect(q('[data-testid="banner"]')).not.toBeNull();
-    expect(text(q('[data-testid="banner"]'))).toContain('EVENT_STARTED · 409');
-    http
-      .expectOne('/api/events/e1/presences')
-      .flush({ attendance: GUEST, summary: GUEST_SUMMARY });
-    fixture.detectChanges();
-    expect(snack.show).not.toHaveBeenCalled();
-
-    button('Présent', q('[data-testid="answer-lucas"]')!)!.click();
-    http
-      .expectOne('/api/events/e1/presences/reponse')
+      .expectOne('/api/events/e1/presences/jules')
       .flush(
         { error: { code: 'FORBIDDEN', message: '' } },
         { status: 403, statusText: 'Forbidden' },
@@ -410,6 +376,25 @@ describe('EventAttendanceTab — invité', () => {
       expect.objectContaining({ kind: 'error', message: GENERIC_FAILURE }),
     );
     http.expectNone('/api/events/e1/presences');
+  });
+
+  it('un refus NOT_INVITED recharge avec un bandeau', () => {
+    const { http, q, fixture } = setup(COACH, UPCOMING, COACH_SUMMARY);
+    q(
+      '[aria-label="État de Jules Bordes"] button[aria-label="Absent"]',
+    )!.click();
+    http
+      .expectOne('/api/events/e1/presences/jules')
+      .flush(
+        { error: { code: 'NOT_INVITED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(text(q('[data-testid="banner"]'))).toContain('NOT_INVITED · 409');
+    http
+      .expectOne('/api/events/e1/presences')
+      .flush({ attendance: COACH, summary: COACH_SUMMARY });
+    expect(snack.show).not.toHaveBeenCalled();
   });
 });
 
@@ -548,6 +533,33 @@ describe('EventAttendanceTab — coach', () => {
       summary: COACH_SUMMARY,
     });
     fixture.detectChanges();
+    expect(q('app-invitees-picker')).not.toBeNull();
+    expect(boxes().filter((b) => b.checked).length).toBe(3);
+  });
+
+  it('sync garde la sélection d’invités en cours', () => {
+    const { c, http, q, button, fixture, el } = setup(
+      COACH,
+      UPCOMING,
+      COACH_SUMMARY,
+    );
+    button('Sélection', q('[data-testid="guests"]')!)!.click();
+    fixture.detectChanges();
+    const boxes = () =>
+      Array.from(
+        el.querySelectorAll<HTMLInputElement>(
+          'app-invitees-picker input[type=checkbox]',
+        ),
+      );
+    boxes()
+      .find((b) => text(b.closest('mat-checkbox')).includes('Inès Carrère'))!
+      .click();
+    fixture.detectChanges();
+    expect(boxes().filter((b) => b.checked).length).toBe(3);
+
+    c.sync({ attendance: COACH, summary: COACH_SUMMARY });
+    fixture.detectChanges();
+    http.expectNone('/api/events/e1/presences');
     expect(q('app-invitees-picker')).not.toBeNull();
     expect(boxes().filter((b) => b.checked).length).toBe(3);
   });

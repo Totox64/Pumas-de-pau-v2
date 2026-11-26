@@ -1,4 +1,13 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   MAT_DIALOG_DATA,
@@ -9,7 +18,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { filter } from 'rxjs';
 import {
   EVENT_TABS,
-  attendanceStatus,
   dateOf,
   eventLabel,
   formatDayFull,
@@ -19,6 +27,7 @@ import {
   typeLabel,
 } from '@pumas/shared-contracts';
 import type {
+  AttendanceResponse,
   EventAttendanceSummaryDto,
   EventListItemDto,
   EventTab,
@@ -32,20 +41,17 @@ import {
   DialogNote,
   DialogTabs,
 } from '../../shared/dialog/dialog-frame';
-import {
-  PENDING_ICON,
-  myStatus,
-} from '../../shared/officials/officials-display';
+import { PENDING_ICON } from '../../shared/officials/officials-display';
 import { TabBar, type TabItem } from '../../shared/tabs/tab-bar';
 import { EventAttendanceTab } from './event-attendance-tab';
 import { openEventDelete } from './event-delete-confirmation';
+import { EventDetailReplies } from './event-detail-replies';
 import { EventOfficialsTab } from './event-officials-tab';
+import { eventReplies } from './event-replies';
 
 export interface EventConsultationData {
   readonly item: EventListItemDto;
   readonly teamName: string;
-  /** Tab to open, when the reader has it (else Détail). */
-  readonly initialTab?: EventTab;
 }
 
 export type EventConsultationResult =
@@ -54,6 +60,9 @@ export type EventConsultationResult =
   /** A response, lock or requirement change altered the event: the page reloads its window. */
   | { readonly kind: 'changed' }
   | { readonly kind: 'stale' };
+
+/** Longest wait for an answer being written before a requested close goes ahead. */
+const CLOSE_WAIT_MS = 3000;
 
 const TAB_LABELS: Readonly<Record<EventTab, string>> = {
   detail: 'Détail',
@@ -71,8 +80,10 @@ let nextId = 0;
  * pending, then short date and hours), then
  * up to three tabs: Détail always, Présences when the reader has it
  * (`attendance.tab`), Officiels on a match whose officials the reader sees
- * (`officials !== null`). Each of the last two tabs loads its content when it
- * first opens, then is kept.
+ * (`officials !== null`). The reader's answers (attendance, children,
+ * officiating) sit at the top of Détail, which carries the « to answer » dot;
+ * the other two tabs hold no answer. Each of them loads its content when it
+ * first opens, then is kept, and receives the answers given in Détail.
  * The bar keeps Close, Edit and Delete on every tab; Lock / Unlock and Edit
  * requirement, read on the officials tab, only show under it.
  */
@@ -83,6 +94,7 @@ let nextId = 0;
     DialogNote,
     DialogTabs,
     EventAttendanceTab,
+    EventDetailReplies,
     EventOfficialsTab,
     MatIconModule,
     TabBar,
@@ -118,13 +130,22 @@ export class EventConsultationDialog {
   protected readonly pendingIcon = PENDING_ICON;
   protected readonly idPrefix = `consultation-${nextId++}`;
 
-  /** Officials summary, refreshed by the officials tab. */
+  /** Officials summary, refreshed by the officials tab, Détail answers and the refusal reload. */
   protected readonly officials = signal<MatchOfficialsSummaryDto | null>(
     this.data.item.officials,
   );
-  /** Attendance summary of the reader. */
+  /** Attendance summary of the reader, refreshed by the attendance tab, Détail answers and the refusal reload. */
   protected readonly attendance = signal<EventAttendanceSummaryDto | null>(
     this.data.item.attendance,
+  );
+
+  /** Reply blocks of the Détail tab. */
+  protected readonly replies = computed(() =>
+    eventReplies(
+      this.attendance(),
+      this.matchEvent ? this.officials() : null,
+      this.event.type,
+    ),
   );
 
   protected readonly available: readonly EventTab[] = EVENT_TABS.filter(
@@ -133,35 +154,23 @@ export class EventConsultationDialog {
       (key === 'presences' && !!this.data.item.attendance?.tab) ||
       (key === 'officiels' && !!this.matchEvent && !!this.data.item.officials),
   );
-  protected readonly tab = signal<EventTab>(
-    this.data.initialTab && this.available.includes(this.data.initialTab)
-      ? this.data.initialTab
-      : 'detail',
-  );
+  protected readonly tab = signal<EventTab>('detail');
   protected readonly hasTabs = this.available.length > 1;
   /** The attendance and officials tabs are created on their first opening, then kept. */
-  protected readonly presencesOpened = signal(this.tab() === 'presences');
-  protected readonly officialsOpened = signal(this.tab() === 'officiels');
+  protected readonly presencesOpened = signal(false);
+  protected readonly officialsOpened = signal(false);
   protected readonly tabs = computed<readonly TabItem[]>(() =>
     this.available.map((key) => ({
       key,
       label: TAB_LABELS[key],
       dot:
-        key === 'presences'
-          ? attendanceStatus(this.attendance()) === 'to-answer'
+        key === 'detail'
+          ? this.replies().some((r) => r.toAnswer)
           : key === 'officiels'
-            ? this.officialsAwaited()
+            ? this.isOfficialsAdmin && this.headerPending()
             : false,
     })),
   );
-  /** The reader's officials answer is awaited, or the admin's validation. */
-  private readonly officialsAwaited = computed(() => {
-    const s = this.officials();
-    if (!s) return false;
-    return (
-      myStatus(s) === 'to-answer' || (this.isOfficialsAdmin && !s.validated)
-    );
-  });
 
   /** Locked match: Delete carries the reason. */
   private readonly locked = computed(
@@ -183,6 +192,19 @@ export class EventConsultationDialog {
   });
 
   private readonly officialsTab = viewChild(EventOfficialsTab);
+  private readonly attendanceTab = viewChild(EventAttendanceTab);
+  private readonly detailReplies = viewChild(EventDetailReplies);
+  /**
+   * Close asked while an answer was being written in Détail, with its result:
+   * done once the write settles, so the list re-read on close sees it.
+   */
+  private readonly pendingClose = signal<{
+    readonly result: EventConsultationResult | undefined;
+  } | null>(null);
+  /** Bounds the wait of `pendingClose` (`CLOSE_WAIT_MS`). */
+  private closeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Set by the first close: a late one (an answer settling) keeps its result. */
+  private closed = false;
   /** The officials tab, while it is the active one. */
   protected readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
@@ -242,6 +264,13 @@ export class EventConsultationDialog {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.close());
+    inject(DestroyRef).onDestroy(() => this.clearCloseTimer());
+    // Completes a close deferred by `closeAfterWrite`.
+    effect(() => {
+      const pending = this.pendingClose();
+      if (pending && !this.detailReplies()?.busy())
+        untracked(() => this.closeWith(pending.result));
+    });
   }
 
   protected selectTab(key: string): void {
@@ -252,16 +281,38 @@ export class EventConsultationDialog {
     if (tab === 'officiels') this.officialsOpened.set(true);
   }
 
+  /** An attendance answer given in Détail: pushed into the opened tab. */
+  protected attendanceAnswered(r: AttendanceResponse): void {
+    this.attendance.set(r.summary);
+    this.attendanceTab()?.sync(r);
+  }
+
+  /** An officials answer given in Détail: pushed into the opened tab. */
+  protected officialsAnswered(summary: MatchOfficialsSummaryDto): void {
+    this.officials.set(summary);
+    this.officialsTab()?.sync(summary);
+  }
+
+  /** The event re-read after a refusal: the opened tabs read their data again. */
+  protected eventReloaded(item: EventListItemDto): void {
+    this.attendance.set(item.attendance);
+    this.officials.set(item.officials);
+    // Without an attendance tab, a read would 404.
+    if (item.attendance?.tab) this.attendanceTab()?.reload();
+    // Without officials the tab unmounts: nothing to read.
+    if (item.officials) this.officialsTab()?.reload();
+  }
+
   protected markChanged(): void {
     this.changed = true;
   }
 
   protected stale(): void {
-    this.ref.close({ kind: 'stale' });
+    this.closeWith({ kind: 'stale' });
   }
 
   protected edit(): void {
-    this.ref.close({ kind: 'edit' });
+    this.closeAfterWrite({ kind: 'edit' });
   }
 
   protected askDelete(): void {
@@ -271,11 +322,42 @@ export class EventConsultationDialog {
       this.data.teamName,
       this.eventsApi,
     ).subscribe((deleted) => {
-      if (deleted) this.ref.close({ kind: 'deleted' });
+      if (deleted) this.closeWith({ kind: 'deleted' });
     });
   }
 
   protected close(): void {
-    this.ref.close(this.changed ? { kind: 'changed' } : undefined);
+    this.closeAfterWrite(this.changed ? { kind: 'changed' } : undefined);
+  }
+
+  /**
+   * Closes now, or once the answer being written in Détail settles, at most
+   * `CLOSE_WAIT_MS` later: a stuck write must not hold the dialog open.
+   */
+  private closeAfterWrite(result: EventConsultationResult | undefined): void {
+    if (this.closed) return;
+    if (!this.detailReplies()?.busy()) {
+      this.closeWith(result);
+      return;
+    }
+    this.pendingClose.set({ result });
+    this.closeTimer ??= setTimeout(() => {
+      const pending = this.pendingClose();
+      if (pending) this.closeWith(pending.result);
+    }, CLOSE_WAIT_MS);
+  }
+
+  /** The single exit: drops any deferred close, so the dialog closes once. */
+  private closeWith(result: EventConsultationResult | undefined): void {
+    this.clearCloseTimer();
+    this.pendingClose.set(null);
+    if (this.closed) return;
+    this.closed = true;
+    this.ref.close(result);
+  }
+
+  private clearCloseTimer(): void {
+    clearTimeout(this.closeTimer);
+    this.closeTimer = undefined;
   }
 }

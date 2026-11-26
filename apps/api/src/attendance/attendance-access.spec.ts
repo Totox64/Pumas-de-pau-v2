@@ -111,8 +111,18 @@ describe('onglet Présences', () => {
 describe('réponse', () => {
   const parent = access({
     children: [
-      { id: 'kid', hasAccess: false, playedTeamIds: new Set(['T1']) },
-      { id: 'teen', hasAccess: true, playedTeamIds: new Set(['T1']) },
+      {
+        id: 'kid',
+        firstName: 'Kid',
+        hasAccess: false,
+        playedTeamIds: new Set(['T1']),
+      },
+      {
+        id: 'teen',
+        firstName: 'Teen',
+        hasAccess: true,
+        playedTeamIds: new Set(['T1']),
+      },
     ],
   });
 
@@ -128,13 +138,43 @@ describe('réponse', () => {
     expect(summary).toEqual({
       tab: true,
       answers: [
-        { userId: 'me', status: null, canAnswer: true },
-        { userId: 'kid', status: 'absent', canAnswer: true },
+        { userId: 'me', childFirstName: null, status: null, canAnswer: true },
+        {
+          userId: 'kid',
+          childFirstName: 'Kid',
+          status: 'absent',
+          canAnswer: true,
+        },
       ],
       hasStatuses: false,
     });
     const subjects = attendanceSubjects(parent, EVENT, NO_ROWS);
     expect(answerRefusal(EVENT, 'teen', subjects, NOW)).toBe('FORBIDDEN');
+  });
+
+  it('le résumé donne le prénom de l’enfant et null pour l’appelant', () => {
+    const caller = access({
+      children: [
+        {
+          id: 'kid',
+          firstName: 'Léo',
+          hasAccess: false,
+          playedTeamIds: new Set(['T1']),
+        },
+      ],
+    });
+    const summary = buildAttendanceSummary(
+      caller,
+      EVENT,
+      NO_ROWS,
+      false,
+      false,
+      NOW,
+    );
+    expect(summary?.answers).toEqual([
+      { userId: 'me', childFirstName: null, status: null, canAnswer: true },
+      { userId: 'kid', childFirstName: 'Léo', status: null, canAnswer: true },
+    ]);
   });
 
   it('ordre des refus de réponse', () => {
@@ -158,7 +198,14 @@ describe('parent non joueur', () => {
   const nonPlayer = (hasAccess: boolean) =>
     access({
       playedTeamIds: new Set(),
-      children: [{ id: 'kid', hasAccess, playedTeamIds: new Set(['T1']) }],
+      children: [
+        {
+          id: 'kid',
+          firstName: 'Kid',
+          hasAccess,
+          playedTeamIds: new Set(['T1']),
+        },
+      ],
     });
 
   it('a l’onglet par un enfant invité : sans bloc de réponse si l’enfant a un accès, un bloc sinon', () => {
@@ -181,7 +228,14 @@ describe('parent non joueur', () => {
     );
     expect(without).toEqual({
       tab: true,
-      answers: [{ userId: 'kid', status: null, canAnswer: true }],
+      answers: [
+        {
+          userId: 'kid',
+          childFirstName: 'Kid',
+          status: null,
+          canAnswer: true,
+        },
+      ],
       hasStatuses: false,
     });
   });

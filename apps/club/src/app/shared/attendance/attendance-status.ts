@@ -4,10 +4,8 @@ import {
   attendanceStatus,
   type EventAttendanceSummaryDto,
 } from '@pumas/shared-contracts';
-import {
-  ATTENDANCE_STATUS_ICONS,
-  ATTENDANCE_STATUS_LABELS,
-} from './attendance-display';
+import { MY_STATUS_ICONS } from '../officials/officials-display';
+import { ATTENDANCE_STATUS_LABELS } from './attendance-display';
 
 /**
  * Badge of the caller's attendance status (icon + label), in the semantic
@@ -29,7 +27,7 @@ import {
 export class AttendanceStatus {
   readonly summary = input.required<EventAttendanceSummaryDto | null>();
 
-  protected readonly icons = ATTENDANCE_STATUS_ICONS;
+  protected readonly icons = MY_STATUS_ICONS;
   protected readonly labels = ATTENDANCE_STATUS_LABELS;
   protected readonly status = computed(() => attendanceStatus(this.summary()));
 }

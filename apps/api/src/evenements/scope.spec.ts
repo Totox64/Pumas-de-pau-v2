@@ -216,7 +216,12 @@ describe('resolveAccess — coach, joueur, parent', () => {
     );
     expect(asParent.playedTeamIds).toEqual(new Set(['t1']));
     expect(asParent.children).toEqual([
-      { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t2']) },
+      {
+        id: 'kid',
+        firstName: 'Prénom',
+        hasAccess: false,
+        playedTeamIds: new Set(['t2']),
+      },
     ]);
     expect(relatedTeamIds(asParent)).toEqual(new Set(['t1', 't2']));
     const noRole = await resolveAccess(
@@ -249,7 +254,12 @@ describe('loadPlayerChildren', () => {
       'parent',
     );
     expect(children).toEqual([
-      { id: 'kid', hasAccess: false, playedTeamIds: new Set(['t1', 't2']) },
+      {
+        id: 'kid',
+        firstName: 'Prénom',
+        hasAccess: false,
+        playedTeamIds: new Set(['t1', 't2']),
+      },
     ]);
   });
 
@@ -289,7 +299,12 @@ describe('loadPlayerChildren', () => {
     );
     expect(prepare).toHaveBeenCalledTimes(1);
     expect(children).toEqual([
-      { id: 'kid', hasAccess: true, playedTeamIds: new Set() },
+      {
+        id: 'kid',
+        firstName: 'Prénom',
+        hasAccess: true,
+        playedTeamIds: new Set(),
+      },
     ]);
   });
 });

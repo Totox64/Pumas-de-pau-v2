@@ -1235,6 +1235,25 @@ describe('officiel-admin — « À valider »', () => {
     ).toContain('À valider · 1');
   });
 
+  it('compact : les compteurs « À répondre » et « À valider » sont regroupés (empilables sans déborder)', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel', 'officiel-admin'],
+      compact: true,
+      storedView: 'mois',
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    const group = el.querySelector('[data-testid="counters"]');
+    expect(
+      group?.querySelector('[data-testid="status-counter"]'),
+    ).toBeInstanceOf(HTMLElement);
+    expect(
+      group?.querySelector('[data-testid="pending-counter"]'),
+    ).toBeInstanceOf(HTMLElement);
+  });
+
   it('un coach ne voit pas le compteur', () => {
     const { http, el, fixture } = setup({ roles: ['coach'] });
     http
@@ -1242,6 +1261,22 @@ describe('officiel-admin — « À valider »', () => {
       .flush({ events: [pending] });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="pending-counter"]')).toBeNull();
+  });
+
+  it('compact : un coach garde le ⋮ sans groupe de compteurs vide', () => {
+    const { http, el, fixture } = setup({
+      roles: ['coach'],
+      compact: true,
+      storedView: 'mois',
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="filters"]')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(el.querySelector('[data-testid="counters"]')).toBeNull();
   });
 });
 
@@ -1427,6 +1462,7 @@ describe('Events — présences', () => {
     hasStatuses: false,
     answers: statuses.map((status, n) => ({
       userId: `u${n}`,
+      childFirstName: null,
       status,
       canAnswer: true,
     })),
@@ -1503,7 +1539,9 @@ describe('Events — présences', () => {
     ).toContain('Équipes de vos enfants : U15, U12');
   });
 
-  it('le lien d’une convocation ouvre l’onglet Présences', () => {
+  it('un ancien lien ?evenement=…&onglet=presences ouvre la fenêtre sur Détail', () => {
+    const navigate = vi.spyOn(Router.prototype, 'navigate');
+    navigate.mockResolvedValue(true);
     const { http, dialogOpen } = setup({
       roles: ['joueur'],
       queryParams: {
@@ -1516,12 +1554,14 @@ describe('Events — présences', () => {
       .flush(pendingList()[1]);
     TestBed.tick();
     http.match(() => true);
-    expect(dialogOpen).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        data: expect.objectContaining({ initialTab: 'presences' }),
-      }),
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    const config = dialogOpen.mock.calls[0][1] as { data: object };
+    expect(Object.keys(config.data).sort()).toEqual(['item', 'teamName']);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: {} }),
     );
+    navigate.mockRestore();
   });
 
   it('le lien regroupé filtre À répondre en vue Liste', () => {

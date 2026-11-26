@@ -50,6 +50,15 @@
     [attr.aria-labelledby]="hasTabs ? idPrefix + '-tab-detail' : null"
     [hidden]="tab() !== 'detail'"
   >
+    <app-event-detail-replies
+      [event]="event"
+      [replies]="replies()"
+      (attendanceChange)="attendanceAnswered($event)"
+      (officialsChange)="officialsAnswered($event)"
+      (reloaded)="eventReloaded($event)"
+      (changed)="markChanged()"
+      (stale)="stale()"
+    />
     <dl class="cons__facts" data-testid="facts">
       <div>
         <dt><mat-icon aria-hidden="true">event</mat-icon><span>Date</span></dt>
