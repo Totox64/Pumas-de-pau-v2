@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -59,6 +60,9 @@ export type EventConsultationResult =
   /** A response, lock or requirement change altered the event: the page reloads its window. */
   | { readonly kind: 'changed' }
   | { readonly kind: 'stale' };
+
+/** Longest wait for an answer being written before a requested close goes ahead. */
+const CLOSE_WAIT_MS = 3000;
 
 const TAB_LABELS: Readonly<Record<EventTab, string>> = {
   detail: 'Détail',
@@ -197,6 +201,10 @@ export class EventConsultationDialog {
   private readonly pendingClose = signal<{
     readonly result: EventConsultationResult | undefined;
   } | null>(null);
+  /** Bounds the wait of `pendingClose` (`CLOSE_WAIT_MS`). */
+  private closeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Set by the first close: a late one (an answer settling) keeps its result. */
+  private closed = false;
   /** The officials tab, while it is the active one. */
   protected readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
@@ -256,6 +264,7 @@ export class EventConsultationDialog {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.close());
+    inject(DestroyRef).onDestroy(() => this.clearCloseTimer());
     // Completes a close deferred by `closeAfterWrite`.
     effect(() => {
       const pending = this.pendingClose();
@@ -321,15 +330,34 @@ export class EventConsultationDialog {
     this.closeAfterWrite(this.changed ? { kind: 'changed' } : undefined);
   }
 
-  /** Closes now, or once the answer being written in Détail settles. */
+  /**
+   * Closes now, or once the answer being written in Détail settles, at most
+   * `CLOSE_WAIT_MS` later: a stuck write must not hold the dialog open.
+   */
   private closeAfterWrite(result: EventConsultationResult | undefined): void {
-    if (this.detailReplies()?.busy()) this.pendingClose.set({ result });
-    else this.closeWith(result);
+    if (this.closed) return;
+    if (!this.detailReplies()?.busy()) {
+      this.closeWith(result);
+      return;
+    }
+    this.pendingClose.set({ result });
+    this.closeTimer ??= setTimeout(() => {
+      const pending = this.pendingClose();
+      if (pending) this.closeWith(pending.result);
+    }, CLOSE_WAIT_MS);
   }
 
   /** The single exit: drops any deferred close, so the dialog closes once. */
   private closeWith(result: EventConsultationResult | undefined): void {
+    this.clearCloseTimer();
     this.pendingClose.set(null);
+    if (this.closed) return;
+    this.closed = true;
     this.ref.close(result);
+  }
+
+  private clearCloseTimer(): void {
+    clearTimeout(this.closeTimer);
+    this.closeTimer = undefined;
   }
 }

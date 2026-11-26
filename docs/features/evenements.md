@@ -370,8 +370,8 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   soit le mode de fermeture — Fermer, Échap, clic sur le fond — pour que liste,
   badge et compteur se rafraîchissent ; demandés pendant l'envoi d'une réponse
   de Détail, la fermeture et « Modifier » attendent la fin de l'écriture et de
-  la relecture qui suit un refus), projetée selon ce que le serveur autorise
-  (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
+  la relecture qui suit un refus, 3 s au plus), projetée selon ce que le
+  serveur autorise (`editable`, et pour un match `mine`/`admin` — voir [`officiels.md`](officiels.md)).
   « Fermer » est toujours affiché. L'action principale est « Modifier » si
   l'événement est éditable : elle rouvre le dialogue d'édition pré-rempli.
   Sinon, pour l'`officiel-admin` sur un match au besoin validé, c'est

@@ -285,7 +285,7 @@ describe('EventConsultationDialog — commun', () => {
   });
 
   it('coach/bureau : « Modifier » (principal) ferme en edit, « Supprimer » (menu) passe par le dialogue de confirmation ; désactivé si verrouillé', async () => {
-    const { el, close, dialogOpen, fixture } = setup({
+    const { el, close } = setup({
       item: { ...MATCH, editable: true },
     });
     expect(primaryButton(el)?.getAttribute('data-testid')).toBe('edit');
@@ -293,9 +293,11 @@ describe('EventConsultationDialog — commun', () => {
     primaryButton(el)?.click();
     expect(close).toHaveBeenCalledWith({ kind: 'edit' });
     expect(el.querySelector('[data-testid="delete"]')).toBeNull();
-    await clickDialogMenuAction(fixture, 'delete');
-    expect(dialogOpen).toHaveBeenCalled();
-    expect(close).toHaveBeenCalledWith({ kind: 'deleted' });
+    // The first close ends the dialog: deletion is checked on a fresh one.
+    const deleting = setup({ item: { ...MATCH, editable: true } });
+    await clickDialogMenuAction(deleting.fixture, 'delete');
+    expect(deleting.dialogOpen).toHaveBeenCalled();
+    expect(deleting.close).toHaveBeenCalledWith({ kind: 'deleted' });
     const locked = setup({ item: { ...LOCKED_MATCH, editable: true } });
     await openDialogMenu(locked.fixture);
     expect(dialogMenuItem('delete')?.getAttribute('aria-disabled')).toBe(
@@ -357,9 +359,12 @@ describe('EventConsultationDialog — commun', () => {
 
     const untouched = setup();
     untouched.keydownEvents$.next(escape);
-    untouched.backdropClick$.next(new MouseEvent('click'));
-    expect(untouched.close).toHaveBeenCalledTimes(2);
+    expect(untouched.close).toHaveBeenCalledTimes(1);
     expect(untouched.close).toHaveBeenCalledWith(undefined);
+    const untouchedBackdrop = setup();
+    untouchedBackdrop.backdropClick$.next(new MouseEvent('click'));
+    expect(untouchedBackdrop.close).toHaveBeenCalledTimes(1);
+    expect(untouchedBackdrop.close).toHaveBeenCalledWith(undefined);
 
     const other = setup();
     other.keydownEvents$.next(new KeyboardEvent('keydown', { key: 'a' }));
@@ -905,6 +910,120 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     fixture.detectChanges();
     expect(close).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+
+  it('Échap puis clic sur le fond pendant un envoi : une seule fermeture, après l’écriture', () => {
+    const { el, http, close, fixture, keydownEvents$, backdropClick$ } = setup({
+      item: PLAYER_OFFICIAL,
+    });
+    choice(el, 'attendance-me', 'present')!.click();
+    keydownEvents$.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+    backdropClick$.next(new MouseEvent('click'));
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un refus dont la relecture trouve l’évènement disparu : une seule fermeture, en stale', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    http
+      .expectOne('/api/events/e1')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+
+  it('envoi bloqué : la fermeture demandée part quand même après 3 s, une seule fois', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      vi.advanceTimersByTime(2999);
+      expect(close).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+      http
+        .expectOne('/api/events/e1/presences/reponse')
+        .flush(ATTENDANCE_ANSWERED);
+      fixture.detectChanges();
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('envoi bloqué : Fermer puis « Modifier », la dernière demande part à 3 s', () => {
+    const { el, close, c } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      vi.advanceTimersByTime(1000);
+      c['edit']();
+      vi.advanceTimersByTime(2000);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledWith({ kind: 'edit' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fenêtre détruite pendant l’attente (navigation) : aucune fermeture tardive', () => {
+    const { el, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['close']();
+      fixture.destroy();
+      vi.advanceTimersByTime(3000);
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('une fois fermée, une fermeture tardive (évènement disparu) ne change plus le résultat', () => {
+    const { el, http, close, c, fixture } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      choice(el, 'attendance-me', 'present')!.click();
+      c['edit']();
+      vi.advanceTimersByTime(3000);
+    } finally {
+      vi.useRealTimers();
+    }
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'edit' });
   });
 
   it('« Modifier » pendant un envoi : attend la fin de l’écriture, puis edit', () => {
