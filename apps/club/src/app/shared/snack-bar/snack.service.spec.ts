@@ -137,6 +137,17 @@ describe('SnackService', () => {
     expect(open.mock.calls[1][1]?.duration ?? 0).toBe(0);
   });
 
+  it('ouvre la snack-bar en haut, centrée', () => {
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'openFromComponent');
+
+    snack.show({ kind: 'info', message: 'Info.' });
+
+    expect(open.mock.calls[0][1]?.verticalPosition).toBe('top');
+    expect(open.mock.calls[0][1]?.horizontalPosition ?? 'center').toBe(
+      'center',
+    );
+  });
+
   it('un nouveau message remplace le précédent', async () => {
     snack.show({ kind: 'info', message: 'Premier.' });
     await container();
