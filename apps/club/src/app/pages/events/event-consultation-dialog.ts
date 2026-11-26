@@ -1,4 +1,12 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   MAT_DIALOG_DATA,
@@ -181,6 +189,14 @@ export class EventConsultationDialog {
 
   private readonly officialsTab = viewChild(EventOfficialsTab);
   private readonly attendanceTab = viewChild(EventAttendanceTab);
+  private readonly detailReplies = viewChild(EventDetailReplies);
+  /**
+   * Close asked while an answer was being written in Détail, with its result:
+   * done once the write settles, so the list re-read on close sees it.
+   */
+  private readonly pendingClose = signal<{
+    readonly result: EventConsultationResult | undefined;
+  } | null>(null);
   /** The officials tab, while it is the active one. */
   protected readonly activeOfficials = computed(() =>
     this.tab() === 'officiels' ? (this.officialsTab() ?? null) : null,
@@ -240,6 +256,12 @@ export class EventConsultationDialog {
         takeUntilDestroyed(),
       )
       .subscribe(() => this.close());
+    // Completes a close deferred by `closeAfterWrite`.
+    effect(() => {
+      const pending = this.pendingClose();
+      if (pending && !this.detailReplies()?.busy())
+        untracked(() => this.closeWith(pending.result));
+    });
   }
 
   protected selectTab(key: string): void {
@@ -277,11 +299,11 @@ export class EventConsultationDialog {
   }
 
   protected stale(): void {
-    this.ref.close({ kind: 'stale' });
+    this.closeWith({ kind: 'stale' });
   }
 
   protected edit(): void {
-    this.ref.close({ kind: 'edit' });
+    this.closeAfterWrite({ kind: 'edit' });
   }
 
   protected askDelete(): void {
@@ -291,11 +313,23 @@ export class EventConsultationDialog {
       this.data.teamName,
       this.eventsApi,
     ).subscribe((deleted) => {
-      if (deleted) this.ref.close({ kind: 'deleted' });
+      if (deleted) this.closeWith({ kind: 'deleted' });
     });
   }
 
   protected close(): void {
-    this.ref.close(this.changed ? { kind: 'changed' } : undefined);
+    this.closeAfterWrite(this.changed ? { kind: 'changed' } : undefined);
+  }
+
+  /** Closes now, or once the answer being written in Détail settles. */
+  private closeAfterWrite(result: EventConsultationResult | undefined): void {
+    if (this.detailReplies()?.busy()) this.pendingClose.set({ result });
+    else this.closeWith(result);
+  }
+
+  /** The single exit: drops any deferred close, so the dialog closes once. */
+  private closeWith(result: EventConsultationResult | undefined): void {
+    this.pendingClose.set(null);
+    this.ref.close(result);
   }
 }

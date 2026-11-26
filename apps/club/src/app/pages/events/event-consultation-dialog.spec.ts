@@ -843,12 +843,84 @@ describe('EventConsultationDialog — réponses en tête de Détail', () => {
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
   });
 
-  it('fermeture pendant l’envoi d’une réponse : changed', () => {
-    const { el, http, close, c } = setup({ item: PLAYER_OFFICIAL });
+  it('fermeture pendant l’envoi d’une réponse : attend la fin de l’écriture, puis changed', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
     choice(el, 'attendance-me', 'present')!.click();
     c['close']();
+    fixture.detectChanges();
+    // The list must not re-read the event before the answer is saved.
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledWith({ kind: 'changed' });
-    http.expectOne('/api/events/e1/presences/reponse');
+  });
+
+  it('fermeture pendant un envoi qui échoue : fermée à l’échec', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un envoi refusé : fermée après la relecture de l’évènement', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_STARTED', message: '' } },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1')
+      .flush({ ...PLAYER_OFFICIAL, attendance: ANSWERED });
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'changed' });
+  });
+
+  it('fermeture pendant un envoi sur un évènement disparu : une seule fermeture, en stale', () => {
+    const { el, http, close, c, fixture } = setup({ item: PLAYER_OFFICIAL });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['close']();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(
+        { error: { code: 'EVENT_NOT_FOUND', message: '' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'stale' });
+  });
+
+  it('« Modifier » pendant un envoi : attend la fin de l’écriture, puis edit', () => {
+    const { el, http, close, c, fixture } = setup({
+      item: { ...PLAYER_OFFICIAL, editable: true },
+    });
+    choice(el, 'attendance-me', 'present')!.click();
+    c['edit']();
+    fixture.detectChanges();
+    expect(close).not.toHaveBeenCalled();
+    http
+      .expectOne('/api/events/e1/presences/reponse')
+      .flush(ATTENDANCE_ANSWERED);
+    fixture.detectChanges();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith({ kind: 'edit' });
   });
 
   it('refus « liste arrêtée » avec l’onglet Officiels ouvert : bannière en tête de Détail et onglet rechargé', () => {

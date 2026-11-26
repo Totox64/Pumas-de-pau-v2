@@ -79,7 +79,9 @@ export class EventDetailReplies {
   /** The event no longer exists or is no longer visible. */
   readonly stale = output<void>();
 
-  protected readonly busy = signal(false);
+  private readonly writing = signal(false);
+  /** A write (or the re-read after its refusal) is in flight. */
+  readonly busy = this.writing.asReadonly();
   protected readonly banner = signal<RefusalBanner | null>(null);
 
   protected filled(): boolean {
@@ -105,29 +107,29 @@ export class EventDetailReplies {
   }
 
   private write<T>(call: Observable<T>, done: (r: T) => void): void {
-    this.busy.set(true);
+    this.writing.set(true);
     this.banner.set(null);
     this.changed.emit();
     call.subscribe({
       next: (r) => {
-        this.busy.set(false);
+        this.writing.set(false);
         done(r);
       },
       error: (err: unknown) => this.handleError(apiErrorCode(err)),
     });
   }
 
-  /** `busy` stays on until a refusal's re-read settles. */
+  /** `writing` stays on until a refusal's re-read settles. */
   private handleError(code: string | undefined): void {
     const refusal = code ? STATE_REFUSALS[code] : undefined;
     if (code === EVENT_ERROR_CODES.EVENT_NOT_FOUND) {
-      this.busy.set(false);
+      this.writing.set(false);
       this.stale.emit();
     } else if (refusal) {
       this.banner.set(refusal);
       this.reload();
     } else {
-      this.busy.set(false);
+      this.writing.set(false);
       this.fail();
     }
   }
@@ -135,11 +137,11 @@ export class EventDetailReplies {
   private reload(): void {
     this.eventsApi.get(this.event().id).subscribe({
       next: (item) => {
-        this.busy.set(false);
+        this.writing.set(false);
         this.reloaded.emit(item);
       },
       error: (err: unknown) => {
-        this.busy.set(false);
+        this.writing.set(false);
         if (apiErrorCode(err) === EVENT_ERROR_CODES.EVENT_NOT_FOUND)
           this.stale.emit();
         else {
