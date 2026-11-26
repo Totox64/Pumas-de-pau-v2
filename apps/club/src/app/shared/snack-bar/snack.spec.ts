@@ -34,23 +34,29 @@ describe('Snack — position sous la barre du haut', () => {
   const container = `.${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container`;
   const marginTop = (height: number) =>
     `margin-top: calc(${height}px + var(--space-4));`;
-  // Whitespace-insensitive: the rules are matched on their tokens, not on the
-  // indentation of the styles template.
+  // Whitespace runs are collapsed, so the match ignores the template's
+  // indentation and line breaks.
   const normalize = (css: string) => css.replace(/\s+/g, ' ');
   const styles = normalize(SNACK_STYLES);
+  const extendedRule = normalize(
+    `${container} { ${marginTop(TOP_BAR_HEIGHT_PX.extended)} }`,
+  );
+  const compactRule = normalize(
+    `@media ${COMPACT_MEDIA} { ${container} { ${marginTop(TOP_BAR_HEIGHT_PX.compact)} } }`,
+  );
 
   it('décale la snack-bar de la hauteur de barre étendue', () => {
-    expect(styles).toContain(
-      normalize(`${container} { ${marginTop(TOP_BAR_HEIGHT_PX.extended)} }`),
-    );
+    expect(styles).toContain(extendedRule);
   });
 
   it('décale la snack-bar de la hauteur de barre compacte en compact', () => {
-    expect(styles).toContain(
-      normalize(
-        `@media ${COMPACT_MEDIA} { ${container} { ${marginTop(TOP_BAR_HEIGHT_PX.compact)} } }`,
-      ),
-    );
+    expect(styles).toContain(compactRule);
+  });
+
+  it('place la règle étendue avant toute media query', () => {
+    // Same specificity: the compact rule only wins because it comes later.
+    expect(styles.indexOf(extendedRule)).toBeGreaterThanOrEqual(0);
+    expect(styles.indexOf(extendedRule)).toBeLessThan(styles.indexOf('@media'));
   });
 
   it('ne touche que les marges latérales sous 600 px', () => {

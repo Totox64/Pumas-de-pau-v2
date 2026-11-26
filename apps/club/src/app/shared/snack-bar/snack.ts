@@ -54,7 +54,8 @@ export const SNACK_STYLES = `
     margin-top: calc(${TOP_BAR_HEIGHT_PX.extended}px + var(--space-4));
   }
 
-  /* Same breakpoints as the shell's compact layout (app.ts). */
+  /* Same breakpoints as the shell's compact layout (app.ts). Must stay after
+     the base rule: same specificity, the later rule wins. */
   @media ${COMPACT_MEDIA} {
     .${SNACK_PANEL_CLASS}.mat-mdc-snack-bar-container {
       margin-top: calc(${TOP_BAR_HEIGHT_PX.compact}px + var(--space-4));
