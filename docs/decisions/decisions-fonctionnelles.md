@@ -150,7 +150,7 @@ pas l'historique du raisonnement.
   des réponses réservé à l'admin ; validité des diplômes : DF-011.
 
 ### [DF-008] Notifications push activées à la connexion
-- 2026-09-25 · actée (révisée 2026-11-21) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DT-006, DT-038 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-27) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DT-006, DT-038, DT-065 · arbitrage humain
 - **Décision** : socle de notifications push dont les émetteurs métier sont la
   notification du bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux
   du volet officiels des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs
@@ -166,9 +166,9 @@ pas l'historique du raisonnement.
   démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
 - **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
   reproposer à chaque connexion ; désactivation valable jusqu'à la prochaine connexion ;
-  opt-in par compte ; catégories filtrables (YAGNI).
-- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur et n'a pas de
-  granularité de catégorie à offrir tant qu'elle n'est pas ajoutée.
+  opt-in par compte ; catégories filtrables.
+- **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur ; aucune
+  granularité de catégorie n'existe ; les boutons de réponse ont des libellés fixes, sans nom.
 
 ### [DF-009] Notification du bureau à l'inscription d'un nouveau compte
 - 2026-10-07 · actée · liens : DF-008, DF-021, DT-032, DT-038, DT-043 · arbitrage humain
@@ -192,7 +192,7 @@ pas l'historique du raisonnement.
   rejoués par la file, DT-043).
 
 ### [DF-010] Évènements : volets validés par leur rôle propriétaire (volet officiels)
-- 2026-10-11 · actée · liens : DF-007, DF-008, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043 · arbitrage humain
+- 2026-10-11 · actée (révisée 2026-11-27) · liens : DF-007, DF-008, DF-022, DT-032, DT-034, DT-035, DT-038, DT-042, DT-043, DT-065 · arbitrage humain
 - **Décision** : un évènement est découpé en **volets**, chacun rattaché à un rôle propriétaire,
   seul à le voir à la création et à le valider ensuite ; un volet non validé rend l'évènement
   « à valider ». Premier volet : officiels d'un match, propriétaire `officiel-admin` seul (un
@@ -203,7 +203,7 @@ pas l'historique du raisonnement.
   sans titre libre, pour un match à venir seulement : « Officiels à valider » aux `officiel-admin`
   (hors appelant), au plus un par fenêtre de 10 min, clic vers `/evenements` filtré « À valider » ;
   « Match à pourvoir » aux officiels éligibles (hors appelant) à la première validation d'un
-  besoin non vide, clic vers le match. Pas de dévalidation.
+  besoin non vide, clic vers le match, réponse d'un geste si un seul poste est ouvert (DT-065). Pas de dévalidation.
 - **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; d'autres volets suivront.
 - **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour en
   « à valider » sur modification du coach ; une notification admin par match (rafale) ;
@@ -408,12 +408,13 @@ pas l'historique du raisonnement.
   pas changé, même après ses 18 ans, et peut se connecter avec les rôles du compte.
 
 ### [DF-022] Présences aux entraînements et aux matchs
-- 2026-11-21 · actée · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064 · arbitrage humain
+- 2026-11-21 · actée (révisée 2026-11-27) · liens : DF-006, DF-008, DF-013, DF-016, DF-021, DT-064, DT-065 · arbitrage humain
 - **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
   défaut N jours avant (0 à 30, 7 par défaut), à la même heure ; une relance unique part à
   mi-intervalle, aucune sous 24 h. Le joueur, ou ses parents s'il n'a pas d'accès (DF-021),
-  répond présent ou absent jusqu'au début, et peut changer d'avis. Le coach de l'équipe saisit
-  ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
+  répond présent ou absent jusqu'au début, et peut changer d'avis ; la notification de
+  convocation ou de relance permet de répondre d'un geste s'il n'y a qu'un invité (DT-065). Le coach de l'équipe
+  saisit ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
   une sélection. La liste est figée au début de l'évènement : un joueur qui quitte l'équipe ensuite
   n'y change rien, sauf si l'évènement est reporté à venir. Le taux de présence se lit par joueur,
   par type d'évènement et par période (depuis le 1er septembre le plus récent par défaut).

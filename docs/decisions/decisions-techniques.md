@@ -648,13 +648,13 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-11-14) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DF-008 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-27) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
-  ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
-  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par
-  compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403
-  (rotation de paire = purge manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
+  ngsw (jusqu'à deux boutons `sendRequest`, DT-065), pas de service worker custom. Émission
+  par la file `push_outbox` (DT-043), TTL 24 h ; `sendPush` ne rejette jamais. D1
+  `push_subscriptions` : 10 abonnements par compte (le plus ancien évincé), purge en cascade
+  et sur 404/410, jamais sur 403. Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
   et Apple (sous-domaine sur frontière de point), 2048 caractères, clés aux tailles
   exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`).
   Logs sans endpoint complet (DT-006). Front : permission demandée à la réponse de connexion,
@@ -1193,6 +1193,27 @@ courant**, pas l'historique du raisonnement.
   les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
   Les présences reposent sur les comptes (`joueur` + équipes jouées) ; les fiches joueurs du
   référentiel restent un effectif distinct, sans lien.
+
+---
+
+### [DT-065] Réponse depuis la notification : lien signé sans état
+- 2026-11-27 · actée · liens : DF-008, DF-010, DF-022, DT-005, DT-006, DT-038, DT-043 · arbitrage humain
+- **Décision** : une notification de présence ou de match à pourvoir porte au plus deux boutons ngsw
+  `sendRequest` vers `GET /api/notifications/reponse/:token`, route publique (cookie ignoré). Le jeton
+  `<charge>.<signature>` est signé en HMAC-SHA-256, clé dérivée de `SESSION_SECRET` ; il porte le
+  destinataire, l'évènement, l'invité ou le poste, la réponse, la génération de session et une
+  expiration (début de l'évènement + 31 jours). Sans état : les droits du destinataire sont relus en
+  D1 au toucher, par la logique des routes de réponse de l'application (`attendance/invitee-answer.ts`,
+  `evenements/official-answer.ts`). Réponse 204 sans corps ; refus en statut seul (403, 404, 409, 405
+  pour HEAD) ; `Cache-Control: no-store` toujours. Boutons seulement si la notification vise un
+  évènement et une réponse possible ; si leur construction échoue, elle part sans bouton.
+- **Pourquoi** : un geste au lieu de quatre, et la réponse arrive sur le bon compte (appareil partagé).
+- **Écarté** : session du navigateur (expirée, compte partagé, GET à effet sous cookie `SameSite=Lax`) ;
+  service worker maison (DT-038) ; jeton en D1 (rien à révoquer, la génération de session suffit).
+- **Impact** : le jeton voyage dans le chemin de l'URL : activer la journalisation des requêtes
+  Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait, à traiter avant toute observabilité ;
+  une rotation de `SESSION_SECRET` rend les liens en attente caducs ; le contenu des notifications
+  est propre à chaque destinataire ; pas de bouton sur iOS/Safari.
 
 ---
 
