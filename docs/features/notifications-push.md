@@ -155,7 +155,12 @@ Firefox et Safari n'ouvrent la fenêtre native que pendant l'activation
 utilisateur transitoire qui suit le clic, donc seulement si la réponse arrive
 assez vite ; sinon (notamment Safari/iOS) seul le message de repli s'applique.
 Le déclencheur ne rejette jamais, n'est jamais
-attendu et ne bloque jamais la connexion.
+attendu et ne bloque jamais la connexion. Après cette décision, il ferme les
+notifications encore affichées (`CLOSE_DISPLAYED_NOTIFICATIONS`, best effort) :
+celles d'un compte précédent dont la session a expiré app fermée resteraient
+sinon actionnables en son nom (DT-065). `Login` est aujourd'hui le seul chemin
+qui ouvre une session : tout autre chemin de connexion doit aussi appeler
+`onLoginSucceeded()`.
 
 Décision (`decideLoginPushAction`), lignes évaluées dans l'ordre :
 
@@ -224,13 +229,15 @@ d'abonnement, un serveur injoignable ou un service worker non prêt ne bloque
 jamais la déconnexion (chaque étape est dans son propre `try/catch`, aucune
 n'est rejouée). En parallèle, elle ferme les notifications encore affichées
 par le service worker de la page (`CLOSE_DISPLAYED_NOTIFICATIONS`,
-`getRegistration()` puis `getNotifications()`), bornée elle aussi à 3 s :
+`displayed-notifications.ts` : `getRegistration()` puis `getNotifications()`),
+bornée elle aussi à 3 s :
 leurs boutons de réponse agissent au nom du compte qui part (DT-065).
 `PushService` est chargé par `import()` dynamique depuis
 `AuthService` (résolu via `Injector`, jamais en champ) pour rester dans le
 chunk lazy de `/notifications`, hors du bundle initial (DT-022), et pour ne
 créer aucune dépendance statique d'`AuthService` vers `PushService` (pas de
-cycle, `PushService` ne dépend pas d'`AuthService`). Si le `DELETE` échoue,
+cycle, `PushService` ne dépend pas d'`AuthService`) ; `AuthService` n'importe
+statiquement que le module feuille `displayed-notifications.ts`. Si le `DELETE` échoue,
 l'abonnement orphelin sera purgé au premier envoi (`404`/`410` du push
 service une fois le navigateur effectivement désabonné).
 
@@ -649,9 +656,13 @@ boutons : la notification y reste cliquable seulement sur son corps.
   `match-open-notification.ts`) : deux lectures de plus au plus pour les
   présences (listes d'invités, générations de session), aucune pour Match à
   pourvoir (générations lues avec les destinataires). Si la construction échoue,
-  la notification part sans bouton. La déconnexion, même forcée, ferme les
-  notifications encore affichées sur l'appareil (§ Désabonnement à la
-  déconnexion).
+  la notification part sans bouton. La déconnexion, même forcée, la connexion
+  et l'ouverture de l'app sans session (`AuthService.ensureHydrated()` sur un
+  401, pas sur une erreur réseau) ferment les notifications encore affichées
+  sur l'appareil (§ Désabonnement à la déconnexion, § Activation à la
+  connexion). Limite : si la session du destinataire a expiré sans changement
+  de génération, un bouton touché depuis le plateau système avant toute
+  ouverture de l'app reste actif tant que le lien n'a pas expiré.
 - **Le jeton voyage dans le chemin de l'URL** : activer des journaux de requêtes
   Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait ; à traiter avant
   toute observabilité. Le contenu d'une notification est propre à chaque
@@ -926,6 +937,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
   `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
   (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
+  `apps/club/src/app/core/push/displayed-notifications.ts`
+  (`CLOSE_DISPLAYED_NOTIFICATIONS`, fermeture des notifications affichées),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
   `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;
   `push-prompts.ts`, messages sur la snack-bar standard, DT-060),

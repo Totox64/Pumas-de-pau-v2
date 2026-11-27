@@ -1208,14 +1208,15 @@ courant**, pas l'historique du raisonnement.
   `evenements/official-answer.ts`). Réponse 204 sans corps ; refus en statut seul (403, 404, 409, 405
   pour HEAD) ; `Cache-Control: no-store` toujours. Boutons seulement si la notification vise un
   évènement et une réponse possible ; si leur construction échoue, elle part sans bouton. La
-  déconnexion ferme les notifications affichées sur l'appareil.
+  déconnexion, la connexion et un 401 à l'hydratation ferment les notifications affichées.
 - **Pourquoi** : un geste au lieu de quatre, et la réponse arrive sur le bon compte (appareil partagé).
 - **Écarté** : session du navigateur (expirée, compte partagé, GET à effet sous cookie `SameSite=Lax`) ;
   service worker maison (DT-038) ; jeton en D1 (rien à révoquer, la génération de session suffit).
-- **Impact** : le jeton voyage dans le chemin de l'URL : activer la journalisation des requêtes
-  Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait, à traiter avant toute observabilité ;
-  une rotation de `SESSION_SECRET` rend les liens en attente caducs ; le contenu des notifications
-  est propre à chaque destinataire ; pas de bouton sur iOS/Safari.
+- **Impact** : le jeton voyage dans l'URL : la journalisation des requêtes Cloudflare (Workers Logs,
+  Logpush, tail) l'enregistrerait, à traiter avant toute observabilité ; une rotation de `SESSION_SECRET`
+  rend les liens caducs ; contenu des notifications propre à chaque destinataire ; pas de bouton sur
+  iOS/Safari ; limite : sur appareil partagé, une session expirée sans changement de génération laisse
+  ses notifications actionnables depuis le plateau avant toute ouverture de l'app (lien non expiré).
 
 ---
 

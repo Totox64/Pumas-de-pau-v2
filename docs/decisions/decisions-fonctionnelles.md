@@ -160,8 +160,8 @@ pas l'historique du raisonnement.
   navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
   s'ouvrir. Un message confirme l'activation après un oui seulement. Gestion manuelle sur
   `/notifications` ; sa désactivation est retenue par l'appareil (plus de réabonnement
-  automatique tant que personne ne réactive). La déconnexion désabonne l'appareil et ferme
-  ses notifications (best effort). Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
+  automatique tant que personne ne réactive). La déconnexion désabonne l'appareil ; connexion et
+  déconnexion ferment ses notifications. Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
 - **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
   démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
 - **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
