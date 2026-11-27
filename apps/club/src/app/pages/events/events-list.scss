@@ -148,8 +148,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1);
-  // Held to its slot (grid track or card head) so that a long pill is cut
-  // instead of widening the group.
+  // Held to its slot (grid track or card head) so that a pill wider than the
+  // slot is cut instead of widening the group.
   min-width: 0;
   max-width: 100%;
 }
@@ -157,7 +157,9 @@
   justify-self: end;
 }
 .list__card-head > .list__statuses {
-  flex: 1 1 0;
+  // Sized by its pills: the group moves under the time when they do not fit
+  // next to it, before any pill is cut.
+  flex: 1 1 auto;
 }
 .list__cards {
   gap: var(--space-2);

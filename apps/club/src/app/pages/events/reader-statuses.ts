@@ -18,8 +18,8 @@ export function readerStatuses(item: EventListItemDto): readonly MyStatus[] {
   ].filter((s): s is MyStatus => s !== null);
 }
 
-export const PLAYER_QUALIFIER = 'Joueur';
-export const OFFICIAL_QUALIFIER = 'Officiel';
+const PLAYER_QUALIFIER = 'Joueur';
+const OFFICIAL_QUALIFIER = 'Officiel';
 
 /** Role suffix of each status badge; `null` keeps the bare label. */
 export interface BadgeQualifiers {
