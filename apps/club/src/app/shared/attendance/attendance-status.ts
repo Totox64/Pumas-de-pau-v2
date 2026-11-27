@@ -48,6 +48,6 @@ export class AttendanceStatus {
     return status ? attendanceStatusLabel(status, this.qualifier()) : null;
   });
   protected readonly shortLabel = computed(() =>
-    this.status() ? this.qualifier() : null,
+    this.status() ? this.qualifier() || null : null,
   );
 }

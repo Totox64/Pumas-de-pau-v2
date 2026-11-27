@@ -64,6 +64,21 @@ describe('AttendanceStatus', () => {
     expect(chip.classList.contains('status--short')).toBe(false);
   });
 
+  it('qualificatif vide : libellé complet, sans plafond ni texte masqué', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.summary.set(summary('present'));
+    fixture.componentInstance.qualifier.set('');
+    fixture.detectChanges();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-attendance-status',
+    ) as HTMLElement;
+    expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
+      'Présent',
+    );
+    expect(chip.querySelector('.status__sr')).toBeNull();
+    expect(chip.classList.contains('status--short')).toBe(false);
+  });
+
   it('le badge suit le résumé et se cache sans statut', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
