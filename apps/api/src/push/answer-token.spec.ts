@@ -124,19 +124,52 @@ describe('jeton de réponse depuis la notification', () => {
     for (const p of bad) {
       expect(
         await verifyAnswerToken(key, await signRaw('secret', p), '2026-09-01'),
+        JSON.stringify(p),
       ).toBeNull();
     }
     const ok = await signRaw('secret', presenceBase);
     expect(await verifyAnswerToken(key, ok, '2026-09-01')).not.toBeNull();
   });
 
-  it.each(['', 'abc', 'a.b.c', '!!!.???', 'x'.repeat(1025)])(
+  it.each(['', 'abc', 'a.b.c', '!!!.???'])(
     'jeton mal formé « %s » : refus',
     async (token) => {
       const key = await answerKey('secret');
       expect(await verifyAnswerToken(key, token, '2026-09-01')).toBeNull();
     },
   );
+
+  it('jeton valide mais plus long que la limite : refus', async () => {
+    const key = await answerKey('secret');
+    const within = await signAnswerToken(key, {
+      ...presence,
+      recipientId: 'u'.repeat(300),
+    });
+    expect(within.length).toBeLessThanOrEqual(1024);
+    expect(await verifyAnswerToken(key, within, '2026-09-01')).not.toBeNull();
+    const tooLong = await signAnswerToken(key, {
+      ...presence,
+      recipientId: 'u'.repeat(1000),
+    });
+    expect(tooLong.length).toBeGreaterThan(1024);
+    expect(tooLong).toContain('.');
+    expect(await verifyAnswerToken(key, tooLong, '2026-09-01')).toBeNull();
+  });
+
+  it('signature non canonique (dernier caractère équivalent) : refus', async () => {
+    const key = await answerKey('secret');
+    const token = await signAnswerToken(key, presence);
+    const alphabet =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const last = token[token.length - 1];
+    const sameBits = alphabet.indexOf(last) >> 2;
+    const twin = [...alphabet].find(
+      (c, i) => i >> 2 === sameBits && c !== last,
+    ) as string;
+    const forged = token.slice(0, -1) + twin;
+    expect(forged).not.toBe(token);
+    expect(await verifyAnswerToken(key, forged, '2026-09-01')).toBeNull();
+  });
 
   it('answerExpiry : début + 31 jours', () => {
     expect(answerExpiry('2026-09-26T14:00')).toBe('2026-10-27');

@@ -48,7 +48,9 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return null;
   try {
     const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-    return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    // Reject non-canonical spellings (unused trailing bits set).
+    return toBase64Url(bytes) === text ? bytes : null;
   } catch {
     return null;
   }
@@ -106,7 +108,7 @@ function nonEmptyString(value: unknown): value is string {
 
 function hasExactKeys(obj: Record<string, unknown>, keys: string[]): boolean {
   const own = Object.keys(obj);
-  return own.length === keys.length && keys.every((k) => k in obj);
+  return own.length === keys.length && keys.every((k) => Object.hasOwn(obj, k));
 }
 
 function toClaim(value: unknown): AnswerClaim | null {
