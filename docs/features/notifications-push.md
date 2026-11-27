@@ -558,7 +558,11 @@ destinataires exclus de l'appelant) :
   éligibles sur au moins un poste demandé (`eligiblePosts`, calculé sur les
   diplômes non périmés), hors appelant ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
-  par match). Pas de re-notification quand le besoin est modifié ensuite.
+  par match). Pas de re-notification quand le besoin est modifié ensuite. Un
+  officiel éligible sur un seul poste reçoit les boutons « Présent (poste) » /
+  « Absent » (voir « Boutons de réponse » plus bas) ; le contenu étant propre à
+  chaque destinataire, le dépôt passe par `enqueuePersonalDeliveries` et non par
+  `sendPush`.
 Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
 voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
 
@@ -764,8 +768,10 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
   derniers étant ceux de DF-010, et les six émetteurs de présences (DF-022, voir
   [`presences.md`](presences.md)) ; tous passent
-  par la file. L'auto-test `POST /push/test` n'utilise pas la file
-  (`sendToSubscriptions`, envoi direct).
+  par la file. Les émetteurs à contenu commun déposent par `sendPush`
+  (`enqueueDeliveries`) ; « Match à pourvoir » et les présences, au contenu
+  propre à chaque destinataire, par `enqueuePersonalDeliveries`. L'auto-test
+  `POST /push/test` n'utilise pas la file (`sendToSubscriptions`, envoi direct).
 - **Boutons de réponse** (DT-065) : aucun retour visible après le toucher (un
   refus est silencieux : l'invité voit son état à la prochaine ouverture de
   l'application) ; pas de bouton sur iOS/Safari ; un lien est valable jusqu'à 31

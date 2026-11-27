@@ -166,7 +166,7 @@ pas l'historique du raisonnement.
   démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
 - **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;
   reproposer à chaque connexion ; désactivation valable jusqu'à la prochaine connexion ;
-  opt-in par compte ; catégories filtrables.
+  opt-in par compte ; catégories filtrables (YAGNI).
 - **Impact** : tout futur émetteur respecte l'absence de nominatif de mineur ; aucune
   granularité de catégorie n'existe ; les boutons de réponse ont des libellés fixes, sans nom.
 

@@ -86,7 +86,7 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée (révisée 2026-11-14) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062
+- 2026-08-09 · actée (révisée 2026-11-27) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062, DT-065
 - **Décision** : auth implémentée dans le Worker. Email et mot de passe sont facultatifs, tout ou
   rien (DT-062) : un compte sans accès ne se connecte pas. **Auto-inscription avec identité
   obligatoire** (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin`
@@ -94,8 +94,9 @@ courant**, pas l'historique du raisonnement.
   cookie signé + KV ; chaque requête authentifiée compare la session à `users.session_generation`
   (copiée au login, 0 sans génération) : périmée ⇒ clé KV supprimée et 401, cookie gardé ; compte
   absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil` (DT-046) ou par un lien de
-  réinitialisation (DT-059), les deux incrémentant `users.session_generation`. Volumétrie ~10
-  connexions/jour (une lecture D1 par requête portant une session).
+  réinitialisation (DT-059), les deux incrémentant `users.session_generation`, qui révoque aussi
+  les liens de réponse signés des notifications (DT-065). Volumétrie ~10 connexions/jour (une
+  lecture D1 par requête portant une session).
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du gating interne ; un
   provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -662,9 +663,9 @@ courant**, pas l'historique du raisonnement.
   encore, sinon repli) ; SW attendu 60 s, abonnement borné à 15 s ; marqueurs en `localStorage`.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
-  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
-  posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
-  partagé ; risque accepté : déni silencieux si un endpoint fuite).
+  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal posée =
+  table vidée ; rotation de paire = purge manuelle) ; refus de réassigner un endpoint connu
+  (casse le navigateur partagé ; risque accepté : déni silencieux si un endpoint fuite).
 - **Impact** : nouveau push service = liste à étendre ; `/notifications` et l'activation
   automatique lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
