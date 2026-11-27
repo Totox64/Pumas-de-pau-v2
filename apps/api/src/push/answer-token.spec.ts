@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import {
+  answerExpiry,
+  answerKey,
+  answerUrl,
+  signAnswerToken,
+  verifyAnswerToken,
+  type AnswerClaim,
+} from './answer-token';
+
+const encoder = new TextEncoder();
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+// Signs an arbitrary payload with the same key derivation as the module.
+async function signRaw(secret: string, payload: unknown): Promise<string> {
+  const root = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const raw = await crypto.subtle.sign(
+    'HMAC',
+    root,
+    encoder.encode('pumas/notification-answer/v1'),
+  );
+  const key = await crypto.subtle.importKey(
+    'raw',
+    raw,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(body));
+  return `${body}.${toBase64Url(new Uint8Array(sig))}`;
+}
+
+describe('jeton de réponse depuis la notification', () => {
+  const presence: AnswerClaim = {
+    kind: 'presence',
+    eventId: 'e1',
+    recipientId: 'dad',
+    inviteeId: 'kid',
+    status: 'present',
+    generation: 2,
+    expiresOn: '2026-10-27',
+  };
+  const official: AnswerClaim = {
+    kind: 'officiel',
+    eventId: 'm1',
+    recipientId: 'o1',
+    response: { response: 'present', post: 'arbitre' },
+    generation: 0,
+    expiresOn: '2026-10-27',
+  };
+  const base = { v: 1, e: 'm1', u: 'o1', g: 0, x: '2026-10-27' };
+
+  it('aller-retour présence et officiel (présent et absent)', async () => {
+    const key = await answerKey('secret');
+    const absent: AnswerClaim = {
+      ...official,
+      response: { response: 'absent' },
+    };
+    for (const c of [presence, official, absent]) {
+      const token = await signAnswerToken(key, c);
+      expect(await verifyAnswerToken(key, token, '2026-09-01')).toEqual(c);
+    }
+  });
+
+  it('valide jusqu’au jour d’expiration inclus, refusé le lendemain', async () => {
+    const key = await answerKey('secret');
+    const token = await signAnswerToken(key, presence);
+    expect(await verifyAnswerToken(key, token, '2026-10-27')).toEqual(presence);
+    expect(await verifyAnswerToken(key, token, '2026-10-28')).toBeNull();
+  });
+
+  it('payload ou signature altéré d’un caractère : refus', async () => {
+    const key = await answerKey('secret');
+    const token = await signAnswerToken(key, presence);
+    const flip = (i: number) =>
+      token.slice(0, i) + (token[i] === 'A' ? 'B' : 'A') + token.slice(i + 1);
+    expect(await verifyAnswerToken(key, flip(3), '2026-09-01')).toBeNull();
+    expect(
+      await verifyAnswerToken(key, flip(token.length - 3), '2026-09-01'),
+    ).toBeNull();
+  });
+
+  it('signé avec un autre secret : refus', async () => {
+    const token = await signAnswerToken(await answerKey('a'), presence);
+    expect(
+      await verifyAnswerToken(await answerKey('b'), token, '2026-09-01'),
+    ).toBeNull();
+  });
+
+  it('jeton signé mais de forme invalide : refus', async () => {
+    const key = await answerKey('secret');
+    const presenceBase = { ...base, k: 'p', i: 'kid', s: 'present' };
+    const bad = [
+      { k: 'x' },
+      { ...base, k: 'o', r: 'present' },
+      { ...base, k: 'o', r: 'absent', p: 'arbitre' },
+      { ...base, k: 'o', r: 'present', p: 'coach' },
+      { ...base, k: 'o', r: 'maybe' },
+      { ...presenceBase, v: 2 },
+      { ...presenceBase, s: 'maybe' },
+      { ...presenceBase, i: '' },
+      { ...presenceBase, g: -1 },
+      { ...presenceBase, g: 1.5 },
+      { ...presenceBase, x: '27/10/2026' },
+      { ...presenceBase, extra: 1 },
+      { ...presenceBase, e: '' },
+      [1, 2],
+    ];
+    for (const p of bad) {
+      expect(
+        await verifyAnswerToken(key, await signRaw('secret', p), '2026-09-01'),
+      ).toBeNull();
+    }
+    const ok = await signRaw('secret', presenceBase);
+    expect(await verifyAnswerToken(key, ok, '2026-09-01')).not.toBeNull();
+  });
+
+  it.each(['', 'abc', 'a.b.c', '!!!.???', 'x'.repeat(1025)])(
+    'jeton mal formé « %s » : refus',
+    async (token) => {
+      const key = await answerKey('secret');
+      expect(await verifyAnswerToken(key, token, '2026-09-01')).toBeNull();
+    },
+  );
+
+  it('answerExpiry : début + 31 jours', () => {
+    expect(answerExpiry('2026-09-26T14:00')).toBe('2026-10-27');
+    expect(answerExpiry('2026-12-31T20:00')).toBe('2027-01-31');
+  });
+
+  it('answerUrl : chemin sous /api', () => {
+    expect(answerUrl('t.s')).toBe('/api/notifications/reponse/t.s');
+  });
+});
