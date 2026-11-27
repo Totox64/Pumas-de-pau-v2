@@ -222,7 +222,11 @@ encore l'avoir reçu), appelle
 étape bornée à 3 s (`UNSUBSCRIBE_TIMEOUT_MS`) et **best effort** : une absence
 d'abonnement, un serveur injoignable ou un service worker non prêt ne bloque
 jamais la déconnexion (chaque étape est dans son propre `try/catch`, aucune
-n'est rejouée). `PushService` est chargé par `import()` dynamique depuis
+n'est rejouée). En parallèle, elle ferme les notifications encore affichées
+par le service worker de la page (`CLOSE_DISPLAYED_NOTIFICATIONS`,
+`getRegistration()` puis `getNotifications()`), bornée elle aussi à 3 s :
+leurs boutons de réponse agissent au nom du compte qui part (DT-065).
+`PushService` est chargé par `import()` dynamique depuis
 `AuthService` (résolu via `Injector`, jamais en champ) pour rester dans le
 chunk lazy de `/notifications`, hors du bundle initial (DT-022), et pour ne
 créer aucune dépendance statique d'`AuthService` vers `PushService` (pas de
@@ -254,7 +258,9 @@ n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
 puis lance `PushService.unsubscribeLocally()` **sans l'attendre** — qui annule
 l'activation en cours puis fait un
 `SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
-rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
+rejette jamais (SW inactif ou déjà désabonné). Elle ferme aussi les
+notifications affichées (bornée à 3 s) : une session expirée laisse leurs
+liens de réponse valides (DT-065). La ligne D1 laissée orpheline
 est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
 premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
 aurait échoué.
@@ -631,7 +637,8 @@ boutons : la notification y reste cliquable seulement sur son corps.
   « Présent (scoreur) » puis « Absent ». Le texte de la notification ne change pas.
 - **Jeton** : chaque bouton porte l'URL `/api/notifications/reponse/<jeton>`. Le
   jeton `<charge>.<signature>` est signé en HMAC-SHA-256 (clé dérivée de
-  `SESSION_SECRET`, `answerKey`) et porte le destinataire, l'évènement, l'invité
+  `SESSION_SECRET` par HKDF, `answerKey`, distincte de toute signature de
+  cookie ; secret vide refusé) et porte le destinataire, l'évènement, l'invité
   ou le poste, la réponse, la génération de session du destinataire et un jour
   limite (début de l'évènement + 31 jours, `ANSWER_LINK_GRACE_DAYS`). Aucun état
   en D1 : la génération de session (DT-005) révoque les liens en attente quand le
@@ -639,8 +646,12 @@ boutons : la notification y reste cliquable seulement sur son corps.
   `SESSION_SECRET` les rend caducs.
 - **Construction** : l'émetteur ajoute les boutons au moment du dépôt, par
   destinataire (`withAnswerButtons` dans `attendance-notifications.ts` et
-  `match-open-notification.ts`), en une lecture de plus au plus (générations de
-  session). Si la construction échoue, la notification part sans bouton.
+  `match-open-notification.ts`) : deux lectures de plus au plus pour les
+  présences (listes d'invités, générations de session), aucune pour Match à
+  pourvoir (générations lues avec les destinataires). Si la construction échoue,
+  la notification part sans bouton. La déconnexion, même forcée, ferme les
+  notifications encore affichées sur l'appareil (§ Désabonnement à la
+  déconnexion).
 - **Le jeton voyage dans le chemin de l'URL** : activer des journaux de requêtes
   Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait ; à traiter avant
   toute observabilité. Le contenu d'une notification est propre à chaque

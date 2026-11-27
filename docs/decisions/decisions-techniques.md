@@ -1201,13 +1201,14 @@ courant**, pas l'historique du raisonnement.
 - 2026-11-27 · actée · liens : DF-008, DF-010, DF-022, DT-005, DT-006, DT-038, DT-043 · arbitrage humain
 - **Décision** : une notification de présence ou de match à pourvoir porte au plus deux boutons ngsw
   `sendRequest` vers `GET /api/notifications/reponse/:token`, route publique (cookie ignoré). Le jeton
-  `<charge>.<signature>` est signé en HMAC-SHA-256, clé dérivée de `SESSION_SECRET` ; il porte le
-  destinataire, l'évènement, l'invité ou le poste, la réponse, la génération de session et une
+  `<charge>.<signature>` est signé en HMAC-SHA-256, clé dérivée de `SESSION_SECRET` par HKDF ; il
+  porte le destinataire, l'évènement, l'invité ou le poste, la réponse, la génération de session et une
   expiration (début de l'évènement + 31 jours). Sans état : les droits du destinataire sont relus en
   D1 au toucher, par la logique des routes de réponse de l'application (`attendance/invitee-answer.ts`,
   `evenements/official-answer.ts`). Réponse 204 sans corps ; refus en statut seul (403, 404, 409, 405
   pour HEAD) ; `Cache-Control: no-store` toujours. Boutons seulement si la notification vise un
-  évènement et une réponse possible ; si leur construction échoue, elle part sans bouton.
+  évènement et une réponse possible ; si leur construction échoue, elle part sans bouton. La
+  déconnexion ferme les notifications affichées sur l'appareil.
 - **Pourquoi** : un geste au lieu de quatre, et la réponse arrive sur le bon compte (appareil partagé).
 - **Écarté** : session du navigateur (expirée, compte partagé, GET à effet sous cookie `SameSite=Lax`) ;
   service worker maison (DT-038) ; jeton en D1 (rien à révoquer, la génération de session suffit).
