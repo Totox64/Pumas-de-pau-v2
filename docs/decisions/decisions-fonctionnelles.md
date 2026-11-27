@@ -265,7 +265,8 @@ pas l'historique du raisonnement.
   alphabétique fait retrouver une entrée sans chercher, quels que soient les rôles.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
-  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021).
+  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021) ; un menu par usage,
+  Événements en tête (ordre à re-trancher à chaque nouvelle entrée).
 - **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
   bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
   ouvertes à tout compte connecté, le périmètre faisant foi.

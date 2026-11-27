@@ -523,4 +523,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-27

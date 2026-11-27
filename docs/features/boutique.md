@@ -217,4 +217,4 @@ Membre connecté (tout compte portant un rôle) : entrée « Boutique » de la n
   [evenements.md](evenements.md) (même garde par rôle),
   [identite-et-droits.md](identite-et-droits.md)
 
-Dernière mise à jour : 2026-11-21
+Dernière mise à jour : 2026-11-27
