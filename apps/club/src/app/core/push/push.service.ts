@@ -17,6 +17,7 @@ import type {
 } from '@pumas/shared-contracts';
 import { API_BASE_URL } from '../auth/api-base-url';
 import { InstallationService } from '../pwa/installation.service';
+import { CLOSE_DISPLAYED_NOTIFICATIONS } from './displayed-notifications';
 import { setManuallyDisabled } from './push-device-markers';
 
 /**
@@ -66,18 +67,6 @@ export const SERVICE_WORKER_CONTROL = new InjectionToken<() => Promise<void>>(
   'SERVICE_WORKER_CONTROL',
   { providedIn: 'root', factory: () => defaultServiceWorkerControl },
 );
-
-/**
- * Closes the notifications this page's service worker still displays: their
- * answer buttons act on behalf of the account that received them (DT-065),
- * a logout must not leave them to the next user of the device.
- */
-export const CLOSE_DISPLAYED_NOTIFICATIONS = new InjectionToken<
-  () => Promise<void>
->('CLOSE_DISPLAYED_NOTIFICATIONS', {
-  providedIn: 'root',
-  factory: () => defaultCloseDisplayedNotifications,
-});
 
 /** Exclusive states of the /notifications page (DF-008, mockup 02-04). */
 export type PushState =
@@ -515,14 +504,6 @@ export class PushService {
       }),
     );
   }
-}
-
-async function defaultCloseDisplayedNotifications(): Promise<void> {
-  const container =
-    typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
-  const registration = await container?.getRegistration();
-  const displayed = (await registration?.getNotifications()) ?? [];
-  for (const notification of displayed) notification.close();
 }
 
 function defaultServiceWorkerControl(): Promise<void> {

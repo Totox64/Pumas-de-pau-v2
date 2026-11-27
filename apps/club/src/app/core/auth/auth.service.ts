@@ -20,6 +20,10 @@ import type {
   UserDto,
 } from '@pumas/shared-contracts';
 import { isUnauthorized } from '../http/api-error';
+import {
+  CLOSE_DISPLAYED_NOTIFICATIONS,
+  closeQuietly,
+} from '../push/displayed-notifications';
 import type { PushService } from '../push/push.service';
 import { API_BASE_URL } from './api-base-url';
 
@@ -49,6 +53,9 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly injector = inject(Injector);
+  private readonly closeDisplayedNotifications = inject(
+    CLOSE_DISPLAYED_NOTIFICATIONS,
+  );
 
   private readonly userSignal = signal<UserDto | null>(null);
 
@@ -193,7 +200,8 @@ export class AuthService {
    * Hydrates the session state from the server (`GET /auth/me`), **at most
    * once**: idempotent, does not relaunch an HTTP request if already resolved
    * (or in flight) — later calls replay the last result. Never throws:
-   * resolves to `null` when the server answers 401 (not signed in).
+   * resolves to `null` when the server answers 401 (not signed in), and then
+   * closes the notifications still displayed (DT-065, best effort).
    */
   ensureHydrated(): Observable<UserDto | null> {
     if (!this.hydration$) {
@@ -241,8 +249,14 @@ export class AuthService {
       .pipe(
         map((response) => response.user),
         tap((user) => this.userSignal.set(user)),
-        catchError(() => {
+        catchError((error: unknown) => {
           this.userSignal.set(null);
+          // No session on this device: the notifications still displayed
+          // belong to a gone session, their answer links stay valid (DT-065).
+          // Not on a network error: the session may be valid.
+          if (isUnauthorized(error)) {
+            closeQuietly(this.closeDisplayedNotifications);
+          }
           return of(null);
         }),
         shareReplay(1),
