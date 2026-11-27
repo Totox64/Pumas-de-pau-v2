@@ -14,6 +14,7 @@ import {
   matchesStaffing,
   myStatus,
   myStatusLabel,
+  myStatusShortLabel,
   officialsLine,
   requirementSummary,
   staffingLabel,
@@ -512,5 +513,50 @@ describe('myStatusLabel avec qualificatif', () => {
         }),
       ),
     ).toBe('Absent');
+  });
+});
+
+describe('myStatusShortLabel', () => {
+  const mine = {
+    eligiblePosts: ['scoreur' as const],
+    retained: false,
+    canRespond: true,
+  };
+  const present = { response: 'present' as const, post: 'scoreur' as const };
+  it('poste une fois présent ou retenu, sinon le qualificatif', () => {
+    expect(
+      myStatusShortLabel(
+        sum({ mine: { ...mine, response: present } }),
+        'Officiel',
+      ),
+    ).toBe('Scoreur');
+    expect(
+      myStatusShortLabel(
+        sum({
+          locked: true,
+          mine: { ...mine, response: present, retained: true },
+        }),
+        'Officiel',
+      ),
+    ).toBe('Scoreur');
+    expect(
+      myStatusShortLabel(
+        sum({ locked: true, mine: { ...mine, response: present } }),
+        'Officiel',
+      ),
+    ).toBe('Officiel');
+    expect(
+      myStatusShortLabel(
+        sum({ mine: { ...mine, response: { response: 'absent' } } }),
+        'Officiel',
+      ),
+    ).toBe('Officiel');
+    expect(
+      myStatusShortLabel(
+        sum({ mine: { ...mine, response: null } }),
+        'Officiel',
+      ),
+    ).toBe('Officiel');
+    expect(myStatusShortLabel(sum({ mine: null }), 'Officiel')).toBeNull();
   });
 });

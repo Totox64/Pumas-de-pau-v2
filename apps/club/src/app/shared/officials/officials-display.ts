@@ -106,16 +106,35 @@ export function myStatusLabel(
 ): string | null {
   const status = myStatus(s);
   if (!status) return null;
-  const response = s.mine?.response;
-  if (
-    (status === 'present' || status === 'retained') &&
-    response?.response === 'present'
-  ) {
-    return `${MY_STATUS_LABELS[status]} · ${postLabel(response.post)}`;
-  }
+  const post = givenPost(s);
+  if (post) return `${MY_STATUS_LABELS[status]} · ${postLabel(post)}`;
   return qualifier
     ? `${MY_STATUS_LABELS[status]} · ${qualifier}`
     : MY_STATUS_LABELS[status];
+}
+
+/**
+ * Role shown instead of the status when the event carries both an officials
+ * and an attendance badge for the reader: the post once present or retained
+ * ("Scoreur"), else the `qualifier` ("Officiel"); `null` without status.
+ */
+export function myStatusShortLabel(
+  s: MatchOfficialsSummaryDto,
+  qualifier: string,
+): string | null {
+  if (!myStatus(s)) return null;
+  const post = givenPost(s);
+  return post ? postLabel(post) : qualifier;
+}
+
+/** Post of a present or retained official, `null` otherwise. */
+function givenPost(s: MatchOfficialsSummaryDto): OfficialPost | null {
+  const status = myStatus(s);
+  const response = s.mine?.response;
+  return (status === 'present' || status === 'retained') &&
+    response?.response === 'present'
+    ? response.post
+    : null;
 }
 
 /** Icon and label of a match whose officials facet is still pending (DF-010). */
