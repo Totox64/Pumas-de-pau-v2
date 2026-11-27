@@ -202,8 +202,8 @@ pas l'historique du raisonnement.
   reste validé quoi que modifie le coach ; seul le passage en entraînement le supprime. Push,
   sans titre libre, pour un match à venir seulement : « Officiels à valider » aux `officiel-admin`
   (hors appelant), au plus un par fenêtre de 10 min, clic vers `/evenements` filtré « À valider » ;
-  « Match à pourvoir » aux officiels éligibles (hors appelant) à la première validation d'un
-  besoin non vide, clic vers le match, réponse d'un geste si un seul poste est ouvert (DT-065). Pas de dévalidation.
+  « Match à pourvoir » aux officiels éligibles (hors appelant) à la 1re validation d'un besoin non
+  vide, clic vers le match, réponse d'un geste si un seul poste éligible (DT-065). Pas de dévalidation.
 - **Pourquoi** : les officiels relèvent de l'admin officiels, pas du coach ; d'autres volets suivront.
 - **Écarté** : `bureau-admin` co-propriétaire (DT-032) ; besoin vide jusqu'à l'admin ; retour en
   « à valider » sur modification du coach ; une notification admin par match (rafale) ;
@@ -412,8 +412,8 @@ pas l'historique du raisonnement.
 - **Décision** : les joueurs d'une équipe sont invités à chaque entraînement et à chaque match, par
   défaut N jours avant (0 à 30, 7 par défaut), à la même heure ; une relance unique part à
   mi-intervalle, aucune sous 24 h. Le joueur, ou ses parents s'il n'a pas d'accès (DF-021),
-  répond présent ou absent jusqu'au début, et peut changer d'avis ; la notification de
-  convocation ou de relance permet de répondre d'un geste s'il n'y a qu'un invité (DT-065). Le coach de l'équipe
+  répond présent ou absent jusqu'au début, et peut changer d'avis, aussi d'un geste depuis la
+  convocation ou la relance quand le destinataire ne répond que pour un invité (DT-065). Le coach
   saisit ou efface l'état de n'importe quel invité, sans limite de temps, et peut limiter l'invitation à
   une sélection. La liste est figée au début de l'évènement : un joueur qui quitte l'équipe ensuite
   n'y change rien, sauf si l'évènement est reporté à venir. Le taux de présence se lit par joueur,
