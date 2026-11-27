@@ -296,7 +296,15 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   le résumé « Vos équipes » reste visible, les filtres inline
   sont masqués. La barre haute ne garde que la bascule
   Mois / Liste (deux segments égaux, pleine largeur) suivie du bouton **⋮**
-  (trois points verticaux) qui ouvre le dialogue de filtres.
+  (trois points verticaux) qui ouvre le dialogue de filtres. Les compteurs
+  « À répondre · n » / « À valider · n » (voir plus bas) ont leur propre ligne
+  sous cette barre, côte à côte, libellés complets ; sans compteur, la ligne
+  n'existe pas. Sur desktop, ils restent dans la barre, avant le ⋮.
+- **Chargement** : aucun libellé n'est affiché pendant un chargement (vues Mois
+  et Liste) ; la page garde l'affichage précédent jusqu'à l'arrivée des données.
+  Les états vides (mois vide, filtre sans résultat, liste vide de la période)
+  restent masqués tant que le chargement est en cours (`showList()`,
+  `emptyMonth`).
 - **Fenêtre chargée depuis l'API** : mois affiché en vue grille, ou fenêtre
   à venir/passée en vue liste (`GET /events?from&to`, sans `teamId`/`type`).
   Les **filtres équipe et type sont appliqués côté client**, sur les
@@ -397,6 +405,14 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   bouton « Créer les entraînements » reste grisé, avec l'infobulle « Aucune
   séance à créer : ajustez les jours ou la date de fin. », quand la répétition
   ne donne aucune séance.
+- **Badges de statut en liste et en mois** : quand un événement porte pour le
+  lecteur à la fois un badge de présence et un badge d'officiel (lignes et
+  cartes de la liste, carte du jour de la vue Mois compacte), chaque libellé
+  reçoit le rôle (`badgeQualifiers(item)`, `pages/events/reader-statuses.ts`) :
+  voir [`presences.md`](presences.md) et [`officiels.md`](officiels.md). Un
+  libellé trop long est tronqué (ellipse) ; la colonne de statut de la liste
+  desktop fait 204 px. La modale de consultation et les pastilles de la grille
+  desktop ne changent pas.
 - **Match « à valider »** : repéré par l'icône `pending_actions` (libellé
   « À valider ») sur la liste, la grille et la consultation, et par le bandeau
   « Officiels à valider » en tête de la consultation (message adapté à l'admin
@@ -603,4 +619,4 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   [`presences.md`](presences.md) (convocations, réponses, taux).
 
 ## Dernière mise à jour
-2026-11-25
+2026-11-27

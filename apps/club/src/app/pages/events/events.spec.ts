@@ -362,6 +362,48 @@ describe('Events — « aujourd’hui » est la date du club (Europe/Paris)', ()
 });
 
 describe('Events — vue par défaut et chargement', () => {
+  it('vue mois : aucun « Chargement… » pendant le chargement, grille affichée, pas d’état vide', () => {
+    const { http, el, fixture } = setup();
+    expect(el.textContent).not.toContain('Chargement');
+    expect(el.querySelector('app-events-month')).not.toBeNull();
+    expect(el.querySelector('[data-testid="empty-month"]')).toBeNull();
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="empty-month"]')).not.toBeNull();
+  });
+
+  it('vue liste : ni « Chargement… » ni liste vide avant la réponse', () => {
+    const { http, el, fixture } = setup({ storedView: 'liste' });
+    expect(el.textContent).not.toContain('Chargement');
+    expect(el.querySelector('[data-testid="empty"]')).toBeNull();
+    http
+      .expectOne('/api/events?from=2026-09-21&to=2027-09-21')
+      .flush({ events: [] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="empty"]')).not.toBeNull();
+  });
+
+  it('vue liste : la liste précédente reste affichée pendant le changement de période', () => {
+    const { http, el, fixture, c } = setup({ storedView: 'liste' });
+    http.expectOne('/api/events?from=2026-09-21&to=2027-09-21').flush({
+      events: [
+        item({
+          id: 'u',
+          startsAt: '2026-09-25T18:00',
+          endsAt: '2026-09-25T19:30',
+        }),
+      ],
+    });
+    fixture.detectChanges();
+    c['setPeriod']('past');
+    fixture.detectChanges();
+    http.expectOne('/api/events?from=2025-09-21&to=2026-09-20');
+    expect(el.querySelector('[data-testid="row"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('Chargement');
+  });
+
   it('desktop : vue mois, charge le mois courant sans compteurs sous le titre', () => {
     const { http, el, fixture } = setup();
     http
@@ -1235,7 +1277,7 @@ describe('officiel-admin — « À valider »', () => {
     ).toContain('À valider · 1');
   });
 
-  it('compact : les compteurs « À répondre » et « À valider » sont regroupés (empilables sans déborder)', () => {
+  it('compact : les compteurs ont leur ligne sous la bascule et le ⋮', () => {
     const { http, el, fixture } = setup({
       roles: ['officiel', 'officiel-admin'],
       compact: true,
@@ -1245,13 +1287,34 @@ describe('officiel-admin — « À valider »', () => {
       .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
       .flush({ events: [pending, ok] });
     fixture.detectChanges();
-    const group = el.querySelector('[data-testid="counters"]');
+    const group = el.querySelector('[data-testid="counters"]') as HTMLElement;
+    const kebab = el.querySelector('[data-testid="filters"]') as HTMLElement;
+    expect(group.classList).toContain('ev__counters--line');
     expect(
-      group?.querySelector('[data-testid="status-counter"]'),
+      group.querySelector('[data-testid="status-counter"]'),
     ).toBeInstanceOf(HTMLElement);
     expect(
-      group?.querySelector('[data-testid="pending-counter"]'),
+      group.querySelector('[data-testid="pending-counter"]'),
     ).toBeInstanceOf(HTMLElement);
+    expect(
+      kebab.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('desktop : les compteurs restent dans la barre avant le ⋮', () => {
+    const { http, el, fixture } = setup({
+      roles: ['officiel', 'officiel-admin'],
+    });
+    http
+      .expectOne('/api/events?from=2026-09-01&to=2026-09-30')
+      .flush({ events: [pending, ok] });
+    fixture.detectChanges();
+    const group = el.querySelector('[data-testid="counters"]') as HTMLElement;
+    const kebab = el.querySelector('[data-testid="filters"]') as HTMLElement;
+    expect(group.classList).not.toContain('ev__counters--line');
+    expect(
+      kebab.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
   });
 
   it('un coach ne voit pas le compteur', () => {

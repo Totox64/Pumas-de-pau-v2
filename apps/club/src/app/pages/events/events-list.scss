@@ -48,9 +48,9 @@
 }
 .list__row {
   display: grid;
-  // Last track at 188 px: fits the widest status pill
-  // ("Présent · Scoreur") without overflowing onto the team column.
-  grid-template-columns: 116px minmax(0, 1fr) 132px 188px;
+  // Last track at 204 px: fits the widest status pill ("Non retenu ·
+  // Officiel", 204 px measured) without overflowing onto the team column.
+  grid-template-columns: 116px minmax(0, 1fr) 132px 204px;
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-4);
@@ -148,12 +148,18 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1);
+  // Held to its slot (grid track or card head) so that a pill wider than the
+  // slot is cut instead of widening the group.
+  min-width: 0;
+  max-width: 100%;
 }
 .list__row > .list__statuses {
   justify-self: end;
 }
 .list__card-head > .list__statuses {
-  flex: 1 1 0;
+  // Sized by its pills: the group moves under the time when they do not fit
+  // next to it, before any pill is cut.
+  flex: 1 1 auto;
 }
 .list__cards {
   gap: var(--space-2);

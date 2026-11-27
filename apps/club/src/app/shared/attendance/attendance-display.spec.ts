@@ -1,4 +1,5 @@
 import {
+  attendanceStatusLabel,
   inviteHint,
   leadDaysLabel,
   shortClubDateTime,
@@ -19,5 +20,13 @@ describe('attendance-display', () => {
     expect(leadDaysLabel(7)).toBe('7 jours avant');
     expect(leadDaysLabel(1)).toBe('1 jour avant');
     expect(leadDaysLabel(0)).toBe('tout de suite');
+  });
+});
+
+describe('attendanceStatusLabel', () => {
+  it('ajoute le qualificatif au libellé du statut', () => {
+    expect(attendanceStatusLabel('present', 'Joueur')).toBe('Présent · Joueur');
+    expect(attendanceStatusLabel('to-answer', 'Léo')).toBe('À répondre · Léo');
+    expect(attendanceStatusLabel('absent')).toBe('Absent');
   });
 });

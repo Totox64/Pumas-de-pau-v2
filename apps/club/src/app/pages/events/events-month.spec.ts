@@ -669,6 +669,45 @@ describe('EventsMonth — présences', () => {
     expect(cards[2].querySelector('.month__badge')).not.toBeNull();
   });
 
+  it('carte du jour joueur et officiel : « À répondre · Officiel » et « Présent · Joueur »', () => {
+    const { el } = setupWith(
+      [
+        item(
+          {
+            id: 'm',
+            type: 'match',
+            startsAt: '2026-09-26T13:00',
+            endsAt: '2026-09-26T15:00',
+          },
+          {
+            officials: {
+              ...SUMMARY,
+              mine: {
+                eligiblePosts: ['arbitre'],
+                response: null,
+                retained: false,
+                canRespond: true,
+              },
+            },
+            attendance: answers('present'),
+          },
+        ),
+      ],
+      true,
+    );
+    const card = el.querySelector('[data-testid="card"]');
+    expect(
+      card
+        ?.querySelector('app-official-status .status__label')
+        ?.textContent?.trim(),
+    ).toBe('À répondre · Officiel');
+    expect(
+      card
+        ?.querySelector('app-attendance-status .status__label')
+        ?.textContent?.trim(),
+    ).toBe('Présent · Joueur');
+  });
+
   it('les pastilles officiels et présence de la carte sont regroupées', () => {
     const { el } = setupWith(
       [

@@ -27,13 +27,41 @@ const SUMMARY: MatchOfficialsSummaryDto = {
 
 @Component({
   imports: [OfficialStatus],
-  template: `<app-official-status [officials]="officials()" />`,
+  template: `<app-official-status
+    [officials]="officials()"
+    [qualifier]="qualifier()"
+  />`,
 })
 class Host {
   officials = signal<MatchOfficialsSummaryDto>(SUMMARY);
+  qualifier = signal<string | null>(null);
 }
 
 describe('OfficialStatus', () => {
+  it('ajoute le qualificatif au libellé sans poste et garde l’icône', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.qualifier.set('Officiel');
+    fixture.componentInstance.officials.set({ ...SUMMARY, locked: true });
+    fixture.detectChanges();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-official-status',
+    ) as HTMLElement;
+    const label = () =>
+      chip.querySelector('.status__label')?.textContent?.trim();
+    expect(label()).toBe('Non retenu · Officiel');
+    // Full label on hover when it is cut.
+    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
+      'Non retenu · Officiel',
+    );
+    expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'remove_circle',
+    );
+
+    fixture.componentInstance.officials.set(SUMMARY);
+    fixture.detectChanges();
+    expect(label()).toBe('Présent · Arbitre');
+  });
+
   it('pastille : statut en data-status, icône Material et libellé avec poste', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();

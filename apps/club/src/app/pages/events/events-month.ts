@@ -39,7 +39,7 @@ import type {
 import { OfficialStatus } from '../../shared/officials/official-status';
 import { AttendanceStatus } from '../../shared/attendance/attendance-status';
 import { typeLabelShort } from './calendar';
-import { readerStatuses } from './reader-statuses';
+import { badgeQualifiers, readerStatuses } from './reader-statuses';
 
 /** Dots shown for a day in compact mode and the number of events without a dot. */
 interface DayDots {
@@ -168,6 +168,8 @@ export class EventsMonth {
     readerStatuses(i).find((s) => s === 'to-answer') ??
     readerStatuses(i)[0] ??
     null;
+  /** Role suffixes of the day card badges when the reader has both. */
+  protected readonly qualifiers = badgeQualifiers;
   protected readonly hasStatus = (i: EventListItemDto): boolean =>
     readerStatuses(i).length > 0;
   protected readonly iconOf = eventStateIcon;

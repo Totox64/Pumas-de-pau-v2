@@ -271,6 +271,53 @@ describe('EventsList — présences', () => {
   });
 
   it.each([false, true])(
+    'joueur et officiel : badges « Absent · Officiel » et « Présent · Joueur » (compact %s)',
+    (compact) => {
+      const { el } = setupWith(
+        [
+          item(
+            { id: 'm', type: 'match' },
+            {
+              officials: {
+                ...SUMMARY,
+                mine: {
+                  eligiblePosts: ['arbitre'],
+                  response: { response: 'absent' },
+                  retained: false,
+                  canRespond: true,
+                },
+              },
+              attendance: summary('present'),
+            },
+          ),
+        ],
+        compact,
+      );
+      expect(
+        el
+          .querySelector('app-official-status .status__label')
+          ?.textContent?.trim(),
+      ).toBe('Absent · Officiel');
+      expect(
+        el
+          .querySelector('app-attendance-status .status__label')
+          ?.textContent?.trim(),
+      ).toBe('Présent · Joueur');
+    },
+  );
+
+  it('présence seule : libellé sans rôle', () => {
+    const { el } = setupWith([
+      item({ id: 'a' }, { attendance: summary('present') }),
+    ]);
+    expect(
+      el
+        .querySelector('app-attendance-status .status__label')
+        ?.textContent?.trim(),
+    ).toBe('Présent');
+  });
+
+  it.each([false, true])(
     'la ligne porte la pastille de présence, ou le badge de type sans invitation lancée (compact %s)',
     (compact) => {
       const { el } = setupWith(

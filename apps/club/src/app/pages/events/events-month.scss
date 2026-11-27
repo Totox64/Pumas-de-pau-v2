@@ -287,15 +287,18 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
-// Status pills (officials, attendance) or type badge: right-aligned, they
-// stack when they do not fit next to the time.
+// Status pills (officials, attendance) or type badge: right-aligned, sized by
+// the pills, they move under the time when they do not fit next to it.
 .month__statuses {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1);
+  // Held to the card width: only a pill wider than the card is cut.
+  min-width: 0;
+  max-width: 100%;
 }
 .month__time {
   font-weight: 700;

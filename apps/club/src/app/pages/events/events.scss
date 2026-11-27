@@ -70,24 +70,22 @@
   font-weight: 600;
   letter-spacing: -0.015em;
 }
-.ev__loading {
-  color: var(--grey-400);
-  font: var(--mat-sys-body-small);
-}
 .ev__error {
   color: var(--mat-sys-error);
 }
 // Compact (< 960 px, see mockup screen 05): inline filters hidden; the title
-// is hidden by `app-page`, which keeps the summary. The actions only keep the
-// view toggle (two equal segments, `flex:1`, capped) followed by the ⋮ button opening
-// the filters dialog. Driven by `isCompact()`; the create button becomes a
-// fixed floating button (`.ev__fab`).
+// is hidden by `app-page`, which keeps the summary. The actions keep the view
+// toggle (two equal segments, `flex:1`, capped) followed by the ⋮ button
+// opening the filters dialog, then the counters on their own line below
+// (`.ev__counters--line`). Driven by `isCompact()`; the create button becomes
+// a fixed floating button (`.ev__fab`).
 .ev--compact .ev__filters {
   display: none;
 }
 .ev__actions--compact {
   flex: 1;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
 }
 .ev__actions--compact mat-button-toggle-group {
   display: flex;
@@ -95,7 +93,7 @@
   // Tablet widths: keep a segmented control, not a 600 px wide bar.
   max-width: 320px;
   // Material's `overflow: hidden` drops the automatic minimum to 0: never
-  // narrower than its labels, the counters give way instead.
+  // narrower than its labels.
   min-width: max-content;
   mat-button-toggle {
     flex: 1;
@@ -133,17 +131,19 @@
 .ev--compact {
   padding-bottom: calc(var(--space-4) + 52px);
 }
-// Counters ("À répondre · n", "À valider · n") grouped: in the compact
-// one-line bar, the group shrinks (down to its widest counter) and stacks them
-// instead of overflowing.
+// Counters ("À répondre · n", "À valider · n") grouped: before the ⋮ on
+// desktop; in compact, a full-width line under the toggle and the ⋮, the
+// counters side by side on a single line.
 .ev__counters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
 }
-.ev__actions--compact .ev__counters {
-  justify-content: flex-end;
+.ev__counters--line {
+  flex-basis: 100%;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
 }
 // "À répondre · n" counter preceding the ⋮ (official): same pill shape as the
 // status badges, with a gold border (charter §E).

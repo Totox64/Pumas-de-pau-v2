@@ -18,10 +18,14 @@ const summary = (
 
 @Component({
   imports: [AttendanceStatus],
-  template: `<app-attendance-status [summary]="summary()" />`,
+  template: `<app-attendance-status
+    [summary]="summary()"
+    [qualifier]="qualifier()"
+  />`,
 })
 class Host {
   readonly summary = signal<EventAttendanceSummaryDto | null>(null);
+  readonly qualifier = signal<string | null>(null);
 }
 
 @Component({
@@ -33,6 +37,30 @@ class OfficialHost {
 }
 
 describe('AttendanceStatus', () => {
+  it('ajoute le qualificatif au libellé et garde l’icône', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.summary.set(summary('absent'));
+    fixture.componentInstance.qualifier.set('Joueur');
+    fixture.detectChanges();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-attendance-status',
+    ) as HTMLElement;
+    expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
+      'Absent · Joueur',
+    );
+    // Full label on hover when a long first name is cut.
+    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
+      'Absent · Joueur',
+    );
+    expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
+
+    fixture.componentInstance.qualifier.set(null);
+    fixture.detectChanges();
+    expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
+      'Absent',
+    );
+  });
+
   it('le badge suit le résumé et se cache sans statut', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
