@@ -23,17 +23,6 @@ import {
   type PresenceAnswerClaim,
 } from '../push/answer-token';
 
-/**
- * Answer given from a push notification button (spec 2026-11-27): the
- * Angular service worker calls this URL in the background (`sendRequest`, a
- * plain GET). Public on purpose: the signed token authenticates the
- * recipient, never the browser session (a shared browser or a third-party
- * site cannot answer on someone else's behalf), and the cookie is ignored.
- * The recipient's rights are rebuilt from D1 at tap time, then the same
- * logic as the in-app answer routes authorizes (DT-006). Nobody reads the
- * response: a bare status, never cached. The token is never logged.
- */
-
 type AnswerStatus = 204 | 403 | 404 | 409;
 
 function presenceRefusalStatus(refusal: AnswerRefusal): AnswerStatus {
@@ -47,7 +36,11 @@ function officialRefusalStatus(refusal: OfficialAnswerRefusal): AnswerStatus {
     case 'FORBIDDEN':
     case 'NOT_ELIGIBLE':
       return 403;
-    default:
+    case 'NOT_A_MATCH':
+    case 'OFFICIALS_NOT_VALIDATED':
+    case 'VALIDATION_ERROR':
+    case 'MATCH_LOCKED':
+    case 'MATCH_STARTED':
       return 409;
   }
 }
@@ -123,10 +116,26 @@ async function answerFromToken(
     : answerOfficial(c, access, claim);
 }
 
+/**
+ * Answer given from a push notification button (spec 2026-11-27): the
+ * Angular service worker calls this URL in the background (`sendRequest`, a
+ * plain GET). Public on purpose: the signed token authenticates the
+ * recipient, never the browser session (a shared browser or a third-party
+ * site cannot answer on someone else's behalf), and the cookie is ignored.
+ * The recipient's rights are rebuilt from D1 at tap time, then the same
+ * logic as the in-app answer routes authorizes (DT-006). Nobody reads the
+ * response: a bare status, never cached. The token is never logged. Hono
+ * serves a HEAD with the GET handler: it is refused (405) so that only the
+ * service worker's GET writes.
+ */
 export const notificationAnswersRoute = new Hono<AppEnv>().get(
   '/notifications/reponse/:token',
   async (c) => {
     c.header('Cache-Control', 'no-store');
+    if (c.req.method === 'HEAD') {
+      c.header('Allow', 'GET');
+      return c.body(null, 405);
+    }
     return c.body(null, await answerFromToken(c, c.req.param('token')));
   },
 );

@@ -306,6 +306,15 @@ describe('route de réponse depuis la notification', () => {
     expect(rows('e1')).toEqual([]);
   });
 
+  it('requête HEAD : 405 sans corps, no-store, rien d’écrit', async () => {
+    const res = await h.request(await link(presence('p1', 'p1', 'present')), {
+      method: 'HEAD',
+    });
+    await expectAnswered(res, 405);
+    expect(res.headers.get('allow')).toBe('GET');
+    expect(rows('e1')).toEqual([]);
+  });
+
   it('navigateur partagé : la session d’un autre compte n’y change rien', async () => {
     await h.loginAs('p2');
     await expectAnswered(await tap(presence('p1', 'p1', 'present')), 204);
