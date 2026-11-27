@@ -157,6 +157,16 @@ que verrouillé, posé/effacé uniquement par le verrouillage/déverrouillage.
    s'il n'est pas éligible sur le poste demandé (`403 NOT_ELIGIBLE`) ; refusée
    aussi tant que le volet est à valider (`409 OFFICIALS_NOT_VALIDATED`,
    `canRespond` faux).
+   **Depuis la notification** (DT-065) : si l'officiel n'est éligible que sur **un
+   seul poste** du besoin, « Match à pourvoir » porte deux boutons « Présent
+   (arbitre) » ou « Présent (scoreur) » et « Absent » ; éligible sur plusieurs
+   postes, il répond dans l'application (choix du poste). Toucher un bouton
+   enregistre la réponse en arrière-plan, sans ouvrir l'application ni retour
+   visible, par les mêmes règles que `PUT /events/:id/officiels/reponse`
+   (`applyOfficialAnswer`, `evenements/official-answer.ts`) : mêmes refus
+   (verrouillé, commencé, volet à valider, inéligible). Détail du jeton et de la
+   route `GET /api/notifications/reponse/:token` dans
+   [`notifications-push.md`](notifications-push.md).
 5. **Verrouillage** (`PUT /events/:id/officiels/verrou`, `officiel-admin`
    seul, besoin validé requis sinon `409 OFFICIALS_NOT_VALIDATED`) :
    sélectionne, par poste, des officiels **présents et encore éligibles** (un
@@ -459,7 +469,8 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
 ## Comment l'utiliser
 - **Répondre à un match** : se connecter avec un compte portant `officiel`,
   ouvrir `/evenements`, ouvrir un match visible, choisir Présent (poste) ou
-  Absent.
+  Absent ; ou toucher « Présent (poste) » / « Absent » sous la notification « Match
+  à pourvoir » quand elle les propose (éligible sur un seul poste).
 - **Gérer le besoin par défaut d'une équipe** : `/referentiel/equipes`
   (`bureau-admin`), champ « Officiels par défaut » à la création/édition.
 - **Valider ou ajuster le besoin d'un match** : se connecter en
@@ -488,6 +499,9 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   `bureau-admin` (dialogue d'édition d'un compte).
 
 ## Périmètre & limites connues
+- **Boutons de la notification** : seulement pour un officiel éligible sur un seul
+  poste, calculé à l'envoi ; le toucher ne donne aucun retour visible et un refus
+  (match verrouillé ou commencé, éligibilité perdue depuis) est silencieux.
 - **Éligibilité évaluée à la date du jour**, jamais à la date du match : un
   diplôme qui expire entre l'ouverture d'un match et sa date rend inéligible
   dès son expiration. Régler une durée s'applique immédiatement.
@@ -537,6 +551,7 @@ visible au seul `officiel-admin`, entrée de menu « Comptes » visible du seul
   même les siens.
 
 ## Références
+- Décision technique : [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état) (réponse depuis la notification).
 - Décisions fonctionnelles :
   [DF-003](../decisions/decisions-fonctionnelles.md#df-003-mvp-élargi-à-la-gestion-sportive-officiels--entité-matchs)
   (chantiers officiels au MVP),

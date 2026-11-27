@@ -196,6 +196,21 @@ invité aux évènements déjà lancés, à venir et non figés de ces équipes 
 convocation regroupée** (au plus 50 évènements, hors acteur ; un enfant sans accès
 est remplacé par ses parents). Perdre le rôle ou l'équipe ne notifie personne.
 
+**Répondre depuis la notification** (DT-065) : la Convocation et la Relance portent
+deux boutons « Présent » / « Absent » quand la réponse est sans ambiguïté :
+notification non regroupée (ou regroupée réduite à un évènement) et destinataire
+qui ne répond que pour **un seul invité actuel** de l'évènement, lui-même ou un seul
+enfant sans accès (un parent de deux enfants invités, ou à la fois invité et parent
+d'un invité, n'a pas de bouton). Toucher un bouton enregistre la réponse en
+arrière-plan, sans ouvrir l'application ni retour visible, par les mêmes règles
+que « Répondre » (`applyInviteeAnswer`, `attendance/invitee-answer.ts`, partagé
+avec `PUT /events/:id/presences/reponse`) : refus après le début, hors liste ou
+avant le lancement, et un passage de présent à absent notifie les coachs
+(désistement). Le texte de la notification est inchangé, le clic sur le corps
+ouvre toujours Détail. Pas de bouton sur iOS/Safari. Mécanisme : route
+`GET /api/notifications/reponse/:token`, jeton signé sans état, détaillé dans
+[`notifications-push.md`](notifications-push.md).
+
 ### Taux de présence
 `GET /presences/taux?from=&to=` (`YYYY-MM-DD`, ordre et amplitude vérifiés, `400
 VALIDATION_ERROR` sinon). Pour chaque équipe du périmètre, une ligne par joueur
@@ -319,6 +334,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
 
 ## Références
 - Décisions : [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs),
+  [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état),
   [DT-064](../decisions/decisions-techniques.md#dt-064-présences--invitation-portée-par-lévènement-liste-figée-au-début),
   et révisées DF-003, DF-006, DF-008, DF-012, DF-013, DF-016, DF-021, DT-032, DT-034,
   DT-043, DT-046, DT-061.
@@ -327,11 +343,13 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   (`joueur`, `parentOfPlayer`, `playedTeamIds`), `profile.ts` (`playedTeams`).
 - Back : `apps/api/src/attendance/` (`attendance-access.ts`,
   `attendance-repository.ts`, `attendance-schedule.ts`,
-  `attendance-notifications.ts`, `set-invitees.ts`,
+  `attendance-notifications.ts`, `invitee-answer.ts`, `set-invitees.ts`,
   `team-joined-convocation.ts`, `rates.ts`, `invitees.ts`,
   `event-attendance.ts`), `apps/api/src/routes/attendance.ts`,
   `attendance-rates.ts`, `routes/events.ts`, `evenements/scope.ts`,
   `evenements/access.ts`, `scheduled.ts`, `push/outbox.ts`,
+  `push/answer-token.ts`, `push/answer-actions.ts`,
+  `routes/notification-answers.ts`,
   `migrations/0019_attendance.sql`.
 - Front : `apps/club/src/app/pages/events/` (`event-consultation-dialog.ts`,
   `event-attendance-tab.ts`, `event-officials-tab.ts`, `event-detail-replies.ts`,
