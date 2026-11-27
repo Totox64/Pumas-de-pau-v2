@@ -22,6 +22,10 @@ export type OfficialAnswerRefusal =
   | 'MATCH_STARTED'
   | 'NOT_ELIGIBLE';
 
+export type OfficialAnswerOutcome =
+  | { ok: true; event: MatchEventDto }
+  | { ok: false; refusal: OfficialAnswerRefusal };
+
 /**
  * Records the caller's answer (`input`, `null` when the body is invalid) on
  * the match `eventId`; the match is returned for the response.
@@ -32,10 +36,7 @@ export async function applyOfficialAnswer(
   eventId: string,
   input: MyResponseDto | null,
   nowLocal: string,
-): Promise<
-  | { ok: true; event: MatchEventDto }
-  | { ok: false; refusal: OfficialAnswerRefusal }
-> {
+): Promise<OfficialAnswerOutcome> {
   if (!access.official) return { ok: false, refusal: 'FORBIDDEN' };
   const responses = new OfficialResponseRepository(db);
   const event = await new EventRepository(db).findById(eventId);
