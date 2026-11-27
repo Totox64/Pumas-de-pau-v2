@@ -546,7 +546,7 @@ describe.each([
       expect(fixture.nativeElement.textContent).not.toContain('Bureau admin');
     });
 
-    it('n’affiche « Officiels » que pour un officiel-admin, après « Comptes » s’il est aussi bureau-admin', async () => {
+    it('n’affiche « Officiels » que pour un officiel-admin, juste après « Événements »', async () => {
       configureShell({ compact, user: ADMIN });
       let fixture = await render();
       expect(q(fixture, '[data-testid="nav-officials"]')).toBeFalsy();
@@ -562,16 +562,9 @@ describe.each([
       const link = q(fixture, 'a[data-testid="nav-officials"]');
       expect(link?.getAttribute('href')).toBe('/officiels');
       expect(link?.textContent?.trim()).toBe('Officiels');
-
-      TestBed.resetTestingModule();
-      configureShell({
-        compact,
-        user: { ...ADMIN, roles: ['bureau-admin', 'officiel-admin'] },
-      });
-      fixture = await render();
-      expect(
-        q(fixture, '[data-testid="nav-accounts"]')?.nextElementSibling,
-      ).toBe(q(fixture, 'a[data-testid="nav-officials"]'));
+      expect(q(fixture, '[data-testid="nav-events"]')?.nextElementSibling).toBe(
+        q(fixture, 'a[data-testid="nav-officials"]'),
+      );
     });
 
     it('affiche « Événements » pour tout compte portant un rôle, pas pour un visiteur ni un compte sans rôle', async () => {
@@ -605,7 +598,7 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('le menu montre Présences au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
+    it('le menu montre Présences en dernier au coach, au joueur et au parent d’un enfant joueur, deux fois', async () => {
       const allowed: UserDto[] = [
         COACH,
         { ...BASE, id: 'u8', email: 'joueur@pumas.fr', roles: ['joueur'] },
@@ -621,6 +614,7 @@ describe.each([
         expect(link?.previousElementSibling).toBe(
           q(fixture, '[data-testid="nav-events"]'),
         );
+        expect(link?.nextElementSibling).toBeNull();
       }
       for (const user of [OFFICIAL, ADMIN, null]) {
         TestBed.resetTestingModule();
@@ -639,7 +633,7 @@ describe.each([
       expect(q(fixture, '[data-testid="nav-events"]')).toBeTruthy();
     });
 
-    it('affiche « Boutique » juste après « Présences » (ou « Événements ») pour tout compte portant un rôle, pas pour un visiteur, un compte sans rôle ni un parent sans rôle', async () => {
+    it('affiche « Boutique » en tête du menu pour tout compte portant un rôle, pas pour un visiteur, un compte sans rôle ni un parent sans rôle', async () => {
       for (const user of [
         null,
         NO_ROLE,
@@ -657,11 +651,33 @@ describe.each([
         const link = q(fixture, 'a[data-testid="nav-shop"]');
         expect(link?.getAttribute('href')).toBe('/boutique');
         expect(link?.textContent?.trim()).toBe('Boutique');
-        const previous =
-          q(fixture, '[data-testid="nav-attendance"]') ??
-          q(fixture, '[data-testid="nav-events"]');
-        expect(previous?.nextElementSibling).toBe(link);
+        expect(link?.previousElementSibling).toBeNull();
       }
+    });
+
+    it('range les entrées du menu par ordre alphabétique, accents ignorés', async () => {
+      configureShell({
+        compact,
+        user: { ...ADMIN, roles: ['coach', 'bureau-admin', 'officiel-admin'] },
+      });
+      const fixture = await render();
+      const labels = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll(
+          '[data-testid="session-nav"] a',
+        ),
+        (link) => link.textContent?.trim() ?? '',
+      );
+      expect(labels).toEqual([
+        'Boutique',
+        'Bureau admin',
+        'Comptes',
+        'Événements',
+        'Officiels',
+        'Présences',
+      ]);
+      expect(labels).toEqual(
+        [...labels].sort((a, b) => a.localeCompare(b, 'fr')),
+      );
     });
 
     it('n’affiche aucun bloc de navigation vide pour un visiteur ni un compte sans rôle', async () => {
