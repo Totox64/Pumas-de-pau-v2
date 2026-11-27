@@ -67,6 +67,18 @@ export const SERVICE_WORKER_CONTROL = new InjectionToken<() => Promise<void>>(
   { providedIn: 'root', factory: () => defaultServiceWorkerControl },
 );
 
+/**
+ * Closes the notifications this page's service worker still displays: their
+ * answer buttons act on behalf of the account that received them (DT-065),
+ * a logout must not leave them to the next user of the device.
+ */
+export const CLOSE_DISPLAYED_NOTIFICATIONS = new InjectionToken<
+  () => Promise<void>
+>('CLOSE_DISPLAYED_NOTIFICATIONS', {
+  providedIn: 'root',
+  factory: () => defaultCloseDisplayedNotifications,
+});
+
 /** Exclusive states of the /notifications page (DF-008, mockup 02-04). */
 export type PushState =
   | 'unsupported'
@@ -88,6 +100,9 @@ export class PushService {
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly installation = inject(InstallationService);
   private readonly serviceWorkerControl = inject(SERVICE_WORKER_CONTROL);
+  private readonly closeDisplayedNotifications = inject(
+    CLOSE_DISPLAYED_NOTIFICATIONS,
+  );
 
   /** `Notification.permission`, re-read on demand (tab refocus). */
   private readonly permission = signal<NotificationPermission | 'absent'>(
@@ -371,10 +386,13 @@ export class PushService {
   }
 
   /**
-   * Logout (DF-008, shared device): removes this browser's subscription on
-   * the server while the session is valid, then in the browser (even if the
-   * DELETE failed). Reads the real subscription through
-   * `SwPush.subscription` (the `state` mirror may not have received it yet).
+   * Logout (DF-008, shared device): closes the notifications still displayed
+   * (their answer buttons act for this account, DT-065; bounded by
+   * {@link UNSUBSCRIBE_TIMEOUT_MS}, run alongside the rest), removes this
+   * browser's subscription on the server while the session is valid, then in
+   * the browser (even if the DELETE failed). Reads the real subscription
+   * through `SwPush.subscription` (the `state` mirror may not have received it
+   * yet).
    * Best effort, never rejects. Waits first for an activation in flight
    * (its subscription is removed too), then cancels it if still running
    * (see {@link register}). That wait, reading the subscription
@@ -384,6 +402,30 @@ export class PushService {
    * `LOGOUT_UNSUBSCRIBE_BUDGET_MS`).
    */
   async unsubscribeOnLogout(): Promise<void> {
+    const closing = this.closeNotificationsWithin(UNSUBSCRIBE_TIMEOUT_MS);
+    try {
+      await this.removeSubscription();
+    } finally {
+      await closing;
+    }
+  }
+
+  /** Best effort, never rejects; gives up after `maxMs`. */
+  private async closeNotificationsWithin(maxMs: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.closeDisplayedNotifications(),
+        new Promise<void>((resolve) => (timer = setTimeout(resolve, maxMs))),
+      ]);
+    } catch {
+      // Service worker unavailable: nothing displayed to close.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async removeSubscription(): Promise<void> {
     if (!this.swPush.isEnabled) return;
     // A subscription created by an activation still in flight must be
     // removed too: wait for it (bounded) before reading the subscription.
@@ -437,11 +479,22 @@ export class PushService {
    * **Local** unsubscription of this browser, without a server call: for a
    * session already revoked on the server (the DELETE would answer 401). The
    * orphan D1 row is purged on first send (404/410 from the push service).
-   * Cancels the activation in flight (see {@link register}). Best effort,
+   * Cancels the activation in flight (see {@link register}) and closes the
+   * notifications still displayed, like {@link unsubscribeOnLogout}: an
+   * expired session leaves their answer links valid (DT-065). Best effort,
    * never rejects.
    */
   async unsubscribeLocally(): Promise<void> {
     this.cancelActivation();
+    const closing = this.closeNotificationsWithin(UNSUBSCRIBE_TIMEOUT_MS);
+    try {
+      await this.unsubscribeBrowser();
+    } finally {
+      await closing;
+    }
+  }
+
+  private async unsubscribeBrowser(): Promise<void> {
     if (!this.swPush.isEnabled) return;
     this.registeredEndpoint = null;
     try {
@@ -462,6 +515,14 @@ export class PushService {
       }),
     );
   }
+}
+
+async function defaultCloseDisplayedNotifications(): Promise<void> {
+  const container =
+    typeof navigator === 'undefined' ? undefined : navigator.serviceWorker;
+  const registration = await container?.getRegistration();
+  const displayed = (await registration?.getNotifications()) ?? [];
+  for (const notification of displayed) notification.close();
 }
 
 function defaultServiceWorkerControl(): Promise<void> {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANSWER_KEY_LABEL,
   answerExpiry,
   answerKey,
   answerUrl,
@@ -19,30 +20,34 @@ function toBase64Url(bytes: Uint8Array): string {
     .replace(/=+$/, '');
 }
 
-// Signs an arbitrary payload with the same key derivation as the module.
+// Signs an arbitrary payload with the module's key.
 async function signRaw(secret: string, payload: unknown): Promise<string> {
+  return signWith(await answerKey(secret), payload);
+}
+
+async function signWith(key: CryptoKey, payload: unknown): Promise<string> {
+  const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(body));
+  return `${body}.${toBase64Url(new Uint8Array(sig))}`;
+}
+
+// HMAC(secret, label): what a signed cookie whose value is the label would
+// carry as its signature (Hono `setSignedCookie` signs with the raw secret).
+async function cookieSignatureKey(secret: string): Promise<CryptoKey> {
+  const hmac = { name: 'HMAC', hash: 'SHA-256' } as const;
   const root = await crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
+    hmac,
     false,
     ['sign'],
   );
   const raw = await crypto.subtle.sign(
     'HMAC',
     root,
-    encoder.encode('pumas/notification-answer/v1'),
+    encoder.encode(ANSWER_KEY_LABEL),
   );
-  const key = await crypto.subtle.importKey(
-    'raw',
-    raw,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
-  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(body));
-  return `${body}.${toBase64Url(new Uint8Array(sig))}`;
+  return crypto.subtle.importKey('raw', raw, hmac, false, ['sign']);
 }
 
 describe('jeton de réponse depuis la notification', () => {
@@ -100,6 +105,30 @@ describe('jeton de réponse depuis la notification', () => {
     expect(
       await verifyAnswerToken(await answerKey('b'), token, '2026-09-01'),
     ).toBeNull();
+  });
+
+  it('clé distincte de HMAC(secret, label), la signature d’un cookie de même valeur : refus', async () => {
+    const payload = {
+      v: 1,
+      k: 'p',
+      e: 'e1',
+      u: 'dad',
+      g: 2,
+      x: '2026-10-27',
+      i: 'kid',
+      s: 'present',
+    };
+    const forged = await signWith(await cookieSignatureKey('secret'), payload);
+    expect(
+      await verifyAnswerToken(await answerKey('secret'), forged, '2026-09-01'),
+    ).toBeNull();
+  });
+
+  it('secret absent ou vide : aucune clé', async () => {
+    await expect(answerKey('')).rejects.toThrow('SESSION_SECRET missing');
+    await expect(answerKey(undefined as unknown as string)).rejects.toThrow(
+      'SESSION_SECRET missing',
+    );
   });
 
   it('jeton signé mais de forme invalide : refus', async () => {

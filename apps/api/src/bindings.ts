@@ -13,8 +13,10 @@ import type { SessionData } from './auth/session';
  * - `CACHE`    → KV cache / configuration (DT-004)
  * - `MEDIA`    → R2 media and heavy assets (DT-004)
  * - `SESSION_SECRET` → HMAC secret **signing the session cookies**
- *   (US001-BACK). **To provision** as a Worker secret (`wrangler secret put`
- *   / CI secret); a development value is provided locally (`wrangler.toml`).
+ *   (US001-BACK); the key of the notification answer links is derived from
+ *   it by HKDF (`answerKey`, DT-065). **To provision** as a Worker secret
+ *   (`wrangler secret put` / CI secret); a development value is provided
+ *   locally (`wrangler.toml`).
  * - `VAPID_PRIVATE_KEY` → VAPID private key (P-256, JWK `d` base64url)
  *   signing the Web Push sends. **Worker secret per environment** like
  *   `SESSION_SECRET` (`wrangler secret put VAPID_PRIVATE_KEY --env

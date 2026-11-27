@@ -56,21 +56,35 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-/** Derives the signing key from the session secret (no extra secret). */
+/**
+ * Derives the signing key from the session secret (no extra secret) by HKDF,
+ * so that no HMAC computed with the raw secret (signed session cookies)
+ * yields the key.
+ */
 export async function answerKey(secret: string): Promise<CryptoKey> {
+  // HKDF accepts an empty input key: refuse it explicitly.
+  if (typeof secret !== 'string' || secret === '') {
+    throw new TypeError('SESSION_SECRET missing');
+  }
   const root = await crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
-    HMAC,
+    'HKDF',
     false,
-    ['sign'],
+    ['deriveKey'],
   );
-  const raw = await crypto.subtle.sign(
-    'HMAC',
+  return crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: new Uint8Array(),
+      info: encoder.encode(ANSWER_KEY_LABEL),
+    },
     root,
-    encoder.encode(ANSWER_KEY_LABEL),
+    { ...HMAC, length: 256 },
+    false,
+    ['sign', 'verify'],
   );
-  return crypto.subtle.importKey('raw', raw, HMAC, false, ['sign', 'verify']);
 }
 
 function toPayload(claim: AnswerClaim): Record<string, unknown> {

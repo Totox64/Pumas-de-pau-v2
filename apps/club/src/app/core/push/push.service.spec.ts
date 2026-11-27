@@ -16,6 +16,7 @@ import {
   setManuallyDisabled,
 } from './push-device-markers';
 import {
+  CLOSE_DISPLAYED_NOTIFICATIONS,
   SERVICE_WORKER_CONTROL,
   SERVICE_WORKER_CONTROL_TIMEOUT_MS,
   SubscriptionTimeoutError,
@@ -128,6 +129,9 @@ function setup(
   const installation = createInstallationFake(installationOptions);
   const notif = stubNotification(permission);
   const serviceWorkerControl = createServiceWorkerControlFake();
+  const closeNotifications = vi.fn<() => Promise<void>>(() =>
+    Promise.resolve(),
+  );
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -135,6 +139,7 @@ function setup(
       { provide: SwPush, useValue: swPush },
       { provide: InstallationService, useValue: installation },
       { provide: SERVICE_WORKER_CONTROL, useValue: serviceWorkerControl.wait },
+      { provide: CLOSE_DISPLAYED_NOTIFICATIONS, useValue: closeNotifications },
     ],
   });
   return {
@@ -144,6 +149,7 @@ function setup(
     installation,
     notif,
     serviceWorkerControl,
+    closeNotifications,
   };
 }
 
@@ -1159,6 +1165,137 @@ describe('PushService — unsubscribeOnLogout() (DF-008, appareil partagé)', ()
     await expect(unsubscription).resolves.toBeUndefined();
     expect(req.cancelled).toBe(true);
     expect(swPush.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PushService — unsubscribeOnLogout() ferme les notifications affichées (DT-065)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('abonnement présent : ferme les notifications affichées et fait le DELETE puis swPush.unsubscribe()', async () => {
+    const { service, http, swPush, closeNotifications } = setup({
+      initialSubscription: fakeSubscription,
+    });
+
+    const unsubscription = service.unsubscribeOnLogout();
+    await Promise.resolve();
+    expect(closeNotifications).toHaveBeenCalledOnce();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('sans abonnement ni service worker actif : ferme quand même les notifications affichées', async () => {
+    for (const options of [{}, { isEnabled: false }]) {
+      TestBed.resetTestingModule();
+      const { service, closeNotifications } = setup(options);
+
+      await expect(service.unsubscribeOnLogout()).resolves.toBeUndefined();
+
+      expect(closeNotifications).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('fermeture en échec : ne rejette pas, le désabonnement a lieu', async () => {
+    const { service, http, swPush, closeNotifications } = setup({
+      initialSubscription: fakeSubscription,
+    });
+    closeNotifications.mockRejectedValue(new Error('SW indisponible'));
+
+    const unsubscription = service.unsubscribeOnLogout();
+    await Promise.resolve();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/push/abonnement' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    await expect(unsubscription).resolves.toBeUndefined();
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('fermeture sans réponse : abandonnée après UNSUBSCRIBE_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+    const { service, closeNotifications } = setup();
+    closeNotifications.mockReturnValue(new Promise<void>(() => undefined));
+
+    let settled = false;
+    void service.unsubscribeOnLogout().then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(UNSUBSCRIBE_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(settled).toBe(true);
+  });
+
+  it('unsubscribeLocally() (session expirée ou révoquée) ferme aussi les notifications affichées, même sans service worker actif', async () => {
+    for (const options of [
+      { initialSubscription: fakeSubscription },
+      { isEnabled: false },
+    ]) {
+      TestBed.resetTestingModule();
+      const { service, closeNotifications } = setup(options);
+
+      await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
+
+      expect(closeNotifications).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('unsubscribeLocally() : fermeture en échec, ne rejette pas et désabonne', async () => {
+    const { service, swPush, closeNotifications } = setup({
+      initialSubscription: fakeSubscription,
+    });
+    closeNotifications.mockRejectedValue(new Error('SW indisponible'));
+
+    await expect(service.unsubscribeLocally()).resolves.toBeUndefined();
+
+    expect(swPush.unsubscribe).toHaveBeenCalledOnce();
+  });
+});
+
+describe('CLOSE_DISPLAYED_NOTIFICATIONS (fermeture par défaut)', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  function defaultClose(): () => Promise<void> {
+    return TestBed.inject(CLOSE_DISPLAYED_NOTIFICATIONS);
+  }
+
+  it('navigateur sans API service worker : résout sans rien faire', async () => {
+    expect('serviceWorker' in navigator).toBe(false);
+
+    await expect(defaultClose()()).resolves.toBeUndefined();
+  });
+
+  it('ferme chaque notification affichée par l’enregistrement de la page', async () => {
+    const shown = [{ close: vi.fn() }, { close: vi.fn() }];
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue({
+          getNotifications: vi.fn().mockResolvedValue(shown),
+        }),
+      },
+    });
+
+    await expect(defaultClose()()).resolves.toBeUndefined();
+
+    for (const n of shown) expect(n.close).toHaveBeenCalledOnce();
+  });
+
+  it('aucun enregistrement : résout sans rien faire', async () => {
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: vi.fn().mockResolvedValue(undefined) },
+    });
+
+    await expect(defaultClose()()).resolves.toBeUndefined();
   });
 });
 

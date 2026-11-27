@@ -104,7 +104,7 @@ export async function notifyEligibleOfficialsOfOpenMatch(
     const enqueued = await enqueuePersonalDeliveries(env.DB, items, new Date());
     if (enqueued > 0) await drainOutbox(env);
   } catch (cause) {
-    console.error('push-match-a-pourvoir: envoi en échec', cause);
+    console.error('push-match-a-pourvoir: envoi en échec', errorKind(cause));
   }
 }
 
