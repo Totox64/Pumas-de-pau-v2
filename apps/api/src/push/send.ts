@@ -66,6 +66,8 @@ function isPushAction(value: unknown): value is PushAction {
   const o = value as Record<string, unknown>;
   return (
     typeof o['action'] === 'string' &&
+    // Reserved for the body click: a button must never overwrite it.
+    o['action'] !== 'default' &&
     typeof o['title'] === 'string' &&
     typeof o['url'] === 'string'
   );

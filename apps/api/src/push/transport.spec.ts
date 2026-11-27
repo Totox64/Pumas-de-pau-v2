@@ -170,6 +170,32 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
     });
   });
 
+  it('actions sans url : sendRequest seuls, pas de default', async () => {
+    const device = await genererAbonnementDechiffrable();
+    const target = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
+      p256dh: device.p256dh,
+      auth: device.auth,
+    };
+
+    await deliver(env, target, {
+      type: 'test',
+      title: 'T',
+      body: 'C',
+      actions: [
+        { action: 'present', title: 'Présent', url: '/api/x/a' },
+        { action: 'absent', title: 'Absent', url: '/api/x/b' },
+      ],
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const clear = JSON.parse(await device.dechiffrer(init.body as Uint8Array));
+    expect(clear.notification.data.onActionClick).toEqual({
+      present: { operation: 'sendRequest', url: '/api/x/a' },
+      absent: { operation: 'sendRequest', url: '/api/x/b' },
+    });
+  });
+
   it('sans actions : pas de clé actions', async () => {
     const device = await genererAbonnementDechiffrable();
     const target = {

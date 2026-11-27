@@ -486,6 +486,10 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
         ['plus de 2 éléments', [...actions, actions[0]]],
         ['élément sans url chaîne', [{ action: 'present', title: 'P' }]],
         ['élément non objet', ['present']],
+        [
+          'identifiant default réservé',
+          [{ action: 'default', title: 'P', url: '/api/x/a' }],
+        ],
       ])(
         'actions %s : ligne abandonnée comme un payload illisible',
         async (_n, value) => {
