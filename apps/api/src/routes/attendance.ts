@@ -12,32 +12,32 @@ import type {
   AttendanceResponse,
   EventDto,
 } from '@pumas/shared-contracts';
-import type { AppEnv, Bindings } from '../bindings';
+import type { AppEnv } from '../bindings';
 import { runInBackground } from '../http/background-task';
 import { readJson } from '../http/request';
 import { error } from '../http/responses';
 import { requireAuth } from '../middleware/auth';
 import {
-  answerRefusal,
   attendanceSubjects,
   buildAttendance,
   buildAttendanceSummary,
   buildTeamPlayers,
   isTeamCoach,
   seesAttendance,
-  type StatusRows,
+  type AnswerRefusal,
 } from '../attendance/attendance-access';
 import { AttendanceRepository } from '../attendance/attendance-repository';
+import { eventRefs } from '../attendance/attendance-notifications';
 import {
-  errorKind,
-  eventRefs,
-  notifyWithdrawal,
-} from '../attendance/attendance-notifications';
-import type { InviteeRecord } from '../attendance/invitees';
+  applyInviteeAnswer,
+  loadInvitees,
+  loadVisibleEvent,
+  notifyWithdrawalOfEvent,
+  type VisibleEvent,
+} from '../attendance/invitee-answer';
 import { setInvitees } from '../attendance/set-invitees';
-import { canSee, isEditable } from '../evenements/access';
+import { isEditable } from '../evenements/access';
 import { EventRepository } from '../evenements/events';
-import { OfficialResponseRepository } from '../evenements/official-responses';
 import { resolveAccess, type CallerAccess } from '../evenements/scope';
 import { drainOutbox } from '../push/send';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
@@ -50,13 +50,6 @@ import { EffectiveDiplomas } from '../officials/effective-diplomas';
  * read also answers 404 to whoever does not have the Présences tab.
  */
 
-interface VisibleEvent {
-  readonly event: EventDto;
-  readonly access: CallerAccess;
-  readonly invitees: InviteeRecord[];
-  readonly rows: StatusRows;
-}
-
 const notFound = (c: Context<AppEnv>): Response =>
   error(c, 404, EVENT_ERROR_CODES.EVENT_NOT_FOUND, 'Événement introuvable.');
 
@@ -66,36 +59,46 @@ const notInvited = (c: Context<AppEnv>): Response =>
 const forbidden = (c: Context<AppEnv>, message: string): Response =>
   error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, message);
 
-async function loadInvitees(
-  db: D1Database,
-  eventId: string,
-): Promise<{ invitees: InviteeRecord[]; rows: StatusRows }> {
-  const invitees =
-    (await new AttendanceRepository(db).listInvitees([eventId])).get(eventId) ??
-    [];
-  return {
-    invitees,
-    rows: new Map(invitees.map((i) => [i.userId, i.status])),
-  };
+/** The response to a refused invitee answer (spec order, `answerRefusal`). */
+function answerRefused(c: Context<AppEnv>, refusal: AnswerRefusal): Response {
+  switch (refusal) {
+    case 'FORBIDDEN':
+      return forbidden(c, 'Vous ne répondez pas pour ce compte.');
+    case 'ATTENDANCE_NOT_LAUNCHED':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.ATTENDANCE_NOT_LAUNCHED,
+        'L’invitation n’est pas encore envoyée.',
+      );
+    case 'EVENT_STARTED':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.EVENT_STARTED,
+        'L’évènement a commencé.',
+      );
+    case 'NOT_INVITED':
+      return notInvited(c);
+  }
 }
 
-/** The event when the caller may see it, with its invitees; else the 404. */
+/** The caller's access and the event when they may see it; else the 404. */
 async function loadVisible(
   c: Context<AppEnv>,
-): Promise<VisibleEvent | Response> {
-  const id = c.req.param('id') ?? '';
-  const event = await new EventRepository(c.env.DB).findById(id);
+): Promise<(VisibleEvent & { access: CallerAccess }) | Response> {
   const access = await resolveAccess(
     c.env.DB,
     c.get('session'),
     EffectiveDiplomas.lazy(c.env.DB),
   );
-  if (!event) return notFound(c);
-  const mine = (
-    await new OfficialResponseRepository(c.env.DB).listForEvent(id)
-  ).find((r) => r.user_id === access.userId);
-  if (!canSee(access, event, mine)) return notFound(c);
-  return { event, access, ...(await loadInvitees(c.env.DB, id)) };
+  const visible = await loadVisibleEvent(
+    c.env.DB,
+    access,
+    c.req.param('id') ?? '',
+  );
+  if (!visible) return notFound(c);
+  return { access, ...visible };
 }
 
 /** Reads the attendance back after a write (or for the GET). */
@@ -123,20 +126,6 @@ async function respond(
       nowLocal,
     ),
   });
-}
-
-/** Tells the other coaches of the team that a guest withdrew; never rejects. */
-async function withdrawal(
-  env: Bindings,
-  event: EventDto,
-  actorId: string,
-): Promise<void> {
-  try {
-    const [ref] = await eventRefs(env.DB, [event]);
-    await notifyWithdrawal(env, ref, actorId);
-  } catch (cause) {
-    console.error('push-desistement: envoi en échec', errorKind(cause));
-  }
 }
 
 export const attendanceRoute = new Hono<AppEnv>()
@@ -169,7 +158,7 @@ export const attendanceRoute = new Hono<AppEnv>()
   .put('/events/:id/presences/reponse', requireAuth, async (c) => {
     const loaded = await loadVisible(c);
     if (loaded instanceof Response) return loaded;
-    const { event, access, rows } = loaded;
+    const { event, access } = loaded;
     const input = parseAttendanceAnswer(await readJson(c));
     if (!input)
       return error(
@@ -179,41 +168,17 @@ export const attendanceRoute = new Hono<AppEnv>()
         'Réponse invalide.',
       );
     const nowLocal = clubNow();
-    const refusal = answerRefusal(
-      event,
-      input.userId,
-      attendanceSubjects(access, event, rows),
-      nowLocal,
-    );
-    switch (refusal) {
-      case 'FORBIDDEN':
-        return forbidden(c, 'Vous ne répondez pas pour ce compte.');
-      case 'ATTENDANCE_NOT_LAUNCHED':
-        return error(
-          c,
-          409,
-          EVENT_ERROR_CODES.ATTENDANCE_NOT_LAUNCHED,
-          'L’invitation n’est pas encore envoyée.',
-        );
-      case 'EVENT_STARTED':
-        return error(
-          c,
-          409,
-          EVENT_ERROR_CODES.EVENT_STARTED,
-          'L’évènement a commencé.',
-        );
-      case 'NOT_INVITED':
-        return notInvited(c);
-    }
-    const previous = rows.get(input.userId) ?? null;
-    const written = await new AttendanceRepository(c.env.DB).answerAsInvitee(
-      event.id,
+    const outcome = await applyInviteeAnswer(
+      c.env.DB,
+      access,
+      loaded,
       input.userId,
       input.status,
+      nowLocal,
     );
-    if (!written) return notInvited(c);
-    if (previous === 'present' && input.status === 'absent')
-      runInBackground(c, withdrawal(c.env, event, access.userId));
+    if (!outcome.ok) return answerRefused(c, outcome.refusal);
+    if (outcome.withdrew)
+      runInBackground(c, notifyWithdrawalOfEvent(c.env, event, access.userId));
     return respond(c, access, event, nowLocal);
   })
   .put('/events/:id/presences/invites', requireAuth, async (c) => {
@@ -284,6 +249,6 @@ export const attendanceRoute = new Hono<AppEnv>()
       !asGuest && input.status !== null,
     );
     if (asGuest && previous === 'present' && input.status === 'absent')
-      runInBackground(c, withdrawal(c.env, event, access.userId));
+      runInBackground(c, notifyWithdrawalOfEvent(c.env, event, access.userId));
     return respond(c, access, event, nowLocal);
   });
