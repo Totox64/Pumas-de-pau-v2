@@ -351,7 +351,10 @@ compte au plus, supprimées avec le compte).
 - **Intégration au shell** (`app.ts` / `app.html` / `app.scss`) : entrées de
   navigation conditionnelles par rôle (« Bureau admin », « Comptes »),
   pilotées par `AuthService`/`hasRole` — en liens en ligne au format étendu
-  (≥ 960 px), en menu latéral superposé au format compact.
+  (≥ 960 px), en menu latéral superposé au format compact. Les entrées
+  sont rangées par ordre alphabétique français, accents ignorés (Boutique,
+  Bureau admin, Comptes, Événements, Officiels, Présences ; chaque compte
+  voit le sous-ensemble de ses droits, DF-013).
   Badges de rôle affichés dans la barre sur les deux formats, dérivés de
   `core/auth/role-label.ts` (`orderedRoleLabels`, ordre fixe Bureau · Admin
   officiels · Coach · Officiel). Les badges nommés en ligne sont
@@ -520,4 +523,4 @@ compte au plus, supprimées avec le compte).
   rôle.
 
 ## Dernière mise à jour
-2026-11-21
+2026-11-27

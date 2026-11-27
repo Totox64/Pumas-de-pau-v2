@@ -252,18 +252,21 @@ pas l'historique du raisonnement.
   majeur qui se rend mineur confirme d'abord (retour à majeur réservé au bureau).
 
 ### [DF-013] Pas d'accueil : atterrissage sur Événements
-- 2026-10-23 · actée (révisée 2026-11-21) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
+- 2026-10-23 · actée (révisée 2026-11-27) · liens : DF-001, DF-010, DF-012, DF-022, DT-032, DT-034 · arbitrage humain
 - **Décision** : la racine `/` de l'espace club n'affiche aucune page et redirige : le visiteur
   vers `/login`, tout compte portant au moins un rôle **ou** parent d'un enfant joueur vers
   `/evenements`, le compte sans rôle ni enfant joueur vers `/en-attente` (page réservée, bandeau
-  d'attente des accès). Aucune entrée de menu « Accueil ». Cinq rôles attribuables, `joueur`
+  d'attente des accès). Aucune entrée de menu « Accueil » ; les entrées de la navigation sont
+  triées par ordre alphabétique français, accents ignorés. Cinq rôles attribuables, `joueur`
   compris : il ouvre l'écran Événements en lecture seule et les présences (DF-022).
 - **Pourquoi** : une page d'accueil n'apporte rien à l'espace club ; les événements sont l'écran
   utile de chacun ; le compte sans rôle n'a accès à aucun écran métier et doit savoir qu'il attend le
-  bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations.
+  bureau ; un joueur et le parent d'un joueur doivent répondre à leurs convocations ; l'ordre
+  alphabétique fait retrouver une entrée sans chercher, quels que soient les rôles.
 - **Écarté** : envoyer le compte sans rôle sur `/evenements` (accès refusé, bandeau perdu) ou sur
   `/profil` (bandeau mêlé au profil) ; un écran d'accueil propre au joueur (second écran à
-  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021).
+  maintenir) ; un rôle `parent` stocké (déduit du lien, DF-021) ; un menu par usage,
+  Événements en tête (ordre à re-trancher à chaque nouvelle entrée).
 - **Impact** : la connexion, la déconnexion et `retour` par défaut passent par `/` ; le
   bureau attribue `joueur` (et les équipes jouées) depuis `/comptes` ; les routes d'évènements sont
   ouvertes à tout compte connecté, le périmètre faisant foi.
@@ -329,14 +332,14 @@ pas l'historique du raisonnement.
   dépublie pour les clore ; un ancien formulaire resté ouvert devient un choix de plus.
 
 ### [DF-018] Boutique de l'espace club : relais de la boutique HelloAsso en cours
-- 2026-11-11 · actée (révisée 2026-11-21) · liens : DF-001, DF-017, DT-006, DT-055, DT-057, DT-063 · arbitrage humain
+- 2026-11-11 · actée (révisée 2026-11-27) · liens : DF-001, DF-017, DT-006, DT-055, DT-057, DT-063 · arbitrage humain
 - **Décision** : la page `/boutique` de l'espace club, ouverte à tout compte portant au
   moins un rôle (comme Événements), affiche intégrée dès l'ouverture la boutique en ligne
   HelloAsso publique et ouverte du club, détectée automatiquement ; si plusieurs sont
   ouvertes, la plus récente seule. Autour : son titre HelloAsso, la date de fin des ventes
   si elle est saisie, un lien de secours vers HelloAsso et un lien vers la politique de
   confidentialité de la vitrine. Fermée ou indisponible : le message seul. Entrée
-  « Boutique » de la navigation, juste après « Événements ». La vitrine n'a pas de boutique.
+  « Boutique » de la navigation. La vitrine n'a pas de boutique.
 - **Pourquoi** : le matériel se remet en main propre au club ; la vente se limite aux
   comptes validés par le bureau, qui commandent sans quitter l'application (DF-001).
 - **Écarté** : boutique sur la vitrine (commandes du monde entier, sans adresse de

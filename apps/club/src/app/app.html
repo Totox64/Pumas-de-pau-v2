@@ -21,29 +21,7 @@
 
     @if (hasNavigation()) {
     <mat-nav-list data-testid="session-nav" aria-label="Navigation principale">
-      @if (canSeeEvents()) {
-      <a
-        mat-list-item
-        routerLink="/evenements"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-events"
-        (click)="closeDrawer()"
-      >
-        Événements
-      </a>
-      } @if (canSeeAttendanceRates()) {
-      <a
-        mat-list-item
-        routerLink="/presences"
-        routerLinkActive="app-shell__nav-link--active"
-        ariaCurrentWhenActive="page"
-        data-testid="nav-attendance"
-        (click)="closeDrawer()"
-      >
-        Présences
-      </a>
-      } @if (hasAnyRole()) {
+      @if (hasAnyRole()) {
       <a
         mat-list-item
         routerLink="/boutique"
@@ -74,6 +52,17 @@
       >
         Comptes
       </a>
+      } @if (canSeeEvents()) {
+      <a
+        mat-list-item
+        routerLink="/evenements"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-events"
+        (click)="closeDrawer()"
+      >
+        Événements
+      </a>
       } @if (isOfficialAdmin()) {
       <a
         mat-list-item
@@ -84,6 +73,17 @@
         (click)="closeDrawer()"
       >
         Officiels
+      </a>
+      } @if (canSeeAttendanceRates()) {
+      <a
+        mat-list-item
+        routerLink="/presences"
+        routerLinkActive="app-shell__nav-link--active"
+        ariaCurrentWhenActive="page"
+        data-testid="nav-attendance"
+        (click)="closeDrawer()"
+      >
+        Présences
       </a>
       }
     </mat-nav-list>
@@ -169,27 +169,7 @@
           data-testid="session-nav"
           aria-label="Navigation principale"
         >
-          @if (canSeeEvents()) {
-          <a
-            routerLink="/evenements"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-events"
-          >
-            Événements
-          </a>
-          } @if (canSeeAttendanceRates()) {
-          <a
-            routerLink="/presences"
-            routerLinkActive="app-shell__nav-link--active"
-            ariaCurrentWhenActive="page"
-            class="app-shell__nav-link"
-            data-testid="nav-attendance"
-          >
-            Présences
-          </a>
-          } @if (hasAnyRole()) {
+          @if (hasAnyRole()) {
           <a
             routerLink="/boutique"
             routerLinkActive="app-shell__nav-link--active"
@@ -217,6 +197,16 @@
           >
             Comptes
           </a>
+          } @if (canSeeEvents()) {
+          <a
+            routerLink="/evenements"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-events"
+          >
+            Événements
+          </a>
           } @if (isOfficialAdmin()) {
           <a
             routerLink="/officiels"
@@ -226,6 +216,16 @@
             data-testid="nav-officials"
           >
             Officiels
+          </a>
+          } @if (canSeeAttendanceRates()) {
+          <a
+            routerLink="/presences"
+            routerLinkActive="app-shell__nav-link--active"
+            ariaCurrentWhenActive="page"
+            class="app-shell__nav-link"
+            data-testid="nav-attendance"
+          >
+            Présences
           </a>
           }
         </nav>

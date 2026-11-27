@@ -75,9 +75,9 @@ décrites ici une seule fois ; la page Inscription s'y réfère.
   `libs/shared-contracts/src/lib/shop.ts`).
 - **Page** (`apps/club/src/app/pages/shop/`) : route `/boutique` gardée par
   `roleGuard(ROLES)` comme `/evenements`, dans le modèle de page `app-page`
-  (titre « Boutique »). Entrée « Boutique » de la navigation, juste après
-  « Événements ». Un seul appel à l'ouverture (`ShopService.current()`, avec
-  le cookie de session), ni rafraîchissement ni nouvel essai. Quatre états :
+  (titre « Boutique »). Entrée « Boutique » de la navigation. Un seul appel
+  à l'ouverture (`ShopService.current()`, avec le cookie de session), ni
+  rafraîchissement ni nouvel essai. Quatre états :
   - chargement : deux blocs gris (campagne et boutique), `aria-busy` ;
   - ouverte : sur-titre « Campagne en cours », titre HelloAsso, ligne
     « Commandes ouvertes jusqu'au <jour complet> » si une fin des ventes est
@@ -217,4 +217,4 @@ Membre connecté (tout compte portant un rôle) : entrée « Boutique » de la n
   [evenements.md](evenements.md) (même garde par rôle),
   [identite-et-droits.md](identite-et-droits.md)
 
-Dernière mise à jour : 2026-11-21
+Dernière mise à jour : 2026-11-27
