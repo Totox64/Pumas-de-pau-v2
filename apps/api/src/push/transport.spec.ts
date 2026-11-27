@@ -124,6 +124,67 @@ describe('transport push (chiffrement réel, une tentative par appareil)', () =>
     expect(clear.notification.data).toEqual({ type: 'test' });
   });
 
+  it('actions : boutons ngsw en sendRequest, clic du corps inchangé', async () => {
+    const device = await genererAbonnementDechiffrable();
+    const target = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
+      p256dh: device.p256dh,
+      auth: device.auth,
+    };
+
+    await deliver(env, target, {
+      type: 'test',
+      title: 'T',
+      body: 'C',
+      url: '/evenements?evenement=e1',
+      actions: [
+        {
+          action: 'present',
+          title: 'Présent',
+          url: '/api/notifications/reponse/a',
+        },
+        {
+          action: 'absent',
+          title: 'Absent',
+          url: '/api/notifications/reponse/b',
+        },
+      ],
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const clear = JSON.parse(await device.dechiffrer(init.body as Uint8Array));
+    expect(clear.notification.actions).toEqual([
+      { action: 'present', title: 'Présent' },
+      { action: 'absent', title: 'Absent' },
+    ]);
+    expect(clear.notification.data.onActionClick).toEqual({
+      default: {
+        operation: 'navigateLastFocusedOrOpen',
+        url: '/evenements?evenement=e1',
+      },
+      present: {
+        operation: 'sendRequest',
+        url: '/api/notifications/reponse/a',
+      },
+      absent: { operation: 'sendRequest', url: '/api/notifications/reponse/b' },
+    });
+  });
+
+  it('sans actions : pas de clé actions', async () => {
+    const device = await genererAbonnementDechiffrable();
+    const target = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
+      p256dh: device.p256dh,
+      auth: device.auth,
+    };
+
+    await deliver(env, target, notification);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const clear = JSON.parse(await device.dechiffrer(init.body as Uint8Array));
+    expect('actions' in clear.notification).toBe(false);
+  });
+
   it.each<[number, DeliveryOutcome]>([
     [200, 'delivered'],
     [201, 'delivered'],

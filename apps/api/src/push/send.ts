@@ -8,9 +8,14 @@ import {
   settle,
   type ClaimedDelivery,
 } from './outbox';
-import { deliver, pushServiceOrigin, type PushNotification } from './transport';
+import {
+  deliver,
+  pushServiceOrigin,
+  type PushAction,
+  type PushNotification,
+} from './transport';
 
-export type { PushNotification } from './transport';
+export type { PushAction, PushNotification } from './transport';
 
 /**
  * Push outbox orchestration (spec 2026-10-11, DT-043). Emitters call
@@ -56,6 +61,16 @@ export async function sendPush(
   await drainOutbox(env);
 }
 
+function isPushAction(value: unknown): value is PushAction {
+  if (typeof value !== 'object' || value === null) return false;
+  const o = value as Record<string, unknown>;
+  return (
+    typeof o['action'] === 'string' &&
+    typeof o['title'] === 'string' &&
+    typeof o['url'] === 'string'
+  );
+}
+
 function parseNotification(payload: string): PushNotification | null {
   try {
     const parsed: unknown = JSON.parse(payload);
@@ -68,6 +83,17 @@ function parseNotification(payload: string): PushNotification | null {
       ((parsed as PushNotification).url === undefined ||
         typeof (parsed as PushNotification).url === 'string')
     ) {
+      const actions: unknown = (parsed as PushNotification).actions;
+      if (
+        actions !== undefined &&
+        !(
+          Array.isArray(actions) &&
+          actions.length <= 2 &&
+          actions.every(isPushAction)
+        )
+      ) {
+        return null;
+      }
       return parsed as PushNotification;
     }
     return null;
