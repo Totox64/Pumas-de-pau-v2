@@ -8,6 +8,7 @@ import { enqueueDeliveries, enqueuePersonalDeliveries } from '../push/outbox';
 import { reserveKvSlot } from '../push/kv-window';
 import { drainOutbox, type PushNotification } from '../push/send';
 import { AttendanceRepository, type DueEvent } from './attendance-repository';
+import type { InviteeRecord } from './invitees';
 
 /**
  * Push emitters of the attendance feature (DF-008, DT-043). Content rule:
@@ -220,6 +221,82 @@ interface RecipientItem {
   readonly asked: Set<string>;
 }
 
+type PersonalDelivery = { userId: string; notification: PushNotification };
+
+/**
+ * The notification of each recipient, with Présent / Absent buttons signed
+ * for them when it concerns one event, asks for an answer, and they answer
+ * for a single invitee of that event (`answerableInvitees`). One read of the
+ * session generations at most. A failure here only drops the buttons: the
+ * notifications still leave, without actions.
+ */
+async function withAnswerButtons(
+  env: Bindings,
+  perRecipient: ReadonlyMap<string, ReadonlyMap<string, RecipientItem>>,
+  listed: ReadonlyMap<string, readonly InviteeRecord[]>,
+  parents: ReadonlyMap<string, readonly string[]>,
+): Promise<PersonalDelivery[]> {
+  const plain = [...perRecipient].map(([userId, items]) => ({
+    userId,
+    notification: groupedAttendanceNotification([...items.values()]),
+  }));
+  try {
+    // Recipient -> the event and the single invitee their buttons answer for.
+    const answerFor = new Map<string, { event: EventRef; inviteeId: string }>();
+    for (const [recipientId, items] of perRecipient) {
+      if (items.size !== 1) continue;
+      const [{ notice, event, asked }] = items.values();
+      if (!ASKS_ANSWER.has(notice)) continue;
+      const answerable = answerableInvitees(
+        recipientId,
+        listed.get(event.id) ?? [],
+        parents,
+        asked,
+      );
+      if (answerable.size === 1) {
+        answerFor.set(recipientId, { event, inviteeId: [...answerable][0] });
+      }
+    }
+    if (answerFor.size === 0) return plain;
+    const [{ results }, key] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, session_generation FROM users
+         WHERE id IN (SELECT value FROM json_each(?))`,
+      )
+        .bind(JSON.stringify([...answerFor.keys()]))
+        .all<{ id: string; session_generation: number }>(),
+      answerKey(env.SESSION_SECRET),
+    ]);
+    const generations = new Map(
+      results.map((r) => [r.id, r.session_generation]),
+    );
+    return await Promise.all(
+      plain.map(async (delivery) => {
+        const target = answerFor.get(delivery.userId);
+        const generation = generations.get(delivery.userId);
+        if (target === undefined || generation === undefined) return delivery;
+        const actions = await presenceAnswerActions(key, {
+          eventId: target.event.id,
+          startsAt: target.event.startsAt,
+          recipientId: delivery.userId,
+          generation,
+          inviteeId: target.inviteeId,
+        });
+        return {
+          ...delivery,
+          notification: { ...delivery.notification, actions },
+        };
+      }),
+    );
+  } catch (cause) {
+    console.error(
+      'push-presences: boutons de réponse en échec, envoi sans boutons',
+      errorKind(cause),
+    );
+    return plain;
+  }
+}
+
 /**
  * Invitees without access are replaced by each of their parents (effective
  * link); one notification per recipient, where an event counts once (its most
@@ -320,55 +397,11 @@ export async function sendAttendanceNotifications(
     }
     if (perRecipient.size === 0) return;
 
-    // Recipient -> the single invitee their buttons answer for.
-    const answerFor = new Map<string, string>();
-    for (const [recipientId, items] of perRecipient) {
-      if (items.size !== 1) continue;
-      const [{ notice, event, asked }] = items.values();
-      if (!ASKS_ANSWER.has(notice)) continue;
-      const answerable = answerableInvitees(
-        recipientId,
-        listed.get(event.id) ?? [],
-        parents,
-        asked,
-      );
-      if (answerable.size === 1) answerFor.set(recipientId, [...answerable][0]);
-    }
-    const generations = new Map<string, number>();
-    let key: CryptoKey | undefined;
-    if (answerFor.size > 0) {
-      const [{ results }, signingKey] = await Promise.all([
-        env.DB.prepare(
-          `SELECT id, session_generation FROM users
-           WHERE id IN (SELECT value FROM json_each(?))`,
-        )
-          .bind(JSON.stringify([...answerFor.keys()]))
-          .all<{ id: string; session_generation: number }>(),
-        answerKey(env.SESSION_SECRET),
-      ]);
-      for (const r of results) generations.set(r.id, r.session_generation);
-      key = signingKey;
-    }
-
-    const personal = await Promise.all(
-      [...perRecipient].map(async ([userId, items]) => {
-        const kept = [...items.values()];
-        const notification = groupedAttendanceNotification(kept);
-        const inviteeId = answerFor.get(userId);
-        const generation = generations.get(userId);
-        if (!key || inviteeId === undefined || generation === undefined) {
-          return { userId, notification };
-        }
-        const { event } = kept[0];
-        const actions = await presenceAnswerActions(key, {
-          eventId: event.id,
-          startsAt: event.startsAt,
-          recipientId: userId,
-          generation,
-          inviteeId,
-        });
-        return { userId, notification: { ...notification, actions } };
-      }),
+    const personal = await withAnswerButtons(
+      env,
+      perRecipient,
+      listed,
+      parents,
     );
     const enqueued = await enqueuePersonalDeliveries(
       env.DB,

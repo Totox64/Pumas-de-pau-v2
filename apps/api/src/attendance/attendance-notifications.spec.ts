@@ -463,7 +463,7 @@ describe('envoi', () => {
 
     it('parent dont un enfant sort et l’autre entre : boutons pour l’entrant', async () => {
       person('k1', { email: null });
-      person('k2', { email: null });
+      person('k2', { email: null, played: ['t1'] });
       person('mum');
       h.seed.link('k1', 'mum');
       h.seed.link('k2', 'mum');
@@ -514,6 +514,45 @@ describe('envoi', () => {
       ]);
       expect(ids()).toEqual(['mum']);
       expect(actionsOf('mum')).toBeUndefined();
+    });
+
+    it('parent joueur de l’équipe, relance citant seulement son enfant sans accès : sans boutons', async () => {
+      person('k1', { email: null });
+      person('mum', { played: ['t1'] });
+      h.seed.link('k1', 'mum');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'reminder', event: REF, inviteeIds: ['k1'] },
+      ]);
+      expect(ids()).toEqual(['mum']);
+      expect(actionsOf('mum')).toBeUndefined();
+    });
+
+    it('boutons en échec : la notification part sans boutons, sans id dans les logs', async () => {
+      person('p1');
+      const err = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const db = h.env.DB;
+      const original = db.prepare.bind(db);
+      vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+        if (/session_generation/.test(sql)) {
+          throw new Error(`boom p1 ${REF.id}`);
+        }
+        return original(sql);
+      }) as never);
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      ]);
+      expect(h.outbox()).toHaveLength(1);
+      expect(h.outbox()[0].notification).toEqual(
+        attendanceNotification('invitation', REF),
+      );
+      expect(err).toHaveBeenCalledTimes(1);
+      const logged = JSON.stringify(err.mock.calls);
+      expect(logged).not.toContain('p1');
+      expect(logged).not.toContain(REF.id);
+      expect(logged).not.toContain('/api/notifications/reponse/');
+      err.mockRestore();
     });
 
     it('parent invité avec son enfant sans accès : sans boutons', async () => {
@@ -591,7 +630,9 @@ describe('envoi', () => {
       ]);
       const { notification } = h.outbox()[0];
       expect(notification.actions).toHaveLength(2);
-      expect(JSON.stringify(notification).length).toBeLessThan(2500);
+      expect(
+        new TextEncoder().encode(JSON.stringify(notification)).length,
+      ).toBeLessThan(2500);
     });
   });
 
