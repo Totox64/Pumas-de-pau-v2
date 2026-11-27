@@ -34,4 +34,13 @@ describe('Pastille de statut — taille unique', () => {
       expect(pill).toContain(declaration);
     }
   });
+
+  it('pastille présence courte : plafond fixe de 98 px, sans pourcentage', () => {
+    // A percentage (`min(…, 100%)`) is ignored when the status group sizes
+    // itself, which pushes a long first name under the time.
+    const source = read('shared/attendance/attendance-status.scss');
+    expect(source).toMatch(
+      /:host\(\.status--short\) \{\s*max-width: 98px;\s*\}/,
+    );
+  });
 });

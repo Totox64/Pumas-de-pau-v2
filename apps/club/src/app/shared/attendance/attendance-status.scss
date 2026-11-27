@@ -3,7 +3,9 @@
 @include status-pill.styles;
 
 // Next to the officials badge: a long first name is cut so that both badges
-// stay on the time line.
+// stay on the time line (98 px: "Maximilien" fits next to the time and
+// "Scoreur" in a 360 px card). A fixed value: a percentage would be ignored
+// when the status group sizes itself.
 :host(.status--short) {
-  max-width: min(96px, 100%);
+  max-width: 98px;
 }

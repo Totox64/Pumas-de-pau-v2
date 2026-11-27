@@ -52,7 +52,7 @@ describe('AttendanceStatus', () => {
     expect(chip.querySelector('.status__sr')?.textContent?.trim()).toBe(
       'Absent · Marie-Charlotte',
     );
-    // Capped width (96 px) so that a long first name is cut.
+    // Capped width (98 px) so that a long first name is cut.
     expect(chip.classList.contains('status--short')).toBe(true);
     expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
 
