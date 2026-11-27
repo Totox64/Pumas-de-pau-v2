@@ -10,7 +10,9 @@ import {
 } from 'vitest';
 import type { Bindings } from '../bindings';
 import type { MatchEventDto } from '@pumas/shared-contracts';
-import { sendPush } from '../push/send';
+import { answerKey, verifyAnswerToken } from '../push/answer-token';
+import { enqueuePersonalDeliveries } from '../push/outbox';
+import { drainOutbox } from '../push/send';
 import { FakeD1Database, FakeKVNamespace } from '../testing/fake-bindings';
 import { UserRepository } from '../auth/users';
 import {
@@ -19,7 +21,8 @@ import {
   notifyEligibleOfficialsOfOpenMatch,
 } from './match-open-notification';
 
-vi.mock('../push/send', () => ({ sendPush: vi.fn() }));
+vi.mock('../push/outbox', () => ({ enqueuePersonalDeliveries: vi.fn() }));
+vi.mock('../push/send', () => ({ drainOutbox: vi.fn() }));
 
 const PASSWORD = { hash: 'h', salt: 's', iterations: 100 };
 const MATCH: MatchEventDto = {
@@ -73,15 +76,18 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
   let db: FakeD1Database;
   let env: Bindings;
   let errorSpy: MockInstance;
-  const sendPushMock = vi.mocked(sendPush);
+  const enqueueMock = vi.mocked(enqueuePersonalDeliveries);
+  const drainMock = vi.mocked(drainOutbox);
 
   beforeEach(() => {
     db = new FakeD1Database();
     env = {
       DB: db as unknown as D1Database,
       CACHE: new FakeKVNamespace() as unknown as KVNamespace,
+      SESSION_SECRET: 'test-secret',
     } as unknown as Bindings;
-    sendPushMock.mockReset().mockResolvedValue(undefined);
+    enqueueMock.mockReset().mockResolvedValue(1);
+    drainMock.mockReset().mockResolvedValue(undefined as never);
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
@@ -117,10 +123,12 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
 
     await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', self, NOW);
 
-    expect(sendPushMock).toHaveBeenCalledTimes(1);
-    const [, ids, notification] = sendPushMock.mock.calls[0];
-    expect([...ids]).toEqual([af2]);
-    expect(notification).toEqual(matchOpenNotification(MATCH, 'U15'));
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    const [, items] = enqueueMock.mock.calls[0];
+    expect(items.map((i) => i.userId)).toEqual([af2]);
+    expect(items[0].notification).toMatchObject(
+      matchOpenNotification(MATCH, 'U15'),
+    );
   });
 
   it('éligibilité sur les diplômes effectifs à la date du jour : un périmé n’est plus destinataire, une date manquante l’est', async () => {
@@ -141,8 +149,8 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
 
     await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
 
-    const [, ids] = sendPushMock.mock.calls[0];
-    expect([...ids].sort()).toEqual([fresh, undated].sort());
+    const [, items] = enqueueMock.mock.calls[0];
+    expect(items.map((i) => i.userId).sort()).toEqual([fresh, undated].sort());
   });
 
   it('aucun envoi : besoin 0 × 0, match déjà commencé, aucun éligible', async () => {
@@ -172,13 +180,14 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
       'x',
       NOW,
     );
-    expect(sendPushMock).not.toHaveBeenCalled();
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(drainMock).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it('ne rejette jamais (D1 en échec, envoi en échec)', async () => {
     await official('af2@x.fr', ['AF2_B']);
-    sendPushMock.mockRejectedValueOnce(new Error('boom'));
+    enqueueMock.mockRejectedValueOnce(new Error('boom'));
     await expect(
       notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW),
     ).resolves.toBeUndefined();
@@ -194,5 +203,132 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
       notifyEligibleOfficialsOfOpenMatch(broken, MATCH, 'U15', 'x', NOW),
     ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(2);
+  });
+
+  const BOTH = {
+    arbitre: { count: 1, minLevel: 2 },
+    scoreur: { count: 1, minLevel: 2 },
+  };
+
+  async function actionsFor(
+    items: readonly { userId: string; notification: { actions?: unknown } }[],
+    userId: string,
+  ) {
+    const notification = items.find((i) => i.userId === userId)
+      ?.notification as { actions?: { title: string; url: string }[] };
+    const key = await answerKey('test-secret');
+    return {
+      titles: notification.actions?.map((a) => a.title),
+      claims: await Promise.all(
+        (notification.actions ?? []).map((a) =>
+          verifyAnswerToken(
+            key,
+            a.url.slice('/api/notifications/reponse/'.length),
+            '2026-09-20',
+          ),
+        ),
+      ),
+    };
+  }
+
+  it('éligible sur un seul poste : Présent (arbitre) / Absent signés pour lui', async () => {
+    const af2 = await official('af2@x.fr', ['AF2_B']);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    const { titles, claims } = await actionsFor(items, af2);
+    expect(titles).toEqual(['Présent (arbitre)', 'Absent']);
+    expect(claims).toEqual([
+      {
+        kind: 'officiel',
+        eventId: 'e1',
+        recipientId: af2,
+        response: { response: 'present', post: 'arbitre' },
+        generation: 0,
+        expiresOn: '2026-10-27',
+      },
+      {
+        kind: 'officiel',
+        eventId: 'e1',
+        recipientId: af2,
+        response: { response: 'absent' },
+        generation: 0,
+        expiresOn: '2026-10-27',
+      },
+    ]);
+  });
+
+  it('seul poste scoreur : Présent (scoreur)', async () => {
+    const sf2 = await official('sf2@x.fr', ['SF2']);
+    const event = {
+      ...MATCH,
+      officials: {
+        arbitre: { count: 0, minLevel: null },
+        scoreur: { count: 1, minLevel: 2 },
+      },
+    };
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    expect((await actionsFor(items, sf2)).titles).toEqual([
+      'Présent (scoreur)',
+      'Absent',
+    ]);
+  });
+
+  it('éligible sur les deux postes : sans boutons, texte identique', async () => {
+    const both = await official('both@x.fr', ['AF2_B', 'SF2']);
+    const event = { ...MATCH, officials: BOTH };
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    expect(items).toEqual([
+      {
+        userId: both,
+        notification: matchOpenNotification(event, 'U15'),
+      },
+    ]);
+  });
+
+  it('un seul dépôt quel que soit le nombre d’officiels, puis un drain', async () => {
+    await official('a@x.fr', ['AF2_B']);
+    await official('b@x.fr', ['AF2_B']);
+    await official('c@x.fr', ['AF2_B']);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(enqueueMock.mock.calls[0][1]).toHaveLength(3);
+    expect(drainMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aucune ligne déposée : pas de drain', async () => {
+    await official('a@x.fr', ['AF2_B']);
+    enqueueMock.mockResolvedValue(0);
+    await notifyEligibleOfficialsOfOpenMatch(env, MATCH, 'U15', 'x', NOW);
+    expect(drainMock).not.toHaveBeenCalled();
+  });
+
+  it('clé de signature impossible : les notifications partent sans boutons, sans fuite dans le log', async () => {
+    const af2 = await official('af2@x.fr', ['AF2_B']);
+    const noSecret = {
+      ...env,
+      SESSION_SECRET: undefined,
+    } as unknown as Bindings;
+    await notifyEligibleOfficialsOfOpenMatch(noSecret, MATCH, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    expect(items).toEqual([
+      { userId: af2, notification: matchOpenNotification(MATCH, 'U15') },
+    ]);
+    expect(drainMock).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(String(errorSpy.mock.calls[0][0])).not.toContain('/api/');
+  });
+
+  it('payload avec ids UUID : moins de 2 500 octets', async () => {
+    const af2 = await official('af2@x.fr', ['AF2_B']);
+    const event = { ...MATCH, id: crypto.randomUUID() };
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    const notification = items.find((i) => i.userId === af2)!.notification;
+    expect(notification.actions).toHaveLength(2);
+    expect(
+      new TextEncoder().encode(JSON.stringify(notification)).length,
+    ).toBeLessThan(2500);
   });
 });
