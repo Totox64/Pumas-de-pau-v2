@@ -106,7 +106,7 @@ export function myStatusLabel(
 ): string | null {
   const status = myStatus(s);
   if (!status) return null;
-  const post = givenPost(s);
+  const post = givenPost(s, status);
   if (post) return `${MY_STATUS_LABELS[status]} · ${postLabel(post)}`;
   return qualifier
     ? `${MY_STATUS_LABELS[status]} · ${qualifier}`
@@ -122,14 +122,17 @@ export function myStatusShortLabel(
   s: MatchOfficialsSummaryDto,
   qualifier: string,
 ): string | null {
-  if (!myStatus(s)) return null;
-  const post = givenPost(s);
+  const status = myStatus(s);
+  if (!status) return null;
+  const post = givenPost(s, status);
   return post ? postLabel(post) : qualifier;
 }
 
 /** Post of a present or retained official, `null` otherwise. */
-function givenPost(s: MatchOfficialsSummaryDto): OfficialPost | null {
-  const status = myStatus(s);
+function givenPost(
+  s: MatchOfficialsSummaryDto,
+  status: MyStatus,
+): OfficialPost | null {
   const response = s.mine?.response;
   return (status === 'present' || status === 'retained') &&
     response?.response === 'present'
