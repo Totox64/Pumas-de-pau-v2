@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerKey, verifyAnswerToken } from '../push/answer-token';
 import { enqueuePersonalDeliveries } from '../push/outbox';
 import { drainOutbox } from '../push/send';
 import { sqliteHarness, type SqliteHarness } from '../testing/sqlite-harness';
 import {
   WITHDRAWAL_MIN_INTERVAL_MS,
+  answerableInvitees,
   attendanceNotification,
   eventRefs,
   groupedAttendanceNotification,
@@ -158,6 +160,52 @@ describe('groupedAttendanceNotification', () => {
   });
 });
 
+describe('answerableInvitees', () => {
+  const none = new Map<string, string[]>();
+  it('soi avec accès', () => {
+    expect(
+      answerableInvitees('p1', [{ userId: 'p1', hasAccess: true }], none, []),
+    ).toEqual(new Set(['p1']));
+  });
+  it('enfant sans accès relié', () => {
+    expect(
+      answerableInvitees(
+        'dad',
+        [
+          { userId: 'kid', hasAccess: false },
+          { userId: 'other', hasAccess: false },
+          { userId: 'p2', hasAccess: true },
+        ],
+        new Map([
+          ['kid', ['dad', 'mum']],
+          ['other', ['mum']],
+        ]),
+        [],
+      ),
+    ).toEqual(new Set(['kid']));
+  });
+  it('enfant avec accès exclu', () => {
+    expect(
+      answerableInvitees(
+        'dad',
+        [{ userId: 'teen', hasAccess: true }],
+        new Map([['teen', ['dad']]]),
+        [],
+      ),
+    ).toEqual(new Set());
+  });
+  it('invité notifié absent de la liste compté', () => {
+    expect(
+      answerableInvitees(
+        'dad',
+        [{ userId: 'kid', hasAccess: false }],
+        new Map([['kid', ['dad']]]),
+        ['kid2'],
+      ),
+    ).toEqual(new Set(['kid', 'kid2']));
+  });
+});
+
 describe('envoi', () => {
   let h: SqliteHarness;
   beforeEach(async () => {
@@ -179,6 +227,20 @@ describe('envoi', () => {
     h.seed.subscription(id);
   };
   const ids = () => h.outbox().map((o) => o.userId);
+  const actionsOf = (userId: string) =>
+    h.outbox().find((o) => o.userId === userId)?.notification.actions;
+  const claimsOf = async (userId: string) => {
+    const key = await answerKey(h.env.SESSION_SECRET);
+    return Promise.all(
+      (actionsOf(userId) ?? []).map((a) =>
+        verifyAnswerToken(
+          key,
+          a.url.slice('/api/notifications/reponse/'.length),
+          '2026-09-01',
+        ),
+      ),
+    );
+  };
 
   it('eventRefs lit les noms d’équipe', async () => {
     const refs = await eventRefs(h.env.DB, [
@@ -323,9 +385,214 @@ describe('envoi', () => {
     expect(
       prepared.filter((s) => /INSERT INTO push_outbox/.test(s)),
     ).toHaveLength(1);
-    expect(prepared.length).toBeLessThanOrEqual(3);
+    expect(prepared.length).toBeLessThanOrEqual(5);
     expect(h.outbox()).toHaveLength(30);
     expect(h.outbox()[0].notification.title).toBe('50 convocations');
+  });
+
+  describe('boutons de réponse', () => {
+    it('convocation d’un seul invité : Présent / Absent signés pour lui', async () => {
+      person('p1');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      ]);
+      expect(actionsOf('p1')?.map((a) => a.title)).toEqual([
+        'Présent',
+        'Absent',
+      ]);
+      const claim = {
+        kind: 'presence',
+        eventId: 'e1',
+        recipientId: 'p1',
+        inviteeId: 'p1',
+        generation: 0,
+        expiresOn: '2026-10-27',
+      };
+      expect(await claimsOf('p1')).toEqual([
+        { ...claim, status: 'present' },
+        { ...claim, status: 'absent' },
+      ]);
+      const { title, body } = attendanceNotification('invitation', REF);
+      expect(h.outbox()[0].notification).toMatchObject({ title, body });
+    });
+
+    it('relance d’un seul invité : boutons', async () => {
+      person('p1');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'reminder', event: REF, inviteeIds: ['p1'] },
+      ]);
+      expect(actionsOf('p1')?.map((a) => a.title)).toEqual([
+        'Présent',
+        'Absent',
+      ]);
+      const { title, body } = attendanceNotification('reminder', REF);
+      expect(h.outbox()[0].notification).toMatchObject({ title, body });
+    });
+
+    it('la génération signée est la génération de session du destinataire', async () => {
+      person('p1');
+      h.db
+        .prepare("UPDATE users SET session_generation = 3 WHERE id = 'p1'")
+        .run();
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+      ]);
+      expect((await claimsOf('p1')).map((c) => c?.generation)).toEqual([3, 3]);
+    });
+
+    it('parent d’un seul enfant sans accès : boutons pour l’enfant', async () => {
+      person('kid', { email: null });
+      person('dad');
+      h.seed.link('kid', 'dad');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['kid'] },
+      ]);
+      expect(await claimsOf('dad')).toEqual([
+        expect.objectContaining({
+          recipientId: 'dad',
+          inviteeId: 'kid',
+          status: 'present',
+        }),
+        expect.objectContaining({
+          recipientId: 'dad',
+          inviteeId: 'kid',
+          status: 'absent',
+        }),
+      ]);
+    });
+
+    it('parent dont un enfant sort et l’autre entre : boutons pour l’entrant', async () => {
+      person('k1', { email: null });
+      person('k2', { email: null });
+      person('mum');
+      h.seed.link('k1', 'mum');
+      h.seed.link('k2', 'mum');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'withdrawn', event: REF, inviteeIds: ['k1'] },
+        { notice: 'invitation', event: REF, inviteeIds: ['k2'] },
+      ]);
+      expect(
+        (await claimsOf('mum')).map(
+          (c) => c?.kind === 'presence' && c.inviteeId,
+        ),
+      ).toEqual(['k2', 'k2']);
+    });
+
+    it('parent de deux enfants sans accès invités, relance citant un seul : sans boutons', async () => {
+      person('kidA', { email: null, played: ['t1'] });
+      person('kidB', { email: null, played: ['t1'] });
+      person('mum');
+      h.seed.link('kidA', 'mum');
+      h.seed.link('kidB', 'mum');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'reminder', event: REF, inviteeIds: ['kidA'] },
+      ]);
+      expect(ids()).toEqual(['mum']);
+      expect(actionsOf('mum')).toBeUndefined();
+    });
+
+    it('parent de deux enfants sans accès invités en sélection, relance citant un seul : sans boutons', async () => {
+      h.seed.event({
+        id: 'l1',
+        teamId: 't1',
+        startsAt: '2026-09-26T14:00',
+        mode: 'selection',
+      });
+      person('kidA', { email: null });
+      person('kidB', { email: null });
+      person('mum');
+      h.seed.link('kidA', 'mum');
+      h.seed.link('kidB', 'mum');
+      h.seed.invitee('l1', 'kidA');
+      h.seed.invitee('l1', 'kidB', 'present');
+      await sendAttendanceNotifications(h.env, [
+        {
+          notice: 'reminder',
+          event: { ...REF, id: 'l1' },
+          inviteeIds: ['kidA'],
+        },
+      ]);
+      expect(ids()).toEqual(['mum']);
+      expect(actionsOf('mum')).toBeUndefined();
+    });
+
+    it('parent invité avec son enfant sans accès : sans boutons', async () => {
+      person('k1', { email: null });
+      person('mum');
+      h.seed.link('k1', 'mum');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['mum', 'k1'] },
+      ]);
+      expect(ids()).toEqual(['mum']);
+      expect(actionsOf('mum')).toBeUndefined();
+    });
+
+    it('regroupée (deux évènements) : sans boutons', async () => {
+      person('p1');
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: ['p1'] },
+        {
+          notice: 'invitation',
+          event: { ...REF, id: 'e2' },
+          inviteeIds: ['p1'],
+        },
+      ]);
+      expect(h.outbox()[0].notification.title).toBe('2 convocations');
+      expect(actionsOf('p1')).toBeUndefined();
+    });
+
+    it.each(['changed', 'withdrawn', 'cancelled'] as const)(
+      '%s : sans boutons',
+      async (notice) => {
+        person('p1');
+        await sendAttendanceNotifications(h.env, [
+          { notice, event: REF, inviteeIds: ['p1'] },
+        ]);
+        expect(ids()).toEqual(['p1']);
+        expect(actionsOf('p1')).toBeUndefined();
+      },
+    );
+
+    it('30 destinataires à boutons, dont des parents : instructions en nombre constant', async () => {
+      const invitees = Array.from({ length: 30 }, (_, i) => `p${i}`);
+      invitees.forEach((id, i) => {
+        if (i % 2 === 0) {
+          person(id);
+        } else {
+          person(id, { email: null });
+          person(`parent-${id}`);
+          h.seed.link(id, `parent-${id}`);
+        }
+      });
+      const prepared: string[] = [];
+      const db = h.env.DB;
+      const original = db.prepare.bind(db);
+      const spy = vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+        prepared.push(sql);
+        return original(sql);
+      }) as never);
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event: REF, inviteeIds: invitees },
+      ]);
+      spy.mockRestore();
+      expect(prepared.length).toBeLessThanOrEqual(5);
+      expect(h.outbox()).toHaveLength(30);
+      expect(
+        h.outbox().every((o) => o.notification.actions?.length === 2),
+      ).toBe(true);
+    });
+
+    it('payload d’un seul invité avec ids UUID : moins de 2 500 octets', async () => {
+      const userId = crypto.randomUUID();
+      person(userId);
+      const event = { ...REF, id: crypto.randomUUID() };
+      await sendAttendanceNotifications(h.env, [
+        { notice: 'invitation', event, inviteeIds: [userId] },
+      ]);
+      const { notification } = h.outbox()[0];
+      expect(notification.actions).toHaveLength(2);
+      expect(JSON.stringify(notification).length).toBeLessThan(2500);
+    });
   });
 
   it('un dépôt en échec ne rejette pas', async () => {
