@@ -37,28 +37,31 @@ class OfficialHost {
 }
 
 describe('AttendanceStatus', () => {
-  it('ajoute le qualificatif au libellé et garde l’icône', () => {
+  it('libellé court : prénom visible et plafonné, libellé complet en title et pour les lecteurs d’écran', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.summary.set(summary('absent'));
-    fixture.componentInstance.qualifier.set('Joueur');
+    fixture.componentInstance.qualifier.set('Marie-Charlotte');
     fixture.detectChanges();
     const chip = (fixture.nativeElement as HTMLElement).querySelector(
       'app-attendance-status',
     ) as HTMLElement;
-    expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
-      'Absent · Joueur',
+    const label = () => chip.querySelector('.status__label');
+    expect(label()?.textContent?.trim()).toBe('Marie-Charlotte');
+    expect(label()?.getAttribute('title')).toBe('Absent · Marie-Charlotte');
+    expect(label()?.getAttribute('aria-hidden')).toBe('true');
+    expect(chip.querySelector('.status__sr')?.textContent?.trim()).toBe(
+      'Absent · Marie-Charlotte',
     );
-    // Full label on hover when a long first name is cut.
-    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
-      'Absent · Joueur',
-    );
+    // Capped width (96 px) so that a long first name is cut.
+    expect(chip.classList.contains('status--short')).toBe(true);
     expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
 
     fixture.componentInstance.qualifier.set(null);
     fixture.detectChanges();
-    expect(chip.querySelector('.status__label')?.textContent?.trim()).toBe(
-      'Absent',
-    );
+    expect(label()?.textContent?.trim()).toBe('Absent');
+    expect(label()?.hasAttribute('aria-hidden')).toBe(false);
+    expect(chip.querySelector('.status__sr')).toBeNull();
+    expect(chip.classList.contains('status--short')).toBe(false);
   });
 
   it('le badge suit le résumé et se cache sans statut', () => {

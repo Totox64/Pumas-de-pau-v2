@@ -38,7 +38,7 @@ class Host {
 }
 
 describe('OfficialStatus', () => {
-  it('ajoute le qualificatif au libellé sans poste et garde l’icône', () => {
+  it('libellé court : rôle visible, libellé complet en title et pour les lecteurs d’écran', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.qualifier.set('Officiel');
     fixture.componentInstance.officials.set({ ...SUMMARY, locked: true });
@@ -46,20 +46,34 @@ describe('OfficialStatus', () => {
     const chip = (fixture.nativeElement as HTMLElement).querySelector(
       'app-official-status',
     ) as HTMLElement;
-    const label = () =>
-      chip.querySelector('.status__label')?.textContent?.trim();
-    expect(label()).toBe('Non retenu · Officiel');
-    // Full label on hover when it is cut.
-    expect(chip.querySelector('.status__label')?.getAttribute('title')).toBe(
-      'Non retenu · Officiel',
-    );
+    const label = () => chip.querySelector('.status__label');
+    const sr = () => chip.querySelector('.status__sr')?.textContent?.trim();
+    expect(label()?.textContent?.trim()).toBe('Officiel');
+    expect(label()?.getAttribute('title')).toBe('Non retenu · Officiel');
+    // Not read twice: the full label is the accessible text.
+    expect(label()?.getAttribute('aria-hidden')).toBe('true');
+    expect(sr()).toBe('Non retenu · Officiel');
     expect(chip.querySelector('mat-icon')?.textContent?.trim()).toBe(
       'remove_circle',
     );
 
     fixture.componentInstance.officials.set(SUMMARY);
     fixture.detectChanges();
-    expect(label()).toBe('Présent · Arbitre');
+    expect(label()?.textContent?.trim()).toBe('Arbitre');
+    expect(sr()).toBe('Présent · Arbitre');
+  });
+
+  it('sans qualificatif : libellé complet, pas de texte masqué', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const chip = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-official-status',
+    ) as HTMLElement;
+    const label = chip.querySelector('.status__label');
+    expect(label?.textContent?.trim()).toBe('Présent · Arbitre');
+    expect(label?.getAttribute('title')).toBe('Présent · Arbitre');
+    expect(label?.hasAttribute('aria-hidden')).toBe(false);
+    expect(chip.querySelector('.status__sr')).toBeNull();
   });
 
   it('pastille : statut en data-status, icône Material et libellé avec poste', () => {

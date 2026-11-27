@@ -271,7 +271,7 @@ describe('EventsList — présences', () => {
   });
 
   it.each([false, true])(
-    'joueur et officiel : badges « Absent · Officiel » et « Présent · Joueur » (compact %s)',
+    'joueur et officiel : pastilles « Officiel » et « Joueur », libellés complets pour les lecteurs d’écran (compact %s)',
     (compact) => {
       const { el } = setupWith(
         [
@@ -293,16 +293,67 @@ describe('EventsList — présences', () => {
         ],
         compact,
       );
+      const text = (selector: string) =>
+        el.querySelector(selector)?.textContent?.trim();
+      expect(text('app-official-status .status__label')).toBe('Officiel');
+      expect(text('app-official-status .status__sr')).toBe('Absent · Officiel');
+      expect(text('app-attendance-status .status__label')).toBe('Joueur');
+      expect(text('app-attendance-status .status__sr')).toBe(
+        'Présent · Joueur',
+      );
+    },
+  );
+
+  it.each([false, true])(
+    'plusieurs personnes et officiel : présence en libellé complet (compact %s)',
+    (compact) => {
+      const { el } = setupWith(
+        [
+          item(
+            { id: 'm', type: 'match' },
+            {
+              officials: {
+                ...SUMMARY,
+                mine: {
+                  eligiblePosts: ['arbitre'],
+                  response: { response: 'absent' },
+                  retained: false,
+                  canRespond: true,
+                },
+              },
+              attendance: {
+                tab: false,
+                hasStatuses: false,
+                answers: [
+                  {
+                    userId: 'u',
+                    childFirstName: null,
+                    status: 'present',
+                    canAnswer: true,
+                  },
+                  {
+                    userId: 'c',
+                    childFirstName: 'Léo',
+                    status: 'present',
+                    canAnswer: true,
+                  },
+                ],
+              },
+            },
+          ),
+        ],
+        compact,
+      );
+      const attendance = el.querySelector('app-attendance-status');
+      expect(
+        attendance?.querySelector('.status__label')?.textContent?.trim(),
+      ).toBe('Présent');
+      expect(attendance?.querySelector('.status__sr')).toBeNull();
       expect(
         el
           .querySelector('app-official-status .status__label')
           ?.textContent?.trim(),
-      ).toBe('Absent · Officiel');
-      expect(
-        el
-          .querySelector('app-attendance-status .status__label')
-          ?.textContent?.trim(),
-      ).toBe('Présent · Joueur');
+      ).toBe('Officiel');
     },
   );
 

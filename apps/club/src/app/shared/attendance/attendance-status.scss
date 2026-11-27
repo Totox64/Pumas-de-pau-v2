@@ -1,3 +1,9 @@
 @use '../officials/status-pill';
 
 @include status-pill.styles;
+
+// Next to the officials badge: a long first name is cut so that both badges
+// stay on the time line.
+:host(.status--short) {
+  max-width: min(96px, 100%);
+}
