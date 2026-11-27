@@ -320,6 +320,25 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     expect(String(errorSpy.mock.calls[0][0])).not.toContain('/api/');
   });
 
+  it('signature en échec : le log ne porte que la classe d’erreur, ni id ni lien', async () => {
+    const af2 = await official('af2@x.fr', ['AF2_B']);
+    const event = { ...MATCH, id: 'evt-secret-42' };
+    vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(
+      new Error(`boom ${af2} ${event.id} /api/notifications/reponse/x`),
+    );
+    await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
+    const [, items] = enqueueMock.mock.calls[0];
+    expect(items).toEqual([
+      { userId: af2, notification: matchOpenNotification(event, 'U15') },
+    ]);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][1]).toBe('Error');
+    const logged = errorSpy.mock.calls[0].map(String).join(' ');
+    expect(logged).not.toContain(af2);
+    expect(logged).not.toContain(event.id);
+    expect(logged).not.toContain('/api/');
+  });
+
   it('payload avec ids UUID : moins de 2 500 octets', async () => {
     const af2 = await official('af2@x.fr', ['AF2_B']);
     const event = { ...MATCH, id: crypto.randomUUID() };

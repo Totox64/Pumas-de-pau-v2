@@ -18,12 +18,22 @@ type ClaimDetails<T> = T extends AnswerClaim
   ? Omit<T, 'eventId' | 'recipientId' | 'generation' | 'expiresOn'>
   : never;
 
+/** The two answers of a notification, always of the same claim kind. */
+type SameKindAnswers<T = AnswerClaim> = T extends AnswerClaim
+  ? {
+      readonly positive: {
+        readonly title: string;
+        readonly claim: ClaimDetails<T>;
+      };
+      readonly negative: ClaimDetails<T>;
+    }
+  : never;
+
 /** Signs one token per button, in parallel, and builds the ngsw actions. */
 async function buttons(
   key: CryptoKey,
   target: AnswerTarget,
-  positive: { title: string; claim: ClaimDetails<AnswerClaim> },
-  negative: ClaimDetails<AnswerClaim>,
+  { positive, negative }: SameKindAnswers,
 ): Promise<PushAction[]> {
   const common = {
     eventId: target.eventId,
@@ -48,15 +58,13 @@ export function presenceAnswerActions(
   target: AnswerTarget & { readonly inviteeId: string },
 ): Promise<PushAction[]> {
   const { inviteeId } = target;
-  return buttons(
-    key,
-    target,
-    {
+  return buttons(key, target, {
+    positive: {
       title: 'Présent',
       claim: { kind: 'presence', inviteeId, status: 'present' },
     },
-    { kind: 'presence', inviteeId, status: 'absent' },
-  );
+    negative: { kind: 'presence', inviteeId, status: 'absent' },
+  });
 }
 
 /** Présent (post) / Absent buttons of an official-needed notification. */
@@ -64,16 +72,14 @@ export function officialAnswerActions(
   key: CryptoKey,
   target: AnswerTarget & { readonly post: OfficialPost },
 ): Promise<PushAction[]> {
-  return buttons(
-    key,
-    target,
-    {
+  return buttons(key, target, {
+    positive: {
       title: `Présent (${target.post})`,
       claim: {
         kind: 'officiel',
         response: { response: 'present', post: target.post },
       },
     },
-    { kind: 'officiel', response: { response: 'absent' } },
-  );
+    negative: { kind: 'officiel', response: { response: 'absent' } },
+  });
 }

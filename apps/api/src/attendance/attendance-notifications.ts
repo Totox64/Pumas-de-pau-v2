@@ -195,8 +195,8 @@ const ASKS_ANSWER: ReadonlySet<AttendanceNotice> = new Set([
 /**
  * Invitees the recipient answers for on one event: themself when they have
  * access, or each child without access linked to them, among all the invitees
- * of the event; the invitees notified to the recipient are routed to them
- * already, so they count as is (whether listed or not).
+ * of the event. The invitees named by the notice (`notified`) are always
+ * counted: they were routed to this recipient.
  */
 export function answerableInvitees(
   recipientId: string,

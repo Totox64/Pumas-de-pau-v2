@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { clubNow, clubToday } from '@pumas/shared-contracts';
 import type { AppEnv } from '../bindings';
-import type { SessionData } from '../auth/session';
+import { sessionDataOf } from '../auth/session';
 import { hasAccess, UserRepository } from '../auth/users';
 import { runInBackground } from '../http/background-task';
 import type { AnswerRefusal } from '../attendance/attendance-access';
@@ -100,15 +100,9 @@ async function answerFromToken(
   if (!user || !hasAccess(user) || user.sessionGeneration !== claim.generation)
     return 403;
   // The recipient's current roles, as a fresh session would carry them.
-  const session: SessionData = {
-    userId: user.id,
-    email: user.email,
-    roles: user.roles,
-    generation: user.sessionGeneration,
-  };
   const access = await resolveAccess(
     c.env.DB,
-    session,
+    sessionDataOf(user),
     EffectiveDiplomas.lazy(c.env.DB),
   );
   return claim.kind === 'presence'

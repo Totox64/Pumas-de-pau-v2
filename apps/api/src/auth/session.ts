@@ -32,6 +32,20 @@ function base64Url(bytes: Uint8Array): string {
     .replace(/=+$/, '');
 }
 
+/**
+ * The session data of an account as a login freezes it now: its current
+ * roles and generation. Also the identity rebuilt from a signed answer link
+ * (DT-065).
+ */
+export function sessionDataOf(user: AccessUserRecord): SessionData {
+  return {
+    userId: user.id,
+    email: user.email,
+    roles: [...user.roles],
+    generation: user.sessionGeneration,
+  };
+}
+
 /** Creates a session (frozen roles and generation). */
 export async function createSession(
   kv: KVNamespace,
@@ -40,12 +54,7 @@ export async function createSession(
   const sessionId = base64Url(
     crypto.getRandomValues(new Uint8Array(SESSION_ID_BYTES)),
   );
-  const data: SessionData = {
-    userId: user.id,
-    email: user.email,
-    roles: [...user.roles],
-    generation: user.sessionGeneration,
-  };
+  const data = sessionDataOf(user);
   await kv.put(KEY_PREFIX + sessionId, JSON.stringify(data), {
     expirationTtl: SESSION_TTL_SECONDS,
   });

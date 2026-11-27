@@ -7,6 +7,7 @@ import {
 } from '@pumas/shared-contracts';
 import type { MatchEventDto, OfficialPost } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import { errorKind } from '../attendance/attendance-notifications';
 import { UserRepository } from '../auth/users';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
 import { officialAnswerActions } from '../push/answer-actions';
@@ -138,7 +139,7 @@ async function withAnswerButtons(
   } catch (cause) {
     console.error(
       'push-match-a-pourvoir: boutons de réponse impossibles',
-      cause,
+      errorKind(cause),
     );
     return plain;
   }
