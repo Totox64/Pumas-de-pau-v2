@@ -242,10 +242,15 @@ sa seule ligne par équipe jouée, un parent les lignes de ses enfants joueurs.
   `app-attendance-status` accepte une entrée optionnelle `qualifier`
   (`attendanceStatusLabel(status, qualifier)`) : quand l'événement porte aussi
   un badge d'officiel pour le lecteur (liste, carte du jour de la vue Mois
-  compacte), le libellé devient « Présent · Joueur », « Absent · Joueur » ou
-  « À répondre · Joueur ». Si le badge ne porte que sur un enfant, le qualificatif
-  est son prénom ; s'il porte sur plusieurs personnes, aucun suffixe. Avec un seul
-  badge, le libellé est inchangé, comme dans la modale de consultation.
+  compacte), la pastille (classe hôte `status--short`) n'affiche que l'icône et
+  le rôle : « Joueur », ou le prénom de l'enfant si le badge ne porte que sur
+  un enfant, tronqué par « … » au-delà de 98 px. Le statut est porté par la
+  couleur et l'icône ; le libellé complet (« Présent · Joueur ») reste en
+  `title` et dans un texte masqué visuellement (nom accessible). Si le badge
+  porte sur plusieurs personnes, aucun qualificatif : libellé complet
+  « Présent ». Avec un seul badge, libellé complet, comme dans la modale de
+  consultation. Style de pastille partagé avec les officiels
+  (`shared/officials/_status-pill.scss`).
 - **Onglet Présences** : les invités en trois groupes (Présents, Absents, Sans
   réponse) avec leur nombre, prénom et nom ; pour le
   coach de l'équipe, le réglage des invités (« toute l'équipe » ou sélection par

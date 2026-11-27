@@ -331,26 +331,37 @@ Composants partagés (`apps/club/src/app/shared/officials/`) :
 - `officials-display.ts`, sans dépendance Angular, testable isolément :
   libellés de poste/diplôme, résumé de besoin (`requirementSummary`), statut
   personnel (`myStatus` : `to-answer`/`present`/`absent`/`retained`/
-  `not-retained`) et son libellé (`myStatusLabel(s, qualifier)`, poste précisé
-  une fois présent, ex. « Présent · Arbitre »), filtres statut/effectif, ligne
+  `not-retained`) et son libellé complet (`myStatusLabel(s, qualifier)`, poste
+  précisé une fois présent, ex. « Présent · Arbitre »), son libellé court
+  (`myStatusShortLabel(s, qualifier)` : le poste une fois présent ou retenu,
+  sinon le qualificatif), filtres statut/effectif, ligne
   d'effectif compacte (`officialsLine`), icône et libellé « À valider »
   (`PENDING_ICON`, `PENDING_LABEL`) et filtre Effectif `a-valider` (valeur
   d'URL, `EVENTS_STAFFING_PENDING` du contrat).
 - `official-status.ts`/`.scss` (`app-official-status`) : pastille du statut
-  personnel — icône `MY_STATUS_ICONS` + `myStatusLabel`, fond plein aux
+  personnel — icône `MY_STATUS_ICONS` + libellé, fond plein aux
   couleurs sémantiques (à répondre `--pending`, présent `--win`, absent
   `--loss`, retenu `--black`/`--pumas-gold`, non retenu `--grey-50`). Entrée `officials` (résumé du
   match) ; partagée à l'identique par la vue Liste des événements (lignes
   desktop et cartes compact), la carte du jour sélectionné de la vue Mois
   (compact) et le bloc « Mon officiat » de la modale de consultation. Entrée
   optionnelle `qualifier` : quand l'événement porte aussi un badge de présence
-  pour le lecteur (liste, carte du jour de la vue Mois compacte), les statuts
-  sans poste prennent le rôle : « Absent · Officiel », « À répondre · Officiel »,
-  « Non retenu · Officiel ». Inchangé pour présent/retenu (« Présent · Arbitre »,
-  « Retenu · Scoreur ») et avec un seul badge.
-- `_status-colors.scss` : source unique statut → couleurs, consommée par la
-  pastille et par les points de la grille mensuelle compacte (même code
-  couleur partout ; point gris moyen pour « non retenu »).
+  pour le lecteur (liste, carte du jour de la vue Mois compacte), la pastille
+  n'affiche que l'icône et le rôle (le poste une fois présent ou retenu :
+  « Scoreur », « Arbitre » ; sinon « Officiel »), le statut étant porté par la
+  couleur et l'icône. Le libellé complet (« Absent · Officiel », « Présent ·
+  Scoreur ») reste en `title` et dans un texte masqué visuellement
+  (`.status__sr`, nom accessible) ; le libellé court est `aria-hidden`. Sans
+  qualificatif, libellé complet inchangé.
+- `_status-pill.scss` (mixin `styles`) : style unique de pastille, consommé par
+  `official-status.scss` et `attendance-status.scss` — Archivo Narrow 700,
+  11 px, capitales, interlettrage 0,06 em, marges 6/9 px, icône 14 px, écart
+  4 px, hauteur 30 px, sans retour à la ligne. Même taille partout (liste,
+  vue Mois, onglet Détail de la modale), y compris pour les réponses en tête
+  de Détail (libellés complets).
+- `_status-colors.scss` : source unique statut → couleurs, consommée par
+  `_status-pill.scss` et par les points de la grille mensuelle compacte (même
+  code couleur partout ; point gris moyen pour « non retenu »).
 - `officials-need-fields.ts`/`.html` : champ de formulaire réutilisable
   (besoin par poste, `ControlValueAccessor`), utilisé par le dialogue
   d'événement (besoin du match) et l'écran Équipes (défaut d'équipe).
