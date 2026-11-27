@@ -52,6 +52,13 @@ export function matchOpenNotification(
   };
 }
 
+/** An eligible official; `post` is set when they are eligible on exactly one. */
+interface Recipient {
+  id: string;
+  generation: number;
+  post: OfficialPost | null;
+}
+
 export async function notifyEligibleOfficialsOfOpenMatch(
   env: Bindings,
   event: MatchEventDto,
@@ -63,11 +70,7 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   if (!requested || event.startsAt <= now) return;
 
   // Each recipient with the single post they are eligible on, if exactly one.
-  let recipients: {
-    id: string;
-    generation: number;
-    post: OfficialPost | null;
-  }[];
+  let recipients: Recipient[];
   try {
     const effective = await EffectiveDiplomas.load(env.DB, now.slice(0, 10));
     recipients = (await new UserRepository(env.DB).listOfficials()).flatMap(
@@ -112,11 +115,7 @@ export async function notifyEligibleOfficialsOfOpenMatch(
 async function withAnswerButtons(
   env: Bindings,
   event: MatchEventDto,
-  recipients: readonly {
-    id: string;
-    generation: number;
-    post: OfficialPost | null;
-  }[],
+  recipients: readonly Recipient[],
   notification: PushNotification,
 ): Promise<{ userId: string; notification: PushNotification }[]> {
   const plain = recipients.map((r) => ({ userId: r.id, notification }));

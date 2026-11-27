@@ -325,7 +325,8 @@ describe('notifyEligibleOfficialsOfOpenMatch (DF-010)', () => {
     const event = { ...MATCH, id: crypto.randomUUID() };
     await notifyEligibleOfficialsOfOpenMatch(env, event, 'U15', 'x', NOW);
     const [, items] = enqueueMock.mock.calls[0];
-    const notification = items.find((i) => i.userId === af2)!.notification;
+    expect(items.map((i) => i.userId)).toEqual([af2]);
+    const notification = items[0].notification;
     expect(notification.actions).toHaveLength(2);
     expect(
       new TextEncoder().encode(JSON.stringify(notification)).length,
