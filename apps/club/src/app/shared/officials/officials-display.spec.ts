@@ -14,6 +14,7 @@ import {
   matchesStaffing,
   myStatus,
   myStatusLabel,
+  myStatusShortLabel,
   officialsLine,
   requirementSummary,
   staffingLabel,
@@ -512,5 +513,52 @@ describe('myStatusLabel avec qualificatif', () => {
         }),
       ),
     ).toBe('Absent');
+  });
+});
+
+describe('myStatusShortLabel', () => {
+  const mine = {
+    eligiblePosts: ['scoreur' as const],
+    retained: false,
+    canRespond: true,
+  };
+  const present = { response: 'present' as const, post: 'scoreur' as const };
+  it.each([
+    ['présent', 'Scoreur', sum({ mine: { ...mine, response: present } })],
+    [
+      'présent arbitre',
+      'Arbitre',
+      sum({
+        mine: {
+          ...mine,
+          eligiblePosts: ['arbitre'],
+          response: { response: 'present', post: 'arbitre' },
+        },
+      }),
+    ],
+    [
+      'retenu',
+      'Scoreur',
+      sum({
+        locked: true,
+        mine: { ...mine, response: present, retained: true },
+      }),
+    ],
+    [
+      'verrouillé non retenu',
+      'Officiel',
+      sum({ locked: true, mine: { ...mine, response: present } }),
+    ],
+    [
+      'absent',
+      'Officiel',
+      sum({ mine: { ...mine, response: { response: 'absent' } } }),
+    ],
+    ['sans réponse', 'Officiel', sum({ mine: { ...mine, response: null } })],
+  ] as const)('%s → %s', (_state, expected, summary) => {
+    expect(myStatusShortLabel(summary, 'Officiel')).toBe(expected);
+  });
+  it('null sans statut', () => {
+    expect(myStatusShortLabel(sum({ mine: null }), 'Officiel')).toBeNull();
   });
 });

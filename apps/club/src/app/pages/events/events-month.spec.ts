@@ -669,7 +669,7 @@ describe('EventsMonth — présences', () => {
     expect(cards[2].querySelector('.month__badge')).not.toBeNull();
   });
 
-  it('carte du jour joueur et officiel : « À répondre · Officiel » et « Présent · Joueur »', () => {
+  it('carte du jour joueur et officiel : pastilles « Officiel » et « Joueur », libellés complets pour les lecteurs d’écran', () => {
     const { el } = setupWith(
       [
         item(
@@ -696,16 +696,14 @@ describe('EventsMonth — présences', () => {
       true,
     );
     const card = el.querySelector('[data-testid="card"]');
-    expect(
-      card
-        ?.querySelector('app-official-status .status__label')
-        ?.textContent?.trim(),
-    ).toBe('À répondre · Officiel');
-    expect(
-      card
-        ?.querySelector('app-attendance-status .status__label')
-        ?.textContent?.trim(),
-    ).toBe('Présent · Joueur');
+    const text = (selector: string) =>
+      card?.querySelector(selector)?.textContent?.trim();
+    expect(text('app-official-status .status__label')).toBe('Officiel');
+    expect(text('app-official-status .status__sr')).toBe(
+      'À répondre · Officiel',
+    );
+    expect(text('app-attendance-status .status__label')).toBe('Joueur');
+    expect(text('app-attendance-status .status__sr')).toBe('Présent · Joueur');
   });
 
   it('les pastilles officiels et présence de la carte sont regroupées', () => {

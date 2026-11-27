@@ -30,7 +30,7 @@ describe('Couleurs des statuts personnels — source unique', () => {
   });
 
   it.each([
-    'shared/officials/official-status.scss',
+    'shared/officials/_status-pill.scss',
     'pages/events/events-month.scss',
   ])('%s consomme la source unique', (file) => {
     expect(read(file)).toMatch(

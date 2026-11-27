@@ -137,6 +137,18 @@ describe('EventDetailReplies', () => {
     expect(off.querySelector('app-official-status')).not.toBeNull();
   });
 
+  it('réponses de l’onglet Détail : libellés complets', () => {
+    const { el } = setup();
+    expect(
+      text(
+        el.querySelector(
+          '[data-testid="reply-attendance-me"] app-attendance-status .status__label',
+        ),
+      ),
+    ).toBe('Absent');
+    expect(el.querySelector('.status__sr')).toBeNull();
+  });
+
   it('répondre présent envoie la réponse de présence et remonte l’état', () => {
     const { http, click, out, fixture } = setup();
     click('reply-attendance-me', 'present');

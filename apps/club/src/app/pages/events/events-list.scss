@@ -48,8 +48,9 @@
 }
 .list__row {
   display: grid;
-  // Last track at 204 px: fits the widest status pill ("Non retenu ·
-  // Officiel", 204 px measured) without overflowing onto the team column.
+  // Last track at 204 px: fits two short status pills side by side
+  // ("Scoreur" + "Joueur") and the widest single one without overflowing
+  // onto the team column.
   grid-template-columns: 116px minmax(0, 1fr) 132px 204px;
   align-items: center;
   gap: var(--space-4);

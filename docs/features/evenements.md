@@ -407,12 +407,17 @@ de menu « Événements » affichée dans les mêmes conditions. Consomme `apps/
   ne donne aucune séance.
 - **Badges de statut en liste et en mois** : quand un événement porte pour le
   lecteur à la fois un badge de présence et un badge d'officiel (lignes et
-  cartes de la liste, carte du jour de la vue Mois compacte), chaque libellé
-  reçoit le rôle (`badgeQualifiers(item)`, `pages/events/reader-statuses.ts`) :
-  voir [`presences.md`](presences.md) et [`officiels.md`](officiels.md). Un
-  libellé trop long est tronqué (ellipse) ; la colonne de statut de la liste
-  desktop fait 204 px. La modale de consultation et les pastilles de la grille
-  desktop ne changent pas.
+  cartes de la liste, carte du jour de la vue Mois compacte), chaque pastille
+  n'affiche que l'icône et le rôle (`badgeQualifiers(item)`,
+  `pages/events/reader-statuses.ts`), le libellé complet restant en `title` et
+  en texte accessible : voir [`presences.md`](presences.md) et
+  [`officiels.md`](officiels.md). Toutes les pastilles ont la même taille
+  (liste, vue Mois, onglet Détail de la modale). Sur une carte mobile de
+  360 px, l'heure et les deux pastilles tiennent sur une ligne ; quand l'icône
+  d'état d'un match s'ajoute, sur un écran de 320 px et sur la carte du jour
+  de la vue Mois compacte, les deux pastilles passent sous l'heure, côte à
+  côte. Un prénom trop long est tronqué (ellipse) ; la colonne de statut de la
+  liste desktop fait 204 px.
 - **Match « à valider »** : repéré par l'icône `pending_actions` (libellé
   « À valider ») sur la liste, la grille et la consultation, et par le bandeau
   « Officiels à valider » en tête de la consultation (message adapté à l'admin
