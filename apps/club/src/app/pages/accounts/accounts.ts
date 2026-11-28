@@ -128,10 +128,7 @@ export class Accounts implements OnInit {
   protected readonly sortKey = signal<SortKey>('lastName');
   protected readonly sortDir = signal<SortDir>('asc');
 
-  private readonly teamChips =
-    viewChildren<ElementRef<HTMLElement>>('teamChip');
-
-  private readonly emails = viewChildren<ElementRef<HTMLElement>>('email');
+  private readonly cutLines = viewChildren<ElementRef<HTMLElement>>('cutText');
 
   private readonly roleBoxes = viewChildren<ElementRef<HTMLElement>>('roleBox');
 
@@ -152,17 +149,19 @@ export class Accounts implements OnInit {
   );
 
   /**
-   * One-line texts cut by the ellipsis: table team chips and account emails
-   * (table and cards). Only they get the full-text tooltip, and a tab stop so
-   * the keyboard can show it. A tooltip repeating a visible text would be
-   * noise. A cut text's aria-label equals its tooltip, so the CDK adds no
+   * One-line texts (`#cutLine`) cut by the ellipsis: account emails (table and
+   * cards) and, in the table, last and first names, licence numbers,
+   * categories and team chips. Only they get the full-text tooltip, and a
+   * tab stop so the keyboard can show it. A tooltip repeating a visible text
+   * would be noise.
+   * A cut text's aria-label equals its tooltip, so the CDK adds no
    * `aria-describedby` repeating it; screen readers read the full text either
    * way. The label comes with `role="img"`: a generic element cannot be named
-   * (ARIA 1.2). The cut depends on the `max-width` (or the card width), the
-   * text and the font: re-measured when the shown accounts or the team names
-   * change (raw ids are shown until the teams are loaded), when the web font
-   * replaces the fallback one (`font-display: swap`) and when the window is
-   * resized (a card follows the window width).
+   * (ARIA 1.2). The cut depends on the column (or card) width, the text and
+   * the font: re-measured when the shown accounts, the category or the team
+   * names change (raw ids are shown until the teams are loaded), when the web
+   * font replaces the fallback one (`font-display: swap`) and when the window
+   * is resized (the first-name column and a card follow the window width).
    */
   protected readonly cutTexts = signal<ReadonlySet<HTMLElement>>(new Set(), {
     equal: sameElements,
@@ -175,7 +174,7 @@ export class Accounts implements OnInit {
    * the unused ones out of the flow and invisible but still laid out, so
    * their widths stay measurable; the measure and its correction happen in
    * the same render pass, without flicker. The line width does not depend on
-   * what is shown (fixed width in the table, card width in a card), otherwise
+   * what is shown (column width in the table, card width in a card), otherwise
    * hiding a role would shrink it and skew the next measure. Measured again
    * when the shown accounts change (an edited account keeps its line), when
    * the web font arrives and when the window is resized.
@@ -202,15 +201,16 @@ export class Accounts implements OnInit {
     });
     afterRenderEffect({
       earlyRead: () => {
-        // Tracked: the texts change with the accounts and when the team names
-        // arrive, their widths when the web font arrives, the card width with
-        // the window.
+        // Tracked: the texts change with the accounts and when the category
+        // and team names arrive, their widths when the web font arrives, the
+        // card width with the window.
         this.visible();
+        this.categoryName();
         this.teamName();
         this.fontsLoaded();
         this.resizeCount();
         return new Set(
-          [...this.teamChips(), ...this.emails()]
+          this.cutLines()
             .map((text) => text.nativeElement)
             .filter((text) => text.scrollWidth > text.clientWidth),
         );
@@ -236,9 +236,10 @@ export class Accounts implements OnInit {
   );
 
   /**
-   * Cards instead of the accounts table below 1200 px: it needs about
-   * 1130 px, so a narrower screen would hide the last columns (roles,
-   * diplomas, edit action) behind a horizontal scroll.
+   * Cards instead of the accounts table below 1200 px: its fixed columns
+   * need the room the page frame leaves on a 1200 px screen (1151 px), a
+   * narrower screen would hide the last columns (roles, diplomas, edit
+   * action) behind a horizontal scroll.
    */
   protected readonly useCards = toSignal(
     this.breakpoints

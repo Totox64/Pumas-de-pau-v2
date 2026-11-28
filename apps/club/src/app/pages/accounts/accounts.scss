@@ -32,14 +32,15 @@
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
 }
+// Fixed layout: the table takes the page frame width, whatever the data;
+// each column has the width of its <col> and a longer text is cut ("…").
 .accounts__table {
   width: 100%;
-  min-width: 1130px;
+  table-layout: fixed;
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
 }
-// 12 px side padding: with the roles on one line, the table still fits
-// at 1200 px (16 px would make it overflow).
+// 12 px side padding, so that the fixed columns keep room for their text.
 .accounts__table th {
   text-align: left;
   padding: var(--space-3);
@@ -70,6 +71,11 @@
     outline-offset: 2px;
   }
 }
+// A fixed column does not widen with its sorted header: the arrow goes
+// under the label when they do not fit side by side.
+.accounts__table .accounts__sort {
+  flex-wrap: wrap;
+}
 .accounts__sort-icon {
   width: 14px;
   height: 14px;
@@ -86,27 +92,34 @@
 .accounts__name {
   font-weight: 600;
 }
-// In the table the alert stays right after the last name, on its line.
+// In the table the alert stays right after the last name, on its line: the
+// name is cut before it. The 44 px target overlaps the name end and the
+// cell padding, so that it only takes its icon's room (+4 px).
 .accounts__table .accounts__name {
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  .accounts__alert {
+    flex-shrink: 0;
+    margin: -12px -10px -12px -6px;
+  }
 }
-.accounts__email {
-  font: var(--mat-sys-body-small);
-  color: var(--grey-400);
+// One-line text cut by "…" at its box width (`#cutLine`); its tooltip gives
+// it in full.
+.accounts__cut {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 
-  // A cut email is keyboard focusable (tabindex), to show its tooltip.
+  // A cut text is keyboard focusable (tabindex), to show its tooltip.
   &:focus-visible {
     outline: var(--focus-ring);
     outline-offset: 2px;
   }
 }
-// A long address has no break point: capped, so that the table still fits
-// at 1200 px; its tooltip gives it in full.
-.accounts__table .accounts__email {
-  max-width: 175px;
+.accounts__email {
+  font: var(--mat-sys-body-small);
+  color: var(--grey-400);
 }
 .accounts__no-access {
   display: flex;
@@ -166,6 +179,10 @@
   white-space: nowrap;
   color: var(--pumas-gold-text);
 }
+// In a fixed column the tag goes on two lines rather than overflowing.
+.accounts__table .accounts__reset-tag {
+  white-space: normal;
+}
 .accounts__row--self {
   box-shadow: inset 3px 0 0 var(--black);
 }
@@ -182,21 +199,12 @@
   color: var(--grey-700);
   font-size: 12.5px;
 }
-// One line per team: a long name is cut, its tooltip gives it in full.
-// 170 px padding and border included: the table still fits at 1200 px.
+// One line per team, bounded by its column (padding and border included): a
+// long name is cut, its tooltip gives it in full.
 .accounts__chip--team {
   flex-shrink: 0;
   box-sizing: border-box;
-  max-width: 170px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-
-  // A cut chip is keyboard focusable (tabindex), to show its tooltip.
-  &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
-  }
+  max-width: 100%;
 }
 // Roles on one line: the chips that do not fit are summarized by "+N". The
 // unused chips stay laid out (measured) but out of the flow and invisible.
@@ -208,12 +216,6 @@
   gap: var(--space-1);
   position: relative;
   contain: inline-size;
-}
-// Fixed width, so the measured room does not depend on the roles shown.
-// 160 px: the widest first role ("Admin officiels") holds with its "+N",
-// and the table still fits at 1200 px.
-.accounts__table .accounts__roles {
-  width: 160px;
 }
 .accounts__role,
 .accounts__more-roles {
