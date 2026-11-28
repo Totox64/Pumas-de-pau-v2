@@ -192,7 +192,21 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   compris après une reconnexion (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). Un compte
   **sans accès** affiche « Sans accès » (icône `no_accounts`) à la place de
-  l'email. Un **mineur non relié** porte une icône d'alerte `link_off`
+  l'email. L'**email** (sous le prénom dans le tableau, sous le nom dans les
+  cartes) tient sur **une ligne** et se termine par « … » s'il ne tient pas :
+  borné à 175 px dans le tableau (qui tient ainsi dans les 1180 px de la page
+  dès 1200 px, colonne Actions et bouton de modification visibles sans défilement
+  horizontal), coupé à la largeur disponible dans les cartes, à côté du bouton
+  Modifier (la carte ne s'élargit pas avec un long email). **Seulement** quand
+  il est coupé, il porte une infobulle (`matTooltip`) avec l'adresse complète,
+  un arrêt de tabulation (`tabindex="0"`) pour l'afficher au clavier et un
+  `aria-label` égal à l'adresse (`role="img"`), comme les pastilles d'équipes
+  coupées du tableau ; un email court s'affiche normalement, sans infobulle ni
+  arrêt de tabulation. La détection de coupe est mesurée en un seul passage
+  (`cutTexts`) pour les emails et les pastilles d'équipes, et refaite quand
+  les comptes affichés changent (ex. un email modifié), à l'arrivée des noms
+  d'équipes, de la police web et au redimensionnement de la fenêtre. Un
+  **mineur non relié** porte une icône d'alerte `link_off`
   (tableau et cartes), avec le libellé « Mineur sans parent relié » au survol
   et pour les lecteurs d'écran. L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
@@ -499,4 +513,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-23
+2026-11-28
