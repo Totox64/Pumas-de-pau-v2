@@ -661,8 +661,10 @@ boutons : la notification y reste cliquable seulement sur son corps.
   401, pas sur une erreur réseau) ferment les notifications encore affichées
   sur l'appareil (§ Désabonnement à la déconnexion, § Activation à la
   connexion). Limite : si la session du destinataire a expiré sans changement
-  de génération, un bouton touché depuis le plateau système avant toute
-  ouverture de l'app reste actif tant que le lien n'a pas expiré.
+  de génération, l'appareil reste abonné à son compte (un 401 à l'hydratation
+  ferme les notifications affichées mais ne désabonne pas) : ses notifications,
+  affichées ou à venir, restent actionnables depuis le plateau système tant que
+  personne ne se reconnecte sur l'appareil et que le lien n'a pas expiré.
 - **Le jeton voyage dans le chemin de l'URL** : activer des journaux de requêtes
   Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait ; à traiter avant
   toute observabilité. Le contenu d'une notification est propre à chaque

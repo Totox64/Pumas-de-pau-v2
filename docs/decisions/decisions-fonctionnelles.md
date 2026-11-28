@@ -151,17 +151,17 @@ pas l'historique du raisonnement.
 
 ### [DF-008] Notifications push activées à la connexion
 - 2026-09-25 · actée (révisée 2026-11-27) · liens : DF-006, DF-007, DF-009, DF-010, DF-020, DF-022, DT-006, DT-038, DT-065 · arbitrage humain
-- **Décision** : socle de notifications push dont les émetteurs métier sont la
-  notification du bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux
-  du volet officiels des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs
-  des présences (DF-022 : convocation, relance, modifié, désistement, retirée, annulé), sans nom.
-  À chaque connexion réussie depuis `/login`, l'appareil est réabonné sans message si la
-  permission est déjà accordée (rattaché au compte connecté) ; sinon la fenêtre native du
-  navigateur s'ouvre une fois par appareil, avec un repli « Activer » si elle n'a pas pu
-  s'ouvrir. Un message confirme l'activation après un oui seulement. Gestion manuelle sur
-  `/notifications` ; sa désactivation est retenue par l'appareil (plus de réabonnement
-  automatique tant que personne ne réactive). La déconnexion désabonne l'appareil ; connexion et
-  déconnexion ferment ses notifications. Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
+- **Décision** : socle de notifications push dont les émetteurs métier sont la notification du
+  bureau à l'inscription et celle du mineur sans parent relié (DF-009), les deux du volet officiels
+  des matchs (DF-010), « mot de passe oublié » (DF-020) et les six émetteurs des présences (DF-022 :
+  convocation, relance, modifié, désistement, retirée, annulé), sans nom. À chaque connexion réussie
+  depuis `/login`, l'appareil est réabonné sans message si la permission est déjà accordée (rattaché
+  au compte connecté) ; sinon la fenêtre native du navigateur s'ouvre une fois par appareil, avec un
+  repli « Activer » si elle n'a pas pu s'ouvrir. Un message confirme l'activation après un oui
+  seulement. Gestion manuelle sur `/notifications` ; sa désactivation est retenue par l'appareil
+  (plus de réabonnement automatique tant que personne ne réactive). La déconnexion désabonne
+  l'appareil ; connexion, déconnexion et ouverture de l'app sans session ferment ses notifications.
+  Aucun nominatif de mineur (DF-006) ; seul un `type` transite.
 - **Pourquoi** : les notifications n'atteignaient pas leurs destinataires faute de
   démarche ; sur un appareil partagé, le compte suivant ne doit pas recevoir celles du précédent.
 - **Écarté** : activation manuelle seule ; proposition maison avant la fenêtre native ;

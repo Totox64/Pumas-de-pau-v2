@@ -1215,8 +1215,8 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : le jeton voyage dans l'URL : la journalisation des requêtes Cloudflare (Workers Logs,
   Logpush, tail) l'enregistrerait, à traiter avant toute observabilité ; une rotation de `SESSION_SECRET`
   rend les liens caducs ; contenu des notifications propre à chaque destinataire ; pas de bouton sur
-  iOS/Safari ; limite : sur appareil partagé, une session expirée sans changement de génération laisse
-  ses notifications actionnables depuis le plateau avant toute ouverture de l'app (lien non expiré).
+  iOS/Safari ; limite : sur appareil partagé, après une session expirée sans changement de génération,
+  ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ---
 
