@@ -1194,6 +1194,15 @@ describe('Comptes — email tronqué', () => {
     expectCut(long, LONG_EMAIL);
   });
 
+  it('infobulle sans geste tactile : la ligne email défile et se sélectionne', async () => {
+    mockChipLayout();
+    const { fixture } = await render(EMAILS, { cards: true });
+    // 'auto' would set touch-action/user-select none inline on touch devices.
+    expect(emails(fixture)[1].injector.get(MatTooltip).touchGestures).toBe(
+      'off',
+    );
+  });
+
   it('cartes : mesure refaite quand la fenêtre change de largeur', async () => {
     const layout = mockChipLayout();
     const { fixture } = await render([EMAILS[1]], { cards: true });

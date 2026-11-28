@@ -383,6 +383,7 @@
     class="accounts__email"
     [matTooltip]="a.email"
     [matTooltipDisabled]="!cutTexts().has(email)"
+    matTooltipTouchGestures="off"
     [attr.tabindex]="cutTexts().has(email) ? 0 : null"
     [attr.role]="cutTexts().has(email) ? 'img' : null"
     [attr.aria-label]="cutTexts().has(email) ? a.email : null"

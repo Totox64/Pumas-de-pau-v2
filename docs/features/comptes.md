@@ -202,8 +202,13 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   un arrêt de tabulation (`tabindex="0"`) pour l'afficher au clavier et un
   `aria-label` égal à l'adresse (`role="img"`), comme les pastilles d'équipes
   coupées du tableau ; un email court s'affiche normalement, sans infobulle ni
-  arrêt de tabulation. La détection de coupe est mesurée en un seul passage
-  (`cutTexts`) pour les emails et les pastilles d'équipes, et refaite quand
+  arrêt de tabulation. Sur tactile, cette infobulle est inactive
+  (`matTooltipTouchGestures="off"`, sinon Material pose en ligne
+  `touch-action: none` et `user-select: none`) : la ligne email reste
+  défilable et sélectionnable, et l'adresse complète se lit dans le
+  sous-titre de la fenêtre de modification (sauf sur son propre compte,
+  sous-titré « Votre compte »). La détection de coupe est mesurée en un seul
+  passage (`cutTexts`) pour les emails et les pastilles d'équipes, et refaite quand
   les comptes affichés changent (ex. un email modifié), à l'arrivée des noms
   d'équipes, de la police web et au redimensionnement de la fenêtre. Un
   **mineur non relié** porte une icône d'alerte `link_off`
