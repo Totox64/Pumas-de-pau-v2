@@ -4,6 +4,7 @@ import {
 } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { BreakpointObserver } from '@angular/cdk/layout';
+import type { DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -18,7 +19,12 @@ import {
 import { accountsUrl } from '@pumas/shared-contracts';
 import { EMPTY, NEVER, Subject, of, throwError, type Observable } from 'rxjs';
 import { onTestFinished, vi } from 'vitest';
-import type { AccountDto, TeamDto, UserDto } from '@pumas/shared-contracts';
+import type {
+  AccountDto,
+  CategoryDto,
+  TeamDto,
+  UserDto,
+} from '@pumas/shared-contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { SnackService } from '../../shared/snack-bar/snack.service';
 import { Accounts } from './accounts';
@@ -82,6 +88,14 @@ const ACCOUNTS = [
     ],
   }),
 ];
+
+const CATEGORY = (id: string, name: string): CategoryDto => ({
+  id,
+  name,
+  createdAt: '',
+  updatedAt: '',
+});
+const CATEGORIES: CategoryDto[] = [CATEGORY('c1', 'Séniors')];
 
 const CARDS_QUERY = '(max-width: 1199.98px)';
 const LONG_TEAM_NAME = 'Séniors Mixtes Régionale Nouvelle-Aquitaine';
@@ -155,10 +169,41 @@ function mockFontLoading(): () => void {
   return loaded;
 }
 
+/** A one-line text that fits: shown as is, without tooltip nor tab stop. */
+function expectFull(text: DebugElement) {
+  const el = text.nativeElement as HTMLElement;
+  expect(el.hasAttribute('tabindex')).toBe(false);
+  expect(el.hasAttribute('aria-label')).toBe(false);
+  expect(el.hasAttribute('role')).toBe(false);
+  expect(text.injector.get(MatTooltip).disabled).toBe(true);
+}
+
+/** A one-line text cut by the ellipsis: full text in the tooltip, a tab stop
+ * to show it and the same text as accessible name. */
+function expectCut(text: DebugElement, full: string) {
+  const el = text.nativeElement as HTMLElement;
+  expect(el.textContent?.trim()).toBe(full);
+  expect(el.getAttribute('tabindex')).toBe('0');
+  expect(el.getAttribute('aria-label')).toBe(full);
+  // A generic element cannot be named (ARIA 1.2): the label needs a role.
+  expect(el.getAttribute('role')).toBe('img');
+  expect(el.hasAttribute('aria-describedby')).toBe(false);
+  const tooltip = text.injector.get(MatTooltip);
+  expect(tooltip.disabled).toBe(false);
+  expect(tooltip.message).toBe(full);
+  // 'auto' would set touch-action/user-select none inline on touch devices.
+  expect(tooltip.touchGestures).toBe('off');
+}
+
 function setup(
   dialogOpen = vi.fn(),
   queryParams: Record<string, string> = {},
-  { cards = false, accounts = ACCOUNTS, deferTeams = false } = {},
+  {
+    cards = false,
+    accounts = ACCOUNTS,
+    deferTeams = false,
+    categories = CATEGORIES,
+  } = {},
 ) {
   const snack = { show: vi.fn(() => EMPTY) };
   TestBed.configureTestingModule({
@@ -202,9 +247,7 @@ function setup(
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
   http.expectOne('/api/users').flush({ accounts });
-  http.expectOne('/api/categories').flush({
-    categories: [{ id: 'c1', name: 'Séniors', createdAt: '', updatedAt: '' }],
-  });
+  http.expectOne('/api/categories').flush({ categories });
   const flushTeams = () => {
     http.expectOne('/api/teams').flush({ teams: TEAMS });
     fixture.detectChanges();
@@ -1157,25 +1200,6 @@ describe('Comptes — email tronqué', () => {
     ctx.fixture.detectChanges();
     return ctx;
   }
-  function expectFull(email: ReturnType<typeof emails>[number]) {
-    const el = email.nativeElement as HTMLElement;
-    expect(el.hasAttribute('tabindex')).toBe(false);
-    expect(el.hasAttribute('aria-label')).toBe(false);
-    expect(el.hasAttribute('role')).toBe(false);
-    expect(email.injector.get(MatTooltip).disabled).toBe(true);
-  }
-  function expectCut(email: ReturnType<typeof emails>[number], text: string) {
-    const el = email.nativeElement as HTMLElement;
-    expect(el.textContent?.trim()).toBe(text);
-    expect(el.getAttribute('tabindex')).toBe('0');
-    expect(el.getAttribute('aria-label')).toBe(text);
-    // A generic div cannot be named (ARIA 1.2): the label needs a role.
-    expect(el.getAttribute('role')).toBe('img');
-    expect(el.hasAttribute('aria-describedby')).toBe(false);
-    const tooltip = email.injector.get(MatTooltip);
-    expect(tooltip.disabled).toBe(false);
-    expect(tooltip.message).toBe(text);
-  }
 
   it('tableau : infobulle, focus et aria-label seulement pour l’email coupé', async () => {
     mockChipLayout();
@@ -1232,5 +1256,124 @@ describe('Comptes — email tronqué', () => {
       'n.c@x.fr',
     );
     expectFull(emails(fixture)[0]);
+  });
+});
+
+describe('Comptes — tableau à colonnes fixes', () => {
+  const LONG_LAST_NAME = 'Etcheverry-Larrandaburu';
+  const LONG_FIRST_NAME = 'Marie-Bernadette-Josèphe';
+  const LONG_CATEGORY = 'Softball Loisir Mixte Adultes';
+  const ROWS = [
+    A({ id: 'short', lastName: 'Aguirre', firstName: 'Julien' }),
+    A({
+      id: 'long',
+      lastName: LONG_LAST_NAME,
+      firstName: LONG_FIRST_NAME,
+      categoryId: 'c2',
+    }),
+  ];
+  async function render(accounts: AccountDto[] = ROWS) {
+    const ctx = setup(
+      vi.fn(),
+      {},
+      {
+        accounts,
+        categories: [...CATEGORIES, CATEGORY('c2', LONG_CATEGORY)],
+      },
+    );
+    await ctx.fixture.whenStable();
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  const texts = (
+    fixture: ReturnType<typeof setup>['fixture'],
+    selector: string,
+  ) =>
+    fixture.debugElement.queryAll(
+      By.css(`[data-testid="account-row"] ${selector}`),
+    );
+
+  it('colgroup : une colonne <col> par en-tête', async () => {
+    const { el } = await render();
+    const table = el.querySelector('.accounts__table');
+    const cols = table?.querySelectorAll('colgroup > col') ?? [];
+    expect(cols).toHaveLength(table?.querySelectorAll('thead th').length ?? -1);
+    expect(cols).toHaveLength(11);
+  });
+
+  it('nom : infobulle, focus et aria-label seulement pour le nom coupé', async () => {
+    mockChipLayout();
+    const { fixture } = await render();
+    const [short, long] = texts(fixture, '.accounts__name-text');
+    expect(short.nativeElement.textContent.trim()).toBe('Aguirre');
+    expectFull(short);
+    expectCut(long, LONG_LAST_NAME);
+  });
+
+  it('nom coupé : l’alerte « Mineur sans parent relié » reste à côté', async () => {
+    mockChipLayout();
+    const { fixture } = await render([
+      A({
+        id: 'minor',
+        lastName: LONG_LAST_NAME,
+        birthDate: '2015-01-01',
+        age: 11,
+      }),
+    ]);
+    const [name] = texts(fixture, '.accounts__name-text');
+    expectCut(name, LONG_LAST_NAME);
+    const nameLine = (name.nativeElement as HTMLElement).parentElement;
+    expect(
+      nameLine?.querySelector(':scope > [data-testid="unlinked-minor"]'),
+    ).toBeTruthy();
+  });
+
+  it('prénom : infobulle, focus et aria-label seulement pour le prénom coupé', async () => {
+    mockChipLayout();
+    const { fixture } = await render();
+    const [short, long] = texts(fixture, '.accounts__first-name');
+    expect(short.nativeElement.textContent.trim()).toBe('Julien');
+    expectFull(short);
+    expectCut(long, LONG_FIRST_NAME);
+  });
+
+  it('catégorie : infobulle, focus et aria-label seulement pour la catégorie coupée', async () => {
+    mockChipLayout();
+    const { fixture } = await render();
+    const [short, long] = texts(fixture, '.accounts__category');
+    expect(short.nativeElement.textContent.trim()).toBe('Séniors');
+    expectFull(short);
+    expectCut(long, LONG_CATEGORY);
+  });
+
+  it('licence : infobulle, focus et aria-label seulement pour le numéro coupé', async () => {
+    // Wide digits: 6 fit (12 units), 12 are cut (24 units).
+    mockChipLayout().charWidth = 2;
+    const { fixture } = await render([
+      A({ id: 'short', licenceNumber: 104512 }),
+      A({ id: 'long', licenceNumber: 123456789012 }),
+    ]);
+    const [short, long] = texts(fixture, '.accounts__licence');
+    expect(short.nativeElement.textContent.trim()).toBe('104512');
+    expectFull(short);
+    expectCut(long, '123456789012');
+  });
+
+  it('sans catégorie : un tiret, sans infobulle', async () => {
+    mockChipLayout();
+    const { fixture } = await render([A({ categoryId: null })]);
+    const [none] = texts(fixture, '.accounts__category');
+    expect(none.nativeElement.textContent.trim()).toBe('—');
+    expectFull(none);
+  });
+
+  it('mesure refaite quand les noms de catégorie changent', async () => {
+    mockChipLayout();
+    const { fixture } = await render();
+    const c = fixture.componentInstance;
+    c['categories'].set([CATEGORY('c1', 'Séniors'), CATEGORY('c2', 'Loisir')]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expectFull(texts(fixture, '.accounts__category')[1]);
   });
 });

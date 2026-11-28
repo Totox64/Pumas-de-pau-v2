@@ -142,6 +142,20 @@
     } @else {
     <div class="accounts__table-wrap">
       <table class="accounts__table">
+        <!-- One <col> per column: widths in the stylesheet. -->
+        <colgroup>
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+          <col />
+        </colgroup>
         <thead>
           <tr>
             <th [attr.aria-sort]="ariaSort('lastName')">
@@ -229,7 +243,12 @@
           >
             <td>
               <div class="accounts__name">
-                {{ a.lastName }}
+                <ng-container
+                  *ngTemplateOutlet="
+                    cutLine;
+                    context: { $implicit: a.lastName, css: 'accounts__name-text' }
+                  "
+                ></ng-container>
                 <ng-container
                   *ngTemplateOutlet="unlinkedAlert; context: { $implicit: a }"
                 ></ng-container>
@@ -240,15 +259,40 @@
               @if (isSelf(a)) { <span class="accounts__tag">Vous</span> }
             </td>
             <td>
-              <div>{{ a.firstName }}</div>
+              <ng-container
+                *ngTemplateOutlet="
+                  cutLine;
+                  context: { $implicit: a.firstName, css: 'accounts__first-name' }
+                "
+              ></ng-container>
               <ng-container
                 *ngTemplateOutlet="emailLine; context: { $implicit: a }"
               ></ng-container>
             </td>
             <td>{{ a.birthDate | date: 'dd/MM/yyyy' }}</td>
             <td class="accounts__num">{{ a.age }}</td>
-            <td class="accounts__num">{{ a.licenceNumber ?? '—' }}</td>
-            <td>{{ a.categoryId ? categoryName()[a.categoryId] : '—' }}</td>
+            <td class="accounts__num">
+              <ng-container
+                *ngTemplateOutlet="
+                  cutLine;
+                  context: {
+                    $implicit: a.licenceNumber ?? '—',
+                    css: 'accounts__licence'
+                  }
+                "
+              ></ng-container>
+            </td>
+            <td>
+              <ng-container
+                *ngTemplateOutlet="
+                  cutLine;
+                  context: {
+                    $implicit: a.categoryId ? categoryName()[a.categoryId] : '—',
+                    css: 'accounts__category'
+                  }
+                "
+              ></ng-container>
+            </td>
             <td>
               <ng-container
                 *ngTemplateOutlet="teamChips; context: { $implicit: a.teamIds }"
@@ -295,17 +339,16 @@
 <ng-template #teamChips let-ids>
   @if (ids.length === 0) { — } @else {
   <span class="accounts__chips"
-    >@for (t of ids; track t) { @let name = resolveTeamName(t);
-    <span
-      #teamChip
-      class="accounts__chip accounts__chip--team"
-      [matTooltip]="name"
-      [matTooltipDisabled]="!cutTexts().has(teamChip)"
-      [attr.tabindex]="cutTexts().has(teamChip) ? 0 : null"
-      [attr.role]="cutTexts().has(teamChip) ? 'img' : null"
-      [attr.aria-label]="cutTexts().has(teamChip) ? name : null"
-      >{{ name }}</span
-    >
+    >@for (t of ids; track t) {
+    <ng-container
+      *ngTemplateOutlet="
+        cutLine;
+        context: {
+          $implicit: resolveTeamName(t),
+          css: 'accounts__chip accounts__chip--team'
+        }
+      "
+    ></ng-container>
     }</span
   >
   }
@@ -378,17 +421,28 @@
     <mat-icon aria-hidden="true">no_accounts</mat-icon>Sans accès
   </div>
   } @else {
-  <div
-    #email
-    class="accounts__email"
-    [matTooltip]="a.email"
-    [matTooltipDisabled]="!cutTexts().has(email)"
-    matTooltipTouchGestures="off"
-    [attr.tabindex]="cutTexts().has(email) ? 0 : null"
-    [attr.role]="cutTexts().has(email) ? 'img' : null"
-    [attr.aria-label]="cutTexts().has(email) ? a.email : null"
-  >
-    {{ a.email }}
-  </div>
+  <ng-container
+    *ngTemplateOutlet="
+      cutLine;
+      context: { $implicit: a.email, css: 'accounts__email' }
+    "
+  ></ng-container>
   }
+</ng-template>
+
+<!-- One-line text cut by "…" at its box width: the full text in a tooltip,
+  a tab stop and an aria-label only once cut (`cutTexts`). -->
+<ng-template #cutLine let-text let-css="css">
+  <span
+    #cutText
+    class="accounts__cut"
+    [class]="css"
+    [matTooltip]="text"
+    [matTooltipDisabled]="!cutTexts().has(cutText)"
+    matTooltipTouchGestures="off"
+    [attr.tabindex]="cutTexts().has(cutText) ? 0 : null"
+    [attr.role]="cutTexts().has(cutText) ? 'img' : null"
+    [attr.aria-label]="cutTexts().has(cutText) ? text : null"
+    >{{ text }}</span
+  >
 </ng-template>

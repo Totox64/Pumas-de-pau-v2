@@ -152,8 +152,7 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   colonne avec repli sur le nom).
 - `pages/accounts/` : la page `Accounts` (route `/comptes`, `canActivate:
   [roleGuard('bureau-admin')]`) affiche un tableau à partir de 1200 px
-  (cellules à 12 px de marge horizontale pour tenir dans la largeur `wide`
-  d'`app-page`, 1180 px, DT-041) et **cartes** en dessous, en grille
+  et des **cartes** en dessous, en grille
   auto-remplie de colonnes d'au moins 340 px (`BreakpointObserver`), avec
   recherche, chips de filtre par rôle et tri par en-tête cliquable (inversion du sens au
   second clic sur la même colonne, flèche de sens et `aria-sort` sur
@@ -174,7 +173,8 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   mesure dans un `afterRenderEffect` et re-mesure quand la liste affichée change,
   quand la police web arrive et au redimensionnement de la fenêtre (les
   pastilles inutilisées restent rendues, hors flux et invisibles, pour rester
-  mesurables). La zone des rôles du tableau est large de 160 px. L'en-tête
+  mesurables). La zone des rôles suit la largeur de sa colonne (184 px, soit 160 px de
+  contenu). L'en-tête
   est un `app-page` (DT-041, voir [`theme-club.md`](theme-club.md)) : fil
   d'Ariane « Bureau admin », recherche dans les actions de l'en-tête. Le paramètre d'URL
   `?filtre=` présélectionne le chip de filtre : lu **une seule fois** au
@@ -192,28 +192,44 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   compris après une reconnexion (retour à la page demandée, voir
   [`identite-et-droits.md`](identite-et-droits.md)). Un compte
   **sans accès** affiche « Sans accès » (icône `no_accounts`) à la place de
-  l'email. L'**email** (sous le prénom dans le tableau, sous le nom dans les
-  cartes) tient sur **une ligne** et se termine par « … » s'il ne tient pas :
-  borné à 175 px dans le tableau (qui tient ainsi dans les 1180 px de la page
-  dès 1200 px, colonne Actions et bouton de modification visibles sans défilement
-  horizontal), coupé à la largeur disponible dans les cartes, à côté du bouton
-  Modifier (la carte ne s'élargit pas avec un long email). **Seulement** quand
-  il est coupé, il porte une infobulle (`matTooltip`) avec l'adresse complète,
-  un arrêt de tabulation (`tabindex="0"`) pour l'afficher au clavier et un
-  `aria-label` égal à l'adresse (`role="img"`), comme les pastilles d'équipes
-  coupées du tableau ; un email court s'affiche normalement, sans infobulle ni
-  arrêt de tabulation. Sur tactile, cette infobulle est inactive
+  l'email. Le **tableau** est en `table-layout: fixed`, à 100 % du cadre
+  `wide` d'`app-page` (1180 px, DT-041), sans `min-width` : il ne déborde pas
+  horizontalement, colonne Actions et bouton Modifier toujours visibles. Les
+  largeurs sont celles des `<col>` d'un `<colgroup>`, fixées dans la feuille
+  de style (marges de cellule de 12 px comprises) :
+  Nom 128, Naissance 96, Âge 50, Licence 80, Catégorie 90, Équipes coachées
+  109, Équipes jouées 109, Rôles 184, Diplômes 105, Actions 78 ; Prénom (avec
+  l'email) prend le reste, soit 122 px sur un écran de 1200 px et 149 px dans
+  le cadre complet. C'est la colonne qui borne le contenu : un en-tête trié
+  qui ne tient pas sur une ligne passe sa flèche sous le libellé. Une pastille
+  de diplôme ne se coupe pas (« UC Règles » tient sur une ligne).
+  Les textes **sur une ligne** d'une cellule (nom, prénom, email, licence,
+  catégorie, pastilles d'équipe) se terminent par « … » à la largeur de la colonne ; dans
+  les cartes, l'email se coupe à la largeur disponible, à côté du bouton
+  Modifier (la carte ne s'élargit pas avec un long email). L'**email** se
+  place sous le prénom dans le tableau, sous le nom dans les cartes. **Seulement**
+  quand un de ces textes est coupé, il porte une infobulle (`matTooltip`) avec
+  le texte complet, un arrêt de tabulation (`tabindex="0"`) pour l'afficher au
+  clavier et un `aria-label` égal au texte (`role="img"`) ; un texte qui tient
+  s'affiche normalement, sans infobulle ni arrêt de tabulation. Au clavier,
+  une ligne peut donc compter plusieurs arrêts avant le bouton Modifier
+  (compromis assumé : c'est la seule façon de lire un texte coupé sans
+  souris). Tous passent par le gabarit commun `#cutLine`. Sur tactile, l'infobulle est inactive
   (`matTooltipTouchGestures="off"`, sinon Material pose en ligne
-  `touch-action: none` et `user-select: none`) : la ligne email reste
-  défilable et sélectionnable, et l'adresse complète se lit dans le
-  sous-titre de la fenêtre de modification (sauf sur son propre compte,
-  sous-titré « Votre compte »). La détection de coupe est mesurée en un seul
-  passage (`cutTexts`) pour les emails et les pastilles d'équipes, et refaite quand
-  les comptes affichés changent (ex. un email modifié), à l'arrivée des noms
-  d'équipes, de la police web et au redimensionnement de la fenêtre. Un
+  `touch-action: none` et `user-select: none`) : la ligne reste défilable et
+  sélectionnable, et l'adresse complète se lit dans le sous-titre de la fenêtre
+  de modification (sauf sur son propre compte, sous-titré « Votre compte ») ;
+  nom, prénom, licence, catégorie et équipes coupés se lisent dans les champs
+  de cette même fenêtre.
+  La détection de coupe est mesurée en un seul passage (`cutTexts`) pour tous
+  ces textes, et refaite quand les comptes affichés changent (ex. un email
+  modifié), à l'arrivée des noms d'équipes et de catégories, de la police web
+  et au redimensionnement de la fenêtre. Un
   **mineur non relié** porte une icône d'alerte `link_off`
   (tableau et cartes), avec le libellé « Mineur sans parent relié » au survol
-  et pour les lecteurs d'écran. L'édition ouvre
+  et pour les lecteurs d'écran. Dans le tableau, le nom est coupé avant
+  l'alerte, qui reste sur sa ligne ; sa cible de 44 px déborde sur la fin du
+  nom et la marge de cellule pour n'occuper que la place de son icône. L'édition ouvre
   `AccountEditDialog` (formulaire réactif : identité, licence, catégorie,
   cinq cases à cocher, une par rôle ; cochés, `coach` ouvre le champ « Équipes
   coachées » et `joueur` le champ « Équipes jouées », chacune sous son rôle) ;
@@ -308,7 +324,8 @@ Codes d'erreur (`AUTH_ERROR_CODES`) :
 ## Mot de passe oublié dans la page (DF-020)
 - **Filtre et étiquette** : chip « Mot de passe oublié »
   (`?filtre=mot-de-passe-oublie`, cible de la notification push du bureau) ;
-  les comptes avec une demande en attente portent une étiquette dans la liste.
+  les comptes avec une demande en attente portent une étiquette dans la liste
+  (sur deux lignes dans le tableau).
 - **Zone « Mot de passe »** du dialogue du compte (pour un compte sans accès,
   le bouton « Créer un lien de réinitialisation » est désactivé) : une ligne d'état (demande
   en attente avec sa date, ou lien valable jusqu'à une date, en heure du club)
