@@ -264,7 +264,9 @@ compte au plus, supprimées avec le compte).
   [`notifications-push.md`](notifications-push.md)).
   `ensureHydrated()` appelle `GET /auth/me` **au plus une fois** (idempotent,
   résultat mis en cache via `shareReplay`) et résout à `null` sans jamais
-  lever en cas de `401`. `refresh()` relance `GET /auth/me` sans ce cache
+  lever en cas de `401` ; ce `401` ferme aussi les notifications encore
+  affichées (DT-065, voir [`notifications-push.md`](notifications-push.md)).
+  `refresh()` relance `GET /auth/me` sans ce cache
   (après un changement d'email sur `/profil`) : sur `401` il renvoie `null`
   (l'effacement local revient à l'intercepteur ci-dessous), une erreur
   transitoire garde l'utilisateur courant. `sessionMarker()` change à chaque

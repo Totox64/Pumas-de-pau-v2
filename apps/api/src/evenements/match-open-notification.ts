@@ -5,11 +5,15 @@ import {
   eventsUrl,
   heldLevels,
 } from '@pumas/shared-contracts';
-import type { MatchEventDto } from '@pumas/shared-contracts';
+import type { MatchEventDto, OfficialPost } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
+import { errorKind } from '../attendance/attendance-notifications';
 import { UserRepository } from '../auth/users';
 import { EffectiveDiplomas } from '../officials/effective-diplomas';
-import { sendPush, type PushNotification } from '../push/send';
+import { officialAnswerActions } from '../push/answer-actions';
+import { answerKey } from '../push/answer-token';
+import { enqueuePersonalDeliveries } from '../push/outbox';
+import { drainOutbox, type PushNotification } from '../push/send';
 
 /**
  * Push emitter (DF-010): the officials facet of a match was just validated,
@@ -49,6 +53,13 @@ export function matchOpenNotification(
   };
 }
 
+/** An eligible official; `post` is set when they are eligible on exactly one. */
+interface Recipient {
+  id: string;
+  generation: number;
+  post: OfficialPost | null;
+}
+
 export async function notifyEligibleOfficialsOfOpenMatch(
   env: Bindings,
   event: MatchEventDto,
@@ -59,19 +70,28 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   const requested = OFFICIAL_POSTS.some((p) => event.officials[p].count > 0);
   if (!requested || event.startsAt <= now) return;
 
-  let recipients: string[];
+  // Each recipient with the single post they are eligible on, if exactly one.
+  let recipients: Recipient[];
   try {
     const effective = await EffectiveDiplomas.load(env.DB, now.slice(0, 10));
-    recipients = (await new UserRepository(env.DB).listOfficials())
-      .filter(
-        (u) =>
-          u.id !== excludeUserId &&
-          eligiblePosts(
-            heldLevels(effective.codes(u.diplomas)),
-            event.officials,
-          ).length > 0,
-      )
-      .map((u) => u.id);
+    recipients = (await new UserRepository(env.DB).listOfficials()).flatMap(
+      (u) => {
+        if (u.id === excludeUserId) return [];
+        const posts = eligiblePosts(
+          heldLevels(effective.codes(u.diplomas)),
+          event.officials,
+        );
+        return posts.length === 0
+          ? []
+          : [
+              {
+                id: u.id,
+                generation: u.sessionGeneration,
+                post: posts.length === 1 ? posts[0] : null,
+              },
+            ];
+      },
+    );
   } catch (cause) {
     console.error('push-match-a-pourvoir: destinataires illisibles', cause);
     return;
@@ -79,8 +99,48 @@ export async function notifyEligibleOfficialsOfOpenMatch(
   if (recipients.length === 0) return;
 
   try {
-    await sendPush(env, recipients, matchOpenNotification(event, teamName));
+    const notification = matchOpenNotification(event, teamName);
+    const items = await withAnswerButtons(env, event, recipients, notification);
+    const enqueued = await enqueuePersonalDeliveries(env.DB, items, new Date());
+    if (enqueued > 0) await drainOutbox(env);
   } catch (cause) {
-    console.error('push-match-a-pourvoir: envoi en échec', cause);
+    console.error('push-match-a-pourvoir: envoi en échec', errorKind(cause));
+  }
+}
+
+/**
+ * The notification of each recipient, with Présent (post) / Absent buttons
+ * signed for those eligible on a single post. A failure here only drops the
+ * buttons: the notifications still leave, without actions.
+ */
+async function withAnswerButtons(
+  env: Bindings,
+  event: MatchEventDto,
+  recipients: readonly Recipient[],
+  notification: PushNotification,
+): Promise<{ userId: string; notification: PushNotification }[]> {
+  const plain = recipients.map((r) => ({ userId: r.id, notification }));
+  try {
+    if (recipients.every((r) => r.post === null)) return plain;
+    const key = await answerKey(env.SESSION_SECRET);
+    return await Promise.all(
+      recipients.map(async ({ id, generation, post }) => {
+        if (post === null) return { userId: id, notification };
+        const actions = await officialAnswerActions(key, {
+          eventId: event.id,
+          startsAt: event.startsAt,
+          recipientId: id,
+          generation,
+          post,
+        });
+        return { userId: id, notification: { ...notification, actions } };
+      }),
+    );
+  } catch (cause) {
+    console.error(
+      'push-match-a-pourvoir: boutons de réponse impossibles',
+      errorKind(cause),
+    );
+    return plain;
   }
 }

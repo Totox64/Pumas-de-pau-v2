@@ -19,6 +19,14 @@ export interface PushNotification {
   readonly title: string;
   readonly body: string;
   readonly url?: string;
+  /** At most two buttons; each one posts to `url` without opening the app. */
+  readonly actions?: readonly PushAction[];
+}
+
+export interface PushAction {
+  readonly action: string;
+  readonly title: string;
+  readonly url: string;
 }
 
 /**
@@ -71,26 +79,38 @@ function errorWithoutEndpoint(cause: unknown, endpoint: string): string {
   return text.split(endpoint).join(pushServiceOrigin(endpoint));
 }
 
-/** ngsw payload: display and click handled by ngsw-worker.js. */
+/** ngsw payload: display and click handled by ngsw-worker.js. Buttons are
+ * `sendRequest` actions; the body click keeps navigating to `url`. */
 function ngswPayload(notification: PushNotification): string {
+  const actions = notification.actions ?? [];
+  const onActionClick = {
+    ...(notification.url
+      ? {
+          default: {
+            operation: 'navigateLastFocusedOrOpen',
+            url: notification.url,
+          },
+        }
+      : {}),
+    ...Object.fromEntries(
+      actions.map(({ action, url }) => [
+        action,
+        { operation: 'sendRequest', url },
+      ]),
+    ),
+  };
   return JSON.stringify({
     notification: {
       title: notification.title,
       body: notification.body,
       icon: ICON,
       badge: BADGE,
+      ...(actions.length > 0
+        ? { actions: actions.map(({ action, title }) => ({ action, title })) }
+        : {}),
       data: {
         type: notification.type,
-        ...(notification.url
-          ? {
-              onActionClick: {
-                default: {
-                  operation: 'navigateLastFocusedOrOpen',
-                  url: notification.url,
-                },
-              },
-            }
-          : {}),
+        ...(Object.keys(onActionClick).length > 0 ? { onActionClick } : {}),
       },
     },
   });

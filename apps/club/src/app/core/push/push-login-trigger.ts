@@ -2,6 +2,10 @@ import { Injectable, InjectionToken, Injector, inject } from '@angular/core';
 import { SwPush } from '@angular/service-worker';
 import { InstallationService } from '../pwa/installation.service';
 import {
+  CLOSE_DISPLAYED_NOTIFICATIONS,
+  closeQuietly,
+} from './displayed-notifications';
+import {
   isManuallyDisabled,
   markAutoPromptOffered,
   wasAutoPromptOffered,
@@ -66,10 +70,13 @@ export class PushLoginTrigger {
   private readonly swPush = inject(SwPush, { optional: true });
   private readonly installation = inject(InstallationService);
   private readonly injector = inject(Injector);
-  // Optional too (tests): without the chunk loader, no action at all.
+  // Optional too (tests): without the chunk loader, no push action.
   private readonly loadChunk = inject(LOAD_PUSH_AUTO_ENABLE, {
     optional: true,
   });
+  private readonly closeDisplayedNotifications = inject(
+    CLOSE_DISPLAYED_NOTIFICATIONS,
+  );
 
   /**
    * Never throws, never awaited. pushAvailable = SwPush.isEnabled &&
@@ -78,9 +85,17 @@ export class PushLoginTrigger {
    * synchronously (a non-promise result ends the attempt silently; a throw
    * is handed over as a rejected answer), then the chunk's
    * handlePromptAnswer. 'register': the chunk's
-   * registerSilently. No chunk loader provided: no action.
+   * registerSilently. No chunk loader provided: no push action. Then closes
+   * the notifications still displayed (best effort): those of a previous
+   * account whose session expired while the app was closed would otherwise
+   * stay answerable on its behalf (DT-065).
    */
   onLoginSucceeded(): void {
+    this.decidePush();
+    closeQuietly(this.closeDisplayedNotifications);
+  }
+
+  private decidePush(): void {
     const loadChunk = this.loadChunk;
     if (!loadChunk) return;
     try {

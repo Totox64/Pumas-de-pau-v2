@@ -86,7 +86,7 @@ courant**, pas l'historique du raisonnement.
 - **Impact** : modèle relationnel centralisé (pas de silos) ; quotas confortables.
 
 ### [DT-005] Authentification maison sur Hono/D1
-- 2026-08-09 · actée (révisée 2026-11-14) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062
+- 2026-08-09 · actée (révisée 2026-11-27) · liens : DF-001, DT-004, DT-006, DT-012, DT-032, DT-046, DT-048, DT-059, DT-062, DT-065
 - **Décision** : auth implémentée dans le Worker. Email et mot de passe sont facultatifs, tout ou
   rien (DT-062) : un compte sans accès ne se connecte pas. **Auto-inscription avec identité
   obligatoire** (prénom, nom, date de naissance), compte créé **sans rôle** ; le `bureau-admin`
@@ -94,8 +94,9 @@ courant**, pas l'historique du raisonnement.
   cookie signé + KV ; chaque requête authentifiée compare la session à `users.session_generation`
   (copiée au login, 0 sans génération) : périmée ⇒ clé KV supprimée et 401, cookie gardé ; compte
   absent ⇒ 401, cookie effacé. Le mot de passe se change par `/profil` (DT-046) ou par un lien de
-  réinitialisation (DT-059), les deux incrémentant `users.session_generation`. Volumétrie ~10
-  connexions/jour (une lecture D1 par requête portant une session).
+  réinitialisation (DT-059), les deux incrémentant `users.session_generation`, qui révoque aussi
+  les liens de réponse signés des notifications (DT-065). Volumétrie ~10 connexions/jour (une
+  lecture D1 par requête portant une session).
 - **Pourquoi** : Cloudflare Access est plafonné (~50 users) et pensé pour du gating interne ; un
   provider externe ajoute une dépendance et un risque hors-UE.
 - **Écarté** : Cloudflare Access ; provider d'auth externe.
@@ -648,13 +649,13 @@ courant**, pas l'historique du raisonnement.
   l'événement est consommé : seul un rechargement peut le réobtenir.
 
 ### [DT-038] Socle Web Push
-- 2026-09-25 · actée (révisée 2026-11-14) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DF-008 · arbitrage humain
+- 2026-09-25 · actée (révisée 2026-11-27) · liens : DT-002, DT-004, DT-006, DT-009, DT-013, DT-022, DT-042, DT-043, DT-065, DF-008 · arbitrage humain
 - **Décision** : émission via `@block65/webcrypto-web-push` (WebCrypto pur, auditée) ;
   clés VAPID par env (privée en secret Worker, publique en `[env.*.vars]`) ; payload
-  ngsw, pas de service worker custom. Émission par la file `push_outbox` (DT-043),
-  TTL 24 h ; `sendPush` ne rejette jamais. D1 `push_subscriptions` : 10 abonnements par
-  compte (le plus ancien évincé), purge en cascade et sur 404/410, jamais sur 403
-  (rotation de paire = purge manuelle). Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
+  ngsw (jusqu'à deux boutons `sendRequest`, DT-065), pas de service worker custom. Émission
+  par la file `push_outbox` (DT-043), TTL 24 h ; `sendPush` ne rejette jamais. D1
+  `push_subscriptions` : 10 abonnements par compte (le plus ancien évincé), purge en cascade
+  et sur 404/410, jamais sur 403. Anti-SSRF : endpoint limité à FCM, Mozilla, WNS
   et Apple (sous-domaine sur frontière de point), 2048 caractères, clés aux tailles
   exactes, aucune redirection suivie. Auto-test : 1 envoi par compte / 10 s (KV `CACHE`).
   Logs sans endpoint complet (DT-006). Front : permission demandée à la réponse de connexion,
@@ -662,9 +663,9 @@ courant**, pas l'historique du raisonnement.
   encore, sinon repli) ; SW attendu 60 s, abonnement borné à 15 s ; marqueurs en `localStorage`.
 - **Pourquoi** : free tier, Worker unique, aucun relais vers des hôtes arbitraires.
 - **Écarté** : Queues (plan payant, DT-002) ; service worker custom (perd ngsw, DT-009) ;
-  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal
-  posée = table vidée) ; refus de réassigner un endpoint connu (casse le navigateur
-  partagé ; risque accepté : déni silencieux si un endpoint fuite).
+  libs dépendant de Node ; auto-test en KV `SESSIONS` ou D1 ; purge sur 403 (clé mal posée =
+  table vidée ; rotation de paire = purge manuelle) ; refus de réassigner un endpoint connu
+  (casse le navigateur partagé ; risque accepté : déni silencieux si un endpoint fuite).
 - **Impact** : nouveau push service = liste à étendre ; `/notifications` et l'activation
   automatique lazy (DT-022) ; après rotation, appareils muets jusqu'à leur auto-test.
 
@@ -1193,6 +1194,29 @@ courant**, pas l'historique du raisonnement.
   les lignes des évènements non figés ou à venir ; changer le modèle d'invitation touche la passe et le contrat.
   Les présences reposent sur les comptes (`joueur` + équipes jouées) ; les fiches joueurs du
   référentiel restent un effectif distinct, sans lien.
+
+---
+
+### [DT-065] Réponse depuis la notification : lien signé sans état
+- 2026-11-27 · actée · liens : DF-008, DF-010, DF-022, DT-005, DT-006, DT-038, DT-043 · arbitrage humain
+- **Décision** : une notification de présence ou de match à pourvoir porte au plus deux boutons ngsw
+  `sendRequest` vers `GET /api/notifications/reponse/:token`, route publique (cookie ignoré). Le jeton
+  `<charge>.<signature>` est signé en HMAC-SHA-256, clé dérivée de `SESSION_SECRET` par HKDF ; il
+  porte le destinataire, l'évènement, l'invité ou le poste, la réponse, la génération de session et une
+  expiration (début de l'évènement + 31 jours). Sans état : les droits du destinataire sont relus en
+  D1 au toucher, par la logique des routes de réponse de l'application (`attendance/invitee-answer.ts`,
+  `evenements/official-answer.ts`). Réponse 204 sans corps ; refus en statut seul (403, 404, 409, 405
+  pour HEAD) ; `Cache-Control: no-store` toujours. Boutons seulement si la notification vise un
+  évènement et une réponse possible ; si leur construction échoue, elle part sans bouton. La
+  déconnexion, la connexion et un 401 à l'hydratation ferment les notifications affichées.
+- **Pourquoi** : un geste au lieu de quatre, et la réponse arrive sur le bon compte (appareil partagé).
+- **Écarté** : session du navigateur (expirée, compte partagé, GET à effet sous cookie `SameSite=Lax`) ;
+  service worker maison (DT-038) ; jeton en D1 (rien à révoquer, la génération de session suffit).
+- **Impact** : le jeton voyage dans l'URL : la journalisation des requêtes Cloudflare (Workers Logs,
+  Logpush, tail) l'enregistrerait, à traiter avant toute observabilité ; une rotation de `SESSION_SECRET`
+  rend les liens caducs ; contenu des notifications propre à chaque destinataire ; pas de bouton sur
+  iOS/Safari ; limite : sur appareil partagé, après une session expirée sans changement de génération,
+  ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
 ---
 

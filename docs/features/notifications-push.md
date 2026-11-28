@@ -12,7 +12,9 @@ passe oublié » (vers les `bureau-admin`),
 (convocation, relance, évènement modifié, convocation retirée, évènement annulé :
 vers les invités ou leurs parents ; désistement : vers les coachs de l'équipe),
 dont les avis simultanés d'un même destinataire sont **regroupés** en une seule
-notification.
+notification. Une notification de convocation, de relance ou de match à pourvoir
+peut porter deux **boutons de réponse** (« Présent » / « Absent ») qui répondent
+en arrière-plan, sans ouvrir l'application (DT-065).
 
 ## Pourquoi
 Poser le canal (activation à la connexion, désabonnement, garde-fou RGPD) pour que les émetteurs
@@ -153,7 +155,12 @@ Firefox et Safari n'ouvrent la fenêtre native que pendant l'activation
 utilisateur transitoire qui suit le clic, donc seulement si la réponse arrive
 assez vite ; sinon (notamment Safari/iOS) seul le message de repli s'applique.
 Le déclencheur ne rejette jamais, n'est jamais
-attendu et ne bloque jamais la connexion.
+attendu et ne bloque jamais la connexion. Après cette décision, il ferme les
+notifications encore affichées (`CLOSE_DISPLAYED_NOTIFICATIONS`, best effort) :
+celles d'un compte précédent dont la session a expiré app fermée resteraient
+sinon actionnables en son nom (DT-065). `Login` est aujourd'hui le seul chemin
+qui ouvre une session : tout autre chemin de connexion doit aussi appeler
+`onLoginSucceeded()`.
 
 Décision (`decideLoginPushAction`), lignes évaluées dans l'ordre :
 
@@ -220,11 +227,17 @@ encore l'avoir reçu), appelle
 étape bornée à 3 s (`UNSUBSCRIBE_TIMEOUT_MS`) et **best effort** : une absence
 d'abonnement, un serveur injoignable ou un service worker non prêt ne bloque
 jamais la déconnexion (chaque étape est dans son propre `try/catch`, aucune
-n'est rejouée). `PushService` est chargé par `import()` dynamique depuis
+n'est rejouée). En parallèle, elle ferme les notifications encore affichées
+par le service worker de la page (`CLOSE_DISPLAYED_NOTIFICATIONS`,
+`displayed-notifications.ts` : `getRegistration()` puis `getNotifications()`),
+bornée elle aussi à 3 s :
+leurs boutons de réponse agissent au nom du compte qui part (DT-065).
+`PushService` est chargé par `import()` dynamique depuis
 `AuthService` (résolu via `Injector`, jamais en champ) pour rester dans le
 chunk lazy de `/notifications`, hors du bundle initial (DT-022), et pour ne
 créer aucune dépendance statique d'`AuthService` vers `PushService` (pas de
-cycle, `PushService` ne dépend pas d'`AuthService`). Si le `DELETE` échoue,
+cycle, `PushService` ne dépend pas d'`AuthService`) ; `AuthService` n'importe
+statiquement que le module feuille `displayed-notifications.ts`. Si le `DELETE` échoue,
 l'abonnement orphelin sera purgé au premier envoi (`404`/`410` du push
 service une fois le navigateur effectivement désabonné).
 
@@ -252,7 +265,9 @@ n'a rien à envoyer : `clearLocalSession()` efface l'état local tout de suite,
 puis lance `PushService.unsubscribeLocally()` **sans l'attendre** — qui annule
 l'activation en cours puis fait un
 `SwPush.unsubscribe()` seul, sans `DELETE` (qui répondrait `401`), qui ne
-rejette jamais (SW inactif ou déjà désabonné). La ligne D1 laissée orpheline
+rejette jamais (SW inactif ou déjà désabonné). Elle ferme aussi les
+notifications affichées (bornée à 3 s) : une session expirée laisse leurs
+liens de réponse valides (DT-065). La ligne D1 laissée orpheline
 est purgée par le nettoyage `404`/`410` habituel (§ Service d'émission) au
 premier envoi suivant, comme pour un `DELETE` de déconnexion normale qui
 aurait échoué.
@@ -370,7 +385,8 @@ ne contiennent jamais la clé (elle peut porter un identifiant de compte).
 ### Service d'émission — le contrat pour les émetteurs (`apps/api/src/push/send.ts`)
 ```
 sendPush(env: Bindings, userIds: readonly string[], notification: PushNotification): Promise<void>
-PushNotification { type: string; title: string; body: string; url?: string }
+PushNotification { type: string; title: string; body: string; url?: string; actions?: PushAction[] }
+PushAction { action: string; title: string; url: string }
 ```
 C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) :
 - `userIds` sont **résolus par l'appelant** (le service ne fait aucune
@@ -391,7 +407,7 @@ C'est **le seul point d'entrée à utiliser par un émetteur métier** (DF-008) 
   de réponse HTTP.
 - Contenu chiffré de bout en bout (RFC 8291) avant transit ; payload au
   format `ngsw` (`notification.title/body/icon/badge/data`, avec
-  `onActionClick` si `url` est fourni) — affichage et clic gérés entièrement
+  `onActionClick` si `url` ou des `actions` sont fournis) — affichage et clic gérés entièrement
   par `ngsw-worker.js`, aucun service worker custom. `icon` est le logo
   couleur du corps de la notification ; `badge` (`/icons/badge-96x96.png`,
   blason blanc sur fond transparent) est l'icône de la barre d'état Android,
@@ -555,7 +571,11 @@ destinataires exclus de l'appelant) :
   éligibles sur au moins un poste demandé (`eligiblePosts`, calculé sur les
   diplômes non périmés), hors appelant ;
   pas de fenêtre anti-rafale (groupe restreint par diplôme, validation match
-  par match). Pas de re-notification quand le besoin est modifié ensuite.
+  par match). Pas de re-notification quand le besoin est modifié ensuite. Un
+  officiel éligible sur un seul poste reçoit les boutons « Présent (poste) » /
+  « Absent » (voir « Boutons de réponse » plus bas) ; le contenu étant propre à
+  chaque destinataire, le dépôt passe par `enqueuePersonalDeliveries` et non par
+  `sendPush`.
 Les URL sont construites par `eventsUrl` (`libs/shared-contracts/src/lib/events.ts`) ;
 voir [`evenements.md`](evenements.md) pour les liens profonds côté écran.
 
@@ -602,6 +622,71 @@ touche au socle :
   évènements déjà lancés de ces équipes.
 - Les envois ne rejettent jamais et ne loggent que la classe de l'erreur, jamais
   un identifiant de compte ou d'évènement.
+
+### Boutons de réponse (DT-065, `apps/api/src/push/answer-actions.ts`, `answer-token.ts`)
+Une `PushNotification` peut porter `actions` : **au plus deux** boutons
+`{ action, title, url }`. Le payload ngsw les déclare dans `notification.actions`
+et, dans `data.onActionClick`, comme opération `sendRequest` vers `url` ; le clic
+sur le corps garde son `navigateLastFocusedOrOpen` (clé `default`, nom réservé :
+un bouton ne peut pas le porter). Toucher un bouton ferme la notification et
+envoie la requête en arrière-plan : l'application ne s'ouvre pas et rien ne
+s'affiche. Un payload d'outbox dont les `actions` sont invalides (plus de deux,
+champ manquant, nom `default`) est écarté au vidage. iOS/Safari n'affiche pas de
+boutons : la notification y reste cliquable seulement sur son corps.
+
+- **Quand** : seulement si la réponse est sans ambiguïté. Convocation et Relance,
+  non regroupées ou regroupées réduites à un seul évènement, quand le destinataire
+  ne répond que pour **un seul invité actuel** de l'évènement (lui-même, ou un
+  seul enfant sans accès parmi ses enfants invités) ; Match à pourvoir quand
+  l'officiel n'est éligible que sur **un poste**. Les autres notifications
+  (modifié, retirée, annulée, désistement, regroupées) n'ont pas de bouton.
+  Libellés fixes : « Présent » / « Absent », ou « Présent (arbitre) » /
+  « Présent (scoreur) » puis « Absent ». Le texte de la notification ne change pas.
+- **Jeton** : chaque bouton porte l'URL `/api/notifications/reponse/<jeton>`. Le
+  jeton `<charge>.<signature>` est signé en HMAC-SHA-256 (clé dérivée de
+  `SESSION_SECRET` par HKDF, `answerKey`, distincte de toute signature de
+  cookie ; secret vide refusé) et porte le destinataire, l'évènement, l'invité
+  ou le poste, la réponse, la génération de session du destinataire et un jour
+  limite (début de l'évènement + 31 jours, `ANSWER_LINK_GRACE_DAYS`). Aucun état
+  en D1 : la génération de session (DT-005) révoque les liens en attente quand le
+  compte change de mot de passe, d'e-mail ou perd son accès ; une rotation de
+  `SESSION_SECRET` les rend caducs.
+- **Construction** : l'émetteur ajoute les boutons au moment du dépôt, par
+  destinataire (`withAnswerButtons` dans `attendance-notifications.ts` et
+  `match-open-notification.ts`) : deux lectures de plus au plus pour les
+  présences (listes d'invités, générations de session), aucune pour Match à
+  pourvoir (générations lues avec les destinataires). Si la construction échoue,
+  la notification part sans bouton. La déconnexion, même forcée, la connexion
+  et l'ouverture de l'app sans session (`AuthService.ensureHydrated()` sur un
+  401, pas sur une erreur réseau) ferment les notifications encore affichées
+  sur l'appareil (§ Désabonnement à la déconnexion, § Activation à la
+  connexion). Limite : si la session du destinataire a expiré sans changement
+  de génération, l'appareil reste abonné à son compte (un 401 à l'hydratation
+  ferme les notifications affichées mais ne désabonne pas) : ses notifications,
+  affichées ou à venir, restent actionnables depuis le plateau système tant que
+  personne ne se reconnecte sur l'appareil et que le lien n'a pas expiré.
+- **Le jeton voyage dans le chemin de l'URL** : activer des journaux de requêtes
+  Cloudflare (Workers Logs, Logpush, tail) l'enregistrerait ; à traiter avant
+  toute observabilité. Le contenu d'une notification est propre à chaque
+  destinataire : le payload de l'outbox n'est plus commun (le Match à pourvoir
+  passe par `enqueuePersonalDeliveries`).
+
+### Route publique de réponse (`apps/api/src/routes/notification-answers.ts`)
+`GET /api/notifications/reponse/:token`, **sans session** : le cookie est ignoré,
+le jeton authentifie le destinataire, jamais le navigateur (appareil partagé,
+site tiers). Au toucher : vérification de la signature et de l'expiration, relecture
+du compte en D1 (existence, accès, génération de session), reconstruction de ses
+droits actuels (`resolveAccess`), puis **mêmes règles que la réponse dans
+l'application** : `applyInviteeAnswer` (`attendance/invitee-answer.ts`, partagé
+avec `PUT /events/:id/presences/reponse`) et `applyOfficialAnswer`
+(`evenements/official-answer.ts`, partagé avec
+`PUT /events/:id/officiels/reponse`). Réponse **sans corps** : `204` si la réponse
+est enregistrée ; sinon un statut seul, `403` (jeton invalide, expiré, révoqué,
+droit refusé, inéligible), `404` (évènement introuvable ou invisible), `409`
+(réponse impossible : évènement commencé ou verrouillé, volet non validé…), `405`
+pour `HEAD` (seul le GET du service worker écrit). `Cache-Control: no-store` sur
+toutes les réponses ; le jeton n'est jamais loggé. Un passage de présent à absent
+déclenche le désistement comme dans l'application.
 
 ### Règle de contenu (DF-006/DF-008)
 Jamais de nominatif de mineur dans `title`/`body` d'une `PushNotification` —
@@ -707,8 +792,15 @@ DT-003, au même titre que `SESSION_SECRET`).
   (`officiel-admin`) et « Match à pourvoir » (officiels éligibles), ces deux
   derniers étant ceux de DF-010, et les six émetteurs de présences (DF-022, voir
   [`presences.md`](presences.md)) ; tous passent
-  par la file. L'auto-test `POST /push/test` n'utilise pas la file
-  (`sendToSubscriptions`, envoi direct).
+  par la file. Les émetteurs à contenu commun déposent par `sendPush`
+  (`enqueueDeliveries`) ; « Match à pourvoir » et les présences, au contenu
+  propre à chaque destinataire, par `enqueuePersonalDeliveries`. L'auto-test
+  `POST /push/test` n'utilise pas la file (`sendToSubscriptions`, envoi direct).
+- **Boutons de réponse** (DT-065) : aucun retour visible après le toucher (un
+  refus est silencieux : l'invité voit son état à la prochaine ouverture de
+  l'application) ; pas de bouton sur iOS/Safari ; un lien est valable jusqu'à 31
+  jours après le début de l'évènement mais la réponse reste refusée dès que
+  l'évènement a commencé ou que la liste est verrouillée.
 - **« Match à pourvoir » sans fenêtre anti-rafale** : un `officiel-admin` qui
   valide de nombreux matchs d'affilée envoie une notification par match aux
   éligibles ; un besoin 0 × 0 validé ne notifie personne, et un changement de
@@ -774,6 +866,7 @@ DT-003, au même titre que `SESSION_SECRET`).
   connecté (upsert par `endpoint`).
 
 ## Références
+- Décision technique : [DT-065](../decisions/decisions-techniques.md#dt-065-réponse-depuis-la-notification--lien-signé-sans-état) (réponse depuis la notification).
 - Décisions fonctionnelles :
   [DF-022](../decisions/decisions-fonctionnelles.md#df-022-présences-aux-entraînements-et-aux-matchs)
   (présences : six émetteurs) et
@@ -846,6 +939,8 @@ DT-003, au même titre que `SESSION_SECRET`).
   `unsubscribeLocally()`, `SubscriptionTimeoutError`, `SUBSCRIBE_TIMEOUT_MS`,
   `SERVICE_WORKER_CONTROL`), `apps/club/src/app/core/push/push-login-trigger.ts`
   (`PushLoginTrigger`, `LOAD_PUSH_AUTO_ENABLE`),
+  `apps/club/src/app/core/push/displayed-notifications.ts`
+  (`CLOSE_DISPLAYED_NOTIFICATIONS`, fermeture des notifications affichées),
   `apps/club/src/app/core/push/push-device-markers.ts` (marqueurs d'appareil),
   `apps/club/src/app/shared/push-prompts/` (`push-auto-enable.ts`, chunk différé ;
   `push-prompts.ts`, messages sur la snack-bar standard, DT-060),
@@ -872,4 +967,4 @@ DT-003, au même titre que `SESSION_SECRET`).
   `ios-not-installed` et le guide de déblocage).
 
 ## Dernière mise à jour
-2026-11-25
+2026-11-27

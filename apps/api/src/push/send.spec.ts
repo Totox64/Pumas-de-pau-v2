@@ -9,7 +9,11 @@ import {
 } from 'vitest';
 import type { Bindings } from '../bindings';
 import { FakeD1Database } from '../testing/fake-bindings';
-import { genererClesAbonnement, genererClesVapid } from '../testing/push-keys';
+import {
+  genererAbonnementDechiffrable,
+  genererClesAbonnement,
+  genererClesVapid,
+} from '../testing/push-keys';
 import {
   CLAIM_TIMEOUT_MS,
   OUTBOX_BATCH_SIZE,
@@ -432,6 +436,76 @@ describe('file d’envoi push : sendPush + drainOutbox', () => {
       expect(summary).toMatchObject({ claimed: 2, delivered: 1, abandoned: 1 });
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(fake.pushOutbox).toEqual([]);
+    });
+
+    describe('actions du payload', () => {
+      const actions = [
+        { action: 'present', title: 'Présent', url: '/api/x/a' },
+        { action: 'absent', title: 'Absent', url: '/api/x/b' },
+      ];
+
+      async function enqueueWithActions(value: unknown, extra = 0) {
+        const device = await genererAbonnementDechiffrable();
+        await upsertSubscription(db, {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/ngsw',
+          userId: 'u1',
+          p256dh: device.p256dh,
+          auth: device.auth,
+        });
+        for (let n = 0; n < extra; n++) {
+          await subscribe(`https://fcm.googleapis.com/fcm/send/ok${n}`, 'u1');
+        }
+        await enqueueDeliveries(db, ['u1'], notification, new Date());
+        for (const row of fake.pushOutbox) {
+          row.payload = JSON.stringify({
+            ...JSON.parse(row.payload),
+            actions: value,
+          });
+        }
+        return device;
+      }
+
+      it('actions valides : livrées avec leurs boutons', async () => {
+        const device = await enqueueWithActions(actions);
+
+        const summary = await drainOutbox(env);
+
+        expect(summary).toMatchObject({ claimed: 1, delivered: 1 });
+        const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+        const clear = JSON.parse(
+          await device.dechiffrer(init.body as Uint8Array),
+        );
+        expect(clear.notification.actions).toEqual([
+          { action: 'present', title: 'Présent' },
+          { action: 'absent', title: 'Absent' },
+        ]);
+      });
+
+      it.each([
+        ['non tableau', { action: 'present' }],
+        ['plus de 2 éléments', [...actions, actions[0]]],
+        ['élément sans url chaîne', [{ action: 'present', title: 'P' }]],
+        ['élément non objet', ['present']],
+        [
+          'identifiant default réservé',
+          [{ action: 'default', title: 'P', url: '/api/x/a' }],
+        ],
+      ])(
+        'actions %s : ligne abandonnée comme un payload illisible',
+        async (_n, value) => {
+          await enqueueWithActions(value);
+
+          const summary = await drainOutbox(env);
+
+          expect(summary).toMatchObject({
+            claimed: 1,
+            delivered: 0,
+            abandoned: 1,
+          });
+          expect(fetchMock).not.toHaveBeenCalled();
+          expect(fake.pushOutbox).toEqual([]);
+        },
+      );
     });
 
     it('les logs ne contiennent jamais l’endpoint complet', async () => {

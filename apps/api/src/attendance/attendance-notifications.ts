@@ -2,10 +2,13 @@ import { eventsUrl } from '@pumas/shared-contracts';
 import type { EventType } from '@pumas/shared-contracts';
 import type { Bindings } from '../bindings';
 import { formatMatchStart } from '../evenements/match-open-notification';
+import { presenceAnswerActions } from '../push/answer-actions';
+import { answerKey } from '../push/answer-token';
 import { enqueueDeliveries, enqueuePersonalDeliveries } from '../push/outbox';
 import { reserveKvSlot } from '../push/kv-window';
 import { drainOutbox, type PushNotification } from '../push/send';
-import type { DueEvent } from './attendance-repository';
+import { AttendanceRepository, type DueEvent } from './attendance-repository';
+import type { InviteeRecord } from './invitees';
 
 /**
  * Push emitters of the attendance feature (DF-008, DT-043). Content rule:
@@ -183,13 +186,127 @@ export async function eventRefs(
   }));
 }
 
+/** Notices that ask for an answer: the only ones that may carry buttons. */
+const ASKS_ANSWER: ReadonlySet<AttendanceNotice> = new Set([
+  'invitation',
+  'reminder',
+]);
+
+/**
+ * Invitees the recipient answers for on one event: themself when they have
+ * access, or each child without access linked to them, among all the invitees
+ * of the event. The invitees named by the notice (`notified`) are always
+ * counted: they were routed to this recipient.
+ */
+export function answerableInvitees(
+  recipientId: string,
+  invitees: readonly { userId: string; hasAccess: boolean }[],
+  parentsOf: ReadonlyMap<string, readonly string[]>,
+  notified: Iterable<string>,
+): Set<string> {
+  const answerable = new Set(notified);
+  for (const { userId, hasAccess } of invitees) {
+    const answers = hasAccess
+      ? userId === recipientId
+      : (parentsOf.get(userId) ?? []).includes(recipientId);
+    if (answers) answerable.add(userId);
+  }
+  return answerable;
+}
+
+interface RecipientItem {
+  notice: AttendanceNotice;
+  event: EventRef;
+  /** Invitees notified to the recipient by a notice asking for an answer. */
+  readonly asked: Set<string>;
+}
+
+type PersonalDelivery = { userId: string; notification: PushNotification };
+
+/**
+ * The notification of each recipient, with Présent / Absent buttons signed
+ * for them when it concerns one event, asks for an answer, and they answer
+ * for a single invitee of that event (`answerableInvitees`). One read of the
+ * session generations at most. A failure here only drops the buttons: the
+ * notifications still leave, without actions.
+ */
+async function withAnswerButtons(
+  env: Bindings,
+  perRecipient: ReadonlyMap<string, ReadonlyMap<string, RecipientItem>>,
+  listed: ReadonlyMap<string, readonly InviteeRecord[]>,
+  parents: ReadonlyMap<string, readonly string[]>,
+): Promise<PersonalDelivery[]> {
+  const plain = [...perRecipient].map(([userId, items]) => ({
+    userId,
+    notification: groupedAttendanceNotification([...items.values()]),
+  }));
+  try {
+    // Recipient -> the event and the single invitee their buttons answer for.
+    const answerFor = new Map<string, { event: EventRef; inviteeId: string }>();
+    for (const [recipientId, items] of perRecipient) {
+      if (items.size !== 1) continue;
+      const [{ notice, event, asked }] = items.values();
+      if (!ASKS_ANSWER.has(notice)) continue;
+      const answerable = answerableInvitees(
+        recipientId,
+        listed.get(event.id) ?? [],
+        parents,
+        asked,
+      );
+      if (answerable.size === 1) {
+        answerFor.set(recipientId, { event, inviteeId: [...answerable][0] });
+      }
+    }
+    if (answerFor.size === 0) return plain;
+    const [{ results }, key] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, session_generation FROM users
+         WHERE id IN (SELECT value FROM json_each(?))`,
+      )
+        .bind(JSON.stringify([...answerFor.keys()]))
+        .all<{ id: string; session_generation: number }>(),
+      answerKey(env.SESSION_SECRET),
+    ]);
+    const generations = new Map(
+      results.map((r) => [r.id, r.session_generation]),
+    );
+    return await Promise.all(
+      plain.map(async (delivery) => {
+        const target = answerFor.get(delivery.userId);
+        const generation = generations.get(delivery.userId);
+        if (target === undefined || generation === undefined) return delivery;
+        const actions = await presenceAnswerActions(key, {
+          eventId: target.event.id,
+          startsAt: target.event.startsAt,
+          recipientId: delivery.userId,
+          generation,
+          inviteeId: target.inviteeId,
+        });
+        return {
+          ...delivery,
+          notification: { ...delivery.notification, actions },
+        };
+      }),
+    );
+  } catch (cause) {
+    console.error(
+      'push-presences: boutons de réponse en échec, envoi sans boutons',
+      errorKind(cause),
+    );
+    return plain;
+  }
+}
+
 /**
  * Invitees without access are replaced by each of their parents (effective
  * link); one notification per recipient, where an event counts once (its most
  * relevant notice, `NOTICE_PRIORITY`); the actor gets none, even as a
  * parent: about every delivery, or only about `actorEventIds` when given (the
- * events their own gesture wrote). Two reads at most, one INSERT, then one
- * drain when `drain`.
+ * events their own gesture wrote). A notification about one event asking for
+ * an answer carries Présent / Absent buttons when the recipient answers for a
+ * single invitee of that event. Five statements at most whatever the number
+ * of recipients (accounts and invitee lists, parents, session generations,
+ * one INSERT), then one drain when `drain`.
  */
 export async function sendAttendanceNotifications(
   env: Bindings,
@@ -203,23 +320,36 @@ export async function sendAttendanceNotifications(
   try {
     const inviteeIds = [...new Set(deliveries.flatMap((d) => d.inviteeIds))];
     if (inviteeIds.length === 0) return;
-    const { results: accounts } = await env.DB.prepare(
-      `SELECT id, email IS NOT NULL AS has_access FROM users
-       WHERE id IN (SELECT value FROM json_each(?))`,
-    )
-      .bind(JSON.stringify(inviteeIds))
-      .all<{ id: string; has_access: number }>();
+    const askedEventIds = [
+      ...new Set(
+        deliveries
+          .filter((d) => ASKS_ANSWER.has(d.notice))
+          .map((d) => d.event.id),
+      ),
+    ];
+    const [{ results: accounts }, listed] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, email IS NOT NULL AS has_access FROM users
+         WHERE id IN (SELECT value FROM json_each(?))`,
+      )
+        .bind(JSON.stringify(inviteeIds))
+        .all<{ id: string; has_access: number }>(),
+      new AttendanceRepository(env.DB).listInvitees(askedEventIds),
+    ]);
     const hasAccess = new Map(accounts.map((a) => [a.id, a.has_access === 1]));
-    const withoutAccess = inviteeIds.filter(
-      (id) => hasAccess.get(id) === false,
+    const withoutAccess = new Set(
+      inviteeIds.filter((id) => hasAccess.get(id) === false),
     );
+    for (const invitees of listed.values()) {
+      for (const i of invitees) if (!i.hasAccess) withoutAccess.add(i.userId);
+    }
     const parents = new Map<string, string[]>();
-    if (withoutAccess.length > 0) {
+    if (withoutAccess.size > 0) {
       const { results } = await env.DB.prepare(
         `SELECT user_id, parent_id FROM user_parents
          WHERE user_id IN (SELECT value FROM json_each(?))`,
       )
-        .bind(JSON.stringify(withoutAccess))
+        .bind(JSON.stringify([...withoutAccess]))
         .all<{ user_id: string; parent_id: string }>();
       for (const r of results) {
         parents.set(r.user_id, [
@@ -229,10 +359,7 @@ export async function sendAttendanceNotifications(
       }
     }
 
-    const perRecipient = new Map<
-      string,
-      Map<string, { notice: AttendanceNotice; event: EventRef }>
-    >();
+    const perRecipient = new Map<string, Map<string, RecipientItem>>();
     for (const { notice, event, inviteeIds: ids } of deliveries) {
       const actorId =
         options.actorEventIds === undefined ||
@@ -250,25 +377,35 @@ export async function sendAttendanceNotifications(
           if (target === actorId) continue;
           // An event counts once per recipient: its most relevant notice.
           const items = perRecipient.get(target) ?? new Map();
-          const kept = items.get(event.id);
+          const kept = items.get(event.id) ?? {
+            notice,
+            event,
+            asked: new Set<string>(),
+          };
           if (
-            kept === undefined ||
             NOTICE_PRIORITY.indexOf(notice) <
-              NOTICE_PRIORITY.indexOf(kept.notice)
-          )
-            items.set(event.id, { notice, event });
+            NOTICE_PRIORITY.indexOf(kept.notice)
+          ) {
+            kept.notice = notice;
+            kept.event = event;
+          }
+          if (ASKS_ANSWER.has(notice)) kept.asked.add(id);
+          items.set(event.id, kept);
           perRecipient.set(target, items);
         }
       }
     }
     if (perRecipient.size === 0) return;
 
+    const personal = await withAnswerButtons(
+      env,
+      perRecipient,
+      listed,
+      parents,
+    );
     const enqueued = await enqueuePersonalDeliveries(
       env.DB,
-      [...perRecipient].map(([userId, items]) => ({
-        userId,
-        notification: groupedAttendanceNotification([...items.values()]),
-      })),
+      personal,
       new Date(),
     );
     if (enqueued > 0 && options.drain) await drainOutbox(env);

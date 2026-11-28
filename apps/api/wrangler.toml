@@ -80,6 +80,11 @@ HELLOASSO_API_BASE_URL = "https://api.helloasso.com"
 [triggers]
 crons = ["* * * * *"]
 
+# ── Observability: deliberately not enabled. Workers Logs, Logpush or an
+#    [observability] section would record the full request URL, and the path
+#    of GET /api/notifications/reponse/:token carries a bearer token (DT-065).
+#    Redact or drop that path before enabling any of them.
+
 # ── Bindings top-level : simulation LOCALE uniquement (wrangler dev --local).
 #    Noms de ressources sans suffixe d'env ; les ids sont des placeholders
 #    ignores en --local. Les ressources distantes reelles vivent dans les

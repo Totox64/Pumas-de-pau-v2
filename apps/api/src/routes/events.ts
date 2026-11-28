@@ -44,11 +44,11 @@ import { UserRepository } from '../auth/users';
 import {
   buildDetail,
   buildSummary,
-  callerEligiblePosts,
   canSee,
   indexOfficials,
   isEditable,
   isEligiblePresent,
+  reachesOfficials,
   seesOfficials,
   type OfficialsIndex,
 } from '../evenements/access';
@@ -79,9 +79,10 @@ import { setInvitees } from '../attendance/set-invitees';
 import { EventRepository, type MatchOfficialsSeed } from '../evenements/events';
 import { notifyEligibleOfficialsOfOpenMatch } from '../evenements/match-open-notification';
 import {
-  OfficialResponseRepository,
-  type OfficialResponseRow,
-} from '../evenements/official-responses';
+  applyOfficialAnswer,
+  type OfficialAnswerRefusal,
+} from '../evenements/official-answer';
+import { OfficialResponseRepository } from '../evenements/official-responses';
 import { notifyOfficialsAdminsOfPendingMatch } from '../evenements/pending-match-notification';
 import {
   inScope,
@@ -154,20 +155,64 @@ function seesAllTeams(access: CallerAccess): boolean {
   return access.officialsAdmin || access.official !== null;
 }
 
-/**
- * The event may be reached through an officials route: visible, and for a
- * match, with its officials facet (a pure player or parent gets the same 404
- * as for a missing event).
- */
-function reachesOfficials(
-  access: CallerAccess,
-  event: EventDto,
-  myResponse: OfficialResponseRow | undefined,
-): boolean {
-  return (
-    canSee(access, event, myResponse) &&
-    (event.type !== 'match' || seesOfficials(access, event, myResponse))
-  );
+/** The response to a refused official answer, in the order of the checks. */
+function officialAnswerRefused(
+  c: Context<AppEnv>,
+  refusal: OfficialAnswerRefusal,
+): Response {
+  switch (refusal) {
+    case 'FORBIDDEN':
+      return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel requis.');
+    case 'EVENT_NOT_FOUND':
+      return error(
+        c,
+        404,
+        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
+        'Événement introuvable.',
+      );
+    case 'NOT_A_MATCH':
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.NOT_A_MATCH,
+        'Un entraînement ne porte pas d’officiels.',
+      );
+    case 'OFFICIALS_NOT_VALIDATED':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
+        'Le besoin en officiels n’est pas encore validé.',
+      );
+    case 'VALIDATION_ERROR':
+      return error(
+        c,
+        400,
+        EVENT_ERROR_CODES.VALIDATION_ERROR,
+        'Réponse invalide.',
+      );
+    case 'MATCH_LOCKED':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.MATCH_LOCKED,
+        'La liste des officiels est arrêtée.',
+      );
+    case 'MATCH_STARTED':
+      return error(
+        c,
+        409,
+        EVENT_ERROR_CODES.MATCH_STARTED,
+        'Le match a commencé.',
+      );
+    case 'NOT_ELIGIBLE':
+      return error(
+        c,
+        403,
+        EVENT_ERROR_CODES.NOT_ELIGIBLE,
+        'Vos diplômes ne vous rendent pas éligible sur ce poste.',
+      );
+  }
 }
 
 /** Proposal for a non-owner creator: the team default, else 0 × 0 (facet pending). */
@@ -1236,82 +1281,21 @@ export const eventsRoute = new Hono<AppEnv>()
   .put('/events/:id/officiels/reponse', signedIn, async (c) => {
     const id = c.req.param('id');
     const { access, effective } = await resolveRequest(c);
-    if (!access.official)
-      return error(c, 403, AUTH_ERROR_CODES.FORBIDDEN, 'Rôle officiel requis.');
-    const events = new EventRepository(c.env.DB);
-    const responses = new OfficialResponseRepository(c.env.DB);
-    const event = await events.findById(id);
-    const own = event ? await responses.listForEvent(id) : [];
-    if (
-      !event ||
-      !reachesOfficials(
-        access,
-        event,
-        own.find((r) => r.user_id === access.userId),
-      )
-    ) {
-      return error(
-        c,
-        404,
-        EVENT_ERROR_CODES.EVENT_NOT_FOUND,
-        'Événement introuvable.',
-      );
-    }
-    if (event.type !== 'match')
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.NOT_A_MATCH,
-        'Un entraînement ne porte pas d’officiels.',
-      );
-    if (event.officialsValidatedAt === null)
-      return error(
-        c,
-        409,
-        EVENT_ERROR_CODES.OFFICIALS_NOT_VALIDATED,
-        'Le besoin en officiels n’est pas encore validé.',
-      );
-    const input = parseResponse(await readJson(c));
-    if (!input)
-      return error(
-        c,
-        400,
-        EVENT_ERROR_CODES.VALIDATION_ERROR,
-        'Réponse invalide.',
-      );
-    if (event.locked)
-      return error(
-        c,
-        409,
-        EVENT_ERROR_CODES.MATCH_LOCKED,
-        'La liste des officiels est arrêtée.',
-      );
     const now = clubNow();
-    if (event.startsAt <= now)
-      return error(
-        c,
-        409,
-        EVENT_ERROR_CODES.MATCH_STARTED,
-        'Le match a commencé.',
-      );
-    if (
-      input.response === 'present' &&
-      !callerEligiblePosts(access, event).includes(input.post)
-    ) {
-      return error(
-        c,
-        403,
-        EVENT_ERROR_CODES.NOT_ELIGIBLE,
-        'Vos diplômes ne vous rendent pas éligible sur ce poste.',
-      );
-    }
-    await responses.upsert(id, access.userId, input);
+    const outcome = await applyOfficialAnswer(
+      c.env.DB,
+      access,
+      id,
+      parseResponse(await readJson(c)),
+      now,
+    );
+    if (!outcome.ok) return officialAnswerRefused(c, outcome.refusal);
     return c.json(
       {
         officials: buildSummary(
           access,
-          event,
-          await responses.listForEvent(id),
+          outcome.event,
+          await new OfficialResponseRepository(c.env.DB).listForEvent(id),
           await loadOfficials(c.env.DB, effective),
           now,
         ),

@@ -9,6 +9,7 @@ import {
   MANUALLY_DISABLED_KEY,
   wasAutoPromptOffered,
 } from './push-device-markers';
+import { CLOSE_DISPLAYED_NOTIFICATIONS } from './displayed-notifications';
 import {
   LOAD_PUSH_AUTO_ENABLE,
   PushLoginTrigger,
@@ -107,6 +108,9 @@ function setup(options: TriggerSetup = {}) {
     handlePromptAnswer: vi.fn().mockResolvedValue(undefined),
   };
   const loadChunk = vi.fn(options.loadChunk ?? (async () => chunk));
+  const closeNotifications = vi.fn<() => Promise<void>>(() =>
+    Promise.resolve(),
+  );
 
   TestBed.configureTestingModule({
     providers: [
@@ -119,6 +123,7 @@ function setup(options: TriggerSetup = {}) {
         },
       },
       { provide: LOAD_PUSH_AUTO_ENABLE, useValue: loadChunk },
+      { provide: CLOSE_DISPLAYED_NOTIFICATIONS, useValue: closeNotifications },
     ],
   });
 
@@ -128,6 +133,7 @@ function setup(options: TriggerSetup = {}) {
     answer,
     chunk,
     loadChunk,
+    closeNotifications,
   };
 }
 
@@ -321,12 +327,69 @@ describe('PushLoginTrigger', () => {
     },
   );
 
-  it('sans chargeur du module différé fourni : rien, sans exception', () => {
+  it.each<[string, TriggerSetup]>([
+    ['fenêtre native', {}],
+    ['abonnement silencieux', { permission: 'granted' }],
+    ['push indisponible', { swEnabled: false }],
+  ])(
+    'ferme les notifications encore affichées (compte précédent, DT-065) — %s',
+    (_label, options) => {
+      const { trigger, closeNotifications } = setup(options);
+
+      trigger.onLoginSucceeded();
+
+      expect(closeNotifications).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('fenêtre native : demandée avant la fermeture des notifications', () => {
+    const { trigger, requestPermission, closeNotifications } = setup();
+    const order: string[] = [];
+    requestPermission.mockImplementation(() => {
+      order.push('permission');
+      return Promise.resolve('granted');
+    });
+    closeNotifications.mockImplementation(async () => {
+      order.push('close');
+    });
+
+    trigger.onLoginSucceeded();
+
+    expect(order).toEqual(['permission', 'close']);
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ['rejet', () => Promise.reject(new Error('SW indisponible'))],
+    [
+      'exception',
+      () => {
+        throw new Error('SW indisponible');
+      },
+    ],
+  ])(
+    'fermeture en échec (%s) : aucune exception, aucun rejet non géré',
+    async (_label, failure) => {
+      const { trigger, closeNotifications } = setup();
+      closeNotifications.mockImplementation(failure);
+
+      expect(() => trigger.onLoginSucceeded()).not.toThrow();
+      await flushPendingTasks();
+    },
+  );
+
+  it('sans chargeur du module différé fourni : aucune action push, sans exception, notifications fermées quand même', () => {
     const requestPermission = vi.fn();
     vi.stubGlobal('Notification', { permission: 'default', requestPermission });
     vi.stubGlobal('PushManager', class {});
+    const closeNotifications = vi.fn(() => Promise.resolve());
     TestBed.configureTestingModule({
-      providers: [{ provide: SwPush, useValue: { isEnabled: true } }],
+      providers: [
+        { provide: SwPush, useValue: { isEnabled: true } },
+        {
+          provide: CLOSE_DISPLAYED_NOTIFICATIONS,
+          useValue: closeNotifications,
+        },
+      ],
     });
 
     expect(() =>
@@ -334,5 +397,6 @@ describe('PushLoginTrigger', () => {
     ).not.toThrow();
     expect(requestPermission).not.toHaveBeenCalled();
     expect(wasAutoPromptOffered()).toBe(false);
+    expect(closeNotifications).toHaveBeenCalledOnce();
   });
 });

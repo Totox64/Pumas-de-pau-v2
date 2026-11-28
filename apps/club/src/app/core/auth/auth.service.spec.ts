@@ -10,6 +10,7 @@ import type { UserDto } from '@pumas/shared-contracts';
 import { BehaviorSubject, NEVER } from 'rxjs';
 import { vi } from 'vitest';
 import { InstallationService } from '../pwa/installation.service';
+import { CLOSE_DISPLAYED_NOTIFICATIONS } from '../push/displayed-notifications';
 import { UNSUBSCRIBE_TIMEOUT_MS } from '../push/push.service';
 import { AuthService, LOGOUT_UNSUBSCRIBE_BUDGET_MS } from './auth.service';
 
@@ -546,6 +547,103 @@ describe('AuthService', () => {
       expect(service.currentUser()).toBeNull();
 
       httpMock.verify();
+    });
+
+    describe('notifications encore affichées (DT-065)', () => {
+      function setupWithClose(close: () => Promise<void>) {
+        const closeNotifications = vi.fn(close);
+        TestBed.configureTestingModule({
+          providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            {
+              provide: CLOSE_DISPLAYED_NOTIFICATIONS,
+              useValue: closeNotifications,
+            },
+          ],
+        });
+        return {
+          service: TestBed.inject(AuthService),
+          httpMock: TestBed.inject(HttpTestingController),
+          closeNotifications,
+        };
+      }
+
+      it('401 (aucune session sur l’appareil) : ferme les notifications affichées', () => {
+        const { service, httpMock, closeNotifications } = setupWithClose(() =>
+          Promise.resolve(),
+        );
+
+        service.ensureHydrated().subscribe();
+        httpMock
+          .expectOne('/api/auth/me')
+          .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+        expect(closeNotifications).toHaveBeenCalledOnce();
+        httpMock.verify();
+      });
+
+      it.each<[string, number]>([
+        ['réseau injoignable', 0],
+        ['erreur serveur', 500],
+      ])(
+        '%s : ne ferme rien (la session peut être valide)',
+        (_label, status) => {
+          const { service, httpMock, closeNotifications } = setupWithClose(() =>
+            Promise.resolve(),
+          );
+
+          service.ensureHydrated().subscribe();
+          httpMock
+            .expectOne('/api/auth/me')
+            .flush(null, { status, statusText: 'Error' });
+
+          expect(closeNotifications).not.toHaveBeenCalled();
+          httpMock.verify();
+        },
+      );
+
+      it('session valide : ne ferme rien', () => {
+        const { service, httpMock, closeNotifications } = setupWithClose(() =>
+          Promise.resolve(),
+        );
+
+        service.ensureHydrated().subscribe();
+        httpMock.expectOne('/api/auth/me').flush({ user: COACH_USER });
+
+        expect(closeNotifications).not.toHaveBeenCalled();
+      });
+
+      it.each<[string, () => Promise<void>]>([
+        ['rejet', () => Promise.reject(new Error('SW indisponible'))],
+        [
+          'exception',
+          () => {
+            throw new Error('SW indisponible');
+          },
+        ],
+      ])(
+        'fermeture en échec (%s) : résout quand même à `null`, sans lever',
+        async (_label, failure) => {
+          const { service, httpMock, closeNotifications } =
+            setupWithClose(failure);
+
+          let result: UserDto | null | undefined = undefined;
+          let errored = false;
+          service.ensureHydrated().subscribe({
+            next: (user) => (result = user),
+            error: () => (errored = true),
+          });
+          httpMock
+            .expectOne('/api/auth/me')
+            .flush(null, { status: 401, statusText: 'Unauthorized' });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+
+          expect(closeNotifications).toHaveBeenCalledOnce();
+          expect(errored).toBe(false);
+          expect(result).toBeNull();
+        },
+      );
     });
 
     it('est idempotent : ne déclenche qu’une seule requête HTTP même appelé plusieurs fois', () => {

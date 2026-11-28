@@ -92,6 +92,22 @@ export function canSee(
   );
 }
 
+/**
+ * The event may be reached through an officials route: visible, and for a
+ * match, with its officials facet (a pure player or parent gets the same 404
+ * as for a missing event).
+ */
+export function reachesOfficials(
+  access: CallerAccess,
+  event: EventDto,
+  myResponse: OfficialResponseRow | undefined,
+): boolean {
+  return (
+    canSee(access, event, myResponse) &&
+    (event.type !== 'match' || seesOfficials(access, event, myResponse))
+  );
+}
+
 export function toMyResponse(row: OfficialResponseRow): MyResponseDto {
   return row.response === 'present' && row.post
     ? { response: 'present', post: row.post as OfficialPost }
