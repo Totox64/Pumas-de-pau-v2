@@ -1142,3 +1142,95 @@ describe('Comptes — rôles sur une ligne', () => {
     expect(el.querySelector('.accounts__roles')).toBeNull();
   });
 });
+
+describe('Comptes — email tronqué', () => {
+  const LONG_EMAIL = 'nicolas.casenave@demo.pumas.test';
+  const EMAILS = [
+    A({ id: 'short', email: 'a@x.fr', lastName: 'Aguirre' }),
+    A({ id: 'long', email: LONG_EMAIL, lastName: 'Casenave' }),
+  ];
+  const emails = (fixture: ReturnType<typeof setup>['fixture']) =>
+    fixture.debugElement.queryAll(By.css('.accounts__email'));
+  async function render(accounts: AccountDto[], options = {}, open = vi.fn()) {
+    const ctx = setup(open, {}, { accounts, ...options });
+    await ctx.fixture.whenStable();
+    ctx.fixture.detectChanges();
+    return ctx;
+  }
+  function expectFull(email: ReturnType<typeof emails>[number]) {
+    const el = email.nativeElement as HTMLElement;
+    expect(el.hasAttribute('tabindex')).toBe(false);
+    expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(el.hasAttribute('role')).toBe(false);
+    expect(email.injector.get(MatTooltip).disabled).toBe(true);
+  }
+  function expectCut(email: ReturnType<typeof emails>[number], text: string) {
+    const el = email.nativeElement as HTMLElement;
+    expect(el.textContent?.trim()).toBe(text);
+    expect(el.getAttribute('tabindex')).toBe('0');
+    expect(el.getAttribute('aria-label')).toBe(text);
+    // A generic div cannot be named (ARIA 1.2): the label needs a role.
+    expect(el.getAttribute('role')).toBe('img');
+    expect(el.hasAttribute('aria-describedby')).toBe(false);
+    const tooltip = email.injector.get(MatTooltip);
+    expect(tooltip.disabled).toBe(false);
+    expect(tooltip.message).toBe(text);
+  }
+
+  it('tableau : infobulle, focus et aria-label seulement pour l’email coupé', async () => {
+    mockChipLayout();
+    const { fixture } = await render(EMAILS);
+    const [short, long] = emails(fixture);
+    expectFull(short);
+    expectCut(long, LONG_EMAIL);
+  });
+
+  it('même règle dans les cartes', async () => {
+    mockChipLayout();
+    const { fixture, el } = await render(EMAILS, { cards: true });
+    expect(el.querySelector('.accounts__card')).toBeTruthy();
+    const [short, long] = emails(fixture);
+    expectFull(short);
+    expectCut(long, LONG_EMAIL);
+  });
+
+  it('infobulle sans geste tactile : la ligne email défile et se sélectionne', async () => {
+    mockChipLayout();
+    const { fixture } = await render(EMAILS, { cards: true });
+    // 'auto' would set touch-action/user-select none inline on touch devices.
+    expect(emails(fixture)[1].injector.get(MatTooltip).touchGestures).toBe(
+      'off',
+    );
+  });
+
+  it('cartes : mesure refaite quand la fenêtre change de largeur', async () => {
+    const layout = mockChipLayout();
+    const { fixture } = await render([EMAILS[1]], { cards: true });
+    expectCut(emails(fixture)[0], LONG_EMAIL);
+    // Wider card: the address now fits.
+    layout.charWidth = 0.5;
+    window.dispatchEvent(new Event('resize'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expectFull(emails(fixture)[0]);
+  });
+
+  it('mesure refaite quand l’email du compte est modifié', async () => {
+    mockChipLayout();
+    const closed = new Subject<unknown>();
+    const open = vi.fn().mockReturnValue(editDialogRef(closed));
+    const { fixture } = await render([EMAILS[1]], {}, open);
+    expectCut(emails(fixture)[0], LONG_EMAIL);
+    fixture.componentInstance['openEdit'](EMAILS[1]);
+    closed.next({
+      kind: 'updated',
+      account: { ...EMAILS[1], email: 'n.c@x.fr' },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(emails(fixture)[0].nativeElement.textContent.trim()).toBe(
+      'n.c@x.fr',
+    );
+    expectFull(emails(fixture)[0]);
+  });
+});

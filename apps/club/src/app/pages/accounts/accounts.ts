@@ -131,6 +131,8 @@ export class Accounts implements OnInit {
   private readonly teamChips =
     viewChildren<ElementRef<HTMLElement>>('teamChip');
 
+  private readonly emails = viewChildren<ElementRef<HTMLElement>>('email');
+
   private readonly roleBoxes = viewChildren<ElementRef<HTMLElement>>('roleBox');
 
   /** Count of window resizes, followed so that a card resized with the
@@ -150,21 +152,21 @@ export class Accounts implements OnInit {
   );
 
   /**
-   * Table team chips whose name is cut by the ellipsis: only they get the
-   * full-name tooltip, and a tab stop so the keyboard can show it. A tooltip
-   * repeating a visible name would be noise. A cut chip's aria-label equals
-   * its tooltip, so the CDK adds no `aria-describedby` repeating the name;
-   * screen readers read the full name either way. The label comes with
-   * `role="img"`: a generic span cannot be named (ARIA 1.2). The chip never
-   * shrinks below its own width (`flex-shrink: 0`), so the cut depends on
-   * its `max-width`, its text and the font: re-measured when the chip list
-   * or the team names change (raw ids are shown until the teams are loaded)
-   * and when the web font replaces the fallback one (`font-display: swap`).
+   * One-line texts cut by the ellipsis: table team chips and account emails
+   * (table and cards). Only they get the full-text tooltip, and a tab stop so
+   * the keyboard can show it. A tooltip repeating a visible text would be
+   * noise. A cut text's aria-label equals its tooltip, so the CDK adds no
+   * `aria-describedby` repeating it; screen readers read the full text either
+   * way. The label comes with `role="img"`: a generic element cannot be named
+   * (ARIA 1.2). The cut depends on the `max-width` (or the card width), the
+   * text and the font: re-measured when the shown accounts or the team names
+   * change (raw ids are shown until the teams are loaded), when the web font
+   * replaces the fallback one (`font-display: swap`) and when the window is
+   * resized (a card follows the window width).
    */
-  protected readonly cutTeamChips = signal<ReadonlySet<HTMLElement>>(
-    new Set(),
-    { equal: sameElements },
-  );
+  protected readonly cutTexts = signal<ReadonlySet<HTMLElement>>(new Set(), {
+    equal: sameElements,
+  });
 
   /**
    * Number of roles shown on each role line (`#roleBox`, table and cards):
@@ -200,17 +202,20 @@ export class Accounts implements OnInit {
     });
     afterRenderEffect({
       earlyRead: () => {
-        // Tracked: the chip texts change when the team names arrive, their
-        // widths when the web font arrives.
+        // Tracked: the texts change with the accounts and when the team names
+        // arrive, their widths when the web font arrives, the card width with
+        // the window.
+        this.visible();
         this.teamName();
         this.fontsLoaded();
+        this.resizeCount();
         return new Set(
-          this.teamChips()
-            .map((chip) => chip.nativeElement)
-            .filter((chip) => chip.scrollWidth > chip.clientWidth),
+          [...this.teamChips(), ...this.emails()]
+            .map((text) => text.nativeElement)
+            .filter((text) => text.scrollWidth > text.clientWidth),
         );
       },
-      write: (cut) => this.cutTeamChips.set(cut()),
+      write: (cut) => this.cutTexts.set(cut()),
     });
   }
 

@@ -93,6 +93,20 @@
 .accounts__email {
   font: var(--mat-sys-body-small);
   color: var(--grey-400);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+
+  // A cut email is keyboard focusable (tabindex), to show its tooltip.
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+// A long address has no break point: capped, so that the table still fits
+// at 1200 px; its tooltip gives it in full.
+.accounts__table .accounts__email {
+  max-width: 175px;
 }
 .accounts__no-access {
   display: flex;
@@ -272,6 +286,9 @@
   }
 }
 .accounts__card {
+  // A grid item does not shrink below its content: without it, a long email
+  // would widen the column instead of being cut.
+  min-width: 0;
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
@@ -289,8 +306,14 @@
   gap: var(--space-3);
   align-items: flex-start;
   button {
+    flex-shrink: 0;
     min-height: 44px;
   }
+}
+// Shrinks next to the edit button, so that a long email is cut, not
+// overflowing.
+.accounts__card-identity {
+  min-width: 0;
 }
 .accounts__card-grid {
   margin: 0;
