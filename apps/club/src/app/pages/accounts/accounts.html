@@ -73,7 +73,7 @@
         [class.accounts__card--self]="isSelf(a)"
       >
         <div class="accounts__card-head">
-          <div>
+          <div class="accounts__card-identity">
             <div class="accounts__name">
               {{ a.lastName }} {{ a.firstName }}
               <ng-container
@@ -300,10 +300,10 @@
       #teamChip
       class="accounts__chip accounts__chip--team"
       [matTooltip]="name"
-      [matTooltipDisabled]="!cutTeamChips().has(teamChip)"
-      [attr.tabindex]="cutTeamChips().has(teamChip) ? 0 : null"
-      [attr.role]="cutTeamChips().has(teamChip) ? 'img' : null"
-      [attr.aria-label]="cutTeamChips().has(teamChip) ? name : null"
+      [matTooltipDisabled]="!cutTexts().has(teamChip)"
+      [attr.tabindex]="cutTexts().has(teamChip) ? 0 : null"
+      [attr.role]="cutTexts().has(teamChip) ? 'img' : null"
+      [attr.aria-label]="cutTexts().has(teamChip) ? name : null"
       >{{ name }}</span
     >
     }</span
@@ -378,6 +378,16 @@
     <mat-icon aria-hidden="true">no_accounts</mat-icon>Sans accès
   </div>
   } @else {
-  <div class="accounts__email">{{ a.email }}</div>
+  <div
+    #email
+    class="accounts__email"
+    [matTooltip]="a.email"
+    [matTooltipDisabled]="!cutTexts().has(email)"
+    [attr.tabindex]="cutTexts().has(email) ? 0 : null"
+    [attr.role]="cutTexts().has(email) ? 'img' : null"
+    [attr.aria-label]="cutTexts().has(email) ? a.email : null"
+  >
+    {{ a.email }}
+  </div>
   }
 </ng-template>
