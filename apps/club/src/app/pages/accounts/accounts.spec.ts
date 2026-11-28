@@ -1293,7 +1293,7 @@ describe('Comptes — tableau à colonnes fixes', () => {
       By.css(`[data-testid="account-row"] ${selector}`),
     );
 
-  it('les largeurs viennent d’un colgroup, une colonne par en-tête', async () => {
+  it('colgroup : une colonne <col> par en-tête', async () => {
     const { el } = await render();
     const table = el.querySelector('.accounts__table');
     const cols = table?.querySelectorAll('colgroup > col') ?? [];

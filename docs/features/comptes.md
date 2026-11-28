@@ -195,12 +195,14 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   l'email. Le **tableau** est en `table-layout: fixed`, à 100 % du cadre
   `wide` d'`app-page` (1180 px, DT-041), sans `min-width` : il ne déborde pas
   horizontalement, colonne Actions et bouton Modifier toujours visibles. Les
-  largeurs viennent d'un `<colgroup>` (marges de cellule de 12 px comprises) :
+  largeurs sont celles des `<col>` d'un `<colgroup>`, fixées dans la feuille
+  de style (marges de cellule de 12 px comprises) :
   Nom 128, Naissance 96, Âge 50, Licence 80, Catégorie 90, Équipes coachées
-  118, Équipes jouées 118, Rôles 184, Diplômes 87, Actions 78 ; Prénom (avec
+  109, Équipes jouées 109, Rôles 184, Diplômes 105, Actions 78 ; Prénom (avec
   l'email) prend le reste, soit 122 px sur un écran de 1200 px et 149 px dans
   le cadre complet. C'est la colonne qui borne le contenu : un en-tête trié
-  qui ne tient pas sur une ligne passe sa flèche sous le libellé.
+  qui ne tient pas sur une ligne passe sa flèche sous le libellé. Une pastille
+  de diplôme ne se coupe pas (« UC Règles » tient sur une ligne).
   Les textes **sur une ligne** d'une cellule (nom, prénom, email, licence,
   catégorie, pastilles d'équipe) se terminent par « … » à la largeur de la colonne ; dans
   les cartes, l'email se coupe à la largeur disponible, à côté du bouton
@@ -209,12 +211,16 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   quand un de ces textes est coupé, il porte une infobulle (`matTooltip`) avec
   le texte complet, un arrêt de tabulation (`tabindex="0"`) pour l'afficher au
   clavier et un `aria-label` égal au texte (`role="img"`) ; un texte qui tient
-  s'affiche normalement, sans infobulle ni arrêt de tabulation. Tous passent
-  par le gabarit commun `#cutLine`. Sur tactile, l'infobulle est inactive
+  s'affiche normalement, sans infobulle ni arrêt de tabulation. Au clavier,
+  une ligne peut donc compter plusieurs arrêts avant le bouton Modifier
+  (compromis assumé : c'est la seule façon de lire un texte coupé sans
+  souris). Tous passent par le gabarit commun `#cutLine`. Sur tactile, l'infobulle est inactive
   (`matTooltipTouchGestures="off"`, sinon Material pose en ligne
   `touch-action: none` et `user-select: none`) : la ligne reste défilable et
   sélectionnable, et l'adresse complète se lit dans le sous-titre de la fenêtre
-  de modification (sauf sur son propre compte, sous-titré « Votre compte »).
+  de modification (sauf sur son propre compte, sous-titré « Votre compte ») ;
+  nom, prénom, licence, catégorie et équipes coupés se lisent dans les champs
+  de cette même fenêtre.
   La détection de coupe est mesurée en un seul passage (`cutTexts`) pour tous
   ces textes, et refaite quand les comptes affichés changent (ex. un email
   modifié), à l'arrivée des noms d'équipes et de catégories, de la police web

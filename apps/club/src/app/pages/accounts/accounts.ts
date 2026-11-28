@@ -132,8 +132,8 @@ export class Accounts implements OnInit {
 
   private readonly roleBoxes = viewChildren<ElementRef<HTMLElement>>('roleBox');
 
-  /** Count of window resizes, followed so that a card resized with the
-   * window is measured again. */
+  /** Count of window resizes, followed so that what follows the window
+   * width (a card, the first name column) is measured again. */
   private readonly resizeCount = toSignal(
     windowResizes(inject(DOCUMENT).defaultView).pipe(
       scan((count) => count + 1, 0),
@@ -237,7 +237,8 @@ export class Accounts implements OnInit {
 
   /**
    * Cards instead of the accounts table below 1200 px: its fixed columns
-   * need the room the page frame leaves on a 1200 px screen (1151 px), a
+   * need the room inside the page frame borders on a 1200 px screen
+   * (1151 px: 1153 px frame, 15 px scrollbar gutter), a
    * narrower screen would hide the last columns (roles, diplomas, edit
    * action) behind a horizontal scroll.
    */

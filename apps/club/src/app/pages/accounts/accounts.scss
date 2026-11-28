@@ -1,4 +1,5 @@
 @use '../../shared/styles/components' as charter;
+@use 'sass:list';
 
 .accounts {
   display: flex;
@@ -26,11 +27,14 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.accounts__table-wrap {
-  overflow-x: auto;
+.accounts__table-wrap,
+.accounts__card {
   background: var(--white);
   border: 1px solid var(--grey-200);
   border-radius: var(--radius-card);
+}
+.accounts__table-wrap {
+  overflow-x: auto;
 }
 // Fixed layout: the table takes the page frame width, whatever the data;
 // each column has the width of its <col> and a longer text is cut ("…").
@@ -39,6 +43,19 @@
   table-layout: fixed;
   border-collapse: collapse;
   font: var(--mat-sys-body-medium);
+}
+// Column widths, 12 px side padding included; the first name (column 2, with
+// the email) takes the rest. Their sum (1029 px) leaves it 122 px in the
+// 1151 px inside the frame borders on a 1200 px screen (1153 px frame, 15 px
+// scrollbar gutter), 149 px in the 1178 px inside the full 1180 px frame.
+// In column order: last name, first name, birth date, age, licence, category,
+// coached teams, played teams, roles, diplomas, actions.
+$column-widths:
+  128px, null, 96px, 50px, 80px, 90px, 109px, 109px, 184px, 105px, 78px;
+@for $i from 1 through list.length($column-widths) {
+  col:nth-child(#{$i}) {
+    width: list.nth($column-widths, $i);
+  }
 }
 // 12 px side padding, so that the fixed columns keep room for their text.
 .accounts__table th {
@@ -66,6 +83,12 @@
   cursor: pointer;
   font: inherit;
   color: inherit;
+}
+// Focus ring: sort buttons, and cut texts and "+N" made focusable
+// (tabindex) to show their tooltip.
+.accounts__sort,
+.accounts__cut,
+.accounts__more-roles {
   &:focus-visible {
     outline: var(--focus-ring);
     outline-offset: 2px;
@@ -110,12 +133,6 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-
-  // A cut text is keyboard focusable (tabindex), to show its tooltip.
-  &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
-  }
 }
 .accounts__email {
   font: var(--mat-sys-body-small);
@@ -151,39 +168,42 @@
     outline-offset: -4px;
   }
 }
-.accounts__tag {
-  display: inline-block;
-  margin-top: var(--space-1);
+// Label font: tags, roles and "+N".
+.accounts__tag,
+.accounts__reset-tag,
+.accounts__role,
+.accounts__more-roles {
   font-family: var(--font-label);
-  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.1em;
+}
+.accounts__tag,
+.accounts__reset-tag {
+  margin-top: var(--space-1);
+  font-size: 10.5px;
   text-transform: uppercase;
   color: var(--pumas-gold-text);
+}
+.accounts__tag {
+  display: inline-block;
 }
 // Pending reset request (DF-020): rectangular gold-pale capitals, like the
 // "Mineur" badge of the profile; on its own line under the identity.
 .accounts__reset-tag {
   display: block;
   width: fit-content;
-  margin-top: var(--space-1);
   padding: 3px 7px;
   border-radius: var(--radius-card);
   background: var(--pumas-gold-pale);
   border: 1px solid var(--pumas-gold-light);
-  font-family: var(--font-label);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   white-space: nowrap;
-  color: var(--pumas-gold-text);
 }
 // In a fixed column the tag goes on two lines rather than overflowing.
 .accounts__table .accounts__reset-tag {
   white-space: normal;
 }
-.accounts__row--self {
+.accounts__row--self,
+.accounts__card--self {
   box-shadow: inset 3px 0 0 var(--black);
 }
 .accounts__chips {
@@ -191,13 +211,18 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-.accounts__chip {
-  padding: 3px 9px;
-  border-radius: 999px;
+.accounts__chip,
+.accounts__more-roles {
   background: var(--grey-50);
   border: 1px solid var(--grey-200);
   color: var(--grey-700);
+}
+// On one line: a diploma chip does not break in its fixed column.
+.accounts__chip {
+  padding: 3px 9px;
+  border-radius: 999px;
   font-size: 12.5px;
+  white-space: nowrap;
 }
 // One line per team, bounded by its column (padding and border included): a
 // long name is cut, its tooltip gives it in full.
@@ -223,10 +248,7 @@
   white-space: nowrap;
   padding: 4px 10px;
   border-radius: 999px;
-  font-family: var(--font-label);
   font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
   &--hidden {
     position: absolute;
     visibility: hidden;
@@ -234,14 +256,7 @@
   }
 }
 .accounts__more-roles {
-  background: var(--grey-50);
-  border: 1px solid var(--grey-200);
-  color: var(--grey-700);
   cursor: default;
-  &:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
-  }
 }
 .accounts__role {
   text-transform: uppercase;
@@ -291,16 +306,10 @@
   // A grid item does not shrink below its content: without it, a long email
   // would widen the column instead of being cut.
   min-width: 0;
-  background: var(--white);
-  border: 1px solid var(--grey-200);
-  border-radius: var(--radius-card);
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  &--self {
-    box-shadow: inset 3px 0 0 var(--black);
-  }
 }
 .accounts__card-head {
   display: flex;
