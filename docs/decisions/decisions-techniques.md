@@ -313,25 +313,22 @@ courant**, pas l'historique du raisonnement.
 
 ### [DT-020] Conventions CI/CD GitHub Actions
 - 2026-08-16 · actée (révisée 2026-11-29) · liens : DT-003, DT-008, DT-025, DT-026, DT-054, DT-066
-- **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé
-  sur `main` est vérifié par `verify` de la CD. SHAs `affected` via
-  `nrwl/nx-set-shas@v4` avec `main-branch-name: main` (sans toucher `nx.json`),
-  base par `git merge-base` sans appel API. Jobs de CD gardés par la
-  présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-  `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un
-  garde unique par pipeline conditionne l'appel de `_terraform.yml`. CD
-  **staging** sur push `main` : apply infra (`_terraform.yml`) → migrations D1
-  (`--remote`, `--env staging`) → deploy Worker
-  (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts
-  (`pumas-club-staging`, `pumas-web-staging`) en parallèle, dépendant
-  seulement de l'infra. Targets Nx **env-aware** (arg `--environment`, `env`
-  réservé par `nx:run-commands` ; wrangler reçoit `--env`). **Node 24** en CI.
-- **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule
-  création des secrets.
-- **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel
-  (sur-ingénierie) ; migrations/déploiement par Terraform.
-- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare et R2, sans
-  gate manuel additionnel ; à réévaluer si `prod` est instruit.
+- **Décision** : la CI tourne sur `pull_request` seulement ; le commit mergé sur `main` est vérifié
+  par `verify` de la CD. SHAs `affected` via `nrwl/nx-set-shas@v4` avec `main-branch-name: main`
+  (sans toucher `nx.json`), base par `git merge-base` sans appel API. Cache Nx persistant
+  (`actions/cache`), écrit par `affected` et `verify` sur `main` seulement (DT-066). Jobs de CD
+  gardés par la présence des 4 secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` → `skipped`, jamais rouge ; un garde unique par
+  pipeline conditionne l'appel de `_terraform.yml`. CD **staging** sur push `main` : apply infra
+  (`_terraform.yml`) → migrations D1 (`--remote`, `--env staging`) → deploy Worker
+  (`wrangler deploy --env staging`) ; `pages deploy` des deux fronts (`pumas-club-staging`,
+  `pumas-web-staging`) en parallèle, dépendant seulement de l'infra. Targets Nx **env-aware** (arg
+  `--environment`, `env` réservé par `nx:run-commands` ; wrangler reçoit `--env`). **Node 24** en CI.
+- **Pourquoi** : CI 100 % fonctionnelle sans secret ; CD activée par la seule création des secrets.
+- **Écarté** : modifier `defaultBase` de `nx.json` ; gate d'approbation manuel (sur-ingénierie) ;
+  migrations/déploiement par Terraform.
+- **Impact** : IaC et CD pilotées uniquement par les secrets Cloudflare et R2, sans gate manuel
+  additionnel ; à réévaluer si `prod` est instruit.
 
 ### [DT-021] Topologie front ↔ back : same-origin
 - 2026-08-17 · actée (révisée 2026-10-25) · liens : DT-018, DT-024, PO-T8, PO-T11 · arbitrage humain
@@ -1227,7 +1224,8 @@ courant**, pas l'historique du raisonnement.
   Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
   (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
   Claude et les associations `OWNER`, `MEMBER`, `COLLABORATOR` comptent pour la review et déclenchent
-  `claude.yml` ; les PR de fork ne sont ni reviewées, ni déployées, ni mergées.
+  `claude.yml` ; les PR de fork ne sont ni reviewées, ni déployées, ni mergées ; cache Nx écrit
+  par `affected` et `verify` sur `main` seulement.
 - **Pourquoi** : le quota de 2 000 minutes Actions du mois était atteint le 2026-11-29 ; les minutes
   sont illimitées en dépôt public.
 - **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner

@@ -46,6 +46,10 @@ jobs:
       - name: Setup pnpm (store cache + install)
         uses: ./.github/actions/setup-pnpm
 
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: ./.github/actions/restore-nx-cache
+
       - name: Lint (nx affected)
         run: pnpm exec nx affected -t lint --parallel=3
 
@@ -54,6 +58,16 @@ jobs:
 
       - name: Build (nx affected)
         run: pnpm exec nx affected -t build --parallel=3
+
+      # One of the two Nx cache writers (DT-066). A cache saved by a PR run is
+      # scoped to that PR's ref: main never restores it.
+      - name: Save Nx cache (PR scope)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: ${{ steps.nx-cache.outputs.key }}
 
   # Tests of the shell scripts under .github/scripts/ (offline, no secret,
   # git + jq from the runner image), outside the Nx graph.

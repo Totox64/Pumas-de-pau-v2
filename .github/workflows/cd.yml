@@ -58,8 +58,23 @@ jobs:
       - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
 
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: ./.github/actions/restore-nx-cache
+
       - name: Lint · Test · Build (nx run-many, all projects)
         run: pnpm exec nx run-many -t lint test build
+
+      # main's only Nx cache writer (DT-066). The ref condition keeps a
+      # workflow_dispatch on another branch from writing.
+      - name: Save Nx cache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: ${{ steps.nx-cache.outputs.key }}
 
   # Guard job (SOCLE-FIX / M1): reads the Cloudflare secrets in a STEP (the
   # `secrets` context is available there, unlike in a job `if:`) and exposes a
@@ -181,6 +196,11 @@ jobs:
 
       - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
+
+      # Restore only, never saved: deploy jobs do not write the Nx cache
+      # (DT-066), `verify` is main's only writer.
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
 
       - name: Build club (production)
         run: pnpm exec nx build club --configuration=production

@@ -59,6 +59,12 @@ protègent journaux et artefacts.
   ce run est dans la portée de cache de `main` avec le code non mergé de la PR.
 - **CI sur `pull_request` seulement** : le commit mergé sur `main` est vérifié
   par `verify` de `cd.yml`.
+- **Cache Nx persistant** (plafonné à 500 Mo par `maxCacheSize` de
+  `nx.json`) : `.github/actions/restore-nx-cache` le restaure dans `affected`,
+  `verify` et les deux `deploy-pages` ; seuls `affected` (portée de la PR) et
+  `verify` sur `main` l'enregistrent. Les jobs de déploiement ne l'écrivent
+  jamais : `deploy-pr.yml` tourne sur la ref qui le lance (`main` par défaut)
+  avec le code non mergé de la PR, qui alimenterait sinon le cache de `main`.
 
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via

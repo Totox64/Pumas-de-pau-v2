@@ -179,6 +179,11 @@ jobs:
         uses: ./.github/actions/setup-pnpm
         with:
           save-cache: 'false'
+      # Restore only, never saved (DT-066): this workflow_dispatch runs on the
+      # dispatching ref (main by default) with the PR's unmerged code, so a
+      # save would feed main's cache.
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
       - name: Build club (production)
         run: pnpm exec nx build club --configuration=production
       - name: wrangler pages deploy (pumas-club-dev)

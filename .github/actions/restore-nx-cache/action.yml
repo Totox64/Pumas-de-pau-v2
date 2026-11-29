@@ -1,0 +1,29 @@
+name: Restore Nx cache
+description: >
+  Restores the local Nx task cache (`.nx/cache`) and its index
+  (`.nx/workspace-data`, whose database is named after the machine id) saved by
+  a previous run, so that lint, test and build only replay the projects whose
+  inputs changed. Restore only: the writer jobs save with the save action of
+  `actions/cache`, the same paths and the `key` output.
+
+  Writers are `affected` (ci.yml) and `verify` on main (cd.yml) only (DT-066).
+  A cache saved by a PR run is visible to that PR's ref only, and main runs see
+  only caches saved from main: unmerged code never reaches main's cache.
+
+outputs:
+  key:
+    description: Cache key of this run (`nx-<os>-<sha>`), for the save step.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Nx cache (latest nx-<os>-* entry)
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          .nx/cache
+          .nx/workspace-data
+        key: nx-${{ runner.os }}-${{ github.sha }}
+        restore-keys: nx-${{ runner.os }}-
