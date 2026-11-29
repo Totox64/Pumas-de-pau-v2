@@ -66,9 +66,9 @@ jobs:
               );
             }
 
-      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
-      # guard: otherwise the dev infra apply would be `skipped` while
-      # d1-migrate/deploy-worker would run against a never-applied infra.
+      # Checks the 4 secrets (Cloudflare + R2). This is the only secrets guard
+      # of the pipeline: it gates the `_terraform.yml` call (infra-dev) and
+      # every deploy job, so the WHOLE deploy path is skipped consistently.
       - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:
@@ -111,8 +111,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ store cache, install)
+      # pnpm store restored only (DT-066): this run is in the dispatching
+      # ref's cache scope (main by default) with the PR's unmerged code.
+      - name: Setup pnpm (+ store cache restore, install)
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: 'false'
       - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-dev.outputs.d1_id }}
@@ -138,8 +142,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ store cache, install)
+      # pnpm store restored only (DT-066): this run is in the dispatching
+      # ref's cache scope (main by default) with the PR's unmerged code.
+      - name: Setup pnpm (+ store cache restore, install)
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: 'false'
       - name: Inject Cloudflare ids into wrangler.toml (Terraform outputs)
         env:
           D1_ID: ${{ needs.infra-dev.outputs.d1_id }}
@@ -165,8 +173,17 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: refs/pull/${{ inputs.pr_number }}/head
-      - name: Setup pnpm (+ store cache, install)
+      # pnpm store restored only (DT-066): this run is in the dispatching
+      # ref's cache scope (main by default) with the PR's unmerged code.
+      - name: Setup pnpm (+ store cache restore, install)
         uses: ./.github/actions/setup-pnpm
+        with:
+          save-cache: 'false'
+      # Restore only, never saved (DT-066): this workflow_dispatch runs on the
+      # dispatching ref (main by default) with the PR's unmerged code, so a
+      # save would feed main's cache.
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
       - name: Build club (production)
         run: pnpm exec nx build club --configuration=production
       - name: wrangler pages deploy (pumas-club-dev)

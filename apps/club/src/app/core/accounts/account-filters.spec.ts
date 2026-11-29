@@ -3,7 +3,7 @@ import { matchesFilter, matchesSearch, sortAccounts } from './account-filters';
 
 const base: AccountDto = {
   id: '1',
-  email: 's.bidegain@gmail.com',
+  email: 's.bidegain@example.com',
   firstName: 'Sophie',
   lastName: 'Bidegain',
   birthDate: '1987-07-02',
@@ -23,7 +23,7 @@ const base: AccountDto = {
 const accented: AccountDto = {
   ...base,
   id: '2',
-  email: 'aitor@orange.fr',
+  email: 'aitor@example.org',
   firstName: 'Aitor',
   lastName: 'Bénésse',
   age: 45,
@@ -33,7 +33,7 @@ const accented: AccountDto = {
 const none: AccountDto = {
   ...base,
   id: '3',
-  email: 'lucas.etch@gmail.com',
+  email: 'lucas.etch@example.com',
   firstName: 'Lucas',
   lastName: 'Etchegaray',
   age: 14,
@@ -44,7 +44,7 @@ const none: AccountDto = {
 describe('account-filters', () => {
   it('recherche sur nom, prénom, email, sans casse ni accents', () => {
     expect(matchesSearch(base, 'BIDEGAIN')).toBe(true);
-    expect(matchesSearch(base, 'gmail')).toBe(true);
+    expect(matchesSearch(base, 'example')).toBe(true);
     expect(matchesSearch(accented, 'benesse')).toBe(true);
     expect(matchesSearch(base, 'lucas')).toBe(false);
     expect(matchesSearch(base, '')).toBe(true);
@@ -52,7 +52,7 @@ describe('account-filters', () => {
   it('la recherche ignore l’email absent', () => {
     const noAccess = { ...base, id: '4', firstName: 'Hugo', email: null };
     expect(matchesSearch(noAccess, 'hugo')).toBe(true);
-    expect(matchesSearch(noAccess, 'gmail')).toBe(false);
+    expect(matchesSearch(noAccess, 'example')).toBe(false);
   });
   it('filtre par rôle et sans rôle', () => {
     expect(matchesFilter(base, 'tous')).toBe(true);

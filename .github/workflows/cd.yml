@@ -9,17 +9,18 @@ name: CD
 #   - Worker deployment (`wrangler deploy`);
 #   - deployment of the two built fronts (club and showcase) on Cloudflare
 #     Pages (`wrangler pages deploy`).
-# The staging infra (Terraform) is now applied AUTOMATICALLY in this pipeline
-# (DT-025 rewritten), by reusing the `_terraform.yml` reusable workflow
-# (safeguards kept: non-local backend, no delete/replace, archived plan) — no
-# more manual 2-run gate. `allow_destroy` is deliberately not passed: the plan
-# guard always applies here.
+# The staging infra (Terraform) is applied automatically in this pipeline
+# (DT-025) through the `_terraform.yml` reusable workflow (safeguards:
+# non-local backend, no delete/replace, plan printed in the run log).
+# `allow_destroy` is deliberately not passed: the plan guard always applies
+# here.
 #
 # Escalation E4: as long as the required secrets are not created on the repo
 # (provided by the human), the deploy jobs cleanly degrade to `skipped` (no
 # failure, no deployment). The exact list is authoritative in the `guard` job
-# below (Cloudflare + R2, mirroring `_terraform.yml`). The `verify` job (full
-# lint/test/build) always runs and needs no secret.
+# below (Cloudflare + R2). It is the only secrets guard of the pipeline and
+# gates the call to `_terraform.yml`. The `verify` job (full lint/test/build)
+# always runs and needs no secret.
 #
 # NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a JOB-level
 # (nor step-level) `if:` on GitHub Actions — only `github`, `needs`, `vars`,
@@ -57,8 +58,23 @@ jobs:
       - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
 
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: ./.github/actions/restore-nx-cache
+
       - name: Lint · Test · Build (nx run-many, all projects)
         run: pnpm exec nx run-many -t lint test build
+
+      # main's only Nx cache writer (DT-066). The ref condition keeps a
+      # workflow_dispatch on another branch from writing.
+      - name: Save Nx cache (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: ${{ steps.nx-cache.outputs.key }}
 
   # Guard job (SOCLE-FIX / M1): reads the Cloudflare secrets in a STEP (the
   # `secrets` context is available there, unlike in a job `if:`) and exposes a
@@ -71,10 +87,9 @@ jobs:
     outputs:
       has_secrets: ${{ steps.check.outputs.has_secrets }}
     steps:
-      # Checks the 4 secrets (Cloudflare + R2), mirroring the _terraform.yml
-      # guard: if R2 is missing, the infra apply would be `skipped` while
-      # d1-migrate/deploy-worker would run against a never-applied infra. So the
-      # WHOLE deploy path is skipped consistently.
+      # Checks the 4 secrets (Cloudflare + R2). This is the only secrets guard
+      # of the pipeline: it gates the `_terraform.yml` call (infra-staging) and
+      # every deploy job, so the WHOLE deploy path is skipped consistently.
       - name: Check that Cloudflare + R2 secrets are present
         id: check
         env:
@@ -94,7 +109,8 @@ jobs:
   # _terraform.yml workflow (safeguards kept). secrets: inherit required.
   infra-staging:
     name: Terraform apply (staging)
-    needs: [verify]
+    needs: [verify, guard]
+    if: needs.guard.outputs.has_secrets == 'true'
     uses: ./.github/workflows/_terraform.yml
     with:
       env: staging
@@ -180,6 +196,11 @@ jobs:
 
       - name: Setup pnpm (+ store cache, install)
         uses: ./.github/actions/setup-pnpm
+
+      # Restore only, never saved: deploy jobs do not write the Nx cache
+      # (DT-066), `verify` is main's only writer.
+      - name: Restore Nx cache
+        uses: ./.github/actions/restore-nx-cache
 
       - name: Build club (production)
         run: pnpm exec nx build club --configuration=production

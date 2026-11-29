@@ -27,7 +27,7 @@ import { PasswordResetLinkDialog } from './password-reset-link-dialog';
 
 const ACCOUNT: AccountDto = {
   id: 'a',
-  email: 's.bidegain@gmail.com',
+  email: 's.bidegain@example.com',
   firstName: 'Sophie',
   lastName: 'Bidegain',
   birthDate: '1987-07-02',
@@ -396,7 +396,7 @@ describe('AccountEditDialog', () => {
   it('un compte avec accès garde son email en en-tête', () => {
     const { el } = setup();
     expect(el.querySelector('.app-dialog__meta')?.textContent?.trim()).toBe(
-      's.bidegain@gmail.com · email non modifiable',
+      's.bidegain@example.com · email non modifiable',
     );
   });
 

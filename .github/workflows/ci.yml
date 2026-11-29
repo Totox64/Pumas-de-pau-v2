@@ -1,5 +1,7 @@
 name: CI
 
+# PR gates only (pull_request): the merged commit on main is verified by the
+# `verify` job of cd.yml, so no CI run on push.
 # CI pipeline (SOCLE-T05): lint + test + build via Nx affected, the tests of the
 # CI's own shell scripts, plus two offline FORMAT gates: Prettier
 # (`prettier --check`, code, DT-036) and Terraform (`fmt -check`).
@@ -9,12 +11,11 @@ name: CI
 # credentials). The `fmt -check` lives here (PR gate) rather than in the apply
 # path of _terraform.yml, so that a format drift does not block a staging
 # delivery (DT-025: automatic apply, blocking path).
+# The `name:` of the four jobs below are the required checks of the `main`
+# ruleset (DT-054): renaming or adding a job means updating that ruleset.
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -22,10 +23,6 @@ concurrency:
 
 permissions:
   contents: read
-  # `nrwl/nx-set-shas` queries the GitHub API (workflow runs) to find the last
-  # successful run used as the `nx affected` base. Without this permission the
-  # call returns 403 "Resource not accessible by integration" and the CI fails.
-  actions: read
 
 jobs:
   affected:
@@ -39,6 +36,8 @@ jobs:
           # against the base (repository default branch = main).
           fetch-depth: 0
 
+      # On pull_request the base comes from `git merge-base` (no API call,
+      # hence no `actions: read` permission).
       - name: Derive Nx base/head SHAs for affected commands
         uses: nrwl/nx-set-shas@v4
         with:
@@ -46,6 +45,10 @@ jobs:
 
       - name: Setup pnpm (store cache + install)
         uses: ./.github/actions/setup-pnpm
+
+      - name: Restore Nx cache
+        id: nx-cache
+        uses: ./.github/actions/restore-nx-cache
 
       - name: Lint (nx affected)
         run: pnpm exec nx affected -t lint --parallel=3
@@ -55,6 +58,16 @@ jobs:
 
       - name: Build (nx affected)
         run: pnpm exec nx affected -t build --parallel=3
+
+      # One of the two Nx cache writers (DT-066). A cache saved by a PR run is
+      # scoped to that PR's ref: main never restores it.
+      - name: Save Nx cache (PR scope)
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: ${{ steps.nx-cache.outputs.key }}
 
   # Tests of the shell scripts under .github/scripts/ (offline, no secret,
   # git + jq from the runner image), outside the Nx graph.
@@ -68,8 +81,8 @@ jobs:
       - name: claude-review-scope tests
         run: .github/scripts/claude-review-scope.test.sh
 
-      - name: claude-auto-merge tests
-        run: .github/scripts/claude-auto-merge.test.sh
+      - name: claude-review-context tests
+        run: .github/scripts/claude-review-context.test.sh
 
   # Prettier format gate (offline, no secret): application counterpart of the
   # Terraform fmt gate. `--check` fails when a file is not Prettier-formatted
