@@ -41,22 +41,6 @@ describe('TeamRepository', () => {
     expect(await teams.delete(team.id)).toBe(false);
   });
 
-  it('countPlayers reflète le rattachement des joueurs', async () => {
-    const { db, teams } = repo();
-    const team = await teams.create('cat-1', 'Équipe A');
-    expect(await teams.countPlayers(team.id)).toBe(0);
-    db.players.push({
-      id: 'p1',
-      first_name: 'A',
-      last_name: 'B',
-      birth_date: '2000-01-01',
-      team_id: team.id,
-      created_at: 'now',
-      updated_at: 'now',
-    });
-    expect(await teams.countPlayers(team.id)).toBe(1);
-  });
-
   it('countUsers reflète le rattachement des comptes', async () => {
     const { db, teams } = repo();
     const team = await teams.create('cat-1', 'Équipe A');

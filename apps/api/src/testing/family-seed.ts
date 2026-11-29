@@ -55,7 +55,6 @@ export async function seedAccount(
     birth_date: account.birthDate,
     licence_number: null,
     category_id: null,
-    player_id: null,
     session_generation: 0,
     created_at: now,
     updated_at: now,

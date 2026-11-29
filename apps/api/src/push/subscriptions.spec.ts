@@ -94,7 +94,6 @@ describe('push/subscriptions (repository D1)', () => {
       birth_date: '2000-01-01',
       licence_number: null,
       category_id: null,
-      player_id: null,
       session_generation: 0,
       created_at: 'now',
       updated_at: 'now',
