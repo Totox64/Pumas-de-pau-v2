@@ -115,7 +115,7 @@ tel quel pour l'identité des comptes (voir [`comptes.md`](comptes.md)).
 Une catégorie encore rattachée à des équipes ne peut pas être supprimée :
 `DELETE /categories/:id` renvoie `409 CONFLICT`. Une équipe encore référencée
 par un **compte** (équipes coachées via `user_teams`, équipes jouées via
-`user_played_teams`), des joueurs ou des événements ne peut pas l'être non plus :
+`user_played_teams`) ou des joueurs ne peut pas l'être non plus :
 `DELETE /teams/:id` renvoie `409 CONFLICT` (`TeamRepository.countUsers`).
 Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
 peut pas non plus être supprimée : `DELETE /teams/:id` renvoie

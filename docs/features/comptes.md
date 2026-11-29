@@ -87,7 +87,7 @@ diplômes, sur les codes de
 référentiel. `isUnlinkedMinor(account)` (`accounts.ts`) désigne un mineur sans
 parent : seul un compte de moins de 18 ans sans `parentIds` est signalé.
 
-### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`, `0020_drop_user_category.sql`)
+### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
 non-`NULL`) et `player_id`

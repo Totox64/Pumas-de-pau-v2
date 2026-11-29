@@ -99,8 +99,7 @@ partagé front/back ([DT-023](../decisions/decisions-techniques.md)).
     confirmation partagée (`ConfirmDialog`). Le mot de passe d'un enfant qui a
     déjà un accès ne se change pas ici : l'enfant le change depuis son profil,
     ou passe par « mot de passe oublié » (DF-020).
-  - **Informations du club**, en lecture seule : rôles, équipes coachées
-    (compte `coach`), équipes jouées (compte `joueur`), numéro de licence, diplômes.
+  - **Informations du club**, en lecture seule : équipes, numéro de licence.
   - **Parents** : le parent connecté (« vous ») et l'autre parent relié, s'il y
     en a un.
   - **Suppression** : dans le menu des actions, confirmation partagée au ton
