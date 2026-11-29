@@ -68,6 +68,9 @@ jobs:
       - name: claude-review-scope tests
         run: .github/scripts/claude-review-scope.test.sh
 
+      - name: claude-review-context tests
+        run: .github/scripts/claude-review-context.test.sh
+
       - name: claude-auto-merge tests
         run: .github/scripts/claude-auto-merge.test.sh
 
