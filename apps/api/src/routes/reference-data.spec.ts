@@ -118,16 +118,19 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
 
-    const cat = (await (
-      await admin('/api/categories', json('POST', { name: 'Séniors' }))
-    ).json()) as { category: { id: string } };
-    const team = (await (
-      await admin(
-        '/api/teams',
-        json('POST', { categoryId: cat.category.id, name: 'Équipe 1' }),
-      )
-    ).json()) as { team: { id: string } };
-    expect(team.team.id).toEqual(expect.any(String));
+    const catRes = await admin(
+      '/api/categories',
+      json('POST', { name: 'Séniors' }),
+    );
+    expect(catRes.status).toBe(201);
+    const cat = (await catRes.json()) as { category: { id: string } };
+    const teamRes = await admin(
+      '/api/teams',
+      json('POST', { categoryId: cat.category.id, name: 'Équipe 1' }),
+    );
+    expect(teamRes.status).toBe(201);
+    const team = (await teamRes.json()) as { team: { categoryId: string } };
+    expect(team.team.categoryId).toBe(cat.category.id);
   });
 
   it('rejette la création d’équipe sur catégorie inexistante (404 NOT_FOUND)', async () => {
@@ -302,11 +305,21 @@ describe('Surface publique — GET /api/public/teams (US-010, DT-006)', () => {
     const h = harness();
     await seed(h.repo, 'admin@example.com', ['bureau-admin']);
     const admin = await loginAs(h, 'admin@example.com');
+    const cat = (await (
+      await admin('/api/categories', json('POST', { name: 'Jeunes' }))
+    ).json()) as { category: { id: string } };
+    const team = (await (
+      await admin(
+        '/api/teams',
+        json('POST', { categoryId: cat.category.id, name: 'U18' }),
+      )
+    ).json()) as { team: { id: string } };
     const anon = h.client();
+    const effectif = `/api/public/teams/${team.team.id}/effectif`;
     expect((await anon('/api/players')).status).toBe(404);
-    expect((await anon('/api/public/teams/t1/effectif')).status).toBe(404);
+    expect((await anon(effectif)).status).toBe(404);
     expect((await admin('/api/players')).status).toBe(404);
-    expect((await admin('/api/public/teams/t1/effectif')).status).toBe(404);
+    expect((await admin(effectif)).status).toBe(404);
   });
 });
 
