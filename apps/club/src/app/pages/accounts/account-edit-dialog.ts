@@ -95,8 +95,8 @@ function integerOrNull(
 /**
  * Account edit dialog (design screen 03): 560 px panel on desktop, full
  * screen on mobile. A single `PUT /users/:id` (full replacement). Server
- * errors mapped by code: on the field (`LICENCE_ALREADY_USED`, `NOT_FOUND`,
- * `HAS_CHILDREN_FORBIDDEN`) or in a banner (`VALIDATION_ERROR`,
+ * errors mapped by code: on the field (`LICENCE_ALREADY_USED`,
+ * `HAS_CHILDREN_FORBIDDEN`) or in a banner (`NOT_FOUND`, `VALIDATION_ERROR`,
  * `LAST_ADMIN_FORBIDDEN`, `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input
  * is never lost.
  *

@@ -258,6 +258,29 @@ describe('AccountEditDialog', () => {
     );
   });
 
+  it('le bandeau NOT_FOUND s’efface au nouvel envoi, saisie conservée', () => {
+    const { fixture, http, el } = setup();
+    const c = fixture.componentInstance;
+    c['form'].controls.firstName.setValue('Sophia');
+    c['save']();
+    http
+      .expectOne('/api/users/a')
+      .flush(
+        { error: { code: 'NOT_FOUND', message: 'x' } },
+        { status: 404, statusText: 'Not Found' },
+      );
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')).not.toBeNull();
+    expect(c['form'].controls.firstName.value).toBe('Sophia');
+
+    c['save']();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="banner"]')).toBeNull();
+    expect(http.expectOne('/api/users/a').request.body.firstName).toBe(
+      'Sophia',
+    );
+  });
+
   it('affiche chaque erreur serveur sans perdre la saisie', () => {
     const { fixture, http, el } = setup();
     const c = fixture.componentInstance;
