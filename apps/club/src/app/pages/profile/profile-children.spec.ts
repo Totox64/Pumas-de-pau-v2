@@ -21,7 +21,6 @@ const LEA: ChildDto = {
   age: 13,
   minor: true,
   email: 'lea.etcheverry@exemple.fr',
-  category: { id: 'c1', name: '15U' },
   teams: [{ id: 't1', name: 'Pumas 15U' }],
   licenceNumber: 2023417,
   otherParent: null,
@@ -35,7 +34,6 @@ const HUGO: ChildDto = {
   birthDate: '2017-09-02',
   age: 9,
   email: null,
-  category: { id: 'c2', name: '12U' },
   teams: [{ id: 't2', name: 'Pumas 12U' }],
 };
 
@@ -46,7 +44,6 @@ const NATHAN: ChildDto = {
   birthDate: '2008-11-05',
   age: 18,
   minor: false,
-  category: null,
   teams: [],
   licenceNumber: null,
 };
@@ -92,7 +89,7 @@ describe('ProfileChildren', () => {
     expect(rows(el)).toHaveLength(2);
     expect(text(lea)).toContain('Léa Etcheverry');
     expect(text(lea)).toContain('Naissance 14/03/2013 · 13 ans');
-    expect(text(lea)).toContain('15U · Pumas 15U');
+    expect(text(lea.querySelector('.kid__club'))).toBe('Pumas 15U');
     expect(text(lea.querySelector('.kid__access'))).toContain(
       'lea.etcheverry@exemple.fr',
     );
@@ -114,11 +111,11 @@ describe('ProfileChildren', () => {
     expect(text(nathan.querySelector('.kid__club'))).toBe('');
   });
 
-  it('en compact, l’âge et la catégorie tiennent sur une ligne', () => {
+  it('en compact, l’âge seul', () => {
     const { el } = setup([LEA], true);
     const [lea] = rows(el);
 
-    expect(text(lea.querySelector('.kid__meta'))).toBe('13 ans · 15U');
+    expect(text(lea.querySelector('.kid__meta'))).toBe('13 ans');
     expect(lea.querySelector('.kid__club')).toBeNull();
   });
 
