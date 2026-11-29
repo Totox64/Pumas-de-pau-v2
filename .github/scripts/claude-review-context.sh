@@ -34,16 +34,20 @@ threads_json="$(
           } }
         } }
       } } }' \
-    -F owner="${REPO%%/*}" -F name="${REPO#*/}" -F number="$PR_NUMBER"
+    -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$PR_NUMBER"
 )"
 reviews_json="$(gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/reviews")"
 comments_json="$(gh api --paginate --slurp "repos/$REPO/issues/$PR_NUMBER/comments")"
 
-if [ "$(jq -r '.data.repository.pullRequest.reviewThreads.pageInfo.hasNextPage' <<<"$threads_json")" = true ]; then
-  echo "::error::Too many review threads (more than 100): context incomplete"
+# Assignments outside `if` so that a jq failure aborts the script (fail closed).
+threads_truncated="$(jq -r '.data.repository.pullRequest.reviewThreads
+  | if . == null then "missing" else (.pageInfo.hasNextPage | tostring) end' <<<"$threads_json")"
+if [ "$threads_truncated" != false ]; then
+  echo "::error::Review threads missing or truncated (more than 100): context incomplete"
   exit 1
 fi
-if [ "$(jq -r '[.data.repository.pullRequest.reviewThreads.nodes[].comments.pageInfo.hasNextPage] | any' <<<"$threads_json")" = true ]; then
+comments_truncated="$(jq -r '[.data.repository.pullRequest.reviewThreads.nodes[].comments.pageInfo.hasNextPage] | any' <<<"$threads_json")"
+if [ "$comments_truncated" != false ]; then
   echo "::error::A review thread has more than 50 comments: context incomplete"
   exit 1
 fi
@@ -59,11 +63,19 @@ trust_defs='
   def graphql_author: if graphql_claude then "claude[bot]" else .author.login end;
 '
 
+# Payloads go through files: a command-line argument is capped at 128 KiB.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+printf '%s' "$threads_json" >"$tmp/threads.json"
+printf '%s' "$reviews_json" >"$tmp/reviews.json"
+printf '%s' "$comments_json" >"$tmp/comments.json"
+
 jq -n \
-  --argjson threads "$threads_json" \
-  --argjson reviews "$reviews_json" \
-  --argjson comments "$comments_json" \
+  --slurpfile threads_file "$tmp/threads.json" \
+  --slurpfile reviews_file "$tmp/reviews.json" \
+  --slurpfile comments_file "$tmp/comments.json" \
   "$trust_defs"'
+  $threads_file[0] as $threads | $reviews_file[0] as $reviews | $comments_file[0] as $comments |
   {
     threads: [
       $threads.data.repository.pullRequest.reviewThreads.nodes[]

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests for claude-review-context.sh, run by ci.yml (job ci-scripts) or locally.
 #
-# A fake `gh` prints JSON fixtures: graphql -> $FAKE_GH_GRAPHQL, reviews ->
-# $FAKE_GH_REVIEWS, issue comments -> $FAKE_GH_COMMENTS (REST fixtures have the
-# `--paginate --slurp` shape: an array of pages).
+# A fake `gh` prints the JSON fixtures stored in $FAKE_GH_DIR (graphql, reviews,
+# issue comments; REST fixtures have the `--paginate --slurp` shape: an array of
+# pages). Files, not env vars: an env var is capped at 128 KiB.
 set -euo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/claude-review-context.sh"
@@ -15,9 +15,9 @@ mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF2'
 #!/usr/bin/env bash
 case "$*" in
-  *graphql*) printf '%s' "$FAKE_GH_GRAPHQL" ;;
-  *repos/*/reviews*) printf '%s' "$FAKE_GH_REVIEWS" ;;
-  *repos/*/comments*) printf '%s' "$FAKE_GH_COMMENTS" ;;
+  *graphql*) cat "$FAKE_GH_DIR/graphql.json" ;;
+  *repos/*/reviews*) cat "$FAKE_GH_DIR/reviews.json" ;;
+  *repos/*/comments*) cat "$FAKE_GH_DIR/comments.json" ;;
   *) echo "fake gh: unexpected call $*" >&2; exit 1 ;;
 esac
 EOF2
@@ -51,7 +51,7 @@ graphql_response() { # graphql_response <hasNextPage> <thread nodes...>
 claude_first="$(comment_node 1 Bot claude NONE "claude opens")"
 t1="$(thread_node T1 false "$claude_first" \
   "$(comment_node 2 User owner OWNER "owner reply")" \
-  "$(comment_node 3 User mallory NONE "mallory reply")" \
+  "$(comment_node 3 User mallory NONE "SECRET-BODY-MARKER mallory reply")" \
   "$(comment_node 4 User claude NONE "impostor reply")" \
   "$(comment_node 5 User contrib CONTRIBUTOR "contrib reply")")"
 t2="$(thread_node T2 true "$claude_first")"
@@ -60,13 +60,17 @@ base_graphql="$(graphql_response false "$t1" "$t2" "$t3")"
 
 base_reviews='[[
  {"id":10,"user":{"login":"claude[bot]"},"author_association":"NONE","state":"APPROVED","commit_id":"abc123","submitted_at":"2026-01-01T00:00:00Z","body":"ok"},
- {"id":11,"user":{"login":"mallory"},"author_association":"NONE","state":"CHANGES_REQUESTED","commit_id":"abc123","submitted_at":"2026-01-02T00:00:00Z","body":"no"},
+ {"id":11,"user":{"login":"mallory"},"author_association":"NONE","state":"CHANGES_REQUESTED","commit_id":"abc123","submitted_at":"2026-01-02T00:00:00Z","body":"SECRET-BODY-MARKER no"},
+ {"id":13,"user":{"login":"contrib"},"author_association":"CONTRIBUTOR","state":"COMMENTED","commit_id":"abc123","submitted_at":"2026-01-04T00:00:00Z","body":"c"},
+ {"id":14,"user":{"login":"newbie"},"author_association":"FIRST_TIMER","state":"COMMENTED","commit_id":"abc123","submitted_at":"2026-01-05T00:00:00Z","body":"n"},
  {"id":12,"user":{"login":"collab"},"author_association":"COLLABORATOR","state":"COMMENTED","commit_id":"abc123","submitted_at":"2026-01-03T00:00:00Z","body":"hm"}
 ]]'
 base_comments='[[
  {"id":20,"user":{"login":"claude[bot]"},"author_association":"NONE","created_at":"2026-01-01T00:00:00Z","body":"summary"},
  {"id":21,"user":{"login":"member"},"author_association":"MEMBER","created_at":"2026-01-02T00:00:00Z","body":"hello"},
- {"id":22,"user":{"login":"mallory"},"author_association":"NONE","created_at":"2026-01-03T00:00:00Z","body":"SECRET-BODY-MARKER"}
+ {"id":22,"user":{"login":"mallory"},"author_association":"NONE","created_at":"2026-01-03T00:00:00Z","body":"SECRET-BODY-MARKER"},
+ {"id":23,"user":{"login":"contrib"},"author_association":"CONTRIBUTOR","created_at":"2026-01-04T00:00:00Z","body":"c"},
+ {"id":24,"user":{"login":"newbie"},"author_association":"FIRST_TIME_CONTRIBUTOR","created_at":"2026-01-05T00:00:00Z","body":"n"}
 ]]'
 
 # run_context <graphql> <reviews> <comments>: runs the script; sets $ctx, $out, $stdout, $status.
@@ -75,8 +79,12 @@ run_context() {
   out="$work/output-$RANDOM$RANDOM"
   : >"$out"
   status=0
+  mkdir -p "$work/fixtures"
+  printf '%s' "$1" >"$work/fixtures/graphql.json"
+  printf '%s' "$2" >"$work/fixtures/reviews.json"
+  printf '%s' "$3" >"$work/fixtures/comments.json"
   stdout="$(
-    PATH="$work/bin:$PATH" FAKE_GH_GRAPHQL="$1" FAKE_GH_REVIEWS="$2" FAKE_GH_COMMENTS="$3" \
+    PATH="$work/bin:$PATH" FAKE_GH_DIR="$work/fixtures" \
       REPO=owner/repo PR_NUMBER=7 CONTEXT_FILE="$ctx" GITHUB_OUTPUT="$out" "$script" 2>&1
   )" || status=$?
 }
@@ -118,10 +126,24 @@ assert_eq "sans thread : liste vide" "[]" "$(ctx_jq '.threads | tojson')"
 
 run_context "$(graphql_response true "$t1")" "[[]]" "[[]]"
 assert_eq "threads tronqués -> échec" 1 "$status"
+assert_eq "threads tronqués -> ::error::" 1 "$(grep -c '^::error::' <<<"$stdout")"
+assert_eq "threads tronqués -> pas de sortie" 0 "$(grep -c '^claude_open_threads=' "$out" || true)"
 
 truncated_thread="$(thread_node T9 false "$claude_first" | jq -c '.comments.pageInfo.hasNextPage = true')"
 run_context "$(graphql_response false "$truncated_thread")" "[[]]" "[[]]"
 assert_eq "commentaires de thread tronqués -> échec" 1 "$status"
+assert_eq "commentaires de thread tronqués -> ::error::" 1 "$(grep -c '^::error::' <<<"$stdout")"
+assert_eq "commentaires de thread tronqués -> pas de sortie" 0 "$(grep -c '^claude_open_threads=' "$out" || true)"
+
+run_context '{"data":null}' "[[]]" "[[]]"
+assert_eq "structure absente -> échec" 1 "$status"
+assert_eq "structure absente -> ::error::" 1 "$(grep -c '^::error::' <<<"$stdout")"
+
+head -c 200000 /dev/zero | tr '\0' 'x' >"$work/big-body"
+big_comments="$(jq -cn --rawfile b "$work/big-body" '[[{id:30,user:{login:"member"},author_association:"MEMBER",created_at:"2026-01-01T00:00:00Z",body:$b}]]')"
+run_context "$base_graphql" "[[]]" "$big_comments"
+assert_eq "gros corps -> exit 0" 0 "$status"
+assert_eq "gros corps conservé" 200000 "$(ctx_jq '.comments[0].body | length')"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
