@@ -9,18 +9,18 @@ name: CD
 #   - Worker deployment (`wrangler deploy`);
 #   - deployment of the two built fronts (club and showcase) on Cloudflare
 #     Pages (`wrangler pages deploy`).
-# The staging infra (Terraform) is now applied AUTOMATICALLY in this pipeline
-# (DT-025 rewritten), by reusing the `_terraform.yml` reusable workflow
-# (safeguards kept: non-local backend, no delete/replace, plan printed in the
-# run log) — no more manual 2-run gate. `allow_destroy` is deliberately not passed: the plan
-# guard always applies here.
+# The staging infra (Terraform) is applied automatically in this pipeline
+# (DT-025) through the `_terraform.yml` reusable workflow (safeguards:
+# non-local backend, no delete/replace, plan printed in the run log).
+# `allow_destroy` is deliberately not passed: the plan guard always applies
+# here.
 #
 # Escalation E4: as long as the required secrets are not created on the repo
 # (provided by the human), the deploy jobs cleanly degrade to `skipped` (no
 # failure, no deployment). The exact list is authoritative in the `guard` job
-# below (Cloudflare + R2). It is the only secrets guard of the pipeline and gates
-# the call to `_terraform.yml`. The `verify` job (full
-# lint/test/build) always runs and needs no secret.
+# below (Cloudflare + R2). It is the only secrets guard of the pipeline and
+# gates the call to `_terraform.yml`. The `verify` job (full lint/test/build)
+# always runs and needs no secret.
 #
 # NOTE (SOCLE-FIX / M1): the `secrets` context is NOT available in a JOB-level
 # (nor step-level) `if:` on GitHub Actions — only `github`, `needs`, `vars`,

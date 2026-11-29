@@ -36,6 +36,8 @@ jobs:
           # against the base (repository default branch = main).
           fetch-depth: 0
 
+      # On pull_request the base comes from `git merge-base` (no API call,
+      # hence no `actions: read` permission).
       - name: Derive Nx base/head SHAs for affected commands
         uses: nrwl/nx-set-shas@v4
         with:
