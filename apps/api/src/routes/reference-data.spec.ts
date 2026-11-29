@@ -201,6 +201,12 @@ describe('Référentiel — CRUD & rattachement (US-002)', () => {
       method: 'DELETE',
     });
     expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toEqual({
+      error: {
+        code: 'CONFLICT',
+        message: 'Catégorie encore rattachée à des équipes.',
+      },
+    });
   });
 
   it('refuse (409) la suppression d’une équipe rattachée à un compte', async () => {

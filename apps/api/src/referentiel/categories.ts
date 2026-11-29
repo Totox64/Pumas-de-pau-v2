@@ -1,9 +1,9 @@
 import type { CategoryDto } from '@pumas/shared-contracts';
 
 /**
- * Accès à la table `categories` de D1 (US002-BACK). Encapsule tout le SQL relatif
- * aux catégories du référentiel. Le cloisonnement RGPD (DT-006) est appliqué en
- * amont par le middleware d'autorisation (`requireRole('bureau-admin')`).
+ * Access to the D1 `categories` table (US002-BACK). Holds all the SQL of the
+ * reference data categories. GDPR partitioning (DT-006) is applied upstream by
+ * the authorization middleware (`requireRole('bureau-admin')`).
  */
 
 interface CategoryRow {
@@ -13,7 +13,7 @@ interface CategoryRow {
   updated_at: string;
 }
 
-/** Projette une ligne D1 vers le DTO partagé (contrat `shared-contracts`). */
+/** Maps a D1 row to the shared DTO (`shared-contracts` contract). */
 export function toCategoryDto(row: CategoryRow): CategoryDto {
   return {
     id: row.id,
@@ -26,7 +26,7 @@ export function toCategoryDto(row: CategoryRow): CategoryDto {
 export class CategoryRepository {
   constructor(private readonly db: D1Database) {}
 
-  /** Crée une catégorie et retourne son enregistrement. */
+  /** Creates a category and returns its record. */
   async create(name: string): Promise<CategoryDto> {
     const id = crypto.randomUUID();
     await this.db
@@ -38,7 +38,7 @@ export class CategoryRepository {
     return created;
   }
 
-  /** Liste toutes les catégories, triées par nom. */
+  /** Lists every category, sorted by name. */
   async list(): Promise<CategoryDto[]> {
     const { results } = await this.db
       .prepare('SELECT * FROM categories ORDER BY name')
@@ -46,7 +46,7 @@ export class CategoryRepository {
     return results.map(toCategoryDto);
   }
 
-  /** Retrouve une catégorie par id, ou `null`. */
+  /** Finds a category by id, or `null`. */
   async findById(id: string): Promise<CategoryDto | null> {
     const row = await this.db
       .prepare('SELECT * FROM categories WHERE id = ?')
@@ -55,7 +55,7 @@ export class CategoryRepository {
     return row ? toCategoryDto(row) : null;
   }
 
-  /** Met à jour le nom d'une catégorie. Renvoie l'enregistrement, ou `null`. */
+  /** Renames a category. Returns the record, or `null`. */
   async update(id: string, name: string): Promise<CategoryDto | null> {
     const existing = await this.findById(id);
     if (!existing) return null;
@@ -68,7 +68,7 @@ export class CategoryRepository {
     return this.findById(id);
   }
 
-  /** Supprime une catégorie. Renvoie `true` si une ligne a été supprimée. */
+  /** Deletes a category. Returns `true` when a row was deleted. */
   async delete(id: string): Promise<boolean> {
     const existing = await this.findById(id);
     if (!existing) return false;
@@ -76,19 +76,10 @@ export class CategoryRepository {
     return true;
   }
 
-  /** Nombre d'équipes rattachées (garde-fou de suppression). */
+  /** Number of teams attached to it (deletion guard). */
   async countTeams(id: string): Promise<number> {
     const row = await this.db
       .prepare('SELECT COUNT(*) AS n FROM teams WHERE category_id = ?')
-      .bind(id)
-      .first<{ n: number }>();
-    return row?.n ?? 0;
-  }
-
-  /** Nombre de comptes rattachés à cette catégorie (garde-fou de suppression). */
-  async countUsers(id: string): Promise<number> {
-    const row = await this.db
-      .prepare('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
       .bind(id)
       .first<{ n: number }>();
     return row?.n ?? 0;

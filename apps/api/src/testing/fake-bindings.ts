@@ -404,11 +404,6 @@ export class FakeStatement {
         n: db.userPlayedTeams.filter((r) => r.team_id === a[0]).length,
       } as T;
     }
-    if (
-      sql.startsWith('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
-    ) {
-      return { n: db.users.filter((r) => r.category_id === a[0]).length } as T;
-    }
     if (sql.includes('COUNT(*) AS n FROM teams WHERE category_id = ?')) {
       return { n: db.teams.filter((t) => t.category_id === a[0]).length } as T;
     }
