@@ -36,6 +36,24 @@ l'auto-merge : le compte qui a ouvert la PR l'active à sa sortie
 (`gh pr ready <n>`). Relancer `claude-code-review.yml` réévalue une PR sans
 nouveau push (pushback accepté, thread résolu).
 
+**Dépôt public (DT-066)** : le dépôt est public, les règles qui suivent
+protègent journaux et artefacts.
+
+- **Comptes de confiance** : la review et `claude.yml` ne retiennent que
+  Claude et les associations `OWNER`, `MEMBER`, `COLLABORATOR` ; le contexte
+  passé à Claude vient de `.github/scripts/claude-review-context.sh`, lu sur
+  `main`, qui écarte tout autre auteur.
+- **Sorties discrètes** : `show_full_output: false` sur toutes les étapes
+  `claude-code-action` ; aucun script ne journalise le corps d'un commentaire.
+- **PR de fork** : ni reviewées, ni déployées (`deploy-pr.yml` refuse), ni
+  mergées.
+- **Pas d'artefact de plan** : `terraform plan` reste dans le journal du run.
+- **Garde unique** : `cd.yml` et `deploy-pr.yml` vérifient les secrets une
+  seule fois par pipeline ; sans secrets, toute la chaîne de déploiement est
+  `skipped`, jamais rouge.
+- **CI sur `pull_request` seulement** : le commit mergé sur `main` est vérifié
+  par `verify` de `cd.yml`.
+
 **Reproductibilité** : la CI épingle **pnpm** via le champ `packageManager` de
 `package.json` (corepack) et approuve les scripts de build via
 `pnpm-workspace.yaml` (`allowBuilds`).

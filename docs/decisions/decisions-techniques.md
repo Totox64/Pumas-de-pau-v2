@@ -1221,6 +1221,22 @@ courant**, pas l'historique du raisonnement.
   iOS/Safari ; limite : sur appareil partagé, après une session expirée sans changement de génération,
   ses notifications, affichées ou à venir, restent actionnables tant que nul ne s'y reconnecte.
 
+### [DT-066] Dépôt public
+- 2026-11-29 · actée · liens : DT-020, DT-025, DT-033, DT-054 · arbitrage humain
+- **Décision** : dépôt public, historique tel quel, tous droits réservés (`UNLICENSED`, `README.md`).
+  Règles : aucun secret ni donnée personnelle réelle dans le dépôt, les journaux ou les artefacts
+  (adresses de test en domaine d'exemple, pas d'artefact de plan, Claude en sortie discrète) ; seuls
+  Claude et les associations `OWNER`, `MEMBER`, `COLLABORATOR` comptent pour la review et déclenchent
+  `claude.yml` ; les PR de fork ne sont ni reviewées, ni déployées, ni mergées.
+- **Pourquoi** : le quota de 2 000 minutes Actions du mois était atteint le 2026-11-29 ; les minutes
+  sont illimitées en dépôt public.
+- **Écarté** : regrouper les jobs (pipelines plus lents) ; payer (coût récurrent) ; runner
+  auto-hébergé (machine à maintenir) ; réécrire l'historique (arbitrage).
+- **Impact** : réglages hors dépôt : approbation des workflows de tous les contributeurs externes,
+  analyse des secrets et protection au push, limite d'interaction à renouveler tous les 6 mois, règle
+  de `main` de DT-054. Un thread ouvert par un tiers bloque le merge, levé à la main. Le filtrage se
+  fait par étape, sans modèle ni consigne : les outils de Claude ne sont pas restreints.
+
 ---
 
 ## Points ouverts / différés
