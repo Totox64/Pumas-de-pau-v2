@@ -313,8 +313,7 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
 
 ## Périmètre & limites connues
 - **Hors périmètre** : motif d'absence, « peut-être » / « en retard », invité
-  extérieur à l'équipe (un renfort est rattaché à une seconde équipe), lien entre
-  fiche du référentiel et compte (l'effectif reste inchangé), présence des coachs,
+  extérieur à l'équipe (un renfort est rattaché à une seconde équipe), présence des coachs,
   export, e-mail ou SMS, relance manuelle, réglage des notifications par
   catégorie, statut « annulé », compteurs sur la grille et la liste.
 - **Pas de cohérence** entre la réponse de joueur et la réponse d'officiel d'un
@@ -362,4 +361,4 @@ manque : les deux comptent) et le lien profond `/evenements?reponse=a-repondre`.
   [`profil.md`](profil.md), [`notifications-push.md`](notifications-push.md).
 
 ## Dernière mise à jour
-2026-11-27
+2026-11-29

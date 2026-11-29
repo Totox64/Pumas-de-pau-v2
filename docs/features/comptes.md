@@ -56,8 +56,7 @@ du club et à votre profil. » (« votre profil » est un lien vers
 aux `bureau-admin`
 ([DF-009](../decisions/decisions-fonctionnelles.md#df-009-notification-du-bureau-à-linscription-dun-nouveau-compte), voir
 [`notifications-push.md`](notifications-push.md)).
-La restriction DF-006 porte sur le **nominatif de l'effectif joueur** (fiche
-joueur) : l'**identité de compte** (prénom, nom, date de naissance, âge)
+La restriction DF-006 porte sur le **nominatif de l'effectif joueur** : l'**identité de compte** (prénom, nom, date de naissance, âge)
 affichée par la page comptes est un jeu de données distinct, inhérent à
 l'administration des comptes, et reste visible à tout `bureau-admin` même
 sans `coach`.
@@ -90,9 +89,7 @@ parent : seul un compte de moins de 18 ans sans `parentIds` est signalé.
 ### Modèle de données (`migrations/0004_comptes.sql`, `0006_officiels.sql`)
 `users` gagne `first_name`, `last_name`, `birth_date` (toutes `NOT NULL`),
 `licence_number` (entier, optionnel, **unique** — index partiel sur les
-non-`NULL`), `category_id` (FK optionnelle vers `categories`) et `player_id`
-(FK optionnelle vers `players`, **réservée, jamais renseignée** par cette
-feature). La colonne `role` et son `CHECK` disparaissent au profit de deux
+non-`NULL`), et `category_id` (FK optionnelle vers `categories`). La colonne `role` et son `CHECK` disparaissent au profit de deux
 tables de liaison : `user_roles(user_id, role)` et `user_teams(user_id,
 team_id)`, toutes deux `ON DELETE CASCADE` sur `users`. La migration
 `0006_officiels.sql` recrée `user_roles` avec un `CHECK` élargi à `officiel`/
@@ -127,10 +124,10 @@ suppression en cascade des deux côtés ; voir [`profil.md`](profil.md).
   porte le rattachement et le détachement d'un parent par le bureau ;
   `family/` (`family-access.ts`, `family-repository.ts`) calcule les liens
   effectifs.
-- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes/
-  joueurs) exigent `requireRole('bureau-admin')`, l'effectif complet
-  `requireRole('coach')` ; la projection RGPD (`projectEffectifForRoles`)
-  prend un `readonly Role[]`.
+- `routes/reference-data.ts` : les routes de gestion (CRUD catégories/équipes)
+  exigent `requireRole('bureau-admin')` ; l'effectif
+  (`GET /teams/:id/effectif`) exige une session puis `isTeamCoach` sur l'équipe
+  (`404` sinon), lu dans `user_played_teams` par `TeamRosterRepository`.
 - `testing/fake-bindings.ts` : fake D1 **unique** couvrant comptes (`users`,
   `user_roles`, `user_teams`) et référentiel, avec `batch()` (dette du double
   fake D1 résorbée, DT-032).
@@ -412,8 +409,8 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   (DT-062).
 - **Cohérence avec le référentiel** : la suppression d'une `category` ou
   d'une `team` encore rattachée à un compte (`category_id` / `user_teams`)
-  est refusée en `409 CONFLICT`, même règle que pour les catégories/équipes
-  rattachées à des joueurs.
+  est refusée en `409 CONFLICT`, même règle pour les équipes jouées
+  (`user_played_teams`).
 - **Prise d'effet immédiate d'un changement de rôles** : la session fige les
   rôles au login, mais `PUT /users/:id` révoque immédiatement les sessions
   actives du compte dès que son set de rôles change (retrait comme ajout) ;
@@ -464,8 +461,6 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   expiré, la connexion ramène sur cette même URL.
 
 ## Périmètre & limites connues
-- Pas de lien compte ↔ fiche joueur (`player_id` réservé en base, ni affiché
-  ni éditable) ; pas de création automatique de fiche joueur associée.
 - Pas de création de compte (enfant compris : un enfant est créé par son parent)
   ni de changement d'email depuis la page comptes ;
   le bureau ne choisit jamais le mot de passe d'un membre (il crée seulement
@@ -474,8 +469,7 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   le bureau peut faire passer un mineur à une date de naissance de majeur.
 - **Chaque rôle porte ses équipes** : `user_teams` pour les équipes coachées
   (rôle `coach`), `user_played_teams` pour les équipes jouées (rôle `joueur`),
-  deux listes indépendantes, **non synchronisées** avec `players.team_id` du
-  référentiel.
+  deux listes indépendantes ; l'effectif d'une équipe lit `user_played_teams`.
 - Pas de pagination ni d'export (volumétrie club, quelques centaines de
   comptes au maximum).
 - Le lien créé par le bureau n'est conservé nulle part en clair et aucune
@@ -535,4 +529,4 @@ par `/officiels` (détail dans [`officiels.md`](officiels.md)).
   diplômes, écran `/officiels`).
 
 ## Dernière mise à jour
-2026-11-28
+2026-11-29
