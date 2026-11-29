@@ -291,7 +291,7 @@ export const referenceDataRoute = new Hono<AppEnv>()
     return c.json<EffectifDto>({ team, players }, 200);
   })
 
-  // ── Public read (no auth, projected through toPublicTeam) ───────────────────
+  // ── Public read (no auth, projected through toPublicTeam) ──────────────────
   .get('/public/teams', async (c) => {
     const repo = new TeamRepository(c.env.DB);
     const teams = (await repo.list()).map(toPublicTeam);

@@ -4,7 +4,7 @@ import { type Crumb, Page } from '../../../shared/page/page';
 
 /**
  * Navigation hub of the **reference data** (US-002): entry point
- * `/referentiel`, protected by `bureau-admin`, linking to the 3 management
+ * `/referentiel`, protected by `bureau-admin`, linking to the 2 management
  * screens (categories/teams) with the same card pattern as the
  * bureau admin hub. The roster view is reached from the teams screen (one
  * link per team), not from this hub.

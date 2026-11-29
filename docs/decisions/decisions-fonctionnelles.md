@@ -111,8 +111,8 @@ pas l'historique du raisonnement.
 - 2026-09-04 · actée (révisée 2026-11-21) · liens : DF-001, DF-004, DF-022, DT-006, US-002, US-010
 - **Décision** : aucune donnée nominative de joueur (mineur **ou majeur**) en
   public ; l'effectif nominatif est réservé au rôle `coach`. Cloisonnement
-  **côté API** : coach de l'équipe. Reste permise une forme
-  publique **non-nominative** : structure d'équipe + effectifs agrégés, sans
+  **côté API** : seuls les coachs de l'équipe lisent l'effectif nominatif.
+  Reste permise une forme publique **non-nominative** : structure d'équipe + effectifs agrégés, sans
   individu nommé. Hors public, les noms des invités d'un évènement (DF-022) sont
   lisibles par les coachs de l'équipe, les autres invités et les parents d'un invité ;
   le bureau non coach n'en lit aucun.

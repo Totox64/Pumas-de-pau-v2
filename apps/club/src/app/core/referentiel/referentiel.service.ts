@@ -67,7 +67,7 @@ export class ReferentielService {
     });
   }
 
-  // ── Teams ──────────────────────────────────────────────────────────────
+  // ── Teams ────────────────────────────────────────────────────────────────
 
   listTeams(): Observable<TeamDto[]> {
     return this.http

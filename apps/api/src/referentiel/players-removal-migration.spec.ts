@@ -110,6 +110,10 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
     expect(names.filter((name) => name.startsWith('m20_'))).toEqual([]);
     expect(names).toContain('idx_users_email');
     expect(names).toContain('idx_users_licence');
+    const licenceIndex = db
+      .prepare(`SELECT sql FROM sqlite_master WHERE name = 'idx_users_licence'`)
+      .get() as { sql: string };
+    expect(licenceIndex.sql).toContain('WHERE licence_number IS NOT NULL');
   });
 
   it('garde les contraintes de users', () => {
@@ -136,10 +140,20 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
   });
 
   it('garde les cascades vers les tables liées', () => {
-    db.exec(`DELETE FROM users WHERE id = 'a'`);
-    for (const table of ['user_roles', 'user_parents', 'event_invitees']) {
+    const linked = {
+      user_roles: 'user_id',
+      user_parents: 'parent_id',
+      event_invitees: 'user_id',
+    };
+    for (const [table, column] of Object.entries(linked)) {
       expect(
-        db.prepare(`SELECT * FROM ${table} WHERE user_id = 'a'`).all(),
+        db.prepare(`SELECT * FROM ${table} WHERE ${column} = 'a'`).all(),
+      ).not.toEqual([]);
+    }
+    db.exec(`DELETE FROM users WHERE id = 'a'`);
+    for (const [table, column] of Object.entries(linked)) {
+      expect(
+        db.prepare(`SELECT * FROM ${table} WHERE ${column} = 'a'`).all(),
       ).toEqual([]);
     }
     expect(
