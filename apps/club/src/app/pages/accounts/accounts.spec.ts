@@ -75,7 +75,7 @@ const ACCOUNTS = [
   }),
   A({
     id: 'n',
-    email: 'paul.sallaberry@gmail.com',
+    email: 'paul.sallaberry@example.com',
     firstName: 'Paul',
     lastName: 'Sallaberry',
     licenceNumber: null,

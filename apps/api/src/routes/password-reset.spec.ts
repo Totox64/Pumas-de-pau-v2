@@ -21,7 +21,7 @@ vi.mock('../auth/password', async (importOriginal) => {
   return { ...actual, hashPassword: vi.fn(actual.hashPassword) };
 });
 
-const EMAIL = 'sophie.bidegain@gmail.com';
+const EMAIL = 'sophie.bidegain@example.com';
 
 function harness() {
   const app = createApp();
@@ -156,7 +156,7 @@ describe('POST /auth/password-reset/request (DF-020)', () => {
     const h = harness();
     await h.createAccount();
 
-    const res = await request(h, { email: '  Sophie.Bidegain@Gmail.com ' });
+    const res = await request(h, { email: '  Sophie.Bidegain@Example.com ' });
 
     expect(res.status).toBe(202);
     expect(h.db.passwordResetRequests).toHaveLength(1);

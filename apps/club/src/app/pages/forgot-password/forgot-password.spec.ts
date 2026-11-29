@@ -78,16 +78,16 @@ describe('ForgotPassword (page mot de passe oublié — DF-020)', () => {
     const { fixture, el, request } = setup(
       vi.fn().mockReturnValue(pending.asObservable()),
     );
-    type(fixture, 's.bidegain@gmail.com');
+    type(fixture, 's.bidegain@example.com');
     submit(fixture);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledWith('s.bidegain@gmail.com');
+    expect(request).toHaveBeenCalledWith('s.bidegain@example.com');
     expect(button(el).disabled).toBe(true);
   });
 
   it('après succès, remplace le formulaire et le résumé par la confirmation', () => {
     const { fixture, el } = setup();
-    type(fixture, 's.bidegain@gmail.com');
+    type(fixture, 's.bidegain@example.com');
     submit(fixture);
     expect(el.querySelector('form')).toBeNull();
     expect(el.textContent).not.toContain(SUMMARY);
@@ -106,14 +106,14 @@ describe('ForgotPassword (page mot de passe oublié — DF-020)', () => {
           throwError(() => new HttpErrorResponse({ status: 500 })),
         ),
     );
-    type(fixture, 's.bidegain@gmail.com');
+    type(fixture, 's.bidegain@example.com');
     submit(fixture);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       "La demande n'a pas pu être envoyée. Réessayez.",
     );
     expect(
       (el.querySelector('input[type="email"]') as HTMLInputElement).value,
-    ).toBe('s.bidegain@gmail.com');
+    ).toBe('s.bidegain@example.com');
     expect(button(el).disabled).toBe(false);
   });
 });
