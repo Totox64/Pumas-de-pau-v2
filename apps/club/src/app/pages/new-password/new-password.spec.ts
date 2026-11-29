@@ -13,7 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PasswordResetService } from '../../core/auth/password-reset.service';
 import { NewPassword } from './new-password';
 
-const EMAIL = 's.bidegain@gmail.com';
+const EMAIL = 's.bidegain@example.com';
 const INVALID_TEXT =
   "Ce lien n'est plus valable. Il a expiré, a déjà servi ou a été remplacé par un lien plus récent.";
 

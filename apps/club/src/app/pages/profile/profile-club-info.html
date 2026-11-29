@@ -20,14 +20,6 @@
         }
       </dd>
     </div>
-    <div class="club__fact">
-      <dt>Catégorie</dt>
-      <dd data-testid="category">
-        @if (profile().category; as category) { {{ category.name }} } @else {
-        <span class="club__none">Non renseignée</span>
-        }
-      </dd>
-    </div>
     @if (isCoach()) {
     <div class="club__fact">
       <dt>Équipes coachées</dt>

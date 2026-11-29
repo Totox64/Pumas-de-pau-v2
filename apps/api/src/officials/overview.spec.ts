@@ -15,7 +15,6 @@ function user(
     lastName: id,
     birthDate: '1990-01-01',
     licenceNumber: null,
-    categoryId: null,
     roles,
     teamIds: [],
     playedTeamIds: [],

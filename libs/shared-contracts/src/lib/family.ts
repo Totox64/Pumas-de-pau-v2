@@ -15,7 +15,6 @@ export interface ChildDto {
   readonly minor: boolean;
   /** The child's email; `null` = no access. */
   readonly email: string | null;
-  readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
   readonly licenceNumber: number | null;
   readonly otherParent: PersonNameDto | null;

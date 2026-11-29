@@ -72,6 +72,9 @@ Ordre : `doc-writer` (si feature) → reviewers en parallèle → corrections de
 bloquants → relance des gates bloqués → **tous verts** → commit/merge.
 Un gate `⛔ BLOQUÉ` non levé interdit le merge.
 
+Ouvrir une PR = activer l'auto-merge natif juste après `gh pr create` : voir
+[« Ouverture d'une PR »](docs/team/process.md#ouverture-dune-pr).
+
 ## Règles non négociables
 
 - **Le code est toujours écrit en anglais** : identifiants (variables,

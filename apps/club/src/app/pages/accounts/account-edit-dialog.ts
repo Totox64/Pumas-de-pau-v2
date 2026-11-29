@@ -38,7 +38,6 @@ import {
   formatClubDateTime,
   validBirthDate,
   type AccountDto,
-  type CategoryDto,
   type TeamDto,
   type UpdateAccountRequest,
 } from '@pumas/shared-contracts';
@@ -61,7 +60,6 @@ export interface AccountEditDialogData {
   readonly account: AccountDto;
   /** The page's list: names of parents and children, parent candidates. */
   readonly accounts: readonly AccountDto[];
-  readonly categories: readonly CategoryDto[];
   readonly teams: readonly TeamDto[];
   readonly isSelf: boolean;
 }
@@ -97,8 +95,8 @@ function integerOrNull(
 /**
  * Account edit dialog (design screen 03): 560 px panel on desktop, full
  * screen on mobile. A single `PUT /users/:id` (full replacement). Server
- * errors mapped by code: on the field (`LICENCE_ALREADY_USED`, `NOT_FOUND`,
- * `HAS_CHILDREN_FORBIDDEN`) or in a banner (`VALIDATION_ERROR`,
+ * errors mapped by code: on the field (`LICENCE_ALREADY_USED`,
+ * `HAS_CHILDREN_FORBIDDEN`) or in a banner (`NOT_FOUND`, `VALIDATION_ERROR`,
  * `LAST_ADMIN_FORBIDDEN`, `SELF_DEMOTION_FORBIDDEN`, `USER_NOT_FOUND`). Input
  * is never lost.
  *
@@ -238,7 +236,6 @@ export class AccountEditDialog {
       this.data.account.licenceNumber,
       [integerOrNull],
     ),
-    categoryId: this.fb.control<string | null>(this.data.account.categoryId),
     teamIds: this.fb.control<string[]>([...this.data.account.teamIds]),
     playedTeamIds: this.fb.control<string[]>([
       ...this.data.account.playedTeamIds,
@@ -278,14 +275,13 @@ export class AccountEditDialog {
   }
 
   protected save(): void {
-    // Clear the `server` errors (LICENCE_ALREADY_USED, NOT_FOUND,
-    // HAS_CHILDREN_FORBIDDEN) from a previous attempt: they are not field
-    // validators, only a new server submission may reconfirm them, otherwise
-    // the form would stay stuck invalid despite unchanged input.
+    // Clear the `server` errors (LICENCE_ALREADY_USED, HAS_CHILDREN_FORBIDDEN)
+    // from a previous attempt: they are not field validators, only a new
+    // server submission may reconfirm them, otherwise the form would stay
+    // stuck invalid despite unchanged input.
     this.form.controls.licenceNumber.updateValueAndValidity({
       emitEvent: false,
     });
-    this.form.controls.categoryId.updateValueAndValidity({ emitEvent: false });
     this.form.controls.birthDate.updateValueAndValidity({ emitEvent: false });
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -318,7 +314,6 @@ export class AccountEditDialog {
       lastName: raw.lastName.trim(),
       birthDate: raw.birthDate,
       licenceNumber: raw.licenceNumber,
-      categoryId: raw.categoryId || null,
       // The list of an unchecked role is emptied: it lives under its role.
       teamIds: raw.roles.coach ? raw.teamIds : [],
       playedTeamIds: raw.roles.joueur ? raw.playedTeamIds : [],
@@ -488,11 +483,11 @@ export class AccountEditDialog {
         this.form.controls.birthDate.markAsTouched();
         break;
       case AUTH_ERROR_CODES.NOT_FOUND:
-        this.form.controls.categoryId.setErrors({
-          server:
-            'Cette catégorie ou cette équipe n’existe plus dans le référentiel. Choisissez-en une autre.',
+        this.banner.set({
+          tone: 'error',
+          title: 'Équipe introuvable',
+          text: 'Une équipe choisie n’existe plus dans le référentiel. Choisissez-en une autre.',
         });
-        this.form.controls.categoryId.markAsTouched();
         break;
       case AUTH_ERROR_CODES.VALIDATION_ERROR:
         this.banner.set({

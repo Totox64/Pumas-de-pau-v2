@@ -65,8 +65,8 @@ serveur** comme besoin à la création d'un match de cette équipe puis validé 
 l'`officiel-admin` (seul son dialogue de création le pré-remplit) — voir
 [`officiels.md`](officiels.md).
 
-Une catégorie et une équipe peuvent aussi être référencées par un **compte**
-(catégorie de licence, équipes coachées ou jouées) via la page comptes — voir
+Une équipe peut aussi être référencée par un **compte**
+(équipes coachées et jouées) via la page comptes — voir
 « Garde-fous de suppression » ci-dessous et [`comptes.md`](comptes.md).
 
 ## Contrat d'API
@@ -76,7 +76,7 @@ Défini dans `libs/shared-contracts/src/lib/referentiel.ts`, implémenté dans
 | Endpoint | Protection | Effet |
 |----------|------------|-------|
 | `GET /categories`, `POST /categories` | rôle `bureau-admin` | Liste / crée une catégorie. |
-| `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`) si des équipes **ou des comptes** la référencent encore. |
+| `GET \| PUT \| DELETE /categories/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une catégorie. Suppression refusée (`409 CONFLICT`, « Catégorie encore rattachée à des équipes. ») si des équipes la rattachent encore. |
 | `GET /teams`, `POST /teams` | rôle `bureau-admin` | Liste / crée une équipe (`categoryId` requis, doit exister sinon `404`). |
 | `GET \| PUT \| DELETE /teams/:id` | rôle `bureau-admin` | Lit / met à jour / supprime une équipe. Suppression refusée si des **événements** y sont rattachés (`409 TEAM_HAS_EVENTS`, voir [`evenements.md`](evenements.md)), ou si des **comptes** la coachent (`user_teams`) ou la jouent (`user_played_teams`) (`409 CONFLICT`, « Équipe référencée par des comptes. »). |
 | `GET /teams/:id/effectif` | session + coach de l'équipe | `EffectifDto { team, players }` : les comptes joueurs de l'équipe en `RosterPlayerDto` (prénom, nom, `isMinor`), triés par prénom, nom, id. Même règle d'accès que `GET /events/teams/:id/joueurs` (`resolveAccess` + `isTeamCoach`) : tout appelant qui ne coache pas l'équipe, y compris un `bureau-admin` sans rôle `coach`, et toute équipe inconnue reçoivent `404 NOT_FOUND` « Équipe introuvable. ». |
@@ -86,10 +86,11 @@ Codes d'erreur stables (`REFERENTIEL_ERROR_CODES`) : `VALIDATION_ERROR`,
 `NOT_FOUND`, `CONFLICT`, `TEAM_HAS_EVENTS`.
 
 ## Garde-fous de suppression (catégorie / équipe rattachée)
-Une catégorie ou une équipe encore référencée par un **compte** (catégorie de
-licence via `users.category_id`, équipes liées via `user_teams`, équipes jouées via `user_played_teams`) ne peut pas
-être supprimée : `DELETE /categories/:id` et `DELETE /teams/:id` renvoient
-`409 CONFLICT` dans ce cas, (`CategoryRepository.countUsers`, `TeamRepository.countUsers`).
+Une catégorie encore rattachée à des équipes ne peut pas être supprimée :
+`DELETE /categories/:id` renvoie `409 CONFLICT`. Une équipe encore référencée
+par un **compte** (équipes coachées via `user_teams`, équipes jouées via
+`user_played_teams`) ne peut pas l'être non plus : `DELETE /teams/:id` renvoie
+`409 CONFLICT` (`TeamRepository.countUsers`).
 Une équipe encore rattachée à des **événements** (matchs/entraînements) ne
 peut pas non plus être supprimée : `DELETE /teams/:id` renvoie
 `409 TEAM_HAS_EVENTS` dans ce cas (`TeamRepository.countEvents`), vérifié
@@ -98,11 +99,11 @@ avant le garde-fou comptes — voir [`evenements.md`](evenements.md).
 ## Modèle de données
 `migrations/0003_referentiel.sql` (additive, ne modifie pas 0001/0002) :
 `categories` → `teams` (FK `category_id`, index `teams.category_id`). Les
-comptes (`users`) référencent en plus optionnellement une catégorie, et des
-équipes via `user_teams` (coachées) et `user_played_teams` (jouées) (voir
-[`comptes.md`](comptes.md)). L'effectif n'a pas de table propre : il est lu dans
-`user_played_teams`, `user_roles` et `users` ; aucun champ « mineur » stocké
-(dérivé de `users.birth_date` à la lecture).
+comptes (`users`) référencent des équipes via `user_teams` (coachées) et
+`user_played_teams` (jouées) (voir [`comptes.md`](comptes.md)). L'effectif n'a
+pas de table propre : il est lu dans `user_played_teams`, `user_roles` et
+`users` ; aucun champ « mineur » stocké (dérivé de `users.birth_date` à la
+lecture).
 
 ## Écrans front (bureau-admin)
 `apps/club/src/app/pages/reference-data/**`, consommant le service HTTP
@@ -201,12 +202,12 @@ justifie.
 - Back : `apps/api/src/routes/reference-data.ts`, `apps/api/src/referentiel/`
   (`categories.ts`, `teams.ts`, `team-roster.ts`), `migrations/0003_referentiel.sql`,
   `migrations/0006_officiels.sql` (`team_official_defaults`),
-  `migrations/0020_remove_players.sql`.
+  `migrations/0021_remove_players.sql`.
 - Front : `apps/club/src/app/core/referentiel/referentiel.service.ts`,
   `apps/club/src/app/pages/reference-data/` (`reference-data-home/`,
   `categories/`, `teams/`, `roster/`), `apps/club/src/app/app.routes.ts`.
 - Voir aussi [`comptes.md`](comptes.md) (page comptes, rattachement compte ↔
-  catégorie/équipes), [`evenements.md`](evenements.md) (garde-fou de
+  équipes), [`evenements.md`](evenements.md) (garde-fou de
   suppression d'équipe rattachée à des événements) et
   [`officiels.md`](officiels.md) (besoin par défaut d'une équipe).
 

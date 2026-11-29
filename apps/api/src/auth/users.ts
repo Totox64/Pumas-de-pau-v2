@@ -22,7 +22,6 @@ export interface UserRecord {
   readonly lastName: string;
   readonly birthDate: string;
   readonly licenceNumber: number | null;
-  readonly categoryId: string | null;
   readonly roles: Role[];
   readonly teamIds: string[];
   /** Teams played (role `joueur`), apart from the coached `teamIds`. */
@@ -69,7 +68,6 @@ interface UserRow {
   last_name: string;
   birth_date: string;
   licence_number: number | null;
-  category_id: string | null;
   session_generation: number;
   created_at: string;
   updated_at: string;
@@ -103,7 +101,6 @@ function toRecord(
     lastName: row.last_name,
     birthDate: row.birth_date,
     licenceNumber: row.licence_number,
-    categoryId: row.category_id,
     sessionGeneration: row.session_generation,
     roles,
     teamIds,
@@ -172,7 +169,6 @@ export function toAccountDto(
     birthDate: user.birthDate,
     age: ageAt(user.birthDate, now),
     licenceNumber: user.licenceNumber,
-    categoryId: user.categoryId,
     teamIds: [...user.teamIds],
     playedTeamIds: [...user.playedTeamIds],
     roles: [...user.roles],
@@ -450,14 +446,13 @@ export class UserRepository {
     const statements = [
       this.db
         .prepare(
-          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, category_id = ?, session_generation = session_generation + ?, ${UPDATED_AT} WHERE id = ?`,
+          `UPDATE users SET first_name = ?, last_name = ?, birth_date = ?, licence_number = ?, session_generation = session_generation + ?, ${UPDATED_AT} WHERE id = ?`,
         )
         .bind(
           input.firstName,
           input.lastName,
           input.birthDate,
           input.licenceNumber,
-          input.categoryId,
           revokeSessions ? 1 : 0,
           id,
         ),

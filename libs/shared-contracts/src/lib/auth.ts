@@ -53,7 +53,7 @@ export const AUTH_ERROR_CODES = {
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   /** Target account not found. */
   USER_NOT_FOUND: 'USER_NOT_FOUND',
-  /** Referenced category or team not found. */
+  /** Referenced team not found. */
   NOT_FOUND: 'NOT_FOUND',
   /** Licence number already held by another account. */
   LICENCE_ALREADY_USED: 'LICENCE_ALREADY_USED',
@@ -151,7 +151,6 @@ export interface AccountDto {
   /** Completed years, computed at read time, never stored. */
   readonly age: number;
   readonly licenceNumber: number | null;
-  readonly categoryId: string | null;
   readonly teamIds: readonly string[];
   /** Teams the account plays in (role `joueur`), apart from the coached ones. */
   readonly playedTeamIds: readonly string[];
@@ -175,7 +174,6 @@ export interface UpdateAccountRequest {
   readonly lastName: string;
   readonly birthDate: string;
   readonly licenceNumber: number | null;
-  readonly categoryId: string | null;
   readonly teamIds: readonly string[];
   /** Absent = unchanged; emptied when the roles lack `joueur`. */
   readonly playedTeamIds?: readonly string[];

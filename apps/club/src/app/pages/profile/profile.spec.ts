@@ -24,7 +24,6 @@ const ADULT: ProfileDto = {
   minor: false,
   roles: ['officiel', 'coach'],
   licenceNumber: 123456,
-  category: { id: 'c1', name: 'Seniors' },
   playedTeams: [],
   teams: [
     { id: 't1', name: 'Pumas 1' },
@@ -49,7 +48,6 @@ const MINOR: ProfileDto = {
   minor: true,
   roles: [],
   licenceNumber: null,
-  category: null,
   teams: [],
   diplomas: [],
 };
@@ -368,7 +366,6 @@ describe('Profile (page /profil)', () => {
         age: 9,
         minor: true,
         email: null,
-        category: null,
         teams: [],
         licenceNumber: null,
         otherParent: null,
@@ -445,7 +442,6 @@ describe('Profile (page /profil)', () => {
       age: 9,
       minor: true,
       email: null,
-      category: null,
       teams: [],
       licenceNumber: null,
       otherParent: null,

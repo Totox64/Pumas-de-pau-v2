@@ -148,7 +148,7 @@ describe('GET /profil : famille', () => {
 describe('/profil : requêtes D1 bornées', () => {
   const D1_QUERY_LIMIT = 50;
 
-  /** A parent with ten minors, each with a category, a team and a second parent. */
+  /** A parent with ten minors, each with a team and a second parent. */
   async function tenChildren(h: ReturnType<typeof harness>): Promise<string> {
     const id = await seed(h, seedYearsAgo(40));
     h.db.categories.push({
@@ -171,8 +171,6 @@ describe('/profil : requêtes D1 bornées', () => {
         firstName: `Autre${i}`,
         birthDate: seedYearsAgo(40),
       });
-      const kid = h.db.users.find((u) => u.id === `kid${i}`);
-      if (kid) kid.category_id = 'c1';
       h.db.userTeams.push({ user_id: `kid${i}`, team_id: 't1' });
       seedLink(h.db, `kid${i}`, `other${i}`);
       seedLink(h.db, `kid${i}`, id);
@@ -193,10 +191,11 @@ describe('/profil : requêtes D1 bornées', () => {
     const { profile } = (await res.json()) as ProfileResponse;
     expect(profile.children).toHaveLength(10);
     expect(profile.children[0]).toMatchObject({
-      category: { id: 'c1', name: 'U12' },
       teams: [{ id: 't1', name: 'U12 mixte' }],
       otherParent: { firstName: 'Autre9', lastName: 'Nom' },
     });
+    for (const child of profile.children)
+      expect(child).not.toHaveProperty('category');
   });
 
   it('PUT /profil d’un parent de dix enfants à deux parents', async () => {
@@ -268,14 +267,14 @@ describe('GET /profil', () => {
     expect(profile).toMatchObject({
       email: 'sophie@x.fr',
       roles: [],
-      category: null,
       teams: [],
       diplomas: [],
       minor: false,
     });
+    expect(profile).not.toHaveProperty('category');
   });
 
-  it('renvoie la catégorie et les équipes nommées', async () => {
+  it('renvoie les équipes nommées, sans catégorie', async () => {
     const h = harness();
     const id = await seed(h);
     h.db.categories.push({
@@ -292,13 +291,12 @@ describe('GET /profil', () => {
       updated_at: '',
     });
     h.db.userTeams.push({ user_id: id, team_id: 't1' });
-    h.db.users[0].category_id = 'c1';
     const { profile } = (await (
       await (
         await login(h)
       )('/api/profil')
     ).json()) as ProfileResponse;
-    expect(profile.category).toEqual({ id: 'c1', name: 'Séniors' });
+    expect(profile).not.toHaveProperty('category');
     expect(profile.teams).toEqual([{ id: 't1', name: 'Séniors F' }]);
   });
 

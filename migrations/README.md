@@ -19,3 +19,11 @@ les tables liées. Reconstruire une table référencée impose donc de copier se
 tables liées (et les colonnes `SET NULL`) avant le `DROP`, puis de les restaurer
 après (modèle : `0018_user_parents.sql`). Un test sur base peuplée, qui compare
 chaque table liée avant et après, est obligatoire.
+
+**Supprimer une colonne** ne demande pas de reconstruction quand elle n'est ni clé
+primaire, ni `UNIQUE`, ni indexée, ni citée dans un `CHECK`, une vue, un
+trigger ou un `FOREIGN KEY (…)` de niveau table, ni visée par la clé étrangère
+d'une autre table : un `ALTER TABLE … DROP COLUMN` suffit, la clé étrangère
+déclarée sur la colonne (`REFERENCES`) part avec elle et aucune cascade ne se
+déclenche (modèle : `0020_drop_user_category.sql`, avec son test sur base
+peuplée).

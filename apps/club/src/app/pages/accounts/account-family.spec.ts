@@ -23,7 +23,6 @@ const A = (p: Partial<AccountDto>): AccountDto => ({
   birthDate: '1980-01-01',
   age: 46,
   licenceNumber: null,
-  categoryId: null,
   teamIds: [],
   roles: [],
   diplomas: [],

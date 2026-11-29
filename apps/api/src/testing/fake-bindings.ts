@@ -36,7 +36,6 @@ export interface UserRow {
   last_name: string;
   birth_date: string;
   licence_number: number | null;
-  category_id: string | null;
   session_generation: number;
   created_at: string;
   updated_at: string;
@@ -392,11 +391,6 @@ export class FakeStatement {
       return {
         n: db.userPlayedTeams.filter((r) => r.team_id === a[0]).length,
       } as T;
-    }
-    if (
-      sql.startsWith('SELECT COUNT(*) AS n FROM users WHERE category_id = ?')
-    ) {
-      return { n: db.users.filter((r) => r.category_id === a[0]).length } as T;
     }
     if (sql.includes('COUNT(*) AS n FROM teams WHERE category_id = ?')) {
       return { n: db.teams.filter((t) => t.category_id === a[0]).length } as T;
@@ -1014,7 +1008,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        category_id: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1054,7 +1047,6 @@ export class FakeStatement {
         last_name: lastName,
         birth_date: birthDate,
         licence_number: null,
-        category_id: null,
         session_generation: 0,
         created_at: ts,
         updated_at: ts,
@@ -1203,23 +1195,8 @@ export class FakeStatement {
       return { success: true, meta: { changes: row ? 1 : 0 } };
     }
     if (sql.startsWith('UPDATE users SET first_name = ?')) {
-      const [
-        firstName,
-        lastName,
-        birthDate,
-        licence,
-        categoryId,
-        generationBump,
-        id,
-      ] = a as [
-        string,
-        string,
-        string,
-        number | null,
-        string | null,
-        number,
-        string,
-      ];
+      const [firstName, lastName, birthDate, licence, generationBump, id] =
+        a as [string, string, string, number | null, number, string];
       if (
         licence !== null &&
         db.users.some((r) => r.id !== id && r.licence_number === licence)
@@ -1234,7 +1211,6 @@ export class FakeStatement {
         row.last_name = lastName;
         row.birth_date = birthDate;
         row.licence_number = licence;
-        row.category_id = categoryId;
         row.session_generation += generationBump;
         row.updated_at = ts;
       }

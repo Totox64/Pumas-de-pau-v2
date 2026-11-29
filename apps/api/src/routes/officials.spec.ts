@@ -54,7 +54,6 @@ async function seed(
     lastName,
     birthDate: '1987-07-02',
     licenceNumber: null,
-    categoryId: null,
     teamIds: [],
     roles,
   });

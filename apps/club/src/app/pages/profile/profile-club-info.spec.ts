@@ -12,7 +12,6 @@ const PROFILE: ProfileDto = {
   minor: false,
   roles: ['officiel', 'coach'],
   licenceNumber: 123456,
-  category: { id: 'c1', name: 'Seniors' },
   playedTeams: [],
   teams: [
     { id: 't1', name: 'Pumas 1' },
@@ -52,7 +51,6 @@ const EMPTY: ProfileDto = {
   ...PROFILE,
   roles: [],
   licenceNumber: null,
-  category: null,
   teams: [],
   parents: [],
   children: [],
@@ -94,14 +92,20 @@ describe('ProfileClubInfo', () => {
     ).toEqual(['Coach', 'Officiel']);
   });
 
-  it('shows category, teams and licence', () => {
+  it('shows teams and licence', () => {
     const root = setup(PROFILE);
 
-    expect(byTestId(root, 'category')?.textContent).toContain('Seniors');
     expect(byTestId(root, 'teams')?.textContent).toContain(
       'Pumas 1, Pumas Softball',
     );
     expect(byTestId(root, 'licence')?.textContent).toContain('123456');
+  });
+
+  it('n’affiche aucune catégorie', () => {
+    const root = setup(PROFILE);
+
+    expect(byTestId(root, 'category')).toBeNull();
+    expect(root.textContent).not.toContain('Catégorie');
   });
 
   it('un coach joueur lit ses deux listes', () => {
@@ -145,7 +149,6 @@ describe('ProfileClubInfo', () => {
     expect(byTestId(root, 'roles')?.textContent).toContain(
       'Aucun rôle attribué',
     );
-    expect(byTestId(root, 'category')?.textContent).toContain('Non renseignée');
     expect(byTestId(root, 'teams')).toBeNull();
     expect(byTestId(root, 'played-teams')).toBeNull();
     expect(byTestId(root, 'licence')?.textContent).toContain('Non renseigné');

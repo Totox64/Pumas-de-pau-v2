@@ -29,7 +29,6 @@ export interface ProfileDto {
   readonly minor: boolean;
   readonly roles: readonly Role[];
   readonly licenceNumber: number | null;
-  readonly category: NamedRefDto | null;
   readonly teams: readonly NamedRefDto[];
   /** Teams the account plays in (role `joueur`), apart from the coached ones. */
   readonly playedTeams: readonly NamedRefDto[];

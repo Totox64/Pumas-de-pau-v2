@@ -32,7 +32,6 @@ const LEA: ChildDto = {
   age: 13,
   minor: true,
   email: 'lea.etcheverry@exemple.fr',
-  category: { id: 'c1', name: '15U' },
   teams: [{ id: 't1', name: 'Pumas 15U' }],
   licenceNumber: 2023417,
   otherParent: { firstName: 'Marie', lastName: 'Etcheverry' },
@@ -46,7 +45,6 @@ const HUGO: ChildDto = {
   birthDate: '2017-09-02',
   age: 9,
   email: null,
-  category: null,
   teams: [],
   licenceNumber: null,
   otherParent: null,
@@ -146,8 +144,8 @@ describe('ChildDialog', () => {
     expect(text(el.querySelector('[data-testid="access-state"]'))).toBe(
       'check_circle lea.etcheverry@exemple.fr',
     );
-    expect(text(el.querySelector('[data-testid="club-zone"]'))).toContain(
-      'Catégorie 15U',
+    expect(text(el.querySelector('[data-testid="club-zone"]'))).not.toContain(
+      'Catégorie',
     );
     expect(text(el.querySelector('[data-testid="club-zone"]'))).toContain(
       'Numéro de licence 2023417',
@@ -165,7 +163,7 @@ describe('ChildDialog', () => {
     const { el } = setup(HUGO);
     const club = text(el.querySelector('[data-testid="club-zone"]'));
 
-    expect(club).toContain('Catégorie Non renseignée');
+    expect(club).not.toContain('Catégorie');
     expect(club).toContain('Équipes Aucune équipe');
     expect(club).toContain('Numéro de licence Non renseigné');
     expect(text(el.querySelector('[data-testid="access-state"]'))).toBe(

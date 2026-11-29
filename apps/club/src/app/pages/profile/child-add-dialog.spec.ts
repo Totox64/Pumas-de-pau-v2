@@ -15,7 +15,6 @@ const CHILD: ChildDto = {
   age: 9,
   minor: true,
   email: null,
-  category: null,
   teams: [],
   licenceNumber: null,
   otherParent: null,

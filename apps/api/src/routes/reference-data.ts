@@ -103,12 +103,12 @@ export const referenceDataRoute = new Hono<AppEnv>()
   .delete('/categories/:id', requireRole('bureau-admin'), async (c) => {
     const id = c.req.param('id');
     const repo = new CategoryRepository(c.env.DB);
-    if ((await repo.countTeams(id)) > 0 || (await repo.countUsers(id)) > 0) {
+    if ((await repo.countTeams(id)) > 0) {
       return error(
         c,
         409,
         REFERENTIEL_ERROR_CODES.CONFLICT,
-        'Catégorie référencée par des équipes ou des comptes.',
+        'Catégorie encore rattachée à des équipes.',
       );
     }
     const deleted = await repo.delete(id);

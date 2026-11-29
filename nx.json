@@ -76,5 +76,6 @@
       "style": "scss"
     }
   },
+  "maxCacheSize": "500MB",
   "analytics": false
 }

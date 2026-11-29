@@ -2,11 +2,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { applyMigration, migratedDatabase } from '../testing/sqlite-d1';
 
 /**
- * Runs the real migration 0020 on a populated database: it rebuilds `users`,
+ * Runs the real migration 0021 on a populated database: it rebuilds `users`,
  * a table referenced by many others, so a lost cascade or SET NULL would
  * silently delete data (DF-022, DT-064).
  */
-describe('migration 0020 — SQL réel sur une base peuplée', () => {
+describe('migration 0021 — SQL réel sur une base peuplée', () => {
   let db: DatabaseSync;
   let tables: string[];
   const before: Record<string, unknown[]> = {};
@@ -42,15 +42,15 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
     });
 
   beforeEach(() => {
-    db = migratedDatabase('0019_attendance.sql');
+    db = migratedDatabase('0020_drop_user_category.sql');
     db.exec(`
       INSERT INTO categories (id, name) VALUES ('c1', 'Jeunes');
       INSERT INTO teams (id, category_id, name) VALUES ('t1', 'c1', '12U'), ('t2', 'c1', '15U');
       INSERT INTO players (id, first_name, last_name, birth_date, team_id) VALUES ('p1', 'Lucas', 'Etchegaray', '2014-05-05', 't1');
-      INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date, licence_number, category_id, player_id) VALUES
-        ('a', 'a@x.fr', 'h', 's', 100, 'Sophie', 'Bidegain', '1987-07-02', 12, 'c1', NULL),
-        ('k', NULL, NULL, NULL, NULL, 'Enzo', 'Sallaberry', '2015-01-01', NULL, NULL, NULL),
-        ('j', 'j@x.fr', 'h', 's', 100, 'Lucas', 'Etchegaray', '2014-05-05', NULL, NULL, 'p1');
+      INSERT INTO users (id, email, password_hash, password_salt, password_iterations, first_name, last_name, birth_date, licence_number, player_id) VALUES
+        ('a', 'a@x.fr', 'h', 's', 100, 'Sophie', 'Bidegain', '1987-07-02', 12, NULL),
+        ('k', NULL, NULL, NULL, NULL, 'Enzo', 'Sallaberry', '2015-01-01', NULL, NULL),
+        ('j', 'j@x.fr', 'h', 's', 100, 'Lucas', 'Etchegaray', '2014-05-05', NULL, 'p1');
       INSERT INTO user_roles (user_id, role) VALUES ('a', 'bureau-admin'), ('j', 'joueur');
       INSERT INTO user_teams (user_id, team_id) VALUES ('a', 't1');
       INSERT INTO user_played_teams (user_id, team_id) VALUES ('j', 't1');
@@ -86,7 +86,7 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
     }
     usersBefore = usersWithoutPlayerId();
 
-    applyMigration(db, '0020_remove_players.sql');
+    applyMigration(db, '0021_remove_players.sql');
   });
 
   afterEach(() => {
@@ -111,7 +111,7 @@ describe('migration 0020 — SQL réel sur une base peuplée', () => {
     expect(names).not.toContain('players');
     expect(names).not.toContain('idx_players_team');
     expect(names).not.toContain('users_new');
-    expect(names.filter((name) => name.startsWith('m20_'))).toEqual([]);
+    expect(names.filter((name) => name.startsWith('m21_'))).toEqual([]);
     expect(names).toContain('idx_users_email');
     expect(names).toContain('idx_users_licence');
     const licenceIndex = db

@@ -113,14 +113,6 @@
     </h3>
     <dl class="child__facts">
       <div class="child__fact">
-        <dt>Catégorie</dt>
-        <dd>
-          @if (child().category; as category) { {{ category.name }} } @else {
-          <span class="child__none">Non renseignée</span>
-          }
-        </dd>
-      </div>
-      <div class="child__fact">
         <dt>Équipes</dt>
         <dd>
           @if (teams(); as teams) { {{ teams }} } @else {
