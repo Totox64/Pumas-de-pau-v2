@@ -11,8 +11,9 @@ name: CI
 # credentials). The `fmt -check` lives here (PR gate) rather than in the apply
 # path of _terraform.yml, so that a format drift does not block a staging
 # delivery (DT-025: automatic apply, blocking path).
-# The `name:` of the four jobs below are the required checks of the `main`
-# ruleset (DT-054): renaming or adding a job means updating that ruleset.
+# The `name:` of the four jobs below are required checks of the `main` ruleset
+# (DT-054), with `Merge approvals` (merge-approvals.yml, DT-067): renaming or
+# adding a job means updating that ruleset.
 
 on:
   pull_request:
