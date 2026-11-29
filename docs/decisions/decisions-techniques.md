@@ -552,10 +552,10 @@ courant**, pas l'historique du raisonnement.
 ### [DT-033] Review de PR en CI via superpowers `requesting-code-review`
 - 2026-09-20 · actée · liens : DT-001, DT-054 · arbitrage humain
 - **Décision** : `claude-code-review.yml` lance `/superpowers:requesting-code-review` (plugin
-  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan
-  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS`) ; findings inline sur `pull_request.head.sha`, repli en
-  commentaire général. **Incrémentale** : diff complet au premier passage ou après rebase, puis les
-  fichiers modifiés depuis le dernier commit reviewé (marqueur `claude-reviewed-sha`). **Sans
+  `superpowers@superpowers-dev`, marketplace tiers `obra/superpowers`), sous-agent au premier plan ;
+  findings inline sur `pull_request.head.sha`, repli en commentaire général. **Incrémentale** : diff
+  complet au premier passage ou après rebase, puis les fichiers modifiés depuis le dernier commit
+  reviewé (marqueur `claude-reviewed-sha`, posé par une review menée à terme seulement). **Sans
   doublon** : un job résout d'abord les threads traités (`needs`, sans Claude si aucun n'est
   ouvert) ; pas de republication, un pushback clôt le retour. Sans retour ni thread ouvert, elle
   approuve (merge auto : DT-054). **Confiance** : Claude lit un fichier filtré à Claude et aux
