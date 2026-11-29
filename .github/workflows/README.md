@@ -22,10 +22,15 @@ ouvert. Le merge est l'**auto-merge natif** de GitHub (DT-054) : le compte qui
 ouvre la PR l'active juste après sa création
 (`gh pr merge <n> --auto --squash`, consigne dans `docs/team/process.md`), puis
 GitHub merge en squash dès que la règle de `main` est satisfaite (approbation
-sur le dernier commit, conversations résolues, checks requis verts : les 4
-jobs de `ci.yml`, `Lint · Test · Build (nx affected)`, `CI scripts tests`,
-`Prettier --check` et `Terraform fmt -check`). Fait au nom de ce compte, le
-merge pousse sur `main` et lance `cd.yml`. Pour garder la main sur une PR :
+de Claude sur le dernier commit, plus celle du propriétaire du dépôt pour une
+PR ouverte par un autre compte, conversations résolues, checks requis verts :
+les 4 jobs de `ci.yml`, `Lint · Test · Build (nx affected)`, `CI scripts
+tests`, `Prettier --check` et `Terraform fmt -check`, et `Merge approvals`).
+`merge-approvals.yml` (DT-067) recalcule ces approbations à chaque push et à
+chaque review, avec `.github/scripts/merge-approvals.sh` lu sur `main` ; seul
+l'admin merge sans elles, à la main (contournement au merge, jamais de push
+direct). Fait au nom de ce compte, le merge pousse sur `main` et lance
+`cd.yml`. Pour garder la main sur une PR :
 brouillon ou
 `gh pr merge <n> --disable-auto` (rejeter l'approbation de Claude ne suffit
 pas, elle est redonnée au passage suivant). Un brouillon n'accepte pas
